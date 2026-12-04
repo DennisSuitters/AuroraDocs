@@ -1,0 +1,57 @@
+/**
+ * A stamp of the files a build consumed, so size checks can tell "the distribution is current"
+ * from "these numbers describe yesterday's dist". build-min writes it after a real build; size
+ * checks compare it without rebuilding.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { ROOT } from './compressed-size.mjs';
+import { pluginFiles } from './plugin-files.mjs';
+
+export const STAMP = 'build-stamp.json';
+
+function hash(files) {
+  const h = crypto.createHash('sha256');
+  for (const file of files) {
+    h.update(path.relative(ROOT, file));
+    h.update('\0');
+    h.update(fs.readFileSync(file));
+    h.update('\0');
+  }
+  return h.digest('hex').slice(0, 16);
+}
+
+function list(dir, re) {
+  const root = path.join(ROOT, dir);
+  if (!fs.existsSync(root)) return [];
+  return fs.readdirSync(root).filter((f) => re.test(f)).sort().map((f) => path.join(root, f));
+}
+
+/** Every input build-core, build-min and build-sanitize read for this distribution. */
+export function sourceFingerprint() {
+  return {
+    core: hash(list('js', /\.js$/)),
+    plugins: hash(pluginFiles(ROOT).map((f) => path.join(ROOT, 'plugins', f))),
+    css: hash([path.join(ROOT, 'css', 'auroradocs.css')]),
+  };
+}
+
+export function sameFingerprint(a, b) {
+  return !!a && !!b && a.core === b.core && a.plugins === b.plugins && a.css === b.css;
+}
+
+export function writeStamp() {
+  const stamp = { built: new Date().toISOString(), sources: sourceFingerprint() };
+  fs.writeFileSync(path.join(ROOT, STAMP), JSON.stringify(stamp, null, 2) + '\n');
+  return stamp;
+}
+
+/** @returns {{ ok: boolean, current: object, stamped: object|null }} */
+export function checkStamp() {
+  const file = path.join(ROOT, STAMP);
+  const current = sourceFingerprint();
+  if (!fs.existsSync(file)) return { ok: false, current, stamped: null };
+  const stamped = JSON.parse(fs.readFileSync(file, 'utf8')).sources;
+  return { ok: sameFingerprint(current, stamped), current, stamped };
+}

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – dialog engine</title>
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<style>
+  body { max-width: 860px; }
+  fieldset { border: 1px solid #ccc; border-radius: 8px; padding: 1rem 1.2rem; margin: 1rem 0; }
+  legend { font-weight: 600; padding: 0 .4rem; }
+  button { padding: .45rem 1rem; }
+  pre { padding: .9rem 1rem; }
+  .log { padding: .6rem .8rem; min-height: 3rem; }
+  .row { gap: .75rem; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 999px; padding: .15rem .6rem; background: #eef2ff; color: #4f46e5; vertical-align: middle; }
+</style>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body class="ao-page">
+<main>
+<h1>Dialog engine</h1>
+<p>AuroraBox is loaded on this page, so the first editor runs its dialogs in AuroraBox's
+inline panel. The second editor forces the built-in native <code>&lt;dialog&gt;</code> engine with
+<code>dialog: { engine: 'native' }</code>. Both build the same dialog markup, so plugins and
+behaviour are identical; without AuroraBox on a page the first editor would fall back
+automatically.</p>
+
+<fieldset>
+  <legend>Engine: AuroraBox <span class="tag">auto</span></legend>
+  <div class="row">
+    <button id="auto-link" class="primary" type="button">Open the link dialog</button>
+    <button id="auto-native" type="button">Force native for one dialog</button>
+  </div>
+  <div id="auto-editor"><p>Dialogs run in AuroraBox. The second button uses a per-call override.</p></div>
+  <pre id="auto-code">AuroraDocs.create('#auto-editor', { dialog: { engine: 'auto' } });
+editor.openModal('link', { dialog: { engine: 'native' } }); // per-call override</pre>
+</fieldset>
+
+<fieldset>
+  <legend>Engine: built-in native <span class="tag">native</span></legend>
+  <div class="row">
+    <button id="native-link" class="primary" type="button">Open the link dialog</button>
+  </div>
+  <div id="native-editor"><p>The built-in <code>&lt;dialog&gt;</code> engine, even with AuroraBox loaded.</p></div>
+  <pre id="native-code">AuroraDocs.create('#native-editor', { dialog: { engine: 'native' } });</pre>
+</fieldset>
+
+<fieldset>
+  <legend>Event log</legend>
+  <div class="log" id="log">Waiting for the editors…</div>
+</fieldset>
+
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script>
+  var logEl = document.getElementById('log');
+  function log(msg) {
+    var line = new Date().toLocaleTimeString() + '  ' + msg;
+    logEl.textContent = (logEl.textContent.indexOf('Waiting') === 0 ? '' : logEl.textContent + '\n') + line;
+  }
+  function watch(name, editor) {
+    var open = editor.openModal.bind(editor);
+    editor.openModal = function (type, opts) {
+      var api = open(type, opts);
+      var inBox = !!api.dialog.closest('dialog.aurorabox');
+      log(name + ': ' + type + ' dialog opened in ' + (inBox ? 'the AuroraBox panel' : 'a native <dialog>'));
+      return api;
+    };
+    return editor;
+  }
+  var autoEditor = null, nativeEditor = null;
+  AuroraDocs.create('#auto-editor', { langPath: '../lang/', iconPath: '../icons/' }).then(function (editor) {
+    autoEditor = watch('auto', editor);
+    log('AuroraBox ' + AuroraBox.version + ' is loaded, so "auto" uses the AuroraBox engine.');
+  });
+  AuroraDocs.create('#native-editor', { langPath: '../lang/', iconPath: '../icons/', dialog: { engine: 'native' } }).then(function (editor) {
+    nativeEditor = watch('native', editor);
+  });
+  document.getElementById('auto-link').addEventListener('click', function () {
+    if (autoEditor) autoEditor.openModal('link', {});
+  });
+  document.getElementById('auto-native').addEventListener('click', function () {
+    if (autoEditor) autoEditor.openModal('link', { dialog: { engine: 'native' } });
+  });
+  document.getElementById('native-link').addEventListener('click', function () {
+    if (nativeEditor) nativeEditor.openModal('link', {});
+  });
+</script>
+<section class="ao-options" aria-labelledby="ao-options-dialog-engine-html">
+  <h2 id="ao-options-dialog-engine-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>dialog.engine</code></td><td><code>'auto'</code></td><td><code>'auto' / 'native'</code></td><td>Which dialog host to use. <code>'auto'</code> uses AuroraBox when it is loaded and the native <code>&lt;dialog&gt;</code> otherwise; the second editor forces <code>'native'</code>.</td></tr>
+      <tr><td><code>dialog.openTransition</code></td><td><code>'fade-zoom'</code></td><td>—</td><td>Opening animation for dialogs.</td></tr>
+      <tr><td><code>dialog.closeTransition</code></td><td><code>'fade-zoom'</code></td><td>—</td><td>Closing animation for dialogs.</td></tr>
+      <tr><td><code>dialog.duration</code></td><td><code>180</code></td><td>—</td><td>Animation length in milliseconds.</td></tr>
+          <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+          <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Functions used on this page</caption>
+    <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>openModal(type, { dialog: { engine: 'native' } })</code></td><td>Opens one dialog in a specific engine, overriding the editor option for that call.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+</body>
+</html>

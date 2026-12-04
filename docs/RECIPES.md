@@ -1,0 +1,170 @@
+# Recipes
+
+Short, complete answers to the jobs the reference pages describe one option at a time. Each snippet
+is a whole fragment that `npm run check` parses, and each recipe links to the page with the full
+list. The [options reference](OPTIONS.md) is the exhaustive table; this page is the order to read it
+in.
+
+Every recipe starts from the same two files: `dist/auroradocs.min.css` and one of the bundles in
+`dist/`. The container can be a selector, an element, a `<textarea>` or its form; see
+[Framework integration](FRAMEWORKS.md) for the mount shapes.
+
+## Create an editor
+
+```js
+const editor = await AuroraDocs.create('#editor', {
+  initialContent: '<p>Write here.</p>',
+  minHeight: '240px'
+});
+```
+
+`create()` resolves after the editor is built. Keep the returned object: every recipe below uses it.
+For a bare page instead of a bundle, load `js/auroradocs.js` and the modules it needs; the
+[guide](../README.md) lists the order.
+
+## Build a toolbar
+
+```js
+const editor = await AuroraDocs.create('#editor', {
+  toolbar: [
+    ['undo', 'redo'],
+    ['bold', 'italic', 'underline'],
+    ['table', 'image', 'link'],
+    ['save']
+  ]
+});
+```
+
+Nested arrays are groups separated by a divider. A flat array puts every command in one group, and
+`toolbar: null` keeps the built-in order. Commands that do not exist, are hidden or are disabled are
+skipped, so a stale name never leaves an empty button. The [API reference](API.md#toolbar-order) has
+the whole command registry and the grouped-menu and ribbon variants.
+
+## Save to an endpoint
+
+```js
+const editor = await AuroraDocs.create('#editor', {
+  save: {
+    url: '/api/documents/42',
+    method: 'PUT',
+    field: 'html'
+  },
+  autosave: { interval: 10000 }
+});
+```
+
+`save()` posts the sanitised HTML, resolves with the response and fires the `save` event. Autosave
+needs `save.url`; a failed request retries with a growing delay. The endpoint contract, including the
+JSON and form bodies, is in [Saving and serving](SAVE-ENDPOINTS.md).
+
+## Submit an ordinary form
+
+```js
+const editor = await AuroraDocs.create('#editor', {
+  save: { submitBy: 'button', field: 'body' }
+});
+```
+
+Button mode writes the document into the named field and submits the enclosing `<form>` with
+`requestSubmit()`. The form validates first, carries the clicked submit button, and writes the field
+on every submit path. Use this when the page already has a server-rendered form and no fetch
+endpoint.
+
+## Recover unsaved work
+
+```js
+const editor = await AuroraDocs.create('#editor', {
+  drafts: { storage: 'session', restore: 'prompt', interval: 500 }
+});
+```
+
+Drafts are local only. `session` keeps the copy to this tab, `prompt` offers the Restore/Discard
+banner after a reload, and a successful save clears the copy. Do not use drafts for confidential
+documents; any script on the page can read the storage.
+
+## Theme it
+
+```js
+const editor = await AuroraDocs.create('#editor', {
+  theme: 'custom',
+  styles: { '--aurora-accent': '#0a7f5a' }
+});
+```
+
+`theme: 'auto'` follows `data-theme` on `<body>`; `custom` reads the variables in `styles`. The
+[theming page](THEMING.md) lists every `--aurora-*` property, what it controls and the recipe for a
+dark or high-contrast variant.
+
+## Print or save a PDF
+
+```js
+const editor = await AuroraDocs.create('#editor', {
+  print: { pageSize: 'A4', pageNumbers: true, header: '{title}' }
+});
+
+editor.print();
+```
+
+Printing is the PDF path: the browser dialog offers **Save as PDF**. Page size, margins, running
+header and footer belong to the `print` option, so a print setup can be part of the editor
+configuration instead of a stylesheet; `print({ preview: true })` or `printPreview()` shows it
+before the browser dialog.
+
+## Import and export Word documents
+
+```js
+const docx = editor.getPlugin('docx');
+await docx.importFile(file);
+await docx.exportFile('report');
+```
+
+The DOCX plugin adds the commands, the ribbon entries and the two methods. An import replaces the
+document and reports dropped parts through `importReport()`; an export downloads a real `.docx`
+package. See the [DOCX section](API.md#word-documents-printing-and-pdf) for the supported constructs.
+
+## Collaborate in one room
+
+```js
+const editor = await AuroraDocs.create('#editor', {
+  plugins: ['collab'],
+  pluginOptions: {
+    collab: { room: 'design-review', name: 'Ada', color: '#4f46e5' }
+  }
+});
+```
+
+With no `url`, same-origin tabs use BroadcastChannel; pass a WebSocket URL for a relay. The
+[collaboration section](API.md#collaboration) covers snapshots, presence and the optional REST
+endpoint.
+
+## Render stored HTML on a server
+
+```js
+import { render } from 'auroradocs/server/render.mjs';
+
+const { html, issues } = render(storedHtml, { lang: 'de' });
+response.type('html').send(html);
+```
+
+The editor sanitises in the browser with a DOM. `server/render.mjs` applies the same allowlist with a
+small tokenizer, so a page can render stored content with no browser and no DOM. It returns the
+wrapper and the list of what it dropped; log `issues` if you need to see why stored markup changed.
+The allowlist mirrors `sanitizer/rules.json`, and `test/server-render.mjs` fails if the two drift.
+
+## Build a table from code
+
+```js
+editor.insertTable({ rows: 3, cols: 3, header: true });
+editor.tableSetCaption('Quarterly figures');
+editor.tableSetScope('col');
+```
+
+Table editing is on by default. Column widths are saved with the content in a `<colgroup>`, and the
+caption and header scope are part of the document, not editor chrome. The
+[API reference](API.md#tables) lists the row, column and cell methods.
+
+## See also
+
+- [Keyboard shortcuts](SHORTCUTS.md) for the default keys and how to override one.
+- [Troubleshooting](TROUBLESHOOTING.md) when a recipe works in the examples but not in your page.
+- [Compatibility](COMPATIBILITY.md) for the browsers, PHP endpoints and CSP rules the recipes assume.

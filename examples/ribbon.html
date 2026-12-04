@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – Ribbon toolbar</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<style>
+  body { max-width: 1000px; }
+  h2 { font-size: 1.2rem; }
+  .panel { padding: .9rem 1rem; }
+  .note { color: #555; font-size: 14px; }
+</style>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body class="ao-page">
+<main>
+<h1>Ribbon toolbar</h1>
+<p>With <code>ribbon: true</code> the toolbar becomes a tabbed ribbon in the Office 2007 style:
+<strong>Home</strong>, <strong>Insert</strong>, <strong>Review</strong>, <strong>View</strong> and
+<strong>More</strong> across the top, with large labelled buttons and a caption under each group.
+The commands, shortcuts and API are the same as the flat bar. The tabs use the same member lists as
+the grouped menus, so a command is never in one mode and missing from the other.</p>
+
+<div id="editor"></div>
+
+<p class="note">The Review tab appears once a review plugin is loaded; this page does not load one.
+The ribbon needs <code>placement: 'top'</code> — a side or bottom toolbar keeps the flat bar.
+Arrow keys move between tabs, and the selected tab survives toolbar rebuilds.</p>
+
+<h2>Code</h2>
+<pre><code>AuroraDocs.create('#editor', {
+  ribbon: true,          // tabbed Office-style toolbar; requires placement: 'top'
+  autoHideToolbar: false // true also works: the pin sits at the right of the tab strip
+}).then(function (editor) {
+  editor.setHTML('&lt;p&gt;Hello&lt;/p&gt;');
+});</code></pre>
+
+<section class="ao-options" aria-labelledby="ao-options-ribbon-html">
+  <h2 id="ao-options-ribbon-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>ribbon</code></td><td><code>false</code></td><td><code>true</code></td><td>Office-style tabbed toolbar: Home, Insert, Review, View and More, with large labelled buttons and group captions. Requires <code>placement: 'top'</code>.</td></tr>
+          <tr><td><code>id</code></td><td><code>null</code></td><td><code>'ribbon-demo'</code></td><td>Editor id.</td></tr>
+          <tr><td><code>initialContent</code></td><td><code>null</code></td><td>A short demo document</td><td>Starting HTML.</td></tr>
+          <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+          <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../js/aurora-field.js"></script>
+<script>
+  AuroraDocs.create('#editor', {
+    ribbon: true,
+    id: 'ribbon-demo',
+    iconPath: '../icons/',
+    langPath: '../lang/',
+    initialContent: '<h2>AuroraDocs ribbon</h2>' +
+      '<p>This document is edited through the ribbon above. Switch to <strong>Insert</strong> to add a link, image or table, ' +
+      'and back to <strong>Home</strong> for text formatting.</p>' +
+      '<ul><li>Large buttons carry their labels</li><li>Groups are separated and captioned</li><li>Arrow keys move between tabs</li></ul>'
+  });
+</script>
+</body>
+</html>

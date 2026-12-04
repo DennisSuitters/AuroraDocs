@@ -1,0 +1,21 @@
+import { chromium } from 'playwright-core';
+const BASE = process.env.AD_BASE || 'http://127.0.0.1:8765';
+const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/chromium', args: ['--no-sandbox'] });
+const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
+const errs = []; p.on('pageerror', e => errs.push(e.message));
+await p.goto(`${BASE}/index.html`, { waitUntil: 'load' });
+await p.waitForFunction(() => window.auroraEditors && window.auroraEditors.top, null, { timeout: 10000 });
+await p.evaluate(() => window.auroraEditors.top.setHTML('<h2>Title</h2><p>Body</p>'));
+const r = await p.evaluate(() => {
+  const ed = window.auroraEditors.top; const api = ed.getPlugin('blocks');
+  const before = api.enabled();
+  const htmlOff = ed.getHTML();
+  api.setEnabled(true);
+  const marksOn = document.querySelectorAll('#editor-top [data-aurora-block]').length;
+  const htmlOn = ed.getHTML();
+  api.setEnabled(false);
+  const marksOff = document.querySelectorAll('#editor-top [data-aurora-block]').length;
+  return { defaultOnInDemo: before, marksOn, marksOff, htmlSame: htmlOn === htmlOff };
+});
+console.log(JSON.stringify(r), 'errors:', errs.length);
+await b.close();

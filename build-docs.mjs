@@ -1,0 +1,703 @@
+#!/usr/bin/env node
+// Builds the documentation into the project root as plain HTML: the guide, the reference pages, a
+// page per plugin, the examples gallery, the builder, security notes, the changelog, a developer
+// guide and a search page. Every page shares one cross-linked navigation, a table of contents and
+// previous/next links, and links are rewritten so the Markdown sources' relative paths resolve.
+//
+// The pages sit beside the files they describe (css/, js/, dist/, examples/, docs/), so there is
+// nothing to copy and no server of its own: open docs.html through the local Apache vhost.
+//
+// Usage: node build-docs.mjs
+import { readdirSync, statSync, existsSync, writeFileSync, readFileSync, rmSync, mkdirSync } from 'node:fs';
+import { dirname, join, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { renderMarkdown, documentPage, escapeHtml, slugify } from './scripts/md-to-html.mjs';
+import { DOC_PAGES, pluginPage } from './scripts/docs-pages.mjs';
+import { pluginDemo } from './scripts/plugin-demos.mjs';
+
+const ROOT = dirname(fileURLToPath(import.meta.url));
+
+if (!existsSync(join(ROOT, 'dist', 'auroradocs.min.js'))) {
+  console.error('build-docs: run npm run build first');
+  process.exit(1);
+}
+for (const required of ['examples', 'plugins', 'docs']) {
+  if (!existsSync(join(ROOT, required))) {
+    console.error('build-docs: ' + required + '/ is missing');
+    process.exit(1);
+  }
+}
+
+/* ---------- navigation ---------- */
+
+const VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
+const VERSION_TAG = '<span style="color:var(--muted);font-size:13px">v' + escapeHtml(VERSION) + '</span>';
+
+/** `base` is the prefix back to the project root: empty at the root, '../../' in a plugin folder. */
+const NAV = '<a class="brand" href="docs.html">AuroraDocs</a>' +
+  DOC_PAGES.map((page) => '<a href="' + page.target + '">' + escapeHtml(page.label) + '</a>').join('') +
+  '<a href="index.html">Editor</a>' + VERSION_TAG;
+
+const navFor = (page, base = '') => {
+  const nav = base ? NAV.replace(/href="(?!https?:|#)/g, 'href="' + base) : NAV;
+  return nav.replace('<a href="' + base + page + '">', '<a href="' + base + page + '" aria-current="page">');
+};
+
+/** The reading order for previous/next links (search is a tool, not a chapter). */
+const CHAIN = DOC_PAGES.filter((page) => page.target !== 'search.html');
+
+function prevNextFor(target) {
+  const i = CHAIN.findIndex((page) => page.target === target);
+  if (i < 0) return '';
+  const prev = CHAIN[i - 1], next = CHAIN[i + 1];
+  if (!prev && !next) return '';
+  return '<nav class="prev-next" aria-label="Documentation pages">' +
+    (prev ? '<a rel="prev" href="' + prev.target + '"><span>Previous</span>' + escapeHtml(prev.title) + '</a>' : '') +
+    (next ? '<a rel="next" class="next" href="' + next.target + '"><span>Next</span>' + escapeHtml(next.title) + '</a>' : '') +
+    '</nav>';
+}
+
+/** Markdown source file name -> generated page, from the manifest. */
+const SOURCE_TARGET = new Map(DOC_PAGES.filter((page) => page.source)
+  .map((page) => [page.source.split('/').pop(), page.target]));
+
+/** Rewrites a Markdown link for the documentation layout, where .md files are rendered pages. */
+function siteLink(href, source = '') {
+  const md = /^(?:\.\.\/)?(?:docs\/)?([A-Za-z0-9._-]+\.md)(#.*)?$/.exec(href);
+  if (md && SOURCE_TARGET.has(md[1])) return SOURCE_TARGET.get(md[1]) + (md[2] || '');
+  const map = [
+    [/^\.\.\/README\.md(#.*)?$/, (m, hash) => 'docs.html' + (hash || '')],
+    [/^\.\.\/README\.md$/, () => 'docs.html'],
+    [/^docs\/(#.*)?$/, (m, hash) => 'docs.html' + (hash || '')],
+    [/^README\.md(#.*)?$/, (m, hash) => 'docs.html' + (hash || '')],
+    [/^\.\.\/docs\/API\.md(#.*)?$/, (m, hash) => 'api.html' + (hash || '')],
+    [/^docs\/API\.md(#.*)?$/, (m, hash) => 'api.html' + (hash || '')],
+    [/^API\.md(#.*)?$/, (m, hash) => 'api.html' + (hash || '')],
+    [/^\.\.\/docs\/FEATURES\.md(#.*)?$/, (m, hash) => 'features.html' + (hash || '')],
+    [/^docs\/FEATURES\.md(#.*)?$/, (m, hash) => 'features.html' + (hash || '')],
+    [/^FEATURES\.md(#.*)?$/, (m, hash) => 'features.html' + (hash || '')],
+    [/^\.\.\/docs\/OPTIONS\.md(#.*)?$/, (m, hash) => 'options.html' + (hash || '')],
+    [/^docs\/OPTIONS\.md(#.*)?$/, (m, hash) => 'options.html' + (hash || '')],
+    [/^OPTIONS\.md(#.*)?$/, (m, hash) => 'options.html' + (hash || '')],
+    [/^\.\.\/docs\/TRANSLATING\.md(#.*)?$/, (m, hash) => 'translating.html' + (hash || '')],
+    [/^docs\/TRANSLATING\.md(#.*)?$/, (m, hash) => 'translating.html' + (hash || '')],
+    [/^\.\.\/docs\/FRAMEWORKS\.md(#.*)?$/, (m, hash) => 'frameworks.html' + (hash || '')],
+    [/^docs\/FRAMEWORKS\.md(#.*)?$/, (m, hash) => 'frameworks.html' + (hash || '')],
+    [/^\.\.\/docs\/SAVE-ENDPOINTS\.md(#.*)?$/, (m, hash) => 'save.html' + (hash || '')],
+    [/^docs\/SAVE-ENDPOINTS\.md(#.*)?$/, (m, hash) => 'save.html' + (hash || '')],
+    [/^\.\.\/docs\/A11Y-TESTING\.md(#.*)?$/, (m, hash) => 'a11y.html' + (hash || '')],
+    [/^docs\/A11Y-TESTING\.md(#.*)?$/, (m, hash) => 'a11y.html' + (hash || '')],
+    [/^\.\.\/docs\/MIGRATING\.md(#.*)?$/, (m, hash) => 'migrating.html' + (hash || '')],
+    [/^docs\/MIGRATING\.md(#.*)?$/, (m, hash) => 'migrating.html' + (hash || '')],
+    [/^\.\.\/docs\/DEVELOPING\.md(#.*)?$/, (m, hash) => 'developing.html' + (hash || '')],
+    [/^docs\/DEVELOPING\.md(#.*)?$/, (m, hash) => 'developing.html' + (hash || '')],
+    [/^\.\.\/SECURITY-NOTES\.md(#.*)?$/, (m, hash) => 'security.html' + (hash || '')],
+    [/^SECURITY-NOTES\.md(#.*)?$/, (m, hash) => 'security.html' + (hash || '')],
+    [/^\.\.\/CHANGELOG\.md(#.*)?$/, (m, hash) => 'changelog.html' + (hash || '')],
+    [/^CHANGELOG\.md(#.*)?$/, (m, hash) => 'changelog.html' + (hash || '')],
+    // docs/*.md links are written relative to docs/; the rendered page sits in the project root.
+    [/^\.\.\/(?!\.\.\/)(.+)$/, (m, rest) => rest]
+  ];
+  for (const [re, make] of map) {
+    const m = re.exec(href);
+    if (m) return make(m[0], m[1]);
+  }
+  // A docs source names its neighbours and images relative to docs/, but the rendered page sits in
+  // the project root. Resolve the source-relative path, and use it when the file is really there.
+  if (source && !/^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(href)) {
+    const [pathPart, ...hashParts] = href.split('#');
+    const rel = join(dirname(source), pathPart).split(sep).join('/');
+    if (rel && existsSync(join(ROOT, rel))) return rel + (hashParts.length ? '#' + hashParts.join('#') : '');
+  }
+  return href;
+}
+
+const seen = new Map();
+const anchor = (text) => {
+  const base = slugify(text);
+  const n = (seen.get(base) || 0) + 1;
+  seen.set(base, n);
+  return n === 1 ? base : base + '-' + n;
+};
+
+/* ---------- page furniture ---------- */
+
+const stripTags = (html) => html.replace(/<[^>]+>/g, ' ')
+  .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+  .replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+  .replace(/\s+/g, ' ').trim();
+
+const excerpt = (html, limit = 200) => {
+  const text = stripTags(html);
+  if (text.length <= limit) return text;
+  const cut = text.slice(0, limit);
+  return cut.slice(0, Math.max(cut.lastIndexOf(' '), 40)).trim() + '…';
+};
+
+function headingsIn(html) {
+  return [...html.matchAll(/<h([23]) id="([^"]+)">([\s\S]*?)<\/h\1>/g)]
+    .map((m) => ({ level: Number(m[1]), id: m[2], text: stripTags(m[3]) }));
+}
+
+/** A compact "On this page" list, inserted after the page lead. */
+function withToc(body) {
+  const headings = headingsIn(body);
+  if (!headings.length) return body;
+  const h2s = headings.filter((h) => h.level === 2).length;
+  const shown = headings.filter((h) => h.level === 2 || (h2s <= 10 && h.level === 3));
+  if (shown.length < 3) return body;
+  const toc = '<nav class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol>' +
+    shown.map((h) => '<li' + (h.level === 3 ? ' class="toc-sub"' : '') + '><a href="#' + escapeHtml(h.id) + '">' +
+      escapeHtml(h.text) + '</a></li>').join('') + '</ol></nav>';
+  const lead = /<p class="lead">[\s\S]*?<\/p>/.exec(body);
+  if (lead) return body.replace(lead[0], lead[0] + '\n' + toc);
+  const heading = /<h1>[\s\S]*?<\/h1>/.exec(body);
+  return heading ? body.replace(heading[0], heading[0] + '\n' + toc) : toc + body;
+}
+
+/* ---------- search index ---------- */
+
+const SEARCH = [];
+// The prose excerpt is short, so option and command names are indexed separately from <code> tokens.
+// Otherwise a search for `submitBy` would miss the table row that documents it.
+const keywords = (html, limit = 80) => {
+  const words = [...new Set(
+    [...html.matchAll(/<code>([\s\S]*?)<\/code>/g)].map((m) => stripTags(m[1])).filter(Boolean))];
+  // Keep whole tokens: a hard slice would cut the last option name in half and make it unfindable.
+  const kept = [];
+  let length = 0;
+  for (const word of words) {
+    if (length + word.length + 1 > limit) break;
+    kept.push(word);
+    length += word.length + 1;
+  }
+  return kept.join(' ');
+};
+
+function indexPage(target, title, html) {
+  SEARCH.push({ p: target, t: title, h: '', a: '', x: excerpt(html, 200), k: keywords(html, 160) });
+  const all = [...html.matchAll(/<h([23]) id="([^"]+)">([\s\S]*?)<\/h\1>/g)];
+  all.forEach((m, i) => {
+    const start = m.index + m[0].length;
+    const end = i + 1 < all.length ? all[i + 1].index : html.length;
+    const section = html.slice(start, end);
+    SEARCH.push({
+      p: target,
+      t: title,
+      h: stripTags(m[3]),
+      a: m[2],
+      x: excerpt(section, 150),
+      k: keywords(section)
+    });
+  });
+}
+
+/* ---------- writing ---------- */
+
+const written = [];
+
+// The previous build's page set, so a page removed from the manifest does not keep being served.
+const STATE_FILE = join(ROOT, '.docs-pages.json');
+let previousPages = [];
+try { previousPages = JSON.parse(readFileSync(STATE_FILE, 'utf8')); } catch { /* first build */ }
+
+function writePage(target, { title, body, toc = true, source = '', from = '', head = '' }) {
+  const finalBody = toc ? withToc(body) : body;
+  const entry = DOC_PAGES.find((page) => page.target === target);
+  const provenance = from || source || (entry && entry.source);
+  if (!provenance) throw new Error('build-docs: ' + target + ' needs a source or `from` for its footer');
+  // A plugin page sits in plugins/<name>/, two levels below the root the assets and links use.
+  const base = '../'.repeat(target.split('/').length - 1);
+  mkdirSync(dirname(join(ROOT, target)), { recursive: true });
+  writeFileSync(join(ROOT, target), documentPage({
+    base,
+    title,
+    body: finalBody,
+    head,
+    nav: navFor(target, base),
+    prevNext: prevNextFor(target),
+    meta: 'AuroraDocs v' + escapeHtml(VERSION) + ' · generated from ' + escapeHtml(provenance)
+  }));
+  written.push(target);
+}
+
+/* ---------- the Markdown pages ---------- */
+
+// Filled from the rendered API page below, so the plugin pages point at the anchors that page
+// actually has (duplicate headings get a numeric suffix during rendering).
+let apiSections = [];
+
+for (const page of DOC_PAGES) {
+  if (!page.source) continue;
+  seen.clear();
+  const raw = readFileSync(join(ROOT, page.source), 'utf8');
+  // The document's own H1 becomes the page heading, so the body does not start with a second one.
+  const headingMatch = /^#\s+(.+)$/m.exec(raw);
+  const heading = headingMatch ? headingMatch[1].trim() : page.title;
+  const markdown = raw.replace(/^#\s+[^\n]*\n+/, '');
+  const body = '<h1>' + escapeHtml(heading) + '</h1>\n' +
+    renderMarkdown(markdown, { link: (href) => siteLink(href, page.source), anchor });
+  if (page.target === 'api.html') apiSections = headingsIn(body);
+  indexPage(page.target, page.title, body);
+  writePage(page.target, { title: page.title, body });
+}
+
+/* ---------- the examples gallery ---------- */
+
+// The plugin list is needed here (the gallery links the plugin pages an example loads) as well as
+// for the catalog below, so it is read once, before either.
+const manifest = JSON.parse(readFileSync(join(ROOT, 'plugins/manifest.json'), 'utf8'));
+const moduleNames = new Set((manifest.modules || []).map((e) => e.name));
+const pluginEntries = (manifest.modules || []).concat(manifest.plugins || []);
+
+// The list in index.html is the curated one (docs-drift fails if an example page is missing from
+// it), so the gallery is generated from it rather than kept as a third hand-written list.
+const indexSource = readFileSync(join(ROOT, 'index.html'), 'utf8');
+const entries = [];
+for (const m of indexSource.matchAll(/<li><a href="examples\/([a-z0-9-]+\.html)">([^<]+)<\/a>:\s*([\s\S]*?)<\/li>/g)) {
+  entries.push({ file: m[1], title: m[2], description: m[3].replace(/<[^>]+>/g, '').trim() });
+}
+// A page needs a backend when it calls one, not because a hand-written list says so.
+const needsBackend = (file) => /(?:filemanager\/save\.php|vendor\/fm\.php|revisions\/index\.php)/
+  .test(readFileSync(join(ROOT, 'examples', file), 'utf8'));
+// Which plugins an example loads comes from its own source — the `plugins` option and any
+// `<script src="plugins/...">` — so the gallery links the plugin pages without a third list.
+const pluginsInExample = (file) => {
+  const html = readFileSync(join(ROOT, 'examples', file), 'utf8');
+  const names = new Set();
+  for (const m of html.matchAll(/plugins:\s*\[([^\]]*)\]/g)) {
+    for (const name of m[1].matchAll(/'([A-Za-z0-9_-]+)'|"([A-Za-z0-9_-]+)"/g)) names.add(name[1] || name[2]);
+  }
+  for (const m of html.matchAll(/plugins\/([\w-]+)\/aurora-[\w-]+\.js/g)) names.add(m[1]);
+  return [...names].filter((name) => pluginEntries.some((e) => e.name === name && !moduleNames.has(name)));
+};
+const cards = entries.map((e) => {
+  const used = pluginsInExample(e.file);
+  return '<li><a href="examples/' + e.file + '">' + escapeHtml(e.title) + '</a>' +
+    '<p>' + escapeHtml(e.description) + '</p>' +
+    (used.length ? '<p>Plugins: ' + used.map((name) => '<a href="' + pluginPage(name) + '">' + escapeHtml(name) + '</a>').join(', ') + '</p>' : '') +
+    (needsBackend(e.file) ? '<p class="tag">Needs PHP and a backend</p>' : '') + '</li>';
+}).join('\n');
+const galleryBody = '<h1>Examples</h1>' +
+  '<p class="lead">Every page below is the complete source in <code>examples/</code>. Each one ends with ' +
+  'an <strong>Options on this page</strong> section: the options it sets and the functions it calls.</p>' +
+  '<ul class="cards">' + cards + '</ul>';
+indexPage('examples.html', 'Examples', galleryBody);
+for (const e of entries) {
+  SEARCH.push({ p: 'examples/' + e.file, t: e.title, h: '', a: '', x: e.description });
+}
+writePage('examples.html', { title: 'Examples', body: galleryBody, from: 'index.html' });
+
+/* ---------- one page per plugin, generated from the manifest ---------- */
+
+// The pages say only what the repository says: file names and sizes from disk, dependencies from
+// plugins/manifest.json, and the example pages that actually load the file. No prose to drift.
+const examplePages = readdirSync(join(ROOT, 'examples')).filter((f) => f.endsWith('.html')).sort();
+// Every page that can load a plugin, not just the examples: the demo and the playground do too, and
+// "Loaded by" is the catalog's main discovery signal.
+const loaderSources = ['index.html', 'playground.html']
+  .concat(examplePages.map((f) => 'examples/' + f))
+  .filter((target) => existsSync(join(ROOT, target)))
+  .map((target) => ({ target, html: readFileSync(join(ROOT, target), 'utf8') }));
+const kb = (bytes) => (bytes / 1024).toFixed(1) + ' KB';
+const loadedBy = (entry) => {
+  // Pages load the readable file; accept the minified twin too, so a page that switches does not
+  // silently lose its place on the plugin page.
+  const names = ['plugins/' + entry.file, 'plugins/' + entry.file.replace(/\.js$/, '.min.js')];
+  return loaderSources
+    .filter((source) => names.some((name) => source.html.indexOf(name) >= 0))
+    .map((source) => source.target);
+};
+const apiHeading = (id) => {
+  const section = apiSections.find((h) => h.id === id);
+  return section ? section.text : '';
+};
+
+const loaderList = (targets, base = '') => targets.length
+  ? targets.slice(0, 2).map((t) => '<a href="' + base + t + '">' + escapeHtml(t) + '</a>').join(', ') +
+    (targets.length > 2 ? ' +' + (targets.length - 2) : '')
+  : '—';
+
+const pluginSourceCell = (e) => '<td><a href="plugins/' + escapeHtml(e.file) + '"><code>' + escapeHtml(e.file.split('/').pop()) + '</code></a></td>';
+const pluginSizeCells = (e) =>
+  '<td>' + kb(statSync(join(ROOT, 'plugins', e.file)).size) + '</td>' +
+  '<td>' + kb(statSync(join(ROOT, 'plugins', e.file.replace(/\.js$/, '.min.js'))).size) + '</td>';
+
+// Base modules and optional plugins are different things to a reader choosing what to load, so the
+// catalog shows them as two tables instead of one undifferentiated list.
+const tableHead = (cells) => '<thead><tr>' + cells.map((c) => '<th scope="col">' + c + '</th>').join('') + '</tr></thead>';
+const moduleRows = pluginEntries.filter((e) => moduleNames.has(e.name)).map((e) =>
+  '<tr><td><a href="' + pluginPage(e.name) + '"><code>' + escapeHtml(e.name) + '</code></a></td>' +
+  '<td><code>' + escapeHtml(e.global || '—') + '</code></td>' +
+  '<td>' + pluginSourceCell(e) + '</td>' + pluginSizeCells(e) +
+  '<td>' + loaderList(loadedBy(e)) + '</td></tr>').join('\n');
+const pluginRows = pluginEntries.filter((e) => !moduleNames.has(e.name)).map((e) =>
+  '<tr><td><a href="' + pluginPage(e.name) + '"><code>' + escapeHtml(e.name) + '</code></a></td>' +
+  '<td>' + (e.requires && e.requires.length ? e.requires.map((r) => '<a href="' + pluginPage(r) + '"><code>' + escapeHtml(r) + '</code></a>').join(', ') : '—') + '</td>' +
+  '<td>' + (e.content ? '<a href="plugins/' + escapeHtml(e.content) + '/index.json"><code>' + escapeHtml(e.content) + '</code></a>' : '—') + '</td>' +
+  pluginSourceCell(e) + pluginSizeCells(e) +
+  '<td>' + loaderList(loadedBy(e)) + '</td></tr>').join('\n');
+const modulesBody = moduleRows
+  ? '<h2>Base modules</h2><div class="table-wrap"><table>' +
+    tableHead(['Module', 'Global', 'Source', 'Minified', 'Loaded by']) + '<tbody>' + moduleRows + '</tbody></table></div>'
+  : '';
+const pluginsTableBody = '<h2>Plugins</h2><div class="table-wrap"><table>' +
+  tableHead(['Plugin', 'Needs', 'Content', 'Source', 'Minified', 'Loaded by']) + '<tbody>' + pluginRows + '</tbody></table></div>';
+
+// A plugin's own folder does not always hold everything it reads: the Blocks picker's library is in
+// plugins/blocks/content/, next to the unrelated Block outlines plugin. Say where each one is.
+const contentNotes = pluginEntries.filter((e) => e.content)
+  .map((e) => '<code>' + escapeHtml(e.name) + '</code> reads <code>plugins/' + escapeHtml(e.content) + '/</code>');
+
+const pluginsBody = '<h1>Plugins</h1>' +
+  '<p class="lead">' + pluginEntries.length + ' shipped files, each optional. Every page below is generated from ' +
+  '<code>plugins/manifest.json</code> and the files on disk, and every example links back to the one it demonstrates. ' +
+  'Pick only what you need on <a href="builder.html">Build a bundle</a>.</p>' +
+  (contentNotes.length ? '<p class="lead">Content folders: ' + contentNotes.join(', ') + '. A plugin\'s demo page names the folder it reads.</p>' : '') +
+  '<p class="lead">Each plugin has its own page with a live editor: <strong>Try it</strong> mounts the ' +
+  'plugin exactly as the snippet below the demo shows. The <a href="plugin-guide.html">plugin guide</a> ' +
+  'explains the folder layout, the manifest and the packaging rules. <a href="plugins/registry.json">plugins/registry.json</a> ' +
+  'is the same list with sizes and SHA-256 hashes, for a CDN or an integrity pin.</p>' +
+  // 38 rows are a list, not a lookup: a filter keeps browser find from being the only way to reach
+  // a name. It only hides rows; without JavaScript the whole table is still there.
+  '<p class="lead"><label for="plugin-filter">Filter</label> ' +
+  '<input id="plugin-filter" type="search" placeholder="name, feature or example" ' +
+  'style="font: inherit; padding: .35rem .5rem; border: 1px solid var(--line); border-radius: 8px;"> ' +
+  '<button type="button" id="plugin-filter-clear" style="font: inherit; padding: .35rem .6rem; border: 1px solid var(--line); border-radius: 8px; background: var(--code); color: inherit; cursor: pointer;" hidden>Clear</button></p>' +
+  '<p class="search-meta" id="plugin-filter-count" role="status" aria-live="polite"></p>' +
+  modulesBody + pluginsTableBody +
+  '<p class="search-meta" id="plugin-filter-empty" hidden>No plugin matches that filter. Try a name, a feature or an example page.</p>' +
+  '<script>(function () {\n' +
+  "  var input = document.getElementById('plugin-filter');\n" +
+  "  var clear = document.getElementById('plugin-filter-clear');\n" +
+  "  var count = document.getElementById('plugin-filter-count');\n" +
+  "  var empty = document.getElementById('plugin-filter-empty');\n" +
+  "  var rows = [].slice.call(document.querySelectorAll('.table-wrap tbody tr'));\n" +
+  '  function apply() {\n' +
+  "    var query = input.value.trim().toLowerCase();\n" +
+  '    var shown = 0;\n' +
+  '    rows.forEach(function (row) {\n' +
+  "      var match = !query || row.textContent.toLowerCase().indexOf(query) >= 0;\n" +
+  '      row.hidden = !match;\n' +
+  '      if (match) shown++;\n' +
+  '    });\n' +
+  '    clear.hidden = !query;\n' +
+  "    count.textContent = query ? shown + ' of ' + rows.length + ' rows' : '';\n" +
+  '    empty.hidden = !query || shown > 0;\n' +
+  '  }\n' +
+  "  input.addEventListener('input', apply);\n" +
+  "  clear.addEventListener('click', function () { input.value = ''; apply(); input.focus(); });\n" +
+  '  apply();\n' +
+  '})();</script>';
+indexPage('plugins.html', 'Plugins', pluginsBody);
+writePage('plugins.html', { title: 'Plugins', body: pluginsBody, from: 'plugins/manifest.json' });
+
+/**
+ * The demo harness: options as JSON, a status line, and a setup button when a plugin needs one.
+ * `demo.loadByName` mounts through AuroraDocs.loadPlugins() instead of <script> tags;
+ * `demo.focus` puts the caret where a selection-dependent command becomes enabled.
+ */
+function demoJs(demo, options) {
+  const name = options.plugins[0];
+  const caretSelector = demo.focus === 'code' ? 'pre code' : demo.focus === 'cell' ? 'td'
+    : demo.focus === 'text' ? 'p' : null;
+  const caret = caretSelector
+    ? "        var target = ed.editable && ed.editable.querySelector('" + caretSelector + "');\n" +
+      '        if (target) {\n' +
+      '          var range = document.createRange();\n' +
+      '          range.setStart(target.firstChild || target, 0);\n' +
+      '          range.collapse(true);\n' +
+      '          var selection = window.getSelection();\n' +
+      '          if (selection) { selection.removeAllRanges(); selection.addRange(range); }\n' +
+      '          if (ed.focus) ed.focus();\n' +
+      '        }\n'
+    : '';
+  const status = demo.loadByName
+    ? 'The editor above is live, loaded by name from plugins/manifest.json.'
+    : 'The editor above is live. The plugin is loaded and its button is in the toolbar.';
+  return '(function () {\n' +
+    "  var status = document.getElementById('ad-demo-status');\n" +
+    '  function set(text) { status.textContent = text; }\n' +
+    "  window.addEventListener('unhandledrejection', function (e) {\n" +
+    "    set('The demo reported an error: ' + ((e.reason && e.reason.message) || e.reason));\n" +
+    '  });\n' +
+    "  try {\n" +
+    (demo.loadByName
+      ? "    AuroraDocs.loadPlugins(['" + name + "'], { base: '../../plugins/' })\n" +
+        '      .then(function () {\n' +
+        "        return AuroraDocs.create(document.getElementById('ad-demo-editor'), " + JSON.stringify(options) + ');\n' +
+        '      })\n'
+      : "    Promise.resolve(AuroraDocs.create(document.getElementById('ad-demo-editor'), " + JSON.stringify(options) + '))\n') +
+    '      .then(function (ed) {\n' +
+    "        set('" + status + "');\n" +
+    caret +
+    '      })\n' +
+    "      .catch(function (err) { set('The demo could not start: ' + (err && err.message ? err.message : err)); });\n" +
+    "  } catch (err) { set('The demo could not start: ' + (err && err.message ? err.message : err)); }\n" +
+    (demo.setup ? "  document.getElementById('ad-demo-setup').addEventListener('click', function () {\n" +
+      demo.setup.code + '  });\n' : '') +
+    '})();';
+}
+
+const pluginHead = '<link rel="stylesheet" href="../../dist/auroradocs.min.css">\n<style>\n' +
+  '  .ad-demo { border: 1px solid var(--line); border-radius: 10px; margin: 1rem 0; overflow: hidden; }\n' +
+  '  #ad-demo-editor { min-height: 280px; }\n' +
+  '  .ad-demo-setup { padding: 0 .75rem; }\n' +
+  '  .ad-demo-button { font: inherit; padding: .4rem .75rem; border-radius: 8px; border: 1px solid var(--line); background: var(--code); color: inherit; cursor: pointer; }\n' +
+  '  .ad-demo-status { color: var(--muted); font-size: 13px; margin: .5rem 0 0; padding: 0 .75rem .75rem; }\n' +
+  '  .snippet { position: relative; }\n' +
+  '  .snippet .ad-copy { position: absolute; right: .5rem; top: .5rem; font: inherit; font-size: 13px; padding: .25rem .55rem; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: inherit; cursor: pointer; }\n' +
+  '</style>\n<script src="../../docs-copy.js" defer></script>';
+
+for (const e of pluginEntries) {
+  const source = join(ROOT, 'plugins', e.file);
+  const min = e.file.replace(/\.js$/, '.min.js');
+  const minName = min.split('/').pop();
+  const loaded = loadedBy(e);
+  // This page lives two folders down, so every link out of it goes back to the root first.
+  const deps = (e.requires || []).map((r) => {
+    const dep = pluginEntries.find((p) => p.name === r);
+    return dep ? '<a href="../../' + pluginPage(r) + '"><code>' + escapeHtml(r) + '</code></a>' : '<code>' + escapeHtml(r) + '</code>';
+  });
+  // The anchor comes from the manifest, so a new plugin's page links its section without a second map.
+  const apiAnchor = e.api || 'plugins';
+  const apiText = apiHeading(apiAnchor);
+  // Entries that read files from another folder say so in the table and in a sentence under the lead.
+  const contentDir = e.content ? join(ROOT, 'plugins', e.content) : null;
+  const contentFiles = contentDir && existsSync(contentDir) ? readdirSync(contentDir).length : 0;
+  const contentRow = e.content
+    ? '<tr><th scope="row">Content</th><td><code><a href="../../plugins/' + escapeHtml(e.content) + '/index.json">plugins/' +
+      escapeHtml(e.content) + '/</a></code> · ' + contentFiles + ' files</td></tr>'
+    : '';
+  const snippet = ['<script src="dist/auroradocs.min.js"></script>']
+    .concat((e.requires || []).map((r) => {
+      const dep = pluginEntries.find((p) => p.name === r);
+      return dep ? '<script src="plugins/' + dep.file.replace(/\.js$/, '.min.js') + '"></script>' : '';
+    }))
+    .filter(Boolean)
+    .concat(['<script src="plugins/' + min + '"></script>'])
+    .join('\n');
+  // A live editor is the point of the page: the plugin is loaded exactly as the snippet shows below it.
+  const demo = pluginDemo(e);
+  const demoOptions = {
+    id: 'demo-' + e.name,
+    iconPath: '../../icons/',
+    langPath: '../../lang/',
+    plugins: [e.name],
+    initialContent: demo.html || ''
+  };
+  if (demo.options) demoOptions.pluginOptions = demo.options;
+  // A by-name demo loads the plugin (and its dependencies) through the manifest, so it carries no
+  // plugin <script> tags at all: the loader is what the page exercises.
+  const demoScript = demo.skip ? '' :
+    ['<script src="../../dist/auroradocs.min.js"></script>']
+      .concat(demo.loadByName ? [] : (e.requires || []).map((r) => {
+        const dep = pluginEntries.find((p) => p.name === r);
+        return dep ? '<script src="../' + escapeHtml(dep.file.replace(/\.js$/, '.min.js')) + '"></script>' : '';
+      }))
+      .filter(Boolean)
+      .concat(demo.loadByName ? [] : ['<script src="' + escapeHtml(minName) + '"></script>'])
+      .concat(['<script>' + demoJs(demo, demoOptions) + '</script>'])
+      .join('\n');
+  const demoBlock = demo.skip
+    ? '<h2 id="try-it">Try it</h2><p class="plugin-note">' + demo.skip + '</p>'
+    : '<h2 id="try-it">Try it</h2>' +
+      '<p class="lead">' + (demo.loadByName
+        ? 'A real editor with this plugin loaded by name from <code>plugins/manifest.json</code>: ' +
+          '<code>AuroraDocs.loadPlugins(\'' + escapeHtml(e.name) + '\', { base: \'../../plugins/\' })</code>. ' +
+          'There is no plugin <code>&lt;script&gt;</code> tag on this page.'
+        : 'A real editor with this plugin loaded, from <code>plugins/' + escapeHtml(e.file) + '</code>. ' +
+          'The same load order is in the snippet under it.') + '</p>' +
+      '<div class="ad-demo"' + (demo.loadByName ? ' data-load="by-name"' : '') + '><div id="ad-demo-editor"></div>' +
+      (demo.setup ? '<p class="ad-demo-setup"><button type="button" class="ad-demo-button" id="ad-demo-setup">' +
+        escapeHtml(demo.setup.label) + '</button></p>' : '') +
+      '<p class="ad-demo-status" id="ad-demo-status" role="status">Loading the plugin…</p></div>' +
+      demoScript;
+  const body = '<h1><code>' + escapeHtml(e.name) + '</code></h1>' +
+    '<p class="lead">' + (moduleNames.has(e.name) ? 'Base module' : 'Plugin') +
+      (e.description ? ' · ' + escapeHtml(e.description) : '.') + '</p>' +
+    '<p class="lead">' + (loaded.length
+      ? 'Loaded by ' + loaded.map((t) => '<a href="../../' + escapeHtml(t) + '">' + escapeHtml(t) + '</a>').join(', ') + '.'
+      : 'No page loads it by default; the demo below is where to try it.') + '</p>' +
+    (e.note ? '<p class="plugin-note">' + escapeHtml(e.note) + '</p>' : '') +
+    '<div class="table-wrap"><table><tbody>' +
+    '<tr><th scope="row">Source</th><td><a href="../../plugins/' + escapeHtml(e.file) + '"><code>plugins/' + escapeHtml(e.file) + '</code></a> · ' + kb(statSync(source).size) + '</td></tr>' +
+    '<tr><th scope="row">Minified</th><td><a href="../../plugins/' + escapeHtml(min) + '"><code>plugins/' + escapeHtml(min) + '</code></a> · ' + kb(statSync(join(ROOT, 'plugins', min)).size) + '</td></tr>' +
+    contentRow +
+    '<tr><th scope="row">Needs</th><td>' + (deps.length ? deps.join(', ') : 'only the core') + '</td></tr>' +
+    '<tr><th scope="row">Options</th><td><a href="../../api.html#' + escapeHtml(apiAnchor) + '">' +
+      (apiText ? 'In the API reference, under ' + escapeHtml(apiText) : 'In the API reference') + '</a>.</td></tr>' +
+    '<tr><th scope="row">Guide</th><td><a href="../../plugins.html">The plugin catalog</a> · ' +
+      '<a href="../../plugin-guide.html">folders, manifest and packaging</a></td></tr>' +
+    '</tbody></table></div>' +
+    demoBlock +
+    '<h2>Load it</h2><div class="snippet"><button type="button" class="ad-copy" data-copy="snippet-' + escapeHtml(e.name) + '">Copy snippet</button>' +
+    '<pre><code id="snippet-' + escapeHtml(e.name) + '">' + escapeHtml(snippet) + '</code></pre></div>' +
+    '<p>Or let the page load it by name: <code>AuroraDocs.loadPlugins(\'' + escapeHtml(e.name) + '\')</code>. ' +
+    'A page inside <code>plugins/&lt;name&gt;/</code> passes the folder as the base: ' +
+    '<code>{ base: \'../../plugins/\' }</code>. Add the CSS once, from <code>dist/auroradocs.min.css</code>.</p>';
+  indexPage(pluginPage(e.name), e.name, body);
+  writePage(pluginPage(e.name), { title: e.name, body, toc: false, from: 'plugins/manifest.json', head: pluginHead });
+}
+
+// A plugin that no longer ships must not keep a page, and pages from the old flat layout
+// (plugin-<name>.html at the root) are removed rather than left behind.
+const current = new Set(written);
+for (const f of readdirSync(ROOT)) {
+  if (/^plugin-[A-Za-z0-9_-]+\.html$/.test(f) && !current.has(f)) rmSync(join(ROOT, f));
+}
+
+/* ---------- search ---------- */
+
+const SEARCH_JS = String.raw`(function () {
+  var data = JSON.parse(document.getElementById('search-data').textContent);
+  var form = document.getElementById('search-form');
+  var input = document.getElementById('q');
+  var list = document.getElementById('search-results');
+  var meta = document.getElementById('search-meta');
+  function esc(text) {
+    return String(text).replace(/[&<>"]/g, function (c) {
+      return c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : '&quot;';
+    });
+  }
+  function mark(text, terms) {
+    var out = esc(text);
+    terms.forEach(function (t) {
+      if (!t) return;
+      var safe = t.replace(/[.*+?^$()|[\]\\]/g, '\\$&');
+      out = out.replace(new RegExp('(' + safe + ')', 'gi'), '<mark>$1</mark>');
+    });
+    return out;
+  }
+  function run(query) {
+    var terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+    var hits = [];
+    data.forEach(function (entry) {
+      var haystack = (entry.t + ' ' + entry.h + ' ' + entry.x + ' ' + (entry.k || '')).toLowerCase();
+      var score = 0;
+      var every = true;
+      var title = entry.t.toLowerCase(), heading = entry.h.toLowerCase(), keys = (entry.k || '').toLowerCase();
+      terms.forEach(function (t) {
+        var count = haystack.split(t).length - 1;
+        if (!count) { every = false; return; }
+        score += count;
+        // An exact heading or keyword is a stronger signal than a mention in the prose: a search
+        // for an option name should land on the row that documents it, not on a page that only
+        // mentions it in passing.
+        if (heading === t) score += 40;
+        else if (heading.indexOf(t) === 0) score += 18;
+        else if (heading.indexOf(t) >= 0) score += 10;
+        if (title === t) score += 24;
+        else if (title.indexOf(t) >= 0) score += 5;
+        if (keys.split(/\s+/).indexOf(t) >= 0) score += 14;
+        else if (keys.indexOf(t) >= 0) score += 4;
+        if (entry.p.toLowerCase().indexOf(t) >= 0) score += 3;
+      });
+      // A section is narrower than the page it belongs to, so it wins when both match.
+      if (entry.h) score += 2;
+      if (every) hits.push({ entry: entry, score: score });
+    });
+    hits.sort(function (a, b) { return b.score - a.score; });
+    var shown = hits.slice(0, 60);
+    list.innerHTML = shown.map(function (hit) {
+      var entry = hit.entry;
+      var href = entry.p + (entry.a ? '#' + entry.a : '');
+      var head = entry.h || entry.t;
+      var sub = entry.h ? entry.t : '';
+      return '<li><a href="' + href + '">' + mark(head, terms) + '</a>' +
+        (sub ? ' <span class="search-meta">' + esc(sub) + '</span>' : '') +
+        '<p>' + mark(entry.x, terms) + '</p></li>';
+    }).join('');
+    if (!terms.length) { meta.textContent = 'Type a word to search.'; return; }
+    meta.textContent = hits.length
+      ? hits.length + (hits.length === 1 ? ' result' : ' results') + (hits.length > shown.length ? ' (first 60 shown)' : '')
+      : 'No matches. Try a shorter or different word.';
+  }
+  function setQuery(query) {
+    history.replaceState(null, '', query ? '?q=' + encodeURIComponent(query) : location.pathname);
+  }
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    var query = input.value.trim();
+    setQuery(query);
+    run(query);
+  });
+  // The address follows what is typed, so a copied URL and the Back button agree with the results.
+  input.addEventListener('input', function () {
+    var query = input.value.trim();
+    setQuery(query);
+    run(query);
+  });
+  function links() { return [].slice.call(list.querySelectorAll('a')); }
+  input.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') {
+      input.value = '';
+      setQuery('');
+      run('');
+      return;
+    }
+    if (event.key === 'ArrowDown') {
+      var first = links()[0];
+      if (first) { event.preventDefault(); first.focus(); }
+    }
+  });
+  list.addEventListener('keydown', function (event) {
+    var all = links(), i = all.indexOf(document.activeElement);
+    if (i < 0) return;
+    if (event.key === 'ArrowDown' && all[i + 1]) { event.preventDefault(); all[i + 1].focus(); }
+    if (event.key === 'ArrowUp') { event.preventDefault(); (i ? all[i - 1] : input).focus(); }
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+    var el = document.activeElement;
+    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
+    event.preventDefault();
+    input.focus();
+    input.select();
+  });
+  var initial = new URLSearchParams(location.search).get('q') || '';
+  input.value = initial;
+  run(initial);
+  if (!initial) input.focus();
+})();`;
+
+// One page carries the index and filters it in the browser. Keeping the data on one page means the
+// other pages stay small, and it works when the folder is opened from disk as well as through Apache.
+const PAGE_COUNT = DOC_PAGES.length + pluginEntries.length;
+const searchBody = '<h1>Search the documentation</h1>' +
+  '<p class="lead">Every section of the ' + PAGE_COUNT + ' documentation pages, filtered in your browser. ' +
+  'Nothing is sent anywhere.</p>' +
+  '<form class="search-form" id="search-form" role="search" action="search.html" method="get">' +
+  '<input id="q" name="q" type="search" aria-label="Search the documentation" placeholder="e.g. save, submitBy, ribbon, plugins">' +
+  '<button type="submit">Search</button></form>' +
+  '<noscript><p>JavaScript is off, so the filter cannot run. Every page is in the navigation above, ' +
+  'and the <a href="docs.html">guide</a> is the place to start.</p></noscript>' +
+  '<p class="search-meta" id="search-meta" role="status" aria-live="polite"></p>' +
+  '<p class="search-meta">Press <kbd>/</kbd> anywhere on this page to search; <kbd>↓</kbd> and <kbd>↑</kbd> move through results, <kbd>Enter</kbd> opens one.</p>' +
+  '<ul class="search-results" id="search-results"></ul>' +
+  '<script id="search-data" type="application/json">' + JSON.stringify(SEARCH).replace(/</g, '\\u003c') + '</script>' +
+  '<script>' + SEARCH_JS + '</script>';
+writeFileSync(join(ROOT, 'search.html'), documentPage({
+  title: 'Search',
+  body: searchBody,
+  nav: navFor('search.html'),
+  prevNext: prevNextFor('search.html'),
+  meta: 'AuroraDocs v' + escapeHtml(VERSION) + ' · generated from the search index collected at build time'
+}));
+written.push('search.html');
+
+/* ---------- stale pages ---------- */
+
+// The page set is the manifest: a page that left it must not keep answering on the server.
+// Only generated pages are ever deleted, at the root or inside a plugin folder.
+const GENERATED_PAGE = /^(?:[a-z0-9-]+\.html|plugins\/[A-Za-z0-9_-]+\/index\.html)$/;
+for (const stale of previousPages) {
+  if (!written.includes(stale) && GENERATED_PAGE.test(stale)) rmSync(join(ROOT, stale), { force: true });
+}
+writeFileSync(STATE_FILE, JSON.stringify(written.slice().sort(), null, 2) + '\n');
+
+/* ---------- report ---------- */
+
+console.log('build-docs: wrote ' + written.length + ' documentation pages into the project root');
+console.log('build-docs: ' + DOC_PAGES.map((p) => p.target).join(', ') + ', ' + pluginEntries.length + ' plugin pages');
+console.log('build-docs: search index ' + SEARCH.length + ' entries; open docs.html through Apache, e.g. http://localhost/docs.html');

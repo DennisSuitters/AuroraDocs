@@ -1,0 +1,250 @@
+{
+  "//": "Every file under plugins/, in its own folder with its own demo page: what it provides, and what must load before it. Load order matters: a plugin whose 'requires' names an entry must come after it. Keep this in step with the folders: test/plugin-manifest.mjs fails on a file with no entry and on an entry with no file. 'aliases' maps the pre-1.0 camelCase plugin names to their kebab-case names; loadPlugins() resolves them before reading the manifest.",
+  "aliases": {
+    "themeSelect": "theme-select",
+    "codeLang": "code-lang",
+    "cellStyle": "cell-style",
+    "googleFonts": "google-fonts"
+  },
+  "modules": [
+    {
+      "name": "markdown-core",
+      "file": "markdown-core/aurora-markdown-core.js",
+      "global": "AuroraMarkdown",
+      "description": "The Markdown reader and writer shared by the Markdown and export plugins.",
+      "api": "markdown-plugin"
+    }
+  ],
+  "plugins": [
+    {
+      "name": "spreadsheet-paste",
+      "file": "spreadsheet-paste/aurora-spreadsheet-paste.js",
+      "requires": [],
+      "description": "Turns a pasted spreadsheet grid into a table.",
+      "api": "spreadsheet-paste-plugin"
+    },
+    {
+      "name": "office-paste",
+      "file": "office-paste/aurora-office-paste.js",
+      "requires": [],
+      "description": "Converts Word and Google Docs paste into clean HTML, and handles dropped images.",
+      "api": "drag-and-drop-and-office-paste"
+    },
+    {
+      "name": "class-menu",
+      "file": "class-menu/aurora-class-menu.js",
+      "requires": [],
+      "description": "Assign and clear CSS classes on the current block.",
+      "api": "class-menu-plugin"
+    },
+    {
+      "name": "mention",
+      "file": "mention/aurora-mention.js",
+      "requires": [],
+      "description": "Server-backed @mentions with a suggestion list.",
+      "api": "server-backed-mentions"
+    },
+    {
+      "name": "templates",
+      "file": "templates/aurora-templates.js",
+      "requires": [],
+      "content": "templates/content",
+      "description": "Thumbnail picker that inserts a filled HTML template.",
+      "api": "templates-plugin"
+    },
+    {
+      "name": "example",
+      "file": "example/aurora-example-full.js",
+      "requires": [],
+      "description": "A complete example plugin: command, dialog, settings and public API.",
+      "api": "example-plugin"
+    },
+    {
+      "name": "theme-select",
+      "file": "theme-select/aurora-theme-select.js",
+      "requires": [],
+      "description": "Pick the editor theme from the toolbar.",
+      "api": "theme-selector-plugin"
+    },
+    {
+      "name": "code-lang",
+      "file": "code-lang/aurora-code-lang.js",
+      "requires": [],
+      "description": "Set the language of a code block.",
+      "api": "code-block-language-plugin"
+    },
+    {
+      "name": "cell-style",
+      "file": "cell-style/aurora-cell-style.js",
+      "requires": [],
+      "description": "Background, alignment and styling for table cells.",
+      "api": "table-cell-styling-plugin"
+    },
+    {
+      "name": "toc",
+      "file": "toc/aurora-toc.js",
+      "requires": [],
+      "description": "Generate and update a table of contents from the headings.",
+      "api": "table-of-contents-plugin"
+    },
+    {
+      "name": "outline",
+      "file": "outline/aurora-outline.js",
+      "requires": [],
+      "description": "A document outline panel that follows the headings.",
+      "api": "document-outline-and-offline-drafts"
+    },
+    {
+      "name": "offline",
+      "file": "offline/aurora-offline.js",
+      "requires": [],
+      "description": "A service-worker install for offline editing and drafts.",
+      "api": "document-outline-and-offline-drafts"
+    },
+    {
+      "name": "revisions",
+      "file": "revisions/aurora-revisions.js",
+      "requires": [],
+      "description": "Save and restore document revisions, locally or on a server.",
+      "api": "revisions-plugin"
+    },
+    {
+      "name": "track-changes",
+      "file": "track-changes/aurora-track-changes.js",
+      "requires": [],
+      "description": "Record insertions and deletions, then accept or reject them.",
+      "api": "track-changes-plugin"
+    },
+    {
+      "name": "comments",
+      "file": "comments/aurora-comments.js",
+      "requires": [],
+      "description": "Threaded comments anchored to a text range.",
+      "api": "comments-plugin"
+    },
+    {
+      "name": "limit",
+      "file": "limit/aurora-limit.js",
+      "requires": [],
+      "description": "A character limit with a counter and a hard stop.",
+      "api": "character-limit-plugin"
+    },
+    {
+      "name": "markdown",
+      "file": "markdown/aurora-markdown.js",
+      "requires": [
+        "markdown-core"
+      ],
+      "description": "Markdown import and export, plus live Markdown typing.",
+      "api": "markdown-plugin"
+    },
+    {
+      "name": "docx",
+      "file": "docx/aurora-docx.js",
+      "requires": [],
+      "description": "Import and export Word .docx documents.",
+      "api": "word-documents-printing-and-pdf"
+    },
+    {
+      "name": "collab",
+      "file": "collab/aurora-collab.js",
+      "requires": [],
+      "description": "Real-time collaboration over a small server protocol.",
+      "api": "collaboration"
+    },
+    {
+      "name": "slash",
+      "file": "slash/aurora-slash.js",
+      "requires": [],
+      "description": "Insert blocks and commands by typing / at the caret.",
+      "api": "slash-commands-plugin"
+    },
+    {
+      "name": "spellcheck",
+      "file": "spellcheck/aurora-spellcheck.js",
+      "requires": [],
+      "description": "Toggle the browser spellchecker and jump between flagged words.",
+      "api": "spell-check-plugin"
+    },
+    {
+      "name": "blocks",
+      "file": "blocks/aurora-blocks.js",
+      "requires": [],
+      "note": "Block outlines: a toolbar toggle that outlines content blocks. This is not the Blocks picker. The block library in plugins/blocks/content/ is read by the snippets plugin (plugins/snippets/aurora-snippets.js), not by this one.",
+      "description": "Block outlines: show each content block with the name of its type.",
+      "api": "blocks-plugin"
+    },
+    {
+      "name": "snippets",
+      "file": "snippets/aurora-snippets.js",
+      "requires": [],
+      "content": "blocks/content",
+      "note": "This is the Blocks picker's source. Its block library - index.json, the block HTML and the icons - lives in plugins/blocks/content/, not in this folder. The plugin named blocks is Block outlines and does not read it.",
+      "description": "The Blocks picker: insert reusable site blocks from a folder.",
+      "api": "blocks-plugin"
+    },
+    {
+      "name": "map",
+      "file": "map/aurora-map.js",
+      "requires": [],
+      "description": "Insert an OpenStreetMap location as an embed.",
+      "api": "openstreetmap-plugin"
+    },
+    {
+      "name": "seo",
+      "file": "seo/aurora-seo.js",
+      "requires": [],
+      "description": "Inline checks for headings, alt text, link text and length.",
+      "api": "seo-check-plugin"
+    },
+    {
+      "name": "link-suggest",
+      "file": "link-suggest/aurora-link-suggest.js",
+      "requires": [],
+      "description": "Suggest internal links while a link is typed.",
+      "api": "link-suggestions-plugin"
+    },
+    {
+      "name": "footnotes",
+      "file": "footnotes/aurora-footnotes.js",
+      "requires": [],
+      "description": "Insert and renumber footnotes.",
+      "api": "footnotes-plugin"
+    },
+    {
+      "name": "math",
+      "file": "math/aurora-math.js",
+      "requires": [],
+      "description": "Insert equations from a TeX subset, exported as OMML.",
+      "api": "equations-plugin"
+    },
+    {
+      "name": "link-check",
+      "file": "link-check/aurora-link-check.js",
+      "requires": [],
+      "description": "Check links for broken targets and unsafe schemes.",
+      "api": "link-checker-plugin"
+    },
+    {
+      "name": "a11y-check",
+      "file": "a11y-check/aurora-a11y-check.js",
+      "requires": [],
+      "description": "Report accessibility problems in the document.",
+      "api": "accessibility-checker-plugin"
+    },
+    {
+      "name": "direction",
+      "file": "direction/aurora-direction.js",
+      "requires": [],
+      "description": "Set text direction (LTR/RTL) for the selection or block.",
+      "api": "text-direction-plugin"
+    },
+    {
+      "name": "google-fonts",
+      "file": "google-fonts/aurora-google-fonts.js",
+      "requires": [],
+      "description": "Search Google Fonts and apply them to the document.",
+      "api": "google-fonts-plugin"
+    }
+  ]
+}

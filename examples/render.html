@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – Read-only rendering</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<style>
+  body { max-width: 1000px; }
+  h2 { font-size: 1.2rem; }
+  .panel { padding: .9rem 1rem; }
+  button:hover { border-color: #4f46e5; }
+  .out { border: 1px dashed #bbb; border-radius: 8px; padding: 1rem; min-height: 4rem; margin-top: .6rem; background: #fff; }
+  .out:empty::before { content: 'Nothing rendered yet.'; color: #777; }
+  .note { color: #555; font-size: 14px; }
+</style>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body class="ao-page">
+<main>
+<h1>Read-only rendering</h1>
+<p>A saved document usually needs to be shown somewhere without an editor. <code>AuroraDocs.render()</code>
+sanitises the stored HTML and puts it in a <code>div.aurora-render</code> with the reading styles: no
+toolbar, no dialogs, no plugins, no icon or language requests. It needs only
+<code>js/auroradocs.js</code> and <code>js/aurora-sanitize.js</code>.</p>
+
+<h2>The editor that produced it</h2>
+<div id="editor"></div>
+
+<h2>Rendered from stored HTML</h2>
+<div class="panel">
+  <div class="row">
+    <button type="button" id="btn-safe">Render the saved copy</button>
+    <button type="button" id="btn-hostile">Render a hostile saved copy</button>
+    <button type="button" id="btn-clear">Clear</button>
+  </div>
+  <div class="out" id="out" aria-live="polite"></div>
+</div>
+
+<h2>Code</h2>
+<pre><code>// Saved content, rendered for reading: sanitised, styled, no editor chrome.
+AuroraDocs.render('#out', savedHtml);
+
+// Your own class and the same sanitiser overrides the editor takes.
+AuroraDocs.render('#out', savedHtml, {
+  className: 'prose',
+  sanitize: { removeTags: ['iframe'] }   // no embeds on this page
+});</code></pre>
+
+<p class="note">The hostile copy contains a script, an <code>onclick</code>, a <code>javascript:</code>
+link and a YouTube iframe. Everything active is removed; the iframe survives because the shipped policy
+keeps that one embed, which is why the override above exists for pages that want none.</p>
+
+<section class="ao-options">
+  <h2>Options on this page</h2>
+  <table>
+    <caption>Options passed to AuroraDocs.render</caption>
+    <thead><tr><th>Option</th><th>Value here</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>sanitize</code></td><td>not set</td><td>The same <code>addTags</code> / <code>removeTags</code> / <code>addAttrs</code> / <code>addStyles</code> overrides the editor's <code>sanitize</code> option takes. The default policy is used unless set.</td></tr>
+    </tbody>
+  </table>
+  <p><code>className</code> and <code>id</code> are the other two options; the code above shows them.</p>
+
+  <h2>Functions used on this page</h2>
+  <table>
+    <caption>Functions called by the buttons</caption>
+    <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>AuroraDocs.render(target, html, options)</code></td><td>Sanitises <code>html</code>, appends a rendered element to <code>target</code>, and returns it.</td></tr>
+      <tr><td><code>AuroraDocs.sanitize(html)</code></td><td>Runs the policy on a string. The renderer uses it internally.</td></tr>
+      <tr><td><code>editor.getHTML()</code></td><td>Reads the editor's sanitised HTML, which is what would be saved.</td></tr>
+    </tbody>
+  </table>
+</section>
+</main>
+
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../js/aurora-field.js"></script>
+<script>
+  var out = document.getElementById('out');
+  var HOSTILE = '<h2 onclick="alert(1)">Saved with baggage</h2>' +
+    '<p>This paragraph survives. <a href="javascript:alert(1)">This link does not.</a></p>' +
+    '<script>alert("script")<\/script>' +
+    '<iframe src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"></iframe>';
+
+  AuroraDocs.create('#editor', {
+    iconPath: '../icons/',
+    langPath: '../lang/',
+    initialContent: '<h2>Published with the editor</h2><p>Edit this, then render the saved copy beside it. The rendered copy is read-only: there is no toolbar and no editable area.</p><ul><li>Sanitised again on render</li><li>No plugins loaded</li></ul>'
+  }).then(function (editor) {
+    window.editor = editor;
+    document.getElementById('btn-safe').onclick = function () {
+      out.replaceChildren();
+      AuroraDocs.render(out, editor.getHTML());
+    };
+    document.getElementById('btn-hostile').onclick = function () {
+      out.replaceChildren();
+      AuroraDocs.render(out, HOSTILE);
+    };
+    document.getElementById('btn-clear').onclick = function () { out.replaceChildren(); };
+  });
+</script>
+</body>
+</html>

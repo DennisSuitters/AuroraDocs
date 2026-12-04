@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – new plugins</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+  <link rel="stylesheet" href="options.css">
+</head>
+<body class="ao-page">
+<main>
+<h1>New plugins</h1>
+<p>One editor with the table of contents, revisions, comments, character limit, spell check,
+theme selector, code-block language, table cell styling and Markdown plugins. Use the buttons
+below to call each plugin's API; the results appear in the log.</p>
+
+<div id="editor"></div>
+
+<h2>Plugin API</h2>
+<div class="panel">
+  <div class="row">
+    <button type="button" id="btn-toc">toc.entries()</button>
+    <button type="button" id="btn-rev">revisions.snapshot('Draft')</button>
+    <button type="button" id="btn-rev-list">revisions.list()</button>
+    <button type="button" id="btn-comment">comments.add('Check this')</button>
+    <button type="button" id="btn-comment-count">comments.count()</button>
+  </div>
+  <div class="row">
+    <button type="button" id="btn-limit">limit.count() / remaining()</button>
+    <button type="button" id="btn-spell">spellcheck.toggle()</button>
+    <button type="button" id="btn-theme">getPlugin('theme-select').set('dark')</button>
+    <button type="button" id="btn-md">markdown.toMarkdown()</button>
+    <button type="button" id="btn-md-import">markdown.importMarkdown(sample)</button>
+  </div>
+  <div class="log" id="log" role="status" aria-live="polite">Ready.</div>
+</div>
+
+<h2>Markdown in this editor</h2>
+<p>Press Enter at the end of a heading line (for example <code>## Notes</code>) or after a
+pipe-table body row, and the line converts. Nested lists use four spaces per level.</p>
+
+<h2>Setup code</h2>
+<pre><code>AuroraDocs.create('#editor', {
+  iconPath: '../icons/',
+  langPath: '../lang/',
+  plugins: ['toc', 'revisions', 'comments', 'limit', 'spellcheck',
+            'theme-select', 'code-lang', 'cell-style', 'markdown', 'slash', 'seo'],
+  pluginOptions: {
+    toc:        { minLevel: 1, maxLevel: 3 },
+    revisions:  { max: 20 },
+    comments:   { author: 'You' },
+    limit:      { mode: 'characters', max: 4000, warnAt: 0.9 },
+    spellcheck: { enabled: true },
+    'theme-select':{ current: 'light' },
+    markdown:   { liveConvert: true, allowHtml: false }
+  }
+});</code></pre>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../plugins/toc/aurora-toc.js"></script>
+<script src="../plugins/revisions/aurora-revisions.js"></script>
+<script src="../plugins/comments/aurora-comments.js"></script>
+<script src="../plugins/limit/aurora-limit.js"></script>
+<script src="../plugins/spellcheck/aurora-spellcheck.js"></script>
+<script src="../plugins/blocks/aurora-blocks.js"></script>
+<script src="../plugins/seo/aurora-seo.js"></script>
+<script src="../plugins/theme-select/aurora-theme-select.js"></script>
+<script src="../plugins/code-lang/aurora-code-lang.js"></script>
+<script src="../plugins/cell-style/aurora-cell-style.js"></script>
+<script src="../plugins/markdown-core/aurora-markdown-core.js"></script>
+<script src="../plugins/markdown/aurora-markdown.js"></script>
+<script src="../plugins/slash/aurora-slash.js"></script>
+<script>
+  var SAMPLE = '## Notes\n\n- one\n    - one-a\n- two\n\n| Name | Qty |\n| :--- | ---: |\n| Apple | 3 |';
+  var log = document.getElementById('log');
+  function show(label, value) {
+    log.textContent = label + ': ' + (typeof value === 'string' ? value : JSON.stringify(value, null, 1));
+  }
+
+  AuroraDocs.create('#editor', {
+    iconPath: '../icons/',
+    langPath: '../lang/',
+    plugins: ['toc', 'revisions', 'comments', 'limit', 'spellcheck',
+              'theme-select', 'code-lang', 'cell-style', 'markdown', 'slash', 'blocks', 'seo'],
+    pluginOptions: {
+      toc:         { minLevel: 1, maxLevel: 3 },
+      revisions:   { max: 20 },
+      comments:    { author: 'You' },
+      limit:       { mode: 'characters', max: 4000, warnAt: 0.9 },
+      spellcheck:  { enabled: true },
+      'theme-select': { current: 'light' },
+      markdown:    { liveConvert: true, allowHtml: false }
+    }
+  }).then(function (ed) {
+    window.editor = ed;
+    var api = function (name) { return ed._pluginApi[name]; };
+    document.getElementById('btn-toc').onclick = function () { show('toc.entries()', api('toc').entries()); };
+    document.getElementById('btn-rev').onclick = function () { api('revisions').snapshot('Draft'); show('revisions', 'snapshot saved'); };
+    document.getElementById('btn-rev-list').onclick = function () { show('revisions.list()', api('revisions').list()); };
+    document.getElementById('btn-comment').onclick = function () {
+      show('comments.add', 'select text in the editor first, then use the Comment button; the API adds to the selection');
+    };
+    document.getElementById('btn-comment-count').onclick = function () { show('comments.count()', api('comments').count()); };
+    document.getElementById('btn-limit').onclick = function () {
+      show('limit', { count: api('limit').count(), remaining: api('limit').remaining(), max: api('limit').max() });
+    };
+    document.getElementById('btn-spell').onclick = function () { api('spellcheck').toggle(); show('spellcheck.enabled()', api('spellcheck').enabled()); };
+    document.getElementById('btn-theme').onclick = function () { show('theme-select.set("dark")', api('theme-select').set('dark') ? 'ok' : 'unknown theme'); };
+    document.getElementById('btn-md').onclick = function () { show('markdown.toMarkdown()', api('markdown').toMarkdown()); };
+    document.getElementById('btn-md-import').onclick = function () { api('markdown').importMarkdown(SAMPLE); show('imported', 'sample Markdown imported'); };
+  });
+</script>
+<section class="ao-options" aria-labelledby="ao-options-new-plugins-html">
+  <h2 id="ao-options-new-plugins-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>plugins</code></td><td><code>[]</code></td><td><code>['toc', 'revisions', 'comments', 'limit', 'spellcheck', 'theme-select', 'code-lang', 'cell-style', 'markdown', 'slash', 'seo']</code></td><td>The plugins loaded into this editor.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Plugin options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>toc.minLevel</code></td><td><code>1</code></td><td><code>1</code></td><td>First heading level included in the table of contents.</td></tr>
+      <tr><td><code>toc.maxLevel</code></td><td><code>3</code></td><td><code>3</code></td><td>Last heading level included.</td></tr>
+      <tr><td><code>toc.numbered</code></td><td><code>false</code></td><td>—</td><td>Number the entries.</td></tr>
+      <tr><td><code>revisions.max</code></td><td><code>20</code></td><td><code>20</code></td><td>Revisions kept by the editor.</td></tr>
+      <tr><td><code>revisions.autoSnapshotMs</code></td><td><code>0</code></td><td>—</td><td>Take a revision automatically every n ms; 0 is off.</td></tr>
+      <tr><td><code>revisions.storage</code></td><td><code>null</code></td><td>—</td><td>Object with <code>load(id)</code> and <code>save(id, value)</code>.</td></tr>
+      <tr><td><code>revisions.docId</code></td><td><code>'default'</code></td><td>—</td><td>Key passed to storage.</td></tr>
+      <tr><td><code>revisions.server</code></td><td><code>null</code></td><td>—</td><td>Server storage configuration (see revisions-server.html).</td></tr>
+      <tr><td><code>comments.storage</code></td><td><code>null</code></td><td>—</td><td>Object with <code>load(id)</code> and <code>save(id, value)</code>.</td></tr>
+      <tr><td><code>comments.docId</code></td><td><code>'default'</code></td><td>—</td><td>Key passed to storage.</td></tr>
+      <tr><td><code>comments.author</code></td><td><code>'You'</code></td><td><code>'You'</code></td><td>Name shown on new comments.</td></tr>
+      <tr><td><code>comments.onChange</code></td><td><code>null</code></td><td>—</td><td>Called with the comment list after a change.</td></tr>
+      <tr><td><code>limit.mode</code></td><td><code>'characters'</code></td><td><code>'characters'</code></td><td>Count <code>'characters'</code> or <code>'words'</code>.</td></tr>
+      <tr><td><code>limit.max</code></td><td><code>500</code></td><td><code>4000</code></td><td>Limit shown in the status bar.</td></tr>
+      <tr><td><code>limit.warnAt</code></td><td><code>0.9</code></td><td><code>0.9</code></td><td>Fraction of the limit where the warning starts.</td></tr>
+      <tr><td><code>limit.onLimit</code></td><td><code>null</code></td><td>—</td><td>Called when the limit is reached.</td></tr>
+      <tr><td><code>spellcheck.enabled</code></td><td><code>true</code></td><td><code>true</code></td><td>Start with the spell checker on.</td></tr>
+      <tr><td><code>spellcheck.lang</code></td><td><code>null</code></td><td>—</td><td>Language code; the browser default is used when null.</td></tr>
+      <tr><td><code>spellcheck.onChange</code></td><td><code>null</code></td><td>—</td><td>Called when the checker is turned on or off.</td></tr>
+      <tr><td><code>'theme-select'.themes</code></td><td><code>null</code></td><td>—</td><td>Custom theme list; the built-in themes are used when null.</td></tr>
+      <tr><td><code>'theme-select'.current</code></td><td><code>null</code></td><td><code>'light'</code></td><td>Theme selected at start.</td></tr>
+      <tr><td><code>'theme-select'.onChange</code></td><td><code>null</code></td><td>—</td><td>Called with the new theme.</td></tr>
+      <tr><td><code>'code-lang'.languages</code></td><td><code>null</code></td><td>—</td><td>Custom language list; the built-in list is used when null.</td></tr>
+      <tr><td><code>'code-lang'.onChange</code></td><td><code>null</code></td><td>—</td><td>Called with a block's new language.</td></tr>
+      <tr><td><code>'cell-style'.colors</code></td><td><code>built-in palette</code></td><td>—</td><td>Colours offered for table cells.</td></tr>
+      <tr><td><code>'cell-style'.borders</code></td><td><code>built-in list</code></td><td>—</td><td>Border styles offered for table cells.</td></tr>
+      <tr><td><code>'cell-style'.onChange</code></td><td><code>null</code></td><td>—</td><td>Called after a cell style is applied.</td></tr>
+      <tr><td><code>markdown.liveConvert</code></td><td><code>true</code></td><td><code>true</code></td><td>Convert Markdown as it is typed.</td></tr>
+      <tr><td><code>markdown.allowHtml</code></td><td><code>false</code></td><td><code>false</code></td><td>Keep raw HTML in converted Markdown.</td></tr>
+      <tr><td><code>markdown.onExport</code></td><td><code>null</code></td><td>—</td><td>Called with the Markdown when it is exported.</td></tr>
+      <tr><td><code>slash.trigger</code></td><td><code>'/'</code></td><td>—</td><td>Character that opens the command list.</td></tr>
+      <tr><td><code>slash.commands</code></td><td><code>null</code></td><td>—</td><td>Custom command list; the built-in list is used when null.</td></tr>
+      <tr><td><code>slash.max</code></td><td><code>10</code></td><td>—</td><td>Most commands shown at once.</td></tr>
+      <tr><td><code>seo.warnH1</code></td><td><code>false</code></td><td>—</td><td>Flag an H1 in the editor.</td></tr>
+      <tr><td><code>seo.checks</code></td><td><code>{}</code></td><td>—</td><td>Turn single checks off with <code>{ name: false }</code>.</td></tr>
+      <tr><td><code>seo.minWords</code></td><td><code>300</code></td><td>—</td><td>Word count below which the length notice appears; 0 is off.</td></tr>
+      <tr><td><code>seo.onReport</code></td><td><code>null</code></td><td>—</td><td>Called with the report when a check finishes.</td></tr>
+      <tr><td><code>blocks.enabled</code></td><td><code>false</code></td><td>—</td><td>Show the block outlines.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,293 @@
+/* AuroraDocs server-side rendering.
+ *
+ * The editor sanitises in the browser with a DOM. A server (Node, Cloudflare Workers, Deno,
+ * Bun) has no DOM, so this module implements the same policy with a small tokenizer instead:
+ * an allowlist of tags and attributes, URL scheme checks, a CSS property allowlist and a depth
+ * limit. It is deliberately conservative — anything it does not recognise is dropped, and a
+ * disallowed tag keeps its text but loses its markup.
+ *
+ *   import { render, sanitize, toText } from 'auroradocs/server/render.mjs';
+ *   const { html, issues } = render(storedHtml, { lang: 'de' });
+ *
+ * The tag and attribute allowlists mirror sanitizer/rules.json; test/server-render.mjs fails if
+ * they drift. iframe is intentionally absent: only the browser editor's YouTube check may keep
+ * an embed, and a server should not be the place that decides that.
+ */
+
+export const ALLOWED_TAGS = [
+  'p', 'br', 'span', 'div', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del', 'ins', 'sub', 'sup',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'code', 'hr', 'ul', 'ol', 'li',
+  'a', 'img', 'picture', 'figure', 'figcaption', 'video', 'audio', 'source', 'table', 'caption', 'thead',
+  'tbody', 'tfoot', 'tr', 'td', 'th', 'colgroup', 'col'
+];
+
+export const ALLOWED_ATTRS = {
+  '*': ['class', 'style', 'id', 'title', 'dir', 'lang'],
+  a: ['href', 'target', 'rel'],
+  img: ['src', 'srcset', 'sizes', 'alt', 'width', 'height', 'loading', 'decoding', 'data-decorative', 'data-aurora-slot', 'data-rotate'],
+  video: ['src', 'poster', 'controls', 'autoplay', 'loop', 'muted', 'preload', 'width', 'height', 'playsinline'],
+  audio: ['src', 'controls', 'autoplay', 'loop', 'muted', 'preload'],
+  source: ['src', 'srcset', 'sizes', 'type', 'media'],
+  ol: ['start', 'type'],
+  li: ['value'],
+  td: ['colspan', 'rowspan', 'scope'],
+  th: ['colspan', 'rowspan', 'scope'],
+  col: ['span'],
+  colgroup: ['span']
+};
+
+export const ALLOWED_STYLES = [
+  'color', 'background-color', 'font-family', 'font-size', 'font-weight', 'font-style',
+  'text-decoration', 'text-align', 'text-decoration-line', 'width', 'height', 'max-width',
+  'margin', 'margin-left', 'margin-right', 'margin-top', 'margin-bottom', 'padding',
+  'padding-left', 'border', 'vertical-align', 'display', 'float', 'transform', 'left', 'top'
+];
+
+const VOID = new Set(['br', 'hr', 'img', 'col', 'source']);
+const DROP_WITH_CONTENT = new Set(['script', 'style', 'iframe', 'object', 'embed', 'noscript', 'template',
+  'frame', 'frameset', 'applet', 'form', 'input', 'button', 'select', 'textarea', 'svg', 'math', 'link', 'meta', 'base']);
+const URL_ATTRS = new Set(['href', 'src', 'poster']);
+const STYLE_SET = new Set(ALLOWED_STYLES);
+const DATA_ATTR = /^data-(mention|mention-id|figure-caption|note)$/;
+const CLASS_PATTERN = /^[\w-]{1,64}$/;
+const STYLE_VALUE_DENY = /url\s*\(|expression\s*\(|javascript:|@import|\\/i;
+const TRANSFORM_OK = /^rotate\(\s*-?\d{1,3}(\.\d+)?deg\s*\)$/;
+const DATA_IMAGE_SVG = /^data:image\/(png|jpe?g|gif|webp|svg\+xml|bmp)/i;
+const DATA_MEDIA = /^data:(image\/(png|jpe?g|gif|webp|bmp)|video\/|audio\/)/i;
+const SAFE_URL = /^(https?:|mailto:|tel:|#|\/|\.|[^:]*$)/i;
+
+const MAX_DEPTH = 200;
+const MAX_LENGTH = 5 * 1024 * 1024;
+
+function escapeText(value) {
+  return String(value).replace(/[<>]/g, (c) => (c === '<' ? '&lt;' : '&gt;'));
+}
+function escapeAttr(value) {
+  return String(value).replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c]));
+}
+
+// srcset holds several URLs, so it cannot go through isSafeUrl. Each candidate's URL must be
+// relative or http(s); data:, javascript: and every other scheme are refused. Descriptors must
+// be a positive number with w or x, each used once, and the list is bounded.
+export const MAX_SRCSET_CANDIDATES = 12;
+export function isSafeSrcset(value) {
+  const parts = String(value || '').split(',');
+  if (parts.length > MAX_SRCSET_CANDIDATES) return false;
+  const seen = new Set();
+  for (const part of parts) {
+    const tokens = part.trim().split(/\s+/);
+    if (!tokens.length || tokens.length > 2) return false;
+    const url = tokens[0];
+    if (!url || /[\u0000-\u001F\u007F]/.test(url)) return false;
+    if (/^data:/i.test(url)) return false;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(url) && !/^https?:/i.test(url)) return false;
+    if (tokens.length === 2) {
+      const d = tokens[1];
+      if (!/^\d+(?:\.\d+)?[wx]$/.test(d) || parseFloat(d) <= 0 || seen.has(d)) return false;
+      seen.add(d);
+    }
+  }
+  return true;
+}
+
+export function isSafeUrl(value, opts = {}) {
+  const v = String(value || '').replace(/[\u0000-\u001F\u007F\s]+/g, '');
+  if (!v) return false;
+  // Data URLs carry their own type, so only images (or the media a player needs) are allowed.
+  if (/^data:/i.test(v)) return (opts.allowSvg ? DATA_IMAGE_SVG : DATA_MEDIA).test(v);
+  // Any other scheme — javascript:, vbscript:, ftp: — contains a colon this test rejects.
+  return SAFE_URL.test(v);
+}
+
+function cleanStyle(css) {
+  const kept = [];
+  for (const decl of String(css || '').split(';')) {
+    const idx = decl.indexOf(':');
+    if (idx < 0) continue;
+    const prop = decl.slice(0, idx).trim().toLowerCase();
+    const val = decl.slice(idx + 1).trim();
+    if (!STYLE_SET.has(prop) || !val) continue;
+    if (STYLE_VALUE_DENY.test(val)) continue;
+    if (prop === 'transform' && !TRANSFORM_OK.test(val)) continue;
+    kept.push(prop + ': ' + val);
+  }
+  return kept.join('; ');
+}
+
+function cleanClass(value) {
+  return String(value || '').split(/\s+/)
+    .filter((c) => CLASS_PATTERN.test(c) && !c.startsWith('aurora-'))
+    .join(' ');
+}
+
+function cleanAttrs(tag, rawAttrs, issues) {
+  const allowed = ALLOWED_ATTRS['*'].concat(ALLOWED_ATTRS[tag] || []);
+  const out = [];
+  for (const [name, value] of rawAttrs) {
+    const an = name.toLowerCase();
+    if (an.indexOf('on') === 0) { issues.push({ level: 'warning', message: 'dropped event handler ' + an }); continue; }
+    if (!allowed.includes(an) && !DATA_ATTR.test(an)) continue;
+    if (an === 'style') {
+      const st = cleanStyle(value);
+      if (st) out.push(['style', st]);
+      continue;
+    }
+    if (URL_ATTRS.has(an) && !isSafeUrl(value, { allowSvg: an === 'src' && tag === 'img' })) {
+      issues.push({ level: 'warning', message: 'dropped unsafe ' + an });
+      continue;
+    }
+    if (an === 'srcset' && !isSafeSrcset(value)) {
+      issues.push({ level: 'warning', message: 'dropped unsafe srcset' });
+      continue;
+    }
+    if (an === 'class') {
+      const cls = cleanClass(value);
+      if (cls) out.push(['class', cls]);
+      continue;
+    }
+    if (an === 'target' && value === '_blank') out.push(['rel', 'noopener noreferrer']);
+    out.push([an, value]);
+  }
+  return out;
+}
+
+/** Parses a start tag at `i` (just after '<'). Returns null when it is not a tag. */
+function parseTag(input, i) {
+  let j = i, quote = null;
+  while (j < input.length) {
+    const ch = input.charAt(j);
+    if (quote) { if (ch === quote) quote = null; }
+    else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === '>') break;
+    j += 1;
+  }
+  if (j >= input.length) return null;
+  let body = input.slice(i, j);
+  const selfClosing = /\/\s*$/.test(body);
+  if (selfClosing) body = body.replace(/\/\s*$/, '');
+  const nameMatch = /^([a-zA-Z][a-zA-Z0-9:-]*)/.exec(body);
+  if (!nameMatch) return null;
+  const name = nameMatch[1].toLowerCase();
+  const attrs = [];
+  const attrRe = /([^\s=/>"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
+  const rest = body.slice(nameMatch[0].length);
+  let m;
+  while ((m = attrRe.exec(rest))) {
+    if (!m[1]) continue;
+    attrs.push([m[1], m[2] !== undefined ? m[2] : m[3] !== undefined ? m[3] : m[4] !== undefined ? m[4] : '']);
+  }
+  return { name, attrs, selfClosing, end: j + 1 };
+}
+
+/**
+ * Sanitises an HTML string with no DOM. Returns the cleaned markup.
+ * `issues` collects what was dropped (untrusted input diagnostics).
+ */
+export function sanitize(html, opts = {}) {
+  const input = String(html == null ? '' : html).slice(0, MAX_LENGTH);
+  const issues = opts.issues || [];
+  const allow = new Set((opts.tags || ALLOWED_TAGS).map((t) => t.toLowerCase()));
+  const dropWithContent = opts.dropWithContent || DROP_WITH_CONTENT;
+  let out = '';
+  const stack = [];
+
+  const closeTo = (name) => {
+    const at = stack.lastIndexOf(name);
+    if (at < 0) return;
+    while (stack.length > at) out += '</' + stack.pop() + '>';
+  };
+
+  let i = 0;
+  while (i < input.length) {
+    const lt = input.indexOf('<', i);
+    if (lt < 0) { out += escapeText(input.slice(i)); break; }
+    if (lt > i) out += escapeText(input.slice(i, lt));
+
+    if (input.startsWith('<!--', lt)) {
+      const end = input.indexOf('-->', lt + 4);
+      i = end < 0 ? input.length : end + 3;
+      continue;
+    }
+    if (input.startsWith('<!', lt) || input.startsWith('<?', lt)) {
+      const end = input.indexOf('>', lt);
+      i = end < 0 ? input.length : end + 1;
+      continue;
+    }
+
+    if (input.charAt(lt + 1) === '/') {
+      const end = input.indexOf('>', lt);
+      if (end < 0) break;
+      const name = input.slice(lt + 2, end).trim().toLowerCase();
+      closeTo(name);
+      i = end + 1;
+      continue;
+    }
+
+    const tag = parseTag(input, lt + 1);
+    if (!tag) { out += '&lt;'; i = lt + 1; continue; }
+    i = tag.end;
+
+    if (dropWithContent.has(tag.name)) {
+      // Skip the whole element, including nesting of the same name, so its body cannot leak out.
+      const re = new RegExp('<\\s*/?\\s*' + tag.name + '\\b', 'gi');
+      re.lastIndex = i;
+      let depth = 1, m;
+      while ((m = re.exec(input))) {
+        const closing = input.charAt(m.index + 1) === '/';
+        if (closing) depth -= 1; else depth += 1;
+        if (depth === 0) { i = input.indexOf('>', m.index) + 1 || input.length; break; }
+      }
+      if (depth !== 0) i = input.length;
+      issues.push({ level: 'warning', message: 'dropped <' + tag.name + '> and its content' });
+      continue;
+    }
+
+    if (!allow.has(tag.name)) {
+      // Unknown wrapper: keep its text, drop the tag itself.
+      issues.push({ level: 'warning', message: 'dropped <' + tag.name + '>' });
+      continue;
+    }
+
+    if (stack.length >= MAX_DEPTH) {
+      issues.push({ level: 'error', message: 'nesting deeper than ' + MAX_DEPTH + ' was dropped' });
+      i = input.length;
+      break;
+    }
+
+    const attrs = cleanAttrs(tag.name, tag.attrs, issues);
+    out += '<' + tag.name + attrs.map(([n, v]) => ' ' + n + '="' + escapeAttr(v) + '"').join('') + '>';
+    // A void element never opens a level, whether or not the source wrote a trailing slash.
+    if (!VOID.has(tag.name) && !tag.selfClosing) stack.push(tag.name);
+  }
+
+  while (stack.length) out += '</' + stack.pop() + '>';
+  return out;
+}
+
+/** Plain text of sanitised markup, for search indexes and previews. */
+export function toText(html) {
+  return sanitize(html)
+    .replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr)>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/**
+ * Renders stored editor HTML for reading. `className` is the wrapper's class, `lang` sets the
+ * language of the content, and `issues` reports what the sanitiser removed.
+ */
+export function render(html, opts = {}) {
+  const issues = [];
+  const clean = sanitize(html, Object.assign({}, opts, { issues }));
+  const lang = opts.lang ? ' lang="' + escapeAttr(opts.lang) + '"' : '';
+  const dir = opts.dir ? ' dir="' + escapeAttr(opts.dir) + '"' : '';
+  const cls = ['aurora-render'].concat(opts.className ? String(opts.className).split(/\s+/) : []).join(' ');
+  return {
+    html: '<article class="' + escapeAttr(cls) + '"' + lang + dir + '>' + clean + '</article>',
+    issues
+  };
+}
+

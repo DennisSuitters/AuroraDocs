@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build a bundle · AuroraDocs</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+  :root { color-scheme: light dark; --fg:#1b1f24; --muted:#5b646e; --bg:#fff; --panel:#f7f8fa; --line:#e3e6ea; --accent:#4f46e5; }
+  @media (prefers-color-scheme: dark) { :root { --fg:#e8ebef; --muted:#9aa4b0; --bg:#14171b; --panel:#1b2027; --line:#2a3037; --accent:#a5b4fc; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.6 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
+  header { padding:1.25rem; border-bottom:1px solid var(--line); display:flex; flex-wrap:wrap; gap:1rem; align-items:baseline; }
+  header h1 { margin:0; font-size:1.4rem; }
+  header nav { display:flex; gap:1rem; flex-wrap:wrap; }
+  header a { color:var(--accent); font-size:14px; }
+  header a[aria-current] { font-weight:600; text-decoration:none; }
+  main { max-width:1200px; margin:0 auto; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:1.25rem; padding:1.25rem; align-items:start; }
+  @media (max-width: 860px) { main { grid-template-columns:1fr; } }
+  fieldset { border:1px solid var(--line); border-radius:10px; padding:.75rem 1rem 1rem; margin:0 0 1rem; }
+  legend { padding:0 .35rem; font-weight:600; }
+  .row { display:flex; gap:.55rem; align-items:flex-start; padding:.3rem 0; }
+  .row input { margin-top:.35rem; }
+  .row label { cursor:pointer; }
+  .row .meta { display:block; color:var(--muted); font-size:13px; }
+  .row .badge { font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); border:1px solid var(--line); border-radius:4px; padding:0 .25rem; margin-left:.3rem; }
+  .panel { position:sticky; top:1rem; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:1rem; }
+  .total { font-size:2rem; font-weight:700; margin:.25rem 0 .1rem; }
+  .total small { font-size:14px; font-weight:400; color:var(--muted); }
+  .hint { color:var(--muted); font-size:14px; }
+  textarea { width:100%; min-height:11rem; font:13px/1.5 ui-monospace, Menlo, Consolas, monospace; padding:.6rem; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--fg); }
+  .actions { display:flex; gap:.5rem; align-items:center; margin-top:.5rem; }
+  button { font:inherit; font-size:14px; padding:.4rem .8rem; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:inherit; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  button:focus-visible, textarea:focus-visible, input:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  .note { font-size:13px; color:var(--muted); margin-top:.75rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Build a bundle</h1>
+  <nav aria-label="Documentation">
+    <a href="docs.html">Guide</a>
+    <a href="features.html">Features</a>
+    <a href="options.html">Options</a>
+    <a href="api.html">API</a>
+    <a href="theming.html">Theming</a>
+    <a href="shortcuts.html">Shortcuts</a>
+    <a href="recipes.html">Recipes</a>
+    <a href="plugins.html">Plugins</a>
+    <a href="plugin-guide.html">Plugin guide</a>
+    <a href="examples.html">Examples</a>
+    <a href="builder.html" aria-current="page">Build</a>
+    <a href="save.html">Saving</a>
+    <a href="frameworks.html">Frameworks</a>
+    <a href="compatibility.html">Compatibility</a>
+    <a href="troubleshooting.html">Troubleshooting</a>
+    <a href="a11y.html">Accessibility</a>
+    <a href="a11y-statement.html">Statement</a>
+    <a href="migrating.html">Migrating</a>
+    <a href="translating.html">Translating</a>
+    <a href="changelog.html">Changelog</a>
+    <a href="security.html">Security</a>
+    <a href="developing.html">Developing</a>
+    <a href="search.html">Search</a>
+    <a href="index.html">Editor</a>
+    <a href="examples/render.html">Rendering</a>
+  </nav>
+</header>
+<main>
+  <section aria-labelledby="pick">
+    <h2 id="pick">Choose what ships</h2>
+    <p class="hint">The core is always included. Ticking a plugin also ticks what it needs; unticking something another plugin needs unticks those too.</p>
+    <div id="list"></div>
+  </section>
+  <section class="panel" aria-labelledby="result">
+    <h2 id="result">Your bundle</h2>
+    <p class="total" aria-live="polite"><span id="total">-</span> <small id="count"></small></p>
+    <p class="hint" id="transfer"></p>
+    <p class="hint" id="breakdown"></p>
+    <p class="hint" id="assets"></p>
+    <label for="code"><strong>Add this to your page</strong></label>
+    <textarea id="code" readonly spellcheck="false"></textarea>
+    <div class="actions">
+      <button type="button" id="copy">Copy</button>
+      <span class="hint" id="copied" role="status"></span>
+    </div>
+    <p class="note">The big number is the minified files as shipped. The compressed estimate sums
+      brotli quality 11 (or gzip level 9) for each file separately, which is what a browser fetches.
+      The full bundle is <span id="full"></span>. Every plugin is optional.</p>
+    <p class="note">The snippet omits the CSS, the icons and the language files: include
+      <code>dist/auroradocs.min.css</code>, and point <code>iconPath</code> and <code>langPath</code>
+      at <code>icons/</code> and <code>lang/</code>. A plugin that reads its own folder needs those
+      files copied too; they are listed above.</p>
+  </section>
+</main>
+<script id="bundle-data" type="application/json">{"core":{"file":"dist/auroradocs.min.js","bytes":230906,"gzip":63776,"brotli":53739},"entries":[{"name":"markdown-core","file":"markdown-core/aurora-markdown-core.js","min":"plugins/markdown-core/aurora-markdown-core.min.js","kind":"module","requires":[],"content":null,"contentFiles":0,"bytes":9053,"gzip":3574,"brotli":3237},{"name":"spreadsheet-paste","file":"spreadsheet-paste/aurora-spreadsheet-paste.js","min":"plugins/spreadsheet-paste/aurora-spreadsheet-paste.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":3690,"gzip":1688,"brotli":1475},{"name":"office-paste","file":"office-paste/aurora-office-paste.js","min":"plugins/office-paste/aurora-office-paste.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":8382,"gzip":3100,"brotli":2741},{"name":"class-menu","file":"class-menu/aurora-class-menu.js","min":"plugins/class-menu/aurora-class-menu.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":1181,"gzip":644,"brotli":552},{"name":"mention","file":"mention/aurora-mention.js","min":"plugins/mention/aurora-mention.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":4029,"gzip":1748,"brotli":1525},{"name":"templates","file":"templates/aurora-templates.js","min":"plugins/templates/aurora-templates.min.js","kind":"plugin","requires":[],"content":"templates/content","contentFiles":9,"bytes":6593,"gzip":2557,"brotli":2278},{"name":"example","file":"example/aurora-example-full.js","min":"plugins/example/aurora-example-full.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":4117,"gzip":1698,"brotli":1473},{"name":"theme-select","file":"theme-select/aurora-theme-select.js","min":"plugins/theme-select/aurora-theme-select.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":2204,"gzip":1005,"brotli":879},{"name":"code-lang","file":"code-lang/aurora-code-lang.js","min":"plugins/code-lang/aurora-code-lang.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":2776,"gzip":1169,"brotli":1008},{"name":"cell-style","file":"cell-style/aurora-cell-style.js","min":"plugins/cell-style/aurora-cell-style.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":3658,"gzip":1309,"brotli":1139},{"name":"toc","file":"toc/aurora-toc.js","min":"plugins/toc/aurora-toc.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":2102,"gzip":1103,"brotli":963},{"name":"outline","file":"outline/aurora-outline.js","min":"plugins/outline/aurora-outline.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":2375,"gzip":1061,"brotli":902},{"name":"offline","file":"offline/aurora-offline.js","min":"plugins/offline/aurora-offline.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":6563,"gzip":2505,"brotli":2245},{"name":"revisions","file":"revisions/aurora-revisions.js","min":"plugins/revisions/aurora-revisions.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":6813,"gzip":2430,"brotli":2167},{"name":"track-changes","file":"track-changes/aurora-track-changes.js","min":"plugins/track-changes/aurora-track-changes.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":7044,"gzip":2462,"brotli":2185},{"name":"comments","file":"comments/aurora-comments.js","min":"plugins/comments/aurora-comments.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":4325,"gzip":1642,"brotli":1414},{"name":"limit","file":"limit/aurora-limit.js","min":"plugins/limit/aurora-limit.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":2170,"gzip":1040,"brotli":886},{"name":"markdown","file":"markdown/aurora-markdown.js","min":"plugins/markdown/aurora-markdown.min.js","kind":"plugin","requires":["markdown-core"],"content":null,"contentFiles":0,"bytes":12052,"gzip":4444,"brotli":3970},{"name":"docx","file":"docx/aurora-docx.js","min":"plugins/docx/aurora-docx.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":35436,"gzip":11173,"brotli":9960},{"name":"collab","file":"collab/aurora-collab.js","min":"plugins/collab/aurora-collab.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":9081,"gzip":3403,"brotli":3022},{"name":"slash","file":"slash/aurora-slash.js","min":"plugins/slash/aurora-slash.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":4913,"gzip":1947,"brotli":1702},{"name":"spellcheck","file":"spellcheck/aurora-spellcheck.js","min":"plugins/spellcheck/aurora-spellcheck.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":1157,"gzip":554,"brotli":483},{"name":"blocks","file":"blocks/aurora-blocks.js","min":"plugins/blocks/aurora-blocks.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":1697,"gzip":816,"brotli":688},{"name":"snippets","file":"snippets/aurora-snippets.js","min":"plugins/snippets/aurora-snippets.min.js","kind":"plugin","requires":[],"content":"blocks/content","contentFiles":16,"bytes":8426,"gzip":3147,"brotli":2812},{"name":"map","file":"map/aurora-map.js","min":"plugins/map/aurora-map.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":11229,"gzip":4112,"brotli":3609},{"name":"seo","file":"seo/aurora-seo.js","min":"plugins/seo/aurora-seo.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":7402,"gzip":3175,"brotli":2829},{"name":"link-suggest","file":"link-suggest/aurora-link-suggest.js","min":"plugins/link-suggest/aurora-link-suggest.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":3604,"gzip":1517,"brotli":1290},{"name":"footnotes","file":"footnotes/aurora-footnotes.js","min":"plugins/footnotes/aurora-footnotes.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":2435,"gzip":1064,"brotli":914},{"name":"math","file":"math/aurora-math.js","min":"plugins/math/aurora-math.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":7886,"gzip":3155,"brotli":2756},{"name":"link-check","file":"link-check/aurora-link-check.js","min":"plugins/link-check/aurora-link-check.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":3932,"gzip":1655,"brotli":1450},{"name":"a11y-check","file":"a11y-check/aurora-a11y-check.js","min":"plugins/a11y-check/aurora-a11y-check.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":3833,"gzip":1638,"brotli":1457},{"name":"direction","file":"direction/aurora-direction.js","min":"plugins/direction/aurora-direction.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":1773,"gzip":825,"brotli":727},{"name":"google-fonts","file":"google-fonts/aurora-google-fonts.js","min":"plugins/google-fonts/aurora-google-fonts.min.js","kind":"plugin","requires":[],"content":null,"contentFiles":0,"bytes":5866,"gzip":2387,"brotli":2106}]}</script>
+<script>
+(function () {
+  'use strict';
+  var data = JSON.parse(document.getElementById('bundle-data').textContent);
+  // Nothing but the core is selected to begin with, so the size starts honest.
+  var state = {};
+  data.entries.forEach(function (e) { state[e.name] = false; });
+
+  var list = document.getElementById('list');
+  var fieldsets = {};
+  function fieldsetFor(kind) {
+    if (fieldsets[kind]) return fieldsets[kind];
+    var fs = document.createElement('fieldset');
+    var lg = document.createElement('legend');
+    lg.textContent = kind === 'module' ? 'Base module' : 'Plugins';
+    fs.appendChild(lg);
+    list.appendChild(fs);
+    fieldsets[kind] = fs;
+    return fs;
+  }
+
+  function kb(bytes) { return (bytes / 1024).toFixed(1) + ' KB'; }
+
+  function dependentsOf(name) {
+    return data.entries.filter(function (e) { return e.requires.indexOf(name) >= 0; }).map(function (e) { return e.name; });
+  }
+
+  function selected() { return data.entries.filter(function (e) { return state[e.name]; }); }
+
+  function update() {
+    var chosen = selected();
+    var bytes = data.core.bytes;
+    var gzip = data.core.gzip;
+    var brotli = data.core.brotli;
+    chosen.forEach(function (e) { bytes += e.bytes; gzip += e.gzip; brotli += e.brotli; });
+    document.getElementById('total').textContent = kb(bytes);
+    document.getElementById('transfer').textContent =
+      '≈ ' + kb(brotli) + ' brotli · ' + kb(gzip) + ' gzip when served compressed';
+    document.getElementById('count').textContent = chosen.length === 0
+      ? 'core only'
+      : 'core + ' + chosen.length + (chosen.length === 1 ? ' add-on' : ' add-ons');
+    document.getElementById('breakdown').textContent =
+      'Core ' + kb(data.core.bytes) + (chosen.length ? ' · add-ons ' + kb(bytes - data.core.bytes) : '');
+    var folders = {};
+    chosen.forEach(function (e) {
+      if (e.content) folders[e.content] = e.contentFiles;
+    });
+    var names = Object.keys(folders);
+    document.getElementById('assets').textContent = names.length
+      ? 'Copy too: ' + names.map(function (name) {
+        return 'plugins/' + name + '/ (' + folders[name] + (folders[name] === 1 ? ' file' : ' files') + ')';
+      }).join(', ')
+      : '';
+
+    var lines = ['<link rel="stylesheet" href="dist/auroradocs.min.css">',
+      '<script src="' + data.core.file + '"><' + '/script>'];
+    chosen.forEach(function (e) {
+      if (e.kind === 'module') lines.push('<script src="' + e.min + '"><' + '/script>');
+    });
+    chosen.forEach(function (e) {
+      if (e.kind === 'plugin') lines.push('<script src="' + e.min + '"><' + '/script>');
+    });
+    // A plugin that reads a folder points at it by default. Say where, so a bundle served from a
+    // different layout knows which option to change instead of silently inserting nothing.
+    chosen.forEach(function (e) {
+      if (e.content) lines.push("// pluginOptions." + e.name + ".index = 'plugins/" + e.content + "/index.json'");
+    });
+    document.getElementById('code').value = lines.join('\n');
+
+    data.entries.forEach(function (e) {
+      var input = document.getElementById('pick-' + e.name);
+      if (input) input.checked = !!state[e.name];
+    });
+  }
+
+  data.entries.forEach(function (e) {
+    var row = document.createElement('div');
+    row.className = 'row';
+    var input = document.createElement('input');
+    input.type = 'checkbox';
+    input.id = 'pick-' + e.name;
+    input.checked = !!state[e.name];
+    // A module is a dependency, never a choice: ticking the plugin that needs it selects it.
+    input.disabled = e.kind === 'module';
+    input.addEventListener('change', function () {
+      var on = input.checked;
+      state[e.name] = on;
+      if (on) {
+        e.requires.forEach(function (dep) { state[dep] = true; });
+      } else {
+        // Anything that needs this plugin cannot stay selected without it.
+        var queue = [e.name];
+        while (queue.length) {
+          var gone = queue.shift();
+          dependentsOf(gone).forEach(function (dep) {
+            if (state[dep]) { state[dep] = false; queue.push(dep); }
+          });
+        }
+      }
+      // A module nobody selected needs any more goes with its last dependent.
+      data.entries.forEach(function (mod) {
+        if (mod.kind !== 'module') return;
+        var needed = data.entries.some(function (other) {
+          return state[other.name] && other.kind !== 'module' && other.requires.indexOf(mod.name) >= 0;
+        });
+        if (!needed) state[mod.name] = false;
+      });
+      update();
+    });
+    var label = document.createElement('label');
+    label.htmlFor = input.id;
+    label.textContent = e.name;
+    if (e.kind === 'module') {
+      var badge = document.createElement('span');
+      badge.className = 'badge';
+      badge.textContent = 'module';
+      label.appendChild(badge);
+    }
+    var meta = document.createElement('span');
+    meta.className = 'meta';
+    meta.textContent = kb(e.bytes) + (e.requires.length ? ' · needs ' + e.requires.join(', ') : '');
+    label.appendChild(meta);
+    row.appendChild(input);
+    row.appendChild(label);
+    fieldsetFor(e.kind).appendChild(row);
+  });
+
+  document.getElementById('full').textContent = kb(data.core.bytes + data.entries.reduce(function (n, e) { return n + e.bytes; }, 0));
+
+  document.getElementById('copy').addEventListener('click', function () {
+    var text = document.getElementById('code').value;
+    var status = document.getElementById('copied');
+    function done(ok) { status.textContent = ok ? 'Copied' : 'Select the text and copy it'; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+    } else {
+      var area = document.getElementById('code');
+      area.select();
+      try { done(document.execCommand('copy')); } catch (err) { done(false); }
+    }
+  });
+
+  update();
+})();
+</script>
+<footer class="doc-meta">AuroraDocs v1.0.0 · generated from <code>scripts/build-builder.mjs</code></footer>
+</body>
+</html>

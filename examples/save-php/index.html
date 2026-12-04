@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – Save to PHP</title>
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../dist/auroradocs.min.css">
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #1d1f23; }
+  h1 { font-size: 1.5rem; margin-bottom: .25rem; }
+  .note { color: #4b5563; margin-top: 0; }
+  .bar { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: 1rem 0; }
+  button { font: inherit; padding: .45rem .9rem; border: 1px solid #888; border-radius: 6px; background: #fff; cursor: pointer; }
+  button:hover { border-color: #2563eb; }
+  #status { margin: 0; font-size: 14px; color: #374151; }
+  #status.error { color: #b91c1c; }
+  code { background: #f3f4f6; color: #111827; padding: 0 .25rem; border-radius: 3px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Save to a PHP endpoint</h1>
+  <p class="note">This page loads <code>save.php</code> and <code>load.php</code> from this folder.
+  Edit the text, press <strong>Save</strong>, then reload the page: the saved document comes back.
+  The server sanitises it with the project's own <code>sanitizer/sanitize.php</code> before writing.</p>
+
+  <div class="bar">
+    <button type="button" id="save-now">Save</button>
+    <p id="status" role="status" aria-live="polite">Loading the saved document…</p>
+  </div>
+
+  <div id="editor">
+    <h2>Saved by PHP</h2>
+    <p>There is no saved document yet. Write something, press <strong>Save</strong>, and reload this
+    page — the text comes back from <code>examples/save-php/data/</code>.</p>
+    <p>The endpoint keeps only the <code>content</code> and <code>id</code> fields the editor posts;
+    everything else is rejected.</p>
+  </div>
+
+  <noscript><p>This example needs JavaScript: the editor and its save request run in the browser.</p></noscript>
+</main>
+<script src="../../dist/auroradocs.min.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var STORE_ID = 'save-php-demo';
+  var statusEl = document.getElementById('status');
+  var saveButton = document.getElementById('save-now');
+  var editor = null;
+
+  function setStatus(text, failed) {
+    statusEl.textContent = text;
+    statusEl.className = failed ? 'error' : '';
+  }
+
+  // A 404 is the normal first run, not an error: fall back to the markup in #editor.
+  function loadSaved() {
+    return fetch('load.php?id=' + encodeURIComponent(STORE_ID), { credentials: 'same-origin' })
+      .then(function (response) {
+        if (response.status === 404) return null;
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        return response.json();
+      })
+      .then(function (data) {
+        if (!data || data.ok !== true || typeof data.html !== 'string') return null;
+        return data;
+      })
+      .catch(function (error) {
+        setStatus('Could not load the saved document: ' + error.message, true);
+        return null;
+      });
+  }
+
+  loadSaved().then(function (saved) {
+    var options = {
+      id: STORE_ID,
+      save: { url: 'save.php' },
+      iconPath: '../../icons/',
+      langPath: '../../lang/'
+    };
+    if (saved) options.initialContent = saved.html;
+    return AuroraDocs.create('#editor', options).then(function (ed) {
+      editor = ed;
+      if (saved) {
+        setStatus('Loaded the document saved ' + saved.updated + '.');
+      } else {
+        setStatus('No saved document yet.');
+      }
+    });
+  }).catch(function (error) {
+    setStatus('The editor could not start: ' + error.message, true);
+  });
+
+  saveButton.addEventListener('click', function () {
+    if (!editor) return;
+    setStatus('Saving…');
+    editor.save().then(function () {
+      setStatus('Saved. Reload the page to load it back.');
+    }).catch(function (error) {
+      // save() has already shown its own notification; keep the page status in step.
+      setStatus('Save failed: ' + error.message, true);
+    });
+  });
+})();
+</script>
+</body>
+</html>

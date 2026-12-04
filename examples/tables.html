@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – Tables</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<style>
+  .panel button { margin: .2rem .3rem .2rem 0; padding: .3rem .6rem; }
+  pre { background: #f6f6f6; color: #111827; padding: .8rem; border-radius: 6px; }
+  code { font-size: .92em; }
+</style>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body class="ao-page">
+<p><a href="../index.html">&larr; All examples</a></p>
+<h1>Tables</h1>
+<p>Insert a table, change its rows and columns, merge cells, and drag a header edge to resize a column.
+Use the buttons below, or the table tools in the toolbar (Insert &gt; Table).</p>
+
+<h2>Try the table API</h2>
+<div class="panel" id="controls">
+  <button type="button" data-act="insert">Insert 3 × 3 table</button>
+  <button type="button" data-act="rowAbove">Row above</button>
+  <button type="button" data-act="rowBelow">Row below</button>
+  <button type="button" data-act="rowDelete">Delete row</button>
+  <button type="button" data-act="colLeft">Column left</button>
+  <button type="button" data-act="colRight">Column right</button>
+  <button type="button" data-act="colDelete">Delete column</button>
+  <button type="button" data-act="merge">Merge cells</button>
+  <button type="button" data-act="split">Split cell</button>
+  <button type="button" data-act="header">Toggle header row</button>
+  <button type="button" data-act="setWidth">Set column 1 to 200px</button>
+  <button type="button" data-act="delete">Delete table</button>
+</div>
+<p>Place the caret in a table cell first. Then press a button. Drag the right edge of a header cell to resize its column.</p>
+
+<div id="editor"></div>
+
+<h2>Code</h2>
+<pre><code>AuroraDocs.create('#editor', {
+  initialContent: '&lt;p&gt;Start here.&lt;/p&gt;'
+}).then(function (editor) {
+  editor.insertTable({ rows: 3, cols: 3, header: true });  // inserts at the caret
+  editor.tableInsertRow('below');                           // row relative to the caret cell
+  editor.tableInsertColumn('right');
+  editor.tableMerge();                                      // merges the selected cells
+  editor.tableSetColumnWidth(0, 200);                       // column 1 is 200px; 0 clears it
+  editor.tableDelete();
+});</code></pre>
+<p>Column widths are saved with the content in a <code>&lt;colgroup&gt;</code>. The drag handles are editor
+chrome, so they are never saved. The handle follows the column edge while you drag.</p>
+
+<section class="ao-options" aria-labelledby="ao-options-tables-html">
+  <h2 id="ao-options-tables-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <p>Table editing is on by default: the <code>table</code> feature is <code>true</code> unless it is switched off in <code>features</code>. Column widths are saved in a <code>&lt;colgroup&gt;</code>.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>initialContent</code></td><td><code>null</code></td><td><code>Intro text and a sample table</code></td><td>Starting HTML.</td></tr>
+      <tr><td><code>features.table</code></td><td><code>true</code></td><td>—</td><td>Keeps the table button, dialog and context-menu items enabled.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Functions used on this page</caption>
+    <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>insertTable({ rows, cols, header, footer })</code></td><td>Inserts a table at the caret; the page passes <code>rows: 3, cols: 3, header: true</code>.</td></tr>
+      <tr><td><code>tableInsertRow('above' | 'below')</code></td><td>Inserts a row next to the selected cell.</td></tr>
+      <tr><td><code>tableInsertColumn('left' | 'right')</code></td><td>Inserts a column next to the selected cell.</td></tr>
+      <tr><td><code>tableMerge()</code></td><td>Merges the selected cells.</td></tr>
+      <tr><td><code>tableSplit()</code></td><td>Splits a merged cell.</td></tr>
+      <tr><td><code>tableSetColumnWidth(index, px)</code></td><td>Sets a column width; <code>0</code> clears it.</td></tr>
+      <tr><td><code>tableToggleSection('thead' | 'tfoot')</code></td><td>Toggles the header or footer section.</td></tr>
+      <tr><td><code>tableDelete()</code></td><td>Deletes the table.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script>
+var HEADER_START = '<table><thead><tr><th>Item</th><th>Qty</th><th>Price</th></tr></thead><tbody>' +
+  '<tr><td>Pen</td><td>2</td><td>1.50</td></tr><tr><td>Notebook</td><td>1</td><td>4.00</td></tr></tbody></table>';
+
+AuroraDocs.create('#editor', {
+  initialContent: '<p>Click a table button above, or use the toolbar. Try dragging a header edge.</p>' + HEADER_START,
+  langPath: '../lang/', iconPath: '../icons/'
+}).then(function (ed) {
+  window.ed = ed;
+  document.body.dataset.ready = '1';
+  var actions = {
+    insert: function () { ed.insertTable({ rows: 3, cols: 3, header: true }); },
+    rowAbove: function () { ed.tableInsertRow('above'); },
+    rowBelow: function () { ed.tableInsertRow('below'); },
+    rowDelete: function () { ed.tableDeleteRow(); },
+    colLeft: function () { ed.tableInsertColumn('left'); },
+    colRight: function () { ed.tableInsertColumn('right'); },
+    colDelete: function () { ed.tableDeleteColumn(); },
+    merge: function () { ed.tableMerge(); },
+    split: function () { ed.tableSplit(); },
+    header: function () { ed.tableToggleSection('thead'); },
+    setWidth: function () { ed.tableSetColumnWidth(0, 200); },
+    delete: function () { ed.tableDelete(); }
+  };
+  document.getElementById('controls').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-act]');
+    if (!b) return;
+    ed.focus();
+    actions[b.dataset.act]();
+  });
+});
+</script>
+</body>
+</html>

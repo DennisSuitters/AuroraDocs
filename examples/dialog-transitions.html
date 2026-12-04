@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – dialog transitions</title>
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<style>
+  body { max-width: 860px; }
+  fieldset { border: 1px solid #ccc; border-radius: 8px; padding: 1rem 1.2rem; margin: 1rem 0; }
+  legend { font-weight: 600; padding: 0 .4rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .grid label { display: flex; align-items: center; gap: .4rem; border: 1px solid #ddd; border-radius: 6px; padding: .35rem .6rem; cursor: pointer; }
+  .grid label:has(input:checked) { border-color: #4f46e5; background: #eef2ff; }
+  button { padding: .45rem 1rem; }
+  pre { padding: .9rem 1rem; }
+  .log { padding: .6rem .8rem; min-height: 3rem; }
+  .row { gap: .75rem; }
+</style>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body class="ao-page">
+<main>
+<h1>Dialog transitions</h1>
+<p>Pick an open and a close transition, then open a dialog to see it. The choices become
+<code>options.dialog</code> for the editor below. Reduced-motion settings turn the animation off.</p>
+
+<fieldset>
+  <legend>Open transition</legend>
+  <div class="grid" id="open-choices"></div>
+</fieldset>
+
+<fieldset>
+  <legend>Close transition</legend>
+  <div class="grid" id="close-choices"></div>
+</fieldset>
+
+<fieldset>
+  <legend>Duration</legend>
+  <div class="row">
+    <label for="duration">Duration</label>
+    <input id="duration" type="range" min="0" max="800" step="20" value="180">
+    <span id="duration-out">180 ms</span>
+  </div>
+</fieldset>
+
+<fieldset>
+  <legend>Try it</legend>
+  <div class="row">
+    <button id="open-link" class="primary" type="button">Open the link dialog</button>
+    <button id="open-table" type="button">Open the table dialog</button>
+    <button id="open-help" type="button">Open help</button>
+  </div>
+  <p>Press Escape or the × to close. Each dialog uses the choices above.</p>
+</fieldset>
+
+<fieldset>
+  <legend>Editor (the same options, applied to the editor's own dialogs)</legend>
+  <div id="editor"><p>Click a toolbar button such as <strong>Insert link</strong> to see the transition.</p></div>
+</fieldset>
+
+<fieldset>
+  <legend>Options in code</legend>
+  <pre id="code"></pre>
+</fieldset>
+
+<fieldset>
+  <legend>Event log</legend>
+  <div class="log" id="log">Waiting for the editor…</div>
+</fieldset>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script>
+  var TRANSITIONS = [
+    'fade-zoom', 'fade', 'zoom', 'slide-up', 'slide-down',
+    'slide-left', 'slide-right', 'flip', 'drop', 'none'
+  ];
+  var state = { openTransition: 'fade-zoom', closeTransition: 'fade-zoom', duration: 180 };
+  var editor = null;
+  var logEl = document.getElementById('log');
+
+  function log(msg) {
+    var line = new Date().toLocaleTimeString() + '  ' + msg;
+    logEl.textContent = (logEl.textContent.indexOf('Waiting') === 0 ? '' : logEl.textContent + '\n') + line;
+  }
+
+  function radios(container, name, key) {
+    TRANSITIONS.forEach(function (t) {
+      var label = document.createElement('label');
+      var input = document.createElement('input');
+      input.type = 'radio'; input.name = name; input.value = t;
+      input.checked = state[key] === t;
+      input.addEventListener('change', function () {
+        state[key] = t;
+        applyOptions();
+      });
+      label.appendChild(input);
+      label.appendChild(document.createTextNode(' ' + t));
+      container.appendChild(label);
+    });
+  }
+
+  function snippet() {
+    return "AuroraDocs.create('#editor', {\n" +
+      "  dialog: {\n" +
+      "    openTransition: '" + state.openTransition + "',\n" +
+      "    closeTransition: '" + state.closeTransition + "',\n" +
+      "    duration: " + state.duration + "\n" +
+      "  }\n" +
+      "});";
+  }
+
+  function applyOptions() {
+    document.getElementById('code').textContent = snippet();
+    if (editor) {
+      editor.options.dialog = Object.assign({}, editor.options.dialog, state);
+    }
+  }
+
+  radios(document.getElementById('open-choices'), 'open', 'openTransition');
+  radios(document.getElementById('close-choices'), 'close', 'closeTransition');
+
+  var dur = document.getElementById('duration');
+  var durOut = document.getElementById('duration-out');
+  dur.addEventListener('input', function () {
+    state.duration = +dur.value;
+    durOut.textContent = dur.value + ' ms';
+    applyOptions();
+  });
+
+  // Each button opens a dialog through the editor, with the options passed for that dialog.
+  function open(type) {
+    if (!editor) { log('editor not ready yet'); return; }
+    var api = editor.openModal(type, { dialog: Object.assign({}, state) });
+    log('opened ' + type + ' (open: ' + state.openTransition + ', close: ' + state.closeTransition + ', ' + state.duration + ' ms)');
+    return api;
+  }
+  document.getElementById('open-link').addEventListener('click', function () { open('link'); });
+  document.getElementById('open-table').addEventListener('click', function () { open('table'); });
+  document.getElementById('open-help').addEventListener('click', function () { open('help'); });
+
+  // Set the chosen options on the editor itself, so its own dialogs animate the same way.
+  AuroraDocs.create('#editor', {
+    langPath: '../lang/',
+    iconPath: '../icons/',
+    minHeight: '120px',
+    dialog: Object.assign({}, state)
+  }).then(function (ed) {
+    editor = ed;
+    editor.on('modechange', function (m) { log('mode: ' + m); });
+    log('editor ready · dialogs open with ' + state.openTransition + ' and close with ' + state.closeTransition);
+    applyOptions();
+  }).catch(function (err) {
+    log('editor failed to start: ' + err.message);
+  });
+
+  applyOptions();
+</script>
+<section class="ao-options" aria-labelledby="ao-options-dialog-transitions-html">
+  <h2 id="ao-options-dialog-transitions-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <p>The controls on the page change these values live; the code panel shows the matching <code>create()</code> options.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>dialog.openTransition</code></td><td><code>'fade-zoom'</code></td><td><code>chosen in the radio list</code></td><td>Opening animation: <code>fade-zoom</code>, <code>fade</code>, <code>zoom</code>, <code>slide-up</code>, <code>slide-down</code>, <code>slide-left</code>, <code>slide-right</code>, <code>flip</code>, <code>drop</code> or <code>none</code>.</td></tr>
+      <tr><td><code>dialog.closeTransition</code></td><td><code>'fade-zoom'</code></td><td><code>chosen in the radio list</code></td><td>Closing animation, from the same list.</td></tr>
+      <tr><td><code>dialog.duration</code></td><td><code>180</code></td><td><code>180 (slider 0–800)</code></td><td>Length of the animation in milliseconds.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+</body>
+</html>

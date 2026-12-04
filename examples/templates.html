@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – Templates</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<style>
+</style>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body class="ao-page">
+<main>
+<h1>Templates</h1>
+<p>Click <strong>Templates</strong> in the toolbar to pick a template. Each template's placeholders
+(<code>{{name}}</code>) become one field each. Values are escaped, so typed HTML is shown as text, and
+the filled template is inserted at the caret.</p>
+<p>Templates are listed in <code>plugins/templates/content/index.json</code>. Each entry gives an id, a name, a thumbnail
+and the HTML file.</p>
+
+<div id="editor"></div>
+
+<h2>Try it</h2>
+<div class="panel">
+  <div class="row">
+    <button type="button" id="btn-list">list()</button>
+    <button type="button" id="btn-open">open()</button>
+    <button type="button" id="btn-html">Show saved HTML</button>
+  </div>
+  <div class="log" id="log" role="status" aria-live="polite">Ready.</div>
+</div>
+
+<h2>Code</h2>
+<pre><code>AuroraDocs.create('#editor', {
+  plugins: ['templates'],
+  pluginOptions: { templates: { index: 'plugins/templates/content/index.json' } }
+}).then(function (editor) {
+  var templates = editor.getPlugin('templates');
+  templates.list();   // resolves to the template entries
+  templates.open();   // opens the picker, the same as the toolbar button
+});</code></pre>
+<section class="ao-options" aria-labelledby="ao-options-templates-html">
+  <h2 id="ao-options-templates-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>initialContent</code></td><td><code>null</code></td><td><code>Use the Templates button to start from a template.</code></td><td>Starting HTML.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+      <tr><td><code>plugins</code></td><td><code>[]</code></td><td><code>['templates']</code></td><td>The plugins loaded into this editor.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Plugin options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>templates.index</code></td><td><code>'plugins/templates/content/index.json'</code></td><td><code>'../plugins/templates/content/index.json'</code></td><td>Template index: entries with a name, file and thumbnail.</td></tr>
+      <tr><td><code>templates.base</code></td><td><code>null</code></td><td>—</td><td>Base URL for the files in the index.</td></tr>
+      <tr><td><code>templates.templates</code></td><td><code>null</code></td><td>—</td><td>Inline template list instead of loading the index.</td></tr>
+      <tr><td><code>templates.mode</code></td><td><code>'insert'</code></td><td>—</td><td>Insert the template at the caret, or <code>'replace'</code> the content.</td></tr>
+      <tr><td><code>imageSlots.enabled</code></td><td><code>true</code></td><td>—</td><td>Makes slot images in templates replaceable.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Functions used on this page</caption>
+    <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>list()</code></td><td>Resolves to the template entries.</td></tr>
+      <tr><td><code>open()</code></td><td>Opens the picker, the same as the toolbar button.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../js/aurora-field.js"></script>
+<script src="../plugins/templates/aurora-templates.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script>
+  var log = document.getElementById('log');
+  function say(t) { log.textContent = t; }
+  AuroraDocs.create('#editor', {
+    initialContent: '<p>Use the Templates button to start from a template.</p>',
+    iconPath: '../icons/',
+    langPath: '../lang/',
+    plugins: ['templates'],
+    pluginOptions: { templates: { index: '../plugins/templates/content/index.json' } }
+  }).then(function (editor) {
+    window.editor = editor;
+    var templates = editor.getPlugin('templates');
+    document.getElementById('btn-list').onclick = function () {
+      templates.list().then(function (items) { say('Templates: ' + items.map(function (t) { return t.name; }).join(', ')); });
+    };
+    document.getElementById('btn-open').onclick = function () { templates.open(); say('Templates picker opened.'); };
+    document.getElementById('btn-html').onclick = function () { say(editor.getHTML()); };
+    say('Ready. Use the Templates button or the open() button.');
+  });
+</script>
+</body>
+</html>

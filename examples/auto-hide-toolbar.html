@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – Auto-hide toolbar</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<style>
+</style>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body class="ao-page">
+<main>
+<h1>Auto-hide toolbar</h1>
+<p>With <code>autoHideToolbar: true</code> the toolbar stays out of the way. It appears when the pointer
+moves over the editor or the editor has focus, and hides again when both leave. The pin button at the
+end of the bar keeps it open. The second editor below has the toolbar always visible, for comparison.</p>
+
+<p class="label">Auto-hide on</p>
+<div id="editor-hide"></div>
+
+<p class="label">Toolbar always visible (for comparison)</p>
+<div id="editor-fixed"></div>
+
+<h2>Try it from code</h2>
+<div class="panel">
+  <div class="row">
+    <button type="button" id="btn-show">Show toolbar</button>
+    <button type="button" id="btn-pin">Pin the toolbar</button>
+    <button type="button" id="btn-unpin">Unpin the toolbar</button>
+    <button type="button" id="btn-html">Show saved HTML</button>
+  </div>
+  <div class="log" id="log" role="status" aria-live="polite">Move the pointer over the first editor, or click in it.</div>
+</div>
+
+<h2>Code</h2>
+<pre><code>AuroraDocs.create('#editor', {
+  autoHideToolbar: true   // hide until the editor is hovered or focused; a pin button keeps it open
+}).then(function (editor) {
+  // The pin is part of the toolbar, so it survives toolbar rebuilds.
+});</code></pre>
+<section class="ao-options" aria-labelledby="ao-options-auto-hide-toolbar-html">
+  <h2 id="ao-options-auto-hide-toolbar-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <p>The second editor on the page leaves <code>autoHideToolbar</code> at its default, so the two can be compared.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>autoHideToolbar</code></td><td><code>false</code></td><td><code>true</code></td><td>Hide the toolbar until the editor is hovered or focused. The pin at the end of the bar keeps it open.</td></tr>
+          <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+          <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+          <tr><td><code>initialContent</code></td><td><code>null</code></td><td>A starting paragraph in each editor</td><td>Starting HTML for each of the two editors.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../js/aurora-field.js"></script>
+<script>
+  var log = document.getElementById('log');
+  function say(t) { log.textContent = t; }
+  var PARA = '<p>Hover over this editor, or click in it, to show the toolbar.</p>';
+
+  Promise.all([
+    AuroraDocs.create('#editor-hide', { autoHideToolbar: true, iconPath: '../icons/', langPath: '../lang/', initialContent: PARA }),
+    AuroraDocs.create('#editor-fixed', { autoHideToolbar: false, iconPath: '../icons/', langPath: '../lang/', initialContent: '<p>This toolbar is always visible.</p>' })
+  ]).then(function (eds) {
+    var hide = eds[0];
+    window.editorHide = hide;
+    window.editorFixed = eds[1];
+    var tb = hide.toolbar;
+
+    function isShown() { return tb.classList.contains('aurora-tb-show') || tb.classList.contains('aurora-tb-pinned'); }
+
+    document.getElementById('btn-show').onclick = function () {
+      hide.editable.focus();
+      say('Toolbar shown: ' + isShown() + '. It hides again when focus leaves, unless it is pinned.');
+    };
+    document.getElementById('btn-pin').onclick = function () {
+      if (!tb.classList.contains('aurora-tb-pinned')) {
+        var pin = tb.querySelector('.aurora-tb-pin');
+        if (pin) pin.click();
+      }
+      say('Pinned: ' + tb.classList.contains('aurora-tb-pinned') + '. The toolbar stays open.');
+    };
+    document.getElementById('btn-unpin').onclick = function () {
+      if (tb.classList.contains('aurora-tb-pinned')) {
+        var pin = tb.querySelector('.aurora-tb-pin');
+        if (pin) pin.click();
+      }
+      say('Pinned: ' + tb.classList.contains('aurora-tb-pinned') + '. It hides when focus leaves.');
+    };
+    document.getElementById('btn-html').onclick = function () { say(hide.getHTML()); };
+    say('Ready. Move the pointer over the first editor, or click in it.');
+  });
+</script>
+</body>
+</html>

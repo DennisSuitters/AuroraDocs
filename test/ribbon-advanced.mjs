@@ -1,0 +1,293 @@
+// Advanced ribbon shell: Quick Access, minimize, custom layout, command palette,
+// contextual Table tab, caption/scope commands and remembered UI state.
+import fs from 'fs';
+import path from 'path';
+import { createRequire } from 'module';
+import { fileURLToPath } from 'url';
+import { chromium } from 'playwright-core';
+
+const BASE = process.env.AD_BASE || 'http://127.0.0.1:8765';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+let ok = 0, total = 0;
+const check = (name, pass, detail) => {
+  total++; if (pass) ok++;
+  console.log((pass ? 'PASS ' : 'FAIL ') + name + (detail && !pass ? '  ' + String(detail).slice(0, 300) : ''));
+};
+
+const pageFile = path.join(ROOT, '_ribbon-advanced-test.html');
+const require = createRequire(import.meta.url);
+const axe = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+fs.writeFileSync(pageFile, `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ribbon advanced</title>
+<link rel="stylesheet" href="/css/auroradocs.css"></head><body>
+<div id="host"></div><div id="custom"></div><div id="persisted"></div>
+<script src="/js/auroradocs.js"></script>
+<script src="/js/aurora-format.js"></script>
+<script src="/js/aurora-sanitize.js"></script>
+<script src="/js/aurora-tables.js"></script>
+<script src="/js/aurora-col-resize.js"></script>
+<script src="/js/aurora-ui.js"></script>
+
+<script src="/js/aurorabox.min.js"></script>
+<script src="/js/aurora-modals.js"></script>
+<script src="/js/aurora-commands.js"></script>
+<script src="/js/aurora-extras.js"></script>
+<script>
+window.ready = Promise.all([
+  AuroraDocs.create('#host', { ribbon: true, id: 'advanced', iconPath: '/icons/', langPath: '/lang/', initialContent: '<p>Hello world</p>' }),
+  AuroraDocs.create('#custom', { ribbon: { tabs: [
+      { id: 'home', label: 'Home', members: ['bold', 'italic'] },
+      { id: 'tools', label: 'Tools', members: ['table', 'link'] }
+    ], quickAccess: ['save'], minimized: true }, id: 'custom-layout', iconPath: '/icons/', langPath: '/lang/' }),
+  AuroraDocs.create('#persisted', { ribbon: true, id: 'persisted-ui', persistUI: true, iconPath: '/icons/', langPath: '/lang/' })
+]).then(function (eds) { window.ed = eds[0]; window.custom = eds[1]; window.persist = eds[2]; return true; });
+</script></body></html>`);
+
+const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/chromium', args: ['--no-sandbox'] });
+const p = await b.newPage({ viewport: { width: 1100, height: 800 } });
+const errs = [];
+p.on('pageerror', (e) => errs.push(e.message));
+
+try {
+  await p.goto(BASE + '/_ribbon-advanced-test.html', { waitUntil: 'load' });
+  await p.waitForFunction(() => window.ready, null, { timeout: 15000 });
+  await p.evaluate(() => window.ready);
+
+  const shell = await p.evaluate(() => {
+    const tb = document.querySelector('#host .aurora-toolbar');
+    return {
+      qat: !!tb.querySelector('.aurora-ribbon-qat'),
+      qatCommands: Array.from(tb.querySelectorAll('.aurora-ribbon-qat [data-cmd]')).map((b) => b.dataset.cmd),
+      min: !!tb.querySelector('.aurora-ribbon-min'),
+      minimized: tb.classList.contains('aurora-ribbon-minimized')
+    };
+  });
+  check('ribbon has Quick Access and a minimize control', shell.qat && shell.min && !shell.minimized, JSON.stringify(shell));
+  check('Quick Access holds search, save, undo and redo', ['commandPalette', 'save', 'undo', 'redo'].every((n) => shell.qatCommands.includes(n)), shell.qatCommands.join(','));
+
+  // Minimize collapses the panels; choosing a tab expands them again.
+  const min = await p.evaluate(() => {
+    const tb = document.querySelector('#host .aurora-toolbar');
+    tb.querySelector('.aurora-ribbon-min').click();
+    const collapsed = tb.classList.contains('aurora-ribbon-minimized');
+    const hidden = getComputedStyle(tb.querySelector('.aurora-ribbon-panels')).display === 'none';
+    const insert = Array.from(tb.querySelectorAll('[role="tab"]')).find((t) => t.textContent === 'Insert');
+    insert.click();
+    return { collapsed, hidden, expanded: !tb.classList.contains('aurora-ribbon-minimized'), selected: insert.getAttribute('aria-selected') };
+  });
+  check('minimize collapses the ribbon and a tab expands it', min.collapsed && min.hidden && min.expanded && min.selected === 'true', JSON.stringify(min));
+
+  // A custom layout replaces the default tabs and can start minimized.
+  const custom = await p.evaluate(() => {
+    const tb = document.querySelector('#custom .aurora-toolbar');
+    return {
+      tabs: Array.from(tb.querySelectorAll('[role="tab"]')).map((t) => t.textContent),
+      qat: Array.from(tb.querySelectorAll('.aurora-ribbon-qat [data-cmd]')).map((b) => b.dataset.cmd),
+      minimized: tb.classList.contains('aurora-ribbon-minimized'),
+      home: Array.from(tb.querySelectorAll('[data-ribbon-panel="home"] [data-cmd]')).map((b) => b.dataset.cmd),
+      tools: Array.from(tb.querySelectorAll('[data-ribbon-panel="tools"] [data-cmd]')).map((b) => b.dataset.cmd)
+    };
+  });
+  check('custom ribbon tabs and Quick Access are honoured', custom.tabs.join(',') === 'Home,Tools' && custom.qat.join(',') === 'save' && custom.minimized, JSON.stringify(custom));
+  check('custom tab membership is exact', custom.home.join(',') === 'bold,italic' && custom.tools.join(',') === 'table,link', JSON.stringify(custom));
+
+  // UI state is reported, stored and applied.
+  const state = await p.evaluate(() => {
+    window.persist.setUIState({ tab: 'insert', minimized: true, pinned: true, theme: 'dark' });
+    const stored = JSON.parse(localStorage.getItem('aurora-docs:ui:persisted-ui'));
+    return { state: window.persist.getUIState(), stored, expanded: window.persist.toolbar.querySelector('.aurora-ribbon-min').getAttribute('aria-expanded') };
+  });
+  check('UI state can be saved and restored', state.state.tab === 'insert' && state.state.minimized && state.state.pinned && state.state.theme === 'dark' && state.stored.tab === 'insert' && state.stored.theme === 'dark' && state.expanded === 'false', JSON.stringify(state));
+
+  const restored = await p.evaluate(async () => {
+    const host = document.createElement('div'); host.id = 'restored'; document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, { ribbon: true, id: 'persisted-ui', persistUI: true, iconPath: '/icons/', langPath: '/lang/' });
+    return { tab: ed._ribbonTab, minimized: ed._ribbonMinimized, pinned: ed._tbPinned, dark: ed.root.classList.contains('aurora-theme-dark') };
+  });
+  check('a new editor restores the stored UI state', restored.tab === 'insert' && restored.minimized && restored.pinned && restored.dark, JSON.stringify(restored));
+
+  // Command palette: search, keyboard selection, run, close.
+  const palette = await p.evaluate(async () => {
+    const ed = window.ed;
+    ed.toolbar.querySelector('.aurora-ribbon-qat [data-cmd="commandPalette"]').click();
+    await new Promise((r) => setTimeout(r, 20));
+    const overlay = document.querySelector('.aurora-palette-overlay');
+    const input = overlay && overlay.querySelector('.aurora-command-search');
+    if (!input) return { open: false };
+    input.value = 'bold';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const rows = Array.from(overlay.querySelectorAll('.aurora-command-row')).map((r) => r.textContent);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await new Promise((r) => setTimeout(r, 20));
+    return { open: true, rows, closed: !document.querySelector('.aurora-palette-overlay') };
+  });
+  check('command palette searches and runs a command', palette.open && palette.rows.length === 1 && /Bold/.test(palette.rows[0]) && palette.closed, JSON.stringify(palette));
+
+  // Contextual table tab, caption and scope.
+  const table = await p.evaluate(async () => {
+    const ed = window.ed;
+    const tabBefore = ed._ribbonTab;
+    ed.setHTML('<table><tbody><tr><td>One</td><td>Two</td></tr></tbody></table>');
+    const cell = ed.editable.querySelector('td');
+    const r = document.createRange(); r.selectNodeContents(cell); r.collapse(true);
+    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    document.dispatchEvent(new Event('selectionchange'));
+    await new Promise((res) => setTimeout(res, 80));
+    const tb = ed.toolbar;
+    const tabs = Array.from(tb.querySelectorAll('[role="tab"]')).map((t) => t.textContent);
+    const home = Array.from(tb.querySelectorAll('[data-ribbon-panel="home"] [data-cmd]')).map((b) => b.dataset.cmd);
+    const tableTab = Array.from(tb.querySelectorAll('[role="tab"]')).find((t) => t.textContent === 'Table');
+    const contextualClass = !!tableTab && tableTab.classList.contains('aurora-ribbon-tab-contextual');
+    const selectedBefore = !!tableTab && tableTab.getAttribute('aria-selected') === 'true';
+    if (tableTab) tableTab.click();
+    return { tabs, home, contextualClass, selectedBefore, tabBefore, uiTab: ed.getUIState().tab, commands: Array.from(tb.querySelectorAll('[data-ribbon-panel="table"] [data-cmd]')).map((b) => b.dataset.cmd), selected: tableTab && tableTab.getAttribute('aria-selected') };
+  });
+  check('a Table contextual tab appears with table commands', table.tabs.includes('Table') && table.selected === 'true' && table.commands.includes('tableRowAbove') && table.commands.includes('tableCaption'), JSON.stringify(table));
+  check('the Table tab is marked as a contextual tab', table.contextualClass, JSON.stringify(table.tabs));
+  check('the Table tab activates automatically when the caret enters the table', table.selectedBefore, JSON.stringify({ selectedBefore: table.selectedBefore, tabBefore: table.tabBefore }));
+  check('the stored UI state keeps the real tab, not the contextual one', table.uiTab === table.tabBefore && table.uiTab !== 'table', JSON.stringify({ uiTab: table.uiTab, tabBefore: table.tabBefore }));
+  check('the Table tab holds row, column, merge and split commands',
+    ['tableRowAbove', 'tableRowBelow', 'tableColLeft', 'tableColRight', 'tableRowDelete', 'tableColDelete', 'tableMergeRight', 'tableMergeDown', 'tableMergeSelection', 'tableSplitCell', 'tableDeleteTable'].every((n) => table.commands.includes(n)),
+    JSON.stringify(table.commands));
+  check('Home no longer carries the table commands while the caret is in a table',
+    table.home.length > 0 && table.home.every((n) => !/^table/.test(n)), JSON.stringify(table.home.filter((n) => /^table/.test(n))));
+
+  const caption = await p.evaluate(async () => {
+    const ed = window.ed;
+    const btn = ed.toolbar.querySelector('[data-ribbon-panel="table"] [data-cmd="tableCaption"]');
+    btn.click();
+    await new Promise((r) => setTimeout(r, 20));
+    const pop = document.querySelector('.aurora-popover');
+    const input = pop && pop.querySelector('input');
+    if (!input) return { open: false };
+    input.value = 'Quarterly figures';
+    pop.querySelector('button').click();
+    return { open: true, caption: ed.editable.querySelector('caption')?.textContent };
+  });
+  check('the table caption command writes a caption', caption.open && caption.caption === 'Quarterly figures', JSON.stringify(caption));
+
+  const scope = await p.evaluate(async () => {
+    const ed = window.ed;
+    const cell = ed.editable.querySelector('td');
+    const r = document.createRange(); r.selectNodeContents(cell); r.collapse(true);
+    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    document.dispatchEvent(new Event('selectionchange'));
+    await new Promise((r2) => setTimeout(r2, 50));
+    const btn = ed.toolbar.querySelector('[data-ribbon-panel="table"] [data-cmd="tableScope"]');
+    btn.click();
+    await new Promise((r2) => setTimeout(r2, 20));
+    const row = Array.from(document.querySelectorAll('.aurora-popover-item')).find((b) => /Column header/.test(b.textContent));
+    row.click();
+    const header = ed.editable.querySelector('th');
+    return { header: !!header, scope: header && header.getAttribute('scope') };
+  });
+  check('the header scope command converts and labels a TH', scope.header && scope.scope === 'col', JSON.stringify(scope));
+
+  const nav = await p.evaluate(() => {
+    const ed = window.ed;
+    const first = ed.editable.querySelector('td,th');
+    const r = document.createRange(); r.selectNodeContents(first); r.collapse(true);
+    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    ed.editable.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, bubbles: true }));
+    const anchor = sel.anchorNode;
+    return { selected: anchor && (anchor.nodeType === 1 ? anchor : anchor.parentNode).textContent, status: ed.statusLeft.textContent };
+  });
+  check('Alt+Arrow moves between table cells and announces the position', nav.selected === 'Two' && /Row 1, column 2/.test(nav.status), JSON.stringify(nav));
+
+  // Leaving the table takes the contextual tab away again.
+  const leave = await p.evaluate(async () => {
+    const ed = window.ed;
+    const p2 = document.createElement('p');
+    p2.textContent = 'Outside the table';
+    ed.editable.insertBefore(p2, ed.editable.firstElementChild);
+    const r = document.createRange(); r.selectNodeContents(p2); r.collapse(true);
+    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    document.dispatchEvent(new Event('selectionchange'));
+    await new Promise((res) => setTimeout(res, 120));
+    const tabs = Array.from(ed.toolbar.querySelectorAll('[role="tab"]')).map((t) => t.textContent);
+    return { tabs, tab: ed._ribbonTab, context: ed._ribbonContext(), contextId: ed._ribbonContextId };
+  });
+  check('leaving the table removes the contextual Table tab', !leave.tabs.includes('Table') && leave.context === null && leave.contextId === null, JSON.stringify(leave));
+  check('leaving the table restores the tab that was active before it', leave.tab === table.tabBefore, JSON.stringify({ before: table.tabBefore, after: leave.tab }));
+
+  // A tab the user picks while inside the context is respected when the caret leaves it.
+  const override = await p.evaluate(async () => {
+    const ed = window.ed;
+    const cell = ed.editable.querySelector('td,th');
+    const r = document.createRange(); r.selectNodeContents(cell); r.collapse(true);
+    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    document.dispatchEvent(new Event('selectionchange'));
+    await new Promise((res) => setTimeout(res, 100));
+    const entered = ed._ribbonTab;
+    ed._selectRibbonTab('home', false);
+    const para = ed.editable.querySelector('p');
+    const r2 = document.createRange(); r2.selectNodeContents(para); r2.collapse(true);
+    sel.removeAllRanges(); sel.addRange(r2);
+    document.dispatchEvent(new Event('selectionchange'));
+    await new Promise((res) => setTimeout(res, 120));
+    return { entered, after: ed._ribbonTab };
+  });
+  check('a tab picked inside the context is kept when the caret leaves', override.entered === 'table' && override.after === 'home', JSON.stringify(override));
+
+  // Image and link selections get their own contextual tabs from the same command metadata.
+  const image = await p.evaluate(async () => {
+    const ed = window.ed;
+    ed.setHTML('<p>Before <img src="/icons/bold.svg" alt="Dot"> after</p>');
+    const img = ed.editable.querySelector('img');
+    const r = document.createRange(); r.selectNode(img);
+    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    await new Promise((res) => setTimeout(res, 100));
+    const tb = ed.toolbar;
+    const tabs = Array.from(tb.querySelectorAll('[role="tab"]')).map((t) => t.textContent);
+    const home = Array.from(tb.querySelectorAll('[data-ribbon-panel="home"] [data-cmd]')).map((b) => b.dataset.cmd);
+    const tab = Array.from(tb.querySelectorAll('[role="tab"]')).find((t) => t.textContent === 'Image');
+    const contextualClass = !!tab && tab.classList.contains('aurora-ribbon-tab-contextual');
+    const selectedBefore = !!tab && tab.getAttribute('aria-selected') === 'true';
+    if (tab) tab.click();
+    const commands = Array.from(tb.querySelectorAll('[data-ribbon-panel="image"] [data-cmd]')).map((b) => b.dataset.cmd);
+    tb.querySelector('[data-ribbon-panel="image"] [data-cmd="imageRemove"]')?.click();
+    return { tabs, home, contextualClass, selectedBefore, commands, removed: !ed.editable.querySelector('img') };
+  });
+  check('an Image contextual tab appears for a selected image', image.tabs.includes('Image') && image.commands.includes('imageEdit') && image.commands.includes('imageRemove'), JSON.stringify(image));
+  check('the Image tab is marked as a contextual tab', image.contextualClass, JSON.stringify(image.tabs));
+  check('the Image tab activates automatically when an image is selected', image.selectedBefore, JSON.stringify({ selectedBefore: image.selectedBefore }));
+  check('Home no longer carries the image commands while an image is selected',
+    image.home.length > 0 && image.home.every((n) => !/^image/.test(n)), JSON.stringify(image.home.filter((n) => /^image/.test(n))));
+  check('the contextual image command removes the picture', image.removed, JSON.stringify(image));
+
+  const link = await p.evaluate(async () => {
+    const ed = window.ed;
+    ed.setHTML('<p><a href="https://example.com">Example</a></p>');
+    const text = ed.editable.querySelector('a').firstChild;
+    const r = document.createRange(); r.setStart(text, 2); r.collapse(true);
+    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    await new Promise((res) => setTimeout(res, 100));
+    const tb = ed.toolbar;
+    const tabs = Array.from(tb.querySelectorAll('[role="tab"]')).map((t) => t.textContent);
+    const home = Array.from(tb.querySelectorAll('[data-ribbon-panel="home"] [data-cmd]')).map((b) => b.dataset.cmd);
+    const tab = Array.from(tb.querySelectorAll('[role="tab"]')).find((t) => t.textContent === 'Link');
+    const contextualClass = !!tab && tab.classList.contains('aurora-ribbon-tab-contextual');
+    const selectedBefore = !!tab && tab.getAttribute('aria-selected') === 'true';
+    if (tab) tab.click();
+    return { tabs, home, contextualClass, selectedBefore, commands: Array.from(tb.querySelectorAll('[data-ribbon-panel="link"] [data-cmd]')).map((b) => b.dataset.cmd) };
+  });
+  check('a Link contextual tab appears inside a link', link.tabs.includes('Link') && link.commands.includes('linkEdit') && link.commands.includes('unlink'), JSON.stringify(link));
+  check('the Link tab is marked as a contextual tab', link.contextualClass, JSON.stringify(link.tabs));
+  check('the Link tab activates automatically when the caret enters a link', link.selectedBefore, JSON.stringify({ selectedBefore: link.selectedBefore }));
+  check('Home no longer carries the link commands while the caret is in a link',
+    link.home.length > 0 && link.home.every((n) => !/^link/.test(n)), JSON.stringify(link.home.filter((n) => /^link/.test(n))));
+
+  await p.evaluate(axe);
+  const violations = await p.evaluate(async () => {
+    const r = await axe.run(document.querySelector('#host .aurora-toolbar'), { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] });
+    return r.violations.map((v) => v.id);
+  });
+  check('the advanced ribbon has no axe violations', violations.length === 0, violations.join(','));
+
+  check('no page errors', errs.length === 0, errs.join('; '));
+} finally {
+  await b.close();
+  fs.unlinkSync(pageFile);
+}
+
+console.log(`${ok}/${total} advanced ribbon checks pass`);
+process.exit(ok === total ? 0 : 1);

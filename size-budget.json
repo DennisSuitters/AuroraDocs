@@ -1,0 +1,4165 @@
+{
+  "$comment": "Transfer budgets. Each ceiling is checked against a floor: a build passes only while it stays `floor` KB below the ceiling, so passing always leaves room for the next change. A ceiling may only change through `npm run sizes:ratchet` (down, to measured size + floor) or `npm run sizes:raise` (up, with a reason that must also appear in CHANGELOG.md); every kind keeps its own history and the check refuses a ceiling that does not match the last entry. `types` and `styles` are the exception: one `maxKB` per file, with no floor and no history, because a floor would be most of what those small files may grow by.",
+  "artifacts": {
+    "dist/auroradocs.min.js": {
+      "maxBrotliRatio": 0.3,
+      "gzip": {
+        "ceiling": 64.6,
+        "floor": 1.5,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 52,
+            "reason": "initial budget: core transfer ceiling"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 53.5,
+            "measured": 51.44,
+            "reason": "image dialog rewrite, figure/caption ownership and caret handling"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 55,
+            "measured": 53.2,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 56,
+            "measured": 53.54,
+            "reason": "the textarea mount and wrapped data field"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 59.5,
+            "measured": 57.53,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 65.2,
+            "measured": 63.71,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 65.5,
+            "measured": 63.7,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 67.1,
+            "measured": 64.65,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 63.7,
+            "measured": 62.2,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 64.7,
+            "measured": 62.2,
+            "reason": "reuse warning and panel tooltip add source bytes; the terser switch pays for them and leaves 1 KB of room"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 63.7,
+            "measured": 62.2,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 64.6,
+            "measured": 62.31,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      },
+      "brotli": {
+        "ceiling": 53.5,
+        "floor": 0.2,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 43,
+            "reason": "initial budget: core transfer ceiling"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 43.5,
+            "measured": 42.88,
+            "reason": "the save.submitBy form-submit branch is new code in the core bundle"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 44.5,
+            "measured": 44.08,
+            "reason": "image dialog rewrite, figure/caption ownership and caret handling"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 46,
+            "measured": 45.57,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 47,
+            "measured": 45.85,
+            "reason": "the textarea mount and wrapped data field"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 49.8,
+            "measured": 49.08,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 54.5,
+            "measured": 54.3,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 55.4,
+            "measured": 54.31,
+            "reason": "AuroraDocs.create() initialises every element its target names"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 52.6,
+            "measured": 52.4,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 53.6,
+            "measured": 52.38,
+            "reason": "reuse warning and panel tooltip add source bytes; the terser switch pays for them and leaves 1 KB of room"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 52.6,
+            "measured": 52.4,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 53.5,
+            "measured": 52.49,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      },
+      "raw": {
+        "ceiling": 228.3,
+        "floor": 2,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 178,
+            "reason": "initial raw budget: parse cost tracks minified bytes"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 179,
+            "measured": 176.15,
+            "reason": "image dialog rewrite, figure/caption ownership and caret handling"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 185,
+            "measured": 182.69,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 186,
+            "measured": 183.49,
+            "reason": "textarea targets are mounted beside the hidden form field"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 187,
+            "measured": 184.04,
+            "reason": "the textarea mount and wrapped data field"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 188,
+            "measured": 185.44,
+            "reason": "declarative toolbar order and groups"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 188.5,
+            "measured": 186.28,
+            "reason": "the built-in toolbar now declares its group order"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 203.6,
+            "measured": 201.11,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 205.2,
+            "measured": 202.19,
+            "reason": "the packaging and documentation follow-up batch"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 224.6,
+            "measured": 222.58,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 225.5,
+            "measured": 222.61,
+            "reason": "search highlight slots widened to 32 and the language file is fetched once per langPath and lang"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 228.4,
+            "measured": 225.53,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 227.2,
+            "measured": 225.2,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 228.2,
+            "measured": 225.17,
+            "reason": "reuse warning and panel tooltip add source bytes; the terser switch pays for them and leaves 1 KB of room"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 227.2,
+            "measured": 225.2,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 228.3,
+            "measured": 225.54,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      },
+      "brotli9": {
+        "ceiling": 58.3,
+        "floor": 1,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 48,
+            "reason": "initial q9 budget: what a lower-effort host serves"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 48.5,
+            "measured": 47.16,
+            "reason": "image dialog rewrite, figure/caption ownership and caret handling"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 50,
+            "measured": 48.78,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 51,
+            "measured": 49.1,
+            "reason": "the textarea mount and wrapped data field"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 54.2,
+            "measured": 52.7,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 59.2,
+            "measured": 58.17,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 61,
+            "measured": 59.05,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 57.4,
+            "measured": 56.4,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 58.4,
+            "measured": 56.4,
+            "reason": "reuse warning and panel tooltip add source bytes; the terser switch pays for them and leaves 1 KB of room"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 57.4,
+            "measured": 56.4,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 58.3,
+            "measured": 56.48,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      }
+    },
+    "dist/auroradocs.lite.min.js": {
+      "maxBrotliRatio": 0.3,
+      "gzip": {
+        "ceiling": 59.5,
+        "floor": 1,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 47,
+            "reason": "initial budget: lite bundle"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 48,
+            "measured": 46.6,
+            "reason": "image dialog rewrite, figure/caption ownership and caret handling"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 50,
+            "measured": 48.39,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 51,
+            "measured": 49.13,
+            "reason": "declarative toolbar order and groups"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 54.1,
+            "measured": 52.64,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 59.9,
+            "measured": 58.87,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 60.8,
+            "measured": 58.9,
+            "reason": "AuroraDocs.create() initialises every element its target names"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 61.8,
+            "measured": 59.86,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 58.7,
+            "measured": 57.7,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 59.5,
+            "measured": 57.73,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      },
+      "brotli": {
+        "ceiling": 50,
+        "floor": 0.5,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 40.5,
+            "reason": "initial budget: lite bundle"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 41,
+            "measured": 40,
+            "reason": "image dialog rewrite, figure/caption ownership and caret handling"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 43,
+            "measured": 41.5,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 46,
+            "measured": 45.04,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 50.7,
+            "measured": 50.24,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 51,
+            "measured": 50.2,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 52.5,
+            "measured": 51.15,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 49.2,
+            "measured": 48.7,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 50,
+            "measured": 48.75,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      },
+      "raw": {
+        "ceiling": 210.5,
+        "floor": 1.5,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 157,
+            "reason": "initial raw budget: lite bundle"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 161,
+            "measured": 158.96,
+            "reason": "image dialog rewrite, figure/caption ownership and caret handling"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 162,
+            "measured": 159.72,
+            "reason": "form controls in the editor container survive button-mode init"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 168,
+            "measured": 165.5,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 169,
+            "measured": 166.86,
+            "reason": "the textarea mount and wrapped data field"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 170,
+            "measured": 167.58,
+            "reason": "mount on a form target beside its data textarea"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 170.8,
+            "measured": 169.1,
+            "reason": "the built-in toolbar now declares its group order"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 185.9,
+            "measured": 183.93,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 186.4,
+            "measured": 184.81,
+            "reason": "the packaging and documentation follow-up batch"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 206.7,
+            "measured": 205.21,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 207,
+            "measured": 205.2,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 207.9,
+            "measured": 205.54,
+            "reason": "AuroraDocs.create() initialises every element its target names"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 210.6,
+            "measured": 208.16,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 209.3,
+            "measured": 207.8,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 210.5,
+            "measured": 208.15,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      },
+      "brotli9": {
+        "ceiling": 54,
+        "floor": 0.75,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 43.5,
+            "reason": "initial q9 budget: lite bundle"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 44,
+            "measured": 42.9,
+            "reason": "image dialog rewrite, figure/caption ownership and caret handling"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 46,
+            "measured": 44.45,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 46.3,
+            "measured": 45.31,
+            "reason": "the built-in toolbar now declares its group order"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 49.5,
+            "measured": 48.29,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 54.6,
+            "measured": 53.84,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 55.5,
+            "measured": 53.86,
+            "reason": "AuroraDocs.create() warns when its selector matches more than one element"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 56.4,
+            "measured": 54.79,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 53.1,
+            "measured": 52.35,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 54,
+            "measured": 52.42,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      }
+    },
+    "dist/auroradocs.full.min.js": {
+      "maxBrotliRatio": 0.3,
+      "gzip": {
+        "ceiling": 123.6,
+        "floor": 2,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 122,
+            "reason": "initial budget: full bundle"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 123,
+            "measured": 120.46,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 124,
+            "measured": 121.02,
+            "reason": "mount on a form target beside its data textarea"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 127.4,
+            "measured": 124.87,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 127.6,
+            "measured": 125.65,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 127.9,
+            "measured": 125.6,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 129.5,
+            "measured": 126.61,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 122.7,
+            "measured": 120.7,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 123.6,
+            "measured": 120.81,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      },
+      "brotli": {
+        "ceiling": 102.1,
+        "floor": 2,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 102,
+            "reason": "initial budget: full bundle"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 103,
+            "measured": 100.3,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 103.3,
+            "measured": 101.08,
+            "reason": "the built-in toolbar now declares its group order"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 106.4,
+            "measured": 103.87,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 106.5,
+            "measured": 104.51,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 106.8,
+            "measured": 104.5,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 108.4,
+            "measured": 105.53,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 101.1,
+            "measured": 99.1,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 102.1,
+            "measured": 99.27,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      },
+      "raw": {
+        "ceiling": 423.3,
+        "floor": 4,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 392,
+            "reason": "initial raw budget: full bundle"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 394.5,
+            "measured": 389.95,
+            "reason": "image dialog rewrite, figure/caption ownership and caret handling"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 395,
+            "measured": 390.71,
+            "reason": "form controls in the editor container survive button-mode init"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 402,
+            "measured": 397.76,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 403,
+            "measured": 398.56,
+            "reason": "textarea targets are mounted beside the hidden form field"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 404,
+            "measured": 399.11,
+            "reason": "the textarea mount and wrapped data field"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 405,
+            "measured": 400.52,
+            "reason": "declarative toolbar order and groups"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 405.6,
+            "measured": 401.36,
+            "reason": "the built-in toolbar now declares its group order"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 420.7,
+            "measured": 416.19,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 422.2,
+            "measured": 417.22,
+            "reason": "the packaging and documentation follow-up batch"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 422.7,
+            "measured": 418.67,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 423.6,
+            "measured": 418.7,
+            "reason": "search highlight slots widened to 32 and the language file is fetched once per langPath and lang"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 426.9,
+            "measured": 422.01,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 422.2,
+            "measured": 418.2,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 423.3,
+            "measured": 418.47,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      },
+      "brotli9": {
+        "ceiling": 108.7,
+        "floor": 2,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 110,
+            "reason": "initial q9 budget: full bundle"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 111,
+            "measured": 108.06,
+            "reason": "mount on a form target beside its data textarea"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 114,
+            "measured": 111.54,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 114.4,
+            "measured": 112.11,
+            "reason": "the collaboration chips pick a readable text colour from the host's peer colour"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 116.1,
+            "measured": 113.21,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 108.7,
+            "measured": 106.7,
+            "reason": "ratcheted to measured size plus the floor"
+          }
+        ]
+      }
+    },
+    "dist/auroradocs.min.css": {
+      "maxBrotliRatio": 0.22,
+      "gzip": {
+        "ceiling": 13.2,
+        "floor": 0.5,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 12,
+            "reason": "initial budget: stylesheet"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 12.5,
+            "measured": 11.56,
+            "reason": "host-isolation layer for CMS embedding, including image resize chrome"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 13.2,
+            "measured": 12.16,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          }
+        ]
+      },
+      "brotli": {
+        "ceiling": 11.4,
+        "floor": 0.5,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 10.5,
+            "reason": "initial budget: stylesheet"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 11,
+            "measured": 10.21,
+            "reason": "host-isolation layer for CMS embedding, including image resize chrome"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 11.7,
+            "measured": 10.68,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 11.4,
+            "measured": 10.9,
+            "reason": "ratcheted to measured size plus the floor"
+          }
+        ]
+      },
+      "raw": {
+        "ceiling": 77.5,
+        "floor": 1,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 65,
+            "reason": "initial raw budget: stylesheet"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 69,
+            "measured": 67.71,
+            "reason": "host-isolation layer for CMS embedding, including image resize chrome"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 72.5,
+            "measured": 70.98,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 74,
+            "measured": 72.7,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 78.3,
+            "measured": 76.44,
+            "reason": "search highlight slots widened to 32 and the language file is fetched once per langPath and lang"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 77.5,
+            "measured": 76.5,
+            "reason": "ratcheted to measured size plus the floor"
+          }
+        ]
+      },
+      "brotli9": {
+        "ceiling": 12,
+        "floor": 0.4,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 11,
+            "reason": "initial q9 budget: stylesheet"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 11.5,
+            "measured": 10.87,
+            "reason": "host-isolation layer for CMS embedding, including image resize chrome"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 12.3,
+            "measured": 11.39,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 12,
+            "measured": 11.6,
+            "reason": "ratcheted to measured size plus the floor"
+          }
+        ]
+      }
+    },
+    "dist/auroradocs.js": {
+      "maxBrotliRatio": 0.3,
+      "gzip": {
+        "ceiling": 113.1,
+        "floor": 1,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 86,
+            "reason": "initial budget: readable core twin"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 88,
+            "measured": 86.65,
+            "reason": "image dialog rewrite, figure/caption ownership and caret handling"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 89,
+            "measured": 87.18,
+            "reason": "form controls in the editor container survive button-mode init"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 92,
+            "measured": 90.11,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 93,
+            "measured": 91.21,
+            "reason": "form textareas beside the editor seed and sync the document"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 93.6,
+            "measured": 92.41,
+            "reason": "the built-in toolbar now declares its group order"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 98.4,
+            "measured": 96.93,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 99,
+            "measured": 97.58,
+            "reason": "the packaging and documentation follow-up batch"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 109,
+            "measured": 108.04,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 109.3,
+            "measured": 108,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 110.4,
+            "measured": 108.49,
+            "reason": "search highlight slots widened to 32 and the language file is fetched once per langPath and lang"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 112.7,
+            "measured": 110.83,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 112.2,
+            "measured": 111.2,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 113.1,
+            "measured": 111.34,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      },
+      "brotli": {
+        "ceiling": 92.9,
+        "floor": 1,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 71,
+            "reason": "initial budget: readable core twin"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 73,
+            "measured": 71.4,
+            "reason": "image dialog rewrite, figure/caption ownership and caret handling"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 76,
+            "measured": 74.23,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 77,
+            "measured": 75.12,
+            "reason": "form textareas beside the editor seed and sync the document"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 77.3,
+            "measured": 76.09,
+            "reason": "the built-in toolbar now declares its group order"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 81.1,
+            "measured": 79.55,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 89.3,
+            "measured": 88.35,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 89.6,
+            "measured": 88.3,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 90.6,
+            "measured": 88.73,
+            "reason": "search highlight slots widened to 32 and the language file is fetched once per langPath and lang"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 92.5,
+            "measured": 90.65,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 91.9,
+            "measured": 90.9,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 92.9,
+            "measured": 91.08,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      },
+      "raw": {
+        "ceiling": 428.3,
+        "floor": 2,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 318,
+            "reason": "initial raw budget: readable core twin"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 328,
+            "measured": 325.69,
+            "reason": "image dialog rewrite, figure/caption ownership and caret handling"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 329,
+            "measured": 326.69,
+            "reason": "paragraph-safe figure wrapping in the image dialog"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 330,
+            "measured": 327.57,
+            "reason": "form controls in the editor container survive button-mode init"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 341,
+            "measured": 338.83,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 343,
+            "measured": 340.47,
+            "reason": "textarea targets are mounted beside the hidden form field"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 344,
+            "measured": 341.95,
+            "reason": "the textarea mount and wrapped data field"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 346,
+            "measured": 342.96,
+            "reason": "form textareas beside the editor seed and sync the document"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 348,
+            "measured": 345.9,
+            "reason": "declarative toolbar order and groups"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 350.1,
+            "measured": 347.95,
+            "reason": "the built-in toolbar now declares its group order"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 372.8,
+            "measured": 370.28,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 375.6,
+            "measured": 372.61,
+            "reason": "the packaging and documentation follow-up batch"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 415.9,
+            "measured": 413.9,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 416.2,
+            "measured": 413.9,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 418.2,
+            "measured": 415.27,
+            "reason": "search highlight slots widened to 32 and the language file is fetched once per langPath and lang"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 419.1,
+            "measured": 416.23,
+            "reason": "AuroraDocs.create() initialises every element its target names"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 426.5,
+            "measured": 423.65,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 427.7,
+            "measured": 424.73,
+            "reason": "reuse warning and panel tooltip add source bytes; the terser switch pays for them and leaves 1 KB of room"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 426.8,
+            "measured": 424.8,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 428.3,
+            "measured": 425.45,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      },
+      "brotli9": {
+        "ceiling": 101.3,
+        "floor": 1,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 78,
+            "reason": "initial q9 budget: readable core twin"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 79.5,
+            "measured": 78.08,
+            "reason": "image dialog rewrite, figure/caption ownership and caret handling"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 80,
+            "measured": 78.54,
+            "reason": "form controls in the editor container survive button-mode init"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 83,
+            "measured": 81.21,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 84,
+            "measured": 82.11,
+            "reason": "form textareas beside the editor seed and sync the document"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 84.4,
+            "measured": 83.16,
+            "reason": "the built-in toolbar now declares its group order"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 88.4,
+            "measured": 86.92,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 89.4,
+            "measured": 87.43,
+            "reason": "the packaging and documentation follow-up batch"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 97.5,
+            "measured": 96.52,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 97.8,
+            "measured": 96.5,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 98.9,
+            "measured": 96.96,
+            "reason": "search highlight slots widened to 32 and the language file is fetched once per langPath and lang"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 100.9,
+            "measured": 99,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 100.3,
+            "measured": 99.3,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 101.3,
+            "measured": 99.47,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      }
+    },
+    "dist/auroradocs.esm.js": {
+      "maxBrotliRatio": 0.3,
+      "gzip": {
+        "ceiling": 113.1,
+        "floor": 1,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 86,
+            "reason": "initial budget: ESM entry"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 88.5,
+            "measured": 86.74,
+            "reason": "image dialog rewrite, figure/caption ownership and caret handling"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 92,
+            "measured": 90.21,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 93,
+            "measured": 91.02,
+            "reason": "the textarea mount and wrapped data field"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 93.7,
+            "measured": 92.51,
+            "reason": "the built-in toolbar now declares its group order"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 98.5,
+            "measured": 97.02,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 99.6,
+            "measured": 97.59,
+            "reason": "the packaging and documentation follow-up batch"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 109,
+            "measured": 108.05,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 109.3,
+            "measured": 108,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 110.4,
+            "measured": 108.5,
+            "reason": "search highlight slots widened to 32 and the language file is fetched once per langPath and lang"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 112.7,
+            "measured": 110.83,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 112.2,
+            "measured": 111.2,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 113.1,
+            "measured": 111.34,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      },
+      "brotli": {
+        "ceiling": 92.8,
+        "floor": 1,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 71,
+            "reason": "initial budget: ESM entry"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 73,
+            "measured": 71.48,
+            "reason": "image dialog rewrite, figure/caption ownership and caret handling"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 76,
+            "measured": 74.28,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 77,
+            "measured": 75.18,
+            "reason": "form textareas beside the editor seed and sync the document"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 77.3,
+            "measured": 76.11,
+            "reason": "the built-in toolbar now declares its group order"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 81.1,
+            "measured": 79.57,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 89.4,
+            "measured": 88.36,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 90.6,
+            "measured": 88.72,
+            "reason": "search highlight slots widened to 32 and the language file is fetched once per langPath and lang"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 92.5,
+            "measured": 90.62,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 91.9,
+            "measured": 90.9,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 92.8,
+            "measured": 90.99,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      },
+      "raw": {
+        "ceiling": 428.2,
+        "floor": 2,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 318,
+            "reason": "initial raw budget: ESM entry"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 319,
+            "measured": 316.2,
+            "reason": "the empty-figure and caption cleanup runs after an image is deleted"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 328,
+            "measured": 325.94,
+            "reason": "image dialog rewrite, figure/caption ownership and caret handling"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 329,
+            "measured": 326.13,
+            "reason": "image-count bookkeeping added to insertNode"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 330,
+            "measured": 327.81,
+            "reason": "form controls in the editor container survive button-mode init"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 342,
+            "measured": 339.08,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 343,
+            "measured": 340.71,
+            "reason": "textarea targets are mounted beside the hidden form field"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 345,
+            "measured": 342.19,
+            "reason": "the textarea mount and wrapped data field"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 346,
+            "measured": 343.2,
+            "reason": "form textareas beside the editor seed and sync the document"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 347,
+            "measured": 344.22,
+            "reason": "mount on a form target beside its data textarea"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 349,
+            "measured": 346.14,
+            "reason": "declarative toolbar order and groups"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 350.4,
+            "measured": 348.19,
+            "reason": "the built-in toolbar now declares its group order"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 373,
+            "measured": 370.53,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 375.6,
+            "measured": 372.56,
+            "reason": "the packaging and documentation follow-up batch"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 415.9,
+            "measured": 413.85,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 417,
+            "measured": 414.14,
+            "reason": "AuroraDocs.create() warns when its selector matches more than one element"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 418.1,
+            "measured": 415.22,
+            "reason": "search highlight slots widened to 32 and the language file is fetched once per langPath and lang"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 419.1,
+            "measured": 416.18,
+            "reason": "AuroraDocs.create() initialises every element its target names"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 426.5,
+            "measured": 423.6,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 427.7,
+            "measured": 424.67,
+            "reason": "reuse warning and panel tooltip add source bytes; the terser switch pays for them and leaves 1 KB of room"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 426.7,
+            "measured": 424.7,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 428.2,
+            "measured": 425.4,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      },
+      "brotli9": {
+        "ceiling": 101.3,
+        "floor": 1,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 78,
+            "reason": "initial q9 budget: ESM entry"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 79.5,
+            "measured": 78.16,
+            "reason": "image dialog rewrite, figure/caption ownership and caret handling"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 80,
+            "measured": 78.62,
+            "reason": "form controls in the editor container survive button-mode init"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 83,
+            "measured": 81.28,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 84,
+            "measured": 82.19,
+            "reason": "form textareas beside the editor seed and sync the document"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 84.4,
+            "measured": 83.24,
+            "reason": "the built-in toolbar now declares its group order"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 88.5,
+            "measured": 87,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 97.5,
+            "measured": 96.52,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 97.8,
+            "measured": 96.5,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 98.9,
+            "measured": 96.97,
+            "reason": "search highlight slots widened to 32 and the language file is fetched once per langPath and lang"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 100.9,
+            "measured": 99.01,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 100.3,
+            "measured": 99.3,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 101.3,
+            "measured": 99.48,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      }
+    },
+    "dist/auroradocs.lite.js": {
+      "maxBrotliRatio": 0.3,
+      "gzip": {
+        "ceiling": 105.4,
+        "floor": 1,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 79,
+            "reason": "initial budget: readable lite twin"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 80,
+            "measured": 78.84,
+            "reason": "image dialog rewrite, figure/caption ownership and caret handling"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 81,
+            "measured": 79.11,
+            "reason": "paragraph-safe figure wrapping in the image dialog"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 84,
+            "measured": 82.39,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 85,
+            "measured": 83.21,
+            "reason": "the textarea mount and wrapped data field"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 86,
+            "measured": 84.2,
+            "reason": "declarative toolbar order and groups"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 90.7,
+            "measured": 89.18,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 91.7,
+            "measured": 89.74,
+            "reason": "the packaging and documentation follow-up batch"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 101.3,
+            "measured": 100.28,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 102.3,
+            "measured": 100.38,
+            "reason": "AuroraDocs.create() warns when its selector matches more than one element"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 104.9,
+            "measured": 103.04,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 104.4,
+            "measured": 103.4,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 105.4,
+            "measured": 103.55,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      },
+      "brotli": {
+        "ceiling": 86.6,
+        "floor": 1,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 66,
+            "reason": "initial budget: readable lite twin"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 66.5,
+            "measured": 65.2,
+            "reason": "image dialog rewrite, figure/caption ownership and caret handling"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 67,
+            "measured": 65.59,
+            "reason": "form controls in the editor container survive button-mode init"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 70,
+            "measured": 67.99,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 71,
+            "measured": 69.14,
+            "reason": "mount on a form target beside its data textarea"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 74.8,
+            "measured": 73.31,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 83.1,
+            "measured": 82.11,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 83.4,
+            "measured": 82.1,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 84.4,
+            "measured": 82.46,
+            "reason": "search highlight slots widened to 32 and the language file is fetched once per langPath and lang"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 86.3,
+            "measured": 84.38,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 85.7,
+            "measured": 84.7,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 86.6,
+            "measured": 84.79,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      },
+      "raw": {
+        "ceiling": 394.8,
+        "floor": 2,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 284,
+            "reason": "initial raw budget: readable lite twin"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 285,
+            "measured": 282.54,
+            "reason": "the empty-figure and caption cleanup runs after an image is deleted"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 295,
+            "measured": 292.51,
+            "reason": "image dialog rewrite, figure/caption ownership and caret handling"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 296,
+            "measured": 293.51,
+            "reason": "paragraph-safe figure wrapping in the image dialog"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 297,
+            "measured": 294.38,
+            "reason": "form controls in the editor container survive button-mode init"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 308,
+            "measured": 305.65,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 310,
+            "measured": 307.29,
+            "reason": "textarea targets are mounted beside the hidden form field"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 311,
+            "measured": 308.77,
+            "reason": "the textarea mount and wrapped data field"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 312,
+            "measured": 309.77,
+            "reason": "form textareas beside the editor seed and sync the document"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 313,
+            "measured": 310.05,
+            "reason": "textarea field detection beside and under another name"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 315,
+            "measured": 312.72,
+            "reason": "declarative toolbar order and groups"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 317,
+            "measured": 314.76,
+            "reason": "the built-in toolbar now declares its group order"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 339.6,
+            "measured": 337.1,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 342.1,
+            "measured": 339.14,
+            "reason": "the packaging and documentation follow-up batch"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 382.4,
+            "measured": 380.43,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 382.7,
+            "measured": 380.4,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 383.6,
+            "measured": 380.72,
+            "reason": "AuroraDocs.create() warns when its selector matches more than one element"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 384.7,
+            "measured": 381.79,
+            "reason": "search highlight slots widened to 32 and the language file is fetched once per langPath and lang"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 385.7,
+            "measured": 382.75,
+            "reason": "AuroraDocs.create() initialises every element its target names"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 393.1,
+            "measured": 390.17,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 394.3,
+            "measured": 391.25,
+            "reason": "reuse warning and panel tooltip add source bytes; the terser switch pays for them and leaves 1 KB of room"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 393.3,
+            "measured": 391.3,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 394.8,
+            "measured": 391.98,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      },
+      "brotli9": {
+        "ceiling": 94.4,
+        "floor": 1,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 70,
+            "reason": "initial q9 budget: readable lite twin"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 72.5,
+            "measured": 71.21,
+            "reason": "image dialog rewrite, figure/caption ownership and caret handling"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 73,
+            "measured": 71.66,
+            "reason": "form controls in the editor container survive button-mode init"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 76,
+            "measured": 74.3,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 77,
+            "measured": 75,
+            "reason": "the textarea mount and wrapped data field"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 77.4,
+            "measured": 76.23,
+            "reason": "the built-in toolbar now declares its group order"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 81.5,
+            "measured": 80.04,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 81.6,
+            "measured": 80.53,
+            "reason": "the packaging and documentation follow-up batch"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 90.6,
+            "measured": 89.65,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 90.9,
+            "measured": 89.6,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 92,
+            "measured": 90.07,
+            "reason": "search highlight slots widened to 32 and the language file is fetched once per langPath and lang"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 94,
+            "measured": 92.1,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 93.4,
+            "measured": 92.4,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 94.4,
+            "measured": 92.58,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      }
+    },
+    "dist/auroradocs.full.js": {
+      "maxBrotliRatio": 0.3,
+      "gzip": {
+        "ceiling": 215,
+        "floor": 2,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 200,
+            "reason": "initial budget: readable full twin"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 203,
+            "measured": 200.71,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 204,
+            "measured": 201.13,
+            "reason": "textarea targets are mounted beside the hidden form field"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 205,
+            "measured": 202.03,
+            "reason": "mount on a form target beside its data textarea"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 205.2,
+            "measured": 203,
+            "reason": "the built-in toolbar now declares its group order"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 210,
+            "measured": 207.54,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 211.3,
+            "measured": 208.27,
+            "reason": "the packaging and documentation follow-up batch"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 212.3,
+            "measured": 209.43,
+            "reason": "search highlight slots widened to 32 and the language file is fetched once per langPath and lang"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 214.6,
+            "measured": 211.72,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 214.1,
+            "measured": 212.1,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 215,
+            "measured": 212.22,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      },
+      "brotli": {
+        "ceiling": 170.9,
+        "floor": 2,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 158,
+            "reason": "initial budget: readable full twin"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 159,
+            "measured": 156.04,
+            "reason": "form controls in the editor container survive button-mode init"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 161,
+            "measured": 158.85,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 162,
+            "measured": 159.22,
+            "reason": "textarea targets are mounted beside the hidden form field"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 163,
+            "measured": 160.32,
+            "reason": "declarative toolbar order and groups"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 166.7,
+            "measured": 164.18,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 166.8,
+            "measured": 164.7,
+            "reason": "the packaging and documentation follow-up batch"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 167.2,
+            "measured": 165.03,
+            "reason": "the collaboration chips pick a readable text colour from the host's peer colour"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 167.8,
+            "measured": 165.4,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 169,
+            "measured": 166.05,
+            "reason": "AuroraDocs.create() initialises every element its target names"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 170.5,
+            "measured": 167.64,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 170,
+            "measured": 168,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 170.9,
+            "measured": 168.11,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      },
+      "raw": {
+        "ceiling": 806.9,
+        "floor": 4,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 736,
+            "reason": "initial raw budget: readable full twin"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 744,
+            "measured": 739.2,
+            "reason": "image dialog rewrite, figure/caption ownership and caret handling"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 745,
+            "measured": 740.2,
+            "reason": "paragraph-safe figure wrapping in the image dialog"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 746,
+            "measured": 741.08,
+            "reason": "form controls in the editor container survive button-mode init"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 759,
+            "measured": 754.42,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 761,
+            "measured": 756.06,
+            "reason": "textarea targets are mounted beside the hidden form field"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 762,
+            "measured": 757.54,
+            "reason": "the textarea mount and wrapped data field"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 763,
+            "measured": 758.54,
+            "reason": "form textareas beside the editor seed and sync the document"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 764,
+            "measured": 759.56,
+            "reason": "mount on a form target beside its data textarea"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 766,
+            "measured": 761.49,
+            "reason": "declarative toolbar order and groups"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 767.7,
+            "measured": 763.53,
+            "reason": "the built-in toolbar now declares its group order"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 790.4,
+            "measured": 785.87,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 793.3,
+            "measured": 788.35,
+            "reason": "the packaging and documentation follow-up batch"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 793.5,
+            "measured": 789.34,
+            "reason": "the collaboration chips pick a readable text colour from the host's peer colour"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 794.9,
+            "measured": 790.6,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 796.9,
+            "measured": 791.95,
+            "reason": "search highlight slots widened to 32 and the language file is fetched once per langPath and lang"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 797.8,
+            "measured": 792.91,
+            "reason": "AuroraDocs.create() initialises every element its target names"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 805.2,
+            "measured": 800.33,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 806.4,
+            "measured": 801.41,
+            "reason": "reuse warning and panel tooltip add source bytes; the terser switch pays for them and leaves 1 KB of room"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 805.5,
+            "measured": 801.5,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 806.9,
+            "measured": 802.13,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      },
+      "brotli9": {
+        "ceiling": 186.7,
+        "floor": 2,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 172,
+            "reason": "initial q9 budget: readable full twin"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 173,
+            "measured": 170.55,
+            "reason": "image dialog rewrite, figure/caption ownership and caret handling"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 177,
+            "measured": 174.03,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 178,
+            "measured": 175.15,
+            "reason": "mount on a form target beside its data textarea"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 182.2,
+            "measured": 179.7,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 183.2,
+            "measured": 180.23,
+            "reason": "the packaging and documentation follow-up batch"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 184.4,
+            "measured": 181.49,
+            "reason": "search highlight slots widened to 32 and the language file is fetched once per langPath and lang"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 186.4,
+            "measured": 183.51,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 185.8,
+            "measured": 183.8,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 186.7,
+            "measured": 183.93,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      }
+    }
+  },
+  "pages": {
+    "playground.html": {
+      "gzip": {
+        "ceiling": 143.2,
+        "floor": 2,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 142,
+            "reason": "initial page budget: playground with every plugin"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 143,
+            "measured": 140.01,
+            "reason": "mount on a form target beside its data textarea"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 146.9,
+            "measured": 144.36,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 142.3,
+            "measured": 140.3,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 143.2,
+            "measured": 140.39,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      },
+      "brotli": {
+        "ceiling": 123.9,
+        "floor": 2,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 124,
+            "reason": "initial page budget: playground with every plugin"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 125,
+            "measured": 122.01,
+            "reason": "textarea field detection beside and under another name"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 128.1,
+            "measured": 125.62,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 123,
+            "measured": 121,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 123.9,
+            "measured": 121.08,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      }
+    }
+  },
+  "configs": {
+    "core": {
+      "files": [
+        "dist/auroradocs.min.js",
+        "dist/auroradocs.min.css"
+      ],
+      "gzip": {
+        "ceiling": 77.1,
+        "floor": 1.5,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 64,
+            "reason": "initial reference budget: core plus stylesheet"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 65,
+            "measured": 63,
+            "reason": "core (script plus stylesheet) after the image and isolation work"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 67,
+            "measured": 64.8,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 68,
+            "measured": 65.52,
+            "reason": "declarative toolbar order and groups"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 71.7,
+            "measured": 69.69,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 77.7,
+            "measured": 75.9,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 78.7,
+            "measured": 76.27,
+            "reason": "search highlight slots widened to 32 and the language file is fetched once per langPath and lang"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 76.3,
+            "measured": 74.8,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 77.1,
+            "measured": 74.85,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      },
+      "brotli": {
+        "ceiling": 65.6,
+        "floor": 1.5,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 56,
+            "reason": "initial reference budget: core plus stylesheet"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 58,
+            "measured": 55.8,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 58.2,
+            "measured": 56.54,
+            "reason": "the built-in toolbar now declares its group order"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 61.8,
+            "measured": 59.76,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 66.8,
+            "measured": 65,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 68.4,
+            "measured": 66,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 64.8,
+            "measured": 63.3,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 65.6,
+            "measured": 63.32,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      },
+      "maxFiles": 2,
+      "maxWireKB": 78
+    },
+    "common": {
+      "files": [
+        "dist/auroradocs.min.js",
+        "dist/auroradocs.min.css",
+        "plugins/docx/aurora-docx.min.js",
+        "plugins/markdown/aurora-markdown.min.js",
+        "plugins/markdown-core/aurora-markdown-core.min.js",
+        "plugins/snippets/aurora-snippets.min.js",
+        "plugins/templates/aurora-templates.min.js",
+        "plugins/comments/aurora-comments.min.js",
+        "plugins/revisions/aurora-revisions.min.js"
+      ],
+      "gzip": {
+        "ceiling": 105.9,
+        "floor": 2,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 97,
+            "reason": "initial reference budget: the plugins most integrations load"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 99,
+            "measured": 96.33,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 100,
+            "measured": 97.05,
+            "reason": "declarative toolbar order and groups"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 103.7,
+            "measured": 101.22,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 107.5,
+            "measured": 105.2,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 108.5,
+            "measured": 105.58,
+            "reason": "search highlight slots widened to 32 and the language file is fetched once per langPath and lang"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 105.1,
+            "measured": 103.1,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 105.9,
+            "measured": 103.13,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      },
+      "brotli": {
+        "ceiling": 91.4,
+        "floor": 2,
+        "history": [
+          {
+            "date": "2026-11-27",
+            "ceiling": 85,
+            "reason": "initial reference budget: the plugins most integrations load"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 87,
+            "measured": 83.97,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 90.4,
+            "measured": 87.93,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 93.5,
+            "measured": 91.2,
+            "reason": "five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 95.1,
+            "measured": 92.21,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 90.5,
+            "measured": 88.5,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 91.4,
+            "measured": 88.55,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      },
+      "maxFiles": 10,
+      "maxWireKB": 110
+    }
+  },
+  "site": {
+    "maxMB": 4,
+    "maxFiles": 320,
+    "pluginPages": {
+      "$comment": "The 38 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered.",
+      "maxPageKB": 12,
+      "maxTotalKB": 425,
+      "maxFiles": 6,
+      "wireKB": 108
+    },
+    "pages": {
+      "docs.html": {
+        "$comment": "The guide reproduces the README and the generated size block, so it grows when the documentation does: 60 KB for the history's version and commit columns, 61 for the ratchet rule and CI changes, 62 for the two-probe weekly run, the documentation-only job and the timing trend. It was raised to 63 once for the ratchet's coverage, the parallel suite and the flake trend and brought back to 62 by compressing those paragraphs: the budget is a page weight, not a place to put the prose that did not fit.",
+        "htmlKB": {
+          "ceiling": 65.2,
+          "floor": 0.5,
+          "history": [
+            {
+              "date": "2026-11-28",
+              "ceiling": 62,
+              "measured": 60.3,
+              "reason": "site page ceiling: the HTML this page ships, now ratcheted like the other surfaces"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 63,
+              "measured": 61.9,
+              "reason": "the guide links the shipped plugin catalog"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 66,
+              "measured": 64.94,
+              "reason": "the guide gains the complete feature rundown"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 67,
+              "measured": 65.62,
+              "reason": "the guide table links the complete options reference"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 72,
+              "measured": 70.14,
+              "reason": "contents list, previous/next links and cross-linked navigation"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 65.2,
+              "measured": 64.7,
+              "reason": "ratcheted to measured size plus the floor"
+            }
+          ]
+        }
+      },
+      "api.html": {
+        "htmlKB": {
+          "ceiling": 223.6,
+          "floor": 0.5,
+          "history": [
+            {
+              "date": "2026-11-28",
+              "ceiling": 156,
+              "measured": 149.8,
+              "reason": "site page ceiling: the HTML this page ships, now ratcheted like the other surfaces"
+            },
+            {
+              "date": "2026-12-01",
+              "ceiling": 158,
+              "measured": 157.13,
+              "reason": "the API page carries the new image and embedding documentation"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 159,
+              "measured": 157.66,
+              "reason": "form controls in the editor container survive button-mode init"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 162,
+              "measured": 160.45,
+              "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 164,
+              "measured": 163.07,
+              "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 165,
+              "measured": 163.63,
+              "reason": "textarea targets are mounted beside the hidden form field"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 166,
+              "measured": 164.65,
+              "reason": "the textarea mount and wrapped data field"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 167,
+              "measured": 165.61,
+              "reason": "textarea field detection beside and under another name"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 169,
+              "measured": 167.65,
+              "reason": "declarative toolbar order and groups"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 176,
+              "measured": 174.65,
+              "reason": "the primary API reference now carries the shipped plugin catalog"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 184,
+              "measured": 180.31,
+              "reason": "contents list, previous/next links and cross-linked navigation"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 185,
+              "measured": 183.92,
+              "reason": "Code blocks are focusable for keyboard scrolling"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 186,
+              "measured": 185.31,
+              "reason": "the toolbar order paragraph and its size history"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 189.1,
+              "measured": 188.07,
+              "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 193.2,
+              "measured": 192.02,
+              "reason": "the flat-toolbar UI reference and its generated API page"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 193.5,
+              "measured": 192.97,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 195.4,
+              "measured": 193.94,
+              "reason": "the API guide now states that the Blocks picker's source is in plugins/snippets/ and its library in plugins/blocks/content/"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 196.5,
+              "measured": 195.18,
+              "reason": "the API page documents the host-owned tooltip contract"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 201.6,
+              "measured": 200.09,
+              "reason": "the packaging and documentation follow-up batch"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 203.2,
+              "measured": 201.91,
+              "reason": "the size report documents the file caps beside the other budgets"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 205.2,
+              "measured": 204.4,
+              "reason": "the API, options and changelog pages document the five built-in tools"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 209.6,
+              "measured": 208.8,
+              "reason": "the API, options and changelog pages document the five built-in tools"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 211.3,
+              "measured": 209.92,
+              "reason": "AuroraDocs.create() warns when its selector matches more than one element"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 212.8,
+              "measured": 211.39,
+              "reason": "search highlight slots widened to 32 and the language file is fetched once per langPath and lang"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 213.7,
+              "measured": 212.34,
+              "reason": "AuroraDocs.create() initialises every element its target names"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 216.2,
+              "measured": 214.8,
+              "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 219.2,
+              "measured": 217.81,
+              "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 218.4,
+              "measured": 217.9,
+              "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 219.8,
+              "measured": 218.25,
+              "reason": "the reuse-warning documentation and the recorded budget history grow the reference and changelog pages"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 218.8,
+              "measured": 218.3,
+              "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 223.6,
+              "measured": 222.17,
+              "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+            }
+          ]
+        }
+      },
+      "theming.html": {
+        "htmlKB": {
+          "ceiling": 23.4,
+          "floor": 0.3,
+          "history": [
+            {
+              "date": "2026-12-02",
+              "ceiling": 25,
+              "measured": 22.12,
+              "reason": "the theming page documents every CSS custom property"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 23.4,
+              "measured": 23.1,
+              "reason": "ratcheted to measured size plus the floor"
+            }
+          ]
+        }
+      },
+      "shortcuts.html": {
+        "htmlKB": {
+          "ceiling": 16.7,
+          "floor": 0.3,
+          "history": [
+            {
+              "date": "2026-12-02",
+              "ceiling": 18,
+              "measured": 15.41,
+              "reason": "the shortcuts page lists every default key"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 16.7,
+              "measured": 16.4,
+              "reason": "ratcheted to measured size plus the floor"
+            }
+          ]
+        }
+      },
+      "recipes.html": {
+        "htmlKB": {
+          "ceiling": 15.8,
+          "floor": 0.5,
+          "history": [
+            {
+              "date": "2026-12-02",
+              "ceiling": 18,
+              "measured": 14.41,
+              "reason": "the recipes page collects the common tasks and server rendering"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 15.8,
+              "measured": 15.3,
+              "reason": "ratcheted to measured size plus the floor"
+            }
+          ]
+        }
+      },
+      "examples.html": {
+        "htmlKB": {
+          "ceiling": 15.3,
+          "floor": 0.2,
+          "history": [
+            {
+              "date": "2026-11-28",
+              "ceiling": 9,
+              "measured": 7.38,
+              "reason": "site page ceiling: the HTML this page ships, now ratcheted like the other surfaces"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 12,
+              "measured": 10.45,
+              "reason": "contents list, previous/next links and cross-linked navigation"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 16.5,
+              "measured": 15.3,
+              "reason": "the gallery links the plugin pages each example loads, so the example and its plugins can be walked in both directions"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 15.3,
+              "measured": 15.1,
+              "reason": "ratcheted to measured size plus the floor"
+            }
+          ]
+        }
+      },
+      "plugins.html": {
+        "htmlKB": {
+          "ceiling": 20.9,
+          "floor": 0.2,
+          "history": [
+            {
+              "date": "2026-11-28",
+              "ceiling": 10,
+              "measured": 8.29,
+              "reason": "site page ceiling: the HTML this page ships, now ratcheted like the other surfaces"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 13,
+              "measured": 11.41,
+              "reason": "contents list, previous/next links and cross-linked navigation"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 17,
+              "measured": 16.39,
+              "reason": "the plugin catalog now lists each plugin's content folder and where it is loaded, and links the plugin guide"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 20.5,
+              "measured": 19.6,
+              "reason": "the catalog splits base modules from plugins, links every source file and points at the generated registry"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 22,
+              "measured": 20.79,
+              "reason": "the catalog has a filter over both tables and links the registry"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 23.5,
+              "measured": 22.29,
+              "reason": "the packaging and documentation follow-up batch"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 20.9,
+              "measured": 20.7,
+              "reason": "ratcheted to measured size plus the floor"
+            }
+          ]
+        }
+      },
+      "frameworks.html": {
+        "htmlKB": {
+          "ceiling": 13.7,
+          "floor": 0.2,
+          "history": [
+            {
+              "date": "2026-11-28",
+              "ceiling": 10,
+              "measured": 8.64,
+              "reason": "site page ceiling: the HTML this page ships, now ratcheted like the other surfaces"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 14,
+              "measured": 12.02,
+              "reason": "contents list, previous/next links and cross-linked navigation"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 13.7,
+              "measured": 13.5,
+              "reason": "ratcheted to measured size plus the floor"
+            }
+          ]
+        }
+      },
+      "compatibility.html": {
+        "htmlKB": {
+          "ceiling": 21,
+          "floor": 0.3,
+          "history": [
+            {
+              "date": "2026-12-02",
+              "ceiling": 19,
+              "measured": 16.04,
+              "reason": "the compatibility page states the supported browsers, runtimes and servers"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 22,
+              "measured": 20.66,
+              "reason": "the packaging and documentation follow-up batch"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 21,
+              "measured": 20.7,
+              "reason": "ratcheted to measured size plus the floor"
+            }
+          ]
+        }
+      },
+      "troubleshooting.html": {
+        "htmlKB": {
+          "ceiling": 26.6,
+          "floor": 0.3,
+          "history": [
+            {
+              "date": "2026-12-02",
+              "ceiling": 28,
+              "measured": 25.38,
+              "reason": "the troubleshooting page answers the failures support handles most"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 26.6,
+              "measured": 26.3,
+              "reason": "ratcheted to measured size plus the floor"
+            }
+          ]
+        }
+      },
+      "save.html": {
+        "htmlKB": {
+          "ceiling": 13,
+          "floor": 0.2,
+          "history": [
+            {
+              "date": "2026-11-28",
+              "ceiling": 9,
+              "measured": 7.78,
+              "reason": "site page ceiling: the HTML this page ships, now ratcheted like the other surfaces"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 13,
+              "measured": 11.2,
+              "reason": "contents list, previous/next links and cross-linked navigation"
+            }
+          ]
+        }
+      },
+      "a11y.html": {
+        "htmlKB": {
+          "ceiling": 13.1,
+          "floor": 0.2,
+          "history": [
+            {
+              "date": "2026-11-28",
+              "ceiling": 9,
+              "measured": 7.55,
+              "reason": "site page ceiling: the HTML this page ships, now ratcheted like the other surfaces"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 13,
+              "measured": 11.42,
+              "reason": "contents list, previous/next links and cross-linked navigation"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 14,
+              "measured": 12.81,
+              "reason": "the demo and docs pages style their own tooltips"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 13.1,
+              "measured": 12.9,
+              "reason": "ratcheted to measured size plus the floor"
+            }
+          ]
+        }
+      },
+      "a11y-statement.html": {
+        "htmlKB": {
+          "ceiling": 14.5,
+          "floor": 0.3,
+          "history": [
+            {
+              "date": "2026-12-02",
+              "ceiling": 16,
+              "measured": 13.32,
+              "reason": "the accessibility statement records the WCAG target and known gaps"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 14.5,
+              "measured": 14.2,
+              "reason": "ratcheted to measured size plus the floor"
+            }
+          ]
+        }
+      },
+      "builder.html": {
+        "htmlKB": {
+          "ceiling": 18.4,
+          "floor": 0.2,
+          "history": [
+            {
+              "date": "2026-11-28",
+              "ceiling": 17,
+              "measured": 14.92,
+              "reason": "site page ceiling: the HTML this page ships, now ratcheted like the other surfaces"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 17.1,
+              "measured": 16.81,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 19.5,
+              "measured": 18.8,
+              "reason": "the builder names the content folders a selected plugin needs copied, and the CSS, icons and language files the snippet leaves out"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 18.4,
+              "measured": 18.2,
+              "reason": "ratcheted to measured size plus the floor"
+            }
+          ]
+        },
+        "maxFiles": 3,
+        "wireKB": 13
+      },
+      "features.html": {
+        "htmlKB": {
+          "ceiling": 18.2,
+          "floor": 0.5,
+          "history": [
+            {
+              "date": "2026-12-02",
+              "ceiling": 18,
+              "measured": 15.78,
+              "reason": "contents list, previous/next links and cross-linked navigation"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 19.3,
+              "measured": 17.77,
+              "reason": "the demo and docs pages style their own tooltips"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 18.2,
+              "measured": 17.7,
+              "reason": "ratcheted to measured size plus the floor"
+            }
+          ]
+        }
+      },
+      "options.html": {
+        "htmlKB": {
+          "ceiling": 33,
+          "floor": 0.5,
+          "history": [
+            {
+              "date": "2026-12-02",
+              "ceiling": 28,
+              "measured": 25.49,
+              "reason": "contents list, previous/next links and cross-linked navigation"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 32.7,
+              "measured": 31.9,
+              "reason": "the API, options and changelog pages document the five built-in tools"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 33.9,
+              "measured": 32.48,
+              "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 33,
+              "measured": 32.5,
+              "reason": "ratcheted to measured size plus the floor"
+            }
+          ]
+        }
+      },
+      "migrating.html": {
+        "htmlKB": {
+          "ceiling": 18.5,
+          "floor": 0.5,
+          "history": [
+            {
+              "date": "2026-12-02",
+              "ceiling": 16,
+              "measured": 13.82,
+              "reason": "contents list, previous/next links and cross-linked navigation"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 16.5,
+              "measured": 15.93,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 18,
+              "measured": 16.45,
+              "reason": "the demo and docs pages style their own tooltips"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 19.2,
+              "measured": 17.73,
+              "reason": "the packaging and documentation follow-up batch"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 18.5,
+              "measured": 18,
+              "reason": "ratcheted to measured size plus the floor"
+            }
+          ]
+        }
+      },
+      "translating.html": {
+        "htmlKB": {
+          "ceiling": 10.4,
+          "floor": 0.5,
+          "history": [
+            {
+              "date": "2026-12-02",
+              "ceiling": 11,
+              "measured": 8.48,
+              "reason": "contents list, previous/next links and cross-linked navigation"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 10.4,
+              "measured": 9.9,
+              "reason": "ratcheted to measured size plus the floor"
+            }
+          ]
+        }
+      },
+      "changelog.html": {
+        "htmlKB": {
+          "ceiling": 151.9,
+          "floor": 0.5,
+          "history": [
+            {
+              "date": "2026-12-02",
+              "ceiling": 88,
+              "measured": 83.64,
+              "reason": "contents list, previous/next links and cross-linked navigation"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 89.1,
+              "measured": 87.6,
+              "reason": "the changelog records the API coverage fix and its budget move"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 92,
+              "measured": 90.89,
+              "reason": "the toolbar order and its budget history"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 100.6,
+              "measured": 99.56,
+              "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 101.2,
+              "measured": 100.2,
+              "reason": "the wire-ceiling note for the flat-toolbar payload"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 102.4,
+              "measured": 101.4,
+              "reason": "the changelog description of the flat-toolbar work"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 102.5,
+              "measured": 101.93,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 102.7,
+              "measured": 102.13,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 103,
+              "measured": 102.41,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 103.2,
+              "measured": 102.61,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 105.2,
+              "measured": 104.13,
+              "reason": "the 1.0 changelog now records the plugin demo pages, manifest metadata and packaging changes"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 107.7,
+              "measured": 106.34,
+              "reason": "the changelog records the plugin validation, demo, catalog, exports and registry changes"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 108.8,
+              "measured": 107.25,
+              "reason": "the changelog records the host-owned tooltip change"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 109.9,
+              "measured": 108.41,
+              "reason": "the changelog records the kebab-case plugin names"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 111.6,
+              "measured": 110.1,
+              "reason": "the demo and docs pages style their own tooltips"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 115.5,
+              "measured": 114.09,
+              "reason": "the packaging and documentation follow-up batch"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 116.5,
+              "measured": 115.02,
+              "reason": "the packaging and documentation follow-up batch"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 118,
+              "measured": 116.94,
+              "reason": "the changelog records the example-page checks, the generated option tables and the gate parity check"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 123.6,
+              "measured": 122.8,
+              "reason": "the API, options and changelog pages document the five built-in tools"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 125.5,
+              "measured": 124.05,
+              "reason": "AuroraDocs.create() warns when its selector matches more than one element"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 129.6,
+              "measured": 128.36,
+              "reason": "search highlight slots widened to 32 and the language file is fetched once per langPath and lang"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 131.4,
+              "measured": 130.12,
+              "reason": "AuroraDocs.create() initialises every element its target names"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 137.8,
+              "measured": 138.68,
+              "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 140.7,
+              "measured": 139.31,
+              "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 143.3,
+              "measured": 141.94,
+              "reason": "the recorded budget history grows the changelog page"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 142.6,
+              "measured": 142.1,
+              "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 151.1,
+              "measured": 149.7,
+              "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 151.9,
+              "measured": 150.65,
+              "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+            }
+          ]
+        }
+      },
+      "security.html": {
+        "htmlKB": {
+          "ceiling": 11.6,
+          "floor": 0.5,
+          "history": [
+            {
+              "date": "2026-12-02",
+              "ceiling": 12,
+              "measured": 9.71,
+              "reason": "contents list, previous/next links and cross-linked navigation"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 11.6,
+              "measured": 11.1,
+              "reason": "ratcheted to measured size plus the floor"
+            }
+          ]
+        }
+      },
+      "developing.html": {
+        "htmlKB": {
+          "ceiling": 31.2,
+          "floor": 0.5,
+          "history": [
+            {
+              "date": "2026-12-02",
+              "ceiling": 30,
+              "measured": 26.21,
+              "reason": "contents list, previous/next links and cross-linked navigation"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 30.1,
+              "measured": 29.56,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 31.6,
+              "measured": 30.08,
+              "reason": "the demo and docs pages style their own tooltips"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 31.2,
+              "measured": 30.7,
+              "reason": "ratcheted to measured size plus the floor"
+            }
+          ]
+        }
+      },
+      "search.html": {
+        "htmlKB": {
+          "ceiling": 126.8,
+          "floor": 0.5,
+          "history": [
+            {
+              "date": "2026-12-02",
+              "ceiling": 92,
+              "measured": 89.46,
+              "reason": "contents list, previous/next links and cross-linked navigation"
+            },
+            {
+              "date": "2026-12-02",
+              "ceiling": 112,
+              "measured": 108.43,
+              "reason": "search now covers the new pages and documents its keyboard navigation"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 122.5,
+              "measured": 121.4,
+              "reason": "the 38 demo sections are indexed, so their text can be found from the search page"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 123.5,
+              "measured": 122.04,
+              "reason": "the demo and docs pages style their own tooltips"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 128.8,
+              "measured": 127.28,
+              "reason": "the packaging and documentation follow-up batch"
+            },
+            {
+              "date": "2026-12-03",
+              "ceiling": 126.8,
+              "measured": 126.3,
+              "reason": "ratcheted to measured size plus the floor"
+            }
+          ]
+        }
+      }
+    },
+    "exampleMaxKB": 211,
+    "exampleMaxFiles": 52,
+    "media": {
+      "maxFileKB": 130,
+      "maxTotalKB": 180
+    }
+  },
+  "assets": {
+    "lang": {
+      "maxKB": 44,
+      "maxFileKB": 16
+    },
+    "vendor": {
+      "maxKB": 900,
+      "maxFileKB": 420
+    },
+    "sw": {
+      "maxKB": 4,
+      "maxFileKB": 4
+    },
+    "plugins/templates/content": {
+      "maxKB": 8,
+      "maxFileKB": 2
+    },
+    "plugins/blocks/content": {
+      "maxKB": 10,
+      "maxFileKB": 2
+    }
+  },
+  "sources": {
+    "README.md": {
+      "raw": {
+        "ceiling": 46.2,
+        "floor": 1.5,
+        "history": [
+          {
+            "date": "2026-11-28",
+            "ceiling": 48,
+            "measured": 45.8,
+            "reason": "the guide is rendered from the README, so its prose is budgeted at the source"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 49,
+            "measured": 46.79,
+            "reason": "declarative toolbar order and groups"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 52.5,
+            "measured": 49.98,
+            "reason": "the guide gains the complete feature rundown"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 46.2,
+            "measured": 44.7,
+            "reason": "ratcheted to measured size plus the floor"
+          }
+        ]
+      }
+    },
+    "docs/API.md": {
+      "raw": {
+        "ceiling": 163.8,
+        "floor": 1.5,
+        "history": [
+          {
+            "date": "2026-11-28",
+            "ceiling": 113,
+            "measured": 111.2,
+            "reason": "the API page is rendered from docs/API.md, so reference prose is budgeted at the source"
+          },
+          {
+            "date": "2026-11-28",
+            "ceiling": 114,
+            "measured": 111.32,
+            "reason": "the size-budget reference documents source and site ceilings, floor repairs and hashes"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 115,
+            "measured": 113.17,
+            "reason": "the API reference documents the save.submitBy form-submit mode"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 117,
+            "measured": 115.14,
+            "reason": "documenting the image dialog, responsive images and host isolation"
+          },
+          {
+            "date": "2026-12-01",
+            "ceiling": 119,
+            "measured": 116.83,
+            "reason": "documenting the image dialog, responsive images and host isolation"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 120,
+            "measured": 117.58,
+            "reason": "the form paragraph documents controls kept in the container"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 122,
+            "measured": 119.75,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 124,
+            "measured": 121.63,
+            "reason": "the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 125,
+            "measured": 122.53,
+            "reason": "the textarea mount and wrapped data field"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 126,
+            "measured": 123.56,
+            "reason": "textarea field detection beside and under another name"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 127,
+            "measured": 125.22,
+            "reason": "declarative toolbar order and groups"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 131.7,
+            "measured": 129.21,
+            "reason": "the primary API reference now carries the shipped plugin catalog"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 133.3,
+            "measured": 130.82,
+            "reason": "the API reference documents the six previously exempted methods"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 133.8,
+            "measured": 131.85,
+            "reason": "the toolbar order paragraph and its size history"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 136.3,
+            "measured": 134.3,
+            "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 139.5,
+            "measured": 137.31,
+            "reason": "the flat-toolbar UI reference and its generated API page"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 139.8,
+            "measured": 138.25,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 140.6,
+            "measured": 139.06,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 140.9,
+            "measured": 139.36,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 141.5,
+            "measured": 139.56,
+            "reason": "the plugin guide is linked from Writing a plugin, for the folder, content and packaging rules"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 142,
+            "measured": 140.1,
+            "reason": "the embedding section explains that tooltips belong to the host page and that buttons keep data-tooltip and aria-label"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 146.2,
+            "measured": 143.67,
+            "reason": "the packaging and documentation follow-up batch"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 147.2,
+            "measured": 144.91,
+            "reason": "the size report documents the file caps beside the other budgets"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 148,
+            "measured": 146.2,
+            "reason": "the API, options and changelog pages document the five built-in tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 151.4,
+            "measured": 149.6,
+            "reason": "the API, options and changelog pages document the five built-in tools"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 152.8,
+            "measured": 150.38,
+            "reason": "AuroraDocs.create() warns when its selector matches more than one element"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 153.9,
+            "measured": 151.48,
+            "reason": "search highlight slots widened to 32 and the language file is fetched once per langPath and lang"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 157.3,
+            "measured": 154.94,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 159.7,
+            "measured": 157.26,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 160.8,
+            "measured": 158.35,
+            "reason": "the reuse-warning documentation and the ratchet's recorded history grow the reference and changelog pages"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 159.9,
+            "measured": 158.4,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 161.3,
+            "measured": 158.86,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 163.8,
+            "measured": 161.39,
+            "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          }
+        ]
+      }
+    },
+    "index.html": {
+      "raw": {
+        "ceiling": 24.7,
+        "floor": 0.5,
+        "history": [
+          {
+            "date": "2026-12-02",
+            "ceiling": 18,
+            "measured": 16.82,
+            "reason": "the demo page is a source file again; it links the generated documentation at the root"
+          },
+          {
+            "date": "2026-12-02",
+            "ceiling": 23,
+            "measured": 21.95,
+            "reason": "the demo options block names every option"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 23.3,
+            "measured": 22.71,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 24.6,
+            "measured": 23.14,
+            "reason": "the demo and docs pages style their own tooltips"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 25.5,
+            "measured": 24.11,
+            "reason": "create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file"
+          },
+          {
+            "date": "2026-12-03",
+            "ceiling": 24.7,
+            "measured": 24.2,
+            "reason": "ratcheted to measured size plus the floor"
+          }
+        ]
+      }
+    }
+  },
+  "plugins": {
+    "maxEachKB": 40,
+    "growthKB": 2,
+    "maxEachBrotliKB": 12,
+    "totalMinifiedKB": 230,
+    "totalBrotliKB": 75
+  },
+  "pack": {
+    "maxPackedKB": 2450,
+    "maxUnpackedMB": 9,
+    "maxMapKB": 2850,
+    "maxFiles": 320
+  },
+  "history": {
+    "maxGrowthBrotliBytes": 6144
+  },
+  "ratchet": {
+    "$comment": "A ceiling is lowered by `npm run sizes:ratchet` to the measured size plus its floor, so a ratchet never eats the room a change is allowed. It covers every section with a ceiling (artifacts, pages, reference configurations) and only acts when that would lower a ceiling by at least minSlackKB: a percentage of the artifact cannot work, because a ratchet leaves exactly one floor of room. One run lowers at most maxPerRun ceilings, so a wide drift is worked off over a few weeks instead of arriving as one unreviewable pull request. There is deliberately no separate per-pull-request growth number: the ceiling minus its floor is that number, and a second one either duplicated it or, being larger, made the ceiling the real limit.",
+    "minSlackKB": 0.25,
+    "maxPerRun": 10
+  },
+  "perf": {
+    "$comment": "A timing may move by this much before the trend calls it slower. The ceilings decide pass/fail; throttled browsers on shared runners are too noisy to gate on a percentage.",
+    "tolerancePct": 20
+  },
+  "requestOverheadBytes": 300,
+  "duplicates": {
+    "maxTotalBytes": 14000,
+    "maxRunTokens": 90,
+    "maxPairBytes": 300
+  },
+  "runtime": {
+    "startupMaxRequests": 115,
+    "forbiddenStartup": [
+      "vendor/fm.min.js",
+      "vendor/fm.min.css",
+      "lang/de.json"
+    ],
+    "coldLoadMs": 8000
+  },
+  "renderBlocking": {
+    "playground.html": {
+      "maxScripts": 0,
+      "maxKB": 1,
+      "maxStyles": 2
+    }
+  },
+  "output": {
+    "maxHTMLKB": 450,
+    "maxGrowthPct": 5
+  },
+  "types": {
+    "$comment": "index.d.ts, the declarations a TypeScript user downloads. One cap rather than a ceiling and a floor, because the file is too small for a floor to be a meaningful part of it; scripts/file-caps.mjs measures both this and `styles`.",
+    "maxKB": 36.3
+  },
+  "styles": {
+    "$comment": "The example pages' shared chrome. A reader downloads these with every demo, so they are capped like the shipped stylesheet instead of growing a rule at a time unbudgeted. Raw bytes, one cap per file.",
+    "examples/options.css": {
+      "maxKB": 1.5
+    },
+    "examples/shell.css": {
+      "maxKB": 3.4
+    }
+  },
+  "time": {
+    "suiteMinutes": 20
+  },
+  "sw": {
+    "cacheMaxMB": 2,
+    "cacheMaxEntries": 120
+  }
+}

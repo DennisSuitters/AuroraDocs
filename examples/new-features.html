@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – new features</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+  <link rel="stylesheet" href="options.css">
+</head>
+<body class="ao-page">
+<main>
+<h1>New features</h1>
+<p>One editor with link suggestions, alt-text prompts, footnotes, the link and accessibility
+checkers, the revision diff, text direction and server-backed mentions. The buttons call each
+feature's API, and the results appear in the log.</p>
+
+<div id="editor"></div>
+
+<h2>Try it</h2>
+<div class="panel">
+  <div class="row">
+    <button type="button" id="btn-links">Check links</button>
+    <button type="button" id="btn-a11y">Accessibility check</button>
+    <button type="button" id="btn-clear-marks">Clear check marks</button>
+    <button type="button" id="btn-fn">Footnote at the end</button>
+    <button type="button" id="btn-notes">footnotes.notes()</button>
+    <button type="button" id="btn-rtl">Right to left</button>
+    <button type="button" id="btn-ltr">Left to right</button>
+  </div>
+  <div class="log" id="log" role="status" aria-live="polite">Ready.</div>
+</div>
+
+<h2>Server-backed mentions</h2>
+<div class="panel">
+  <p>Type <code>@</code> followed by a name in the editor above. Suggestions come from
+  <code>examples/api/people.json</code>, a static file that returns the same list for any query.
+  A real endpoint filters by the <code>q</code> parameter on the server.</p>
+</div>
+
+<h2>Code</h2>
+<pre><code>AuroraDocs.create('#editor', {
+  plugins: ['link-suggest', 'footnotes', 'link-check', 'a11y-check', 'direction', 'mention'],
+  altPrompt: { enabled: true, fileName: true },
+  pluginOptions: {
+    'link-suggest': { pages: [{ title: 'Pricing', url: '/pricing' }] },
+    mention: { endpoint: 'api/people.php', minChars: 1 }
+  }
+});</code></pre>
+<section class="ao-options" aria-labelledby="ao-options-new-features-html">
+  <h2 id="ao-options-new-features-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>plugins</code></td><td><code>[]</code></td><td><code>['link-suggest', 'footnotes', 'link-check', 'a11y-check', 'direction', 'mention']</code></td><td>The plugins loaded into this editor.</td></tr>
+      <tr><td><code>altPrompt</code></td><td><code>{ enabled: true, fileName: true }</code></td><td><code>{ enabled: true }</code></td><td>Alt-text prompts are built into the core; this is their option object.</td></tr>
+      <tr><td><code>initialContent</code></td><td><code>null</code></td><td><code>Quarterly report</code></td><td>Starting HTML.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Plugin options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>link-suggest.pages</code></td><td><code>[]</code></td><td><code>[{ title: 'Pricing', url: '/pricing' }, { title: 'Contact', url: '/contact' }]</code></td><td>Pages offered when a link is typed.</td></tr>
+      <tr><td><code>link-suggest.endpoint</code></td><td><code>null</code></td><td>—</td><td>Search endpoint used instead of the static list.</td></tr>
+      <tr><td><code>link-suggest.max</code></td><td><code>8</code></td><td>—</td><td>Most suggestions shown at once.</td></tr>
+      <tr><td><code>link-suggest.minChars</code></td><td><code>1</code></td><td>—</td><td>Characters typed before suggestions appear.</td></tr>
+      <tr><td><code>altPrompt.enabled</code></td><td><code>true</code></td><td>—</td><td>Ask for alt text when an image has none.</td></tr>
+      <tr><td><code>altPrompt.fileName</code></td><td><code>true</code></td><td>—</td><td>Use the file name as the suggested alt text.</td></tr>
+      <tr><td><code>footnotes.heading</code></td><td><code>null</code></td><td>—</td><td>Heading for the footnote list; the translated default is used when null.</td></tr>
+      <tr><td><code>footnotes.maxLength</code></td><td><code>500</code></td><td>—</td><td>Longest footnote text accepted.</td></tr>
+      <tr><td><code>link-check.checkRemote</code></td><td><code>false</code></td><td>—</td><td>Also request remote links (off by default).</td></tr>
+      <tr><td><code>link-check.maxRemote</code></td><td><code>25</code></td><td>—</td><td>Most remote links checked in one run.</td></tr>
+      <tr><td><code>link-check.timeoutMs</code></td><td><code>6000</code></td><td>—</td><td>Timeout for one remote request.</td></tr>
+      <tr><td><code>link-check.onReport</code></td><td><code>null</code></td><td>—</td><td>Called with the report when a check finishes.</td></tr>
+      <tr><td><code>a11y-check.minFontPx</code></td><td><code>12</code></td><td>—</td><td>Smallest font size reported.</td></tr>
+      <tr><td><code>a11y-check.checks</code></td><td><code>{}</code></td><td>—</td><td>Turn single checks off with <code>{ name: false }</code>.</td></tr>
+      <tr><td><code>a11y-check.onReport</code></td><td><code>null</code></td><td>—</td><td>Called with the report when a check finishes.</td></tr>
+      <tr><td><code>direction.defaultDir</code></td><td><code>null</code></td><td>—</td><td>Starting text direction: <code>'ltr'</code>, <code>'rtl'</code>, <code>'auto'</code>.</td></tr>
+      <tr><td><code>direction.blockControls</code></td><td><code>true</code></td><td>—</td><td>Show the per-block direction buttons.</td></tr>
+      <tr><td><code>mention.users</code></td><td><code>[]</code></td><td>—</td><td>Static list of people to mention.</td></tr>
+      <tr><td><code>mention.trigger</code></td><td><code>'@'</code></td><td>—</td><td>Character that opens the mention list.</td></tr>
+      <tr><td><code>mention.max</code></td><td><code>8</code></td><td>—</td><td>Most names shown at once.</td></tr>
+      <tr><td><code>mention.onMention</code></td><td><code>null</code></td><td>—</td><td>Called with the chosen person.</td></tr>
+      <tr><td><code>mention.endpoint</code></td><td><code>null</code></td><td><code>'api/people.json'</code></td><td>Server endpoint searched for names.</td></tr>
+      <tr><td><code>mention.minChars</code></td><td><code>1</code></td><td><code>1</code></td><td>Characters typed before the list opens.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../js/aurora-diff.js"></script>
+<script src="../plugins/link-suggest/aurora-link-suggest.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../plugins/footnotes/aurora-footnotes.js"></script>
+<script src="../plugins/link-check/aurora-link-check.js"></script>
+<script src="../plugins/a11y-check/aurora-a11y-check.js"></script>
+<script src="../plugins/direction/aurora-direction.js"></script>
+<script src="../plugins/markdown-core/aurora-markdown-core.js"></script>
+<script src="../plugins/mention/aurora-mention.js"></script>
+<script>
+(function () {
+  var log = document.getElementById('log');
+  function say(t) { log.textContent = t; }
+  var ed = null;
+  AuroraDocs.create('#editor', {
+    iconPath: '../icons/',
+    langPath: '../lang/',
+    plugins: ['link-suggest', 'footnotes', 'link-check', 'a11y-check', 'direction', 'mention'],
+    altPrompt: { enabled: true },
+    pluginOptions: {
+      'link-suggest': { pages: [{ title: 'Pricing', url: '/pricing' }, { title: 'Contact', url: '/contact' }] },
+      mention: { endpoint: 'api/people.json', minChars: 1 }
+    },
+    initialContent: '<h1>Quarterly report</h1><p>Read the <a href="#">pricing</a> page.</p>' +
+      '<p><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Placeholder image"></p>'
+  }).then(function (e) {
+    ed = e;
+    document.getElementById('btn-links').onclick = function () {
+      e.getPlugin('link-check').run({ remote: false }).then(function (r) {
+        say('Links: ' + r.ok + ' ok, ' + r.broken.length + ' broken, ' + r.unsafe.length + ' unsafe, ' + r.unknown.length + ' unknown.');
+      });
+    };
+    document.getElementById('btn-a11y').onclick = function () {
+      e.getPlugin('a11y-check').run().then(function (r) {
+        say('Accessibility: ' + r.errors.length + ' error(s), ' + r.warnings.length + ' warning(s).');
+      });
+    };
+    document.getElementById('btn-clear-marks').onclick = function () {
+      e.getPlugin('a11y-check').clear(); e.getPlugin('link-check').clear(); say('Marks cleared.');
+    };
+    document.getElementById('btn-fn').onclick = function () {
+      e.focus(); e.getPlugin('footnotes').insert('Stated in the Q3 plan.'); say('Footnote added.');
+    };
+    document.getElementById('btn-notes').onclick = function () {
+      say(JSON.stringify(e.getPlugin('footnotes').notes()));
+    };
+    document.getElementById('btn-rtl').onclick = function () {
+      e.focus(); e.getPlugin('direction').setBlockDir('rtl'); say('Block set to right to left.');
+    };
+    document.getElementById('btn-ltr').onclick = function () {
+      e.focus(); e.getPlugin('direction').setBlockDir('ltr'); say('Block set to left to right.');
+    };
+  }).catch(function (err) { say('Could not start: ' + err.message); });
+})();
+</script>
+</body>
+</html>

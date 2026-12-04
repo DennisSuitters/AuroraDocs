@@ -1,0 +1,84 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Markdown-Syntax (Deutsch)</title>
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../plugins/spreadsheet-paste/aurora-spreadsheet-paste.js"></script>
+<script src="../plugins/office-paste/aurora-office-paste.js"></script>
+<script src="../plugins/class-menu/aurora-class-menu.js"></script>
+<script src="../plugins/mention/aurora-mention.js"></script>
+<script src="../js/aurora-field.js"></script>
+<script src="../plugins/templates/aurora-templates.js"></script>
+<script src="../plugins/example/aurora-example-full.js"></script>
+<script src="../plugins/theme-select/aurora-theme-select.js"></script>
+<script src="../plugins/code-lang/aurora-code-lang.js"></script>
+<script src="../plugins/cell-style/aurora-cell-style.js"></script>
+<script src="../plugins/toc/aurora-toc.js"></script>
+<script src="../js/aurora-diff.js"></script>
+<script src="../plugins/revisions/aurora-revisions.js"></script>
+<script src="../plugins/track-changes/aurora-track-changes.js"></script>
+<script src="../plugins/comments/aurora-comments.js"></script>
+<script src="../plugins/limit/aurora-limit.js"></script>
+<script src="../plugins/markdown-core/aurora-markdown-core.js"></script>
+<script src="../plugins/markdown/aurora-markdown.js"></script>
+<script src="../plugins/slash/aurora-slash.js"></script>
+<script src="../plugins/spellcheck/aurora-spellcheck.js"></script>
+<script src="../plugins/blocks/aurora-blocks.js"></script>
+<script src="../plugins/snippets/aurora-snippets.js"></script>
+<script src="../plugins/map/aurora-map.js"></script>
+<script src="../plugins/seo/aurora-seo.js"></script>
+<script src="../plugins/link-suggest/aurora-link-suggest.js"></script>
+<script src="../plugins/footnotes/aurora-footnotes.js"></script>
+<script src="../plugins/link-check/aurora-link-check.js"></script>
+<script src="../plugins/a11y-check/aurora-a11y-check.js"></script>
+<script src="../plugins/direction/aurora-direction.js"></script>
+<script src="../plugins/google-fonts/aurora-google-fonts.js"></script>
+  <link rel="stylesheet" href="options.css">
+</head><body><main><div id="ed-de"></div><section class="ao-options" aria-labelledby="ao-options-markdown-reference-de-html">
+  <h2 id="ao-options-markdown-reference-de-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <p>The page is in German, so it also demonstrates the language file and the text menu bar.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>lang</code></td><td><code>'en'</code></td><td><code>'de'</code></td><td>Loads <code>langPath + lang + .json</code>.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+      <tr><td><code>theme</code></td><td><code>'light'</code></td><td><code>'light'</code></td><td>Editor theme.</td></tr>
+      <tr><td><code>toolbarMenus</code></td><td><code>false</code></td><td><code>true</code></td><td>Group commands under Insert, Review, View and More.</td></tr>
+      <tr><td><code>toolbarStyle</code></td><td><code>'icons'</code></td><td><code>'text'</code></td><td>With <code>toolbarMenus</code>: <code>'text'</code> shows a menu bar with underlined access keys.</td></tr>
+      <tr><td><code>initialContent</code></td><td><code>null</code></td><td><code>&lt;p&gt;Hallo&lt;/p&gt;</code></td><td>Starting HTML.</td></tr>
+      <tr><td><code>plugins</code></td><td><code>[]</code></td><td><code>['markdown']</code></td><td>The plugins loaded into this editor.</td></tr>
+          <tr><td><code>placement</code></td><td><code>'top'</code></td><td><code>'top'</code></td><td>Toolbar position.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Plugin options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>markdown.liveConvert</code></td><td><code>true</code></td><td>—</td><td>Convert Markdown as it is typed.</td></tr>
+      <tr><td><code>markdown.allowHtml</code></td><td><code>false</code></td><td>—</td><td>Keep raw HTML in converted Markdown.</td></tr>
+      <tr><td><code>markdown.onExport</code></td><td><code>null</code></td><td>—</td><td>Called with the Markdown when it is exported.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+<script>
+AuroraDocs.create('#ed-de', { lang: 'de', langPath: '../lang/', iconPath: '../icons/', placement: 'top', theme: 'light', plugins: ['markdown'], toolbarMenus: true, toolbarStyle: 'text', initialContent: '<p>Hallo</p>' }).then(function (ed) { window.ed = ed; document.body.dataset.ready = '1'; });
+</script></body></html>

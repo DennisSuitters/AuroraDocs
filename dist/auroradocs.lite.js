@@ -1,0 +1,8594 @@
+/* AuroraDocs — lite core. Built by build-core.js; do not edit by hand.
+ * No table editing and no column resizing: the table command and dialog are absent.
+ * Content with tables still loads, sanitises and saves; it just cannot be edited as a grid.
+ * Minified twin: dist/auroradocs.lite.min.js */
+
+/* ===== auroradocs.js ===== */
+/*!
+ * AuroraDocs 1.0.0 — plain JavaScript WYSIWYG editor, MIT licensed (see LICENSE).
+ * No document.execCommand(): every edit is a DOM/Range operation. This file holds the
+ * class and lifecycle; the other core files are listed in build-core.js.
+ */
+(function (global) {
+  'use strict';
+
+  var VERSION = '1.0.0';
+  var instanceCounter = 0;
+  var pluginRegistry = Object.create(null);
+  var iconCache = Object.create(null);
+
+  // Icons are external SVG files (icons/<name>.svg). Override any of them with
+  // options.icons = { bold: 'my/bold.svg' } or options.icons = { bold: '<svg ...>' }.
+  var ICON_NAMES = [
+    'bold', 'italic', 'underline', 'strike', 'clear', 'font', 'font-size', 'fore-color',
+    'back-color', 'block', 'align-left', 'align-center', 'align-right', 'ul', 'ol', 'indent',
+    'outdent', 'table', 'image', 'link', 'unlink', 'video', 'audio', 'code', 'save',
+    'undo', 'redo', 'find', 'help', 'about', 'mention', 'class', 'word-count', 'paste',
+    'file-manager', 'color-picker', 'justify', 'fullscreen',
+    'sub', 'sup', 'hr', 'code-block', 'quote', 'print', 'read-only', 'emoji', 'search', 'blocks',
+    // Plugin toolbar icons. Each was shipped in icons/ but never requested, so its button showed text.
+    'a11y', 'dir-auto', 'dir-clear', 'dir-ltr', 'dir-rtl', 'footnote', 'linkcheck', 'templates', 'map',
+    // Plugin icons added with the toolbar cleanup, one per plugin command.
+    'snippets', 'toc', 'revisions', 'comment', 'comment-list', 'markdown', 'spellcheck',
+    'google-fonts', 'seo', 'cell-style', 'track', 'theme-select'
+  ];
+
+  // Built-in English strings. lang/<code>.json files override these. Keeping the
+  // English set inline means the editor still works when lang files can't be fetched.
+  var DEFAULT_STRINGS = {
+    // Keys below were previously only in lang/en.json, which English never loaded.
+    characters: 'Characters', searchTitle: 'Find and replace',
+    altPromptLabel: 'Describe this image', altPromptSave: 'Save description', altPromptDecorative: 'Decorative',
+    altPromptTitle: 'Image needs alt text', altPromptOn: 'Alt-text prompts',
+    altPromptHint: 'Say what the image shows, or mark it decorative if it adds nothing.',
+    imageResize: 'Resize and rotate', imageResizeHandle: 'Resize image', imageRotateHandle: 'Rotate image',
+    imageResizeOn: 'Image resize is on', imageResizeOff: 'Image resize is off',
+    imageSlotsLabel: 'Choose image', imageSlotsTitle: 'Image slots', imageSlotsOn: 'Image slots',
+    imageSlotsHint: 'Click a marked image to choose a different picture.',
+    imageSlotsBadFile: 'That file cannot be used as an image.',
+    editLink: 'Edit link', selectedWords: 'Selected', selected: 'Selected', words: 'Words', next: 'Next', prev: 'Previous', replace: 'Replace', replaceAll: 'All', searchClose: 'Close search', findPlaceholder: 'Find…', replacePlaceholder: 'Replace…', matchCase: 'Match case', matches: '{n} matches', noMatches: 'No matches', find: 'Find', preloadNone: 'None', preloadMetadata: 'Metadata only', preloadAuto: 'Automatic',
+    bold: 'Bold', italic: 'Italic', underline: 'Underline', strike: 'Strikethrough',
+    clear: 'Remove formatting', font: 'Font', fontSize: 'Font size', blockType: 'Paragraph style',
+    foreColor: 'Text colour', backColor: 'Background colour', alignLeft: 'Align left',
+    alignCenter: 'Align centre', alignRight: 'Align right', ul: 'Bullet list', ol: 'Numbered list',
+    indent: 'Indent', outdent: 'Outdent', table: 'Insert table', image: 'Insert / edit image',
+    link: 'Insert / edit link', video: 'Insert / edit video', audio: 'Insert / edit audio',
+    code: 'Code view', save: 'Save', undo: 'Undo', redo: 'Redo', help: 'Keyboard shortcuts',
+    about: 'About AuroraDocs', more: 'More…', customColor: 'Custom colour', moreColours: 'Pick a colour…',
+    noFont: 'Default font', current: 'Current', saved: 'Saved', unsaved: 'Unsaved changes',
+    saveFailed: 'Save failed', saveNoForm: 'No enclosing form to submit',
+    saveInvalid: 'The form has invalid fields', saveFieldClash: 'The save field is used by radio buttons',
+    notInCodeView: 'This command is not available in code view.',
+    toolbar: 'Editor toolbar', editorArea: 'Editor content', wordCount: 'Words: {words} · Characters: {chars}',
+    shortcuts: 'Keyboard shortcuts', command: 'Command', keys: 'Keys', close: 'Close',
+    menuBarOpen: 'Text menu: open the menu', menuBarMove: 'Text menu: next or previous menu', menuBarLetter: 'Text menu: open the menu with its letter',
+    apply: 'Apply', cancel: 'Cancel', insert: 'Insert', update: 'Update', remove: 'Remove',
+    src: 'Source URL', alt: 'Alt text', title: 'Title', width: 'Width', height: 'Height',
+    menus: 'Menus', ribbon: 'Ribbon', ribbonHome: 'Home',
+    ribbonQuickAccess: 'Quick access toolbar', ribbonMoreGroups: 'More groups',
+    ribbonMinimize: 'Minimize ribbon', ribbonExpand: 'Expand ribbon', ribbonOverflow: 'More',
+    customizeRibbon: 'Customize ribbon', customizeRibbonHint: 'Choose the Quick Access buttons and the tabs shown on this ribbon. Changes apply immediately and are remembered for this editor.',
+    customizeTabs: 'Visible tabs', quickAccess: 'Quick Access', addQuickAccess: 'Add a command…', moveUp: 'Move up', moveDown: 'Move down', reset: 'Reset',
+    outline: 'Document outline', outlineEmpty: 'Add headings to see the outline.',
+    printPreview: 'Print preview', printNow: 'Print', pageBreak: 'Page break',
+    commandPalette: 'Search commands', commandPalettePlaceholder: 'Search commands…',
+    commandPaletteEmpty: 'No matching commands', commandPaletteHint: 'Type to search. Enter runs the selected command.',
+    groupHistory: 'History', groupText: 'Paragraph', groupFont: 'Font', groupInline: 'Format',
+    groupColour: 'Colour', groupAlign: 'Align', groupLists: 'Lists', groupInsert: 'Insert',
+    groupView: 'View', groupFile: 'File', groupAbout: 'Help', groupPlugins: 'Plugins', groupReview: 'Review',
+    groupTableRows: 'Rows', groupTableCells: 'Cells', groupTableData: 'Table', groupImage: 'Image', groupLink: 'Link',
+    tableTab: 'Table', imageTab: 'Image', linkTab: 'Link',
+    tableCaption: 'Table caption', tableCaptionPlaceholder: 'Describe the table',
+    tableScope: 'Header scope', tableScopeAuto: 'Automatic', tableScopeCol: 'Column header',
+    tableScopeRow: 'Row header', tableScopeBoth: 'Row and column header', cellPosition: 'Row {row}, column {col}',
+    align: 'Alignment', none: 'None', left: 'Left', center: 'Centre', right: 'Right',
+    figure: 'Wrap in figure', caption: 'Caption', text: 'Text', url: 'URL', target: 'Open in',
+    decorative: 'Decorative image', imageTooLarge: 'That image is too large to embed. Choose it from the file manager instead.',
+    sources: 'Responsive sources', addSource: 'Add source', srcset: 'Srcset', mediaQuery: 'Media condition', mimeType: 'Type',
+    sameWindow: 'Same window', newWindow: 'New window', chooseLink: 'Choose a saved link…',
+    poster: 'Poster image', controls: 'Show controls', autoplay: 'Autoplay', loop: 'Loop',
+    muted: 'Muted', preload: 'Preload', rows: 'Rows', cols: 'Columns', header: 'Header row',
+    footer: 'Footer row', browse: 'Browse…', files: 'Files', upload: 'Upload', uploading: 'Uploading…', uploaded: 'Uploaded', fileManager: 'File manager', imageTitle: 'Image', linkTitle: 'Link',
+    videoTitle: 'Video', audioTitle: 'Audio', tableTitle: 'Table', helpTitle: 'Keyboard shortcuts',
+    aboutTitle: 'About AuroraDocs', version: 'Version', plugins: 'Plugins', language: 'Language',
+    insertRowAbove: 'Insert row above', insertRowBelow: 'Insert row below',
+    insertColLeft: 'Insert column left', insertColRight: 'Insert column right',
+    deleteRow: 'Delete row', deleteCol: 'Delete column', deleteTable: 'Delete table',
+    mergeRight: 'Merge with cell right', mergeDown: 'Merge with cell below',
+    mergeSelection: 'Merge selected cells', splitCell: 'Split cell', toggleHead: 'Header row (thead)',
+    toggleFoot: 'Footer row (tfoot)', tableTools: 'Table', cellTools: 'Cell', textTools: 'Text',
+    mediaTools: 'Media', linkTools: 'Link', imageTools: 'Image', openLink: 'Open link',
+    unlink: 'Remove link', editImage: 'Edit image', editVideo: 'Edit video', editAudio: 'Edit audio',
+    removeMedia: 'Remove element', fontStyle: 'Style', fontUnit: 'Unit', applyFont: 'Apply font',
+    normal: 'Normal', italicStyle: 'Italic', oblique: 'Oblique', weight: 'Weight', size: 'Size',
+    paragraph: 'Paragraph', heading1: 'Heading 1', heading2: 'Heading 2', heading3: 'Heading 3',
+    quote: 'Quote', preformatted: 'Preformatted', selectLink: 'Choose a link',
+    specialChars: 'Special characters',
+    emoji: 'Emoji',
+    justifyAlign: 'Justify',
+    printBlocked: 'Pop-up blocked. Allow pop-ups to print.',
+    autosaveFailed: 'Autosave failed',
+    draftFound: 'Unsaved draft',
+    draftRestore: 'Restore',
+    draftDiscard: 'Discard',
+    draftRestored: 'Draft restored',
+    draftDiscarded: 'Draft discarded',
+    draftTooLarge: 'Draft not saved: the document is larger than the draft limit. Save your work to keep it.',
+    draftStorageFull: 'Draft not saved: browser storage is full. Save your work to keep it.',
+    draftOtherTab: 'Another tab saved a draft for this document. Saving here will replace it.',
+    sub: 'Subscript',
+    sup: 'Superscript',
+    codeBlock: 'Code block',
+    fullscreen: 'Fullscreen',
+    print: 'Print',
+    hr: 'Horizontal rule',
+    justify: 'Justify',
+    readOnly: 'Read-only'
+  };
+
+  var DEFAULT_FONTS = [
+    { name: 'System UI', family: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' },
+    { name: 'Arial', family: 'Arial, Helvetica, sans-serif' },
+    { name: 'Georgia', family: 'Georgia, "Times New Roman", serif' },
+    { name: 'Times New Roman', family: '"Times New Roman", Times, serif' },
+    { name: 'Courier New', family: '"Courier New", Courier, monospace' },
+    { name: 'Verdana', family: 'Verdana, Geneva, sans-serif' },
+    { name: 'Monospace', family: 'ui-monospace, Menlo, Consolas, monospace' }
+  ];
+
+  var DEFAULT_OPTIONS = {
+    id: null,
+    lang: 'en',                 // loads <langPath><lang>.json
+    langPath: 'lang/',
+    strings: null,              // inline string overrides {key: text}
+    theme: 'light',             // 'light' | 'dark' | 'hc' (high contrast) | 'custom' | 'auto' (follows data-theme on <body>)
+    styles: null,              // CSS variables for the custom theme, e.g. {'--aurora-accent': '#0a0'}
+    placement: 'top',           // toolbar: 'top' | 'bottom' | 'left' | 'right'
+    autoHideToolbar: false,     // hide the toolbar until the editor is focused or hovered; a pin button keeps it open
+    sideToolbar: 'expanded',    // left or right toolbar only: 'expanded' shows every button beside the text; 'collapsed' shows a narrow rail with a Tools button that opens the full toolbar as a panel over the page
+    ribbon: false,             // true, or {tabs, quickAccess, minimized}: Office-style tabbed toolbar. Requires placement: 'top'; takes precedence over toolbarMenus and toolbarStyle.
+    toolbar: null,              // null: every command in its built-in order. An array of command names, with nested arrays as groups: [['save'], ['bold', 'italic']] separates the groups with a divider.
+    toolbarMenus: false,        // group related commands under dropdowns: Insert, Review, View, More. Off: a flat bar of every command. Ignored when toolbar is an array.
+    toolbarOverflow: 'auto',    // 'auto' folds trailing flat-bar commands into a More menu when the bar would wrap too far; 'wrap' never folds.
+    selectionToolbar: true,     // a small floating format bar above a text selection on a fine pointer
+    contextualTools: true,      // a small table/link bar above the caret while it is inside one
+    persistUI: false,           // remember the active ribbon tab, minimized state, pinned toolbar and toolbar layout per editor id
+    mobileToolbar: 'top',       // 'top' | 'bottom' | 'auto': on phones, auto moves the toolbar below the text
+    touchSelection: true,       // on a coarse pointer, a floating Format action above a selection opens the context menu as a bottom sheet
+    toolbarStyle: 'icons',      // with toolbarMenus: 'icons' shows each menu as an icon button; 'text' shows a text menu row (underlined access key, Alt+key opens it).
+    locked: false,              // view only: no editing, no toolbar (it cannot be shown), and the context menu offers only print and fullscreen. Set at init or with setLocked().
+    features: {},               // feature toggles, e.g. {strike: false, video: false}. Default: all on.
+    shortcuts: { enabled: true, keys: {} }, // keys overrides, e.g. {bold: 'Mod+Alt+B'}
+    colors: ['#000000', '#434343', '#666666', '#999999', '#ffffff', '#e11d48', '#f97316', '#eab308',
+      '#22c55e', '#0ea5e9', '#6366f1', '#a855f7', '#fbcfe8', '#fef08a', '#bbf7d0', '#bae6fd'],
+    fonts: DEFAULT_FONTS,
+    externalFonts: [],         // [{ name, family, href }]: extra fonts added to the menu, loaded from href (a stylesheet URL, e.g. Google Fonts)
+    fontSizes: [10, 12, 14, 16, 18, 24, 32],
+    fontUnits: ['px', 'pt', 'em', 'rem', '%'],
+    blockTypes: ['p', 'h1', 'h2', 'h3', 'blockquote', 'pre'],
+    classes: [],                // used by the context-menu class plugin
+    links: [],                  // [{label, url}] shown in the link modal dropdown
+    icons: {},
+    iconPath: 'icons/',
+    placeholder: '',
+    label: null,               // accessible name for this editor's group; defaults to the container's aria-label/aria-labelledby
+    initOnVisible: false,      // create(): build this editor when it first scrolls into view instead of immediately
+    minHeight: '200px',
+    maxHeight: null,           // set to scroll the editing area, e.g. '60vh'
+    initialContent: null,      // overrides the container's HTML
+    sanitize: {},              // overrides for the sanitiser whitelist (see aurora-sanitize.js)
+    codeView: { codeMirror: false, codeMirrorSrc: null, codeMirrorCss: null, mode: 'htmlmixed' },
+    // submitBy: 'ajax' posts to url with fetch; 'button' fills field and submits the enclosing form instead.
+    save: { url: null, method: 'POST', field: 'content', submitBy: 'ajax', onSave: null },
+    autosave: null,            // null: off. { interval: ms } saves changed content every interval
+    print: null,               // null: browser defaults. { pageSize, margin, header, footer, pageNumbers, title } for print and print preview
+    title: null,               // document title used by print headers/bookmarks; falls back to options.id
+    drafts: null,              // null: off. true or { storage: 'local'|'session', key, interval, restore: 'prompt'|'auto'|false } keeps a local copy so a reload can recover unsaved work
+    dialog: {                   // dialog animation: fade | zoom | slide-up | slide-down | slide-left | slide-right | flip | drop | none
+      engine: 'auto',          // 'auto' (AuroraBox when it is loaded), 'aurorabox' or 'native'
+      openTransition: 'fade-zoom',
+      closeTransition: 'fade-zoom',
+      duration: 180            // ms for the open animation; the close uses the same value
+    },
+    fileManager: { url: null, options: {} },  // AuroraFM: endpoint and options passed through to it
+    // Built-in text and image tools. Every editor gets them; each can be turned off here.
+    search: { enabled: true },                          // find and replace: Mod+F and Mod+H
+    wordcount: { enabled: true, chars: true, selection: true, onCount: null },
+    imageResize: { enabled: true, minSize: 24, step: 15 },
+    imageSlots: { enabled: true, onPick: null },
+    altPrompt: { enabled: true, fileName: true },
+    history: 100,
+    contextMenu: true,
+    warnUnsaved: false,
+    plugins: [],               // registered names or plugin objects
+    pluginOptions: {},         // {mention: {users: [...]}}
+    onReady: null, onChange: null, onSave: null, onFocus: null, onBlur: null
+  };
+
+  var FEATURE_DEFAULTS = {
+    bold: true, italic: true, underline: true, strike: true, clear: true,
+    blockType: true, font: true, fontSize: true, foreColor: true, backColor: true,
+    alignLeft: false, alignCenter: false, alignRight: false, // covered by the justify dropdown
+    ul: true, ol: true, indent: true, outdent: true,
+    table: true, image: true, link: true, video: true, audio: true,
+    undo: true, redo: true, code: true, save: true, help: true, about: true,
+    sub: true, sup: true, hr: true, codeBlock: true, quote: true, justify: true,
+    fullscreen: true, print: true, readOnly: true, emoji: true, search: true
+  };
+
+  /* ---------- small helpers ---------- */
+
+  function isPlainObject(v) {
+    return v !== null && typeof v === 'object' && !Array.isArray(v) && !(v instanceof Node);
+  }
+
+  function merge(base, extra) {
+    var out = {};
+    Object.keys(base).forEach(function (k) {
+      out[k] = Array.isArray(base[k]) ? base[k].slice()
+        : isPlainObject(base[k]) ? merge(base[k], {}) : base[k];
+    });
+    if (isPlainObject(extra)) {
+      Object.keys(extra).forEach(function (k) {
+        if (isPlainObject(extra[k]) && isPlainObject(out[k])) out[k] = merge(out[k], extra[k]);
+        else if (Array.isArray(extra[k])) out[k] = extra[k].slice();
+        else out[k] = extra[k];
+      });
+    }
+    return out;
+  }
+
+  // make('div', {class: 'x', '@click': fn, text: 'hi', style: {...}}, [children])
+  function make(tag, attrs, children) {
+    var node = document.createElement(tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) {
+        var v = attrs[k];
+        if (v === null || v === undefined || v === false) return;
+        if (k === 'text') node.textContent = v;
+        else if (k === 'class') node.className = v;
+        else if (k === 'style' && isPlainObject(v)) {
+          // Style keys may be camelCase (maxHeight) or CSS names (max-height). setProperty only
+          // takes the CSS form, so convert, or the camelCase declarations are silently dropped.
+          Object.keys(v).forEach(function (p) {
+            var name = p.indexOf('-') === -1 && /[A-Z]/.test(p) ? p.replace(/[A-Z]/g, function (c) { return '-' + c.toLowerCase(); }) : p;
+            node.style.setProperty(name, v[p]);
+          });
+        } else if (k.charAt(0) === '@') node.addEventListener(k.slice(1), v);
+        else if (v === true) node.setAttribute(k, '');
+        else node.setAttribute(k, String(v));
+      });
+    }
+    (children || []).forEach(function (c) {
+      if (c === null || c === undefined || c === false) return;
+      node.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    });
+    return node;
+  }
+
+  function isBlockTag(name) {
+    return /^(P|DIV|H[1-6]|UL|OL|LI|BLOCKQUOTE|PRE|TABLE|THEAD|TBODY|TFOOT|TR|TD|TH|FIGURE|HR)$/.test(name);
+  }
+
+  function unwrap(el) {
+    var parent = el.parentNode;
+    if (!parent) return;
+    while (el.firstChild) parent.insertBefore(el.firstChild, el);
+    parent.removeChild(el);
+  }
+
+  /* ---------- the class ---------- */
+
+  function AuroraDocs(target, options) {
+    if (!(this instanceof AuroraDocs)) throw new TypeError('Use new AuroraDocs(target, options)');
+    this.container = typeof target === 'string' ? document.querySelector(target) : target;
+    if (!this.container || this.container.nodeType !== 1) {
+      throw new Error('AuroraDocs: container element not found');
+    }
+    this.uid = ++instanceCounter;
+    this.ns = 'aurora-' + this.uid;
+    this._hostEl = this.container;
+    // A <textarea> is the usual way a form hands its stored HTML to a rich editor, but it cannot
+    // host editable elements. Mount the editor beside it, seed it from the textarea's value and
+    // keep the textarea (hidden) as the form's field, so a plain submit still posts the document.
+    this._mountTextarea = this.container.nodeName === 'TEXTAREA' ? this.container : null;
+    if (this._mountTextarea) {
+      var mountHost = document.createElement('div');
+      this._taDisplay = this._mountTextarea.style.display;
+      if (this._mountTextarea.parentNode) this._mountTextarea.parentNode.insertBefore(mountHost, this._mountTextarea);
+      mountHost.appendChild(this._mountTextarea);
+      this._mountTextarea.hidden = true;
+      this._mountTextarea.style.display = 'none';
+      this.container = mountHost;
+    }
+    // A stable name for this editor's container, before options.id defaults to the instance name.
+    // Draft storage keys off it, so a reload finds the same editor even though uid restarts at 1.
+    this._hostId = (this._mountTextarea || this.container).id || '';
+    this._draftId = (options && options.id) || this._hostId || this.ns;
+    this.version = VERSION;
+    this.options = merge(DEFAULT_OPTIONS, options || {});
+    this.options.id = this.options.id || this.ns;
+    this.features = merge(FEATURE_DEFAULTS, this.options.features);
+    this.commands = new Map();
+    this.mode = 'wysiwyg';
+    this.plugins = {};
+    this._pluginApi = Object.create(null);
+    this._pluginCommands = Object.create(null);
+    this._listeners = Object.create(null);
+    this._strings = {};
+    this._icons = Object.create(null);
+    this._history = [];
+    this._historyIndex = -1;
+    this._savedRange = null;
+    this._savedHTML = null;
+    this._dirty = false;
+    this._pasteHandlers = [];
+    this._contextHooks = [];
+    this._extraKeys = [];
+    this._data = Object.create(null);
+    this._openPopover = null;
+    this._openMenu = null;
+    this._modals = [];
+    this._destroyed = false;
+    this._ready = false;
+    this._tableAnchor = null;
+    this._toolbarCustom = null;
+    this._saveState = 'idle';
+    this._sourceAdapter = null;
+    this._dirtyTimer = null;
+    registerEditor(this);
+  }
+
+  AuroraDocs.VERSION = VERSION;
+  AuroraDocs.DEFAULT_OPTIONS = DEFAULT_OPTIONS;
+  AuroraDocs.ICON_NAMES = ICON_NAMES;
+
+  /* ---------- themes ---------- */
+
+  /** Normalises a theme name. Unknown values fall back to light. */
+  function normalizeTheme(value) {
+    var v = value === null || value === undefined ? '' : String(value).trim().toLowerCase();
+    if (v === 'dark' || v === 'dk') return 'dark';
+    if (v === 'hc' || v === 'high-contrast') return 'hc';
+    if (v === 'custom') return 'custom';
+    return 'light';                 // '', 'light' and anything unknown
+  }
+
+  /** The page theme from data-theme on <body>; an empty or missing value is light. */
+  AuroraDocs.pageTheme = function () {
+    var b = global.document && global.document.body;
+    return normalizePageAttr(b ? b.getAttribute('data-theme') : '');
+  };
+  function normalizePageAttr(v) {
+    v = v === null || v === undefined ? '' : String(v).trim().toLowerCase();
+    if (v === 'dark' || v === 'dk') return 'dark';
+    if (v === 'hc' || v === 'high-contrast') return 'hc';
+    return 'light';                 // '', 'light' and anything unknown
+  }
+
+  /** The theme class currently on this editor's root ('light' | 'dark' | 'hc'; custom counts as light). */
+  AuroraDocs.prototype.themeName = function () {
+    var c = this.root && this.root.classList;
+    if (!c) return 'light';
+    if (c.contains('aurora-theme-hc')) return 'hc';
+    if (c.contains('aurora-theme-dark')) return 'dark';
+    return 'light';
+  };
+
+  /** Register a plugin once; every instance can then use it by name. */
+  AuroraDocs.registerPlugin = function (plugin) {
+    if (!plugin || !plugin.name || typeof plugin.init !== 'function') {
+      throw new Error('AuroraDocs.registerPlugin: a plugin needs name and init()');
+    }
+    pluginRegistry[plugin.name] = plugin;
+    return plugin;
+  };
+  AuroraDocs.getPlugin = function (name) { return pluginRegistry[name] || null; };
+
+  /* ---------- live editors ---------- */
+
+  // Host element -> editor. create() reads this so a second call never builds a second editor over
+  // an existing one (whose toolbar would be swallowed as document content), and get() lets a page
+  // reach an editor after create() has resolved with only the first one.
+  var editorsByHost = typeof WeakMap === 'function' ? new WeakMap() : null;
+  var liveEditors = typeof Set === 'function' ? new Set() : null;
+  var lazyTargets = typeof Map === 'function' ? new Map() : null;
+  var lazyObserver = null;
+
+  function registerEditor(editor) {
+    if (editorsByHost) {
+      editorsByHost.set(editor._hostEl, editor);
+      if (editor.container !== editor._hostEl) editorsByHost.set(editor.container, editor);
+    }
+    if (liveEditors) liveEditors.add(editor);
+  }
+
+  function unregisterEditor(editor) {
+    if (editorsByHost) {
+      if (editorsByHost.get(editor._hostEl) === editor) editorsByHost.delete(editor._hostEl);
+      if (editorsByHost.get(editor.container) === editor) editorsByHost.delete(editor.container);
+    }
+    if (liveEditors) liveEditors.delete(editor);
+  }
+
+  function editorFor(target) {
+    if (typeof target === 'string') target = document.querySelector(target);
+    if (!target || target.nodeType !== 1) return null;
+    return (editorsByHost && editorsByHost.get(target)) || null;
+  }
+
+  function forgetLazy(editor) {
+    if (lazyTargets && lazyTargets.get(editor._hostEl) === editor) {
+      lazyTargets.delete(editor._hostEl);
+      if (lazyObserver) lazyObserver.unobserve(editor._hostEl);
+    }
+  }
+
+  // Build an editor the first time it is about to enter the viewport. create() only defers the
+  // editors after the first, so its promise always has an editor to carry.
+  function observeEditor(editor) {
+    if (!lazyTargets || typeof IntersectionObserver !== 'function') {
+      editor.init();
+      return;
+    }
+    if (!lazyObserver) {
+      lazyObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          var pending = lazyTargets.get(entry.target);
+          if (!pending) return;
+          lazyTargets.delete(entry.target);
+          lazyObserver.unobserve(entry.target);
+          pending.init().catch(function (err) {
+            console.error('AuroraDocs: could not initialise a deferred editor (' + (err && err.message) + ')');
+          });
+        });
+      }, { rootMargin: '200px' });
+    }
+    lazyTargets.set(editor._hostEl, editor);
+    lazyObserver.observe(editor._hostEl);
+  }
+
+  /**
+   * The elements a create() target names: every match of a selector, or the elements in a list.
+   *
+   * Strings inside a list are selectors too, so `['#a', '.editors']` works. An element named twice
+   * still gets one editor, and a target that names none is the same error the constructor raises.
+   * A host inside another host is skipped: the outer editor's build moves its content into the
+   * outer document, so a nested editor cannot work; the page is told which element was skipped.
+   */
+  var warnedReuse = typeof WeakSet === 'function' ? new WeakSet() : null;
+
+  /** Tells a page once that options were passed for a host that already has an editor. */
+  function warnReuse(host) {
+    if (!warnedReuse || warnedReuse.has(host)) return;
+    warnedReuse.add(host);
+    console.warn('AuroraDocs.create: <' + host.nodeName.toLowerCase() +
+      (host.id ? '#' + host.id : '') + '> already has an editor, so the options passed now are ignored. '
+      + 'Configure the editor when it is created, or destroy() it first.');
+  }
+
+  function createHosts(target) {
+    var hosts = [];
+    (function add(item) {
+      if (typeof item === 'string') {
+        var found = document.querySelectorAll(item);
+        if (!found.length) throw new Error('AuroraDocs: container element not found');
+        Array.prototype.forEach.call(found, add);
+      } else if (item && item.nodeType === 1) {
+        if (hosts.indexOf(item) < 0) hosts.push(item);
+      } else if (item && typeof item.length === 'number' && !item.nodeName) {
+        Array.prototype.forEach.call(item, add);   // arrays, NodeLists and HTMLCollections
+      } else {
+        throw new Error('AuroraDocs: container element not found');
+      }
+    })(target);
+    if (!hosts.length) throw new Error('AuroraDocs: container element not found');
+    var outer = hosts.filter(function (host) {
+      var nested = hosts.some(function (other) {
+        return other !== host && other.contains(host);
+      });
+      if (nested) {
+        console.warn('AuroraDocs.create: <' + host.nodeName.toLowerCase() +
+          (host.id ? '#' + host.id : '') + '> is inside another editor host and was skipped.');
+      }
+      return !nested;
+    });
+    if (!outer.length) throw new Error('AuroraDocs: container element not found');
+    return outer;
+  }
+
+  /** The options for one host: the same object for all, an array by position, or a function. */
+  function optionsFor(host, index, options) {
+    if (typeof options === 'function') return options(host, index);
+    if (Array.isArray(options)) return options[index];
+    return options;
+  }
+
+  /**
+   * Create and initialise an editor for every element the target names. Returns a Promise of the
+   * first editor.
+   *
+   * `target` is a selector, an element, or an array or NodeList of elements. Every element a
+   * selector matches, and every element in a list, gets its own editor, built in document order.
+   * Elements that already have an editor are reused, never initialised twice; options passed for a
+   * reused element are ignored, and create() warns once so the page can see why. `options` may be
+   * one object for all of them, an array by position, or a function `(element, index)`.
+   * With `initOnVisible`, the editors after the first are built when they scroll into view.
+   * The promise carries the first editor: the return type stays one editor, so a page that needs
+   * every instance reads them with AuroraDocs.get(element) or AuroraDocs.instances().
+   */
+  AuroraDocs.create = function (target, options) {
+    var hosts = createHosts(target);
+    var created = [];
+    var editors = hosts.map(function (host, index) {
+      var existing = editorFor(host);
+      if (existing) {
+        if (options !== undefined && options !== null) warnReuse(host);
+        return existing;
+      }
+      var editor = new AuroraDocs(host, optionsFor(host, index, options));
+      created.push(editor);
+      return editor;
+    });
+    var eager = [];
+    editors.forEach(function (editor, index) {
+      // The first editor is always built now: the promise needs something to carry.
+      if (index > 0 && created.indexOf(editor) >= 0 && editor.options.initOnVisible) observeEditor(editor);
+      else eager.push(editor);
+    });
+    return Promise.all(eager.map(function (editor) { return editor.init(); })).then(function () {
+      return editors[0];
+    }).catch(function (err) {
+      // A failed create() leaves nothing behind: no half-built editors, no stale handles.
+      created.forEach(function (editor) {
+        try { editor.destroy(); } catch (ignored) {}
+        unregisterEditor(editor);
+      });
+      throw err;
+    });
+  };
+
+  /**
+   * The editor mounted on an element (or on the first match of a selector), or null.
+   *
+   * This is how a page reaches the editors create() built beyond the first one.
+   */
+  AuroraDocs.get = function (target) { return editorFor(target); };
+
+  /** Every editor still mounted on the page, in creation order. */
+  AuroraDocs.instances = function () {
+    return liveEditors ? Array.from(liveEditors) : [];
+  };
+
+  /**
+   * Renders stored HTML for reading: sanitised, styled, and without the editor.
+   *
+   *   AuroraDocs.render('#post', savedHtml);
+   *   AuroraDocs.render(el, savedHtml, { className: 'prose', sanitize: { removeTags: ['iframe'] } });
+   *
+   * No icons, strings or plugins are loaded, so this works on a page that never creates an editor.
+   * Returns the element it made. The target accepts a selector or an element.
+   */
+  AuroraDocs.render = function (target, html, options) {
+    var o = options || {};
+    var host = typeof target === 'string' ? document.querySelector(target) : target;
+    if (!host) throw new Error('AuroraDocs.render: target not found');
+    if (typeof AuroraDocs.sanitize !== 'function') throw new Error('AuroraDocs.render: load js/aurora-sanitize.js first');
+    var el = document.createElement('div');
+    el.className = 'aurora-render' + (o.className ? ' ' + o.className : '');
+    if (o.id) el.id = o.id;
+    el.setAttribute('data-aurora-render', '');
+    AuroraDocs.setHTML(el, AuroraDocs.sanitize(html == null ? '' : String(html), o.sanitize));
+    host.appendChild(el);
+    return el;
+  };
+
+  /* ---------- lifecycle ---------- */
+
+  AuroraDocs.prototype.init = function () {
+    if (this._initPromise) return this._initPromise;
+    var self = this;
+    this._initPromise = Promise.all([this._loadStrings(), this._loadIcons(), this._loadExternalFonts()]).then(function () {
+      if (self._destroyed) return self;   // a failed create() rolled this editor back mid-init
+      self._build();              // builds everything; moves the container's content in
+      self._registerCoreCommands();
+      if (typeof self._registerExtraCommands === 'function') self._registerExtraCommands();
+      if (typeof self._registerTableCommands === 'function') self._registerTableCommands();
+      if (typeof self._loadPersistedUI === 'function') self._loadPersistedUI();
+      if (typeof self._startAutosave === 'function') self._startAutosave();
+      if (typeof self._startDrafts === 'function') self._startDrafts();
+      self._bindEvents();
+      self._renderToolbar();
+      self._initPlugins();
+      // Built-in tools run after plugins: a plugin may add the content they act on (snippets,
+      // templates), and their commands still exist before _ready is set.
+      if (typeof self._initSearch === 'function') self._initSearch();
+      if (typeof self._initWordCount === 'function') self._initWordCount();
+      if (typeof self._initImageResize === 'function') self._initImageResize();
+      if (typeof self._initImageSlots === 'function') self._initImageSlots();
+      if (typeof self._initAltPrompt === 'function') self._initAltPrompt();
+      if (self.options.lazyPlugins && self.options.lazyPlugins.length) {
+        self.loadPlugins(self.options.lazyPlugins).catch(function (err) {
+          console.warn('AuroraDocs: lazy plugin load failed: ' + (err && err.message));
+        });
+      }
+      // An explicit toolbar layout owns the bar, so grouped menus would hide its commands.
+      if (self.options.toolbarMenus && !self._ribbonOn() && !self._toolbarGroups()) self._groupToolbar();
+      // Plugins add commands during init, before _ready is set, so addCommand did not re-render
+      // the toolbar. Render it once more so their buttons appear.
+      self._renderToolbar();
+      self._ready = true;
+      if (self.options.locked) self.setLocked(true);   // a locked editor starts locked, before onReady
+      self.emit('ready', self);
+      if (typeof self.options.onReady === 'function') self.options.onReady.call(self, self);
+      return self;
+    });
+    return this._initPromise;
+  };
+
+  /** Removes the editor. Returns the document HTML; destroy({ restore: true }) puts it back in the container. */
+  AuroraDocs.prototype.destroy = function (options) {
+    if (this._destroyed) return null;
+    forgetLazy(this);
+    if (!this.root) {              // created but never built: nothing to remove
+      this._destroyed = true;
+      unregisterEditor(this);
+      return null;
+    }
+    var html = this.getHTML();
+    this._destroyed = true;
+    this.emit('destroy', this);
+    var self = this;
+    Object.keys(this.plugins).forEach(function (name) {
+      var p = self.plugins[name];
+      if (p && typeof p.destroy === 'function') p.destroy.call(self);
+    });
+    // The registry and the per-instance APIs outlive the DOM: clear them so a destroyed editor
+    // keeps no plugin state, and a later instance cannot see a stale command.
+    this.plugins = {};
+    this._pluginApi = Object.create(null);
+    this._pluginCommands = Object.create(null);
+    this.closeModals();
+    this._closePopover();
+    this._closeContextMenu();
+    document.removeEventListener('selectionchange', this._onSelectionChange);
+    if (this._pageThemeObserver) { this._pageThemeObserver.disconnect(); this._pageThemeObserver = null; }
+    // The resize listener is on window and the notice/history timers outlive the root element,
+    // so both have to be released here or a destroyed editor keeps running in the page.
+    if (this._resizeHandler) { window.removeEventListener('resize', this._resizeHandler); this._resizeHandler = null; }
+    if (this._ribbonResizeObs) { this._ribbonResizeObs.disconnect(); this._ribbonResizeObs = null; }
+    if (this._ribbonLayoutFrame) { cancelAnimationFrame(this._ribbonLayoutFrame); this._ribbonLayoutFrame = null; }
+    clearTimeout(this._notifyTimer);
+    clearTimeout(this._dirtyTimer);
+    if (this._sourceAdapter && this._sourceAdapter.destroy) this._sourceAdapter.destroy();
+    if (this._form) {
+      if (this._formClick) this._form.removeEventListener('click', this._formClick, true);
+      if (this._formSubmit) this._form.removeEventListener('submit', this._formSubmit, true);
+      if (this._formReset) this._form.removeEventListener('reset', this._formReset);
+      this._form = null;
+    }
+    if (this.root && this.root.parentNode) this.root.parentNode.removeChild(this.root);
+    if (!this._mountTextarea && this._dataTextarea) {
+      // A textarea from inside the mount target goes back to its form with the current document.
+      // A restore keeps it hidden under the rendered document; a plain destroy shows it again.
+      this._dataTextarea.value = html;
+      if (!(options && options.restore)) {
+        this._dataTextarea.hidden = !!this._taHidden;
+        if (this._taDisplay) this._dataTextarea.style.display = this._taDisplay;
+        else this._dataTextarea.style.removeProperty('display');
+      }
+    }
+    if (this._mountTextarea) {
+      // The textarea is the page's data field: give it back, visible and holding the current
+      // document, in the place the editor occupied.
+      var ta = this._mountTextarea;
+      ta.value = html;
+      ta.hidden = false;
+      if (this._taDisplay) ta.style.display = this._taDisplay; else ta.style.removeProperty('display');
+      if (this.container && this.container.parentNode) this.container.parentNode.replaceChild(ta, this.container);
+      this.container = ta;
+    } else if (options && options.restore && this.container) {
+      // Put the document back where the editor was, but keep the form controls that lived there:
+      // they are the page's fields, not part of the document being edited.
+      var kept = (this._keptFields || []).filter(function (el) { return el.parentNode === self.container; });
+      kept.forEach(function (el) { self.container.removeChild(el); });
+      this.container.innerHTML = html;
+      kept.forEach(function (el) { self.container.appendChild(el); });
+      this.container.classList.remove('aurora-host');
+    }
+    this._listeners = Object.create(null);
+    this.commands.clear();
+    unregisterEditor(this);
+    return html;
+  };
+
+  // One fetch and parse per language file for the whole page, keyed by langPath + lang. Every editor
+  // that asks for the same file shares the request; the per-instance options.strings and the plugin
+  // strings are applied afterwards, so an editor still gets its own copy of the strings.
+  var langFiles = Object.create(null);
+  var warnedLang = Object.create(null);
+
+  /** Forget loaded language files (and the once-per-URL warnings), so the next editor fetches again. */
+  AuroraDocs.clearLanguageCache = function () {
+    langFiles = Object.create(null);
+    warnedLang = Object.create(null);
+  };
+
+  AuroraDocs.prototype._loadStrings = function () {
+    var self = this;
+    var lang = this.options.lang;
+    var url = this.options.langPath + lang + '.json';
+    // Keys the page chose explicitly: the language file and options.strings. Plugins register
+    // their own English/German defaults later, and these have to win over them, so a
+    // translation can live in the language file alone.
+    var overrides = {};
+    if (!langFiles[url]) {
+      langFiles[url] = fetch(url).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }).catch(function (err) {
+        // A failure is not memoised: the next editor retries, so a page that comes back online
+        // still gets its translation instead of English for the rest of the session.
+        delete langFiles[url];
+        throw err;
+      });
+    }
+    return langFiles[url].then(function (data) {
+      self._strings = Object.assign({}, DEFAULT_STRINGS, data);
+      overrides = Object.assign({}, data);
+    }).catch(function (err) {
+      if (!warnedLang[url]) {
+        warnedLang[url] = true;      // one warning per file, however many editors are on the page
+        console.warn('AuroraDocs: could not load ' + url + ' (' + err.message + '), using English.');
+      }
+      self._strings = Object.assign({}, DEFAULT_STRINGS);
+    }).then(function () {
+      if (isPlainObject(self.options.strings)) {
+        Object.assign(self._strings, self.options.strings);
+        Object.assign(overrides, self.options.strings);
+      }
+      self._langOverrides = overrides;
+    });
+  };
+
+  /* ---------- external fonts (Google Fonts or self-hosted) ---------- */
+
+  // Stylesheets already added to the page, by URL, so a font is never loaded twice.
+  var fontSheets = {};
+
+  /** Loads one font stylesheet once. Resolves true when it loaded, false when it failed. */
+  function loadFontSheet(href) {
+    if (fontSheets[href]) return fontSheets[href];
+    fontSheets[href] = new Promise(function (resolve) {
+      var link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = href;
+      link.onload = function () { resolve(true); };
+      link.onerror = function () { resolve(false); };
+      document.head.appendChild(link);
+    });
+    return fontSheets[href];
+  }
+
+  /** Adds a font to the menu from its name, family and stylesheet. Public so plugins can add fonts too. */
+  AuroraDocs.prototype.addFont = function (font) {
+    // Returns a Promise in every case, so a bad entry is a rejection the caller can handle.
+    if (!font || !font.name || !font.family) return Promise.reject(new Error('addFont needs name and family'));
+    var list = this.options.fonts = (this.options.fonts || []).slice();
+    var existing = list.findIndex(function (f) { return f.name === font.name; });
+    var entry = { name: font.name, family: font.family, href: font.href || null };
+    if (existing >= 0) list[existing] = entry; else list.push(entry);
+    if (entry.href) return loadFontSheet(entry.href).then(function () { return entry; });
+    return Promise.resolve(entry);
+  };
+
+  /** Loads the fonts listed in the externalFonts option, then adds them to the font menu. */
+  AuroraDocs.prototype._loadExternalFonts = function () {
+    var self = this;
+    var list = this.options.externalFonts || [];
+    return Promise.all(list.map(function (font) {
+      return self.addFont(font).catch(function () {
+        // A bad entry is skipped; the editor still starts.
+        return null;
+      });
+    }));
+  };
+
+  AuroraDocs.prototype._loadIcons = function () {
+    var self = this;
+    var jobs = ICON_NAMES.map(function (name) {
+      var src = self.options.icons[name] || (self.options.iconPath + name + '.svg');
+      if (/^\s*<svg/i.test(src)) { self._icons[name] = src; return Promise.resolve(); }
+      if (iconCache[src] !== undefined) { self._icons[name] = iconCache[src]; return Promise.resolve(); }
+      return fetch(src).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.text();
+      }).then(function (text) {
+        iconCache[src] = text;
+        self._icons[name] = text;
+      }).catch(function () {
+        // Missing or blocked icon: the button falls back to its text label.
+        iconCache[src] = null;
+        self._icons[name] = null;
+      });
+    });
+    return Promise.all(jobs);
+  };
+
+  /** Builds the whole editor, moves the container's content into the editing area, then clears the container. */
+  AuroraDocs.prototype._build = function () {
+    if (this._modalBuildersInit) this._modalBuildersInit();
+    var o = this.options;
+    // A textarea is the page's data field when it is the target, when it sits inside the mount
+    // target (a CMS template often wraps it), or when it is beside the editor in the same form.
+    // It seeds the editor from its value and stays hidden; its markup is never content.
+    var wantedField = (o.save || {}).field || 'content';
+    // Prefer the field the form names; a form with one unclaimed textarea is using it for the
+    // document even when its name differs from save.field (the save path then mirrors into it).
+    var pickArea = function (list) {
+      var only = null;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].closest('.aurora-host')) continue;
+        if (list[i].name === wantedField) return list[i];
+        if (only === null) only = list[i]; else only = false;
+      }
+      return only || null;
+    };
+    // Mounting on the <form> itself must not turn its labels, buttons and hidden fields into
+    // document content: put the editor where the form's data textarea is and leave the form whole.
+    if (this.container.nodeName === 'FORM') {
+      var formField = pickArea(this.container.querySelectorAll('textarea'));
+      if (formField) {
+        var formHost = document.createElement('div');
+        this._taHidden = formField.hidden;
+        this._taDisplay = formField.style.display;
+        formField.hidden = true;
+        formField.style.display = 'none';
+        formField.parentNode.insertBefore(formHost, formField);
+        formHost.appendChild(formField);
+        this._mountTextarea = formField;
+        this.container = formHost;
+      }
+    }
+    var dataArea = this._mountTextarea;
+    var formArea = false;
+    if (!dataArea && this.container.querySelectorAll) {
+      dataArea = pickArea(this.container.querySelectorAll('textarea'));
+    }
+    if (!dataArea && this.container.closest) {
+      var ownForm = this.container.closest('form');
+      dataArea = pickArea(ownForm ? ownForm.querySelectorAll('textarea') : []);
+      formArea = !!dataArea;
+    }
+    this._dataTextarea = dataArea;
+    if (dataArea && !this._mountTextarea) {
+      this._taHidden = dataArea.hidden;
+      this._taDisplay = dataArea.style.display;
+      dataArea.hidden = true;
+      dataArea.style.display = 'none';
+    }
+    // An empty field beside the editor does not erase content already in the mount target;
+    // on reload it is the non-empty saved value that seeds the editor.
+    var original = o.initialContent !== null ? String(o.initialContent)
+      : this._mountTextarea ? this._mountTextarea.value
+      : formArea && !String(dataArea.value).trim() ? this.container.innerHTML
+      : dataArea ? dataArea.value
+      : this.container.innerHTML;
+    var placement = ['top', 'bottom', 'left', 'right'].indexOf(o.placement) >= 0 ? o.placement : 'top';
+    var self = this;
+
+    this.root = make('div', {
+      class: 'aurora aurora-tb-' + placement + ' aurora-theme-' + (o.theme === 'auto' ? AuroraDocs.pageTheme() : normalizeTheme(o.theme)),
+      id: this.ns,
+      'data-aurora-instance': this.uid
+    });
+    // A page with several editors needs to tell them apart: name this editor's group from the
+    // option, or from the container's own aria-label / aria-labelledby.
+    var labelHost = this._hostEl || this.container;
+    var hostLabel = (labelHost.getAttribute && labelHost.getAttribute('aria-label')) || '';
+    var hostLabelId = (labelHost.getAttribute && labelHost.getAttribute('aria-labelledby')) || '';
+    var editorLabel = o.label || hostLabel;
+    if (editorLabel) {
+      this.root.setAttribute('role', 'group');
+      this.root.setAttribute('aria-label', editorLabel);
+    } else if (hostLabelId) {
+      this.root.setAttribute('role', 'group');
+      this.root.setAttribute('aria-labelledby', hostLabelId);
+    }
+    if (o.theme === 'auto') this._watchPageTheme();
+    var styleVars = { '--aurora-min-height': o.minHeight, '--aurora-max-height': o.maxHeight };
+    if (o.maxHeight === null) delete styleVars['--aurora-max-height'];
+    Object.keys(styleVars).forEach(function (k) { if (styleVars[k]) self.root.style.setProperty(k, styleVars[k]); });
+    if (isPlainObject(o.styles)) {
+      Object.keys(o.styles).forEach(function (k) { self.root.style.setProperty(k, o.styles[k]); });
+    }
+
+    this.main = make('div', { class: 'aurora-main' });
+    this.toolbar = make('div', { class: 'aurora-toolbar', role: 'toolbar', 'aria-label': this.t('toolbar') });
+    if (o.autoHideToolbar) this._setupAutoHide();
+    // A collapsed side toolbar sits in a narrow rail; the full toolbar opens from it as a panel over the page.
+    var sideCollapsed = (placement === 'left' || placement === 'right') && o.sideToolbar === 'collapsed';
+    this._sideCollapsed = sideCollapsed;
+    if (sideCollapsed) this._setupCollapsedSide();
+    this.body = make('div', { class: 'aurora-body' });
+    this.editable = make('div', {
+      class: 'aurora-editable', contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true',
+      'aria-label': this.t('editorArea'), 'data-placeholder': o.placeholder, spellcheck: 'true'
+    });
+    this.sourceArea = make('textarea', {
+      class: 'aurora-codeview', hidden: true, spellcheck: 'false', 'aria-label': this.t('code'), wrap: 'off'
+    });
+    this.cmHost = make('div', { class: 'aurora-cm-host', hidden: true });
+    this.colorInput = make('input', { type: 'color', style: { position: 'absolute', width: '1px', height: '1px', opacity: '0', pointerEvents: 'none' }, tabindex: '-1', 'aria-hidden': 'true' });
+    this.statusLeft = make('output', { class: 'aurora-left', 'aria-live': 'polite' });
+    this.statusDirty = make('span', { class: 'aurora-dirty' });
+    this.statusExtra = make('span', { class: 'aurora-extra' });
+    this.statusRight = make('output', { class: 'aurora-right' }, [this.statusDirty, this.statusExtra]);
+    // A full-width slot above the notice cells. Plugins such as search use it so their bar can span
+    // the whole status row without taking the room that notices need.
+    this.statusWide = make('div', { class: 'aurora-wide', hidden: 'hidden' });
+    this.status = make('footer', { class: 'aurora-status' }, [this.statusWide, this.statusLeft, this.statusRight]);
+
+    this.body.appendChild(this.editable);
+    this.body.appendChild(this.sourceArea);
+    this.body.appendChild(this.cmHost);
+    // Toolbar first for top/left, last for bottom/right.
+    var toolbarFirst = placement === 'top' || placement === 'left';
+    this.main.appendChild(toolbarFirst ? this.toolbar : this.body);
+    this.main.appendChild(toolbarFirst ? this.body : this.toolbar);
+    // A collapsed side toolbar keeps its rail on the toolbar's own side, in the layout.
+    if (this._sideCollapsed && this.railButton) {
+      this.main.insertBefore(this.railButton, toolbarFirst ? this.toolbar : this.body);
+    }
+    this.root.appendChild(this.main);
+    this.root.appendChild(this.colorInput);
+    this.root.appendChild(this.status);
+
+    // Controls that sit in the container belong to the page's form, not to the document being
+    // edited. The sanitiser drops them and the next step removes the rest of the container, which
+    // would delete the hidden fields a form posts. Keep them, in place, in any save mode.
+    var keptFields = [];
+    // A hidden field is form state wherever it sits, including inside a wrapper element.
+    Array.prototype.forEach.call(this.container.querySelectorAll('input[type="hidden"]'), function (el) {
+      keptFields.push(el);
+    });
+    Array.prototype.forEach.call(this.container.children, function (el) {
+      if (/^(INPUT|BUTTON|SELECT|TEXTAREA)$/.test(el.nodeName) && keptFields.indexOf(el) < 0) keptFields.push(el);
+    });
+    this._keptFields = keptFields;
+    // Editing area gets the original content, sanitised. Then the original is removed.
+    this._setEditableHTML(original);
+    this._savedHTML = this.getHTML();
+    while (this.container.firstChild) this.container.removeChild(this.container.firstChild);
+    this.container.appendChild(this.root);
+    keptFields.forEach(function (el) { this.container.appendChild(el); }, this);
+    this.container.classList.add('aurora-host');
+    this._updateState();
+    this._initialHTML = this.getHTML();
+    this._bindForm();
+  };
+
+  /** Caches the enclosing form and keeps the document field ready for every submit path. */
+  AuroraDocs.prototype._saveForm = function () {
+    if (this._form && this._form.isConnected) return this._form;
+    this._form = (this.root && this.root.closest && this.root.closest('form'))
+      || (this.editable && this.editable.closest('form')) || null;
+    return this._form;
+  };
+
+  AuroraDocs.prototype._bindForm = function () {
+    var form = this._saveForm();
+    if (!form) return;
+    var self = this;
+    // Remember which button submitted (a CMS may have "Save draft" and "Publish" side by side).
+    this._formClick = function (e) {
+      var t = e.target && e.target.closest ? e.target.closest('button, input') : null;
+      // The toolbar's own Save button is type=button and is not a submitter; requestSubmit()
+      // throws for anything that is not a submit button in this form.
+      var isSubmit = t && ((t.tagName === 'BUTTON' && t.type === 'submit')
+        || (t.tagName === 'INPUT' && /^(submit|image)$/.test(t.type)));
+      if (isSubmit && form.contains(t)) self._lastSubmitter = t;
+    };
+    // Any submit path (the toolbar, a button that was in the container, Enter, a script calling
+    // form.requestSubmit()) writes the current document first, so a native post is never stale.
+    this._formSubmit = function (e) {
+      // Button mode always syncs. In any mode a textarea data field is the editor's storage, so a
+      // native submit must carry the current document too.
+      if (self._destroyed) return;
+      if (self._saveVia() !== 'button' && !self._dataTextarea) return;
+      try {
+        self._syncSaveField(self.getHTML());
+      } catch (err) {
+        e.preventDefault();
+      }
+    };
+    this._formReset = function () {
+      if (!self._destroyed) self._resetFromForm();
+    };
+    form.addEventListener('click', this._formClick, true);
+    // Capture: the page's own submit handler must see the current document in the field.
+    form.addEventListener('submit', this._formSubmit, true);
+    form.addEventListener('reset', this._formReset);
+  };
+
+  /** Writes the document into the form's named field, adding a hidden one only when it is needed. */
+  AuroraDocs.prototype._syncSaveField = function (html) {
+    var form = this._saveForm();
+    if (!form) return null;
+    var field = (this.options.save || {}).field || 'content';
+    var found = form.elements ? form.elements.namedItem(field) : null;
+    // A radio group answers with a RadioNodeList, not an element: only a text-carrying member can
+    // hold the document, and adding a second field with the same name would post both values.
+    if (found && !found.tagName && typeof found.length === 'number') {
+      var list = Array.prototype.filter.call(found, function (el) {
+        return el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && /^(hidden|text|search)$/.test(el.type));
+      });
+      if (!list.length) {
+        var clash = new Error(this.t('saveFieldClash'));
+        this.notify(this.t('saveFailed') + ': ' + clash.message, 'error');
+        throw clash;
+      }
+      found = list[0];
+    }
+    // One radio or checkbox with the field's name is not a group yet, but it still cannot hold
+    // the document, and a hidden field beside it would post two values.
+    if (found && found.tagName === 'INPUT' && /^(radio|checkbox)$/.test(found.type)) {
+      var single = new Error(this.t('saveFieldClash'));
+      this.notify(this.t('saveFailed') + ': ' + single.message, 'error');
+      throw single;
+    }
+    var usable = found && (found.tagName === 'TEXTAREA'
+      || (found.tagName === 'INPUT' && /^(hidden|text|search)$/.test(found.type)));
+    if (!usable) {
+      found = make('input', { type: 'hidden', name: field });
+      form.appendChild(found);
+    }
+    found.value = html;
+    // A textarea under another name is still the page's visible copy of the document: keep it in
+    // step without dropping the field the server already reads.
+    if (this._dataTextarea && this._dataTextarea !== found && this._dataTextarea.isConnected) {
+      this._dataTextarea.value = html;
+    }
+    this._saveField = found;
+    return found;
+  };
+
+  /** form.reset(): discard edits, put the content the editor started with back, and start clean. */
+  AuroraDocs.prototype._resetFromForm = function () {
+    this._setEditableHTML(this._initialHTML || '');
+    // A textarea mount starts from the textarea's value; keep the field in step with what the
+    // browser has just put back, including when initialContent overrode it.
+    if (this._dataTextarea) this._syncSaveField(this._initialHTML || '');
+    this._imgCount = this.editable.querySelectorAll('img').length;
+    this._history = [this._contentHTML()];
+    this._historyIndex = 0;
+    this._savedHTML = this.getHTML();
+    this._lastSubmitter = null;
+    this._setDirty(false);
+    if (typeof this._clearDraft === 'function') this._clearDraft();
+    this.afterEdit();
+  };
+
+  // The four camelCase plugin names from before 1.0. A page that still uses one keeps working, but
+  // the manifest's aliases are the source the loader reads; this copy covers a direct `plugins`
+  // option, which never fetches the manifest.
+  var LEGACY_PLUGIN_NAMES = {
+    themeSelect: 'theme-select',
+    codeLang: 'code-lang',
+    cellStyle: 'cell-style',
+    googleFonts: 'google-fonts'
+  };
+
+  AuroraDocs.prototype._initPlugins = function () {
+    var self = this;
+    var pluginOpts = this.options.pluginOptions || {};
+    this.options.plugins.forEach(function (entry) {
+      var wanted = typeof entry === 'string' ? entry : entry && entry.name;
+      var resolved = typeof wanted === 'string' ? (LEGACY_PLUGIN_NAMES[wanted] || wanted) : wanted;
+      if (resolved !== wanted) {
+        console.warn('AuroraDocs: plugin "' + wanted + '" was renamed to "' + resolved + '"');
+      }
+      var plugin = typeof entry === 'string' ? pluginRegistry[resolved] : entry;
+      if (!plugin) { console.warn('AuroraDocs: unknown plugin "' + wanted + '"'); return; }
+      var name = plugin.name;
+      if (self.plugins[name]) return;
+      // A plugin ships en/de; another language uses its English defaults until the language
+      // file translates the keys (which happens just below).
+      var pluginStrings = plugin.strings && (plugin.strings[self.options.lang] || plugin.strings.en);
+      if (pluginStrings) Object.assign(self._strings, pluginStrings);
+      // A language file may translate plugin strings too; it wins over the plugin's defaults.
+      if (self._langOverrides) Object.assign(self._strings, self._langOverrides);
+      self.plugins[name] = plugin;
+      // Commands a plugin registers are recorded here, so unloading it removes exactly those and
+      // leaves the core commands (and another plugin's) alone.
+      var known = Object.create(null);
+      self.commands.forEach(function (cmd, key) { known[key] = true; });
+      // Per-instance API: stored on this editor only, so instances never share state.
+      var api = plugin.init.call(plugin, self, pluginOpts[name] || {});
+      self._pluginApi[name] = api && typeof api === 'object' ? api : {};
+      self._pluginCommands[name] = [];
+      self.commands.forEach(function (cmd, key) {
+        if (!known[key]) self._pluginCommands[name].push(key);
+      });
+    });
+  };
+
+  /* ---------- content ---------- */
+
+  AuroraDocs.prototype._setEditableHTML = function (html) {
+    var clean = this.sanitize(html || '');
+    AuroraDocs.setHTML(this.editable, clean);
+    this._normaliseRoot();
+    if (typeof this._refreshColumnHandles === 'function') this._refreshColumnHandles();
+  };
+
+  /** Returns sanitised HTML. Pass pretty=true to indent it for code view. */
+  AuroraDocs.prototype.getHTML = function (pretty) {
+    if (this.mode === 'code') return this.sanitize(this._sourceGet());
+    // Column-resize handles are editor chrome: strip them from a copy before saving.
+    // The caret anchor that live inline conversion leaves after a converted element is editor chrome too.
+    var html = this.sanitize(this._contentHTML()).replace(/\u200B/g, '');
+    if (pretty) html = html.replace(/></g, '>\n<');
+    return html;
+  };
+
+  AuroraDocs.prototype.setHTML = function (html) {
+    this._pushHistory();
+    if (this.mode === 'code') this._sourceSet(this.sanitize(html));
+    else this._setEditableHTML(html);
+    // Keep the picture count in step with replaced content, so the next edit still sweeps frames.
+    this._imgCount = this.editable.querySelectorAll('img').length;
+    this.afterEdit();
+    return this;
+  };
+
+  AuroraDocs.prototype.getText = function () {
+    return this.mode === 'code' ? this.sanitize(this._sourceGet()).replace(/<[^>]+>/g, '') : this.editable.innerText;
+  };
+
+  AuroraDocs.prototype.getData = function (key) {
+    return key === undefined ? Object.assign({}, this._data) : this._data[key];
+  };
+  AuroraDocs.prototype.setData = function (key, value) {
+    this._data[key] = value;
+    this.emit('data', { key: key, value: value });
+    return this;
+  };
+
+  AuroraDocs.prototype.sanitize = function (html) { return AuroraDocs.sanitize(html, this.options.sanitize); };
+
+  AuroraDocs.prototype.isDirty = function () { return this._dirty; };
+
+  AuroraDocs.prototype.focus = function () {
+    if (this.mode === 'code') { this._sourceFocus(); return this; }
+    this.editable.focus({ preventScroll: true });
+    return this;
+  };
+
+  /** 'ajax' (the default) posts to save.url; 'button' lets an enclosing form submit itself. */
+  AuroraDocs.prototype._saveVia = function () {
+    var cfg = this.options.save || {};
+    return cfg.submitBy === 'button' || cfg.submitby === 'button' ? 'button' : 'ajax';
+  };
+
+  /** Save: POSTs to options.save.url if set, else calls options.save.onSave. */
+  AuroraDocs.prototype.save = function (options) {
+    var self = this;
+    var html = this.getHTML();
+    var cfg = this.options.save || {};
+    function done() {
+      if (self._setSaveState) self._setSaveState('saved');
+      self._savedHTML = html;
+      self._setDirty(false);
+      if (typeof self._clearDraft === 'function') self._clearDraft();
+      self.emit('save', { html: html });
+      if (typeof cfg.onSave === 'function') cfg.onSave.call(self, html, self);
+      if (typeof self.options.onSave === 'function') self.options.onSave.call(self, html, self);
+      self.notify(self.t('saved'), 'ok');
+      return html;
+    }
+    if (self._setSaveState) self._setSaveState('saving');
+    if (this._saveVia() === 'button') {
+      // A plain form post: write the sanitised HTML into the form's field and let the browser
+      // submit it, so a server-rendered page needs no endpoint of its own.
+      var form = this._saveForm();
+      if (!form) {
+        var missing = new Error(this.t('saveNoForm'));
+        if (self._setSaveState) self._setSaveState('error');
+        this.notify(this.t('saveFailed') + ': ' + missing.message, 'error');
+        return Promise.reject(missing);
+      }
+      // Constraint validation runs before the submit event. report it, and stay dirty: calling
+      // done() here used to claim "Saved" for a post the browser never sent.
+      var invalid = form.checkValidity && !form.checkValidity() ? form.querySelector(':invalid') : null;
+      if (invalid) {
+        var bad = new Error(invalid.validationMessage || this.t('saveInvalid'));
+        if (self._setSaveState) self._setSaveState('error');
+        this.notify(this.t('saveFailed') + ': ' + bad.message, 'error');
+        if (typeof invalid.focus === 'function') invalid.focus();
+        return Promise.reject(bad);
+      }
+      try {
+        this._syncSaveField(html);
+      } catch (fieldError) {
+        if (self._setSaveState) self._setSaveState('error');
+        return Promise.reject(fieldError);
+      }
+      var submitter = (options && options.submitter) || this._lastSubmitter;
+      var validSubmitter = submitter && submitter.form === form
+        && ((submitter.tagName === 'BUTTON' && submitter.type === 'submit')
+          || (submitter.tagName === 'INPUT' && /^(submit|image)$/.test(submitter.type)));
+      if (!validSubmitter) submitter = null;
+      // requestSubmit runs the form's own submit handlers and validation; submit() is the fallback.
+      try {
+        if (typeof form.requestSubmit === 'function') {
+          if (submitter) form.requestSubmit(submitter);
+          else form.requestSubmit();
+        } else {
+          HTMLFormElement.prototype.submit.call(form);
+        }
+      } catch (submitError) {
+        if (self._setSaveState) self._setSaveState('error');
+        this.notify(this.t('saveFailed') + ': ' + submitError.message, 'error');
+        return Promise.reject(submitError);
+      }
+      return Promise.resolve(done());
+    }
+    if (cfg.url) {
+      var body = new FormData();
+      body.append(cfg.field || 'content', html);
+      body.append('id', this.options.id);
+      return fetch(cfg.url, { method: cfg.method || 'POST', body: body, credentials: 'same-origin' })
+        .then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return done();
+        }).catch(function (err) {
+          if (self._setSaveState) self._setSaveState('error');
+          self.notify(self.t('saveFailed') + ': ' + err.message, 'error');
+          throw err;
+        });
+    }
+    return Promise.resolve(done());
+  };
+
+  AuroraDocs.prototype.undo = function () {
+    this._pushHistory();
+    if (this._historyIndex > 0) {
+      this._historyIndex--;
+      this._applySnapshot(this._history[this._historyIndex]);
+    }
+    this.afterEdit();
+  };
+  AuroraDocs.prototype.redo = function () {
+    if (this._historyIndex < this._history.length - 1) {
+      this._historyIndex++;
+      this._applySnapshot(this._history[this._historyIndex]);
+      this.afterEdit();
+    }
+  };
+
+  /** The editable's HTML without editor chrome (column-resize handles), as it is saved. */
+  AuroraDocs.prototype._contentHTML = function () {
+    var copy = this.editable.cloneNode(true);
+    copy.querySelectorAll('.aurora-col-handle').forEach(function (h) { h.remove(); });
+    // Editor UI (for example the alt-text prompts) is marked with data-aurora-ui and never saved.
+    copy.querySelectorAll('[data-aurora-ui]').forEach(function (n) { n.remove(); });
+    return copy.innerHTML;
+  };
+
+  AuroraDocs.prototype._pushHistory = function () {
+    if (this.mode !== 'wysiwyg') return;
+    var current = this._contentHTML();
+    if (this._history[this._historyIndex] === current) return;
+    this._history.splice(this._historyIndex + 1);
+    this._history.push(current);
+    if (this._history.length > this.options.history) this._history.shift();
+    this._historyIndex = this._history.length - 1;
+  };
+  AuroraDocs.prototype._applySnapshot = function (html) {
+    AuroraDocs.setHTML(this.editable, html);
+    this._imgCount = this.editable.querySelectorAll('img').length;
+    // Restored content has no handles yet: rebuild them for the restored tables.
+    if (typeof this._refreshColumnHandles === 'function') this._refreshColumnHandles();
+  };
+
+  /* ---------- state, events and plugin-facing API ---------- */
+
+  AuroraDocs.prototype.on = function (evt, fn) {
+    (this._listeners[evt] = this._listeners[evt] || []).push(fn);
+    return this;
+  };
+  AuroraDocs.prototype.off = function (evt, fn) {
+    var list = this._listeners[evt];
+    if (list) this._listeners[evt] = list.filter(function (f) { return f !== fn; });
+    return this;
+  };
+  AuroraDocs.prototype.emit = function (evt, data) {
+    var list = (this._listeners[evt] || []).slice();
+    for (var i = 0; i < list.length; i++) {
+      try { if (list[i].call(this, data, this) === false) return false; }
+      catch (err) { console.error('AuroraDocs listener "' + evt + '" failed:', err); }
+    }
+    return true;
+  };
+
+  AuroraDocs.prototype.t = function (key, vars) {
+    var s = this._strings[key] !== undefined ? this._strings[key] : (DEFAULT_STRINGS[key] || key);
+    if (vars) Object.keys(vars).forEach(function (k) { s = s.split('{' + k + '}').join(vars[k]); });
+    return s;
+  };
+
+  /** Watches data-theme on <body> so a theme: 'auto' editor follows the page live. */
+  AuroraDocs.prototype._watchPageTheme = function () {
+    if (this._pageThemeObserver || !global.MutationObserver || !global.document || !global.document.body) return;
+    var self = this;
+    this._pageThemeObserver = new global.MutationObserver(function () {
+      // Only while the editor still follows the page; setTheme(<name>) opts out.
+      if (self.options.theme === 'auto') self.setTheme('auto');
+    });
+    this._pageThemeObserver.observe(global.document.body, { attributes: true, attributeFilter: ['data-theme'] });
+  };
+
+  AuroraDocs.prototype.setTheme = function (theme, styles) {
+    var resolved = theme === 'auto' ? AuroraDocs.pageTheme() : normalizeTheme(theme);
+    this.options.theme = theme;
+    this.root.classList.remove('aurora-theme-light', 'aurora-theme-dark', 'aurora-theme-hc', 'aurora-theme-custom');
+    this.root.classList.add('aurora-theme-' + resolved);
+    if (theme === 'auto') this._watchPageTheme();
+    if (isPlainObject(styles)) {
+      Object.keys(styles).forEach(function (k) { this.root.style.setProperty(k, styles[k]); }, this);
+    }
+    if (this._saveUIState) this._saveUIState();
+    return this;
+  };
+
+  AuroraDocs.prototype.setMode = function (mode) {
+    if (mode === this.mode) return this;
+    var self = this;
+    if (mode === 'code') {
+      var html = this.getHTML(true);
+      return this._ensureSource().then(function () {
+        self.mode = 'code';
+        self.editable.hidden = true;
+        self._sourceShow(true);
+        self._sourceSet(html);
+        self.root.classList.add('aurora-is-code');
+        self._updateState();
+        if (self._updateToolbarMode) self._updateToolbarMode();
+        self.emit('modechange', 'code');
+        self._sourceFocus();
+        return self;
+      });
+    }
+    var source = this._sourceGet();
+    this._sourceShow(false);
+    this.mode = 'wysiwyg';
+    this.editable.hidden = false;
+    this._setEditableHTML(source);
+    this.root.classList.remove('aurora-is-code');
+    this.afterEdit();
+    if (this._updateToolbarMode) this._updateToolbarMode();
+    this.emit('modechange', 'wysiwyg');
+    return Promise.resolve(this);
+  };
+
+  /** Insert sanitised HTML at the caret (or into the source in code view). */
+  AuroraDocs.prototype.insertHTML = function (html) {
+    if (this.mode === 'code') { this._sourceReplaceSelection(html); this.afterEdit(); return; }
+    var tpl = make('template');
+    AuroraDocs.setHTML(tpl, this.sanitize(html));
+    this.insertNode(tpl.content);
+  };
+
+  /** Insert a DOM node or DocumentFragment at the caret. Blocks go after the current block. */
+  AuroraDocs.prototype.insertNode = function (node) {
+    var range = this._ensureRange();
+    if (!range) return;
+    this._pushHistory();
+    var isBlock = node.nodeType === 1 && /^(TABLE|FIGURE|UL|OL|BLOCKQUOTE|PRE|DIV|P|H[1-6])$/.test(node.nodeName);
+    if (node.nodeType === 11) isBlock = node.firstChild && node.firstChild.nodeType === 1 && isBlockTag(node.firstChild.nodeName);
+    if (isBlock) {
+      this._insertBlock(node);
+    } else {
+      // Take the caret anchor BEFORE inserting: inserting a DocumentFragment empties it,
+      // so afterwards its lastChild is gone and setStartAfter() would throw.
+      var anchor = node.nodeType === 11 ? node.lastChild : node;
+      range.deleteContents();
+      range.insertNode(node);
+      var sel = window.getSelection();
+      var r = document.createRange();
+      if (anchor && anchor.parentNode) r.setStartAfter(anchor);
+      else r.setStart(range.endContainer, range.endOffset);
+      r.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(r);
+      this._savedRange = r.cloneRange();
+    }
+    // A pasted or dropped picture changes the count without an input event; record it so a later
+    // deletion is still detected by the sweep guard.
+    this._imgCount = this.editable.querySelectorAll('img').length;
+    this.afterEdit();
+  };
+
+  /** Adds a toolbar command, or a context menu hook, from a plugin. */
+  AuroraDocs.prototype.addCommand = function (def) {
+    if (!def || !def.name) throw new Error('addCommand needs a name');
+    var cmd = Object.assign({ group: 'plugin', type: 'button' }, def);
+    this.commands.set(cmd.name, cmd);
+    if (this._ready) this._renderToolbar();
+    return cmd;
+  };
+  AuroraDocs.prototype.addButton = AuroraDocs.prototype.addCommand;
+
+  AuroraDocs.prototype.removeCommand = function (name) {
+    this.commands.delete(name);
+    if (this._ready) this._renderToolbar();
+  };
+
+  AuroraDocs.prototype.hasCommand = function (name) { return this.commands.has(name) && this.features[name] !== false; };
+
+  /** Turns a feature on or off at runtime (toolbar button and shortcut). */
+  AuroraDocs.prototype.setFeature = function (name, enabled) {
+    this.features[name] = !!enabled;
+    this._renderToolbar();
+    return this;
+  };
+
+  AuroraDocs.prototype.registerShortcut = function (combo, fn) {
+    this._extraKeys.push({ combo: normaliseCombo(combo), fn: fn });
+  };
+
+  AuroraDocs.prototype.addPasteHandler = function (fn) { this._pasteHandlers.push(fn); };
+
+  /** Writes into the left notification slot, or the right slot (after the dirty indicator). */
+  AuroraDocs.prototype.setStatus = function (side, content) {
+    if (side === 'wide') {
+      this.statusWide.textContent = '';
+      this.statusWide.hidden = content === null || content === undefined;
+      if (typeof content === 'string') this.statusWide.textContent = content;
+      else if (content) this.statusWide.appendChild(content);
+      return;
+    }
+    var out = side === 'right' ? this.statusExtra : this.statusLeft;
+    out.textContent = '';
+    if (content === null || content === undefined) return;
+    if (typeof content === 'string') out.textContent = content;
+    else out.appendChild(content);
+  };
+
+  /** Lock the left slot (e.g. for the search bar). While locked, notify() messages are not shown. */
+  AuroraDocs.prototype.lockStatus = function (owner) { this._statusLock = owner || null; };
+
+  /** Shows a message in the left status slot. type: 'info' | 'ok' | 'error'. */
+  AuroraDocs.prototype.notify = function (message, type, timeout) {
+    var self = this;
+    if (this._statusLock) { return; }
+    this.setStatus('left', message);
+    this.statusLeft.className = 'aurora-left' + (type === 'error' ? ' aurora-notice-error' : type === 'ok' ? ' aurora-notice-ok' : '');
+    clearTimeout(this._notifyTimer);
+    this._notifyTimer = setTimeout(function () {
+      self.statusLeft.className = 'aurora-left';
+      if (!self._destroyed) self.setStatus('left', '');
+    }, timeout || 4000);
+  };
+
+  AuroraDocs.prototype.afterEdit = function () {
+    if (this._destroyed) return;
+    // Build the sanitised HTML once and reuse it: the dirty check and the change payload both need
+    // it, and sanitising is the expensive part of an edit in a long document.
+    var html = this.getHTML();
+    this._checkDirty(html);
+    this.emit('change', { html: html });
+    if (typeof this.options.onChange === 'function') this.options.onChange.call(this, this);
+    this._updateState();
+  };
+
+  /** Sets the dirty state. `html` is the already-sanitised content when the caller has it. */
+  AuroraDocs.prototype._checkDirty = function (html) {
+    var dirty = (html === undefined ? this.getHTML() : html) !== this._savedHTML;
+    if (dirty !== this._dirty) this._setDirty(dirty);
+  };
+
+  AuroraDocs.prototype._setDirty = function (flag) {
+    this._dirty = flag;
+    this._updateState();
+  };
+
+  /** Refreshes the save button colour and the right-hand status slot. */
+  AuroraDocs.prototype._updateState = function () {
+    if (!this.root) return;
+    var saveBtn = this.toolbar && this.toolbar.querySelector('[data-cmd="save"]');
+    if (saveBtn) {
+      saveBtn.classList.toggle('aurora-save-dirty', this._dirty);
+      saveBtn.classList.toggle('aurora-save-clean', !this._dirty);
+    }
+    if (this._syncSaveButton) this._syncSaveButton();
+    this.root.classList.toggle('aurora-is-dirty', this._dirty);
+    this.statusDirty.textContent = this._dirty ? this.t('unsaved') + (this.statusExtra.textContent ? ' · ' : '') : '';
+    this.emit('state', { dirty: this._dirty });
+  };
+
+  AuroraDocs.prototype.hasFocus = function () { return document.activeElement === this.editable; };
+
+  /* ---------- events (set up in init) ---------- */
+
+  AuroraDocs.prototype._bindEvents = function () {
+    var self = this;
+    var ed = this.editable;
+    this._imgCount = ed.querySelectorAll('img').length;
+
+    ed.addEventListener('input', function () {
+      clearTimeout(self._dirtyTimer);
+      self._dirtyTimer = setTimeout(function () { self._pushHistory(); }, 400);
+      // Deleting a picture (Backspace, cut, undo) leaves its frame behind. Sweeping only when the
+      // number of pictures changed keeps an ordinary keystroke from rewriting every figure.
+      if (self.editable.querySelectorAll('img').length !== self._imgCount) self._sweepFigures();
+      self.afterEdit();
+    });
+    // A picture whose source cannot load gets a dashed outline, so a dead image is visible while
+    // editing. The class carries the editor prefix, so the sanitiser drops it from saved HTML.
+    ed.addEventListener('error', function (e) {
+      var t = e.target;
+      if (t && t.nodeName === 'IMG') t.classList.add('aurora-img-broken');
+    }, true);
+    ed.addEventListener('load', function (e) {
+      var t = e.target;
+      if (t && t.nodeName === 'IMG') t.classList.remove('aurora-img-broken');
+    }, true);
+    ed.addEventListener('focus', function () {
+      self.emit('focus', self);
+      if (typeof self.options.onFocus === 'function') self.options.onFocus.call(self, self);
+    });
+    ed.addEventListener('blur', function () {
+      self.emit('blur', self);
+      if (typeof self.options.onBlur === 'function') self.options.onBlur.call(self, self);
+    });
+    ed.addEventListener('paste', function (e) { self._onPaste(e); });
+    ed.addEventListener('keydown', function (e) {
+      // Ctrl/Cmd+Shift+V: the browser fires paste next, so flag it as plain text.
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'v' || e.key === 'V')) self._pastePlain = true;
+    });
+    ed.addEventListener('drop', function (e) { self._onDrop(e); });
+    ed.addEventListener('keydown', function (e) { self._onEditorKeydown(e); });
+    ed.addEventListener('mousedown', function (e) { self._onCellMouseDown(e); });
+    // Column-width handles are optional: the module adds them only when it is loaded.
+    if (typeof self._initColumnResize === 'function') self._initColumnResize();
+    ed.addEventListener('contextmenu', function (e) { self._onContextMenu(e); });
+    this.sourceArea.addEventListener('input', function () { self.afterEdit(); });
+
+    // Shortcuts are handled at root level so they work in code view as well.
+    this.root.addEventListener('keydown', function (e) { self._onRootKeydown(e); });
+
+    this._onSelectionChange = function () {
+      if (self._destroyed || self.mode !== 'wysiwyg') return;
+      var sel = window.getSelection();
+      if (!sel || !sel.rangeCount) return;
+      var r = sel.getRangeAt(0);
+      if (self.editable.contains(r.commonAncestorContainer)) {
+        self._savedRange = r.cloneRange();
+        self._scheduleStateUpdate();
+      }
+    };
+    document.addEventListener('selectionchange', this._onSelectionChange);
+
+    // Keep the status bar placement in sync with content and viewport changes.
+    this._resizeHandler = function () {
+      self._closePopover();
+      if (self._markTooltipEdges) self._markTooltipEdges();
+      if (self._applyMobileToolbar) self._applyMobileToolbar();
+      if (self._layoutRibbonPanels) self._layoutRibbonPanels();
+      if (self._layoutFlatToolbar) self._layoutFlatToolbar();
+    };
+    window.addEventListener('resize', this._resizeHandler);
+  };
+
+  AuroraDocs.prototype._scheduleStateUpdate = function () {
+    if (this._stateFrame) return;
+    var self = this;
+    this._stateFrame = requestAnimationFrame(function () {
+      self._stateFrame = null;
+      self._updateButtonStates();
+      self._updateFontIndicator();
+      if (self._syncRibbonContext) self._syncRibbonContext();
+    });
+  };
+
+  /* ---------- range helpers ---------- */
+
+  AuroraDocs.prototype._currentRange = function () {
+    var sel = window.getSelection();
+    if (sel && sel.rangeCount) {
+      var r = sel.getRangeAt(0);
+      if (this.editable.contains(r.commonAncestorContainer)) return r.cloneRange();
+    }
+    if (this._savedRange && this.editable.contains(this._savedRange.commonAncestorContainer)) {
+      return this._savedRange.cloneRange();
+    }
+    return null;
+  };
+
+  /** Returns a Range inside the editable. Creates one at the end if there is no selection. */
+  AuroraDocs.prototype._ensureRange = function () {
+    var r = this._currentRange();
+    if (r) return r;
+    this.editable.focus({ preventScroll: true });
+    r = document.createRange();
+    r.selectNodeContents(this.editable);
+    r.collapse(false);
+    return r;
+  };
+
+  AuroraDocs.prototype._setSelectionRange = function (range) {
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    this._savedRange = range.cloneRange();
+  };
+
+  AuroraDocs.prototype._restoreRange = function () {
+    if (!this._savedRange) return;
+    if (!this.editable.contains(this._savedRange.commonAncestorContainer)) return;
+    this.editable.focus({ preventScroll: true });
+    this._setSelectionRange(this._savedRange.cloneRange());
+  };
+
+  AuroraDocs.prototype._insertBlock = function (node) {
+    var range = this._ensureRange();
+    var anchor = range.startContainer;
+    if (anchor.nodeType === 3) anchor = anchor.parentNode;
+    while (anchor && anchor.parentNode !== this.editable && anchor !== this.editable) anchor = anchor.parentNode;
+    var after = document.createElement('p');
+    after.appendChild(document.createElement('br'));
+    if (anchor && anchor !== this.editable) {
+      if (anchor.nextSibling) this.editable.insertBefore(node, anchor.nextSibling);
+      else this.editable.appendChild(node);
+    } else {
+      this.editable.appendChild(node);
+    }
+    var last = node.nodeType === 11 ? node.lastChild : node;
+    if (last && last.parentNode === this.editable) {
+      this.editable.insertBefore(after, last.nextSibling);
+    } else {
+      this.editable.appendChild(after);
+    }
+    var r = document.createRange();
+    r.setStart(after, 0);
+    r.collapse(true);
+    this._setSelectionRange(r);
+    this.afterEdit();
+  };
+
+  /** Puts loose text and inline nodes at the top level into paragraphs. */
+  AuroraDocs.prototype._normaliseRoot = function () {
+    var ed = this.editable;
+    var child = ed.firstChild;
+    var run = null;
+    while (child) {
+      var next = child.nextSibling;
+      var inline = child.nodeType === 3 || (child.nodeType === 1 && !isBlockTag(child.nodeName) && child.nodeName !== 'BR' && child.nodeName !== 'VIDEO' && child.nodeName !== 'AUDIO' && child.nodeName !== 'IFRAME' && child.nodeName !== 'SCRIPT');
+      if (inline) {
+        if (!run) { run = make('p'); ed.insertBefore(run, child); }
+        run.appendChild(child);
+      } else if (child.nodeName === 'BR' || child.nodeName === 'VIDEO' || child.nodeName === 'AUDIO' || child.nodeName === 'IFRAME') {
+        if (!run) { run = make('p'); ed.insertBefore(run, child); }
+        run.appendChild(child);
+      } else {
+        run = null;
+      }
+      child = next;
+    }
+    if (!ed.firstChild) ed.appendChild(make('p', null, [make('br')]));
+  };
+
+  // Used by commands that need leaf-level blocks.
+  AuroraDocs.prototype._wrapLoose = function () { this._normaliseRoot(); };
+
+  /**
+   * The caption that belongs to one picture: the one right after the picture (or after the link or
+   * wrapper around it), or a lone leading caption in front of it. A caption is never matched by
+   * position in the figure alone, so a shared figure keeps every picture's own caption.
+   */
+  AuroraDocs.prototype._figureCaptionOf = function (figure, img) {
+    if (!figure || !img) return null;
+    var holder = img;
+    while (holder.parentNode && holder.parentNode !== figure) holder = holder.parentNode;
+    if (holder.parentNode === figure) {
+      var after = holder.nextElementSibling;
+      if (after && after.nodeName === 'FIGCAPTION') return after;
+    }
+    var first = figure.firstElementChild;
+    if (first && first.nodeName === 'FIGCAPTION') {
+      var next = first.nextElementSibling;
+      if (next && (next === img || (next.contains && next.contains(img)))) return first;
+    }
+    return null;
+  };
+
+  /**
+   * Cleans up after a deleted picture. A figure left holding nothing but captions and empty
+   * markup was that picture's frame, so it goes whole. When other images remain, each caption
+   * is kept only beside its own image, so deleting one picture of several takes its caption too.
+   * A figure whose text is still there (a quoted passage, for example) is never removed.
+   */
+  AuroraDocs.prototype._sweepFigures = function () {
+    var editable = this.editable;
+    if (!editable || this.mode === 'code') return;
+    var self = this;
+    editable.querySelectorAll('figure').forEach(function (figure) {
+      var imgs = figure.querySelectorAll('img');
+      if (!imgs.length) {
+        // The caption is the picture's, so it goes too. Empty wrappers (a <p><br></p> left by
+        // the browser) are part of the frame, but text or another block is content worth keeping.
+        var rest = figure.cloneNode(true);
+        rest.querySelectorAll('figcaption').forEach(function (cap) { cap.remove(); });
+        var content = rest.textContent.trim() ||
+          rest.querySelector('video,audio,iframe,table,hr,pre,code,ul,ol,h1,h2,h3,h4,h5,h6,blockquote');
+        if (!content) figure.remove();
+        return;
+      }
+      // Keep the caption that belongs to each remaining picture. A caption that belongs to no
+      // picture in the figure (for example the one that belonged to the removed image) goes.
+      var keep = [];
+      Array.prototype.forEach.call(imgs, function (img) {
+        var own = self._figureCaptionOf(figure, img);
+        if (own && keep.indexOf(own) < 0) keep.push(own);
+      });
+      figure.querySelectorAll('figcaption').forEach(function (cap) {
+        if (keep.indexOf(cap) < 0) cap.remove();
+      });
+    });
+    this._imgCount = editable.querySelectorAll('img').length;
+  };
+
+  /** The figure that holds this picture, creating one around it when asked. Never rewrites it. */
+  AuroraDocs.prototype._imageFigure = function (img, create) {
+    // A responsive <picture> is the block that moves; wrapping its <img> would put a figure
+    // inside the picture, where its sources no longer apply.
+    var node = img.closest && img.closest('picture') ? img.closest('picture') : img;
+    var fig = node.closest ? node.closest('figure') : null;
+    if (fig || !create) return fig;
+    fig = make('figure');
+    var parent = node.parentNode;
+    if (!parent) return fig.appendChild(node), fig;
+    // A figure is a block and cannot live inside a paragraph or a heading. When the picture sits
+    // in one (directly or through an inline wrapper), the figure goes after that top-level block
+    // and the picture moves into it, so the live DOM and the saved HTML are both valid.
+    var top = parent;
+    while (top.parentNode && top.parentNode !== this.editable) top = top.parentNode;
+    var inParagraph = /^(P|H[1-6])$/.test(parent.nodeName) || /^(P|H[1-6])$/.test(top.nodeName);
+    if (inParagraph && top.parentNode === this.editable) {
+      top.parentNode.insertBefore(fig, top.nextSibling);
+      fig.appendChild(node);
+      if (!top.textContent.trim() && !top.querySelector('img,video,audio,iframe,table,hr,pre')) top.remove();
+      return fig;
+    }
+    parent.insertBefore(fig, node);
+    fig.appendChild(node);
+    return fig;
+  };
+
+  /**
+   * Applies the image dialog's figure choice to one picture. Other pictures and captions in a
+   * shared figure are left exactly as they are; only this picture's own caption is added, changed
+   * or removed. Unwrapping moves just this picture out of the figure.
+   */
+  AuroraDocs.prototype._updateImageFigure = function (img, wrap, captionText) {
+    var node = img.closest && img.closest('picture') ? img.closest('picture') : img;
+    var fig = node.closest ? node.closest('figure') : null;
+    var cap = fig ? this._figureCaptionOf(fig, img) : null;
+    if (wrap) {
+      fig = fig || this._imageFigure(img, true);
+      cap = this._figureCaptionOf(fig, img);
+      if (captionText) {
+        if (cap) {
+          if (cap.textContent !== captionText) cap.textContent = captionText;
+        } else {
+          cap = make('figcaption', null, [document.createTextNode(captionText)]);
+          var holder = node;
+          while (holder.parentNode && holder.parentNode !== fig) holder = holder.parentNode;
+          if (holder.nextSibling) fig.insertBefore(cap, holder.nextSibling); else fig.appendChild(cap);
+        }
+      } else if (cap) {
+        cap.remove();
+      }
+    } else if (fig) {
+      if (cap) cap.remove();
+      fig.parentNode.insertBefore(node, fig);
+      this._sweepFigures();
+    }
+    this._imgCount = this.editable.querySelectorAll('img').length;
+  };
+
+  /** Puts the caret where a removed picture was, so typing continues in place. */
+  AuroraDocs.prototype._caretAtRemoval = function (host, next) {
+    if (!host || !this.editable.contains(host)) return;
+    var target = host, before = next;
+    if (host === this.editable) {
+      // A caret at the root would make loose text: give it an empty paragraph.
+      var p = make('p', null, [make('br')]);
+      if (next && next.parentNode === host) host.insertBefore(p, next); else host.appendChild(p);
+      target = p; before = null;
+    }
+    if (!target) return;
+    var r = document.createRange();
+    if (before && before.parentNode === target) r.setStartBefore(before); else r.selectNodeContents(target);
+    r.collapse(true);
+    var sel = window.getSelection();
+    if (!sel) return;
+    sel.removeAllRanges();
+    sel.addRange(r);
+    this._savedRange = r.cloneRange();
+    if (this.focus) this.focus();
+  };
+
+  /** Removes one picture, its now-empty frame and its caption, then restores the caret. */
+  AuroraDocs.prototype._removeImage = function (img) {
+    if (!img || img.nodeName !== 'IMG' || !this.editable.contains(img)) return false;
+    var fig = img.closest ? img.closest('figure') : null;
+    var host = fig ? fig.parentNode : img.parentNode;
+    var next = fig ? fig.nextSibling : img.nextSibling;
+    this._pushHistory();
+    img.parentNode.removeChild(img);
+    this._sweepFigures();
+    this._caretAtRemoval(host, next);
+    this.afterEdit();
+    return true;
+  };
+
+  /* ---------- plugin-facing helpers for paste and drop ---------- */
+
+  AuroraDocs.prototype._onPaste = function (e) {
+    var cd = e.clipboardData || window.clipboardData;
+    if (!cd) return;
+    if (this._locked) { e.preventDefault(); return; }   // a locked editor takes no paste
+    // A screenshot or an image copied from the file system arrives as a file, not as markup.
+    var files = cd.files && cd.files.length ? Array.prototype.slice.call(cd.files) : [];
+    if (!files.length && cd.items) {
+      Array.prototype.forEach.call(cd.items, function (item) {
+        if (item.kind !== 'file') return;
+        var f = item.getAsFile && item.getAsFile();
+        if (f) files.push(f);
+      });
+    }
+    var images = files.filter(function (f) { return /^image\//.test(f.type); });
+    if (images.length) {
+      e.preventDefault();
+      this._insertImageFiles(images);
+      return;
+    }
+    var html = cd.getData('text/html');
+    var text = cd.getData('text/plain');
+    var plain = !!this._pastePlain;
+    this._pastePlain = false;
+    var ctx = { html: plain ? '' : html, text: text, event: e, handled: false, plain: plain };
+    for (var i = 0; i < this._pasteHandlers.length; i++) {
+      var r = this._pasteHandlers[i].call(this, ctx, this);
+      if (r === true || ctx.handled) { e.preventDefault(); return; }
+    }
+    e.preventDefault();
+    if (ctx.html) {
+      this.insertHTML(ctx.html);
+    } else if (text) {
+      var lines = text.replace(/\r\n?/g, '\n').split('\n');
+      var frag = document.createDocumentFragment();
+      lines.forEach(function (line, idx) {
+        if (idx) frag.appendChild(make('br'));
+        frag.appendChild(document.createTextNode(line));
+      });
+      this.insertNode(frag);
+    }
+  };
+
+  // A dropped picture becomes a data: URL inside the document. Past a few megabytes that makes
+  // every save and change payload huge, so such files are sent to the file manager instead.
+  var MAX_EMBED_BYTES = 4 * 1024 * 1024;
+
+  /** Inserts image files at the caret; past a few megabytes they go to the file manager instead. */
+  AuroraDocs.prototype._insertImageFiles = function (files) {
+    var self = this;
+    Array.prototype.forEach.call(files, function (file) {
+      if (!/^image\//.test(file.type)) return;
+      if (file.size > MAX_EMBED_BYTES) {
+        self.notify(self.t('imageTooLarge'), 'error');
+        var fm = self.options.fileManager;
+        if (fm && fm.url && typeof self.openFileManager === 'function') {
+          self.openFileManager({ mode: 'image', onPick: function (url) {
+            if (url) { self._restoreRange(); self.insertNode(make('img', { src: url, alt: file.name })); }
+          } });
+        }
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function () {
+        var img = make('img', { src: reader.result, alt: file.name });
+        self.insertNode(img);
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  AuroraDocs.prototype._onDrop = function (e) {
+    var files = e.dataTransfer && e.dataTransfer.files;
+    if (!files || !files.length) return;
+    if (this._locked) { e.preventDefault(); return; }   // a locked editor takes no drops
+    e.preventDefault();
+    this._insertImageFiles(files);
+  };
+
+  /* ---------- plugin loading helpers ---------- */
+
+  var manifestCache = Object.create(null);
+  var registryCache = Object.create(null);
+  var scriptLoads = Object.create(null);
+
+  function fetchJSON(url) {
+    return fetch(url, { credentials: 'same-origin' }).then(function (r) {
+      if (!r.ok) throw new Error('AuroraDocs.loadPlugins: ' + url + ' answered HTTP ' + r.status);
+      return r.json();
+    });
+  }
+
+  /** SHA-256 is stored as hex in the registry; Subresource Integrity wants base64. */
+  function hexToBase64(hex) {
+    var bytes = '';
+    for (var i = 0; i < hex.length; i += 2) bytes += String.fromCharCode(parseInt(hex.slice(i, i + 2), 16));
+    return btoa(bytes);
+  }
+
+  /**
+   * Fetches plugins/registry.json once per base. `verify: 'off'` skips it; the default (`'auto'`)
+   * warns and continues when it is missing, and `'strict'` refuses to load an unpinned script.
+   */
+  function registryFor(base, o) {
+    if (o.verify === 'off' || o.verify === false) return Promise.resolve(null);
+    var url = o.registry || (base + 'registry.json');
+    if (!registryCache[url]) {
+      registryCache[url] = fetchJSON(url).catch(function (err) {
+        if (o.verify === 'strict') {
+          throw new Error('AuroraDocs.loadPlugins: no integrity registry at ' + url + ' (' + err.message + ')');
+        }
+        console.warn('AuroraDocs.loadPlugins: could not read ' + url + ' (' + err.message + '); loading plugins without an integrity pin');
+        return null;
+      });
+    }
+    return registryCache[url];
+  }
+
+  /** The SRI value for a registry entry, or null when the file is not pinned. */
+  function integrityFor(registry, name, strict) {
+    if (!registry) return null;
+    var entry = (registry.entries || []).filter(function (e) { return e.name === name; })[0];
+    if (!entry || !entry.source || !entry.source.sha256) {
+      if (strict) throw new Error('AuroraDocs.loadPlugins: "' + name + '" is not in the integrity registry');
+      return null;
+    }
+    return 'sha256-' + hexToBase64(entry.source.sha256);
+  }
+
+  /** Loads one plugin script once, pinning it to the registry hash when one is available. */
+  function loadPluginScript(url, integrity) {
+    var key = url + '|' + (integrity || '');
+    if (scriptLoads[key]) return scriptLoads[key];
+    scriptLoads[key] = new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = url;
+      s.async = false;
+      if (integrity) s.integrity = integrity;
+      s.onload = function () { resolve(url); };
+      s.onerror = function () {
+        reject(new Error('AuroraDocs.loadPlugins: could not load ' + url +
+          (integrity ? ' (integrity check failed; expected ' + integrity + ')' : '')));
+      };
+      document.head.appendChild(s);
+    });
+    return scriptLoads[key];
+  }
+
+  /**
+   * Loads plugin scripts by name and resolves when they are registered. File names and
+   * dependencies come from plugins/manifest.json, so the page needs no hand-written
+   * <script> order. The page must be served over HTTP (the manifest is fetched).
+   *
+   *   await AuroraDocs.loadPlugins(['search', 'markdown']);
+   *   await AuroraDocs.loadPlugins(['toc'], { base: '/vendor/aurora/plugins/' });
+   *   await AuroraDocs.loadPlugins(['search'], { verify: 'strict' });
+   *
+   * Every script is pinned to the SHA-256 in plugins/registry.json (Subresource Integrity), so a
+   * swapped file is refused by the browser instead of being run. `verify: 'off'` skips the registry;
+   * `'strict'` fails when a plugin is not pinned; the default `'auto'` warns and continues.
+   */
+  AuroraDocs.loadPlugins = function (names, opts) {
+    var o = opts || {};
+    var base = o.base || 'plugins/';
+    if (base.charAt(base.length - 1) !== '/') base += '/';
+    var wanted = (typeof names === 'string' ? [names] : (names || [])).slice();
+    if (!wanted.length) return Promise.resolve([]);
+    var manifestUrl = o.manifest || (base + 'manifest.json');
+    var manifest = manifestCache[manifestUrl] || (manifestCache[manifestUrl] = fetchJSON(manifestUrl));
+    return Promise.all([manifest, registryFor(base, o)]).then(function (both) {
+      var m = both[0], registry = both[1];
+      var aliases = Object.assign({}, LEGACY_PLUGIN_NAMES, m.aliases || {});
+      // Resolve old names before anything else, so `requires`, `pluginOptions` and the returned
+      // list all use the modern name.
+      wanted = wanted.map(function (name) {
+        var resolved = aliases[name] || name;
+        if (resolved !== name) console.warn('AuroraDocs.loadPlugins: "' + name + '" was renamed to "' + resolved + '"');
+        return resolved;
+      }).filter(function (name, i, list) { return list.indexOf(name) === i; });
+      var entries = (m.modules || []).concat(m.plugins || []);
+      var byName = Object.create(null);
+      entries.forEach(function (e) { byName[e.name] = e; });
+      // The requested plugins plus their dependencies, in manifest order (dependencies first).
+      var needs = Object.create(null);
+      function want(name) {
+        if (needs[name]) return;
+        var entry = byName[name];
+        if (!entry) throw new Error('AuroraDocs.loadPlugins: unknown plugin "' + name + '" in ' + manifestUrl);
+        needs[name] = true;
+        (entry.requires || []).forEach(want);
+      }
+      wanted.forEach(want);
+      return entries
+        .filter(function (e) { return needs[e.name]; })
+        .reduce(function (chain, entry) {
+          return chain.then(function () {
+            if (pluginRegistry[entry.name]) return null;
+            var integrity = integrityFor(registry, entry.name, o.verify === 'strict');
+            return loadPluginScript(base + entry.file, integrity);
+          });
+        }, Promise.resolve())
+        .then(function () { return wanted; });
+    });
+  };
+
+  /**
+   * Loads plugin scripts after the editor is running, then initialises them on this editor.
+   * Use it for features that are not needed on first paint; the promise resolves with the names.
+   *
+   *   await editor.loadPlugins(['wordcount', 'outline']);
+   */
+  AuroraDocs.prototype.loadPlugins = function (names, opts) {
+    var self = this;
+    var wanted = typeof names === 'string' ? [names] : (names || []).slice();
+    return AuroraDocs.loadPlugins(wanted, opts).then(function (loaded) {
+      // Loading a plugin the editor already has is a no-op: it must not run init() twice, which
+      // would register its commands and listeners a second time.
+      var fresh = loaded.filter(function (name) { return !self.plugins[name]; });
+      loaded.forEach(function (name) {
+        if (self.options.plugins.indexOf(name) < 0) self.options.plugins.push(name);
+      });
+      if (!fresh.length) return [];
+      self._initPlugins();
+      self._renderToolbar();
+      self.emit('pluginsloaded', { names: fresh });
+      return fresh;
+    });
+  };
+
+  /**
+   * Removes one plugin from this editor: its destroy() runs, the commands it added are deleted and
+   * its per-instance API is dropped. The script stays registered, so loadPlugins() can add it back.
+   */
+  AuroraDocs.prototype.unloadPlugin = function (name) {
+    var plugin = this.plugins[name];
+    if (!plugin) return false;
+    if (typeof plugin.destroy === 'function') plugin.destroy.call(this);
+    var self = this;
+    (this._pluginCommands[name] || []).forEach(function (command) { self.commands.delete(command); });
+    delete this._pluginCommands[name];
+    delete this.plugins[name];
+    delete this._pluginApi[name];
+    this.options.plugins = this.options.plugins.filter(function (entry) {
+      var entryName = typeof entry === 'string' ? entry : entry && entry.name;
+      // A page may have listed a plugin under its pre-1.0 name.
+      return (LEGACY_PLUGIN_NAMES[entryName] || entryName) !== name;
+    });
+    if (this._ready) this._renderToolbar();
+    this.emit('pluginunloaded', { name: name });
+    return true;
+  };
+
+  /** Unloads several plugins; returns the names that were actually removed. */
+  AuroraDocs.prototype.unloadPlugins = function (names) {
+    var self = this;
+    var removed = [];
+    (typeof names === 'string' ? [names] : (names || [])).forEach(function (name) {
+      if (self.unloadPlugin(name)) removed.push(name);
+    });
+    return removed;
+  };
+
+  /** Returns the plugin's per-instance API object (what its init() returned), or null. */
+  AuroraDocs.prototype.getPlugin = function (name) {
+    name = LEGACY_PLUGIN_NAMES[name] || name;
+    if (!this.plugins[name]) return null;
+    return this._pluginApi[name] || {};
+  };
+
+  AuroraDocs.prototype.getVersion = function () { return VERSION; };
+
+  /* ---------- key normalisation (shared by keyboard code) ---------- */
+
+  var IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '');
+
+  function normaliseCombo(combo) {
+    var parts = String(combo).split('+').map(function (p) { return p.trim(); });
+    var key = parts.pop().toLowerCase();
+    var mods = { mod: false, shift: false, alt: false };
+    parts.forEach(function (p) {
+      var m = p.toLowerCase();
+      if (m === 'mod' || m === 'ctrl' || m === 'cmd' || m === 'meta' || m === 'control') mods.mod = true;
+      else if (m === 'shift') mods.shift = true;
+      else if (m === 'alt' || m === 'option') mods.alt = true;
+    });
+    if (key === 'space') key = ' ';
+    return (mods.mod ? 'mod+' : '') + (mods.alt ? 'alt+' : '') + (mods.shift ? 'shift+' : '') + key;
+  }
+
+  function eventCombo(e) {
+    var key = e.key;
+    if (!key || key === 'Control' || key === 'Shift' || key === 'Alt' || key === 'Meta') return null;
+    var mods = (e.ctrlKey || e.metaKey ? 'mod+' : '') + (e.altKey ? 'alt+' : '') + (e.shiftKey ? 'shift+' : '');
+    return mods + key.toLowerCase();
+  }
+
+  AuroraDocs.normaliseCombo = normaliseCombo;
+  AuroraDocs.eventCombo = eventCombo;
+  AuroraDocs.isMac = IS_MAC;
+  AuroraDocs.DEFAULT_STRINGS = DEFAULT_STRINGS;
+
+  /* ---------- Trusted Types ---------- */
+
+  // Every HTML write in the editor goes through setHTML(). A page with
+  // require-trusted-types-for 'script' needs the policy created here; it does not sanitise, so
+  // sanitize() still runs first wherever content is untrusted.
+  var htmlPolicy;                     // undefined until the first write; null when unavailable
+  AuroraDocs.trustedTypes = true;     // set false before creating an editor to skip the policy
+
+  /** A TrustedHTML value under Trusted Types, or the same string when the API is absent. */
+  AuroraDocs.html = function (value) {
+    var s = value == null ? '' : String(value);
+    if (!AuroraDocs.trustedTypes) return s;
+    if (htmlPolicy === undefined) {
+      var tt = global.trustedTypes;
+      try {
+        htmlPolicy = tt ? tt.createPolicy('auroradocs', { createHTML: String }) : null;
+      } catch (e) {
+        // The name exists already (a host policy, or a second copy of the bundle): reuse it.
+        htmlPolicy = (tt && tt.getPolicy && tt.getPolicy('auroradocs')) || null;
+      }
+    }
+    return htmlPolicy ? htmlPolicy.createHTML(s) : s;
+  };
+
+  /** The editor's only HTML sink. */
+  AuroraDocs.setHTML = function (el, value) { el.innerHTML = AuroraDocs.html(value); };
+
+  AuroraDocs.make = make;
+  AuroraDocs.isBlockTag = isBlockTag;
+  AuroraDocs.unwrap = unwrap;
+  AuroraDocs.merge = merge;
+  AuroraDocs.isPlainObject = isPlainObject;
+
+  global.AuroraDocs = AuroraDocs;
+})(typeof window !== 'undefined' ? window : this);
+
+
+/* ===== aurora-sanitize.js ===== */
+/* AuroraDocs — sanitiser.
+ * Parses HTML in an inert <template> (scripts do not run, images do not load),
+ * keeps only allowlisted tags and attributes, and rejects dangerous URLs and CSS.
+ * Applied to: initial content, setHTML, insertHTML, paste, save output and code view.
+ *
+ * The policy (tags, attributes, styles, URL schemes, limits) lives in sanitizer/rules.json.
+ * build-sanitize.js writes it into the generated block below and into sanitizer/rules.php;
+ * edit the JSON and run npm run build, never the block.
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  /* >>> generated from sanitizer/rules.json by build-sanitize.js — do not edit <<< */
+  var RULES = {
+    "tags": [
+      "p",
+      "br",
+      "span",
+      "div",
+      "strong",
+      "b",
+      "em",
+      "i",
+      "u",
+      "s",
+      "strike",
+      "del",
+      "ins",
+      "sub",
+      "sup",
+      "h1",
+      "h2",
+      "h3",
+      "h4",
+      "h5",
+      "h6",
+      "blockquote",
+      "pre",
+      "code",
+      "hr",
+      "ul",
+      "ol",
+      "li",
+      "a",
+      "img",
+      "picture",
+      "figure",
+      "figcaption",
+      "video",
+      "audio",
+      "source",
+      "table",
+      "caption",
+      "thead",
+      "tbody",
+      "tfoot",
+      "tr",
+      "td",
+      "th",
+      "colgroup",
+      "col"
+    ],
+    "attrs": {
+      "*": [
+        "class",
+        "style",
+        "id",
+        "title",
+        "dir",
+        "lang"
+      ],
+      "a": [
+        "href",
+        "target",
+        "rel"
+      ],
+      "img": [
+        "src",
+        "srcset",
+        "sizes",
+        "alt",
+        "width",
+        "height",
+        "loading",
+        "decoding",
+        "data-decorative",
+        "data-aurora-slot",
+        "data-rotate"
+      ],
+      "video": [
+        "src",
+        "poster",
+        "controls",
+        "autoplay",
+        "loop",
+        "muted",
+        "preload",
+        "width",
+        "height",
+        "playsinline"
+      ],
+      "audio": [
+        "src",
+        "controls",
+        "autoplay",
+        "loop",
+        "muted",
+        "preload"
+      ],
+      "source": [
+        "src",
+        "srcset",
+        "sizes",
+        "type",
+        "media"
+      ],
+      "ol": [
+        "start",
+        "type"
+      ],
+      "li": [
+        "value"
+      ],
+      "td": [
+        "colspan",
+        "rowspan",
+        "scope"
+      ],
+      "th": [
+        "colspan",
+        "rowspan",
+        "scope"
+      ],
+      "col": [
+        "span"
+      ],
+      "colgroup": [
+        "span"
+      ]
+    },
+    "styles": [
+      "color",
+      "background-color",
+      "font-family",
+      "font-size",
+      "font-weight",
+      "font-style",
+      "text-decoration",
+      "text-align",
+      "text-decoration-line",
+      "width",
+      "height",
+      "max-width",
+      "margin",
+      "margin-left",
+      "margin-right",
+      "margin-top",
+      "margin-bottom",
+      "padding",
+      "padding-left",
+      "border",
+      "vertical-align",
+      "display",
+      "float",
+      "transform",
+      "left",
+      "top"
+    ],
+    "urlAttrs": [
+      "href",
+      "src",
+      "poster"
+    ],
+    "schemes": {
+      "default": "^(https?:|mailto:|tel:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|bmp)|video/|audio/))",
+      "img": "^(https?:|mailto:|tel:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|svg\\+xml|bmp)|video/|audio/))"
+    },
+    "dropWithContent": "^(script|style|iframe|object|embed|noscript|template|frame|frameset|applet|form|input|button|select|textarea|svg|math|link|meta|base)$",
+    "dataAttrPattern": "^data-(mention|mention-id|figure-caption|note)$",
+    "classPattern": "^[\\w-]{1,64}$",
+    "classPrefixDeny": "aurora-",
+    "styleValueDeny": "url\\s*\\(|expression\\s*\\(|javascript:|@import|\\\\",
+    "transformPattern": "^rotate\\(\\s*-?\\d{1,3}(\\.\\d+)?deg\\s*\\)$",
+    "youtubeEmbed": "^https://www.youtube-nocookie.com/embed/[A-Za-z0-9_-]{11}$",
+    "youtubeAttrs": [
+      "src",
+      "width",
+      "height",
+      "title",
+      "allow",
+      "allowfullscreen",
+      "frameborder",
+      "loading",
+      "referrerpolicy"
+    ]
+  };
+  /* <<< generated <<< */
+
+  // A deep copy, so one instance's sanitize overrides cannot change the shared policy.
+  var DEFAULT_ALLOWED = {
+    tags: RULES.tags.slice(),
+    attrs: (function () {
+      var out = {};
+      Object.keys(RULES.attrs).forEach(function (k) { out[k] = RULES.attrs[k].slice(); });
+      return out;
+    })(),
+    styles: RULES.styles.slice()
+  };
+
+  var URL_ATTRS = {};
+  RULES.urlAttrs.forEach(function (a) { URL_ATTRS[a] = 1; });
+
+  // data: is limited to image, video and audio. SVG is allowed only as an <img> source: it cannot
+  // run in an image, and shipped templates carry an inline SVG logo. A link to an SVG data: URL is
+  // refused, because a URL that can be navigated to is the form that matters. Inline <svg> markup is
+  // dropped as an active-content vector in every case.
+  var SAFE_SCHEME = new RegExp(RULES.schemes.default, 'i');
+  var SAFE_SCHEME_IMG = new RegExp(RULES.schemes.img, 'i');
+  var DROP_WITH_CONTENT = new RegExp(RULES.dropWithContent, 'i');
+  var DATA_ATTR = new RegExp(RULES.dataAttrPattern);
+  var CLASS_PATTERN = new RegExp(RULES.classPattern);
+  var CLASS_PREFIX_DENY = RULES.classPrefixDeny;
+  var STYLE_VALUE_DENY = new RegExp(RULES.styleValueDeny, 'i');
+  var TRANSFORM_OK = new RegExp(RULES.transformPattern, 'i');
+
+  function mergeAllowed(custom) {
+    if (!custom) return DEFAULT_ALLOWED;
+    var out = { tags: DEFAULT_ALLOWED.tags.slice(), attrs: {}, styles: DEFAULT_ALLOWED.styles.slice() };
+    Object.keys(DEFAULT_ALLOWED.attrs).forEach(function (k) { out.attrs[k] = DEFAULT_ALLOWED.attrs[k].slice(); });
+    if (custom.addTags) out.tags = out.tags.concat(custom.addTags);
+    if (custom.removeTags) {
+      out.tags = out.tags.filter(function (t) { return custom.removeTags.indexOf(t) < 0; });
+      // iframe is special-cased rather than listed, so removing it has to be recorded separately.
+      out.noIframes = custom.removeTags.indexOf('iframe') >= 0;
+    }
+    if (custom.addAttrs) Object.keys(custom.addAttrs).forEach(function (k) {
+      out.attrs[k] = (out.attrs[k] || []).concat(custom.addAttrs[k]);
+    });
+    if (custom.addStyles) out.styles = out.styles.concat(custom.addStyles);
+    return out;
+  }
+
+  /** True when the URL is safe. allowSvgData is set only for an <img> source (see SAFE_SCHEME_IMG). */
+  function safeUrl(value, allowSvgData) {
+    var v = String(value || '').replace(/[\u0000-\u001F\u007F\s]+/g, '');
+    if (!v) return false;
+    if (/^(javascript|vbscript|livescript):/i.test(v)) return false;
+    var scheme = allowSvgData ? SAFE_SCHEME_IMG : SAFE_SCHEME;
+    if (/^data:/i.test(v)) return scheme.test(v);
+    return /^(https?:|mailto:|tel:|#|\/|\.|[^:]*$)/i.test(v) || scheme.test(v);
+  }
+
+  // srcset is a comma-separated list of URLs with descriptors, so safeUrl cannot check it as one
+  // string. Each candidate's URL must be relative or http(s): never data:, javascript: or another
+  // scheme. A descriptor must be a positive number with w or x, and each may appear once; a list
+  // with no useful bound is refused so a pasted attribute cannot make the browser guess.
+  // (A data: image still travels through the single src attribute, which safeUrl checks.)
+  var MAX_SRCSET_CANDIDATES = 12;
+  function safeSrcset(value) {
+    var parts = String(value || '').split(',');
+    if (parts.length > MAX_SRCSET_CANDIDATES) return false;
+    var seen = Object.create(null);
+    for (var i = 0; i < parts.length; i++) {
+      var tokens = parts[i].trim().split(/\s+/);
+      if (!tokens.length || tokens.length > 2) return false;
+      var url = tokens[0];
+      if (!url || /[\u0000-\u001F\u007F]/.test(url)) return false;
+      if (/^data:/i.test(url)) return false;
+      if (/^[a-z][a-z0-9+.-]*:/i.test(url) && !/^https?:/i.test(url)) return false;
+      if (tokens.length === 2) {
+        var d = tokens[1];
+        if (!/^\d+(?:\.\d+)?[wx]$/.test(d) || parseFloat(d) <= 0 || seen[d]) return false;
+        seen[d] = true;
+      }
+    }
+    return true;
+  }
+
+  function filterStyle(css, allowedProps) {
+    var kept = [];
+    String(css || '').split(';').forEach(function (decl) {
+      var idx = decl.indexOf(':');
+      if (idx < 0) return;
+      var prop = decl.slice(0, idx).trim().toLowerCase();
+      var val = decl.slice(idx + 1).trim();
+      if (allowedProps.indexOf(prop) < 0) return;
+      // no url(), expression(), or escapes that could hide them
+      if (STYLE_VALUE_DENY.test(val)) return;
+      if (!val) return;
+      // transform is kept only as one rotate(<angle>) with a plain number and deg, nothing else.
+      if (prop === 'transform' && !TRANSFORM_OK.test(val)) return;
+      kept.push(prop + ': ' + val);
+    });
+    return kept.join('; ');
+  }
+
+  // The only iframe that may pass: a YouTube embed, with its own host and a bare 11-character video ID.
+  // Any other iframe is still removed. The attributes an embed may keep are fixed here as well.
+  var YT_EMBED = new RegExp(RULES.youtubeEmbed);
+  var YT_ATTRS = RULES.youtubeAttrs;
+
+  function cleanYouTubeIframe(el) {
+    var src = (el.getAttribute('src') || '').trim();
+    if (!YT_EMBED.test(src)) return false;
+    Array.prototype.slice.call(el.attributes).forEach(function (attr) {
+      if (YT_ATTRS.indexOf(attr.name.toLowerCase()) < 0) el.removeAttribute(attr.name);
+    });
+    el.setAttribute('src', src);
+    el.setAttribute('loading', 'lazy');
+    el.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    el.setAttribute('allowfullscreen', '');
+    el.removeAttribute('srcdoc');
+    return true;
+  }
+
+  function cleanNode(node, cfg, allowTags, depth) {
+    if (depth > 200) { node.parentNode && node.parentNode.removeChild(node); return; }
+    var child = node.firstChild;
+    while (child) {
+      var next = child.nextSibling;
+      if (child.nodeType === 8) { // comment
+        node.removeChild(child);
+      } else if (child.nodeType === 1) {
+        var name = child.nodeName.toLowerCase();
+        if (name === 'iframe') {
+          // Only a YouTube embed is kept, with its attributes fixed. Any other iframe is removed,
+          // and a host that removes iframe from the allowlist removes embeds with them.
+          if (cfg.noIframes || !cleanYouTubeIframe(child)) node.removeChild(child);
+        } else if (DROP_WITH_CONTENT.test(name)) {
+          node.removeChild(child);
+        } else if (allowTags.indexOf(name) < 0) {
+          // unknown wrapper: keep its text, drop the tag
+          cleanNode(child, cfg, allowTags, depth + 1);
+          while (child.firstChild) node.insertBefore(child.firstChild, child);
+          node.removeChild(child);
+        } else {
+          cleanAttributes(child, name, cfg);
+          cleanNode(child, cfg, allowTags, depth + 1);
+        }
+      } else if (child.nodeType !== 3) {
+        node.removeChild(child);
+      }
+      child = next;
+    }
+  }
+
+  function cleanAttributes(el, name, cfg) {
+    var allowed = (cfg.attrs['*'] || []).concat(cfg.attrs[name] || []);
+    Array.prototype.slice.call(el.attributes).forEach(function (attr) {
+      var an = attr.name.toLowerCase();
+      if (an.indexOf('on') === 0 || allowed.indexOf(an) < 0 && !DATA_ATTR.test(an)) {
+        el.removeAttribute(attr.name);
+        return;
+      }
+      if (an === 'style') {
+        var st = filterStyle(attr.value, cfg.styles);
+        if (st) el.setAttribute('style', st); else el.removeAttribute('style');
+        return;
+      }
+      if (URL_ATTRS[an] && !safeUrl(attr.value, an === 'src' && name === 'img')) {
+        el.removeAttribute(attr.name);
+        return;
+      }
+      if (an === 'srcset' && !safeSrcset(attr.value)) {
+        el.removeAttribute(attr.name);
+        return;
+      }
+      if (an === 'target' && attr.value === '_blank') el.setAttribute('rel', 'noopener noreferrer');
+      if (an === 'class') {
+        var cls = attr.value.split(/\s+/).filter(function (c) {
+          return CLASS_PATTERN.test(c) && c.indexOf(CLASS_PREFIX_DENY) !== 0;
+        });
+        if (cls.length) el.setAttribute('class', cls.join(' ')); else el.removeAttribute('class');
+      }
+    });
+    if (name === 'a' && el.getAttribute('target') && el.getAttribute('target') !== '_blank' && el.getAttribute('target') !== '_self') {
+      el.removeAttribute('target');
+    }
+  }
+
+  /** Sanitises an HTML string. Reuses the instance config through options.sanitize. */
+  AuroraDocs.sanitize = function (html, custom) {
+    var cfg = mergeAllowed(custom);
+    var tpl = document.createElement('template');
+    // The sink used to parse untrusted markup; under Trusted Types it needs the editor's policy.
+    // The sanitiser also runs on its own (server tests, jsdom), where the helper may not exist.
+    var markup = String(html == null ? '' : html);
+    if (AuroraDocs && typeof AuroraDocs.setHTML === 'function') AuroraDocs.setHTML(tpl, markup);
+    else tpl.innerHTML = markup;
+    var frag = tpl.content;
+    cleanNode(frag, cfg, cfg.tags, 0);
+    // Editing area roots that are not blocks would break layout; keep the rest.
+    var wrap = document.createElement('div');
+    wrap.appendChild(frag);
+    return wrap.innerHTML;
+  };
+
+  AuroraDocs.DEFAULT_ALLOWED = DEFAULT_ALLOWED;
+})(window.AuroraDocs);
+
+
+/* ===== aurora-format.js ===== */
+/* AuroraDocs — formatting engine.
+ * All edits are DOM operations on Ranges. Nothing here calls document.execCommand().
+ *   - inline tags (bold, italic, ...) and style spans (colour, font, size) are
+ *     applied by wrapping text nodes; removal splits ancestors around the text.
+ *   - block types, alignment, nested lists and indentation work on the nearest block.
+ */
+(function (AuroraDocs) {
+  'use strict';
+  var P = AuroraDocs.prototype;
+  var ZWSP = '\u200B';
+
+  var TAG_FOR = { bold: 'strong', italic: 'em', underline: 'u', strike: 's', sub: 'sub', sup: 'sup', code: 'code' };
+  var BLOCK_NAMES = ['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'BLOCKQUOTE', 'PRE', 'TD', 'TH', 'FIGCAPTION', 'DIV', 'DT', 'DD'];
+  var STRIP_TAGS = ['B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'DEL', 'INS', 'SUB', 'SUP', 'CODE', 'SPAN', 'FONT', 'MARK', 'A'];
+
+  /* ---------- DOM helpers ---------- */
+
+  function tagPred(names) {
+    return function (el) { return el.nodeType === 1 && names.indexOf(el.nodeName) >= 0; };
+  }
+  function stylePred(prop) {
+    return function (el) { return el.nodeType === 1 && el.nodeName === 'SPAN' && el.style.getPropertyValue(prop) !== ''; };
+  }
+
+  function findAncestor(node, pred, stop) {
+    var n = node.parentNode;
+    while (n && n !== stop) {
+      if (pred(n)) return n;
+      n = n.parentNode;
+    }
+    return null;
+  }
+
+  // Splits `stop` so that everything after `node` (within stop) moves to a clone placed after stop.
+  function splitAfter(node, stop) {
+    var cur = node;
+    while (cur !== stop) {
+      var parent = cur.parentNode;
+      if (cur.nextSibling) {
+        var clone = parent.cloneNode(false);
+        while (cur.nextSibling) clone.appendChild(cur.nextSibling);
+        parent.parentNode.insertBefore(clone, parent.nextSibling);
+      }
+      cur = parent;
+    }
+  }
+  // Mirror of splitAfter: everything before `node` moves to a clone placed before stop.
+  function splitBefore(node, stop) {
+    var cur = node;
+    while (cur !== stop) {
+      var parent = cur.parentNode;
+      if (cur.previousSibling) {
+        var clone = parent.cloneNode(false);
+        while (cur.previousSibling) clone.insertBefore(cur.previousSibling, clone.firstChild);
+        parent.parentNode.insertBefore(clone, parent);
+      }
+      cur = parent;
+    }
+  }
+  // After this, `stop` contains only the ancestry of `node`.
+  function isolate(node, stop) {
+    splitAfter(node, stop);
+    splitBefore(node, stop);
+    return stop;
+  }
+
+  function unwrap(el) {
+    var parent = el.parentNode;
+    while (el.firstChild) parent.insertBefore(el.firstChild, el);
+    parent.removeChild(el);
+  }
+
+  function onlyStyleLeft(el) {
+    if (el.getAttribute('style') === '') el.removeAttribute('style');
+    return el.attributes.length === 0;
+  }
+
+  function sameAttrs(a, b) {
+    if (a.attributes.length !== b.attributes.length) return false;
+    for (var i = 0; i < a.attributes.length; i++) {
+      var at = a.attributes[i];
+      if (b.getAttribute(at.name) !== at.value) return false;
+    }
+    return true;
+  }
+
+  function wrapNodes(nodes, makeEl) {
+    var last = null;
+    nodes.forEach(function (n) {
+      var prev = n.previousSibling;
+      var proto = makeEl();
+      if (last && last.parentNode === n.parentNode && last.nextSibling === n) {
+        last.appendChild(n);
+        return;
+      }
+      if (prev && prev.nodeType === 1 && prev.nodeName === proto.nodeName && sameAttrs(prev, proto)) {
+        prev.appendChild(n);
+        last = prev;
+        return;
+      }
+      n.parentNode.insertBefore(proto, n);
+      proto.appendChild(n);
+      last = proto;
+    });
+  }
+
+  // Text nodes wholly inside range, with boundary text nodes split so each node is fully in or out.
+  function textNodesInRange(range) {
+    var root = range.commonAncestorContainer;
+    if (root.nodeType === 3) root = root.parentNode;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var candidates = [];
+    var n;
+    while ((n = walker.nextNode())) {
+      if (range.intersectsNode(n)) candidates.push(n);
+    }
+    var out = [];
+    candidates.forEach(function (node) {
+      var s = node === range.startContainer ? range.startOffset : 0;
+      var e = node === range.endContainer ? range.endOffset : node.length;
+      if (e <= s || e === 0 || s >= node.length) return;
+      if (e < node.length) node.splitText(e);
+      var target = s > 0 ? node.splitText(s) : node;
+      if (target.length) out.push(target);
+    });
+    return out;
+  }
+
+  function nearestBlock(editable, node) {
+    var n = node.nodeType === 3 ? node.parentNode : node;
+    while (n && n !== editable) {
+      if (n.nodeType === 1 && BLOCK_NAMES.indexOf(n.nodeName) >= 0) return n;
+      n = n.parentNode;
+    }
+    return null;
+  }
+
+  function sameSelectedLines(a, b) { return a === b; }
+
+  /* ---------- selection helpers (used by the formatter) ---------- */
+
+  P._rangeForFormat = function () {
+    var r = this._currentRange();
+    if (!r) r = this._ensureRange();
+    return r;
+  };
+
+  /** Collapsed carets get a zero-width marker so formatting can apply to the next typed text. */
+  P._prepareInlineTargets = function (range) {
+    if (range.collapsed) {
+      var marker = document.createTextNode(ZWSP);
+      range.insertNode(marker);
+      var r = document.createRange();
+      r.selectNodeContents(marker);
+      this._setSelectionRange(r);
+      return { nodes: [marker], collapsed: true };
+    }
+    return { nodes: textNodesInRange(range), collapsed: false };
+  };
+
+  P._finishInlineTargets = function (info) {
+    if (!info.nodes.length) return;
+    var first = info.nodes[0], last = info.nodes[info.nodes.length - 1];
+    var r = document.createRange();
+    if (info.collapsed) {
+      r.setStart(last, last.length);
+      r.collapse(true);
+    } else {
+      r.setStart(first, 0);
+      r.setEnd(last, last.length);
+    }
+    this._setSelectionRange(r);
+  };
+
+  /* ---------- inline formatting ---------- */
+
+  /** Toggles bold/italic/underline/strike/sub/sup/code on the selection. */
+  P.toggleInline = function (name) {
+    var tag = TAG_FOR[name];
+    if (!tag) return;
+    this._pushHistory();
+    var range = this._rangeForFormat();
+    var info = this._prepareInlineTargets(range);
+    var pred = tagPred([tag.toUpperCase()]);
+    var ed = this.editable;
+    var allActive = info.nodes.length > 0 && info.nodes.every(function (n) { return !!findAncestor(n, pred, ed); });
+    if (allActive) {
+      info.nodes.forEach(function (n) { removeWrapper(n, pred, ed, function () { return true; }); });
+    } else {
+      info.nodes.forEach(function (n) {
+        if (!findAncestor(n, pred, ed)) wrapNodes([n], function () { return document.createElement(tag); });
+      });
+    }
+    this._finishInlineTargets(info);
+    this.afterEdit();
+  };
+
+  // Isolates `node` from each matching ancestor, then unwraps that ancestor.
+  function removeWrapper(node, pred, stop, unwrapIt) {
+    var guard = 0, a;
+    while ((a = findAncestor(node, pred, stop)) && guard++ < 200) {
+      isolate(node, a);
+      if (unwrapIt(a)) unwrap(a);
+    }
+  }
+
+  /** Applies a CSS property as an inline span over the selection. value=null removes it. */
+  P.applyInlineStyle = function (prop, value) {
+    this._pushHistory();
+    var ed = this.editable;
+    var range = this._rangeForFormat();
+    var info = this._prepareInlineTargets(range);
+    var pred = stylePred(prop);
+    info.nodes.forEach(function (n) {
+      removeWrapper(n, pred, ed, function (el) {
+        el.style.removeProperty(prop);
+        return onlyStyleLeft(el);
+      });
+    });
+    if (value) {
+      wrapNodes(info.nodes, function () {
+        var s = document.createElement('span');
+        s.style.setProperty(prop, value);
+        return s;
+      });
+    }
+    this._finishInlineTargets(info);
+    this.afterEdit();
+  };
+
+  /** Removes all inline formatting (and links) from the selection; block styles are kept. */
+  P.clearFormatting = function () {
+    this._pushHistory();
+    var ed = this.editable;
+    var info = this._prepareInlineTargets(this._rangeForFormat());
+    var pred = tagPred(STRIP_TAGS);
+    info.nodes.forEach(function (n) {
+      removeWrapper(n, pred, ed, function () { return true; });
+    });
+    this._finishInlineTargets(info);
+    this.afterEdit();
+  };
+
+  /** Reports whether an inline format is active at the caret or across the whole selection. */
+  P.isInlineActive = function (name) {
+    var range = this._currentRange();
+    if (!range) return false;
+    var pred = name === 'font-family' ? null : tagPred([TAG_FOR[name].toUpperCase()]);
+    if (!pred) return false;
+    var ed = this.editable;
+    if (range.collapsed) {
+      var node = range.startContainer.nodeType === 3 ? range.startContainer : range.startContainer;
+      return !!(node && node !== ed && findAncestor(node.nodeType === 3 ? node : node, pred, ed));
+    }
+    var nodes = textNodesProbe(range);
+    return nodes.length > 0 && nodes.every(function (n) { return !!findAncestor(n, pred, ed); });
+  };
+
+  // Like textNodesInRange but without splitting, so it can be used for state checks.
+  function textNodesProbe(range) {
+    var root = range.commonAncestorContainer;
+    if (root.nodeType === 3) return range.toString() ? [root] : [];
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var out = [], n;
+    while ((n = walker.nextNode())) if (range.intersectsNode(n) && n.length) out.push(n);
+    return out;
+  }
+
+  /* ---------- block formatting ---------- */
+
+  /** Blocks touched by the current selection (nearest block of each text node). */
+  P._selectedBlocks = function () {
+    var range = this._currentRange() || this._ensureRange();
+    var ed = this.editable;
+    var blocks = [];
+    function add(b) { if (b && blocks.indexOf(b) < 0) blocks.push(b); }
+    if (range.collapsed) { add(nearestBlock(ed, range.startContainer)); return blocks; }
+    textNodesProbe(range).forEach(function (n) { add(nearestBlock(ed, n)); });
+    if (!blocks.length) add(nearestBlock(ed, range.startContainer));
+    return blocks;
+  };
+
+  /** Sets block type: p, h1, h2, h3, h4, h5, h6, pre, or blockquote (wraps the block). */
+  P.setBlockType = function (tag) {
+    this._pushHistory();
+    var ed = this.editable;
+    this._selectedBlocks().forEach(function (block) {
+      if (/^(LI|TD|TH|FIGCAPTION|DT|DD)$/.test(block.nodeName)) return;
+      if (tag === 'blockquote') {
+        if (block.parentNode.nodeName === 'BLOCKQUOTE') {
+          unwrap(block.parentNode);
+          return;
+        }
+        var bq = document.createElement('blockquote');
+        block.parentNode.insertBefore(bq, block);
+        bq.appendChild(block);
+        return;
+      }
+      tag = tag.toLowerCase();
+      if (block.nodeName.toLowerCase() === tag) return;
+      var el = document.createElement(tag);
+      Array.prototype.slice.call(block.attributes).forEach(function (a) { el.setAttribute(a.name, a.value); });
+      while (block.firstChild) el.appendChild(block.firstChild);
+      block.parentNode.replaceChild(el, block);
+    });
+    // restore a valid selection after block replacement
+    this.afterEdit();
+  };
+
+  /** Current block-type value for the toolbar: p, h1..h6, pre, blockquote. */
+  P.getBlockType = function () {
+    var ed = this.editable;
+    var sel = this._currentRange();
+    if (!sel) return 'p';
+    var b = nearestBlock(ed, sel.startContainer);
+    if (!b) return 'p';
+    if (b.parentNode && b.parentNode.nodeName === 'BLOCKQUOTE') return 'blockquote';
+    var n = b.nodeName.toLowerCase();
+    return /^(h[1-6]|pre)$/.test(n) ? n : 'p';
+  };
+
+  /** text-align on each selected block. value: left | center | right | justify | '' */
+  P.setAlign = function (value) {
+    this._pushHistory();
+    this._selectedBlocks().forEach(function (b) {
+      if (value) b.style.textAlign = value; else b.style.removeProperty('text-align');
+      if (b.getAttribute('style') === '') b.removeAttribute('style');
+    });
+    this.afterEdit();
+  };
+
+  /** Adds a CSS class to the nearest block (used by the class context-menu plugin). */
+  P.setBlockClass = function (className) {
+    this._pushHistory();
+    var ed = this.editable;
+    var range = this._currentRange();
+    var target = range ? (nearestBlock(ed, range.startContainer) || null) : null;
+    if (!target) return false;
+    var classes = (target.getAttribute('class') || '').split(/\s+/).filter(Boolean);
+    if (className && classes.indexOf(className) < 0) classes.push(className);
+    if (!className) classes = [];
+    if (classes.length) target.setAttribute('class', classes.join(' ')); else target.removeAttribute('class');
+    this.afterEdit();
+    return true;
+  };
+
+  /* ---------- lists (nested) ---------- */
+
+  function listParent(li) {
+    var p = li.parentNode;
+    return p && (p.nodeName === 'UL' || p.nodeName === 'OL') ? p : null;
+  }
+
+  // Converts one list item into a paragraph, isolating it from its list first.
+  function liToParagraph(li) {
+    var list = listParent(li);
+    if (!list) return;
+    isolate(li, list);
+    var p = document.createElement('p');
+    var nested = [];
+    while (li.firstChild) {
+      var c = li.firstChild;
+      if (c.nodeType === 1 && (c.nodeName === 'UL' || c.nodeName === 'OL')) nested.push(li.removeChild(c));
+      else p.appendChild(li.removeChild(c));
+    }
+    if (!p.firstChild) p.appendChild(document.createElement('br'));
+    // A list nested in a list item stays nested under the paragraph's position.
+    var parent = list.parentNode;
+    parent.insertBefore(p, list);
+    nested.forEach(function (n) { parent.insertBefore(n, list); });
+    parent.removeChild(list);
+  }
+
+  function replaceListTag(list, tag) {
+    var el = document.createElement(tag);
+    Array.prototype.slice.call(list.attributes).forEach(function (a) { el.setAttribute(a.name, a.value); });
+    while (list.firstChild) el.appendChild(list.firstChild);
+    list.parentNode.replaceChild(el, list);
+    return el;
+  }
+
+  /** Toggles a bullet (UL) or numbered (OL) list over the selected blocks. */
+  P.toggleList = function (type) {
+    this._pushHistory();
+    var tag = type === 'ol' ? 'OL' : 'UL';
+    var blocks = this._selectedBlocks();
+    var allSame = blocks.length > 0 && blocks.every(function (b) {
+      return b.nodeName === 'LI' && listParent(b) && listParent(b).nodeName === tag;
+    });
+    if (allSame) {
+      blocks.forEach(liToParagraph);
+      this.afterEdit();
+      return;
+    }
+    // Convert list items of the other type first.
+    blocks.forEach(function (b) {
+      var lp = b.nodeName === 'LI' && listParent(b);
+      if (lp && lp.nodeName !== tag && lp.parentNode) {
+        // only convert a list once, and only if it is wholly selected or the item is alone
+        replaceListTag(lp, tag);
+      }
+    });
+    var pending = this._selectedBlocks().filter(function (b) {
+      return !(b.nodeName === 'LI' && listParent(b) && listParent(b).nodeName === tag);
+    });
+    var groups = [];
+    pending.forEach(function (b) {
+      if (!b.parentNode || /^(TD|TH)$/.test(b.nodeName)) return;
+      var last = groups[groups.length - 1];
+      if (last && last.parent === b.parentNode && last.end === b.previousElementSibling) {
+        last.items.push(b);
+        last.end = b;
+      } else {
+        groups.push({ parent: b.parentNode, items: [b], end: b });
+      }
+    });
+    groups.forEach(function (g) {
+      var list = document.createElement(tag === 'OL' ? 'ol' : 'ul');
+      g.parent.insertBefore(list, g.items[0]);
+      g.items.forEach(function (b) {
+        if (b.nodeName === 'LI') {
+          list.appendChild(b);
+          return;
+        }
+        var li = document.createElement('li');
+        while (b.firstChild) li.appendChild(b.firstChild);
+        if (!li.firstChild) li.appendChild(document.createElement('br'));
+        list.appendChild(li);
+        b.parentNode && b.parentNode.removeChild(b);
+      });
+    });
+    this.afterEdit();
+  };
+
+  /** Indents selected list items under the previous item, or blocks by a margin. */
+  P.indent = function () { this._changeIndent(1); };
+  P.outdent = function () { this._changeIndent(-1); };
+
+  P._changeIndent = function (dir) {
+    this._pushHistory();
+    var blocks = this._selectedBlocks();
+    blocks.forEach(function (b) {
+      if (b.nodeName === 'LI') {
+        if (dir > 0) indentItem(b); else outdentItem(b);
+      } else if (!/^(TD|TH)$/.test(b.nodeName)) {
+        var cur = parseFloat(b.style.marginLeft) || 0;
+        var next = Math.max(0, cur + dir * 40);
+        if (next) b.style.marginLeft = next + 'px'; else b.style.removeProperty('margin-left');
+        if (b.getAttribute('style') === '') b.removeAttribute('style');
+      }
+    });
+    this.afterEdit();
+  };
+
+  function indentItem(li) {
+    var list = listParent(li);
+    var prev = li.previousElementSibling;
+    if (!list || !prev || prev.nodeName !== 'LI') return;
+    var subTag = list.nodeName;
+    var sub = null;
+    for (var c = prev.lastElementChild; c; c = c.previousElementSibling) {
+      if (c.nodeName === subTag) { sub = c; break; }
+    }
+    if (!sub) {
+      sub = document.createElement(subTag.toLowerCase());
+      prev.appendChild(sub);
+    }
+    sub.appendChild(li);
+  }
+
+  function outdentItem(li) {
+    var list = listParent(li);
+    if (!list) return;
+    var parentLi = list.parentNode;
+    if (!parentLi || parentLi.nodeName !== 'LI') {
+      liToParagraph(li);
+      return;
+    }
+    // items after li stay nested under li, so they keep their position in the tree
+    var trailing = [];
+    for (var n = li.nextElementSibling; n; n = n.nextElementSibling) trailing.push(n);
+    if (trailing.length) {
+      var sub = document.createElement(list.nodeName.toLowerCase());
+      trailing.forEach(function (t) { sub.appendChild(t); });
+      li.appendChild(sub);
+    }
+    parentLi.parentNode.insertBefore(li, parentLi.nextSibling);
+    if (!list.firstElementChild) list.parentNode.removeChild(list);
+  }
+
+  /** Class name of the block at the caret (first class), or null. */
+  P.getBlockClassName = function () {
+    var r = this._currentRange();
+    if (!r) return null;
+    var b = nearestBlock(this.editable, r.startContainer);
+    if (!b) return null;
+    var c = (b.getAttribute('class') || '').split(/\s+/).filter(Boolean)[0];
+    return c || null;
+  };
+
+  /** True while the code view is showing. */
+  P.isCodeView = function () { return this.mode === 'code'; };
+
+  /* ---------- font helper for the toolbar indicator ---------- */
+
+  /** Returns the computed font-family of the element at the caret (or the editable). */
+  P.getFontAtCaret = function () {
+    var r = this._currentRange();
+    var node = r ? r.startContainer : this.editable;
+    var el = node.nodeType === 1 ? node : node.parentNode;
+    if (!el || !this.editable.contains(el)) el = this.editable;
+    return {
+      element: el.nodeName.toLowerCase(),
+      family: window.getComputedStyle(el).fontFamily,
+      size: window.getComputedStyle(el).fontSize
+    };
+  };
+
+  /** Converts a computed colour ("rgb(r, g, b)" or "rgba(...)") to "#rrggbb", or null when transparent. */
+  function rgbToHex(c) {
+    if (!c) return null;
+    var m = /rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)(?:[ ,\/]+([\d.]+%?))?/i.exec(c);
+    if (!m) return /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : null;
+    if (m[4] !== undefined) {
+      var a = m[4].charAt(m[4].length - 1) === '%' ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
+      if (a === 0) return null;
+    }
+    return '#' + [m[1], m[2], m[3]].map(function (n) { return ('0' + parseInt(n, 10).toString(16)).slice(-2); }).join('');
+  }
+  AuroraDocs.rgbToHex = rgbToHex;
+
+  /** Returns the text and background colours at the caret as "#rrggbb" (null when none is set). */
+  P.getColorAtCaret = function () {
+    var r = this._currentRange();
+    var node = r ? r.startContainer : this.editable;
+    var el = node.nodeType === 1 ? node : node.parentNode;
+    if (!el || !this.editable.contains(el)) el = this.editable;
+    var cs = window.getComputedStyle(el);
+    // Only a background set on the text itself counts; the editor surface is not a highlight.
+    var bg = null, node2 = el;
+    while (node2 && node2 !== this.editable && node2.nodeType === 1) {
+      bg = rgbToHex(window.getComputedStyle(node2).backgroundColor);
+      if (bg) break;
+      node2 = node2.parentNode;
+    }
+    return { text: rgbToHex(cs.color) || '#000000', background: bg };
+  };
+
+  AuroraDocs.textNodesInRange = textNodesInRange;
+  AuroraDocs.ZWSP = ZWSP;
+})(window.AuroraDocs);
+
+
+/* ===== aurora-search.js ===== */
+/* AuroraDocs — built-in find and replace.
+ *
+ * The bar lives in the full-width status slot, so it never takes the room that notices need.
+ * Matches are painted with the CSS Custom Highlight API (CSS.highlights), so the DOM is never
+ * modified; a browser without the API still finds matches and moves the caret to them.
+ *
+ * Option:
+ *   search: { enabled: true }   set false to start with the button and both shortcuts off
+ *
+ * Public methods:
+ *   openSearch(needle?, caseSensitive?)  open the bar, optionally with a search already run
+ *   closeSearch()                        close the bar and clear the highlights
+ *   searchEnabled(), setSearchEnabled(on)
+ *   searchCount()                        the number of matches in the bar
+ *
+ * Shortcut: Mod+F opens find, Mod+H opens it with the replace field focused.
+ */
+(function (AuroraDocs) {
+  'use strict';
+  var P = AuroraDocs.prototype;
+  // Highlight names are document-wide, and the ::highlight() rules must live in the stylesheet (a
+  // <style> element breaks a strict `style-src 'self'` policy), so the names come from a fixed pool
+  // matched by the rules in css/auroradocs.css. A slot is claimed when an editor builds its search
+  // UI and released when it is destroyed, so two live editors never share names even after a page
+  // has created and destroyed many of them.
+  var HIGHLIGHT_SLOTS = 32;
+  var slotUse = [];
+  var warnedSlots = false;
+
+  function takeSlot() {
+    for (var i = 0; i < HIGHLIGHT_SLOTS; i++) {
+      if (!slotUse[i]) { slotUse[i] = true; return i + 1; }
+    }
+    if (!warnedSlots) {
+      warnedSlots = true;
+      console.warn('AuroraDocs: more than ' + HIGHLIGHT_SLOTS + ' editors are open; search highlights may overlap.');
+    }
+    return 0;                       // no free slot: the uid fallback may collide with another editor
+  }
+
+  function releaseSlot(slot) {
+    if (slot > 0) slotUse[slot - 1] = false;
+  }
+
+  function textWalk(root) {
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (n) {
+        var p = n.parentNode;
+        if (p && p.nodeName === 'SCRIPT') return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    var nodes = [], n;
+    while ((n = w.nextNode())) nodes.push(n);
+    return nodes;
+  }
+
+  // Finds all matches as Range objects over the editable's text nodes.
+  // Works across text nodes, so a phrase split by bold/italic is still found.
+  function findRanges(root, needle, caseSensitive) {
+    if (!needle) return [];
+    var nodes = textWalk(root);
+    var full = '', map = [];
+    nodes.forEach(function (n) {
+      for (var i = 0; i < n.data.length; i++) map.push({ node: n, offset: i });
+      full += n.data;
+    });
+    var hay = caseSensitive ? full : full.toLowerCase();
+    var nd = caseSensitive ? needle : needle.toLowerCase();
+    var ranges = [];
+    var idx = hay.indexOf(nd);
+    while (idx !== -1) {
+      var s = map[idx], e = map[idx + nd.length - 1];
+      var r = document.createRange();
+      r.setStart(s.node, s.offset);
+      r.setEnd(e.node, e.offset + 1);
+      ranges.push(r);
+      idx = hay.indexOf(nd, idx + Math.max(1, nd.length));
+    }
+    return ranges;
+  }
+
+  P._initSearch = function () {
+    var ed = this;
+    var t = function (k, v) { return ed.t(k, v); };
+    var cfg = this.options.search || {};
+    var enabled = cfg.enabled !== false;
+    var hasHighlights = typeof CSS !== 'undefined' && CSS.highlights && typeof Highlight !== 'undefined';
+    var state = { ranges: [], current: -1, needle: '', caseSensitive: false };
+    var hlAll = null, hlCur = null;
+
+    // Per-instance highlight names from the pool: the ::highlight() rules live in the stylesheet,
+    // because a <style> element would break under a strict `style-src 'self'` policy.
+    var slot = takeSlot();
+    var ownsSlot = slot > 0;
+    if (!slot) slot = ((ed.uid - 1) % HIGHLIGHT_SLOTS) + 1;
+    var hlName = 'aurora-search-' + slot;
+    var hlCurName = 'aurora-search-current-' + slot;
+    if (hasHighlights) {
+      hlAll = new Highlight();
+      hlCur = new Highlight();
+      CSS.highlights.set(hlName, hlAll);
+      CSS.highlights.set(hlCurName, hlCur);
+    }
+
+    var input = document.createElement('input');
+    input.type = 'search';
+    input.placeholder = t('findPlaceholder');
+    input.setAttribute('aria-label', t('find'));
+    var rep = document.createElement('input');
+    rep.type = 'text';
+    rep.placeholder = t('replacePlaceholder');
+    rep.setAttribute('aria-label', t('replace'));
+    var count = document.createElement('span');
+    count.className = 'aurora-search-count';
+    count.setAttribute('aria-live', 'polite');
+    function btn(label, fn, title) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = label; b.title = title || label;
+      b.addEventListener('click', fn);
+      return b;
+    }
+    var cs = document.createElement('label');
+    var csBox = document.createElement('input'); csBox.type = 'checkbox';
+    cs.appendChild(csBox); cs.appendChild(document.createTextNode(' ' + t('matchCase')));
+
+    var bar = document.createElement('div');
+    bar.className = 'aurora-search-bar';
+    bar.setAttribute('role', 'search');
+    var prev = btn('‹', function () { step(-1); }, t('prev'));
+    var next = btn('›', function () { step(1); }, t('next'));
+    var repOne = btn(t('replace'), function () { replaceCurrent(); }, t('replace'));
+    var repAll = btn(t('replaceAll'), function () { replaceAll(); }, t('replaceAll'));
+    var close = btn('×', function () { closeBar(); }, t('searchClose'));
+    close.setAttribute('aria-label', t('searchClose'));
+    [input, rep, prev, next, repOne, repAll, cs, close, count].forEach(function (el) { bar.appendChild(el); });
+    ed.root.classList.add('aurora-has-search');
+
+    function paintAll() {
+      if (!hasHighlights) return;
+      hlAll.clear(); hlCur.clear();
+      state.ranges.forEach(function (r) { hlAll.add(r); });
+      if (state.current >= 0 && state.ranges[state.current]) hlCur.add(state.ranges[state.current]);
+    }
+
+    function run() {
+      state.needle = input.value;
+      state.caseSensitive = csBox.checked;
+      state.ranges = findRanges(ed.editable, state.needle, state.caseSensitive);
+      state.current = state.ranges.length ? 0 : -1;
+      paintAll();
+      updateCount();
+      revealCurrent();
+    }
+
+    function updateCount() {
+      if (!state.needle) { count.textContent = ''; return; }
+      count.textContent = state.ranges.length
+        ? t('matches', { n: state.ranges.length }) + ' · ' + (state.current + 1) + '/' + state.ranges.length
+        : t('noMatches');
+    }
+
+    function revealCurrent() {
+      var r = state.ranges[state.current];
+      if (!r) return;
+      var el = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentNode;
+      if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+      // Focus stays in the search input on purpose.
+    }
+
+    function step(dir) {
+      if (!state.ranges.length) return;
+      state.current = (state.current + dir + state.ranges.length) % state.ranges.length;
+      paintAll(); updateCount(); revealCurrent();
+    }
+
+    function replaceCurrent() {
+      var r = state.ranges[state.current];
+      if (!r || ed.isLocked()) return;
+      var replacement = rep.value;
+      ed._pushHistory();
+      r.deleteContents();
+      r.insertNode(document.createTextNode(replacement));
+      ed.afterEdit();
+      run();
+    }
+
+    function replaceAll() {
+      if (!state.needle || ed.isLocked()) return;
+      ed._pushHistory();
+      // Replace from last to first so earlier ranges stay valid.
+      var ranges = findRanges(ed.editable, state.needle, state.caseSensitive);
+      for (var i = ranges.length - 1; i >= 0; i--) {
+        ranges[i].deleteContents();
+        ranges[i].insertNode(document.createTextNode(rep.value));
+      }
+      ed.afterEdit();
+      ed.notify(t('matches', { n: ranges.length }), 'ok');
+      run();
+    }
+
+    function openBar() {
+      var sel = ed._currentRange();
+      if (sel && !sel.collapsed) input.value = sel.toString().slice(0, 200);
+      ed.lockStatus('search');
+      ed.setStatus('wide', bar);
+      ed.root.classList.add('aurora-search-open');
+      input.focus();
+      input.select();
+      if (input.value) run();
+    }
+
+    function closeBar() {
+      state.ranges = []; state.current = -1;
+      paintAll();
+      ed.lockStatus(null);
+      ed.setStatus('wide', null);
+      ed.root.classList.remove('aurora-search-open');
+      ed.focus();
+    }
+
+    input.addEventListener('input', run);
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); step(e.shiftKey ? -1 : 1); }
+      if (e.key === 'Escape') { e.preventDefault(); closeBar(); }
+    });
+    rep.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeBar(); });
+    csBox.addEventListener('change', run);
+
+    ed.addCommand({
+      name: 'search',
+      group: 'insert',
+      icon: 'find',
+      text: null,
+      label: 'searchTitle',
+      shortcut: 'Mod+f',
+      run: function () { if (enabled) openBar(); }
+    });
+    ed.setFeature('search', enabled);
+
+    ed.registerShortcut('mod+f', function () { if (enabled) openBar(); });
+    ed.registerShortcut('mod+h', function () { if (enabled) { openBar(); rep.focus(); } });
+
+    // Keep the highlights valid when the document changes. Our own replaces call run() directly.
+    var busy = false;
+    ed.on('change', function () {
+      if (busy || !state.needle || !bar.isConnected) return;
+      busy = true; run(); busy = false;
+    });
+
+    ed.on('destroy', function () {
+      if (hasHighlights) {
+        CSS.highlights.delete(hlName);
+        CSS.highlights.delete(hlCurName);
+      }
+      if (ownsSlot) releaseSlot(slot);
+    });
+
+    this._search = {
+      open: openBar,
+      close: closeBar,
+      count: function () { return state.ranges.length; },
+      enabled: function () { return enabled; },
+      setEnabled: function (on) {
+        enabled = !!on;
+        ed.setFeature('search', enabled);
+        if (!enabled && bar.isConnected) closeBar();
+        return enabled;
+      }
+    };
+  };
+
+  /** Opens the find bar, optionally searching for `needle` at once. */
+  P.openSearch = function (needle, caseSensitive) {
+    if (!this._search) return this;
+    this._search.open();
+    if (needle !== undefined) {
+      var bar = this.statusWide.querySelector('.aurora-search-bar');
+      if (bar) {
+        var box = bar.querySelector('input[type="search"]');
+        var cs = bar.querySelector('input[type="checkbox"]');
+        if (box) { box.value = String(needle); box.dispatchEvent(new Event('input', { bubbles: true })); }
+        if (cs) { cs.checked = !!caseSensitive; cs.dispatchEvent(new Event('change', { bubbles: true })); }
+      }
+    }
+    return this;
+  };
+
+  /** Closes the find bar and clears its highlights. */
+  P.closeSearch = function () {
+    if (this._search) this._search.close();
+    return this;
+  };
+
+  /** Whether the find button and both shortcuts are on. */
+  P.searchEnabled = function () { return this._search ? this._search.enabled() : false; };
+
+  /** Turns the find button and both shortcuts on or off at run time. */
+  P.setSearchEnabled = function (on) {
+    if (this._search) this._search.setEnabled(on);
+    return this;
+  };
+
+  /** The number of matches in the open find bar; 0 when it is closed. */
+  P.searchCount = function () { return this._search ? this._search.count() : 0; };
+})(window.AuroraDocs);
+
+
+/* ===== aurora-wordcount.js ===== */
+/* AuroraDocs — built-in word count.
+ *
+ * Shows "Words: n · Characters: n" in the right status slot, with the selected word count
+ * appended while a selection is inside the editing area.
+ *
+ * Option:
+ *   wordcount: { enabled: true, chars: true, selection: true, onCount: null }
+ *     enabled    false hides the counter entirely
+ *     chars      false shows words only
+ *     selection  false never appends the selected count
+ *     onCount    function(stats) called after every count
+ *
+ * Public methods: wordCount() returns { words, characters, selectedWords }; refreshWordCount().
+ */
+(function (AuroraDocs) {
+  'use strict';
+  var P = AuroraDocs.prototype;
+
+  function stats(ed) {
+    var text = ed.getText().replace(/\u200B/g, '');
+    var trimmed = text.trim();
+    var words = trimmed ? trimmed.split(/\s+/).length : 0;
+    var chars = text.replace(/\s/g, '').length;
+    var sel = window.getSelection();
+    var selWords = 0;
+    if (sel && sel.rangeCount && !sel.isCollapsed && ed.editable.contains(sel.anchorNode)) {
+      var st = sel.toString().trim();
+      selWords = st ? st.split(/\s+/).length : 0;
+    }
+    return { words: words, characters: chars, selectedWords: selWords };
+  }
+
+  P._initWordCount = function () {
+    var ed = this;
+    var cfg = Object.assign({ enabled: true, chars: true, selection: true, onCount: null }, this.options.wordcount || {});
+    var on = cfg.enabled !== false;
+    var el = document.createElement('span');
+    el.className = 'aurora-wordcount';
+    el.setAttribute('aria-live', 'off');
+    el.hidden = !on;
+    ed.statusExtra.parentNode.insertBefore(el, ed.statusExtra);
+
+    function update() {
+      if (!on) return;
+      var s = stats(ed);
+      var text = cfg.chars
+        ? ed.t('wordCount', { words: s.words, chars: s.characters })
+        : ed.t('words') + ': ' + s.words;
+      if (cfg.selection && s.selectedWords) text += ' · ' + ed.t('selected') + ': ' + s.selectedWords;
+      el.textContent = text + ' · ';
+      if (typeof cfg.onCount === 'function') cfg.onCount.call(ed, s);
+      ed.emit('wordcount', s);
+    }
+
+    ed.on('change', update);
+    ed.on('ready', update);
+    document.addEventListener('selectionchange', update);
+    ed.on('destroy', function () { document.removeEventListener('selectionchange', update); });
+    update();
+
+    this._wordcount = {
+      stats: function () { return stats(ed); },
+      refresh: update,
+      enabled: function () { return on; },
+      setEnabled: function (value) {
+        on = !!value;
+        el.hidden = !on;
+        if (on) update();
+        return on;
+      }
+    };
+  };
+
+  /** Current counts: words, characters without spaces, and words in the selection. */
+  P.wordCount = function () {
+    return this._wordcount ? this._wordcount.stats() : stats(this);
+  };
+
+  /** Recomputes the status counter now; a no-op when the counter is off. */
+  P.refreshWordCount = function () {
+    if (this._wordcount) this._wordcount.refresh();
+    return this;
+  };
+})(window.AuroraDocs);
+
+
+/* ===== aurora-image-resize.js ===== */
+/* AuroraDocs — built-in image resize and rotate.
+ *
+ * Click an image in the editing area to select it. A dashed overlay appears over the picture
+ * with two handles:
+ *   - the square handle at the bottom-right resizes the image, keeping its proportions;
+ *   - the round handle above the picture rotates it, in steps of 15 degrees.
+ * Click outside the image, or press Escape, to deselect.
+ *
+ * The new width and height go into the image's attributes, and the rotation is saved as a
+ * rotate() transform with a data-rotate attribute, so both survive save and reload. The overlay
+ * and handles are editor UI (data-aurora-ui) and are never saved.
+ *
+ * Option:
+ *   imageResize: { enabled: true, minSize: 24, step: 15 }
+ *
+ * Public methods: selectImage(img), deselectImage(), focusImageHandle(), rotateImage(img, deg),
+ * resizeImage(img, width), imageResizeEnabled(), setImageResizeEnabled(on).
+ */
+(function (AuroraDocs) {
+  'use strict';
+  var P = AuroraDocs.prototype;
+
+  function normaliseAngle(deg) {
+    var a = ((Number(deg) || 0) % 360 + 360) % 360;
+    if (a > 180) a -= 360;
+    return Math.round(a * 1000) / 1000;
+  }
+
+  P._initImageResize = function () {
+    var ed = this;
+    var cfg = Object.assign({ enabled: true, minSize: 24, step: 15 }, this.options.imageResize || {});
+    var on = cfg.enabled !== false;
+    var current = null;      // the selected <img>
+    var overlay = null;      // the editor-UI box over it
+    var drag = null;         // the active drag, if any
+
+    function rotationOf(img) {
+      var d = parseFloat(img.getAttribute('data-rotate'));
+      if (!isNaN(d)) return normaliseAngle(d);
+      var m = /rotate\(\s*(-?[\d.]+)deg\s*\)/i.exec(img.getAttribute('style') || '');
+      return m ? normaliseAngle(parseFloat(m[1])) : 0;
+    }
+
+    function applyRotation(img, deg) {
+      var a = normaliseAngle(deg);
+      if (a === 0) {
+        img.removeAttribute('data-rotate');
+        var st = (img.getAttribute('style') || '').replace(/transform\s*:[^;]*;?\s*/i, '').trim();
+        if (st) img.setAttribute('style', st); else img.removeAttribute('style');
+      } else {
+        img.setAttribute('data-rotate', String(a));
+        var rest = (img.getAttribute('style') || '').replace(/transform\s*:[^;]*;?\s*/i, '').trim();
+        img.setAttribute('style', (rest ? rest + '; ' : '') + 'transform: rotate(' + a + 'deg)');
+      }
+      return a;
+    }
+
+    function build() {
+      overlay = document.createElement('div');
+      overlay.className = 'aurora-img-overlay';
+      overlay.setAttribute('data-aurora-ui', '');
+      // The handles are keyboard reachable, so the overlay is a labelled group, not hidden.
+      overlay.setAttribute('role', 'group');
+      overlay.setAttribute('aria-label', ed.t('imageResize'));
+      // Structural styles are inline as well as in the stylesheet: a host stylesheet that
+      // targets bare divs (a CMS, for example) must not stop the handles from appearing.
+      overlay.style.position = 'absolute';
+      overlay.style.boxSizing = 'border-box';
+      overlay.style.zIndex = '3';
+      overlay.style.pointerEvents = 'none';
+      overlay.style.transformOrigin = 'center center';
+      var rot = document.createElement('div');
+      rot.className = 'aurora-img-rotate';
+      rot.setAttribute('role', 'button');
+      rot.setAttribute('tabindex', '0');
+      rot.setAttribute('title', ed.t('imageRotateHandle') + ' (↑ ↓)');
+      rot.setAttribute('aria-label', ed.t('imageRotateHandle'));
+      var res = document.createElement('div');
+      res.className = 'aurora-img-resize';
+      res.setAttribute('role', 'button');
+      res.setAttribute('tabindex', '0');
+      res.setAttribute('title', ed.t('imageResizeHandle') + ' (← →)');
+      res.setAttribute('aria-label', ed.t('imageResizeHandle'));
+      [rot, res].forEach(function (handle) {
+        handle.style.position = 'absolute';
+        handle.style.display = 'block';
+        handle.style.boxSizing = 'border-box';
+        handle.style.pointerEvents = 'auto';
+      });
+      overlay.appendChild(rot);
+      overlay.appendChild(res);
+      // Mount inside the editor root, not on document.body: the root holds the sticky toolbar, so
+      // the overlay shares its stacking context and the toolbar stays above it when content scrolls.
+      ed.root.appendChild(overlay);
+      rot.addEventListener('pointerdown', startRotate);
+      res.addEventListener('pointerdown', startResize);
+      rot.addEventListener('keydown', onRotateKey);
+      res.addEventListener('keydown', onResizeKey);
+    }
+
+    /** Arrow keys resize (−/+ 10 px, Shift for 1 px) and rotate (± the step). */
+    function onResizeKey(e) {
+      if (!current || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+      e.preventDefault(); e.stopPropagation();
+      var delta = (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 1 : 10);
+      resize(current, layoutSize(current).w + delta);
+      afterKeyboardEdit();
+    }
+    function onRotateKey(e) {
+      if (!current) return;
+      var rad = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1
+        : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+      if (!rad) return;
+      e.preventDefault(); e.stopPropagation();
+      applyRotation(current, rotationOf(current) + rad * cfg.step);
+      afterKeyboardEdit();
+    }
+    function afterKeyboardEdit() {
+      position();
+      ed.emit('change');
+      ed._setDirty && ed._setDirty(true);
+      ed._pushHistory && ed._pushHistory();
+    }
+
+    /** The image's size before any rotation. getBoundingClientRect() would return the
+     *  bounding box of a rotated picture, so the overlay is sized from offset values. */
+    function layoutSize(img) {
+      return { w: img.offsetWidth || img.getBoundingClientRect().width, h: img.offsetHeight || img.getBoundingClientRect().height };
+    }
+
+    function position() {
+      if (!overlay || !current) return;
+      var r = current.getBoundingClientRect();
+      var rootBox = ed.root.getBoundingClientRect();
+      var size = layoutSize(current);
+      // The overlay sits inside the editor root, so measure the centre from the root's top-left.
+      var cx = r.left + r.width / 2 - rootBox.left;
+      var cy = r.top + r.height / 2 - rootBox.top;
+      overlay.style.width = size.w + 'px';
+      overlay.style.height = size.h + 'px';
+      overlay.style.left = (cx - size.w / 2) + 'px';
+      overlay.style.top = (cy - size.h / 2) + 'px';
+      overlay.style.transform = 'rotate(' + rotationOf(current) + 'deg)';
+    }
+
+    function select(img) {
+      if (!on || !img || img.tagName !== 'IMG') return;
+      if (!overlay) build();
+      current = img;
+      overlay.hidden = false;
+      overlay.style.display = 'block';   // a host's div rule must not beat the visible state
+      position();
+    }
+
+    function deselect() {
+      current = null;
+      if (overlay) { overlay.hidden = true; overlay.style.display = 'none'; }
+    }
+
+    function startResize(e) {
+      if (!current) return;
+      e.preventDefault(); e.stopPropagation();
+      var r = current.getBoundingClientRect();
+      drag = { kind: 'resize', startX: e.clientX, startW: layoutSize(current).w, ratio: r.height ? r.width / r.height : 1, img: current };
+      e.target.setPointerCapture && e.target.setPointerCapture(e.pointerId);
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', endDrag);
+    }
+
+    function startRotate(e) {
+      if (!current) return;
+      e.preventDefault(); e.stopPropagation();
+      var r = current.getBoundingClientRect();
+      var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      drag = { kind: 'rotate', cx: cx, cy: cy, start: rotationOf(current), a0: Math.atan2(e.clientY - cy, e.clientX - cx), img: current };
+      e.target.setPointerCapture && e.target.setPointerCapture(e.pointerId);
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', endDrag);
+    }
+
+    function onMove(e) {
+      if (!drag) return;
+      if (drag.kind === 'resize') {
+        var w = Math.max(cfg.minSize, drag.startW + (e.clientX - drag.startX));
+        resize(drag.img, w);
+      } else {
+        var a = Math.atan2(e.clientY - drag.cy, e.clientX - drag.cx);
+        var deg = drag.start + (a - drag.a0) * 180 / Math.PI;
+        applyRotation(drag.img, Math.round(deg / cfg.step) * cfg.step);
+      }
+      position();
+    }
+
+    function endDrag() {
+      if (!drag) return;
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', endDrag);
+      drag = null;
+      ed.emit('change');
+      ed._setDirty && ed._setDirty(true);
+      if (ed._pushHistory) ed._pushHistory();
+      position();
+    }
+
+    // Public methods accept only an <img>; anything else returns null instead of throwing.
+    function isImage(img) { return !!img && img.nodeName === 'IMG'; }
+
+    /** Sets the width (height follows the picture's proportions). Returns the new size. */
+    function resize(img, w) {
+      var ratio = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : null;
+      var curr = layoutSize(img);
+      var aspect = ratio || (curr.h ? curr.w / curr.h : 1);
+      var width = Math.max(cfg.minSize, Math.round(w));
+      var height = Math.max(cfg.minSize, Math.round(width / aspect));
+      img.setAttribute('width', String(width));
+      img.setAttribute('height', String(height));
+      // An inline style size (for example style="width:300px") overrides the attributes.
+      img.style.width = width + 'px';
+      img.style.height = height + 'px';
+      return { width: width, height: height };
+    }
+
+    // Selecting an image on click; clicking elsewhere clears the selection.
+    var host = ed.editable;
+    function onClick(e) {
+      var target = e.target;
+      if (target && target.tagName === 'IMG' && host.contains(target)) select(target);
+      else deselect();
+    }
+    function onEscape(e) { if (e.key === 'Escape') deselect(); }
+    // A click anywhere outside the image and its handles clears the selection.
+    function onOutside(e) {
+      if (!current) return;
+      var target = e.target;
+      if (target === current || (overlay && overlay.contains(target))) return;
+      deselect();
+    }
+    host.addEventListener('click', onClick);
+    document.addEventListener('keydown', onEscape);
+    document.addEventListener('pointerdown', onOutside);
+    window.addEventListener('resize', position);
+    host.addEventListener('scroll', position);
+    document.addEventListener('scroll', position, true);
+    // The page-level listeners outlive the editor, so they are removed with it.
+    ed.on('destroy', function () {
+      host.removeEventListener('click', onClick);
+      document.removeEventListener('keydown', onEscape);
+      document.removeEventListener('pointerdown', onOutside);
+      window.removeEventListener('resize', position);
+      host.removeEventListener('scroll', position);
+      document.removeEventListener('scroll', position, true);
+    });
+
+    this._imageResize = {
+      enabled: function () { return on; },
+      /** Focuses the resize handle, so a keyboard user can adjust a selected image. */
+      focusHandle: function () {
+        var handle = overlay && overlay.querySelector('.aurora-img-resize');
+        if (handle) { handle.focus(); return true; }
+        return false;
+      },
+      setEnabled: function (value) { on = !!value; if (!on) deselect(); return this; },
+      select: select,
+      deselect: deselect,
+      rotate: function (img, deg) {
+        if (!isImage(img)) return null;
+        var a = applyRotation(img, deg); if (current === img) position(); return a;
+      },
+      resize: function (img, w) {
+        if (!isImage(img)) return null;
+        var s = resize(img, w); if (current === img) position(); return s;
+      }
+    };
+  };
+
+  /** Selects an image and shows the resize/rotate overlay over it. */
+  P.selectImage = function (img) {
+    if (this._imageResize) this._imageResize.select(img);
+    return this;
+  };
+
+  /** Removes the overlay. */
+  P.deselectImage = function () {
+    if (this._imageResize) this._imageResize.deselect();
+    return this;
+  };
+
+  /** Focuses the resize handle. Returns false when no image is selected. */
+  P.focusImageHandle = function () {
+    return this._imageResize ? this._imageResize.focusHandle() : false;
+  };
+
+  /** Sets an image's rotation in degrees, normalised to -180..180. Returns the angle. */
+  P.rotateImage = function (img, deg) {
+    return this._imageResize ? this._imageResize.rotate(img, deg) : null;
+  };
+
+  /** Sets an image's width, keeping its proportions. Returns { width, height }. */
+  P.resizeImage = function (img, width) {
+    return this._imageResize ? this._imageResize.resize(img, width) : null;
+  };
+
+  P.imageResizeEnabled = function () { return this._imageResize ? this._imageResize.enabled() : false; };
+
+  P.setImageResizeEnabled = function (on) {
+    if (this._imageResize) this._imageResize.setEnabled(on);
+    return this;
+  };
+})(window.AuroraDocs);
+
+
+/* ===== aurora-image-slots.js ===== */
+/* AuroraDocs — built-in image slots.
+ *
+ * A snippet or template can mark an image as a slot: <img data-aurora-slot="hero" src="...">.
+ * Clicking a slot opens the file manager in image mode; the picked file replaces the slot's
+ * picture, and the editor is marked changed.
+ *
+ * Slots show a dashed outline while the feature is on. The outline is a UI marker and is removed
+ * from the saved HTML, so the content stays clean.
+ *
+ * Option:
+ *   imageSlots: { enabled: true, onPick: null }
+ *     enabled  false turns the outline and the click picker off
+ *     onPick   function(slotName, url, ref) called after a pick
+ *
+ * Public methods: imageSlots() lists the slot names; pickImageSlot(name) opens the picker for one;
+ * imageSlotsEnabled(), setImageSlotsEnabled(on).
+ */
+(function (AuroraDocs) {
+  'use strict';
+  var P = AuroraDocs.prototype;
+  var SLOT_ATTR = 'data-aurora-slot';
+  var MARK_CLASS = 'aurora-slot-mark';
+
+  P._initImageSlots = function () {
+    var ed = this;
+    var opts = this.options.imageSlots || {};
+    var on = opts.enabled !== false;
+
+    function editable() { return ed.editable; }
+
+    function slotImages() {
+      var root = editable();
+      return root ? Array.prototype.slice.call(root.querySelectorAll('img[' + SLOT_ATTR + ']')) : [];
+    }
+
+    function markSlots() {
+      slotImages().forEach(function (img) {
+        if (on) {
+          img.classList.add(MARK_CLASS);
+          img.setAttribute('title', ed.t('imageSlotsHint'));
+        } else {
+          img.classList.remove(MARK_CLASS);
+          img.removeAttribute('title');
+        }
+      });
+    }
+
+    // Pick a file for one slot. Resolves to the URL, or null if the writer cancelled.
+    function pick() {
+      return new Promise(function (resolve) {
+        var done = false;
+        ed.openFileManager({
+          mode: 'image',
+          onPick: function (url) {
+            if (done) return;
+            done = true;
+            resolve(url);
+          },
+          // The picker closed without a pick.
+          onCancel: function () { if (!done) { done = true; resolve(null); } }
+        });
+      });
+    }
+
+    function applyUrl(slotName, img, url, ref) {
+      // Accept only a URL the sanitiser keeps: parse it as an image and read the src back.
+      // A script scheme or other unsafe address comes back without a src, so it is refused.
+      var probe = document.createElement('div');
+      AuroraDocs.setHTML(probe, ed.sanitize('<img>'));
+      probe.firstChild.setAttribute('src', url);
+      var kept = ed.sanitize(probe.innerHTML);
+      var keptDom = document.createElement('div');
+      AuroraDocs.setHTML(keptDom, kept);
+      var keptSrc = keptDom.querySelector('img') && keptDom.querySelector('img').getAttribute('src');
+      if (!keptSrc || keptSrc !== url) {
+        ed.notify(ed.t('imageSlotsBadFile') || 'That file cannot be used as an image.', 'error');
+        return false;
+      }
+      img.setAttribute('src', url);
+      if (ref && ref.name && !img.getAttribute('alt')) img.setAttribute('alt', ref.name.replace(/\.[a-z0-9]+$/i, ''));
+      ed._setDirty(true);
+      ed.emit('change');
+      if (typeof opts.onPick === 'function') opts.onPick(slotName, url, ref);
+      return true;
+    }
+
+    function findSlot(name) {
+      return slotImages().filter(function (img) { return img.getAttribute(SLOT_ATTR) === name; })[0] || null;
+    }
+
+    function openSlot(img) {
+      var name = img.getAttribute(SLOT_ATTR);
+      pick(name).then(function (url) {
+        if (url == null) return;
+        var target = findSlot(name) || img;
+        applyUrl(name, target, url, null);
+      });
+    }
+
+    // Clicking a slot image opens the picker for that slot.
+    editable() && editable().addEventListener('click', function (e) {
+      var img = e.target && e.target.closest ? e.target.closest('img[' + SLOT_ATTR + ']') : null;
+      if (!img || !on) return;
+      e.preventDefault();
+      openSlot(img);
+    });
+
+    // Keyboard access: a slot image takes focus with Tab, and Enter or Space opens its picker.
+    // The browser moves focus out of a focused image before Enter is handled, so Enter is matched
+    // on the caret instead: when the caret sits right next to a slot, Enter opens it.
+    function slotNextToCaret() {
+      var sel = window.getSelection();
+      if (!sel || !sel.rangeCount || !sel.isCollapsed) return null;
+      var r = sel.getRangeAt(0), node = r.startContainer, off = r.startOffset;
+      var el = node.nodeType === 1 ? node : node.parentNode;
+      if (!el || !editable() || !editable().contains(el)) return null;
+      var before = node.nodeType === 1 ? node.childNodes[off - 1] : (off === 0 ? node.previousSibling : null);
+      var after = node.nodeType === 1 ? node.childNodes[off] : (off === node.textContent.length ? node.nextSibling : null);
+      var cand = [before, after];
+      for (var i = 0; i < cand.length; i++) {
+        var c = cand[i];
+        if (c && c.nodeType === 1 && c.matches && c.matches('img[' + SLOT_ATTR + ']')) return c;
+      }
+      return null;
+    }
+
+    function keyboardSlot(e) {
+      if (!on) return;
+      var target = e.target;
+      var focusedSlot = target && target.nodeType === 1 && target.matches && target.matches('img[' + SLOT_ATTR + ']') ? target : null;
+      if (e.key === ' ' || e.key === 'Spacebar') {
+        if (!focusedSlot) return;
+        e.preventDefault(); e.stopPropagation();
+        openSlot(focusedSlot);
+        return;
+      }
+      if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        var next = focusedSlot || slotNextToCaret();
+        if (!next) return;
+        e.preventDefault(); e.stopPropagation();
+        openSlot(next);
+      }
+    }
+    editable() && editable().addEventListener('keydown', keyboardSlot, true);
+
+    function markFocusable() {
+      slotImages().forEach(function (img) {
+        if (on) {
+          img.setAttribute('tabindex', '0');
+          img.setAttribute('role', 'button');
+          img.setAttribute('aria-label', (img.getAttribute('alt') || img.getAttribute(SLOT_ATTR)) + ' – change image');
+        } else {
+          img.removeAttribute('tabindex');
+          img.removeAttribute('role');
+          img.removeAttribute('aria-label');
+        }
+      });
+    }
+
+    ed.on('change', function () { markSlots(); markFocusable(); });
+    ed.on('ready', function () { markSlots(); markFocusable(); });
+
+    this._imageSlots = {
+      slots: function () {
+        return slotImages().map(function (img) { return img.getAttribute(SLOT_ATTR); });
+      },
+      pick: function (name) {
+        return pick(name).then(function (url) {
+          if (url == null) return null;
+          var img = findSlot(name);
+          // Resolve null for a refused address, so the caller never receives an unsafe URL.
+          if (!img || !applyUrl(name, img, url, null)) return null;
+          return url;
+        });
+      },
+      enabled: function () { return on; },
+      setEnabled: function (value) { on = !!value; markSlots(); markFocusable(); return this; }
+    };
+  };
+
+  /** The slot names found in the document, in order. */
+  P.imageSlots = function () { return this._imageSlots ? this._imageSlots.slots() : []; };
+
+  /** Opens the file manager for a named slot. Resolves to the URL, or null. */
+  P.pickImageSlot = function (name) {
+    return this._imageSlots ? this._imageSlots.pick(name) : Promise.resolve(null);
+  };
+
+  P.imageSlotsEnabled = function () { return this._imageSlots ? this._imageSlots.enabled() : false; };
+
+  P.setImageSlotsEnabled = function (on) {
+    if (this._imageSlots) this._imageSlots.setEnabled(on);
+    return this;
+  };
+})(window.AuroraDocs);
+
+
+/* ===== aurora-alt-prompt.js ===== */
+/* AuroraDocs — built-in alt-text prompt.
+ *
+ * After an edit, any image with no useful alt text gets a small prompt: type a description, or
+ * mark the image decorative. The prompt is removed from the saved HTML, so it never leaks into
+ * content.
+ *
+ * "No useful alt" means: no alt attribute, a blank alt (unless it is marked decorative), or an
+ * alt that is only a file name such as IMG_2041.jpg or photo-1.png.
+ *
+ * Option:
+ *   altPrompt: { enabled: true, fileName: true }
+ *     enabled   false starts with the prompts off
+ *     fileName  false does not treat file-name-like alt text as missing
+ *
+ * Public methods: checkAltText() lists the sources of the images that need text;
+ * altPromptEnabled(), setAltPromptEnabled(on).
+ */
+(function (AuroraDocs) {
+  'use strict';
+  var P = AuroraDocs.prototype;
+  var FILE_NAME = /\.(jpe?g|png|gif|webp|svg|avif|bmp|tiff?|heic)$/i;
+  var PROMPT_ATTR = 'data-aurora-alt-prompt';
+
+  function needsText(img, fileNameCheck) {
+    if (img.getAttribute('role') === 'presentation' || img.getAttribute('aria-hidden') === 'true') return false;
+    if (!img.hasAttribute('alt')) return true;
+    var alt = img.getAttribute('alt').trim();
+    if (alt === '') return img.getAttribute('data-decorative') !== 'true';
+    return fileNameCheck && FILE_NAME.test(alt);
+  }
+
+  P._initAltPrompt = function () {
+    var ed = this;
+    var cfg = Object.assign({ enabled: true, fileName: true }, this.options.altPrompt || {});
+    var on = cfg.enabled !== false;
+    var t = function (k) { return ed.t(k); };
+    var scheduled = false;
+
+    function imagesNeedingText() {
+      return Array.prototype.filter.call(ed.editable.querySelectorAll('img'), function (img) {
+        return needsText(img, cfg.fileName);
+      });
+    }
+
+    /** Removes any prompts we added. Nothing else is touched. */
+    function clearPrompts() {
+      Array.prototype.forEach.call(ed.editable.querySelectorAll('[' + PROMPT_ATTR + ']'), function (n) { n.parentNode.removeChild(n); });
+    }
+
+    function describe(img, prompt) {
+      var input = prompt.querySelector('input');
+      var value = input.value.trim();
+      if (!value) { input.focus(); return; }
+      img.setAttribute('alt', value);
+      img.removeAttribute('data-decorative');
+      prompt.parentNode.removeChild(prompt);
+      ed.afterEdit();
+    }
+
+    function markDecorative(img, prompt) {
+      img.setAttribute('alt', '');
+      img.setAttribute('data-decorative', 'true');
+      prompt.parentNode.removeChild(prompt);
+      ed.afterEdit();
+    }
+
+    function promptFor(img) {
+      var box = document.createElement('div');
+      box.setAttribute(PROMPT_ATTR, '');
+      box.setAttribute('data-aurora-ui', '');
+      box.setAttribute('contenteditable', 'false');
+      box.className = 'aurora-alt-prompt';
+      var label = document.createElement('label');
+      label.textContent = t('altPromptLabel');
+      var input = document.createElement('input');
+      input.type = 'text';
+      input.placeholder = t('altPromptHint');
+      input.setAttribute('aria-label', t('altPromptLabel'));
+      label.appendChild(input);
+      var save = document.createElement('button');
+      save.type = 'button';
+      save.textContent = t('altPromptSave');
+      save.addEventListener('click', function () { describe(img, box); });
+      var deco = document.createElement('button');
+      deco.type = 'button';
+      deco.textContent = t('altPromptDecorative');
+      deco.addEventListener('click', function () { markDecorative(img, box); });
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); describe(img, box); }
+      });
+      box.appendChild(label);
+      box.appendChild(save);
+      box.appendChild(deco);
+      return box;
+    }
+
+    /**
+     * Brings the prompts in line with the images. A prompt that already belongs to an image
+     * still needing text is kept as it is, so typing in it is not lost when the editor re-runs
+     * this after each keystroke. Prompts for images that no longer need text are removed, and
+     * new ones are added.
+     */
+    function refresh() {
+      if (!on) { clearPrompts(); return; }
+      var wanted = imagesNeedingText();
+      var existing = Array.prototype.slice.call(ed.editable.querySelectorAll('[' + PROMPT_ATTR + ']'));
+      existing.forEach(function (box) {
+        var img = box.previousElementSibling;
+        if (!img || wanted.indexOf(img) < 0) box.parentNode.removeChild(box);
+      });
+      wanted.forEach(function (img) {
+        var next = img.nextElementSibling;
+        if (next && next.hasAttribute && next.hasAttribute(PROMPT_ATTR)) return;
+        img.parentNode.insertBefore(promptFor(img), img.nextSibling);
+      });
+    }
+
+    function schedule() {
+      if (scheduled) return;
+      scheduled = true;
+      setTimeout(function () { scheduled = false; refresh(); }, 0);
+    }
+
+    ed.on('change', schedule);
+    ed.on('ready', refresh);
+
+    this._altPrompt = {
+      enabled: function () { return on; },
+      setEnabled: function (value) { on = !!value; refresh(); return this; },
+      check: function () { return imagesNeedingText().map(function (img) { return img.getAttribute('src'); }); }
+    };
+  };
+
+  /** The sources of the images that still need alt text. */
+  P.checkAltText = function () { return this._altPrompt ? this._altPrompt.check() : []; };
+
+  P.altPromptEnabled = function () { return this._altPrompt ? this._altPrompt.enabled() : false; };
+
+  P.setAltPromptEnabled = function (on) {
+    if (this._altPrompt) this._altPrompt.setEnabled(on);
+    return this;
+  };
+})(window.AuroraDocs);
+
+
+/* ===== aurora-ui.js ===== */
+/* AuroraDocs — UI: toolbar, popovers, colour, fonts, context menu, keyboard and code view. */
+(function (AuroraDocs) {
+  'use strict';
+  var P = AuroraDocs.prototype;
+  var make = AuroraDocs.make;
+
+  /* ---------- icons ---------- */
+
+  // Active SVG elements are dropped from an icon before it is shown. Matching on the DOM rather
+  // than on the text matters: an attribute split by a "/" or a newline slips past a regex.
+  var SVG_DROP = /^(script|foreignObject|iframe|object|embed|audio|video|animate|animateMotion|animateTransform|set)$/i;
+
+  function cleanSVG(text) {
+    if (!text) return null;
+    // Parsed in an inert <template>: nothing in an icon can run while it is being cleaned.
+    var tpl = document.createElement('template');
+    AuroraDocs.setHTML(tpl, String(text)
+      .replace(/<\?xml[\s\S]*?\?>/gi, '')
+      .replace(/<!DOCTYPE[\s\S]*?>/gi, ''));
+    var svg = tpl.content.querySelector('svg');
+    if (!svg) return null;
+    Array.prototype.slice.call(svg.querySelectorAll('*')).forEach(function (el) {
+      if (SVG_DROP.test(el.localName || el.nodeName)) el.parentNode.removeChild(el);
+    });
+    // Check the root as well as every remaining node: the root can carry handlers too.
+    [svg].concat(Array.prototype.slice.call(svg.querySelectorAll('*'))).forEach(function (el) {
+      Array.prototype.slice.call(el.attributes || []).forEach(function (attr) {
+        var name = attr.name.toLowerCase();
+        var value = String(attr.value || '').replace(/[\u0000-\u001F\u007F\s]+/g, '');
+        if (name.indexOf('on') === 0) { el.removeAttribute(attr.name); return; }
+        if ((name === 'href' || name === 'xlink:href' || name === 'src') && /^(javascript|vbscript|data):/i.test(value)) {
+          el.removeAttribute(attr.name);
+        }
+      });
+    });
+    return svg.outerHTML;
+  }
+
+  /** Command names are camelCase (alignLeft); icon files and keys are kebab-case (align-left). */
+  function iconKey(name) {
+    return String(name).replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+  }
+
+  P._iconNode = function (name) {
+    var svg = cleanSVG(this._icons[iconKey(name)]);
+    var span = make('span', { class: 'aurora-icon', 'aria-hidden': 'true' });
+    if (svg) {
+      var tpl = document.createElement('template');
+      AuroraDocs.setHTML(tpl, svg);
+      var el = tpl.content.querySelector('svg');
+      if (el) {
+        el.setAttribute('focusable', 'false');
+        span.appendChild(document.importNode(el, true));
+        return span;
+      }
+    }
+    return null;
+  };
+
+  /* ---------- shortcut labels ---------- */
+
+  P._shortcutFor = function (cmd) {
+    var keys = this.options.shortcuts && this.options.shortcuts.keys || {};
+    var combo = keys[cmd.name] || cmd.shortcut;
+    return combo || null;
+  };
+
+  // The shortcut of a command looked up by name, or null. Menu items use it so the key they show
+  // always matches the command they run, including any custom key set in the options.
+  P._cmdShortcut = function (name) {
+    var cmd = this.commands && this.commands.get(name);
+    return cmd ? this._shortcutFor(cmd) : null;
+  };
+
+  // The ARIA form of a combo (aria-keyshortcuts): Mod becomes Meta on Mac and Control elsewhere.
+  P._ariaKeys = function (combo) {
+    if (!combo) return '';
+    return combo.split('+').map(function (p) {
+      var k = p.trim();
+      if (/^mod$/i.test(k)) return AuroraDocs.isMac ? 'Meta' : 'Control';
+      if (/^alt$/i.test(k)) return 'Alt';
+      if (/^shift$/i.test(k)) return 'Shift';
+      return k.length === 1 ? k.toUpperCase() : k.charAt(0).toUpperCase() + k.slice(1);
+    }).join('+');
+  };
+
+  P._shortcutLabel = function (combo) {
+    if (!combo) return '';
+    return combo.split('+').map(function (p) {
+      var k = p.trim();
+      if (/^mod$/i.test(k)) return AuroraDocs.isMac ? '⌘' : 'Ctrl';
+      if (/^alt$/i.test(k)) return AuroraDocs.isMac ? '⌥' : 'Alt';
+      if (/^shift$/i.test(k)) return AuroraDocs.isMac ? '⇧' : 'Shift';
+      return k.length === 1 ? k.toUpperCase() : k.charAt(0).toUpperCase() + k.slice(1);
+    }).join(AuroraDocs.isMac ? '' : '+');
+  };
+
+  /* ---------- toolbar rendering ---------- */
+
+  /** Keeps the save button's dirty or clean class in step with the editor's dirty flag. */
+  P._syncSaveButton = function () {
+    var saveBtn = this.toolbar && this.toolbar.querySelector('[data-cmd="save"]');
+    if (!saveBtn) return;
+    var state = this._saveState || 'idle';
+    saveBtn.classList.toggle('aurora-save-dirty', !!this._dirty);
+    saveBtn.classList.toggle('aurora-save-clean', !this._dirty);
+    saveBtn.classList.toggle('aurora-save-saving', state === 'saving');
+    saveBtn.classList.toggle('aurora-save-saved', state === 'saved');
+    saveBtn.classList.toggle('aurora-save-error', state === 'error');
+    saveBtn.setAttribute('aria-busy', state === 'saving' ? 'true' : 'false');
+    var suffix = state === 'saving' ? this.t('saving') : state === 'saved' ? this.t('saved') : state === 'error' ? this.t('saveFailed') : '';
+    saveBtn.setAttribute('aria-label', this.t('save') + (suffix ? ' — ' + suffix : ''));
+  };
+
+  /** Ribbon mode: a tabbed Office-style bar. It needs a horizontal toolbar, so side placements keep the flat bar. */
+  P._ribbonOn = function () {
+    return !!this.options.ribbon && this.options.placement === 'top';
+  };
+
+  /** true or a layout object; callers always see an object. */
+  P._ribbonConfig = function () {
+    var r = this.options.ribbon;
+    return r && typeof r === 'object' ? r : {};
+  };
+
+  /** The contextual tab for the caret: table, image or link, or null in ordinary text. */
+  P._ribbonContext = function () {
+    if (!this._ribbonOn() || this._locked || this.mode !== 'wysiwyg') return null;
+    var r = this._currentRange();
+    if (!r || !this.editable.contains(r.startContainer)) return null;
+    var n = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentNode;
+    var found = {};
+    if (n && n.nodeName === 'IMG') found.image = true;
+    var at = r.startContainer.nodeType === 1 && r.startContainer.childNodes[r.startOffset];
+    if (at && at.nodeName === 'IMG') found.image = true;
+    while (n && n !== this.editable) {
+      if (n.nodeName === 'IMG') found.image = true;
+      else if (n.nodeName === 'A') found.link = true;
+      else if (n.nodeName === 'TABLE') found.table = true;
+      n = n.parentNode;
+    }
+    if (found.image) return 'image';
+    if (found.link) return 'link';
+    if (found.table) return 'table';
+    return null;
+  };
+
+  /**
+   * Rebuilding only when the caret crosses into or out of a table, image or link keeps selection
+   * cheap. Entering a context activates its tab and remembers the tab to return to; leaving goes
+   * back to that tab, unless the user has already picked another tab while inside the context.
+   */
+  P._syncRibbonContext = function () {
+    if (!this._ribbonOn()) return;
+    var next = this._ribbonContext();
+    if (next === this._ribbonContextId || this._openPopover) return;
+    var prevContext = this._ribbonContextId;
+    this._ribbonContextId = next;
+    if (next) {
+      // Only a real tab is remembered; a context switch keeps the tab from before the first one.
+      if (this._ribbonTab !== prevContext) this._ribbonPrevTab = this._ribbonTab;
+      this._ribbonTab = next;
+    } else {
+      if (this._ribbonTab === prevContext) this._ribbonTab = this._ribbonPrevTab || 'home';
+      this._ribbonPrevTab = null;
+    }
+    this._renderToolbar();
+  };
+
+  /** On phones, "auto" puts the toolbar below the text; explicit bottom does so at every width. */
+  P._applyMobileToolbar = function () {
+    if (!this.root || this.options.placement !== 'top') return;
+    var mode = this.options.mobileToolbar || 'top';
+    var narrow = window.matchMedia && window.matchMedia('(max-width: 640px)').matches;
+    var on = mode === 'bottom' || (mode === 'auto' && narrow);
+    this.root.classList.toggle('aurora-mobile-bottom', !!on);
+  };
+
+  /**
+   * The four command menus. Grouped menus register them as dropdowns and the ribbon uses the same
+   * member lists as tabs, so adding a command to Insert cannot add it in one mode and miss it in the other.
+   */
+  P._menuGroups = function () {
+    return [
+      { name: 'insertMenu', icon: 'image', accessKey: 'i', members: ['link', 'image', 'video', 'audio', 'map', 'table', 'hr', 'codeBlock', 'footnote', 'comment', 'emoji', 'templates', 'snippets'] },
+      { name: 'reviewMenu', icon: 'revisions', accessKey: 'r', members: ['trackChanges', 'revisions', 'commentList', 'spellcheck', 'linkCheck', 'a11yCheck'] },
+      { name: 'viewMenu', icon: 'fullscreen', accessKey: 'v', handlesCode: true, members: ['readOnly', 'theme-select', 'blocks'] },
+      { name: 'moreMenu', icon: 'help', accessKey: 'm', members: ['print', 'markdown', 'seo', 'google-fonts', 'help', 'about'] }
+    ];
+  };
+
+  var GROUP_LABELS = {
+    history: 'groupHistory', text: 'groupText', font: 'groupFont', inline: 'groupInline',
+    colour: 'groupColour', align: 'groupAlign', lists: 'groupLists', insert: 'groupInsert',
+    view: 'groupView', file: 'groupFile', about: 'groupAbout', plugin: 'groupPlugins', review: 'groupReview',
+    tableRows: 'groupTableRows', tableCells: 'groupTableCells', tableData: 'groupTableData',
+    image: 'groupImage', link: 'groupLink'
+  };
+
+  /** The caption under a ribbon group. Unknown plugin groups fall back to the group name. */
+  P._groupLabel = function (group) {
+    var key = GROUP_LABELS[group];
+    if (key) return this.t(key);
+    var name = String(group || '');
+    return name.charAt(0).toUpperCase() + name.slice(1);
+  };
+
+  /**
+   * The tabs and their commands. Default tabs are Home plus the four menu tabs; a `ribbon.tabs`
+   * array replaces them. Commands may name a tab/group/order with `ribbonTab`, `ribbonGroup` and
+   * `ribbonOrder`, so plugins and applications can place their work without touching this map.
+   */
+  P._ribbonTabs = function () {
+    var self = this;
+    var cfg = this._ribbonConfig();
+    var custom = !!(cfg.tabs && cfg.tabs.length);
+    var menu = this._menuGroups();
+    var inMenu = {};
+    menu.forEach(function (g) {
+      var tab = g.name.replace(/Menu$/, '');
+      g.members.forEach(function (m) { inMenu[m] = tab; });
+    });
+    // Tabs in strip order, with their command names.
+    var tabs = [];
+    if (custom) {
+      cfg.tabs.forEach(function (tab) { tabs.push({ id: String(tab.id), label: tab.label || tab.id, members: (tab.members || []).slice() }); });
+    } else {
+      tabs.push({ id: 'home', label: 'ribbonHome', members: [] });
+      menu.forEach(function (g) { tabs.push({ id: g.name.replace(/Menu$/, ''), label: g.name, members: g.members.slice() }); });
+    }
+    var byId = {};
+    var inTab = {};
+    tabs.forEach(function (t) {
+      byId[t.id] = t;
+      t.members.forEach(function (m) { inTab[m] = t.id; });
+    });
+    var extra = [];
+    this.commands.forEach(function (cmd) {
+      if (self.features[cmd.name] === false || cmd.hidden || cmd.contextual || inTab[cmd.name]) return;
+      // A custom layout is exact: only its members and commands that explicitly name one of its tabs appear.
+      var target = cmd.ribbonTab && byId[cmd.ribbonTab] ? cmd.ribbonTab
+        : custom ? null
+        : inMenu[cmd.name] || (byId.home ? 'home' : null);
+      if (target) extra.push({ cmd: cmd, tab: target });
+    });
+    extra.sort(function (a, b) {
+      var ao = a.cmd.ribbonOrder, bo = b.cmd.ribbonOrder;
+      return ao == null ? (bo == null ? 0 : 1) : bo == null ? -1 : ao - bo;
+    });
+    extra.forEach(function (item) { byId[item.tab].members.push(item.cmd.name); });
+    var out = tabs.map(function (tab) {
+      return {
+        id: tab.id, label: tab.label,
+        commands: tab.members.map(function (m) { return self.commands.get(m); })
+          .filter(function (cmd) { return !!cmd && self.features[cmd.name] !== false && !cmd.hidden; })
+      };
+    }).filter(function (tab) { return tab.commands.length; });
+    var hiddenTabs = (this._ribbonCustom && this._ribbonCustom.hiddenTabs) || [];
+    if (hiddenTabs.length) out = out.filter(function (tab) { return hiddenTabs.indexOf(tab.id) < 0; });
+    var context = this._ribbonContext();
+    if (context) {
+      var contextual = [];
+      this.commands.forEach(function (cmd) {
+        if (cmd.contextual === context && self.features[cmd.name] !== false) contextual.push(cmd);
+      });
+      contextual.sort(function (a, b) { return (a.ribbonOrder || 0) - (b.ribbonOrder || 0); });
+      if (contextual.length) out.push({ id: context, label: context + 'Tab', commands: contextual, contextual: true });
+    }
+    return out;
+  };
+
+  /** Renders the tab strip, Quick Access, the overflow controls and every panel. */
+  P._renderRibbon = function () {
+    var self = this;
+    var cfg = this._ribbonConfig();
+    if (this._ribbonMinimized === undefined) this._ribbonMinimized = !!cfg.minimized;
+    var tabs = this._ribbonTabs();
+    if (!tabs.length) return;
+    var active = this._ribbonTab;
+    if (!tabs.some(function (t) { return t.id === active; })) active = tabs[0].id;
+    this._ribbonTab = active;
+    var prefix = 'aurora-rb-' + this.uid + '-';
+    var qat = this._buildRibbonQat(cfg);
+    if (qat) this.toolbar.appendChild(qat);
+    // The pin is not a tab, so the tablist sits inside a strip that can also hold it.
+    var tabbar = make('div', { class: 'aurora-ribbon-tabs' });
+    var tablist = make('div', { class: 'aurora-ribbon-tablist', role: 'tablist', 'aria-label': this.t('ribbon') });
+    var panels = make('div', { class: 'aurora-ribbon-panels' });
+    tabs.forEach(function (tab) {
+      var selected = tab.id === active;
+      var tabId = prefix + 'tab-' + tab.id;
+      var panelId = prefix + 'panel-' + tab.id;
+      var btn = make('button', {
+        type: 'button', role: 'tab', class: 'aurora-ribbon-tab' + (tab.contextual ? ' aurora-ribbon-tab-contextual' : ''), id: tabId, 'data-ribbon-tab': tab.id,
+        'aria-controls': panelId, 'aria-selected': String(selected), tabindex: selected ? '0' : '-1',
+        text: self.t(tab.label)
+      });
+      // No mousedown guard here: a tab is navigation, so a click should also move focus to it.
+      btn.addEventListener('click', function () { self._selectRibbonTab(tab.id, false); });
+      btn.addEventListener('keydown', function (e) {
+        var i = tabs.indexOf(tab), next = -1;
+        if (e.key === 'ArrowRight') next = (i + 1) % tabs.length;
+        else if (e.key === 'ArrowLeft') next = (i - 1 + tabs.length) % tabs.length;
+        else if (e.key === 'Home') next = 0;
+        else if (e.key === 'End') next = tabs.length - 1;
+        if (next < 0) return;
+        e.preventDefault();
+        self._selectRibbonTab(tabs[next].id, true);
+      });
+      tablist.appendChild(btn);
+
+      var panel = make('div', {
+        class: 'aurora-ribbon-panel', role: 'tabpanel', id: panelId, 'aria-labelledby': tabId,
+        'data-ribbon-panel': tab.id
+      });
+      panel.hidden = !selected;
+      var lastGroup = null, body = null;
+      tab.commands.forEach(function (cmd) {
+        var group = cmd.ribbonGroup || cmd.group;
+        if (group !== lastGroup) {
+          lastGroup = group;
+          var label = self._groupLabel(group);
+          body = make('div', { class: 'aurora-ribbon-group-body' });
+          panel.appendChild(make('div', { class: 'aurora-ribbon-group', role: 'group', 'aria-label': label }, [
+            body, make('span', { class: 'aurora-ribbon-group-label', text: label })
+          ]));
+        }
+        var control = self._buildControl(cmd);
+        if (control) body.appendChild(control);
+      });
+      // A group that does not fit on the first row moves into this button's flyout as a unit.
+      var overflow = make('button', {
+        type: 'button', class: 'aurora-btn aurora-ribbon-overflow', hidden: true,
+        'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-label': self.t('ribbonMoreGroups')
+      }, [make('span', { class: 'aurora-ribbon-overflow-label', text: self.t('ribbonOverflow') })]);
+      overflow.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      overflow.addEventListener('click', function () { self._openRibbonOverflow(overflow); });
+      panel.appendChild(overflow);
+      panels.appendChild(panel);
+    });
+    tabbar.appendChild(tablist);
+    var min = make('button', {
+      type: 'button', class: 'aurora-btn aurora-ribbon-min',
+      'aria-label': this.t('ribbonMinimize'), 'aria-expanded': String(!this._ribbonMinimized), 'data-tooltip': this.t('ribbonMinimize')
+    }, [make('span', { class: 'aurora-ribbon-min-glyph', text: '▴' })]);
+    min.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    min.addEventListener('click', function () { self._setRibbonMinimized(!self._ribbonMinimized); });
+    tabbar.appendChild(min);
+    var customize = make('button', {
+      type: 'button', class: 'aurora-btn aurora-ribbon-customize',
+      'aria-label': this.t('customizeRibbon'), 'data-tooltip': this.t('customizeRibbon'), 'aria-haspopup': 'dialog'
+    }, [make('span', { class: 'aurora-ribbon-customize-glyph', text: '\u2699', 'aria-hidden': 'true' })]);
+    customize.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    customize.addEventListener('click', function () { self.openRibbonCustomize(); });
+    tabbar.appendChild(customize);
+    this.toolbar.appendChild(tabbar);
+    this.toolbar.appendChild(panels);
+    this._setRibbonMinimized(!!this._ribbonMinimized, false);
+    this._setupRibbonOverflow();
+  };
+
+  /** Small always-visible buttons above the tabs, like Office's Quick Access Toolbar. */
+  P._buildRibbonQat = function (cfg) {
+    var self = this;
+    var custom = this._ribbonCustom && this._ribbonCustom.quickAccess;
+    var names = Array.isArray(custom) ? custom.slice() : (cfg.quickAccess === false ? [] : (cfg.quickAccess || ['commandPalette', 'save', 'undo', 'redo']));
+    if (!names.length) return null;
+    var wrap = make('div', { class: 'aurora-ribbon-qat', role: 'toolbar', 'aria-label': this.t('ribbonQuickAccess') });
+    names.forEach(function (name) {
+      var cmd = self.commands.get(name);
+      if (!cmd || self.features[name] === false || (!cmd.run && !cmd.popover)) return;
+      var label = self.t(cmd.label || cmd.name);
+      var icon = self._iconNode(cmd.icon || cmd.name);
+      var btn = make('button', {
+        type: 'button', class: 'aurora-btn aurora-qat-btn' + (icon ? ' has-icon' : ''), 'data-cmd': name,
+        'aria-label': label, 'data-tooltip': label, title: label
+      }, icon ? [icon] : [make('span', { class: 'aurora-qat-text', text: label })]);
+      btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      btn.addEventListener('click', function () { self._runCommand(cmd, btn); });
+      wrap.appendChild(btn);
+    });
+    return wrap.children.length ? wrap : null;
+  };
+
+  /** Minimized ribbons keep the tabs and Quick Access but collapse every panel. */
+  P._setRibbonMinimized = function (on, focus) {
+    this._ribbonMinimized = !!on;
+    if (this.toolbar) this.toolbar.classList.toggle('aurora-ribbon-minimized', this._ribbonMinimized);
+    var btn = this.toolbar && this.toolbar.querySelector('.aurora-ribbon-min');
+    if (btn) {
+      var label = this.t(this._ribbonMinimized ? 'ribbonExpand' : 'ribbonMinimize');
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('aria-expanded', String(!this._ribbonMinimized));
+      btn.setAttribute('data-tooltip', label);
+      var glyph = btn.querySelector('.aurora-ribbon-min-glyph');
+      if (glyph) glyph.textContent = this._ribbonMinimized ? '▾' : '▴';
+    }
+    if (focus && btn) btn.focus();
+    this._saveUIState();
+  };
+
+  /**
+   * Measures the actual rendered rows, not estimated widths: the last group moves to overflow
+   * until the panel and its overflow button fit the row budget for this width. This is stable
+   * through font loading, zoom and flex reflow, which a one-pass width estimate was not.
+   */
+  P._layoutRibbonPanel = function (panel) {
+    if (!panel || panel.hidden || !panel.getBoundingClientRect().width) return;
+    var groups = Array.prototype.slice.call(panel.querySelectorAll(':scope > .aurora-ribbon-group'));
+    var overflow = panel.querySelector(':scope > .aurora-ribbon-overflow');
+    if (!groups.length || !overflow) return;
+    var id = panel.getAttribute('data-ribbon-panel');
+    var store = this._ribbonHiddenGroups || (this._ribbonHiddenGroups = {});
+    groups.forEach(function (g) { g.hidden = false; });
+    overflow.hidden = true;
+    var maxRows = window.matchMedia && window.matchMedia('(max-width: 640px)').matches ? 1 : 2;
+    var rowCount = function (includeOverflow) {
+      var tops = {};
+      groups.forEach(function (g) { if (!g.hidden) tops[Math.round(g.getBoundingClientRect().top)] = true; });
+      if (includeOverflow && !overflow.hidden) tops[Math.round(overflow.getBoundingClientRect().top)] = true;
+      return Object.keys(tops).length;
+    };
+    if (rowCount(false) <= maxRows) {
+      overflow.hidden = true;
+      store[id] = [];
+      return;
+    }
+    overflow.hidden = false;
+    var hidden = [];
+    for (var guard = 0; guard <= groups.length + 1; guard++) {
+      if (rowCount(true) <= maxRows) break;
+      var visible = groups.filter(function (g) { return !g.hidden; });
+      if (!visible.length) break;
+      // Hide the last group on the lowest row. If only the overflow button is on that row,
+      // hide the last group on the row above so the button can move up.
+      var tops = visible.map(function (g) { return Math.round(g.getBoundingClientRect().top); });
+      var lowest = Math.max.apply(null, tops.concat([Math.round(overflow.getBoundingClientRect().top)]));
+      var target = null;
+      visible.forEach(function (g) { if (Math.round(g.getBoundingClientRect().top) === lowest) target = g; });
+      if (!target) {
+        var below = tops.filter(function (t) { return t < lowest; });
+        var next = below.length ? Math.max.apply(null, below) : lowest;
+        visible.forEach(function (g) { if (Math.round(g.getBoundingClientRect().top) === next) target = g; });
+      }
+      if (!target) break;
+      target.hidden = true;
+      hidden.push(target);
+    }
+    if (hidden.length) {
+      // Keep the stored groups in document order for the flyout.
+      hidden = groups.filter(function (g) { return g.hidden; });
+      overflow.setAttribute('aria-label', this.t('ribbonMoreGroups') + ' (' + hidden.length + ')');
+    } else {
+      overflow.hidden = true;
+    }
+    store[id] = hidden;
+    this._markTooltipEdges();
+  };
+
+  P._layoutRibbonPanels = function () {
+    var self = this;
+    this.toolbar.querySelectorAll('.aurora-ribbon-panel').forEach(function (panel) { self._layoutRibbonPanel(panel); });
+  };
+
+  P._setupRibbonOverflow = function () {
+    if (typeof ResizeObserver !== 'function') return;
+    if (this._ribbonResizeObs) this._ribbonResizeObs.disconnect();
+    var self = this;
+    this._ribbonResizeObs = new ResizeObserver(function () {
+      if (self._ribbonLayoutFrame) cancelAnimationFrame(self._ribbonLayoutFrame);
+      self._ribbonLayoutFrame = requestAnimationFrame(function () {
+        self._ribbonLayoutFrame = null;
+        self._layoutRibbonPanels();
+      });
+    });
+    this._ribbonResizeObs.observe(this.toolbar);
+    this._ribbonResizeObs.observe(this.toolbar.querySelector('.aurora-ribbon-panels'));
+  };
+
+  /** Opens the hidden groups in a flyout; they move back to the panel when it closes. */
+  P._openRibbonOverflow = function (btn) {
+    var panel = btn.parentNode;
+    var id = panel.getAttribute('data-ribbon-panel');
+    var groups = (this._ribbonHiddenGroups && this._ribbonHiddenGroups[id]) || [];
+    if (!groups.length) return;
+    var wrap = make('div', { class: 'aurora-ribbon-overflow-panel' });
+    groups.forEach(function (group) { group.hidden = false; wrap.appendChild(group); });
+    var self = this;
+    var owner = { label: 'ribbonMoreGroups', panelRole: 'group', onClose: function () {
+      groups.forEach(function (group) { group.hidden = true; panel.insertBefore(group, btn); });
+      self._ribbonHiddenGroups[id] = groups;
+    } };
+    this._openPopover_(btn, wrap, owner);
+  };
+
+  P._loadPersistedUI = function () {
+    var cfg = this._ribbonConfig();
+    this._ribbonMinimized = !!cfg.minimized;
+    this._ribbonContextId = this._ribbonContext ? this._ribbonContext() : null;
+    this._ribbonCustom = null;
+    if (this.options.persistUI) {
+      try {
+        var raw = window.localStorage.getItem(this._prefsKey());
+        var stored = raw ? JSON.parse(raw) : null;
+        if (stored && stored.tab) this._ribbonTab = stored.tab;
+        if (stored && stored.minimized !== undefined) this._ribbonMinimized = !!stored.minimized;
+        if (stored && stored.pinned !== undefined) this._tbPinned = !!stored.pinned;
+        if (stored && stored.theme) this.setTheme(stored.theme);
+        if (stored && (Array.isArray(stored.quickAccess) || Array.isArray(stored.hiddenTabs))) {
+          this._ribbonCustom = {
+            quickAccess: Array.isArray(stored.quickAccess) ? stored.quickAccess.slice() : null,
+            hiddenTabs: (stored.hiddenTabs || []).slice()
+          };
+        }
+        if (stored && (Array.isArray(stored.toolbarOrder) || Array.isArray(stored.toolbarHidden))) {
+          this._toolbarCustom = { order: stored.toolbarOrder || [], hidden: stored.toolbarHidden || [] };
+        }
+      } catch (e) { /* storage can be disabled; the editor still works */ }
+    }
+    if (cfg.autoMinimize && this._ribbonOn() && window.matchMedia && window.matchMedia('(max-width: 640px)').matches && !(this._ribbonCustom && this._ribbonCustom.expanded)) this._ribbonMinimized = true;
+  };
+
+  P._prefsKey = function () {
+    return 'aurora-docs:ui:' + (this.options.id || this.container.id || 'editor');
+  };
+
+  P.getUIState = function () {
+    var custom = this._ribbonCustom || {};
+    // A contextual tab only exists while its context does, so it is never the tab to restore.
+    var tab = this._ribbonContextId && this._ribbonTab === this._ribbonContextId ? this._ribbonPrevTab : this._ribbonTab;
+    var toolbarCustom = this._toolbarCustom || {};
+    return { tab: tab || null, minimized: !!this._ribbonMinimized, pinned: !!this._tbPinned, theme: this.options.theme || 'light', quickAccess: Array.isArray(custom.quickAccess) ? custom.quickAccess.slice() : null, hiddenTabs: custom.hiddenTabs || [], toolbarOrder: toolbarCustom.order || [], toolbarHidden: toolbarCustom.hidden || [] };
+  };
+
+  P.setUIState = function (state) {
+    if (!state) return this;
+    if (state.tab) this._ribbonTab = state.tab;
+    if (Array.isArray(state.quickAccess)) this._ribbonCustom = { quickAccess: state.quickAccess.slice(), hiddenTabs: (state.hiddenTabs || []).slice() };
+    else if (Array.isArray(state.hiddenTabs)) this._ribbonCustom = { quickAccess: (this._ribbonCustom && this._ribbonCustom.quickAccess) || null, hiddenTabs: state.hiddenTabs.slice() };
+    if (state.theme) this.setTheme(state.theme);
+    if (Array.isArray(state.toolbarOrder) || Array.isArray(state.toolbarHidden)) {
+      this._toolbarCustom = { order: state.toolbarOrder || [], hidden: state.toolbarHidden || [] };
+      this._renderToolbar();
+    }
+    if (state.minimized !== undefined) this._setRibbonMinimized(!!state.minimized);
+    if (state.pinned !== undefined && this.toolbar) {
+      this._tbPinned = !!state.pinned;
+      this.toolbar.classList.toggle('aurora-tb-pinned', this._tbPinned);
+      this.toolbar.classList.toggle('aurora-tb-show', this._tbPinned);
+      var pin = this.toolbar.querySelector('.aurora-tb-pin');
+      if (pin) pin.setAttribute('aria-pressed', String(this._tbPinned));
+    }
+    if (this._ribbonOn()) this._renderToolbar();
+    this._saveUIState();
+    return this;
+  };
+
+  P._saveUIState = function () {
+    if (!this.options.persistUI) return;
+    try { window.localStorage.setItem(this._prefsKey(), JSON.stringify(this.getUIState())); } catch (e) { /* ignore */ }
+  };
+
+  /** Switches tabs. Called by a click or an arrow key; focus follows only for keyboard use. */
+  P._selectRibbonTab = function (id, focus) {
+    this._ribbonTab = id;
+    if (this._ribbonMinimized) this._setRibbonMinimized(false);
+    this._saveUIState();
+    var tabs = this.toolbar.querySelectorAll('.aurora-ribbon-tab');
+    var panels = this.toolbar.querySelectorAll('.aurora-ribbon-panel');
+    for (var i = 0; i < tabs.length; i++) {
+      var on = tabs[i].getAttribute('data-ribbon-tab') === id;
+      tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
+      tabs[i].tabIndex = on ? 0 : -1;
+      if (on && focus) tabs[i].focus();
+    }
+    for (var j = 0; j < panels.length; j++) panels[j].hidden = panels[j].getAttribute('data-ribbon-panel') !== id;
+    this._layoutRibbonPanel(this.toolbar.querySelector('[data-ribbon-panel="' + id + '"]'));
+  };
+
+  /** Office-style Alt key tips: badges over tabs and the active panel; type the letter to run. */
+  P._setupKeyTips = function () {
+    if (!this._ribbonOn()) return;
+    var self = this;
+    this._keyTipHandler = function (e) {
+      var inside = self.root && (self.root.contains(document.activeElement) || self.toolbar.contains(document.activeElement));
+      if (e.key === 'Alt' && !e.ctrlKey && !e.metaKey && !e.shiftKey && inside) {
+        e.preventDefault();
+        self._toggleKeyTips();
+        return;
+      }
+      if (!self._keyTipsOn) return;
+      if (e.key === 'Escape') { e.preventDefault(); self._hideKeyTips(); return; }
+      if (e.key && e.key.length === 1 && self._keyTipMap[e.key.toUpperCase()]) {
+        e.preventDefault();
+        var run = self._keyTipMap[e.key.toUpperCase()];
+        self._hideKeyTips();
+        run();
+      }
+    };
+    document.addEventListener('keydown', this._keyTipHandler, true);
+    this.on('destroy', function () { document.removeEventListener('keydown', self._keyTipHandler, true); });
+  };
+
+  P._uniqueKey = function (text, used) {
+    var letters = String(text || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    for (var i = 0; i < letters.length; i++) if (!used[letters.charAt(i)]) return letters.charAt(i);
+    for (var n = 1; n < 36; n++) { var c = n < 10 ? String(n) : String.fromCharCode(55 + n); if (!used[c]) return c; }
+    return '';
+  };
+
+  P._toggleKeyTips = function () { if (this._keyTipsOn) this._hideKeyTips(); else this._showKeyTips(); };
+
+  P._showKeyTips = function () {
+    this._hideKeyTips();
+    var self = this;
+    var used = {}, map = {};
+    var tip = function (el, text, run) {
+      var key = self._uniqueKey(text, used);
+      if (!key) return;
+      used[key] = true;
+      el.appendChild(make('span', { class: 'aurora-keytip', 'aria-hidden': 'true', text: key }));
+      map[key] = run;
+    };
+    this.toolbar.querySelectorAll('.aurora-ribbon-tab').forEach(function (tab) {
+      if (!tab.hidden) tip(tab, tab.textContent, function () { self._selectRibbonTab(tab.getAttribute('data-ribbon-tab'), true); self._showKeyTips(); });
+    });
+    this.toolbar.querySelectorAll('.aurora-ribbon-panel:not([hidden]) [data-cmd]').forEach(function (btn) {
+      var cmd = btn.hidden || btn.disabled ? null : self.commands.get(btn.getAttribute('data-cmd'));
+      if (cmd) tip(btn, self.t(btn.getAttribute('aria-label') || cmd.label || cmd.name), function () { self._runCommand(cmd, btn); });
+    });
+    this._keyTipMap = map;
+    this._keyTipsOn = true;
+    this.toolbar.classList.add('aurora-keytips-on');
+  };
+
+  P._hideKeyTips = function () {
+    this._keyTipsOn = false;
+    this._keyTipMap = {};
+    if (!this.toolbar) return;
+    this.toolbar.classList.remove('aurora-keytips-on');
+    this.toolbar.querySelectorAll('.aurora-keytip').forEach(function (b) { b.remove(); });
+  };
+
+  /** End-user ribbon customization: Quick Access membership/order and visible tabs. */
+  P.openRibbonCustomize = function () {
+    this._setupRibbonCustomize();   // registers the dialog once; later calls are a no-op
+    this.openModal('ribbon-customize', { title: 'customizeRibbon' });
+  };
+
+  P._setupRibbonCustomize = function () {
+    if (!this._ribbonOn() || this._ribbonCustomizeModal) return;
+    this._ribbonCustomizeModal = true;
+    var self = this;
+    this.registerModal('ribbon-customize', function (api) {
+      var cfg = self._ribbonConfig();
+      var allTabs;
+      var savedCustom = self._ribbonCustom;
+      self._ribbonCustom = null;
+      allTabs = self._ribbonTabs().filter(function (t) { return !t.contextual; });
+      self._ribbonCustom = savedCustom;
+      var allCommands = [];
+      self.commands.forEach(function (cmd) {
+        if (self.features[cmd.name] === false || cmd.contextual || (typeof cmd.run !== 'function' && typeof cmd.popover !== 'function')) return;
+        allCommands.push(cmd);
+      });
+      var defaults = Array.isArray(cfg.quickAccess) ? cfg.quickAccess.slice() : ['commandPalette', 'save', 'undo', 'redo'];
+      var state = {
+        qat: ((self._ribbonCustom && self._ribbonCustom.quickAccess) || defaults).slice(),
+        hidden: ((self._ribbonCustom && self._ribbonCustom.hiddenTabs) || []).slice()
+      };
+      var qatList = make('div', { class: 'aurora-custom-list', role: 'group', 'aria-label': self.t('quickAccess') });
+      var tabsList = make('div', { class: 'aurora-custom-list', role: 'group', 'aria-label': self.t('customizeTabs') });
+      function draw() {
+        qatList.textContent = '';
+        state.qat.forEach(function (name, i) {
+          var cmd = self.commands.get(name);
+          if (!cmd) return;
+          var row = make('div', { class: 'aurora-custom-row' }, [
+            make('span', { class: 'aurora-custom-name', text: self.t(cmd.label || cmd.name) }),
+            make('button', { type: 'button', class: 'aurora-custom-move', 'aria-label': self.t('moveUp'), text: '↑', disabled: i === 0 }),
+            make('button', { type: 'button', class: 'aurora-custom-move', 'aria-label': self.t('moveDown'), text: '↓', disabled: i === state.qat.length - 1 }),
+            make('button', { type: 'button', class: 'aurora-custom-remove', 'aria-label': self.t('remove'), text: '×' })
+          ]);
+          row.querySelectorAll('button')[0].addEventListener('click', function () { state.qat.splice(i - 1, 0, state.qat.splice(i, 1)[0]); draw(); });
+          row.querySelectorAll('button')[1].addEventListener('click', function () { state.qat.splice(i + 1, 0, state.qat.splice(i, 1)[0]); draw(); });
+          row.querySelectorAll('button')[2].addEventListener('click', function () { state.qat.splice(i, 1); draw(); });
+          qatList.appendChild(row);
+        });
+        tabsList.textContent = '';
+        allTabs.forEach(function (tab) {
+          var cb = make('input', { type: 'checkbox' });
+          cb.checked = state.hidden.indexOf(tab.id) < 0;
+          cb.addEventListener('change', function () {
+            var at = state.hidden.indexOf(tab.id);
+            if (!cb.checked && at < 0) state.hidden.push(tab.id);
+            if (cb.checked && at >= 0) state.hidden.splice(at, 1);
+          });
+          tabsList.appendChild(make('label', { class: 'aurora-custom-check' }, [cb, make('span', { text: self.t(tab.label) })]));
+        });
+      }
+      var add = make('select', { class: 'aurora-custom-add', 'aria-label': self.t('addQuickAccess') });
+      var fillAdd = function () {
+        AuroraDocs.setHTML(add, '');
+        add.appendChild(make('option', { value: '', text: self.t('addQuickAccess') }));
+        allCommands.forEach(function (cmd) {
+          if (state.qat.indexOf(cmd.name) < 0) add.appendChild(make('option', { value: cmd.name, text: self.t(cmd.label || cmd.name) }));
+        });
+      };
+      fillAdd();
+      add.addEventListener('change', function () { if (add.value) { state.qat.push(add.value); draw(); } });
+      draw();
+      api.body.appendChild(make('p', { class: 'aurora-custom-hint', text: self.t('customizeRibbonHint') }));
+      api.body.appendChild(make('h4', { text: self.t('quickAccess') }));
+      api.body.appendChild(qatList);
+      api.body.appendChild(add);
+      api.body.appendChild(make('h4', { text: self.t('customizeTabs') }));
+      api.body.appendChild(tabsList);
+      var apply = make('button', { type: 'button', class: 'aurora-primary', text: self.t('apply') });
+      var reset = make('button', { type: 'button', text: self.t('reset') });
+      apply.addEventListener('click', function () {
+        self._ribbonCustom = { quickAccess: state.qat.slice(), hiddenTabs: state.hidden.slice() };
+        self._renderToolbar(); self._saveUIState(); api.close();
+      });
+      reset.addEventListener('click', function () {
+        self._ribbonCustom = null;
+        state.qat = defaults.slice(); state.hidden = [];
+        fillAdd();
+        draw();
+      });
+      api.foot.appendChild(reset); api.foot.appendChild(apply);
+    });
+  };
+
+  /** The toolbar option as groups of command names, or null for the default bar order. */
+  P._toolbarGroups = function () {
+    var def = this.options.toolbar;
+    if (!Array.isArray(def)) return null;
+    var groups = [];
+    var flat = null;
+    def.forEach(function (entry) {
+      if (Array.isArray(entry)) {
+        flat = null;
+        if (entry.length) groups.push(entry.slice());
+      } else if (typeof entry === 'string' && entry) {
+        // Top-level names sit together in one group; a nested array starts a new group.
+        if (!flat) { flat = []; groups.push(flat); }
+        flat.push(entry);
+      }
+    });
+    return groups;
+  };
+
+  // The flat bar's built-in order. Commands are registered in shortcut/ribbon order, which is not
+  // the order a reader scans a toolbar in, so the default bar names its groups explicitly. A command
+  // added by a plugin (not listed here) is appended after these groups. `defaultToolbar: false`
+  // keeps a core command out of the flat bar while leaving it in the ribbon, menus and shortcuts.
+  var DEFAULT_TOOLBAR = [
+    ['save'],
+    ['undo', 'redo'],
+    ['bold', 'italic', 'underline', 'strike', 'sub', 'hr', 'pageBreak', 'sup', 'blockType',
+      'codeBlock', 'quote', 'font', 'fontSize', 'foreColor', 'backColor', 'clear'],
+    ['ul', 'ol', 'indent', 'outdent', 'justify'],
+    ['table', 'image', 'link', 'video', 'audio'],
+    ['code', 'fullscreen', 'print', 'readOnly'],
+    ['commandPalette', 'help', 'about']
+  ];
+
+  var FLAT_GROUP_LABELS = {
+    save: 'groupFile', undo: 'groupHistory', bold: 'groupInline', ul: 'groupLists',
+    table: 'groupInsert', code: 'groupView', commandPalette: 'groupAbout', plugin: 'groupPlugins'
+  };
+
+  /** The group caption for a flat group; the first command names an unknown group. */
+  P._flatGroupLabel = function (id) {
+    var key = FLAT_GROUP_LABELS[id];
+    if (key) return this.t(key);
+    var cmd = this.commands.get(id);
+    return this._groupLabel(cmd && cmd.group || id);
+  };
+
+  /** The built-in groups after the user's saved order and hidden commands, with plugin placement applied. */
+  P._flatLayout = function (ignoreCustom) {
+    var self = this;
+    var groups = DEFAULT_TOOLBAR.map(function (names) { return { id: names[0], names: names.slice() }; });
+    var custom = ignoreCustom ? null : this._toolbarCustom;
+    if (custom && Array.isArray(custom.order) && custom.order.length) {
+      var byId = {};
+      groups.forEach(function (g) { byId[g.id] = g; });
+      var ordered = [];
+      custom.order.forEach(function (id) { if (byId[id]) { ordered.push(byId[id]); delete byId[id]; } });
+      groups.forEach(function (g) { if (byId[g.id]) ordered.push(g); });
+      groups = ordered;
+    }
+    var hidden = custom && Array.isArray(custom.hidden) ? custom.hidden : [];
+    var builtIn = {};
+    groups.forEach(function (g) { g.names.forEach(function (n) { builtIn[n] = true; }); });
+    groups = groups.map(function (g) {
+      return { id: g.id, names: g.names.filter(function (n) {
+        var c = self.commands.get(n);
+        return hidden.indexOf(n) < 0 && (!c || c.defaultToolbar !== false);
+      }) };
+    });
+    var listed = {};
+    groups.forEach(function (g) { g.names.forEach(function (n) { listed[n] = true; }); });
+    var extras = [];
+    var find = function (name) {
+      for (var i = 0; i < groups.length; i++) if (groups[i].names.indexOf(name) >= 0) return groups[i];
+      return null;
+    };
+    this.commands.forEach(function (cmd) {
+      if (listed[cmd.name] || builtIn[cmd.name] || hidden.indexOf(cmd.name) >= 0 || cmd.group === 'menus'
+        || cmd.defaultToolbar === false || cmd.hidden || cmd.contextual || self.features[cmd.name] === false) return;
+      var target = null, at = -1;
+      if (cmd.toolbarAfter) { target = find(cmd.toolbarAfter); if (target) at = target.names.indexOf(cmd.toolbarAfter) + 1; }
+      else if (cmd.toolbarBefore) { target = find(cmd.toolbarBefore); if (target) at = target.names.indexOf(cmd.toolbarBefore); }
+      else if (cmd.toolbarGroup) {
+        target = groups.filter(function (g) {
+          return g.names.some(function (n) { var c = self.commands.get(n); return c && (c.group === cmd.toolbarGroup || n === cmd.toolbarGroup); });
+        })[0] || null;
+        if (target) {
+          at = target.names.length;
+          var order = cmd.toolbarOrder === undefined ? 50 : cmd.toolbarOrder;
+          target.names.forEach(function (n, i) {
+            var c = self.commands.get(n);
+            if (c && (c.toolbarOrder === undefined ? 50 : c.toolbarOrder) > order && at === target.names.length) at = i;
+          });
+        }
+      }
+      if (!target) { extras.push(cmd.name); listed[cmd.name] = true; return; }
+      if (target.names.indexOf(cmd.name) < 0) target.names.splice(at < 0 ? target.names.length : at, 0, cmd.name);
+      listed[cmd.name] = true;
+    });
+    if (extras.length) groups.push({ id: 'plugin', names: extras });
+    return groups.filter(function (g) { return g.names.length; });
+  };
+
+  /** Visible controls in visual order, used by the roving tab stop and the overflow measurer. */
+  P._visibleToolbarButtons = function () {
+    if (!this.toolbar) return [];
+    return Array.prototype.filter.call(this.toolbar.querySelectorAll('[data-cmd], .aurora-toolbar-more'), function (b) {
+      return !b.hidden && !b.closest('[hidden]') && !b.disabled && b.getClientRects().length > 0;
+    });
+  };
+
+  P._initRoving = function () {
+    if (!this._flatGroups || this._ribbonOn()) return;
+    var list = this._visibleToolbarButtons().filter(function (b) { return !b.classList.contains('aurora-menubtn'); });
+    list.forEach(function (b, i) { b.tabIndex = i === 0 ? 0 : -1; });
+  };
+
+  P._initToolbarKeys = function () {
+    if (this._toolbarKeysBound) return;
+    this._toolbarKeysBound = true;
+    var self = this;
+    this.toolbar.addEventListener('focusin', function (e) {
+      var b = e.target.closest && e.target.closest('[data-cmd], .aurora-toolbar-more');
+      if (!b) return;
+      self._visibleToolbarButtons().forEach(function (x) { x.tabIndex = x === b ? 0 : -1; });
+    });
+    this.toolbar.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.target.closest && e.target.closest('.aurora-menubtn')) return;   // the menu bar has its own keys
+      var btn = e.target.closest && e.target.closest('[data-cmd], .aurora-toolbar-more');
+      if (!btn) return;
+      var keys = ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+      if (keys.indexOf(e.key) < 0) return;
+      var list = self._visibleToolbarButtons();
+      var i = list.indexOf(btn);
+      if (i < 0) return;
+      var next = e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1
+        : (e.key === 'ArrowRight' || e.key === 'ArrowDown') ? (i + 1) % list.length
+          : (i - 1 + list.length) % list.length;
+      e.preventDefault();
+      list.forEach(function (b, j) { b.tabIndex = j === next ? 0 : -1; });
+      list[next].focus();
+    });
+  };
+
+  /** Folds trailing commands into a More menu when the flat bar would take too many rows. */
+  P._layoutFlatToolbar = function () {
+    if (this._ribbonOn() || !this._flatGroups || !this._flatMore || this._toolbarGroups() || this.options.toolbarOverflow === 'wrap') return;
+    var width = this.toolbar.clientWidth;
+    var maxRows = width && width <= 520 ? 1 : width && width <= 900 ? 2 : 0;
+    this._flatGroups.forEach(function (g) {
+      g.el.hidden = false;
+      g.nodes.forEach(function (n) { n.hidden = false; });
+      if (g.sep) g.sep.hidden = false;
+    });
+    this._flatMore.hidden = true;
+    this._flatHidden = [];
+    if (!maxRows) { this._initRoving(); return; }
+    var rows = function () {
+      var tops = {};
+      self._visibleToolbarButtons().forEach(function (b) { tops[Math.round(b.getBoundingClientRect().top)] = true; });
+      return Object.keys(tops).length;
+    };
+    var self = this;
+    while (rows() > maxRows) {
+      var list = this._visibleToolbarButtons().filter(function (b) { return b !== self._flatMore; });
+      if (!list.length) break;
+      var last = list[list.length - 1];
+      last.hidden = true;
+      this._flatHidden.unshift(last.getAttribute('data-cmd'));
+      var seen = false;
+      this._flatGroups.forEach(function (g) {
+        var any = g.nodes.some(function (n) { return !n.hidden; });
+        g.el.hidden = !any;
+        if (g.sep) g.sep.hidden = !any || !seen;
+        if (any) seen = true;
+      });
+    }
+    this._flatMore.hidden = !this._flatHidden.length;
+    if (this._flatHidden.length) {
+      this._flatMore.setAttribute('aria-label', this.t('toolbarMore') + ' (' + this._flatHidden.length + ')');
+      this.toolbar.appendChild(this._flatMore);
+    }
+    this._initRoving();
+  };
+
+  P._openToolbarMore = function () {
+    var self = this;
+    var box = make('div', { class: 'aurora-more-menu', role: 'menu', 'aria-label': this.t('toolbarMore') });
+    this._flatHidden.forEach(function (name) {
+      var cmd = self.commands.get(name);
+      if (!cmd) return;
+      var sc = self._shortcutFor(cmd);
+      var b = make('button', { type: 'button', class: 'aurora-more-item', role: 'menuitem' }, [
+        make('span', { text: self.t(cmd.label || cmd.name) })
+      ]);
+      if (sc) b.appendChild(make('kbd', { text: self._shortcutLabel(sc) }));
+      b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      b.addEventListener('click', function () { self._closePopover(); self._runCommand(cmd, self._flatMore); });
+      box.appendChild(b);
+    });
+    this._openPopover_(this._flatMore, box, { name: 'toolbarMore', panelRole: 'menu' });
+  };
+
+  P.openToolbarCustomize = function () {
+    if (!this._modalBuildersInit && !this._modalBuilders) { this.notify('Customize toolbar is unavailable', 'error'); return null; }
+    if (this._modalBuildersInit) this._modalBuildersInit();
+    var self = this;
+    if (!this._modalBuilders.toolbarCustomize) {
+      this.registerModal('toolbarCustomize', function (api) {
+        var base = self._flatLayout(true).map(function (g) {
+          return { id: g.id, names: g.names.filter(function (n) { var c = self.commands.get(n); return !!c && !c.hidden && c.defaultToolbar !== false && self.features[n] !== false; }) };
+        }).filter(function (g) { return g.names.length; });
+        var saved = self._toolbarCustom || {};
+        var order = Array.isArray(saved.order) && saved.order.length ? saved.order.slice() : base.map(function (g) { return g.id; });
+        base.forEach(function (g) { if (order.indexOf(g.id) < 0) order.push(g.id); });
+        var hidden = Array.isArray(saved.hidden) ? saved.hidden.slice() : [];
+        var list = make('div', { class: 'aurora-custom-groups' });
+        api.body.appendChild(make('p', { class: 'aurora-custom-hint', text: self.t('customizeToolbarHint') }));
+        api.body.appendChild(list);
+        var draw = function () {
+          list.textContent = '';
+          order.forEach(function (id, gi) {
+            var group = base.filter(function (g) { return g.id === id; })[0];
+            if (!group) return;
+            var head = make('div', { class: 'aurora-custom-head' }, [
+              make('strong', { text: self._flatGroupLabel(id) }),
+              make('button', { type: 'button', class: 'aurora-custom-move', 'aria-label': self.t('moveUp'), text: '↑', disabled: gi === 0 }),
+              make('button', { type: 'button', class: 'aurora-custom-move', 'aria-label': self.t('moveDown'), text: '↓', disabled: gi === order.length - 1 })
+            ]);
+            head.querySelectorAll('button')[0].addEventListener('click', function () { order.splice(gi - 1, 0, order.splice(gi, 1)[0]); draw(); });
+            head.querySelectorAll('button')[1].addEventListener('click', function () { order.splice(gi + 1, 0, order.splice(gi, 1)[0]); draw(); });
+            var section = make('section', { class: 'aurora-custom-group' }, [head]);
+            group.names.forEach(function (name) {
+              var cmd = self.commands.get(name);
+              if (!cmd) return;
+              var cb = make('input', { type: 'checkbox' });
+              cb.checked = hidden.indexOf(name) < 0;
+              cb.addEventListener('change', function () {
+                var at = hidden.indexOf(name);
+                if (cb.checked && at >= 0) hidden.splice(at, 1);
+                if (!cb.checked && at < 0) hidden.push(name);
+              });
+              section.appendChild(make('label', { class: 'aurora-custom-check' }, [cb, make('span', { text: self.t(cmd.label || cmd.name) })]));
+            });
+            list.appendChild(section);
+          });
+        };
+        draw();
+        var apply = make('button', { type: 'button', class: 'aurora-primary', text: self.t('apply') });
+        apply.addEventListener('click', function () {
+          self._toolbarCustom = { order: order.slice(), hidden: hidden.slice() };
+          self._renderToolbar(); self._saveUIState(); api.close();
+        });
+        var reset = make('button', { type: 'button', text: self.t('reset') });
+        reset.addEventListener('click', function () {
+          self._toolbarCustom = null; self._renderToolbar(); self._saveUIState(); api.close();
+        });
+        api.foot.appendChild(reset); api.foot.appendChild(apply);
+      });
+    }
+    return this.openModal('toolbarCustomize');
+  };
+
+  P._resetToolbar = function () {
+    this._toolbarCustom = null;
+    this._renderToolbar();
+    this._saveUIState();
+    return this;
+  };
+
+  P._setupToolbarContext = function () {
+    if (this._toolbarContextBound) return;
+    this._toolbarContextBound = true;
+    var self = this;
+    this.toolbar.addEventListener('contextmenu', function (e) {
+      if (e.target.closest && e.target.closest('[data-cmd]')) return;
+      e.preventDefault();
+      self.openContextMenu(e.clientX, e.clientY, [
+        { label: self.t('customizeToolbar'), run: function () { self.openToolbarCustomize(); } },
+        { label: self.t('resetToolbar'), run: function () { self._resetToolbar(); } }
+      ]);
+    });
+  };
+
+  /** The source/read-only chip and the code button's mode label. */
+  P._updateToolbarMode = function () {
+    if (!this.toolbar) return;
+    var code = this.mode === 'code', ro = !!this._readOnly;
+    this.toolbar.classList.toggle('aurora-mode-code', code);
+    this.root.classList.toggle('aurora-readonly', ro);
+    var chip = this.toolbar.querySelector('.aurora-mode-chip');
+    if (!chip) {
+      chip = make('span', { class: 'aurora-mode-chip', 'aria-live': 'polite' });
+      this.toolbar.insertBefore(chip, this.toolbar.firstChild);
+    }
+    chip.hidden = !(code || ro);
+    chip.textContent = code ? this.t('code') : ro ? this.t('readOnly') : '';
+    var btn = this.toolbar.querySelector('[data-cmd="code"]');
+    if (btn) {
+      var label = code ? this.t('visualView') : this.t('code');
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('data-tooltip', label);
+    }
+    this._updateButtonStates();
+  };
+
+  P._setSaveState = function (state) {
+    this._saveState = state;
+    this._syncSaveButton();
+    clearTimeout(this._saveStateTimer);
+    if (state === 'saved' || state === 'error') {
+      var self = this;
+      this._saveStateTimer = setTimeout(function () {
+        if (self._saveState === state) { self._saveState = 'idle'; self._syncSaveButton(); }
+      }, 2500);
+    }
+  };
+
+  P._flashCommandError = function (btn) {
+    if (!btn) return;
+    btn.classList.add('aurora-cmd-error');
+    setTimeout(function () { btn.classList.remove('aurora-cmd-error'); }, 1200);
+  };
+
+  P._returnToolbarFocus = function () {
+    var self = this;
+    setTimeout(function () {
+      if (self._destroyed || self._modals.length || self._openPopover || self._openMenu) return;
+      if (self.mode === 'code') self._sourceFocus(); else self.editable.focus();
+    }, 0);
+  };
+
+  P._renderToolbar = function () {
+    if (!this.toolbar) return;
+    this._hideKeyTips();
+    var self = this;
+    var ribbon = this._ribbonOn();
+    this.toolbar.textContent = '';
+    this.toolbar.classList.toggle('aurora-ribbon', ribbon);
+    this._flatGroups = null;
+    this._flatMore = null;
+    this._flatHidden = [];
+    this._fontBtn = null;
+    // Text menus (toolbarStyle: 'text') form one menu bar across the top. Everything else follows it.
+    // The ribbon has its own tabs, so it ignores that style.
+    var textMenus = !ribbon && this.options.toolbarMenus && this.options.toolbarStyle === 'text' ? make('div', { class: 'aurora-menubar', role: 'group', 'aria-label': this.t('menus') || 'Menus' }) : null;
+    var textMenuCount = 0;
+    if (ribbon) {
+      this._renderRibbon();
+    } else {
+      var groups = this._toolbarGroups();
+      if (groups) {
+        var shown = 0;
+        var seen = Object.create(null);
+        groups.forEach(function (names) {
+          var nodes = [];
+          names.forEach(function (name) {
+            var cmd = self.commands.get(name);
+            // Unknown, hidden, contextual and disabled commands are skipped, and a name listed
+            // twice keeps its first place only.
+            if (!cmd || seen[name] || cmd.hidden || cmd.contextual || self.features[cmd.name] === false) return;
+            seen[name] = true;
+            var node = self._buildControl(cmd);
+            if (node) nodes.push(node);
+          });
+          if (!nodes.length) return;
+          if (shown++) self.toolbar.appendChild(make('span', { class: 'aurora-sep', role: 'separator' }));
+          nodes.forEach(function (node) { self.toolbar.appendChild(node); });
+        });
+      } else {
+        shown = 0;
+        this._flatGroups = [];
+        var layout = this._flatLayout();
+        layout.forEach(function (entry) {
+          var group = make('div', { class: 'aurora-toolbar-group', role: 'group' });
+          group.setAttribute('aria-label', self._flatGroupLabel(entry.id));
+          var nodes = [];
+          entry.names.forEach(function (name) {
+            var cmd = self.commands.get(name);
+            if (!cmd || cmd.hidden || cmd.contextual || self.features[cmd.name] === false) return;
+            var node = self._buildControl(cmd);
+            if (node) { group.appendChild(node); nodes.push(node); }
+          });
+          if (!nodes.length) return;
+          var sep = null;
+          if (shown++) {
+            sep = make('span', { class: 'aurora-sep', role: 'separator' });
+            self.toolbar.appendChild(sep);
+          }
+          self.toolbar.appendChild(group);
+          self._flatGroups.push({ el: group, nodes: nodes, sep: sep });
+        });
+        // Text menus are a separate row; their commands must not also appear as icon buttons.
+        if (textMenus) {
+          this.commands.forEach(function (cmd) {
+            if (cmd.group !== 'menus' || cmd.hidden || self.features[cmd.name] === false) return;
+            var mb = self._buildControl(cmd);
+            if (mb) { textMenus.appendChild(mb); textMenuCount++; }
+          });
+          if (textMenuCount) self.toolbar.insertBefore(textMenus, self.toolbar.firstChild);
+        }
+        if (!this._toolbarGroups()) {
+          this._flatMore = make('button', {
+            type: 'button', class: 'aurora-btn aurora-toolbar-more', hidden: true,
+            'data-tooltip': this.t('toolbarMore'), 'aria-label': this.t('toolbarMore'),
+            'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-disabled': 'false'
+          }, [make('span', { class: 'aurora-btn-text', text: '⋯' })]);
+          this._flatMore.addEventListener('mousedown', function (e) { e.preventDefault(); });
+          this._flatMore.addEventListener('click', function (e) { e.stopPropagation(); self._openToolbarMore(); });
+          this.toolbar.appendChild(this._flatMore);
+        }
+      }
+    }
+    // The auto-hide pin is rebuilt with the toolbar, since rendering clears it. A locked editor
+    // has no pin: its toolbar stays hidden and cannot be opened.
+    if (this.options.autoHideToolbar && !this._locked) this._appendAutoHidePin();
+    this._applyMobileToolbar();
+    this._updateButtonStates();
+    this._updateFontIndicator();
+    this._syncSaveButton();
+    this._markTooltipEdges();
+    this._initToolbarKeys();
+    this._updateToolbarMode();
+    this._layoutFlatToolbar();
+    this._initRoving();
+    this._setupToolbarContext();
+  };
+
+  /** Buttons in the right half of the toolbar get tooltips anchored to their right edge, so they stay on screen. */
+  P._markTooltipEdges = function () {
+    if (!this.toolbar) return;
+    var tb = this.toolbar.getBoundingClientRect();
+    var mid = tb.left + tb.width / 2;
+    this.toolbar.querySelectorAll('[data-tooltip]').forEach(function (btn) {
+      var r = btn.getBoundingClientRect();
+      btn.classList.toggle('aurora-tip-end', r.width > 0 && r.left > mid);
+    });
+  };
+
+  P._buildControl = function (cmd) {
+    var self = this;
+    var label = this.t(cmd.label || cmd.name);
+    var ribbon = this._ribbonOn();
+    if (!ribbon && this.options.toolbarStyle === 'text' && cmd.accessKey && cmd.type === 'popover') return this._buildTextMenu(cmd, label);
+    var sc = this._shortcutFor(cmd);
+    var tip = sc ? label + ' (' + this._shortcutLabel(sc) + ')' : label;
+    // A command may name its icon file with an `icon` field; otherwise the command's own name is used.
+    var icon = this._iconNode(cmd.icon || cmd.name);
+    var content = [];
+    if (icon) content.push(icon);
+    if (cmd.text || !icon) content.push(make('span', { class: 'aurora-btn-text', text: cmd.text ? this.t(cmd.text) : label }));
+
+    if (cmd.type === 'button' || !cmd.type) {
+      // Ribbon buttons are large: icon above a short label, as in Office 2007.
+      if (ribbon && icon && !cmd.text) content.push(make('span', { class: 'aurora-btn-label', text: label }));
+      var btn = make('button', {
+        type: 'button', class: 'aurora-btn' + (icon ? ' has-icon' : '') + (ribbon ? ' aurora-ribbon-big' : ''), 'data-cmd': cmd.name,
+        'data-tooltip': tip, 'aria-label': label, 'aria-disabled': 'false', tabindex: '0'
+      }, content);
+      if (sc) btn.setAttribute('aria-keyshortcuts', this._ariaKeys(sc));
+      if (cmd.active) btn.setAttribute('aria-pressed', 'false');
+      btn.addEventListener('mousedown', function (e) { e.preventDefault(); }); // keep the selection
+      btn.addEventListener('click', function (e) {
+        self._runCommand(cmd, btn);
+        if (e.detail === 0) self._returnToolbarFocus();
+      });
+      return btn;
+    }
+
+    // popover-backed controls: font, size, block, colours, and plugin menus
+    var pop = make('button', {
+      type: 'button', class: 'aurora-btn' + (cmd.type === 'color' ? ' aurora-btn-color' : '') + (ribbon ? ' aurora-ribbon-compact' : ''), 'data-cmd': cmd.name,
+      'data-tooltip': tip, 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-disabled': 'false'
+    }, content.concat(cmd.type === 'color' ? [make('span', { class: 'aurora-swatch-bar', style: { background: cmd.swatch || 'currentColor' } })] : []));
+    pop.setAttribute('aria-label', label);
+    if (sc) pop.setAttribute('aria-keyshortcuts', this._ariaKeys(sc));
+    if (cmd.type === 'font') {
+      pop.classList.add('aurora-btn-wide');
+      // The font-name and font-size controls each follow the caret. Track both.
+      if (cmd.name === 'font') this._fontBtn = pop;
+      if (cmd.name === 'fontSize') this._fontSizeBtn = pop;
+    }
+    pop.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    pop.addEventListener('click', function (e) { e.stopPropagation(); self._togglePopover(cmd, pop); });
+    return pop;
+  };
+
+  /** The theme class for a panel on <body>, outside the editor root, which no longer inherits it. */
+  P._panelTheme = function () {
+    if (this.themeName) return 'aurora-theme-' + this.themeName();
+    return this.root && this.root.classList.contains('aurora-theme-dark') ? 'aurora-theme-dark' : 'aurora-theme-light';
+  };
+
+  /** Opens a control's popover, or closes it when that same control already has it open. */
+  P._togglePopover = function (cmd, btn) {
+    this._saveSelectionForUI();
+    if (this._openPopover && this._openPopover.owner === btn) { this._closePopover(); return; }
+    this._closePopover();
+    var content = cmd.popover ? cmd.popover.call(cmd, this, btn) : null;
+    if (content) this._openPopover_(btn, content, cmd);
+  };
+
+  /** A menu shown as text across the toolbar: its icon, the label, and the access key underlined. */
+  P._buildTextMenu = function (cmd, label) {
+    var self = this;
+    var key = String(cmd.accessKey).toLowerCase();
+    var idx = label.toLowerCase().indexOf(key);
+    var text = idx >= 0
+      ? [document.createTextNode(label.slice(0, idx)), make('u', { class: 'aurora-mnemonic', text: label.charAt(idx) }), document.createTextNode(label.slice(idx + 1))]
+      : [document.createTextNode(label)];
+    var content = [];
+    var icon = this._iconNode(cmd.icon || cmd.name);
+    if (icon) content.push(icon);
+    content.push(make('span', { class: 'aurora-menu-label' }, text));
+    var btn = make('button', {
+      type: 'button', class: 'aurora-menubtn', 'data-cmd': cmd.name, 'data-access-key': key,
+      // The menu opens with its underlined letter while the bar has focus (see _onMenuBarKey).
+      'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-keyshortcuts': key.toUpperCase(),
+      'aria-label': label, title: label + ' (' + key.toUpperCase() + ')'
+    }, content);
+    btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    btn.addEventListener('click', function (e) { e.stopPropagation(); self._togglePopover(cmd, btn); });
+    // With a text menu open, moving the pointer onto another menu opens that menu and closes the
+    // previous one, like a menu bar. Keyboard movement is handled separately (_onMenuBarKey).
+    btn.addEventListener('mouseenter', function () {
+      if (!self._openPopover || self._openPopover.owner === btn) return;
+      if (!btn.closest('.aurora-toolbar') || self._openPopover.owner.closest('.aurora-toolbar') !== btn.closest('.aurora-toolbar')) return;
+      btn.focus({ preventScroll: true });
+      self._togglePopover(cmd, btn);
+    });
+    return btn;
+  };
+
+  /**
+   * Keys for the text menu bar. They work only while a menu button has keyboard focus, so they
+   * never run while the user is typing in the document, and they add no global shortcut that
+   * could clash with editor or browser shortcuts. Left/Right move to the next or previous menu;
+   * while a menu is open they also open the neighbouring menu and close the current one.
+   * A menu's underlined letter moves focus to that menu and opens it.
+   */
+  P._onMenuBarKey = function (e) {
+    if (this.options.toolbarStyle !== 'text' || this._locked) return false;
+    var btn = e.target && e.target.closest ? e.target.closest('.aurora-menubtn') : null;
+    if (!btn || !this.toolbar || !this.toolbar.contains(btn)) return false;
+    if (e.altKey || e.ctrlKey || e.metaKey) return false;
+    var self = this;
+    var menus = Array.prototype.slice.call(this.toolbar.querySelectorAll('.aurora-menubtn'));
+    var idx = menus.indexOf(btn);
+    var openHere = !!(this._openPopover && this._openPopover.owner === btn);
+    var go = function (target) {
+      target.focus();
+      self._closePopover();
+      self._saveSelectionForUI();
+      var cmd = self.commands.get ? self.commands.get(target.getAttribute('data-cmd')) : null;
+      var content = cmd && cmd.popover ? cmd.popover.call(cmd, self, target) : null;
+      if (content) self._openPopover_(target, content, cmd);
+    };
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      var step = e.key === 'ArrowRight' ? 1 : -1;
+      var next = menus[(idx + step + menus.length) % menus.length];
+      e.preventDefault();
+      if (this._openPopover || openHere) go(next); else next.focus();
+      return true;
+    }
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+      if (openHere) return false;   // already open: let the click or key handling of the menu proceed
+      e.preventDefault();
+      btn.click();
+      return true;
+    }
+    if (/^[a-z]$/i.test(e.key || '') && !openHere) {
+      var letter = e.key.toLowerCase();
+      var match = menus.filter(function (m) { return m.getAttribute('data-access-key') === letter; })[0];
+      if (match) { e.preventDefault(); match.focus(); match.click(); return true; }
+    }
+    return false;
+  };
+
+  // Auto-hide the toolbar: it stays out of the way until the editor is focused or hovered.
+  // A pin button keeps it open. The pin state is kept on the editor, not in the saved content.
+  P._setupAutoHide = function () {
+    var self = this, tb = this.toolbar;
+    tb.classList.add('aurora-tb-autohide');
+    this._tbPinned = false;   // pin state lives on the editor, so it survives toolbar rebuilds
+    var show = function () { if (self._locked) return; tb.classList.add('aurora-tb-show'); };
+    var hide = function () { if (!self._tbPinned) tb.classList.remove('aurora-tb-show'); };
+    this.main.addEventListener('mouseenter', show);
+    this.main.addEventListener('mouseleave', hide);
+    this.main.addEventListener('focusin', show);
+    this.main.addEventListener('focusout', function () { setTimeout(function () {
+      if (!self.main.contains(document.activeElement)) hide();
+    }, 0); });
+  };
+
+  // Builds the pin button for the toolbar. It is called on every render, because rendering clears the bar.
+  P._appendAutoHidePin = function () {
+    var self = this, tb = this.toolbar;
+    var pinned = !!this._tbPinned;
+    var pin = make('button', {
+      type: 'button', class: 'aurora-btn aurora-tb-pin', 'aria-pressed': String(pinned),
+      'aria-label': this.t('pinToolbar'), 'data-tooltip': this.t('pinToolbar')
+    }, [make('span', { text: '📌' })]);
+    pin.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    pin.addEventListener('click', function () {
+      if (self._locked) return;   // a locked editor has no toolbar to pin
+      self._tbPinned = !self._tbPinned;
+      tb.classList.toggle('aurora-tb-pinned', self._tbPinned);
+      tb.classList.toggle('aurora-tb-show', self._tbPinned);
+      pin.setAttribute('aria-pressed', String(self._tbPinned));
+    });
+    tb.classList.toggle('aurora-tb-pinned', pinned);
+    // In ribbon mode the pin belongs in the tab strip, not under the panels.
+    (tb.querySelector('.aurora-ribbon-tabs') || tb).appendChild(pin);
+  };
+
+  // Collapsed side toolbar: the editor keeps only a narrow rail with a Tools button. The full toolbar opens from
+  // it as a panel on <body>, beside the rail, so the text does not move. Escape, a click outside the panel, or
+  // choosing a command closes it, and focus returns to the rail button.
+  P._setupCollapsedSide = function () {
+    var self = this;
+    this.railButton = make('button', {
+      type: 'button', class: 'aurora-btn aurora-side-rail', 'aria-haspopup': 'true', 'aria-expanded': 'false',
+      'aria-label': this.t('tools') || 'Tools', 'data-tooltip': this.t('tools') || 'Tools'
+    }, [make('span', { class: 'aurora-btn-text', text: this.t('tools') || 'Tools' })]);
+    this.railButton.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    this.railButton.addEventListener('click', function () { self._toggleSidePanel(); });
+    this.toolbar.classList.add('aurora-tb-collapsed');
+    this._sidePanelOpen = false;
+  };
+
+  /** Opens the collapsed side toolbar's panel (sideToolbar: 'collapsed'). Does nothing for other toolbars or when locked. */
+  P.openToolbar = function () { if (this._sideCollapsed) this._openSidePanel(); };
+  /** Closes the collapsed side toolbar's panel. Focus returns to its Tools button. */
+  P.closeToolbar = function () { if (this._sideCollapsed) this._closeSidePanel(true); };
+
+  P._toggleSidePanel = function () {
+    if (this._sidePanelOpen) this._closeSidePanel(true);
+    else this._openSidePanel();
+  };
+
+  P._openSidePanel = function () {
+    if (this._sidePanelOpen || this._locked) return;
+    var self = this, tb = this.toolbar;
+    this._sidePanelOpen = true;
+    this.railButton.setAttribute('aria-expanded', 'true');
+    // Panel: the toolbar itself, moved to <body> with fixed positioning beside the rail, so the editor's
+    // overflow:clip cannot cut it off. Its theme class is copied from the editor.
+    this._sidePanelHome = { parent: tb.parentNode, next: tb.nextSibling };
+    // The side-toolbar rules are scoped to .aurora.aurora-tb-left (or -right), and the panel is no longer inside
+    // the editor root, so the panel carries those classes and the editor's CSS variables itself.
+    var placement = this.options.placement === 'right' ? 'right' : 'left';
+    tb.classList.add('aurora', 'aurora-tb-' + placement, 'aurora-side-panel', this._panelTheme(), 'aurora-tb-show');
+    if (this.root && this.root.style.cssText) tb.setAttribute('style', this.root.style.cssText);
+    tb.setAttribute('role', 'toolbar');
+    document.body.appendChild(tb);
+    // The panel is 46px wide and clips its own overflow, so a host tooltip drawn inside it is cut
+    // off. A native title escapes that box; the buttons keep their aria-label and data-tooltip.
+    var tips = tb.querySelectorAll('[data-tooltip]:not([title])');
+    for (var i = 0; i < tips.length; i++) tips[i].setAttribute('title', tips[i].getAttribute('data-tooltip'));
+    this._placeSidePanel();
+    this._sidePanelOutside = function (e) {
+      if (tb.contains(e.target) || self.railButton.contains(e.target)) return;
+      self._closeSidePanel(false);
+    };
+    this._sidePanelKey = function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); self._closeSidePanel(true); }
+    };
+    // A command chosen from the panel closes it; the command then runs as usual.
+    this._sidePanelPick = function (e) {
+      if (e.target.closest && e.target.closest('.aurora-btn, .aurora-popover-item') && !e.target.closest('.aurora-tb-pin')) {
+        if (!e.target.closest('[aria-haspopup="true"], [aria-expanded]')) self._closeSidePanel(false);
+      }
+    };
+    setTimeout(function () {
+      document.addEventListener('mousedown', self._sidePanelOutside, true);
+      document.addEventListener('keydown', self._sidePanelKey, true);
+      tb.addEventListener('click', self._sidePanelPick);
+    }, 0);
+    var first = tb.querySelector('button');
+    if (first) first.focus();
+  };
+
+  // Places the panel right of the rail (left toolbar) or left of it (right toolbar), kept inside the viewport.
+  P._placeSidePanel = function () {
+    var tb = this.toolbar, r = this.railButton.getBoundingClientRect();
+    var MARGIN = 8, vw = window.innerWidth, vh = window.innerHeight;
+    var w = tb.offsetWidth || 46, h = Math.min(tb.scrollHeight, vh - 2 * MARGIN);
+    var onLeft = this.options.placement === 'left';
+    var left = onLeft ? r.right + 4 : r.left - w - 4;
+    left = Math.max(MARGIN, Math.min(left, vw - w - MARGIN));
+    var top = Math.max(MARGIN, Math.min(r.top, vh - h - MARGIN));
+    tb.style.position = 'fixed';
+    tb.style.left = left + 'px';
+    tb.style.top = top + 'px';
+    tb.style.maxHeight = (vh - top - MARGIN) + 'px';
+  };
+
+  P._closeSidePanel = function (returnFocus) {
+    if (!this._sidePanelOpen) return;
+    var tb = this.toolbar, home = this._sidePanelHome;
+    this._sidePanelOpen = false;
+    document.removeEventListener('mousedown', this._sidePanelOutside, true);
+    document.removeEventListener('keydown', this._sidePanelKey, true);
+    tb.removeEventListener('click', this._sidePanelPick);
+    tb.classList.remove('aurora', 'aurora-tb-left', 'aurora-tb-right', 'aurora-side-panel', 'aurora-theme-light', 'aurora-theme-dark', 'aurora-theme-hc', 'aurora-tb-show');
+    tb.removeAttribute('style');
+    if (home && home.parent) home.parent.insertBefore(tb, home.next && home.next.parentNode === home.parent ? home.next : null);
+    this.railButton.setAttribute('aria-expanded', 'false');
+    if (returnFocus && this.railButton.focus) this.railButton.focus();
+  };
+
+  P._saveSelectionForUI = function () {
+    var r = this._currentRange();
+    if (r) this._savedRange = r;
+  };
+
+  // While locked, only print and fullscreen may run. Every other command, from the toolbar, a menu
+  // or a shortcut, is refused here, so no path can change the content.
+  var LOCK_ALLOWED = { print: true, fullscreen: true };
+  P._lockBlocks = function (cmd) { return !!this._locked && !LOCK_ALLOWED[cmd.name]; };
+
+  P._runCommand = function (cmd, btn) {
+    if (this._destroyed) return;
+    if (this._lockBlocks(cmd)) return;
+    if (this.mode === 'code' && cmd.codeView !== true && !cmd.handlesCode) {
+      if (cmd.codeFallback) { cmd.codeFallback.call(cmd, this, btn); return; }
+      this.notify(this.t('notInCodeView'), 'error');
+      return;
+    }
+    this._restoreRange();
+    // A command that only has a popover (such as Emoji) opens it, anchored to the button that
+    // triggered it. Without this, choosing it from a menu did nothing.
+    if (typeof cmd.run !== 'function' && typeof cmd.popover === 'function') {
+      var anchor = btn || this.toolbar.querySelector('[data-cmd="' + cmd.name + '"]') || this.toolbar.querySelector('[data-cmd="insertMenu"]') || this.toolbar;
+      var content = cmd.popover.call(cmd, this, anchor);
+      if (content) this._openPopover_(anchor, content, cmd);
+      this._updateButtonStates();
+      return;
+    }
+    try {
+      if (typeof cmd.run === 'function') cmd.run.call(cmd, this, btn);
+    } catch (err) {
+      console.error('AuroraDocs command "' + cmd.name + '" failed:', err);
+      this._flashCommandError(btn);
+      this.notify(String(err && err.message || err), 'error');
+    }
+    this._updateButtonStates();
+  };
+
+  P._updateButtonStates = function () {
+    if (!this.toolbar) return;
+    var self = this;
+    this._updateColourBars();
+    this.toolbar.querySelectorAll('[data-cmd]').forEach(function (btn) {
+      var cmd = self.commands.get(btn.getAttribute('data-cmd'));
+      if (!cmd) return;
+      if (cmd.active) {
+        var on = false;
+        try { on = !!cmd.active.call(cmd, self); } catch (e) { on = false; }
+        if (btn.hasAttribute('aria-pressed')) btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        else btn.classList.toggle('aurora-on', on);
+      }
+      var blocked = self.mode === 'code' && !cmd.handlesCode && !cmd.codeFallback;
+      var keep = cmd.name === 'readOnly' || cmd.name === 'print' || cmd.name === 'fullscreen' || cmd.name === 'save';
+      if (blocked || (self._readOnly && !keep)) btn.disabled = true;
+      else if (cmd.enabled) {
+        var ok = true;
+        try { ok = !!cmd.enabled.call(cmd, self); } catch (e) { ok = true; }
+        btn.disabled = !ok;
+      } else btn.disabled = false;
+      // Every button reports its disabled state to assistive technology, including the ones no
+      // command gates: a disabled native button cannot be focused, so aria-disabled is the only
+      // state a screen reader can announce from outside it.
+      btn.setAttribute('aria-disabled', btn.disabled ? 'true' : 'false');
+      if (btn.disabled && (blocked || self._readOnly)) { btn.title = self.t(blocked ? 'notInCodeView' : 'readOnly'); btn._auroraReasonTitle = true; }
+      else if (btn.disabled && cmd.enabled) { btn.title = self.t('unavailable') || ''; btn._auroraReasonTitle = true; }
+      else if (btn._auroraReasonTitle) { btn.removeAttribute('title'); btn._auroraReasonTitle = false; }
+    });
+  };
+
+  P._updateFontIndicator = function () {
+    if (!this._fontBtn) return;
+    var info = this.getFontAtCaret();
+    var name = this._fontNameFor(info.family);
+    var label = this._fontBtn.querySelector('.aurora-btn-text');
+    if (label) label.textContent = name;
+    this._fontBtn.setAttribute('title', name + ' · ' + info.element);
+    // The accessible name must contain the visible text, so it is the command label plus the current value.
+    this._fontBtn.setAttribute('aria-label', this.t('font') + ': ' + name);
+    if (this._fontSizeBtn) {
+      var size = info.size || '';
+      var sizeText = this._fontSizeBtn.querySelector('.aurora-btn-text');
+      if (sizeText && size) sizeText.textContent = size;
+      this._fontSizeBtn.setAttribute('aria-label', this.t('fontSize') + ': ' + (size || ''));
+    }
+  };
+
+  P._fontNameFor = function (family) {
+    var list = this.options.fonts || [];
+    var norm = function (s) { return String(s || '').replace(/["']/g, '').replace(/\s+/g, ' ').toLowerCase(); };
+    for (var i = 0; i < list.length; i++) {
+      var first = norm(list[i].family.split(',')[0]);
+      if (norm(family).indexOf(first) === 0) return list[i].name;
+    }
+    return family ? family.split(',')[0].replace(/["']/g, '').trim() : this.t('noFont');
+  };
+
+  /* ---------- popovers ---------- */
+
+  P._openPopover_ = function (anchor, content, cmd) {
+    this._closePopover();
+    // Menus hold menu items. A command whose panel holds free-form content (a list of notes,
+    // a form) sets panelRole: 'group' so it isn't announced as a menu.
+    var role = cmd && cmd.panelRole ? cmd.panelRole : 'menu';
+    var pop = make('div', { class: 'aurora-popover', role: role, 'aria-label': this.t(cmd && cmd.label || 'more') });
+    pop.appendChild(content);
+    // Like the context menu, the panel sits on <body> with fixed positioning, so the editor's
+    // overflow:clip can't cut it off. It carries the editor's theme class to get the same colours.
+    pop.classList.add(this._panelTheme());
+    pop.style.position = 'fixed';
+    document.body.appendChild(pop);
+    this._positionPopover(pop, anchor);
+    anchor.setAttribute('aria-expanded', 'true');
+    var self = this;
+    this._openPopover = { el: pop, owner: anchor, cmd: cmd, onClose: cmd && cmd.onClose };
+    var out = function (e) {
+      if (pop.contains(e.target) || anchor.contains(e.target)) return;
+      self._closePopover();
+      document.removeEventListener('mousedown', out, true);
+    };
+    this._popoverOutside = out;
+    // The panel is outside the editor, so the editor's Escape handler does not see keys pressed in it.
+    this._popoverKey = function (e) {
+      if (e.key === 'Escape') { self._closePopover(); anchor.focus && anchor.focus(); return; }
+      // In a text menu bar, Left and Right move to the neighbouring menu from inside an open menu too.
+      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && anchor.classList.contains('aurora-menubtn') && self.options.toolbarStyle === 'text') {
+        var menus = Array.prototype.slice.call(self.toolbar.querySelectorAll('.aurora-menubtn'));
+        var step = e.key === 'ArrowRight' ? 1 : -1;
+        var next = menus[(menus.indexOf(anchor) + step + menus.length) % menus.length];
+        e.preventDefault();
+        e.stopPropagation();
+        self._closePopover();
+        next.focus();
+        var cmd = self.commands.get(next.getAttribute('data-cmd'));
+        var content = cmd && cmd.popover ? cmd.popover.call(cmd, self, next) : null;
+        if (content) self._openPopover_(next, content, cmd);
+      }
+    };
+    setTimeout(function () {
+      document.addEventListener('mousedown', out, true);
+      document.addEventListener('keydown', self._popoverKey, true);
+    }, 0);
+    var first = pop.querySelector('button,input,select');
+    if (first) first.focus();
+    return pop;
+  };
+
+  /**
+   * Places a toolbar panel directly under its button (or above it on a bottom toolbar), aligned
+   * to the button's left edge. If the panel doesn't fit on the chosen side it flips to the other
+   * side; it is then clamped to the viewport, and capped in height so a long list scrolls.
+   */
+  P._positionPopover = function (pop, anchor) {
+    var GAP = 4, MARGIN = 8;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    // Every toolbar dropdown opens from its own button: directly below it, or above it on a bottom
+    // toolbar. Measuring the whole bar instead put panels far from their buttons (see the placement check).
+    var ar = anchor.getBoundingClientRect();
+    var wantAbove = this.options.placement === 'bottom';
+    // Cap height to the space on the preferred side first, so a long list still fits there.
+    var roomBelow = vh - ar.bottom - GAP - MARGIN;
+    var roomAbove = ar.top - GAP - MARGIN;
+    var roomSide = wantAbove ? roomAbove : roomBelow;
+    if (roomSide > 0 && pop.offsetHeight > roomSide) pop.style.maxHeight = Math.max(120, roomSide) + 'px';
+    var h = pop.offsetHeight;
+    var below = ar.bottom + GAP;
+    var above = ar.top - GAP - h;
+    var top = wantAbove ? ((above >= MARGIN || roomBelow < h) ? above : below)
+      : ((below + h <= vh - MARGIN || roomAbove < h) ? below : above);
+    pop.style.top = Math.max(MARGIN, Math.min(top, vh - h - MARGIN)) + 'px';
+    pop.style.left = Math.max(MARGIN, Math.min(ar.left, vw - pop.offsetWidth - MARGIN)) + 'px';
+  };
+
+  /**
+   * Attaches an inline popup (slash or mention list) to the page body, fixed, so the editor's
+   * overflow:clip cannot cut it off, and copies the editor's theme class. Call placeAtCaret()
+   * with the caret rectangle each time the popup is redrawn.
+   */
+  P._attachInlinePopup = function (popup) {
+    popup.classList.add(this._panelTheme());
+    popup.style.position = 'fixed';
+    if (popup.parentNode !== document.body) document.body.appendChild(popup);
+    return popup;
+  };
+
+  /** Places an inline popup just under the caret rectangle, flipping above it when there is no room below. */
+  P._placeAtCaret = function (popup, caret) {
+    if (!caret) return;
+    var GAP = 4, MARGIN = 8;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var h = popup.offsetHeight, w = popup.offsetWidth;
+    var below = caret.bottom + GAP;
+    var above = caret.top - GAP - h;
+    var top = (below + h <= vh - MARGIN || above < MARGIN) ? below : above;
+    top = Math.max(MARGIN, Math.min(top, vh - h - MARGIN));
+    var left = Math.max(MARGIN, Math.min(caret.left, vw - w - MARGIN));
+    popup.style.top = top + 'px';
+    popup.style.left = left + 'px';
+  };
+
+  /** Removes an inline popup from the page body. */
+  P._detachInlinePopup = function (popup) {
+    if (popup && popup.parentNode) popup.parentNode.removeChild(popup);
+  };
+
+  P._closePopover = function () {
+    if (!this._openPopover) return;
+    var o = this._openPopover;
+    this._openPopover = null;
+    if (o.owner) o.owner.setAttribute('aria-expanded', 'false');
+    if (typeof o.onClose === 'function') o.onClose();
+    if (this._popoverOutside) document.removeEventListener('mousedown', this._popoverOutside, true);
+    if (this._popoverKey) document.removeEventListener('keydown', this._popoverKey, true);
+    this._popoverKey = null;
+    if (o.el.parentNode) o.el.parentNode.removeChild(o.el);
+  };
+
+  /** Builds a list popover of items: [{label, value, style, checked, onPick}] */
+  P._listPopover = function (items, onPick) {
+    var self = this;
+    // The items are menu items, so they sit in their own menu. A panel may hold other controls around it.
+    var list = make('div', { class: 'aurora-popover-list', role: 'menu' });
+    items.forEach(function (it) {
+      var content = [];
+      // An optional icon name shows the same icon as the matching toolbar button.
+      if (it.icon) { var ic = self._iconNode(it.icon); if (ic) content.push(ic); }
+      content.push(make('span', { class: 'aurora-popover-label', text: it.label, style: it.style || null }));
+      // A menu item shows its keyboard shortcut on the right, so the key can be learnt from the menu.
+      var keys = it.shortcut ? self._shortcutLabel(it.shortcut) : '';
+      if (keys) content.push(make('kbd', { class: 'aurora-popover-kbd', text: keys }));
+      var btn = make('button', {
+        type: 'button', class: 'aurora-popover-item' + (it.icon ? ' has-icon' : ''), role: 'menuitemradio',
+        'aria-checked': it.checked ? 'true' : 'false'
+      }, content);
+      // aria-keyshortcuts takes the raw combo in ARIA form, e.g. "Control+Shift+8", so screen readers announce it.
+      if (it.shortcut) btn.setAttribute('aria-keyshortcuts', self._ariaKeys(it.shortcut));
+      btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      btn.addEventListener('click', function () {
+        self._closePopover();
+        self._restoreRange();
+        onPick(it.value, it);
+      });
+      list.appendChild(btn);
+    });
+    return list;
+  };
+
+  /**
+   * A dropdown that groups existing commands. Each item runs its command through the same path
+   * as its toolbar button (selection, code view and errors are handled there), shows its icon,
+   * and is marked when the command is active. Missing or hidden commands are skipped.
+   * Returns a popover command definition; the caller registers it with addCommand().
+   */
+  P.commandMenu = function (def) {
+    var members = def.members || [];
+    return {
+      name: def.name, group: def.group || 'more', type: 'popover', label: def.label, icon: def.icon || null,
+      handlesCode: !!def.handlesCode, accessKey: def.accessKey || null,
+      popover: function (ed) {
+        var items = [];
+        members.forEach(function (memberName) {
+          var cmd = ed.commands.get(memberName);
+          if (!cmd || ed.features[memberName] === false) return;
+          var active = false;
+          if (typeof cmd.active === 'function') { try { active = !!cmd.active.call(cmd, ed); } catch (e) { active = false; } }
+          items.push({
+            label: ed.t(cmd.label || cmd.name), value: memberName, icon: cmd.icon || cmd.name, checked: active,
+            cmd: cmd, shortcut: ed._shortcutFor(cmd)
+          });
+        });
+        if (!items.length) return null;
+        return ed._listPopover(items, function (value) {
+          var target = ed.commands.get(value);
+          // Anchor a popover-only item to the menu's own button, so its panel opens where the menu was.
+          if (target) ed._runCommand(target, ed.toolbar.querySelector('[data-cmd="' + def.name + '"]'));
+        });
+      }
+    };
+  };
+
+  // Commands that collapse into a menu when toolbarMenus is on, beyond the menu's own member list.
+  // They stay in their group on the ribbon, so this only changes the grouped toolbar.
+  var EXTRA_MENU_MEMBERS = {
+    insertMenu: ['pageBreak', 'code-lang', 'cell-style'],
+    moreMenu: ['save']
+  };
+
+  /**
+   * Groups related commands under four dropdowns: Insert, Review, View and More. Used when the
+   * toolbarMenus option is on, so the bar carries text-level actions plus a few one-click tools
+   * (Code view, Fullscreen, Find, Table of contents). Insert, Save and plugin buttons collapse into
+   * a menu, so image, link, table-cell and plugin commands never sit on the bar.
+   * Each grouped command stays registered, so its shortcut and API keep working.
+   */
+  P._groupToolbar = function () {
+    if (this._ribbonOn()) return;   // the ribbon shows every command in a tab; nothing is hidden in a menu
+    var groups = this._menuGroups();
+    var self = this;
+    var byName = {};
+    var listed = {};
+    groups.forEach(function (g) {
+      byName[g.name] = g;
+      g.members.forEach(function (m) { listed[m] = true; });   // never list a command twice
+    });
+    Object.keys(EXTRA_MENU_MEMBERS).forEach(function (menu) {
+      var g = byName[menu];
+      if (!g) return;
+      EXTRA_MENU_MEMBERS[menu].forEach(function (m) { if (!listed[m]) g.members.push(m); });
+    });
+    this.commands.forEach(function (cmd) {
+      var g = cmd.group === 'plugin' && byName.moreMenu;
+      if (!g || listed[cmd.name] || cmd.contextual || cmd.hidden || self.features[cmd.name] === false) return;
+      g.members.push(cmd.name);
+    });
+    groups.forEach(function (g) {
+      var present = g.members.filter(function (m) { return self.commands.has(m); });
+      if (!present.length) return;
+      self.addCommand(self.commandMenu({ name: g.name, label: g.name, icon: g.icon, accessKey: g.accessKey, group: 'menus', handlesCode: !!g.handlesCode, members: present }));
+      present.forEach(function (m) { var cmd = self.commands.get(m); if (cmd) cmd.hidden = true; });
+    });
+  };
+
+  /** A colour palette: presets from options.colors + data-aurora-colors on the container + native picker. */
+  P._paletteContent = function (apply, title) {
+    var start = null;
+    try { var cc = this.getColorAtCaret(); start = title === 'backColor' ? cc.background : cc.text; } catch (e) { start = null; }
+    var self = this;
+    var wrap = make('div', { class: 'aurora-palette' });
+    wrap.appendChild(make('div', { class: 'aurora-palette-title', text: this.t(title || 'foreColor') }));
+    this._customColors().forEach(function (c) {
+      var sw = make('button', { type: 'button', class: 'aurora-swatch', style: { background: c }, title: c, 'aria-label': c });
+      sw.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      sw.addEventListener('click', function () { self._closePopover(); self._restoreRange(); apply(c); });
+      wrap.appendChild(sw);
+    });
+    var more = make('div', { class: 'aurora-palette-custom' }, [
+      make('button', { type: 'button', text: this.t('moreColours') })
+    ]);
+    more.firstChild.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    more.firstChild.addEventListener('click', function () {
+      self._pickColorNative(function (c) { self._closePopover(); self._restoreRange(); apply(c); }, start);
+    });
+    wrap.appendChild(more);
+    var clear = make('button', { type: 'button', text: this.t('clear') });
+    clear.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    clear.addEventListener('click', function () { self._closePopover(); self._restoreRange(); apply(null); });
+    more.appendChild(clear);
+    return wrap;
+  };
+
+  /** Colours from the options array and from data-aurora-colors on the host (comma or JSON list). */
+  P._customColors = function () {
+    var out = (this.options.colors || []).slice();
+    var raw = this.container.getAttribute('data-aurora-colors');
+    if (raw) {
+      var extra = [];
+      try { extra = JSON.parse(raw); } catch (e) { extra = raw.split(','); }
+      extra.forEach(function (c) { c = String(c).trim(); if (c && out.indexOf(c) < 0) out.push(c); });
+    }
+    return out;
+  };
+
+  /** Native colour picker: a hidden <input type=color> is clicked and its change event is passed on. */
+  /** Shows the colour at the caret on the text and background colour buttons; the tooltip still names the function. */
+  P._updateColourBars = function () {
+    if (!this.toolbar || !this.getColorAtCaret) return;
+    var c;
+    try { c = this.getColorAtCaret(); } catch (e) { return; }
+    var self = this;
+    this.toolbar.querySelectorAll('.aurora-btn-color').forEach(function (btn) {
+      var bar = btn.querySelector('.aurora-swatch-bar');
+      if (!bar) return;
+      var name = btn.getAttribute('data-cmd');
+      var cmd = self.commands.get(name);
+      var fallback = (cmd && cmd.swatch) || '#888888';
+      var colour = name === 'foreColor' ? (c.text || fallback) : (c.background || fallback);
+      if (bar.getAttribute('data-colour') !== colour) {
+        bar.setAttribute('data-colour', colour);
+        bar.style.background = colour;
+      }
+    });
+  };
+
+  P._pickColorNative = function (cb, start) {
+    var input = this.colorInput;
+    input.value = start || '#000000';
+    input.onchange = null;
+    input.oninput = null;
+    input.addEventListener('change', function onChange() {
+      input.removeEventListener('change', onChange);
+      cb(input.value);
+    });
+    input.click();
+  };
+
+  /* ---------- context menu ---------- */
+
+  P._closeContextMenu = function () {
+    if (this._openMenu) {
+      if (this._openMenu.parentNode) this._openMenu.parentNode.removeChild(this._openMenu);
+      this._openMenu = null;
+    }
+    document.removeEventListener('mousedown', this._menuOutside, true);
+    document.removeEventListener('keydown', this._menuKey, true);
+  };
+
+  /** Opens a context menu at x,y. items: [{label, run, disabled} | {sep:true} | {title} | {node}] */
+  P.openContextMenu = function (x, y, items) {
+    this._closeContextMenu();
+    var self = this;
+    // A menu may only hold menu items. A menu that also holds controls (font, size, colour inputs)
+    // is a group of controls, so it gets role=group rather than role=menu.
+    var hasControls = items.some(function (it) { return !!it.node; });
+    var menu = make('div', { class: 'aurora-contextmenu', role: hasControls ? 'region' : 'menu', 'aria-label': 'Editor menu', 'data-aurora-menu': this.uid });
+    // The menu sits on <body>, outside the editor, so it carries the editor's theme class to get the same colours.
+    menu.classList.add(this._panelTheme());
+    items.forEach(function (it) {
+      // A separator only divides two items: skip one at the start or end, or next to another separator.
+      if (it.sep) { if (menu.children.length && menu.lastChild.tagName !== 'HR') menu.appendChild(make('hr')); return; }
+      if (it.title) { menu.appendChild(make('div', { class: 'aurora-cm-title', role: 'presentation', text: self.t(it.title) })); return; }
+      if (it.node) { menu.appendChild(make('div', { class: 'aurora-cm-row', role: 'group', 'aria-label': it.label ? self.t(it.label) : undefined }, [it.node])); return; }
+      // role=menuitem only inside a real menu; in a control group these are plain buttons.
+      var keys = it.shortcut ? self._shortcutLabel(it.shortcut) : '';
+      var attrs = hasControls ? { type: 'button' } : { type: 'button', role: 'menuitem' };
+      if (it.shortcut) attrs['aria-keyshortcuts'] = self._ariaKeys(it.shortcut);
+      var btn = make('button', attrs, [make('span', { class: 'aurora-cm-label', text: it.label })].concat(keys ? [make('kbd', { class: 'aurora-cm-kbd', text: keys })] : []));
+      if (it.disabled) btn.disabled = true;
+      btn.addEventListener('click', function () {
+        self._closeContextMenu();
+        if (typeof it.run === 'function') it.run.call(self, self);
+        self.afterEdit();
+      });
+      menu.appendChild(btn);
+    });
+    // The menu lives on <body> with fixed positioning: the editor root is position:relative,
+    // and a menu inside it would be clipped by overflow and offset by the root's position.
+    menu.style.position = 'fixed';
+    document.body.appendChild(menu);
+    this._openMenu = menu;
+    var rr = menu.getBoundingClientRect();
+    var left = Math.min(x, window.innerWidth - rr.width - 8);
+    var top = Math.min(y, window.innerHeight - rr.height - 8);
+    menu.style.left = Math.max(4, left) + 'px';
+    menu.style.top = Math.max(4, top) + 'px';
+    this._menuOutside = function (e) { if (!menu.contains(e.target)) self._closeContextMenu(); };
+    // Arrow keys, Home and End move focus between the menu's enabled buttons, the same way the
+    // mention and slash lists move their selection. Focus wraps at the ends. Escape closes the menu.
+    this._menuKey = function (e) {
+      if (e.key === 'Escape') { self._closeContextMenu(); return; }
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return;
+      var btns = Array.prototype.filter.call(menu.querySelectorAll('button'), function (b) { return !b.disabled; });
+      if (!btns.length) return;
+      e.preventDefault();
+      var i = btns.indexOf(document.activeElement);
+      var next;
+      if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = btns.length - 1;
+      else if (e.key === 'ArrowDown') next = i < 0 ? 0 : (i + 1) % btns.length;
+      else next = i < 0 ? btns.length - 1 : (i - 1 + btns.length) % btns.length;
+      btns[next].focus();
+    };
+    setTimeout(function () {
+      document.addEventListener('mousedown', self._menuOutside, true);
+      document.addEventListener('keydown', self._menuKey, true);
+    }, 0);
+    var firstBtn = menu.querySelector('button:not([disabled])');
+    if (firstBtn) firstBtn.focus();
+    return menu;
+  };
+
+  /** Plugins add context-menu entries: fn(target, editor) => items array. */
+  P.addContextMenuHook = function (fn) { this._contextHooks.push(fn); };
+
+  P._onContextMenu = function (e) {
+    if (!this.options.contextMenu || this.mode !== 'wysiwyg') return;
+    e.preventDefault();
+    // Locked: only print and fullscreen. No edit, table, font, colour or plugin entries.
+    if (this._locked) { this._contextMenuLocked(e); return; }
+    var self = this;
+    var target = e.target;
+    var items = [];
+    var media = target.closest ? target.closest('img,video,audio,a,td,th') : null;
+    if (media && !this.editable.contains(media)) media = null;
+    this._ctxTarget = media;
+    if (media) {
+      // Put the caret in the element so commands act on it.
+      var r = document.createRange();
+      r.selectNode(media);
+      this._savedRange = r;
+    }
+    var tag = media ? media.nodeName : null;
+    var removeMedia = { label: this.t('removeMedia'), run: function () {
+      // An image goes through the shared removal path: its frame, its caption and the caret.
+      if (tag === 'IMG' && self._removeImage(media)) return;
+      media.parentNode && media.parentNode.removeChild(media);
+      if (tag === 'VIDEO' || tag === 'AUDIO') self._sweepFigures();
+    } };
+    if (tag === 'IMG') {
+      items.push({ title: 'imageTools' });
+      items.push({ label: this.t('editImage'), run: function () { this.openModal('image', { target: media }); } });
+      items.push(removeMedia, { node: this._imageAltRow(media) });
+    } else if (tag === 'A') {
+      items.push({ title: 'linkTools' });
+      items.push({ label: this.t('editLink') || this.t('link'), shortcut: this._cmdShortcut('link'), run: function () { this.openModal('link', { target: media }); } });
+      items.push({ label: this.t('openLink'), run: function () { window.open(media.getAttribute('href'), '_blank', 'noopener'); } });
+      items.push({ label: this.t('unlink'), run: function () { unwrapEl(media); } });
+    } else if (tag === 'VIDEO' || tag === 'AUDIO') {
+      var kind = tag === 'VIDEO' ? 'video' : 'audio';
+      items.push({ title: 'mediaTools' });
+      items.push({ label: this.t(kind === 'video' ? 'editVideo' : 'editAudio'), run: function () { this.openModal(kind, { target: media }); } });
+      items.push(removeMedia);
+    }
+    if (tag === 'TD' || tag === 'TH' || (this._tableAt && this._tableAt())) {
+      var st = (this._setCaretFromEvent(e), this._tableState());
+      if (st) items = items.concat(this._tableMenuItems(st));
+    }
+    // Text formatting group: only for clicks on text. An image, video, audio or link
+    // menu shows just its own items, so font and colour controls are left out.
+    var onMedia = tag === 'IMG' || tag === 'VIDEO' || tag === 'AUDIO' || tag === 'A';
+    var isTableCell = tag === 'TD' || tag === 'TH';
+    if (!onMedia && !isTableCell) {
+      items.push({ sep: true });
+      items.push({ title: 'textTools' });
+      items.push({ node: this._fontRow() });
+      items.push({ label: this.t('foreColor'), run: function () { this._pickColorNative(function (c) { self.applyInlineStyle('color', c); }); } });
+      items.push({ label: this.t('clear'), shortcut: this._cmdShortcut('clear'), run: function () { this.clearFormatting(); } });
+    }
+    // plugin entries
+    this._contextHooks.forEach(function (fn) {
+      try {
+        var extra = fn.call(self, media || target, self);
+        if (extra && extra.length) { items.push({ sep: true }); items = items.concat(extra); }
+      } catch (err) { console.error('AuroraDocs context hook failed:', err); }
+    });
+    this.openContextMenu(e.clientX, e.clientY, items);
+  };
+
+  /** The context menu for a locked editor: print and full screen, and nothing that edits. */
+  P._contextMenuLocked = function (e) {
+    var self = this;
+    var items = [
+      { label: this.t('print'), shortcut: self._cmdShortcut('print'), run: function () { self.print(); } },
+      { label: this.t('fullscreen'), shortcut: self._cmdShortcut('fullscreen'), run: function () { self._runCommand(self.commands.get('fullscreen'), null); } }
+    ];
+    this.openContextMenu(e.clientX, e.clientY, items);
+  };
+
+  function unwrapEl(el) {
+    var p = el.parentNode;
+    while (el.firstChild) p.insertBefore(el.firstChild, el);
+    p.removeChild(el);
+  }
+
+  P._setCaretFromEvent = function (e) {
+    var range = null;
+    if (document.caretRangeFromPoint) range = document.caretRangeFromPoint(e.clientX, e.clientY);
+    if (range && this.editable.contains(range.startContainer)) this._savedRange = range;
+  };
+
+  P._imageAltRow = function (img) {
+    var self = this;
+    var box = make('div');
+    var row = make('div', { class: 'aurora-cm-row' }, [make('span', { text: this.t('alt') })]);
+    var input = make('input', { type: 'text', value: img.getAttribute('alt') || '', 'aria-label': this.t('alt'), style: { width: '120px' } });
+    input.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+    input.addEventListener('keydown', function (e) { e.stopPropagation(); });
+    input.addEventListener('change', function () {
+      img.setAttribute('alt', input.value.trim());
+      img.removeAttribute('data-decorative');   // a description makes it no longer decorative
+      self.afterEdit();
+    });
+    row.appendChild(input);
+    // Decorative pictures carry alt="" and the flag the accessibility check reads; the dialog
+    // offers the same switch, so the two surfaces agree.
+    var dec = make('input', { type: 'checkbox' });
+    dec.checked = img.getAttribute('data-decorative') === 'true';
+    dec.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+    dec.addEventListener('keydown', function (e) { e.stopPropagation(); });
+    dec.addEventListener('change', function () {
+      if (dec.checked) {
+        img.setAttribute('alt', '');
+        img.setAttribute('data-decorative', 'true');
+        input.value = '';
+        input.disabled = true;
+      } else {
+        img.removeAttribute('data-decorative');
+        input.disabled = false;
+      }
+      self.afterEdit();
+    });
+    input.disabled = dec.checked;
+    box.appendChild(row);
+    box.appendChild(make('div', { class: 'aurora-cm-row' }, [
+      make('label', { class: 'aurora-cm-check' }, [dec, document.createTextNode(this.t('decorative'))])
+    ]));
+    return box;
+  };
+
+  /** Font style, size and unit row for the context menu and the toolbar popover. */
+  P._fontRow = function () {
+    var self = this;
+    var row = make('div', { class: 'aurora-cm-row' });
+    var fam = make('select', { 'aria-label': this.t('fontStyle') });
+    (this.options.fonts || []).forEach(function (f) { fam.appendChild(make('option', { value: f.family, text: f.name })); });
+    var size = make('input', { type: 'number', min: '1', step: '1', value: '16', 'aria-label': this.t('size') });
+    var unit = make('select', { 'aria-label': this.t('fontUnit') });
+    (this.options.fontUnits || ['px']).forEach(function (u) { unit.appendChild(make('option', { value: u, text: u })); });
+    var apply = make('button', { type: 'button', text: this.t('applyFont') });
+    [fam, size, unit].forEach(function (c) {
+      c.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+      c.addEventListener('keydown', function (e) { e.stopPropagation(); });
+    });
+    apply.addEventListener('click', function () {
+      self._closeContextMenu();
+      self._restoreRange();
+      if (fam.value) self.applyInlineStyle('font-family', fam.value);
+      if (size.value) self.applyInlineStyle('font-size', size.value + unit.value);
+    });
+    row.appendChild(fam); row.appendChild(size); row.appendChild(unit); row.appendChild(apply);
+    return row;
+  };
+
+  P._tableMenuItems = function (st) {
+    if (!AuroraDocs.hasTables) return [];   // lite build: no table operations
+    var self = this;
+    var run = function (fn, arg) { return function () { fn.call(self, arg); }; };
+    return [
+      { title: 'tableTools' },
+      { label: this.t('insertRowAbove'), run: run(this.tableInsertRow, 'above') },
+      { label: this.t('insertRowBelow'), run: run(this.tableInsertRow, 'below') },
+      { label: this.t('insertColLeft'), run: run(this.tableInsertColumn, 'left') },
+      { label: this.t('insertColRight'), run: run(this.tableInsertColumn, 'right') },
+      { label: this.t('deleteRow'), run: run(this.tableDeleteRow) },
+      { label: this.t('deleteCol'), run: run(this.tableDeleteColumn) },
+      { sep: true },
+      { title: 'cellTools' },
+      { label: this.t('mergeRight'), run: run(this.tableMerge, 'right') },
+      { label: this.t('mergeDown'), run: run(this.tableMerge, 'down') },
+      { label: this.t('mergeSelection'), run: run(this.tableMerge, 'selection') },
+      { label: this.t('splitCell'), run: run(this.tableSplit) },
+      { sep: true },
+      { label: (st.hasThead && st.inThead ? '✓ ' : '') + this.t('toggleHead'), run: run(this.tableToggleSection, 'thead') },
+      { label: (st.hasTfoot && st.inTfoot ? '✓ ' : '') + this.t('toggleFoot'), run: run(this.tableToggleSection, 'tfoot') },
+      { label: this.t('deleteTable'), run: run(this.tableDelete) },
+      { sep: true }
+    ];
+  };
+
+  /* ---------- keyboard ---------- */
+
+  P._onRootKeydown = function (e) {
+    if (this._destroyed) return;
+    if (e.key === 'Escape') { this._closePopover(); this._closeContextMenu(); }
+    if (this._onMenuBarKey(e)) return;
+    if (!this.options.shortcuts || this.options.shortcuts.enabled === false) return;
+    var combo = AuroraDocs.eventCombo(e);
+    if (!combo) return;
+    var self = this;
+    var keys = (this.options.shortcuts && this.options.shortcuts.keys) || {};
+    var hit = null;
+    this.commands.forEach(function (cmd) {
+      if (hit || self.features[cmd.name] === false || cmd.disabledShortcut) return;
+      var sc = keys[cmd.name] || cmd.shortcut;
+      if (sc && AuroraDocs.normaliseCombo(sc) === combo) hit = cmd;
+    });
+    if (hit) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (this.mode === 'code' && !hit.handlesCode && !hit.codeFallback) return;
+      if (this._lockBlocks(hit)) return;
+      this._runCommand(hit, null);
+      return;
+    }
+    for (var i = 0; i < this._extraKeys.length; i++) {
+      if (this._extraKeys[i].combo === combo) {
+        e.preventDefault();
+        this._extraKeys[i].fn.call(this, e, this);
+        return;
+      }
+    }
+  };
+
+  P._onEditorKeydown = function (e) {
+    // Alt+Arrow moves between table cells without leaving the keyboard or changing the text.
+    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      if (this._tableMoveCell && this._tableMoveCell(e.key)) { e.preventDefault(); return; }
+    }
+    if (e.key !== 'Tab' || e.ctrlKey || e.metaKey || e.altKey) return;
+    // A slash or mention list is open: Tab picks its highlighted item (the plugin handles it), so do not indent.
+    if (document.querySelector('.aurora-slash-list, .aurora-mention-list')) return;
+    var cell = null, node = this._currentRange() && this._currentRange().startContainer;
+    var n = node && (node.nodeType === 1 ? node : node.parentNode);
+    while (n && n !== this.editable) {
+      if (n.nodeName === 'TD' || n.nodeName === 'TH') { cell = n; break; }
+      n = n.parentNode;
+    }
+    if (cell) {
+      e.preventDefault();
+      var table = cell.parentNode.parentNode.nodeName === 'TABLE' ? cell.parentNode.parentNode : cell.parentNode.parentNode.parentNode;
+      var cells = Array.prototype.slice.call(table.querySelectorAll('td,th'));
+      var idx = cells.indexOf(cell) + (e.shiftKey ? -1 : 1);
+      if (idx < 0) return;
+      if (idx >= cells.length) {
+        this._closePopover();
+        this.tableInsertRow('below');
+        cells = Array.prototype.slice.call(table.querySelectorAll('td,th'));
+        idx = cells.length - table.rows[table.rows.length - 1].cells.length;
+      }
+      var target = cells[idx];
+      var r = document.createRange();
+      r.selectNodeContents(target);
+      r.collapse(true);
+      this._setSelectionRange(r);
+      return;
+    }
+    var block = this._selectedBlocks()[0];
+    if (block && block.nodeName === 'LI') {
+      e.preventDefault();
+      this._changeIndent(e.shiftKey ? -1 : 1);
+      return;
+    }
+    if (!e.shiftKey) {
+      e.preventDefault();
+      this.insertNode(document.createTextNode('\u00A0\u00A0\u00A0\u00A0'));
+    }
+  };
+
+  /* ---------- command palette ---------- */
+
+  /** Every runnable command, including ones hidden from a toolbar, with its group and shortcut. */
+  P._paletteCommands = function () {
+    var self = this;
+    var out = [];
+    this.commands.forEach(function (cmd) {
+      if (cmd.name === 'commandPalette' || self.features[cmd.name] === false) return;
+      if (typeof cmd.run !== 'function' && typeof cmd.popover !== 'function') return;
+      if (typeof cmd.enabled === 'function') {
+        try { if (!cmd.enabled.call(cmd, self)) return; } catch (e) { /* an enabled check must not break search */ }
+      }
+      out.push(cmd);
+    });
+    return out;
+  };
+
+  P.openCommandPalette = function () {
+    if (this._destroyed) return;
+    if (this._palette) { this._palette.input.focus(); return; }
+    this._saveSelectionForUI();
+    var self = this;
+    var returnFocus = document.activeElement;
+    var commands = this._paletteCommands();
+    var recent = this._paletteRecent || [];
+    var overlay = make('div', { class: 'aurora-palette-overlay' });
+    var panel = make('div', { class: 'aurora-command-palette ' + this._panelTheme(),
+      role: 'dialog', 'aria-modal': 'true', 'aria-label': this.t('commandPalette') });
+    var input = make('input', { type: 'search', class: 'aurora-command-search', placeholder: this.t('commandPalettePlaceholder'),
+      'aria-label': this.t('commandPalette'), role: 'combobox', 'aria-expanded': 'true', 'aria-autocomplete': 'list',
+      'aria-controls': 'aurora-command-list-' + this.uid });
+    var hint = make('div', { class: 'aurora-command-hint', text: this.t('commandPaletteHint') });
+    var list = make('div', { class: 'aurora-command-list', role: 'listbox', id: 'aurora-command-list-' + this.uid });
+    var empty = make('div', { class: 'aurora-command-empty', text: this.t('commandPaletteEmpty'), hidden: true });
+    panel.appendChild(input); panel.appendChild(hint); panel.appendChild(list); panel.appendChild(empty);
+    overlay.appendChild(panel);
+    document.body.appendChild(overlay);
+    this._palette = { overlay: overlay, panel: panel, input: input, list: list, empty: empty, items: [], active: 0 };
+    var close = function (restore) {
+      if (!self._palette) return;
+      document.removeEventListener('mousedown', outside, true);
+      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      self._palette = null;
+      if (restore && returnFocus && returnFocus.focus) returnFocus.focus();
+    };
+    var outside = function (e) { if (!panel.contains(e.target)) close(true); };
+    var run = function (cmd) {
+      if (!cmd) return;
+      close(false);
+      self._paletteRecent = ([cmd.name].concat(self._paletteRecent || [])).filter(function (n, i, a) { return a.indexOf(n) === i; }).slice(0, 6);
+      self._runCommand(cmd, null);
+    };
+    var draw = function () {
+      var q = String(input.value || '').toLowerCase().trim();
+      var all = commands.slice();
+      if (!q) all.sort(function (a, b) {
+        var ai = recent.indexOf(a.name), bi = recent.indexOf(b.name);
+        if (ai < 0 && bi < 0) return 0;
+        if (ai < 0) return 1;
+        if (bi < 0) return -1;
+        return ai - bi;
+      });
+      var shown = all.filter(function (cmd) {
+        if (!q) return true;
+        var label = self.t(cmd.label || cmd.name);
+        var group = self._groupLabel(cmd.ribbonGroup || cmd.group);
+        var sc = self._shortcutFor(cmd);
+        return (label + ' ' + cmd.name + ' ' + group + ' ' + (sc ? self._shortcutLabel(sc) : '')).toLowerCase().indexOf(q) >= 0;
+      });
+      list.textContent = '';
+      self._palette.items = shown;
+      empty.hidden = shown.length > 0;
+      list.hidden = !shown.length;
+      if (self._palette.active >= shown.length) self._palette.active = 0;
+      shown.forEach(function (cmd, i) {
+        var label = self.t(cmd.label || cmd.name);
+        var sc = self._shortcutFor(cmd);
+        var row = make('div', { class: 'aurora-command-row', role: 'option', id: 'aurora-command-' + self.uid + '-' + i,
+          'aria-selected': String(i === self._palette.active), 'data-cmd': cmd.name });
+        var ic = self._iconNode(cmd.icon || cmd.name);
+        if (ic) row.appendChild(ic);
+        row.appendChild(make('span', { class: 'aurora-command-label', text: label }));
+        row.appendChild(make('span', { class: 'aurora-command-group', text: self._groupLabel(cmd.ribbonGroup || cmd.group) }));
+        if (sc) row.appendChild(make('kbd', { class: 'aurora-command-kbd', text: self._shortcutLabel(sc) }));
+        row.addEventListener('mouseenter', function () { self._palette.active = i; syncActive(); });
+        row.addEventListener('mousedown', function (e) { e.preventDefault(); });
+        row.addEventListener('click', function () { run(cmd); });
+        list.appendChild(row);
+      });
+      syncActive();
+    };
+    var syncActive = function () {
+      if (!self._palette) return;
+      var rows = list.querySelectorAll('.aurora-command-row');
+      for (var i = 0; i < rows.length; i++) rows[i].setAttribute('aria-selected', String(i === self._palette.active));
+      var active = rows[self._palette.active];
+      if (active) {
+        input.setAttribute('aria-activedescendant', active.id);
+        if (active.scrollIntoView) active.scrollIntoView({ block: 'nearest' });
+      } else input.removeAttribute('aria-activedescendant');
+    };
+    input.addEventListener('input', draw);
+    input.addEventListener('keydown', function (e) {
+      var items = self._palette ? self._palette.items : [];
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!items.length) return;
+        self._palette.active = (self._palette.active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+        syncActive();
+      } else if (e.key === 'Enter') {
+        e.preventDefault(); run(items[self._palette ? self._palette.active : 0]);
+      } else if (e.key === 'Escape') {
+        e.preventDefault(); close(true);
+      } else if (e.key === 'Tab') {
+        e.preventDefault();
+      }
+    });
+    setTimeout(function () { document.addEventListener('mousedown', outside, true); }, 0);
+    draw();
+    input.focus();
+  };
+
+  /* ---------- code view ---------- */
+
+  // Mode files that a CodeMirror mode needs before it can register. Each file loads after the ones before it.
+  var MODE_DEPS = {
+    htmlmixed: ['xml/xml.js', 'javascript/javascript.js', 'css/css.js', 'htmlmixed/htmlmixed.js'],
+    xml: ['xml/xml.js'],
+    javascript: ['javascript/javascript.js'],
+    css: ['css/css.js'],
+    markdown: ['markdown/markdown.js'],
+    python: ['python/python.js'],
+    sql: ['sql/sql.js'],
+    clike: ['clike/clike.js'],
+    php: ['xml/xml.js', 'javascript/javascript.js', 'css/css.js', 'htmlmixed/htmlmixed.js', 'clike/clike.js', 'php/php.js']
+  };
+  var modeLoads = Object.create(null);
+
+  /** Load a CodeMirror mode (and its dependencies) from the same folder as codemirror.js. */
+  function loadCodeMirrorMode(cfg, mode) {
+    var files = MODE_DEPS[mode];
+    if (!files) {
+      console.warn('AuroraDocs: no loader entry for CodeMirror mode "' + mode + '"; add it to MODE_DEPS in js/aurora-ui.js.');
+      return Promise.resolve();
+    }
+    if (!cfg.codeMirrorSrc) return Promise.resolve();
+    if (modeLoads[mode]) return modeLoads[mode];
+    // codemirror.js lives in .../lib/; the modes live in .../mode/<name>/.
+    var base = String(cfg.codeMirrorSrc).replace(/\/lib\/codemirror(\.min)?\.js([?#].*)?$/, '/mode/');
+    modeLoads[mode] = files.reduce(function (chain, file) {
+      return chain.then(function () {
+        return new Promise(function (resolve) {
+          var s = document.createElement('script');
+          s.src = base + file;
+          s.onload = resolve;
+          s.onerror = function () { console.warn('AuroraDocs: CodeMirror mode failed to load: ' + file); resolve(); };
+          document.head.appendChild(s);
+        });
+      });
+    }, Promise.resolve());
+    return modeLoads[mode];
+  }
+
+  P._ensureSource = function () {
+    var self = this;
+    var cfg = this.options.codeView || {};
+    if (!cfg.codeMirror || this._sourceAdapter) return Promise.resolve();
+    return loadCodeMirror(cfg).then(function (CM) {
+      if (!CM) { console.warn('AuroraDocs: CodeMirror not available, using textarea.'); return null; }
+      return loadCodeMirrorMode(cfg, cfg.mode || 'htmlmixed').then(function () { return CM; });
+    }).then(function (CM) {
+      if (!CM) return;
+      var cm = CM(self.cmHost, {
+        value: '', mode: cfg.mode || 'htmlmixed', lineNumbers: true, lineWrapping: true,
+        tabSize: 2, indentUnit: 2
+      });
+      // Sizing (fill the code area, wrap, no sideways scroll) is set in css/auroradocs.css.
+      self._sourceAdapter = {
+        kind: 'codemirror', instance: cm,
+        get: function () { return cm.getValue(); },
+        // Loading text into the source view is not an edit, so it must not mark the document dirty.
+        set: function (v) { self._sourceWriting = true; try { cm.setValue(v); } finally { self._sourceWriting = false; } },
+        replace: function (v) { cm.replaceSelection(v); },
+        focus: function () { cm.focus(); },
+        // CodeMirror measures its gutter and text while hidden, which gives a 0px gutter, so
+        // the line numbers sit under the text. Refresh once the host is visible again.
+        show: function (on) {
+          self.cmHost.hidden = !on;
+          if (on) cm.refresh();
+        },
+        destroy: function () { cm.toTextArea && cm.toTextArea(); }
+      };
+      cm.on('change', function () { if (!self._sourceWriting) self.afterEdit(); });
+    });
+  };
+
+  function loadCodeMirror(cfg) {
+    if (window.CodeMirror) return Promise.resolve(window.CodeMirror);
+    if (!cfg.codeMirrorSrc) return Promise.resolve(null);
+    return new Promise(function (resolve) {
+      if (cfg.codeMirrorCss) {
+        var link = document.createElement('link');
+        link.rel = 'stylesheet'; link.href = cfg.codeMirrorCss;
+        document.head.appendChild(link);
+      }
+      var s = document.createElement('script');
+      s.src = cfg.codeMirrorSrc;
+      s.onload = function () { resolve(window.CodeMirror || null); };
+      s.onerror = function () { resolve(null); };
+      document.head.appendChild(s);
+    }).then(function (CM) {
+      if (CM && !CM.defineMode) return CM;
+      return CM;
+    });
+  }
+
+  P._sourceGet = function () {
+    if (this._sourceAdapter && this.mode === 'code') return this._sourceAdapter.get();
+    return this.sourceArea.value;
+  };
+  P._sourceSet = function (v) {
+    if (this._sourceAdapter) this._sourceAdapter.set(v);
+    else this.sourceArea.value = v;
+  };
+  P._sourceShow = function (on) {
+    this.sourceArea.hidden = !on || !!this._sourceAdapter;
+    if (this._sourceAdapter) this._sourceAdapter.show(on);
+    else this.sourceArea.hidden = !on;
+  };
+  P._sourceFocus = function () {
+    if (this._sourceAdapter) this._sourceAdapter.focus();
+    else this.sourceArea.focus();
+  };
+  P._sourceReplaceSelection = function (html) {
+    if (this._sourceAdapter) { this._sourceAdapter.replace(html); return; }
+    var ta = this.sourceArea;
+    var s = ta.selectionStart, e = ta.selectionEnd;
+    ta.value = ta.value.slice(0, s) + html + ta.value.slice(e);
+    ta.selectionStart = ta.selectionEnd = s + html.length;
+  };
+  /** Code-view helpers: wrap the selected source text in open/close tags. */
+  P._sourceWrap = function (open, close) {
+    if (this._sourceAdapter) {
+      var cm = this._sourceAdapter.instance;
+      cm.replaceSelection(open + cm.getSelection() + close);
+      return;
+    }
+    var ta = this.sourceArea;
+    var s = ta.selectionStart, e = ta.selectionEnd;
+    var sel = ta.value.slice(s, e);
+    ta.value = ta.value.slice(0, s) + open + sel + close + ta.value.slice(e);
+    ta.selectionStart = s + open.length;
+    ta.selectionEnd = s + open.length + sel.length;
+    ta.focus();
+    this.afterEdit();
+  };
+
+  // Code view: Tab inserts spaces (and Shift+Tab does nothing special)
+  P._bindSourceKeys = function () {
+    var self = this;
+    this.sourceArea.addEventListener('keydown', function (e) {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        var ta = self.sourceArea, s = ta.selectionStart, en = ta.selectionEnd;
+        ta.value = ta.value.slice(0, s) + '  ' + ta.value.slice(en);
+        ta.selectionStart = ta.selectionEnd = s + 2;
+        self.afterEdit();
+      }
+    });
+  };
+  var _origBind = P._bindEvents;
+  P._bindEvents = function () { _origBind.call(this); this._bindSourceKeys(); this._setupTouchSelection(); this._setupRibbonCustomize(); this._setupKeyTips(); };
+
+  /** A small Format button above a touch selection opens the existing context menu as a bottom sheet. */
+  P._setupTouchSelection = function () {
+    if (this.options.touchSelection === false || !window.matchMedia) return;
+    if (!window.matchMedia('(pointer: coarse)').matches) return;
+    var self = this;
+    var button = make('button', { type: 'button', class: 'aurora-touch-selection', text: this.t('groupInline') });
+    button.hidden = true;
+    button.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    button.addEventListener('click', function () {
+      // The button can take focus on touch, collapsing the live selection; use the range saved
+      // when the button was placed so formatting still targets the text the writer selected.
+      var range = self._touchSelectionRange;
+      if (!range || range.collapsed) {
+        var sel = window.getSelection();
+        range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+      }
+      if (!range || range.collapsed) return;
+      self._savedRange = range.cloneRange();
+      var rect = range.getBoundingClientRect();
+      var items = [
+        { label: self.t('bold'), run: function () { self._restoreRange(); self.exec('bold'); } },
+        { label: self.t('italic'), run: function () { self._restoreRange(); self.exec('italic'); } },
+        { label: self.t('underline'), run: function () { self._restoreRange(); self.exec('underline'); } },
+        { label: self.t('clear'), run: function () { self._restoreRange(); self.exec('clear'); } },
+        { label: self.t('link'), run: function () { self._restoreRange(); self.openModal('link'); } }
+      ];
+      self.openContextMenu(rect.left, rect.bottom + 6, items);
+      button.hidden = true;
+    });
+    this.root.appendChild(button);
+    this._touchFormatButton = button;
+    var place = function () {
+      if (self._destroyed || self._locked) { button.hidden = true; return; }
+      var sel = window.getSelection();
+      if (!sel || !sel.rangeCount || sel.getRangeAt(0).collapsed || !self.editable.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+        button.hidden = true; return;
+      }
+      var rect = sel.getRangeAt(0).getBoundingClientRect();
+      if (!rect || (!rect.width && !rect.height)) { button.hidden = true; return; }
+      self._touchSelectionRange = sel.getRangeAt(0).cloneRange();
+      var box = self.root.getBoundingClientRect();
+      button.hidden = false;
+      button.style.left = Math.max(4, Math.min(rect.left - box.left + self.root.scrollLeft, self.root.clientWidth - 70)) + 'px';
+      button.style.top = Math.max(4, rect.top - box.top + self.root.scrollTop - 38) + 'px';
+    };
+    document.addEventListener('selectionchange', place);
+    this.on('destroy', function () { document.removeEventListener('selectionchange', place); });
+  };
+
+  /** The table or link under the caret, for the contextual mini bar. */
+  P._contextAtCaret = function () {
+    if (this.mode !== 'wysiwyg' || this._readOnly || this._locked) return null;
+    var r = this._currentRange();
+    if (!r) return null;
+    var n = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentNode;
+    var table = n && n.closest ? n.closest('table') : null;
+    if (table && this.editable.contains(table)) return { type: 'table', node: table };
+    var link = this._linkAtCaret && this._linkAtCaret();
+    if (link && this.editable.contains(link)) return { type: 'link', node: link };
+    return null;
+  };
+
+  P._placeFloating = function (el, rect) {
+    if (!rect || (!rect.width && !rect.height)) { el.hidden = true; return; }
+    var box = this.root.getBoundingClientRect();
+    el.hidden = false;
+    el.style.left = Math.max(4, Math.min(rect.left - box.left + this.root.scrollLeft, this.root.clientWidth - el.offsetWidth - 4)) + 'px';
+    el.style.top = Math.max(4, rect.top - box.top + this.root.scrollTop - el.offsetHeight - 8) + 'px';
+  };
+
+  /** A desktop selection bar: the formatting actions most often needed without leaving the text. */
+  P._setupSelectionToolbar = function () {
+    if (this.options.selectionToolbar === false || !window.matchMedia || !window.matchMedia('(pointer: fine)').matches) return;
+    var self = this;
+    var bar = make('div', { class: 'aurora-selection-toolbar', role: 'toolbar', 'aria-label': this.t('groupInline') });
+    bar.hidden = true;
+    ['bold', 'italic', 'underline', 'link', 'clear'].forEach(function (name) {
+      var cmd = self.commands.get(name);
+      if (!cmd) return;
+      var btn = self._buildControl(cmd);
+      if (btn) bar.appendChild(btn);
+    });
+    this.root.appendChild(bar);
+    this._selectionBar = bar;
+    var frame = 0;
+    var place = function () {
+      if (self._destroyed || frame) return;
+      frame = requestAnimationFrame(function () {
+        frame = 0;
+        if (self._locked || self._readOnly || self._modals.length || self._openPopover) { bar.hidden = true; return; }
+        var sel = window.getSelection();
+        if (!sel || !sel.rangeCount || sel.getRangeAt(0).collapsed || !self.editable.contains(sel.getRangeAt(0).commonAncestorContainer)) { bar.hidden = true; return; }
+        self._placeFloating(bar, sel.getRangeAt(0).getBoundingClientRect());
+      });
+    };
+    var hide = function () { bar.hidden = true; };
+    document.addEventListener('selectionchange', place);
+    window.addEventListener('scroll', hide, true);
+    this.on('destroy', function () {
+      document.removeEventListener('selectionchange', place);
+      window.removeEventListener('scroll', hide, true);
+      if (frame) cancelAnimationFrame(frame);
+      if (bar.parentNode) bar.parentNode.removeChild(bar);
+    });
+  };
+
+  /** A caret mini bar for table cells and links, using the commands already registered for both. */
+  P._setupContextTools = function () {
+    if (this.options.contextualTools === false || !window.matchMedia || !window.matchMedia('(pointer: fine)').matches) return;
+    var self = this;
+    var bar = make('div', { class: 'aurora-context-tools', role: 'toolbar', 'aria-label': this.t('contextTools') });
+    bar.hidden = true;
+    this.root.appendChild(bar);
+    this._contextBar = bar;
+    var frame = 0;
+    var place = function () {
+      if (self._destroyed || frame) return;
+      frame = requestAnimationFrame(function () {
+        frame = 0;
+        if (self._modals.length || self._openPopover) { bar.hidden = true; return; }
+        var context = self._contextAtCaret();
+        if (!context) { bar.hidden = true; return; }
+        var names = context.type === 'link' ? ['linkEdit', 'unlink']
+          : ['tableRowAbove', 'tableRowBelow', 'tableColLeft', 'tableColRight', 'tableRowDelete', 'tableColDelete'];
+        var wanted = names.map(function (n) { return self.commands.get(n); }).filter(Boolean);
+        if (!wanted.length) { bar.hidden = true; return; }
+        if (bar.getAttribute('data-context') !== context.type || bar.children.length !== wanted.length) {
+          bar.textContent = '';
+          bar.setAttribute('data-context', context.type);
+          wanted.forEach(function (cmd) { var btn = self._buildControl(cmd); if (btn) bar.appendChild(btn); });
+        }
+        var r = context.type === 'link' ? context.node.getBoundingClientRect()
+          : (context.node.querySelector('td,th') || context.node).getBoundingClientRect();
+        self._placeFloating(bar, r);
+      });
+    };
+    var hide = function () { bar.hidden = true; };
+    document.addEventListener('selectionchange', place);
+    window.addEventListener('scroll', hide, true);
+    this.on('destroy', function () {
+      document.removeEventListener('selectionchange', place);
+      window.removeEventListener('scroll', hide, true);
+      if (frame) cancelAnimationFrame(frame);
+      if (bar.parentNode) bar.parentNode.removeChild(bar);
+    });
+  };
+
+  /** Wrap clicks on code view for toolbar commands are routed by _runCommand. */
+  var _origBind2 = P._bindEvents;
+  P._bindEvents = function () {
+    _origBind2.call(this);
+    this._setupSelectionToolbar();
+    this._setupContextTools();
+  };
+  AuroraDocs.loadCodeMirror = loadCodeMirror;
+})(window.AuroraDocs);
+
+
+
+
+/* ===== aurora-modals.js ===== */
+/* AuroraDocs — modal system.
+ * Two engines build the same dialog markup:
+ *   aurorabox  — the dialog runs in AuroraBox's inline panel (needs window.AuroraBox);
+ *   native     — a built <dialog> with showModal(); also the automatic fallback
+ *                when AuroraBox is not loaded, or options.dialog.engine is 'native'.
+ * Dialogs are created on demand and removed on close. */
+(function (AuroraDocs) {
+  'use strict';
+  var P = AuroraDocs.prototype;
+  var make = AuroraDocs.make;
+  var global = window;
+  var seq = 0;   // unique ids across editors on one page, for titles and AuroraBox templates
+
+  /** Which engine a dialog uses: 'aurorabox' when AuroraBox is loaded and not forced off. */
+  function useAuroraBox(self, dcfg) {
+    var engine = (dcfg && dcfg.engine) || (self.options.dialog && self.options.dialog.engine) || 'auto';
+    if (engine === 'native') return false;
+    if (engine !== 'auto' && engine !== 'aurorabox') return false;
+    return !!(global.AuroraBox && typeof global.AuroraBox.open === 'function');
+  }
+
+  /** Builds the shared dialog markup: shell, head (title + X), body and foot. */
+  function buildShell(self, type, opts, dcfg, tag, extraAttrs) {
+    var attrs = Object.assign({
+      class: 'aurora-dialog aurora-theme-' + (self.themeName ? self.themeName() : (self.options.theme === 'dark' ? 'dark' : 'light')),
+      'data-modal': type
+    }, extraAttrs || {});
+    var dlg = make(tag, attrs);
+    // Animation: per-dialog options win over the editor's dialog options.
+    var openT = DIALOG_TRANSITIONS.indexOf(dcfg.openTransition) >= 0 ? dcfg.openTransition : 'fade-zoom';
+    var closeT = DIALOG_TRANSITIONS.indexOf(dcfg.closeTransition) >= 0 ? dcfg.closeTransition : openT;
+    dlg.setAttribute('data-open-transition', openT);
+    dlg.setAttribute('data-close-transition', closeT);
+    dlg.style.setProperty('--aurora-dlg-duration', Math.max(0, +dcfg.duration || 180) + 'ms');
+    var titleId = self.ns + '-modal-' + (++seq) + '-title';
+    var head = make('div', { class: 'aurora-dialog-head' });
+    var title = make('h3', { id: titleId, text: self.t(opts.title || type + 'Title') });
+    var close = make('button', { type: 'button', class: 'aurora-close', 'aria-label': self.t('close'), text: '×' });
+    head.appendChild(title);
+    head.appendChild(close);
+    var body = make('div', { class: 'aurora-dialog-body', tabindex: '0', role: 'region', 'aria-labelledby': titleId });
+    var foot = make('div', { class: 'aurora-dialog-foot' });
+    var box = make('div', { class: 'aurora-dialog-box' });
+    box.appendChild(head); box.appendChild(body); box.appendChild(foot);
+    dlg.appendChild(box);
+    dlg.setAttribute('aria-labelledby', titleId);
+    return { dlg: dlg, head: head, body: body, foot: foot, close: close, box: box };
+  }
+
+  /**
+   * Opens a dialog. Built-in types: image | link | video | audio | table | help | about | filemanager.
+   * Plugins can register more with editor.registerModal(type, builder).
+   */
+  P.openModal = function (type, opts) {
+    opts = opts || {};
+    var builder = this._modalBuilders && this._modalBuilders[type];
+    if (!builder) { this.notify('Unknown modal: ' + type, 'error'); return null; }
+    var dcfg = Object.assign({}, this.options.dialog || {}, opts.dialog || {});
+    if (useAuroraBox(this, dcfg)) return this._openModalInAuroraBox(type, opts, builder, dcfg);
+    return this._openNativeModal(type, opts, builder, dcfg);
+  };
+
+  /** Native engine: a <dialog> under document.body, opened with showModal(). */
+  P._openNativeModal = function (type, opts, builder, dcfg) {
+    var self = this;
+    var saved = this._currentRange();
+    // Dialogs live under document.body, outside the editor root, so they carry the
+    // editor's theme class themselves; otherwise the theme variables are undefined.
+    var dlg = buildShell(this, type, opts, dcfg, 'dialog', { 'aria-modal': 'true' });
+    var body = dlg.body, foot = dlg.foot;
+
+    var api = {
+      dialog: dlg.dlg, body: body, foot: foot, editor: this, opts: opts,
+      close: function () { self._closeModal(dlg.dlg); },
+      setResult: function (v) { dlg.dlg._result = v; }
+    };
+    dlg.close.addEventListener('click', api.close);
+    // Close on backdrop click: a click whose target is the dialog itself (outside the box).
+    dlg.dlg.addEventListener('mousedown', function (e) { dlg.dlg._downOnBackdrop = e.target === dlg.dlg; });
+    dlg.dlg.addEventListener('click', function (e) {
+      if (e.target === dlg.dlg && dlg.dlg._downOnBackdrop) self._closeModal(dlg.dlg);
+    });
+    // Esc: stop the browser closing it at once, so it closes through the same animated path as the X.
+    dlg.dlg.addEventListener('cancel', function (e) { e.preventDefault(); self._closeModal(dlg.dlg); });
+    dlg.dlg.addEventListener('close', function () { self._removeModal(dlg.dlg); });
+
+    builder.call(this, api, opts);
+    document.body.appendChild(dlg.dlg);
+    this._modals.push({ kind: 'native', dlg: dlg.dlg, close: api.close, range: saved ? saved.cloneRange() : null, opts: opts });
+    dlg.dlg.showModal();
+    var focusTarget = body.querySelector('input,select,textarea,button');
+    if (focusTarget) focusTarget.focus();
+    return api;
+  };
+
+  /**
+   * AuroraBox engine. The same dialog markup goes into a <template>; AuroraBox.open('#id')
+   * clones it into its inline panel. cloneNode does not copy event listeners, so once the
+   * aurorabox:content event says the clone is in, the clone is swapped for the original
+   * element (moving a node keeps its listeners). Closing goes through AuroraBox.close();
+   * the aurorabox:closed event then runs the same cleanup the native engine does.
+   */
+  P._openModalInAuroraBox = function (type, opts, builder, dcfg) {
+    var self = this;
+    var AB = global.AuroraBox;
+    var saved = this._currentRange();
+    var shellId = this.ns + '-abmodal-' + (++seq);
+    var shell = buildShell(this, type, opts, dcfg, 'div', { id: shellId, role: 'dialog', 'aria-modal': 'true' });
+    var dlg = shell.dlg, body = shell.body, foot = shell.foot;
+    var entry = { kind: 'box', dlg: dlg, levelDlg: null, close: null, range: saved ? saved.cloneRange() : null, opts: opts, opened: false, done: false };
+    var result;
+    // AuroraBox writes its deep-link hash for inline panels (its current build does not
+    // honour hash: '' for inline opens), so the page's own hash is remembered and restored.
+    var preHash = location.hash;
+
+    function cleanup() {
+      if (entry.done) return;
+      entry.done = true;
+      document.removeEventListener('aurorabox:content', onContent);
+      document.removeEventListener('aurorabox:closed', onOurLevelClosed);
+      // Parity with the native engine, where the dialog fires a close event on teardown.
+      try { dlg.dispatchEvent(new global.Event('close')); } catch (e) { /* very old engines */ }
+      // Restore the page's own URL hash (replaceState does not fire hashchange).
+      try {
+        if (location.hash !== preHash && /#aurorabox=/.test(location.hash))
+          history.replaceState(null, '', location.pathname + location.search + preHash);
+      } catch (e) { /* ignore */ }
+      if (entry.tpl && entry.tpl.parentNode) entry.tpl.parentNode.removeChild(entry.tpl);
+      if (dlg.parentNode) dlg.parentNode.removeChild(dlg);
+      var i = self._modals.indexOf(entry);
+      if (i >= 0) self._modals.splice(i, 1);
+      if (entry.range) self._savedRange = entry.range;
+      if (opts && typeof opts.onClose === 'function') opts.onClose.call(self, result);
+      if (self.editable && !self._destroyed) self.editable.focus({ preventScroll: true });
+    }
+    // AuroraBox v1.2 stacks dialogs — one <dialog> element per stack level — and
+    // dispatches aurorabox:closed on the dialog element that closed, AFTER emptying
+    // that level's content (so our shell is no longer inside it). A dialog closing
+    // in another level (for example AuroraFM's help modal, opened from a stacked
+    // manager) must NOT tear this session down; only our own level may.
+    function onOurLevelClosed(e) {
+      var t = e && e.target;
+      if (t && t.nodeType === 1) {          // the closing <dialog>
+        if (t !== entry.levelDlg) return;   // another AuroraBox level closed
+      } else if (AB.isOpen && AB.isOpen()) {
+        return;                             // not attributed to a dialog, session still open
+      }
+      cleanup();
+    }
+    function onContent() {
+      var clone = document.getElementById(shellId);
+      if (!clone || clone === dlg || !clone.parentNode) return;
+      // Swap AuroraBox's listener-less clone for the original element.
+      clone.parentNode.replaceChild(dlg, clone);
+      entry.opened = true;
+      // Remember the AuroraBox stack level that hosts this dialog, so the
+      // aurorabox:closed handler can tell our level's close from another's.
+      entry.levelDlg = dlg.closest('dialog');
+      var focusTarget = body.querySelector('input,select,textarea,button');
+      if (focusTarget) focusTarget.focus();
+    }
+    entry.close = function () {
+      if (entry.done) return;
+      if (entry.opened) { AB.close(); return; }   // cleanup runs on aurorabox:closed
+      cleanup();
+    };
+
+    var api = {
+      dialog: dlg, body: body, foot: foot, editor: self, opts: opts,
+      close: entry.close,
+      setResult: function (v) { result = v; }
+    };
+    shell.close.addEventListener('click', api.close);
+
+    builder.call(self, api, opts);
+    var tpl = make('template', { id: shellId + '-tpl' });
+    tpl.content.appendChild(dlg);
+    document.body.appendChild(tpl);
+    entry.tpl = tpl;
+    this._modals.push(entry);
+    document.addEventListener('aurorabox:content', onContent);
+    document.addEventListener('aurorabox:closed', onOurLevelClosed);
+    try {
+      // hash: '' keeps AuroraBox from writing its own #aurorabox= deep link.
+      AB.open('#' + tpl.id, { theme: this.themeName ? this.themeName() : (this.options.theme === 'dark' ? 'dark' : 'light'), hash: '' });
+    } catch (e) {
+      cleanup();
+      throw e;
+    }
+    // Safety net: if AuroraBox never reports injected content, undo the open.
+    setTimeout(function () { if (!entry.opened) cleanup(); }, 600);
+    return api;
+  };
+
+  P.registerModal = function (type, builder) {
+    this._modalBuilders = this._modalBuilders || Object.create(null);
+    this._modalBuilders[type] = builder;
+  };
+
+  /** Dialog transitions, selectable with options.dialog.openTransition / closeTransition. */
+  var DIALOG_TRANSITIONS = ['fade-zoom', 'fade', 'zoom', 'slide-up', 'slide-down', 'slide-left', 'slide-right', 'flip', 'drop', 'none'];
+  P.dialogTransitions = function () { return DIALOG_TRANSITIONS.slice(); };
+
+  /** Reduced motion: skip the animation and close straight away. */
+  function prefersNoMotion() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  /**
+   * Closes a dialog with its exit animation. The dialog is closed (and removed) once the
+   * animation ends, or after a short fallback timer if the animation never fires.
+   */
+  P._closeModal = function (dlg) {
+    if (!dlg || dlg._closing) return;
+    if (!dlg.open) { this._removeModal(dlg); return; }
+    dlg._closing = true;
+    var self = this;
+    var finish = function () {
+      if (dlg._finished) return;
+      dlg._finished = true;
+      if (dlg.open) dlg.close();
+      self._removeModal(dlg);
+    };
+    if (prefersNoMotion()) { finish(); return; }
+    dlg.classList.add('aurora-closing');
+    var box = dlg.querySelector('.aurora-dialog-box');
+    if (box) box.addEventListener('animationend', function (e) { if (e.target === box) finish(); });
+    var ms = parseFloat(dlg.style.getPropertyValue('--aurora-dlg-duration')) || 180;
+    setTimeout(finish, ms + 80);
+  };
+
+  P._removeModal = function (dlg) {
+    if (dlg) dlg._finished = true;
+    var idx = -1;
+    for (var i = 0; i < this._modals.length; i++) if (this._modals[i].dlg === dlg) idx = i;
+    if (idx >= 0) {
+      var entry = this._modals.splice(idx, 1)[0];
+      if (entry.range) this._savedRange = entry.range;
+      if (entry.opts && typeof entry.opts.onClose === 'function') entry.opts.onClose.call(this, dlg._result);
+    }
+    if (dlg && dlg.parentNode) dlg.parentNode.removeChild(dlg);
+    if (this.editable && !this._destroyed) this.editable.focus({ preventScroll: true });
+  };
+
+  P.closeModals = function () {
+    this._modals.slice().forEach(function (m) { m.close(); });
+  };
+
+  /* ---------- small form helpers ---------- */
+
+  function field(label, control) {
+    return make('div', { class: 'aurora-field' }, [make('label', { text: label }), control]);
+  }
+  function input(type, value, attrs) {
+    return make('input', Object.assign({ type: type, value: value == null ? '' : value }, attrs || {}));
+  }
+  function checkbox(label, checked) {
+    var c = make('input', { type: 'checkbox' });
+    c.checked = !!checked;
+    return { el: make('label', { class: 'aurora-field-check' }, [c, label]), input: c };
+  }
+  function footButtons(api, primaryText, onPrimary) {
+    var cancel = make('button', { type: 'button', class: 'aurora-secondary', text: api.editor.t('cancel') });
+    cancel.addEventListener('click', api.close);
+    var ok = make('button', { type: 'button', class: 'aurora-primary', text: primaryText });
+    ok.addEventListener('click', onPrimary);
+    api.foot.appendChild(cancel);
+    api.foot.appendChild(ok);
+    return ok;
+  }
+
+  /* ---------- image modal (figure + figcaption) ---------- */
+
+  P._modalBuildersInit = function () {
+    var self = this;
+    if (this._modalBuilders) return;
+    this._modalBuilders = Object.create(null);
+
+    this.registerModal('image', function (api, opts) {
+      var ed = this, t = function (k) { return ed.t(k); };
+      var target = opts.target && opts.target.nodeName === 'IMG' ? opts.target : null;
+      var fig = target && target.closest ? target.closest('figure') : null;
+      // The caption that belongs to this picture, not simply the first caption in the figure.
+      var cap = fig ? ed._figureCaptionOf(fig, target) : null;
+      function pxSize(v) { var m = /^([\d.]+)px$/i.exec(String(v || '').trim()); return m ? m[1] : ''; }
+      var src = input('text', target ? target.getAttribute('src') : '', { placeholder: 'https://… or data:image/…', 'aria-label': t('src') });
+      var alt = input('text', target ? target.getAttribute('alt') : '', { 'aria-label': t('alt') });
+      var title = input('text', target ? target.getAttribute('title') : '', { 'aria-label': t('title') });
+      // The resizer keeps sizes in inline styles, so seed from those when the attributes are absent.
+      var w = input('number', target ? (target.getAttribute('width') || pxSize(target.style.width)) : '', { min: '0', 'aria-label': t('width') });
+      var h = input('number', target ? (target.getAttribute('height') || pxSize(target.style.height)) : '', { min: '0', 'aria-label': t('height') });
+      var align = make('select', { 'aria-label': t('align') }, [
+        make('option', { value: '', text: t('none') }),
+        make('option', { value: 'left', text: t('left') }),
+        make('option', { value: 'center', text: t('center') }),
+        make('option', { value: 'right', text: t('right') })
+      ]);
+      align.value = target ? (target.style.float || target.getAttribute('data-align') || '') : '';
+      var caption = input('text', cap ? cap.textContent : '', { 'aria-label': t('caption') });
+      // A new picture is only wrapped when it has a caption; an existing figure always stays.
+      var figureChk = checkbox(t('figure'), !!fig);
+      var keepFig = figureChk.input;
+      var decorative = checkbox(t('decorative'), !!target && target.getAttribute('data-decorative') === 'true');
+      var dec = decorative.input;
+      function syncCaption() {
+        caption.disabled = !keepFig.checked;
+        if (!keepFig.checked) caption.value = '';
+      }
+      keepFig.addEventListener('change', syncCaption);
+      syncCaption();
+      dec.addEventListener('change', function () {
+        alt.disabled = dec.checked;
+        if (dec.checked) alt.value = '';
+      });
+      alt.disabled = dec.checked;
+      var upBtn = ed.fileUploadButton('image', function (url) { src.value = url; });
+      var filesBtn = make('button', { type: 'button', text: t('files') });
+      filesBtn.addEventListener('click', function () { ed.openFileManager({ mode: 'image', onPick: function (url) { src.value = url; } }); });
+
+      api.body.appendChild(field(t('src'), make('div', { class: 'aurora-field-row' }, [src, upBtn, filesBtn])));
+      api.body.appendChild(field(t('alt'), alt));
+      api.body.appendChild(field(t('title'), title));
+      // Lock aspect ratio: while on, changing one size sets the other to keep the picture's ratio.
+      // The ratio is the picture's own shape, read from the preview once it has loaded.
+      var lock = checkbox(t('lockRatio'), true);
+      var ratio = 0;   // width / height of the picture; 0 until it is known
+      function follow(from) {
+        if (!lock.input.checked || !ratio) return;
+        if (from === 'w' && w.value) h.value = String(Math.round(Number(w.value) / ratio));
+        if (from === 'h' && h.value) w.value = String(Math.round(Number(h.value) * ratio));
+      }
+      w.addEventListener('input', function () { follow('w'); });
+      h.addEventListener('input', function () { follow('h'); });
+      api.body.appendChild(field(t('width') + ' / ' + t('height'), make('div', { class: 'aurora-field-row' }, [w, h])));
+      api.body.appendChild(field('', lock.el));
+      api.body.appendChild(field(t('align'), align));
+      api.body.appendChild(field(t('figure'), figureChk.el));
+      api.body.appendChild(field(t('caption'), caption));
+      api.body.appendChild(field('', decorative.el));
+      // Responsive sources: a <picture> can hold several <source> elements, and the dialog used to
+      // edit only the <img>, leaving them unreachable. Empty rows are ignored on save.
+      var sourceList = make('div', { class: 'aurora-img-sources' });
+      var sourceRows = [];
+      function addSourceRow(data) {
+        var d = data || {};
+        var row = make('div', { class: 'aurora-img-source' });
+        var url = input('text', d.srcset || '', { placeholder: 'a-2x.jpg 2x', 'aria-label': t('srcset') });
+        var media = input('text', d.media || '', { placeholder: '(min-width: 800px)', 'aria-label': t('mediaQuery') });
+        var mime = input('text', d.type || '', { placeholder: 'image/webp', 'aria-label': t('mimeType') });
+        var del = make('button', { type: 'button', class: 'aurora-img-source-remove', text: '×', 'aria-label': t('removeMedia') });
+        var entry = { row: row, srcset: url, media: media, type: mime };
+        del.addEventListener('click', function () {
+          sourceRows = sourceRows.filter(function (r) { return r !== entry; });
+          row.remove();
+        });
+        row.appendChild(url);
+        row.appendChild(media);
+        row.appendChild(mime);
+        row.appendChild(del);
+        sourceList.appendChild(row);
+        sourceRows.push(entry);
+      }
+      if (target && target.closest) {
+        var pic = target.closest('picture');
+        if (pic) Array.prototype.forEach.call(pic.querySelectorAll('source'), function (s) {
+          addSourceRow({ srcset: s.getAttribute('srcset') || '', media: s.getAttribute('media') || '', type: s.getAttribute('type') || '' });
+        });
+      }
+      var addSourceBtn = make('button', { type: 'button', text: t('addSource') });
+      addSourceBtn.addEventListener('click', function () { addSourceRow({}); });
+      api.body.appendChild(field(t('sources') + ' · ' + t('mediaQuery') + ' · ' + t('mimeType'), make('div', null, [sourceList, addSourceBtn])));
+
+      // Preview
+      var preview = make('img', { alt: '', style: { maxWidth: '100%', maxHeight: '160px', display: 'block', margin: '8px auto' } });
+      // The picture's own shape sets the ratio the lock keeps. It is read when the preview loads.
+      preview.addEventListener('load', function () {
+        if (preview.naturalWidth && preview.naturalHeight) ratio = preview.naturalWidth / preview.naturalHeight;
+      });
+      src.addEventListener('input', function () { preview.src = src.value; });
+      preview.src = src.value;
+      api.body.appendChild(make('div', { class: 'aurora-field' }, [make('span', { class: 'aurora-label', text: '' }), preview]));
+
+      if (target) {
+        var removeBtn = make('button', { type: 'button', class: 'aurora-img-remove', text: t('removeMedia') });
+        removeBtn.addEventListener('click', function () {
+          api.editor._removeImage(target);
+          api.close();
+        });
+        api.foot.appendChild(removeBtn);
+      }
+      footButtons(api, target ? t('update') : t('insert'), function () {
+        var url = src.value.trim();
+        if (!url) { api.editor.notify(t('src') + ' is required', 'error'); return; }
+        var sourceData = [], badSource = false;
+        sourceRows.forEach(function (row) {
+          var s = row.srcset.value.trim();
+          if (!s) return;
+          if (!AuroraDocs.sanitize('<img src="/x.jpg" srcset="' + escapeAttr(s) + '">', {}).includes('srcset=')) { badSource = true; return; }
+          sourceData.push({ srcset: s, media: row.media.value.trim(), type: row.type.value.trim() });
+        });
+        if (badSource) { api.editor.notify('Unsafe image URL', 'error'); return; }
+        // Final URL check: the sanitiser drops the src attribute if the scheme is unsafe.
+        if (!AuroraDocs.sanitize('<img src="' + escapeAttr(url) + '">', {}).includes('src="')) {
+          api.editor.notify('Unsafe image URL', 'error'); return;
+        }
+        var img = target || make('img');
+        img.setAttribute('src', url);
+        if (dec.checked) {
+          // A decorative picture needs an empty alt, not a missing one: screen readers then skip it.
+          img.setAttribute('alt', '');
+          img.setAttribute('data-decorative', 'true');
+        } else {
+          setOrRemove(img, 'alt', alt.value.trim());
+          img.removeAttribute('data-decorative');
+        }
+        setOrRemove(img, 'title', title.value);
+        var wv = String(w.value || '').trim();
+        var hv = String(h.value || '').trim();
+        setOrRemove(img, 'width', wv);
+        setOrRemove(img, 'height', hv);
+        // The resizer writes inline styles, which win over the attributes. The dialog is the authority
+        // here, so it writes both and clears a stale size rather than leaving the old one in place.
+        if (wv) img.style.width = wv + 'px'; else img.style.removeProperty('width');
+        if (hv) img.style.height = hv + 'px'; else img.style.removeProperty('height');
+        if (align.value) { img.style.float = align.value; img.setAttribute('data-align', align.value); }
+        else { img.style.removeProperty('float'); img.removeAttribute('data-align'); }
+        if (img.getAttribute('style') === '') img.removeAttribute('style');
+        // Apply the source rows: build a picture when there are sources, update it when there is
+        // one, and unwrap it when every source was removed.
+        var picNow = img.closest ? img.closest('picture') : null;
+        if (sourceData.length) {
+          if (!picNow) {
+            picNow = make('picture');
+            if (img.parentNode) img.parentNode.insertBefore(picNow, img);
+            picNow.appendChild(img);
+          }
+          Array.prototype.slice.call(picNow.querySelectorAll('source')).forEach(function (s) { s.remove(); });
+          sourceData.forEach(function (s) {
+            var so = make('source', { srcset: s.srcset });
+            if (s.media) so.setAttribute('media', s.media);
+            if (s.type) so.setAttribute('type', s.type);
+            picNow.insertBefore(so, img);
+          });
+        } else if (picNow) {
+          picNow.parentNode.insertBefore(img, picNow);
+          picNow.remove();
+        }
+        var text = caption.value.trim();
+        if (!target) {
+          api.editor._restoreRange();
+          api.editor._pushHistory();
+          var out = img;
+          if (keepFig.checked) {
+            out = make('figure');
+            out.appendChild(img);
+            if (text) out.appendChild(make('figcaption', { text: text }));
+          }
+          api.editor.insertNode(out);
+        } else {
+          // Only this picture's own frame and caption change: siblings in a shared figure stay.
+          api.editor._updateImageFigure(img, keepFig.checked, text);
+        }
+        api.editor.afterEdit();
+        api.close();
+      });
+    });
+
+    this.registerModal('link', function (api, opts) {
+      var ed = this, t = function (k) { return ed.t(k); };
+      var target = opts.target && opts.target.nodeName === 'A' ? opts.target : null;
+      var selText = target ? target.textContent : (ed._currentRange() ? ed._currentRange().toString() : '');
+      var text = input('text', selText, { 'aria-label': t('text') });
+      var url = input('url', target ? target.getAttribute('href') : '', { 'aria-label': t('url'), placeholder: 'https://' });
+      var title = input('text', target ? target.getAttribute('title') : '', { 'aria-label': t('title') });
+      var targetSel = make('select', { 'aria-label': t('target') }, [
+        make('option', { value: '_self', text: t('sameWindow') }),
+        make('option', { value: '_blank', text: t('newWindow') })
+      ]);
+      targetSel.value = target && target.getAttribute('target') === '_blank' ? '_blank' : '_self';
+      var saved = (ed.options.links || []);
+      var pick = make('select', { 'aria-label': t('chooseLink') }, [make('option', { value: '', text: t('chooseLink') })]);
+      saved.forEach(function (l, i) { pick.appendChild(make('option', { value: String(i), text: l.label || l.url })); });
+      pick.addEventListener('change', function () {
+        var l = saved[+pick.value];
+        if (l) { url.value = l.url; if (!text.value && l.label) text.value = l.label; }
+      });
+      api.body.appendChild(field(t('text'), text));
+      api.body.appendChild(field(t('url'), url));
+      if (saved.length) api.body.appendChild(field(t('selectLink'), pick));
+      api.body.appendChild(field(t('title'), title));
+      api.body.appendChild(field(t('target'), targetSel));
+      footButtons(api, target ? t('update') : t('insert'), function () {
+        var href = url.value.trim();
+        if (!href) { api.editor.notify(t('url') + ' is required', 'error'); return; }
+        if (!/^(https?:|mailto:|tel:|\/|#|\.)/i.test(href)) href = 'https://' + href;
+        var a = target || make('a');
+        a.setAttribute('href', href);
+        if (text.value.trim() && (!target || target.textContent !== text.value)) a.textContent = text.value;
+        if (!a.textContent) a.textContent = href;
+        setOrRemove(a, 'title', title.value);
+        if (targetSel.value === '_blank') { a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener noreferrer'); }
+        else { a.removeAttribute('target'); a.removeAttribute('rel'); }
+        if (!target) {
+          api.editor._restoreRange();
+          api.editor.insertNode(a);
+        }
+        api.editor.afterEdit();
+        api.close();
+      });
+    });
+
+    this.registerModal('video', function (api, opts) { buildMediaModal.call(this, api, opts, 'video'); });
+    this.registerModal('audio', function (api, opts) { buildMediaModal.call(this, api, opts, 'audio'); });
+
+    if (AuroraDocs.hasTables) this.registerModal('table', function (api, opts) {
+      var ed = this, t = function (k) { return ed.t(k); };
+      var rows = input('number', 3, { min: '1', max: '50', 'aria-label': t('rows') });
+      var cols = input('number', 3, { min: '1', max: '30', 'aria-label': t('cols') });
+      var hdr = checkbox(t('header'), true);
+      var ftr = checkbox(t('footer'), false);
+      var cap = input('text', '', { 'aria-label': t('caption') });
+      api.body.appendChild(field(t('rows'), rows));
+      api.body.appendChild(field(t('cols'), cols));
+      api.body.appendChild(field(t('header'), hdr.el));
+      api.body.appendChild(field(t('footer'), ftr.el));
+      api.body.appendChild(field(t('caption'), cap));
+      footButtons(api, t('insert'), function () {
+        api.editor._restoreRange();
+        api.editor.insertTable({ rows: +rows.value, cols: +cols.value, header: hdr.input.checked, footer: ftr.input.checked, caption: cap.value.trim() });
+        api.close();
+      });
+    });
+
+    this.registerModal('help', function (api) {
+      var ed = this;
+      var rows = [];
+      var list = ed.getShortcuts();
+      list.forEach(function (s) {
+        rows.push(make('tr', null, [
+          make('td', { text: s.label }),
+          make('td', null, [make('kbd', { text: s.keys })])
+        ]));
+      });
+      api.body.appendChild(make('table', { class: 'aurora-help-table' }, [make('tbody', null, rows)]));
+      footButtons(api, ed.t('close'), api.close);
+    });
+
+    // Readable names for the About list: a plugin's displayName, else its ID split into words.
+    function pluginNames(editor) {
+      return Object.keys(editor.plugins).map(function (id) {
+        var p = editor.plugins[id] || {};
+        if (p.displayName) return p.displayName;
+        var words = String(id).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[-_]+/g, ' ').trim();
+        return words.charAt(0).toUpperCase() + words.slice(1);
+      }).join(', ');
+    }
+    this.registerModal('about', function (api) {
+      var ed = this;
+      var body = make('div', null, [
+        make('p', { text: 'AuroraDocs ' + AuroraDocs.VERSION }),
+        make('p', { text: ed.t('version') + ': ' + AuroraDocs.VERSION + ' · ' + ed.t('plugins') + ': ' + pluginNames(ed) }),
+        make('p', { text: 'Plain JavaScript · no document.execCommand()' })
+      ]);
+      api.body.appendChild(body);
+      footButtons(api, ed.t('close'), api.close);
+    });
+
+    this.registerModal('filemanager', function (api, opts) {
+      // AuroraFM (vendor/fm.min.js) is mounted into the dialog body. Used by
+      // openFileManager when the dialog must stack above an AuroraBox session.
+      // It mounts in AuroraFM's modal mode (_modal), the same build AuroraFM.open()
+      // uses, so the manager brings its full styling: tab header, close button and
+      // its own Insert control. The editor shell stays invisible around it.
+      var ed = this;
+      var host = make('div', { class: 'aurora-fm-host' });
+      api.body.appendChild(host);
+      // The manager's completion: Insert resolves with the selection (one asset
+      // object in single-pick mode, an array in multiple mode), the close button
+      // resolves with null. Both close this dialog.
+      var fmOpts = Object.assign({}, opts.fmOptions || {}, {
+        _modal: true,
+        onSelect: function (value) {
+          var assets = Array.isArray(value) ? value : (value && typeof value === 'object' ? [value] : []);
+          api.setResult(assets);
+          api.close();
+        }
+      });
+      var fm = global.AuroraFM.mount(host, fmOpts);
+      // The manager carries its own head and foot; drop the editor's chrome and
+      // name the dialog for screen readers directly. (api has no head handle, so
+      // the head is found in the dialog.)
+      var shellHead = api.dialog.querySelector('.aurora-dialog-head');
+      if (shellHead && shellHead.parentNode) shellHead.parentNode.removeChild(shellHead);
+      if (api.foot && api.foot.parentNode) api.foot.parentNode.removeChild(api.foot);
+      api.dialog.removeAttribute('aria-labelledby');
+      api.dialog.setAttribute('aria-label', this.t('fileManager'));
+      // When the dialog is removed, tear the manager down and then run the caller's handler.
+      var prevOnClose = opts.onClose;
+      opts.onClose = function (result) {
+        fm.destroy();
+        if (typeof prevOnClose === 'function') prevOnClose.call(this, result);
+      };
+    });
+  };
+
+  function setOrRemove(el, name, value) {
+    if (value === '' || value === null || value === undefined) el.removeAttribute(name);
+    else el.setAttribute(name, value);
+  }
+
+  function escapeAttr(v) { return String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+
+  function buildMediaModal(api, opts, kind) {
+    var ed = this, t = function (k) { return ed.t(k); };
+    var target = opts.target && opts.target.nodeName === (kind === 'video' ? 'VIDEO' : 'AUDIO') ? opts.target : null;
+    var src = input('text', target ? target.getAttribute('src') : '', { 'aria-label': t('src') });
+    var poster = input('text', target ? target.getAttribute('poster') : '', { 'aria-label': t('poster') });
+    var w = input('number', target ? (target.getAttribute('width') || '') : '', { min: '0', 'aria-label': t('width') });
+    var h = input('number', target ? (target.getAttribute('height') || '') : '', { min: '0', 'aria-label': t('height') });
+    var controls = checkbox(t('controls'), target ? target.hasAttribute('controls') : true);
+    var autoplay = checkbox(t('autoplay'), target && target.hasAttribute('autoplay'));
+    var loop = checkbox(t('loop'), target && target.hasAttribute('loop'));
+    var muted = checkbox(t('muted'), target && target.hasAttribute('muted'));
+    var preload = make('select', { 'aria-label': t('preload') }, ['none', 'metadata', 'auto'].map(function (v) {
+      // The value is the HTML attribute; the label is the text the user reads.
+      var labels = { none: t('preloadNone'), metadata: t('preloadMetadata'), auto: t('preloadAuto') };
+      return make('option', { value: v, text: labels[v] });
+    }));
+    preload.value = target ? (target.getAttribute('preload') || 'metadata') : 'metadata';
+    var upBtn = ed.fileUploadButton(kind, function (url) { src.value = url; });
+    var filesBtn = make('button', { type: 'button', text: t('files') });
+    filesBtn.addEventListener('click', function () {
+      ed.openFileManager({ mode: kind, onPick: function (url) { src.value = url; } });
+    });
+    api.body.appendChild(field(t('src'), make('div', { class: 'aurora-field-row' }, [src, upBtn, filesBtn])));
+    if (kind === 'video') {
+      api.body.appendChild(field(t('poster'), poster));
+      api.body.appendChild(field(t('width') + ' / ' + t('height'), make('div', { class: 'aurora-field-row' }, [w, h])));
+    }
+    api.body.appendChild(field(t('preload'), preload));
+    var flags = make('div', { class: 'aurora-field' }, [make('span', { class: 'aurora-label', text: '' }), make('div', null, [
+      controls.el, autoplay.el, loop.el, muted.el
+    ])]);
+    api.body.appendChild(flags);
+
+    footButtons(api, target ? t('update') : t('insert'), function () {
+      var url = src.value.trim();
+      if (!url) { ed.notify(t('src') + ' is required', 'error'); return; }
+      var el = target || make(kind);
+      el.setAttribute('src', url);
+      setOrRemove(el, 'poster', kind === 'video' ? poster.value.trim() : '');
+      if (kind === 'video') { setOrRemove(el, 'width', w.value); setOrRemove(el, 'height', h.value); }
+      el.setAttribute('preload', preload.value);
+      if (controls.input.checked) el.setAttribute('controls', ''); else el.removeAttribute('controls');
+      if (autoplay.input.checked) el.setAttribute('autoplay', ''); else el.removeAttribute('autoplay');
+      if (loop.input.checked) el.setAttribute('loop', ''); else el.removeAttribute('loop');
+      if (muted.input.checked) el.setAttribute('muted', ''); else el.removeAttribute('muted');
+      if (!target) {
+        ed._restoreRange();
+        ed.insertNode(el);
+      }
+      ed.afterEdit();
+      api.close();
+    });
+  }
+
+  /* ---------- keyboard shortcut list for the help modal ---------- */
+
+  P.getShortcuts = function () {
+    var self = this;
+    var out = [];
+    this.commands.forEach(function (cmd) {
+      if (self.features[cmd.name] === false) return;
+      var sc = self._shortcutFor(cmd);
+      if (!sc) return;
+      out.push({ name: cmd.name, label: self.t(cmd.label || cmd.name), keys: self._shortcutLabel(sc) });
+    });
+    // The text menu bar has keys of its own. They are listed only when the bar is shown, and they
+    // work only while a menu button has focus, so they never clash with the editor shortcuts above.
+    if (this.options.toolbarStyle === 'text') {
+      out.push({ name: 'menuBarOpen', label: this.t('menuBarOpen'), keys: this._keyLabel('Enter / Space / ↓') });
+      out.push({ name: 'menuBarMove', label: this.t('menuBarMove'), keys: this._keyLabel('← / →') });
+      out.push({ name: 'menuBarLetter', label: this.t('menuBarLetter'), keys: this._keyLabel('Underlined letter') });
+    }
+    return out;
+  };
+
+  // A key label for a row that is not a command shortcut, formatted like the others.
+  P._keyLabel = function (text) { return text; };
+
+  /* ---------- file manager bridge (AuroraFM) ---------- */
+
+  /**
+   * Maps the editor's fileManager options and a mode to AuroraFM mount options.
+   * cfg.options passes anything straight through to AuroraFM (see its typings).
+   */
+  function buildFmOptions(self, cfg, opts) {
+    var fmOpts = Object.assign({}, cfg.options || {});
+    if (cfg.url) fmOpts.endpoint = cfg.url;
+    if (cfg.token) fmOpts.token = cfg.token;
+    var mode = opts.mode || 'any';
+    if (!fmOpts.accept) {
+      if (mode === 'image') fmOpts.accept = 'image/*';
+      else if (mode === 'video') fmOpts.accept = 'video/*';
+      else if (mode === 'audio') fmOpts.accept = 'audio/*';
+    }
+    // No tabs override: AuroraFM decides which provider tabs to show from the
+    // backend's config and the accept filter, so pages keep the tabs their
+    // backend actually offers (e.g. the keyless Commons tab).
+    if (!fmOpts.theme) fmOpts.theme = (self.themeName ? self.themeName() : (self.options.theme === 'dark' ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light';
+    if (!fmOpts.lang && self.options.lang) fmOpts.lang = self.options.lang;
+    return fmOpts;
+  }
+
+  /**
+   * Opens the file manager (AuroraFM). Normal flow: AuroraFM.open(), its own modal
+   * picker (AuroraBox when that is loaded, otherwise a native fm-dialog), resolving
+   * with the selected assets. When an editor dialog is already open in the AuroraBox
+   * engine, AuroraBox cannot host a second dialog, so the manager is mounted into a
+   * native <dialog> stacked above the AuroraBox session instead.
+   *
+   * opts: { mode: 'any'|'image'|'video'|'audio', onPick(url, asset), onCancel() }.
+   * onPick is called once per selected asset with its full-size URL; the second
+   * argument is the AuroraFM asset object ({src, alt, title, filename, …}).
+   */
+  P.openFileManager = function (opts) {
+    opts = opts || {};
+    var self = this;
+    var cfg = this.options.fileManager || {};
+    if (!(global.AuroraFM && typeof global.AuroraFM.open === 'function')) {
+      this.notify('The file manager (AuroraFM) is not loaded. Add vendor/fm.min.js to the page.', 'error');
+      return;
+    }
+    var fmOpts = buildFmOptions(this, cfg, opts);
+    function emit(value) {
+      // open() resolves with one asset object in single-pick mode and an array in
+      // multiple mode (the typings only mention the array); normalise to an array.
+      var assets = Array.isArray(value) ? value : (value && typeof value === 'object' ? [value] : []);
+      if (assets.length && typeof opts.onPick === 'function') {
+        assets.forEach(function (a) {
+          opts.onPick.call(self, (a && (a.src || a.url)) || '', a);
+        });
+      } else if (typeof opts.onCancel === 'function') {
+        opts.onCancel.call(self);
+      }
+    }
+    var overBox = !!(global.AuroraBox && this._modals.some(function (m) { return m.kind === 'box'; }));
+    if (overBox) {
+      this.openModal('filemanager', {
+        title: 'fileManager',
+        dialog: { engine: 'native' },
+        fmOptions: fmOpts,
+        onClose: function (sel) { emit(sel); }
+      });
+    } else {
+      global.AuroraFM.open(fmOpts).then(emit, function () { emit(null); });
+    }
+  };
+
+  /**
+   * A plain "Upload" button: a native file input that posts the file to the AuroraFM
+   * server backend (fm.php's upload action) and passes the stored file's URL to onDone.
+   * Nothing is opened in a dialog.
+   */
+  P.fileUploadButton = function (mode, onDone) {
+    var self = this;
+    var cfg = this.options.fileManager || {};
+    var endpoint = cfg.url || 'fm.php';
+    var sep = endpoint.indexOf('?') >= 0 ? '&' : '?';
+    var input = make('input', { type: 'file', class: 'aurora-hidden-file', accept: mode === 'any' ? '' : mode + '/*', 'aria-label': this.t('upload') });
+    var btn = make('button', { type: 'button', text: this.t('upload') });
+    btn.addEventListener('click', function () { input.click(); });
+    input.addEventListener('change', function () {
+      var f = input.files && input.files[0];
+      if (!f) return;
+      var fd = new FormData();
+      // Field names follow AuroraFM's server contract (fm.php): file, name, dir.
+      fd.append('file', f);
+      fd.append('name', f.name);
+      fd.append('dir', '');
+      // fm.php checks the CSRF token as a token field on the POST body.
+      if (cfg.token) fd.append('token', cfg.token);
+      btn.disabled = true;
+      self.notify(self.t('uploading') || 'Uploading…');
+      // fm.php refuses writes without its CSRF token. When the page does not supply
+      // one, read it from the backend's config action (same origin, session cookie)
+      // and cache it per endpoint for the next uploads.
+      var ready = cfg.token ? Promise.resolve() : fmConfigToken(endpoint).then(function (token) { if (token) fd.append('token', token); });
+      ready.then(function () {
+        return fetch(endpoint + sep + 'action=upload', { method: 'POST', body: fd, credentials: 'same-origin' })
+          .then(function (r) { return r.text().then(function (t) {
+            var j; try { j = JSON.parse(t); } catch (e) { throw new Error('Upload failed: server did not return JSON (is the fm.php backend running?)'); }
+            if (!j.ok) throw new Error(j.error || 'Upload failed');
+            return j;
+          }); });
+      })
+        .then(function (j) {
+          var a = j.result || {};
+          var name = a.title || a.filename || f.name;
+          var url = a.src || a.url;
+          if (!url) throw new Error('Upload response had no file URL');
+          self.notify((self.t('uploaded') || 'Uploaded') + ': ' + name + ' → ' + url);
+          if (typeof onDone === 'function') onDone(url, a);
+        })
+        .catch(function (e) { self.notify(e.message, 'error'); })
+        .then(function () { btn.disabled = false; input.value = ''; });
+    });
+    var wrap = make('span', null, [btn, input]);
+    return wrap;
+  };
+
+  // The CSRF token of an fm.php endpoint, read from its config action and cached
+  // for the browser session. Resolves '' when the backend does not answer.
+  var fmTokenCache = {};
+  function fmConfigToken(endpoint) {
+    if (!fmTokenCache[endpoint]) {
+      var sep = endpoint.indexOf('?') >= 0 ? '&' : '?';
+      fmTokenCache[endpoint] = fetch(endpoint + sep + 'action=config', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+        .then(function (r) { return r.json(); })
+        .then(function (j) { return (j && j.ok && j.csrf) ? j.csrf : ''; })
+        .catch(function () { return ''; });
+    }
+    return fmTokenCache[endpoint];
+  }
+
+  P.getModalBuilder = function (type) { return this._modalBuilders && this._modalBuilders[type]; };
+})(window.AuroraDocs);
+
+
+/* ===== aurora-commands.js ===== */
+/* AuroraDocs — built-in commands (toolbar buttons + shortcut keys).
+ * Each command: {name, group, label, type, shortcut, run, active, enabled, popover, handlesCode}
+ * Feature toggles: options.features = {bold:false, table:false, ...}
+ * Shortcuts can be changed: options.shortcuts.keys = {bold: 'Mod+Alt+B'}
+ */
+(function (AuroraDocs) {
+  'use strict';
+  var P = AuroraDocs.prototype;
+
+  var FONT_SIZE_PX = null;
+
+  P._registerCoreCommands = function () {
+    var self = this;
+    var cmds = [
+      { name: 'undo', group: 'history', shortcut: 'Mod+z', run: function (ed) { ed.undo(); }, codeFallback: null },
+      { name: 'redo', group: 'history', shortcut: 'Mod+Shift+z', run: function (ed) { ed.redo(); } },
+
+      { name: 'blockType', group: 'text', type: 'block', label: 'blockType', text: 'paragraph',
+        popover: function (ed) {
+          var names = { p: 'paragraph', h1: 'heading1', h2: 'heading2', h3: 'heading3', blockquote: 'quote', pre: 'preformatted' };
+          return ed._listPopover((ed.options.blockTypes || ['p']).map(function (b) {
+            return { label: ed.t(names[b] || b), value: b, checked: ed.getBlockType() === b, style: b === 'p' ? null : null };
+          }), function (v) { ed.setBlockType(v); });
+        },
+        active: function (ed) { return ed.getBlockType() !== 'p'; } },
+
+      { name: 'font', group: 'font', type: 'font', label: 'font', text: 'noFont',
+        popover: function (ed) {
+          var cur = ed.getFontAtCaret();
+          return ed._listPopover((ed.options.fonts || []).map(function (f) {
+            return { label: f.name, value: f.family, checked: ed._fontNameFor(cur.family) === f.name, style: { fontFamily: f.family } };
+          }), function (v) { ed.applyInlineStyle('font-family', v); });
+        } },
+
+      { name: 'fontSize', group: 'font', type: 'font', label: 'fontSize', text: '16px', panelRole: 'group',
+        popover: function (ed) {
+          var sizes = ed.options.fontSizes || [];
+          var units = ed.options.fontUnits || ['px'];
+          var wrap = AuroraDocs.make('div', { class: 'aurora-palette-title-wrap' });
+          var list = ed._listPopover(sizes.map(function (s) {
+            return { label: s + 'px', value: s + 'px', checked: false };
+          }), function (v) { ed.applyInlineStyle('font-size', v); });
+          var unitSel = AuroraDocs.make('select', { 'aria-label': ed.t('fontUnit') }, units.map(function (u) {
+            return AuroraDocs.make('option', { value: u, text: u });
+          }));
+          var custom = AuroraDocs.make('input', { type: 'number', min: '1', step: '1', value: '16', 'aria-label': ed.t('size'), style: { width: '64px' } });
+          var apply = AuroraDocs.make('button', { type: 'button', text: ed.t('applyFont') });
+          apply.addEventListener('click', function () {
+            ed._closePopover(); ed._restoreRange();
+            if (custom.value) ed.applyInlineStyle('font-size', custom.value + unitSel.value);
+          });
+          wrap.appendChild(list);
+          var row = AuroraDocs.make('div', { class: 'aurora-cm-row', style: { padding: '6px 4px', display: 'flex', gap: '4px', alignItems: 'center' } }, [custom, unitSel, apply]);
+          wrap.appendChild(row);
+          return wrap;
+        } },
+
+      { name: 'bold', group: 'inline', shortcut: 'Mod+b', run: function (ed) { ed.toggleInline('bold'); },
+        active: function (ed) { return ed.isInlineActive('bold'); } },
+      { name: 'italic', group: 'inline', shortcut: 'Mod+i', run: function (ed) { ed.toggleInline('italic'); },
+        active: function (ed) { return ed.isInlineActive('italic'); } },
+      { name: 'underline', group: 'inline', shortcut: 'Mod+u', run: function (ed) { ed.toggleInline('underline'); },
+        active: function (ed) { return ed.isInlineActive('underline'); } },
+      { name: 'strike', group: 'inline', shortcut: 'Mod+Shift+x', run: function (ed) { ed.toggleInline('strike'); },
+        active: function (ed) { return ed.isInlineActive('strike'); } },
+      { name: 'clear', group: 'inline', shortcut: 'Mod+\\', run: function (ed) { ed.clearFormatting(); } },
+
+      { name: 'foreColor', group: 'colour', type: 'color', label: 'foreColor', panelRole: 'group', swatch: '#e11d48',
+        popover: function (ed) { return ed._paletteContent(function (c) { ed.applyInlineStyle('color', c); }, 'foreColor'); } },
+      { name: 'backColor', group: 'colour', type: 'color', label: 'backColor', panelRole: 'group', swatch: '#fef08a',
+        popover: function (ed) { return ed._paletteContent(function (c) { ed.applyInlineStyle('background-color', c); }, 'backColor'); } },
+
+      { name: 'alignLeft', group: 'align', label: 'alignLeft', shortcut: 'Mod+Shift+l', run: function (ed) { ed.setAlign('left'); } },
+      { name: 'alignCenter', group: 'align', label: 'alignCenter', shortcut: 'Mod+Shift+e', run: function (ed) { ed.setAlign('center'); } },
+      { name: 'alignRight', group: 'align', label: 'alignRight', shortcut: 'Mod+Shift+r', run: function (ed) { ed.setAlign('right'); } },
+
+      { name: 'ul', group: 'lists', shortcut: 'Mod+Shift+8', run: function (ed) { ed.toggleList('ul'); },
+        active: function (ed) { return ed._inList('UL'); } },
+      { name: 'ol', group: 'lists', shortcut: 'Mod+Shift+7', run: function (ed) { ed.toggleList('ol'); },
+        active: function (ed) { return ed._inList('OL'); } },
+      { name: 'indent', group: 'lists', shortcut: 'Mod+]', run: function (ed) { ed.indent(); } },
+      { name: 'outdent', group: 'lists', shortcut: 'Mod+[', run: function (ed) { ed.outdent(); } },
+
+      { name: 'table', group: 'insert', shortcut: 'Mod+Alt+t', run: function (ed) { ed.openModal('table'); } },
+      { name: 'image', group: 'insert', shortcut: 'Mod+Alt+i', run: function (ed) { ed.openModal('image', { target: ed._ctxTarget && ed._ctxTarget.nodeName === 'IMG' ? ed._ctxTarget : null }); } },
+      { name: 'link', group: 'insert', shortcut: 'Mod+k', run: function (ed) { ed.openModal('link', { target: ed._linkAtCaret() }); },
+        active: function (ed) { return !!ed._linkAtCaret(); } },
+      { name: 'video', group: 'insert', shortcut: 'Mod+Alt+v', run: function (ed) { ed.openModal('video'); } },
+      { name: 'audio', group: 'insert', shortcut: 'Mod+Alt+a', run: function (ed) { ed.openModal('audio'); } },
+
+      { name: 'code', group: 'view', type: 'button', shortcut: 'Mod+Alt+c', handlesCode: true,
+        run: function (ed) { ed.setMode(ed.mode === 'code' ? 'wysiwyg' : 'code'); },
+        active: function (ed) { return ed.mode === 'code'; } },
+
+      { name: 'save', group: 'file', shortcut: 'Mod+s', handlesCode: true,
+        run: function (ed) { ed.save().catch(function () {}); } },
+
+      { name: 'help', group: 'about', shortcut: 'F1', handlesCode: true, run: function (ed) { ed.openModal('help'); } },
+      { name: 'about', group: 'about', handlesCode: true, run: function (ed) { ed.openModal('about'); } }
+    ];
+
+    cmds.forEach(function (c) {
+      if (c.name === 'table' && !AuroraDocs.hasTables) { return; }   // lite build
+      if (c.name === 'undo' || c.name === 'redo') { c.handlesCode = false; }
+      if (self.features[c.name] === false) { return; }
+      self.commands.set(c.name, Object.assign({ type: 'button', label: c.name }, c));
+    });
+    // Commands that should not be shown in the toolbar (their shortcuts still work).
+    // Handled by the 'hidden' flag set through features / addCommand.
+    this.commands.forEach(function (cmd) {
+      if (cmd.name === 'clear' && !cmd.label) cmd.label = 'clear';
+    });
+  };
+
+  /** True when the caret is inside a list of the given tag (UL or OL). */
+  P._inList = function (tag) {
+    var r = this._currentRange();
+    if (!r) return false;
+    var n = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentNode;
+    while (n && n !== this.editable) {
+      if (n.nodeName === tag) return true;
+      n = n.parentNode;
+    }
+    return false;
+  };
+
+  /** The <img> around the caret, if any. */
+  P._imageAtCaret = function () {
+    var r = this._currentRange();
+    if (!r) return null;
+    if (r.startContainer.nodeName === 'IMG') return r.startContainer;
+    if (r.startContainer.nodeType === 1) {
+      var at = r.startContainer.childNodes[r.startOffset];
+      if (at && at.nodeName === 'IMG') return at;
+    }
+    var n = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentNode;
+    while (n && n !== this.editable) {
+      if (n.nodeName === 'IMG') return n;
+      n = n.parentNode;
+    }
+    return null;
+  };
+
+  /** The <a> around the caret, if any. */
+  P._linkAtCaret = function () {
+    var r = this._currentRange();
+    if (!r) return null;
+    var n = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentNode;
+    while (n && n !== this.editable) {
+      if (n.nodeName === 'A') return n;
+      n = n.parentNode;
+    }
+    return null;
+  };
+
+  /** Run a registered command by name (for plugins and external callers). */
+  P.exec = function (name, arg) {
+    var cmd = this.commands.get(name);
+    if (!cmd) throw new Error('AuroraDocs: no command "' + name + '"');
+    if (typeof cmd.run === 'function') return cmd.run.call(cmd, this, null, arg);
+  };
+
+  /** Rebuilds the core command list when a feature flag changes after init. */
+  P._refreshCoreCommands = function () {
+    this._registerCoreCommands();
+    this._renderToolbar();
+  };
+})(window.AuroraDocs);
+
+
+/* ===== aurora-extras.js ===== */
+/* AuroraDocs — extra commands: subscript/superscript, horizontal rule, code block,
+ * block quote, justify, fullscreen, print, read-only, autosave and special characters.
+ * Loaded after the core, before the UI is built. Nothing here uses document.execCommand().
+ */
+(function (AuroraDocs) {
+  'use strict';
+  var P = AuroraDocs.prototype;
+  var make = AuroraDocs.make;
+
+  var EXTRA_FEATURES = {
+    sub: true, sup: true, hr: true, codeBlock: true, quote: true, justify: true,
+    fullscreen: true, print: true, readOnly: true, emoji: true, commandPalette: true, unlink: true
+  };
+
+  var EMOJI = ['😀', '😂', '😍', '🤔', '👍', '👏', '🎉', '🔥', '✅', '❌', '⚠️', 'ℹ️', '💡', '📌', '📎', '🔗', '📷', '📝', '⭐', '❤️'];
+  var SPECIAL = ['—', '–', '…', '©', '®', '™', '€', '£', '¥', '§', '¶', '•', '←', '→', '↑', '↓', '≈', '≠', '≤', '≥', '±', '×', '÷', '°', '½', '¼', '¾', '“', '”', '‘', '’'];
+
+  /* ---------- commands (added to the core command registry) ---------- */
+
+  P._registerExtraCommands = function () {
+    var self = this;
+    var extra = [
+      { name: 'sub', group: 'inline', shortcut: 'Mod+,', label: 'sub', run: function (ed) { ed.toggleInline('sub'); },
+        active: function (ed) { return ed.isInlineActive('sub'); } },
+      { name: 'sup', group: 'inline', shortcut: 'Mod+.', label: 'sup', run: function (ed) { ed.toggleInline('sup'); },
+        active: function (ed) { return ed.isInlineActive('sup'); } },
+      { name: 'hr', group: 'insert', label: 'hr', run: function (ed) { ed.insertHorizontalRule(); } },
+      { name: 'pageBreak', group: 'insert', label: 'pageBreak', icon: 'hr', handlesCode: false,
+        run: function (ed) { ed.insertPageBreak(); } },
+      { name: 'codeBlock', group: 'insert', label: 'codeBlock', shortcut: 'Mod+Alt+p', run: function (ed) { ed.toggleCodeBlock(); },
+        active: function (ed) { return ed.getBlockType() === 'pre'; } },
+      { name: 'quote', group: 'text', label: 'quote', shortcut: 'Mod+Shift+q', run: function (ed) { ed.toggleBlockQuote(); },
+        active: function (ed) { return ed.getBlockType() === 'blockquote'; } },
+      { name: 'justify', group: 'align', type: 'popover', label: 'justify', handlesCode: false,
+        popover: function (ed) {
+          var self = ed;
+          var items = [
+            { label: self.t('alignLeft') || 'Left', value: 'left' },
+            { label: self.t('alignCenter') || 'Centre', value: 'center' },
+            { label: self.t('alignRight') || 'Right', value: 'right' },
+            { label: self.t('justifyAlign') || 'Justify', value: 'justify' }
+          ];
+          return self._listPopover(items, function (value) { self.setAlign(value); });
+        } },
+      { name: 'fullscreen', group: 'view', type: 'button', label: 'fullscreen', shortcut: 'F11', handlesCode: true,
+        run: function (ed) { ed.toggleFullscreen(); },
+        active: function (ed) { return !!ed._fullscreen; } },
+      { name: 'print', group: 'file', label: 'print', shortcut: 'Mod+p', handlesCode: true, run: function (ed) { ed.print(); } },
+      { name: 'commandPalette', group: 'view', label: 'commandPalette', icon: 'search', shortcut: 'Mod+Shift+p', handlesCode: true,
+        run: function (ed) { ed.openCommandPalette(); } },
+      { name: 'customizeToolbar', group: 'view', label: 'customizeToolbar', icon: 'theme-select', hidden: true, handlesCode: true,
+        run: function (ed) { ed.openToolbarCustomize(); } },
+      { name: 'customizeRibbon', group: 'view', label: 'customizeRibbon', icon: 'theme-select', hidden: true, handlesCode: true,
+        run: function (ed) { ed.openRibbonCustomize(); } },
+      { name: 'linkEdit', group: 'link', label: 'link', icon: 'link', hidden: true, contextual: 'link', ribbonOrder: 10,
+        enabled: function (ed) { return !!ed._linkAtCaret(); },
+        run: function (ed) { ed.openModal('link', { target: ed._linkAtCaret() }); } },
+      { name: 'unlink', group: 'link', label: 'unlink', icon: 'unlink', hidden: true, contextual: 'link', ribbonOrder: 20,
+        enabled: function (ed) { return !!ed._linkAtCaret(); },
+        run: function (ed) {
+          var a = ed._linkAtCaret();
+          if (a) { ed._pushHistory(); AuroraDocs.unwrap(a); ed.afterEdit(); }
+        } },
+      { name: 'imageEdit', group: 'image', label: 'editImage', icon: 'image', hidden: true, contextual: 'image', ribbonOrder: 10,
+        enabled: function (ed) { return !!ed._imageAtCaret(); },
+        run: function (ed) { var img = ed._imageAtCaret(); if (img) ed.openModal('image', { target: img }); } },
+      { name: 'imageRemove', group: 'image', label: 'removeMedia', icon: 'image', hidden: true, contextual: 'image', ribbonOrder: 20,
+        enabled: function (ed) { return !!ed._imageAtCaret(); },
+        run: function (ed) {
+          var img = ed._imageAtCaret();
+          if (img) ed._removeImage(img);
+        } },
+      { name: 'readOnly', group: 'view', type: 'button', label: 'readOnly', handlesCode: true,
+        run: function (ed) { ed.setReadOnly(!ed.isReadOnly()); },
+        active: function (ed) { return ed.isReadOnly(); } },
+      { name: 'emoji', group: 'insert', type: 'popover', label: 'emoji', handlesCode: false,
+        defaultToolbar: false,
+        popover: function (ed) { return ed._charPopover(); } }
+    ];
+    extra.forEach(function (c) {
+      if (self.features[c.name] === false) return;
+      self.commands.set(c.name, Object.assign({ type: 'button' }, c));
+    });
+  };
+
+  /**
+   * Print settings, shared by print() and printPreview():
+   *
+   *   pageSize   'auto' (the browser's default), 'A4', 'Letter', 'Legal', …
+   *   margin     any CSS length, or { top, right, bottom, left }
+   *   header     running header text; {title}, {date}, {url} are replaced
+   *   footer     running footer text
+   *   pageNumbers  adds "Page X of Y" through @page margin boxes
+   *   title      prints the document title in the page header when no header is set
+   */
+  P._printConfig = function () {
+    var cfg = this.options.print === true ? {} : (this.options.print || {});
+    var margin = cfg.margin === undefined ? '18mm' : cfg.margin;
+    if (margin && typeof margin === 'object') {
+      margin = [margin.top || '18mm', margin.right || '18mm', margin.bottom || '18mm', margin.left || '18mm'].join(' ');
+    }
+    return {
+      pageSize: cfg.pageSize || 'auto',
+      margin: margin || '18mm',
+      header: cfg.header === undefined ? '' : String(cfg.header),
+      footer: cfg.footer === undefined ? '' : String(cfg.footer),
+      pageNumbers: cfg.pageNumbers !== false,
+      title: cfg.title !== false
+    };
+  };
+
+  /** Fills {title}, {date}, {url} and {page} in running header/footer text. */
+  P._printTokens = function (text) {
+    var title = this.options.title || this.options.id || document.title || 'AuroraDocs';
+    var date = '';
+    try { date = new Date().toLocaleDateString(this.options.lang || undefined); } catch (e) { date = new Date().toDateString(); }
+    var url = '';
+    try { url = location.href; } catch (e) { url = ''; }
+    return String(text)
+      .replace(/\{title\}/g, title)
+      .replace(/\{date\}/g, date)
+      .replace(/\{url\}/g, url)
+      .replace(/\{page\}/g, '');
+  };
+
+  /* ---------- block operations ---------- */
+
+  /** Inserts a page break at the caret. It prints (and exports to .docx) as a page break. */
+  P.insertPageBreak = function () {
+    this._pushHistory();
+    var block = this._selectedBlocks()[0];
+    var hr = document.createElement('hr');
+    hr.className = 'page-break';
+    hr.setAttribute('aria-label', this.t('pageBreak') || 'Page break');
+    var p = document.createElement('p');
+    p.appendChild(document.createElement('br'));
+    if (block && block.parentNode) {
+      block.parentNode.insertBefore(hr, block.nextSibling);
+      hr.parentNode.insertBefore(p, hr.nextSibling);
+    } else {
+      this.editable.appendChild(hr);
+      this.editable.appendChild(p);
+    }
+    this._placeCaret(p);
+    this.afterEdit();
+  };
+
+  P.insertHorizontalRule = function () {
+    this._pushHistory();
+    var r = this._currentRange() || this._restoreRange();
+    var hr = document.createElement('hr');
+    var block = this._selectedBlocks()[0];
+    if (block && block.parentNode) {
+      block.parentNode.insertBefore(hr, block.nextSibling);
+      var p = document.createElement('p');
+      p.appendChild(document.createElement('br'));
+      hr.parentNode.insertBefore(p, hr.nextSibling);
+      this._placeCaret(p);
+    } else {
+      this.editable.appendChild(hr);
+    }
+    this.afterEdit();
+  };
+
+  /** Toggles a <pre> block. Lines inside a code block keep their line breaks. */
+  P.toggleCodeBlock = function () {
+    this._pushHistory();
+    var blocks = this._selectedBlocks();
+    var isPre = blocks.length && blocks.every(function (b) { return b.nodeName === 'PRE'; });
+    var ed = this.editable;
+    if (isPre) {
+      blocks.forEach(function (b) {
+        var p = document.createElement('p');
+        p.textContent = b.textContent;
+        b.parentNode.replaceChild(p, b);
+        selectNode(p);
+      });
+    } else {
+      blocks.forEach(function (b) {
+        if (b.nodeName === 'PRE' || b.parentNode === ed && b.nodeName === 'LI') return;
+        var pre = document.createElement('pre');
+        pre.textContent = b.textContent;
+        b.parentNode.replaceChild(pre, b);
+        selectNode(pre);
+      });
+    }
+    this.afterEdit();
+  };
+
+  /** Toggles a blockquote around the selected blocks. */
+  P.toggleBlockQuote = function () {
+    this._pushHistory();
+    var blocks = this._selectedBlocks();
+    // A quote is a blockquote that wraps the selected paragraphs, so look up the enclosing one too.
+    var quotes = [];
+    blocks.forEach(function (b) {
+      var q = b.nodeName === 'BLOCKQUOTE' ? b : enclosing(b, 'BLOCKQUOTE', this.editable);
+      if (q && quotes.indexOf(q) < 0) quotes.push(q);
+    }, this);
+    var isQuote = blocks.length && quotes.length && blocks.every(function (b) {
+      return b.nodeName === 'BLOCKQUOTE' || enclosing(b, 'BLOCKQUOTE', this.editable);
+    }, this);
+    if (isQuote) {
+      quotes.forEach(function (q) {
+        var parent = q.parentNode;
+        while (q.firstChild) parent.insertBefore(q.firstChild, q);
+        parent.removeChild(q);
+      });
+    } else {
+      var first = blocks[0];
+      if (!first) return;
+      var bq = document.createElement('blockquote');
+      first.parentNode.insertBefore(bq, first);
+      blocks.forEach(function (b) { bq.appendChild(b); });
+      selectNode(bq);
+    }
+    this.afterEdit();
+  };
+
+  /* ---------- editor modes ---------- */
+
+  P.toggleFullscreen = function () {
+    var on = !this._fullscreen;
+    this._fullscreen = on;
+    this.root.classList.toggle('aurora-fullscreen', on);
+    this.emit('fullscreen', { on: on });
+    this._updateState && this._updateState();
+  };
+
+  /**
+   * The lock is a view-only state for publishing: no editing, no toolbar, and a context menu with
+   * only print and fullscreen. Unlike Read-only it cannot be undone from the page; the caller
+   * unlocks it with setLocked(false). Print and fullscreen stay available while locked.
+   */
+  P.isLocked = function () { return !!this._locked; };
+
+  P.setLocked = function (on) {
+    this._locked = !!on;
+    var locked = this._locked;
+    this.root.classList.toggle('aurora-locked', locked);
+    this.editable.setAttribute('contenteditable', locked ? 'false' : 'true');
+    // The toolbar is hidden and stays hidden: auto-hide and the pin cannot show it while locked.
+    // The pin is removed too, so a locked editor has no control for opening the toolbar.
+    if (this.toolbar) {
+      this.toolbar.hidden = locked;
+      this.toolbar.setAttribute('aria-hidden', locked ? 'true' : 'false');
+      if (locked) this.toolbar.classList.remove('aurora-tb-show', 'aurora-tb-pinned');
+      var pin = this.toolbar.querySelector('.aurora-tb-pin');
+      if (locked && pin) pin.parentNode.removeChild(pin);
+      if (!locked && this.options.autoHideToolbar && !this.toolbar.querySelector('.aurora-tb-pin')) {
+        if (typeof this._appendAutoHidePin === 'function') this._appendAutoHidePin();
+      }
+    }
+    this.emit('locked', { on: locked });
+    if (typeof this._updateState === 'function') this._updateState();
+  };
+
+  P.isReadOnly = function () { return !!this._readOnly; };
+
+  P.setReadOnly = function (on) {
+    // A locked editor stays locked: read-only cannot release it, and releasing read-only does not unlock it.
+    if (this._locked) return;
+    this._readOnly = !!on;
+    this.editable.setAttribute('contenteditable', on ? 'false' : 'true');
+    this.root.classList.toggle('aurora-readonly', !!on);
+    if (this._updateToolbarMode) this._updateToolbarMode();
+    this.emit('readonly', { on: !!on });
+    this._updateState && this._updateState();
+  };
+
+  /** The paged document shared by print and print preview. */
+  P._printDocument = function (preview) {
+    var cfg = this._printConfig();
+    var title = escapeText(this.options.title || this.options.id || 'AuroraDocs');
+    var html = this.getHTML();
+    var header = cfg.header || (cfg.title ? '{title}' : '');
+    var top = header ? escapeText(this._printTokens(header)) : '';
+    var bottom = escapeText(this._printTokens(cfg.footer));
+    // Margin boxes are the only place a page counter is defined in print CSS. Browsers that do
+    // not implement them (Chrome) ignore these rules; the running header/footer below still
+    // repeats on every printed page there because it is position:fixed.
+    var marginBoxes = '@page{' + (cfg.pageNumbers ? '@bottom-center{content:"Page " counter(page) " of " counter(pages);font:10px system-ui,sans-serif;color:#555}' : '') +
+      (top ? '@top-center{content:"' + top.replace(/"/g, '\\"') + '";font:10px system-ui,sans-serif;color:#555}' : '') + '}';
+    var css = '@page{size:' + cfg.pageSize + ';margin:' + cfg.margin + '}' + marginBoxes +
+      'body{font:16px/1.5 system-ui,sans-serif;margin:0;color:#000}' +
+      'table{border-collapse:collapse}td,th{border:1px solid #888;padding:4px}th{text-align:start}' +
+      'img{max-width:100%}hr{border:0;border-top:1px solid #888}hr.page-break{border:0;break-after:page;page-break-after:always;height:0;margin:0}' +
+      'pre{white-space:pre-wrap;background:#f3f4f6;padding:8px;break-inside:avoid}' +
+      'blockquote{border-left:3px solid #888;margin-left:0;padding-left:1em}h1,h2,h3{break-after:avoid}' +
+      // PDF bookmarks, so a printed PDF keeps a navigable outline (Chrome and Firefox read these).
+      'h1{bookmark-level:1}h2{bookmark-level:2}h3{bookmark-level:3}h4{bookmark-level:4}h5{bookmark-level:5}h6{bookmark-level:6}' +
+      'tr,img{break-inside:avoid}thead{display:table-header-group}' +
+      '.footnotes{break-inside:avoid;border-top:1px solid #888;margin-top:1.5em;font-size:.9em}' +
+      '.footnote-ref a{text-decoration:none;color:inherit}' +
+      '.docx-header,.docx-footer{border:1px solid #bbb;padding:.5em;margin:.5em 0;font-size:.9em}' +
+      '.docx-comment{background:#fff3b0}.docx-del{text-decoration:line-through;color:#b00}.docx-ins{text-decoration:underline}' +
+      '.running{position:fixed;left:0;right:0;color:#555;font:10px system-ui,sans-serif;display:none}' +
+      '.running-top{top:0}.running-bottom{bottom:0}' +
+      '.preview-bar{display:flex;gap:8px;align-items:center;padding:10px 16px;background:#f3f4f6;border-bottom:1px solid #ccc;font:13px system-ui,sans-serif}' +
+      '.preview-bar button{padding:6px 14px;border:1px solid #888;border-radius:5px;background:#fff;cursor:pointer}' +
+      '@media print{.preview-bar{display:none}body{margin:0}.running{display:block}}';
+    var bar = preview ? '<div class="preview-bar"><strong>' + escapeText(this.t('printPreview')) + '</strong><button type="button" onclick="window.print()">' + escapeText(this.t('printNow')) + '</button></div>' : '';
+    var running = '<div class="running running-top" aria-hidden="true">' + top + '</div>' +
+      '<div class="running running-bottom" aria-hidden="true">' + bottom + '</div>';
+    var lang = escapeText(this.options.lang || 'en');
+    return '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8"><title>' + title + '</title><style>' + css + '</style></head><body>' + bar + running + html + '</body></html>';
+  };
+
+  /** Prints only the editor content in a clean window. options.preview opens the preview instead. */
+  P.print = function (opts) {
+    if (opts && opts.preview) return this.printPreview();
+    var w = window.open('', '_blank', 'width=800,height=900');
+    if (w) w.opener = null;
+    if (!w) { this.notify(this.t('printBlocked') || 'Pop-up blocked', 'error'); return; }
+    var doc = w.document;
+    doc.open(); doc.write(AuroraDocs.html(this._printDocument(false))); doc.close();
+    w.focus(); w.print();
+  };
+
+  /** A page-aware preview in a clean window; the Print button there opens the browser dialog. */
+  P.printPreview = function () {
+    var w = window.open('', '_blank', 'width=900,height=1000');
+    if (w) w.opener = null;
+    if (!w) { this.notify(this.t('printBlocked') || 'Pop-up blocked', 'error'); return null; }
+    var doc = w.document;
+    doc.open(); doc.write(AuroraDocs.html(this._printDocument(true))); doc.close();
+    w.focus();
+    return w;
+  };
+
+  function escapeText(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  /* ---------- autosave ---------- */
+
+  /**
+   * options.autosave = { interval } in milliseconds (default 30000), or a truthy value for the default.
+   * The save goes to the editor's own save option (save.url), not to a URL in this object.
+   * Saves only when the content changed since the last save. Uses save() so the dirty state
+   * and save events behave as for a manual save.
+   */
+  P._startAutosave = function () {
+    // A form submit saves and leaves the page: an interval would reload it over and over.
+    if (this._saveVia && this._saveVia() === 'button') return;
+    var cfg = this.options.autosave;
+    if (!cfg) return;
+    var self = this;
+    var base = (cfg && cfg.interval) || 30000;
+    var failures = 0;
+    var inFlight = false;
+    // Each tick checks the editor and saves only when it changed. A tick is skipped while a save
+    // is still in flight, and after a failure the wait doubles (up to 5 minutes), so a server that
+    // is down is not hit every interval.
+    function tick() {
+      if (inFlight || !self._dirty || self._readOnly || self.mode === 'code') { schedule(); return; }
+      inFlight = true;
+      self.save().then(function () { failures = 0; }, function () {
+        failures++;
+        self.notify(self.t('autosaveFailed') || 'Autosave failed', 'error');
+      }).then(function () { inFlight = false; schedule(); });
+    }
+    function schedule() {
+      if (self._destroyed) return;
+      var wait = failures ? Math.min(base * Math.pow(2, failures), 300000) : base;
+      self._autosaveTimer = setTimeout(tick, wait);
+    }
+    schedule();
+    this.on && this.on('destroy', function () { clearTimeout(self._autosaveTimer); });
+  };
+
+  /* ---------- draft recovery ---------- */
+
+  /**
+   * options.drafts keeps a local copy of unsaved content, so a reload, crash or closed tab does
+   * not lose work. null (the default) is off. true turns it on with the defaults below.
+   *
+   *   storage  'local' (localStorage, survives a browser restart) or 'session' (this tab only)
+   *   key      storage key; default 'auroradocs:draft:' + options.id or the page path and container
+   *   interval milliseconds after the last edit before the copy is written (default 800)
+   *   restore  'prompt' shows a Restore / Discard banner on load, 'auto' restores at once,
+   *            false only records the draft (use draft() and restoreDraft() yourself)
+   *   maxBytes largest copy to store, in characters (default 2 MB). Above it the write is refused
+   *            before it can hit the browser quota, so a huge document cannot fill storage with
+   *            a copy that would fail to save silently.
+   *
+   * The copy is the sanitised HTML, and restoring it runs it through the sanitiser again, so a
+   * draft cannot introduce markup the editor would refuse. A successful save clears it.
+   */
+  P._draftConfig = function () {
+    var cfg = this.options.drafts;
+    if (!cfg) return null;
+    var o = cfg === true ? {} : cfg;
+    return {
+      storage: o.storage === 'session' ? 'session' : 'local',
+      key: o.key || null,
+      interval: o.interval > 0 ? o.interval : 800,
+      restore: o.restore === undefined ? 'prompt' : o.restore,
+      maxBytes: o.maxBytes > 0 ? o.maxBytes : 2 * 1024 * 1024
+    };
+  };
+
+  P._draftKey = function () {
+    var cfg = this._draftConfig();
+    if (!cfg) return null;
+    if (cfg.key) return cfg.key;
+    // options.id defaults to the generated instance name (aurora-1, aurora-2, …), which is stable
+    // within a page but shifts if editors are created conditionally. The container's own id, or
+    // the element id the page gave it, is the stable name a reload can find again.
+    return 'auroradocs:draft:' + (this._draftId || this.ns);
+  };
+
+  /** The storage object, or null when storage is unavailable (private mode, a blocked cookie jar). */
+  P._draftStore = function () {
+    var cfg = this._draftConfig();
+    if (!cfg) return null;
+    try {
+      return cfg.storage === 'session' ? window.sessionStorage : window.localStorage;
+    } catch (e) {
+      return null;
+    }
+  };
+
+  /** The stored draft as { html, at }, or null. Never throws: unreadable storage reads as no draft. */
+  P.draft = function () {
+    var store = this._draftStore();
+    if (!store) return null;
+    try {
+      var raw = store.getItem(this._draftKey());
+      if (!raw) return null;
+      var data = JSON.parse(raw);
+      if (!data || typeof data.html !== 'string' || typeof data.at !== 'number') return null;
+      return { html: data.html, at: data.at };
+    } catch (e) {
+      return null;
+    }
+  };
+
+  /**
+   * Writes the draft now. Returns false when drafts are off, the document is over maxBytes, or
+   * storage refuses the write. draftError() says which, so a host can tell a full quota from a
+   * document that is simply too large for a copy to be worth keeping.
+   */
+  P.saveDraft = function () {
+    var cfg = this._draftConfig();
+    if (!cfg) return false;   // drafts are off: not a failure, so draftError() stays null
+    var store = this._draftStore();
+    if (!store) { this._draftError = 'unavailable'; return false; }
+    var payload = JSON.stringify({ html: this.getHTML(), at: Date.now(), version: AuroraDocs.VERSION });
+    // Measured in characters rather than bytes: the limit is a guard against filling the origin's
+    // storage, and this is the cheapest conservative approximation available synchronously.
+    if (payload.length > cfg.maxBytes) {
+      this._draftError = 'too-large';
+      this._warnDraft('too-large');
+      return false;
+    }
+    try {
+      store.setItem(this._draftKey(), payload);
+      this._draftError = null;
+      this._draftWarned = null;
+      return true;
+    } catch (e) {
+      this._draftError = 'quota';
+      this._warnDraft('quota');
+      return false;
+    }
+  };
+
+  /** Why the last saveDraft() failed: 'too-large' | 'quota' | 'unavailable', or null. */
+  P.draftError = function () { return this._draftError || null; };
+
+  /** Tells the writer once per cause, instead of on every debounced retry. */
+  P._warnDraft = function (reason) {
+    if (this._draftWarned === reason) return;
+    this._draftWarned = reason;
+    this.notify(this.t(reason === 'too-large' ? 'draftTooLarge' : 'draftStorageFull'), 'error', 8000);
+  };
+
+  /** Removes the stored draft. */
+  P._clearDraft = function () {
+    var store = this._draftStore();
+    this._dismissDraftNotice();
+    if (!store) return;
+    try { store.removeItem(this._draftKey()); } catch (e) { /* storage may be read-only */ }
+  };
+
+  P._dismissDraftNotice = function () {
+    if (this._draftNotice && this._draftNotice.parentNode) this._draftNotice.parentNode.removeChild(this._draftNotice);
+    this._draftNotice = null;
+  };
+
+  /** Applies the stored draft. Returns false when there is none. The content is sanitised again. */
+  P.restoreDraft = function () {
+    var d = this.draft();
+    if (!d) return false;
+    this.setHTML(d.html);
+    this._dismissDraftNotice();
+    this.notify(this.t('draftRestored'), 'ok');
+    return true;
+  };
+
+  /** Forgets the stored draft. */
+  P.discardDraft = function () {
+    this._clearDraft();
+    this.notify(this.t('draftDiscarded'), 'ok');
+  };
+
+  P._showDraftNotice = function (d) {
+    if (this._draftNotice || !this.root) return;
+    var self = this;
+    var when = '';
+    try { when = new Date(d.at).toLocaleString(); } catch (e) { when = ''; }
+    var text = this.t('draftFound') + (when ? ' \u00b7 ' + when : '');
+    var restore = make('button', { type: 'button', class: 'aurora-draft-restore', text: this.t('draftRestore') });
+    var discard = make('button', { type: 'button', class: 'aurora-draft-discard', text: this.t('draftDiscard') });
+    restore.addEventListener('click', function () { self.restoreDraft(); });
+    discard.addEventListener('click', function () { self.discardDraft(); });
+    var box = make('div', { class: 'aurora-draft', role: 'status' }, [
+      make('span', { class: 'aurora-draft-text', text: text }), restore, discard
+    ]);
+    this._draftNotice = box;
+    this.root.insertBefore(box, this.root.firstChild);
+  };
+
+  /** Called once at init: starts the debounced writes and offers an existing draft. */
+  P._startDrafts = function () {
+    var cfg = this._draftConfig();
+    if (!cfg) return;
+    var self = this;
+    var timer = null;
+    this.on('change', function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () { if (!self._destroyed) self.saveDraft(); }, cfg.interval);
+    });
+    this.on('destroy', function () { clearTimeout(timer); });
+
+    // Another tab writing this document's draft would be silently overwritten by the next autosave
+    // here. Only local storage is shared between tabs, and only unsaved work is worth warning about.
+    if (cfg.storage === 'local' && typeof window !== 'undefined') {
+      var draftKey = this._draftKey();
+      var onStorage = function (e) {
+        if (self._destroyed || e.key !== draftKey || !self.isDirty()) return;
+        self.notify(self.t('draftOtherTab'), 'error', 8000);
+      };
+      window.addEventListener('storage', onStorage);
+      this.on('destroy', function () { window.removeEventListener('storage', onStorage); });
+    }
+
+    var d = this.draft();
+    if (!d) return;
+    // A copy that matches the content on the page is not worth offering, and restoring it would
+    // mark an unchanged document dirty. Drop it and move on.
+    if (d.html === this.getHTML()) { this._clearDraft(); return; }
+    if (cfg.restore === 'auto') { this.restoreDraft(); return; }
+    if (cfg.restore === 'prompt') this._showDraftNotice(d);
+  };
+
+  /* ---------- special characters and emoji ---------- */
+
+  P._charPopover = function () {
+    var self = this;
+    var wrap = make('div', { class: 'aurora-chars' });
+    function grid(items, label) {
+      var g = make('div', { class: 'aurora-chars-grid', role: 'group', 'aria-label': label });
+      items.forEach(function (ch) {
+        g.appendChild(make('button', { type: 'button', class: 'aurora-char', text: ch, 'aria-label': ch, '@click': function () {
+          self._closePopover(); self._restoreRange(); self.insertText(ch);
+        } }));
+      });
+      return g;
+    }
+    wrap.appendChild(grid(EMOJI, this.t('emoji') || 'Emoji'));
+    wrap.appendChild(grid(SPECIAL, this.t('specialChars') || 'Special characters'));
+    return wrap;
+  };
+
+  /** Inserts plain text at the caret (as a text node, never as HTML). */
+  P.insertText = function (text) {
+    this._pushHistory();
+    var r = this._currentRange() || this._restoreRange();
+    if (!r) { this.editable.appendChild(document.createTextNode(text)); this.afterEdit(); return; }
+    r.deleteContents();
+    var node = document.createTextNode(text);
+    r.insertNode(node);
+    var after = document.createRange();
+    after.setStartAfter(node); after.collapse(true);
+    var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(after);
+    this.afterEdit();
+  };
+
+  function enclosing(node, name, stop) {
+    var n = node.parentNode;
+    while (n && n !== stop) { if (n.nodeName === name) return n; n = n.parentNode; }
+    return null;
+  }
+
+  /** Selects the contents of a node (keeps the editor's selection on the block we just made). */
+  function selectNode(node) {
+    var r = document.createRange();
+    r.selectNodeContents(node);
+    var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+  }
+
+  /** Puts the caret at the start of an element. */
+  P._placeCaret = function (el) {
+    var r = document.createRange();
+    r.selectNodeContents(el); r.collapse(true);
+    var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+  };
+
+  AuroraDocs.EXTRA_FEATURES = EXTRA_FEATURES;
+})(window.AuroraDocs);
+
+
+/* ===== aurora-field.js ===== */
+/* Shared form-field helper for the template and snippet forms.
+ *
+ * A placeholder name picks the input type:
+ *   {{date}}       a date picker        value: YYYY-MM-DD
+ *   {{date_time}}  a date-and-time picker value: YYYY-MM-DD HH:MM
+ *   anything else  a text box
+ *
+ * The browser's own picker is used, so there is no date library to load. The value is read
+ * back as text and escaped like any other field, so it is safe in the saved HTML.
+ *
+ * Exposes AuroraFields.build(name, labelText) -> { label, input }, and
+ * AuroraFields.valueOf(input) -> the value in the stored format.
+ */
+(function (global) {
+  'use strict';
+
+  var DATE_NAMES = { date: 'date' };
+  var DATETIME_NAMES = { date_time: 'datetime-local' };
+
+  // Date formats offered in the dropdown. The picker always reads YYYY-MM-DD; the chosen format is
+  // applied when the value is stored. The first entry is the default.
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
+    'September', 'October', 'November', 'December'];
+  var FORMATS = {
+    'month-name': { label: '14 November 2026', fmt: function (y, m, d) { return d + ' ' + MONTHS[m - 1] + ' ' + y; } },
+    'day-first':  { label: '14/11/2026', fmt: function (y, m, d) { return pad(d) + '/' + pad(m) + '/' + y; } },
+    'iso':        { label: '2026-11-14', fmt: function (y, m, d) { return y + '-' + pad(m) + '-' + pad(d); } }
+  };
+  var DEFAULT_FORMAT = 'month-name';
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+  // Turn a picker value (YYYY-MM-DD, optional " HH:MM") into the chosen format. Empty stays empty.
+  function formatDate(value, formatKey) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})(?:\s+(\d{2}):(\d{2}))?$/.exec(value || '');
+    if (!m) return value || '';
+    var f = FORMATS[formatKey] || FORMATS[DEFAULT_FORMAT];
+    var date = f.fmt(Number(m[1]), Number(m[2]), Number(m[3]));
+    return m[4] ? date + ' ' + m[4] + ':' + m[5] : date;
+  }
+
+  // The native datetime-local control reports "YYYY-MM-DDTHH:MM"; store it as "YYYY-MM-DD HH:MM".
+  // Date-only and date-time inputs then go through the chosen format.
+  function valueOf(input) {
+    var v = input.value || '';
+    if (input.type === 'datetime-local') v = v.replace('T', ' ');
+    if (input.type === 'date' || input.type === 'datetime-local') {
+      var sel = input.parentNode && input.parentNode.querySelector('select[data-date-format]');
+      return formatDate(v, sel ? sel.value : DEFAULT_FORMAT);
+    }
+    return v;
+  }
+
+  // Build the label and input for one placeholder. The caller places them in its own form.
+  function build(name, labelText) {
+    var input;
+    var label = document.createElement('label');
+    label.className = 'aurora-field';
+    var span = document.createElement('span');
+    span.textContent = labelText;
+    label.appendChild(span);
+    if (Object.prototype.hasOwnProperty.call(DATE_NAMES, name)) {
+      input = document.createElement('input');
+      input.type = 'date';
+    } else if (Object.prototype.hasOwnProperty.call(DATETIME_NAMES, name)) {
+      input = document.createElement('input');
+      input.type = 'datetime-local';
+    } else {
+      input = document.createElement('input');
+      input.type = 'text';
+    }
+    input.setAttribute('data-placeholder', name);
+    input.setAttribute('aria-label', labelText);
+    // The picker and its format dropdown share one container, so the field grid sees two children
+    // (label text and control) and the pair stays on one row.
+    var control = document.createElement('span');
+    control.className = 'aurora-field-control';
+    control.appendChild(input);
+    label.appendChild(control);
+    // Date and date-time fields get a format dropdown beside the picker.
+    if (input.type === 'date' || input.type === 'datetime-local') {
+      var sel = document.createElement('select');
+      sel.setAttribute('data-date-format', '');
+      sel.setAttribute('aria-label', labelText + ' format');
+      Object.keys(FORMATS).forEach(function (key) {
+        var o = document.createElement('option');
+        o.value = key;
+        o.textContent = FORMATS[key].label;
+        if (key === DEFAULT_FORMAT) o.selected = true;
+        sel.appendChild(o);
+      });
+      control.appendChild(sel);
+    }
+    return { label: label, input: input };
+  }
+
+  global.AuroraFields = { build: build, valueOf: valueOf, formats: FORMATS, formatDate: formatDate };
+})(window);
+
+
+/* ===== aurora-diff.js ===== */
+/* Word-level diff for revisions. Compares two pieces of editor HTML by their text, word by word,
+ * and returns a list of segments: { type: 'same' | 'add' | 'del', text }.
+ *
+ * The output is plain data. Render it with textContent (never innerHTML), so a revision's
+ * contents can never run as markup when it is shown.
+ *
+ * The diff compares text only. A change that is only formatting (bold, italic, a link's
+ * address) is not shown, because the words are the same. Use the revision itself to
+ * see those.
+ *
+ * AuroraDocs.diffHTML(oldHTML, newHTML) -> { segments, added, removed }
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  /** Plain text of an HTML string, with block boundaries kept as spaces. */
+  function textOf(html) {
+    // Parsed in an inert document, so no script or image runs while we read the text.
+    var doc = document.implementation.createHTMLDocument('');
+    var markup = String(html || '');
+    if (AuroraDocs && typeof AuroraDocs.setHTML === 'function') AuroraDocs.setHTML(doc.body, markup);
+    else doc.body.innerHTML = markup;
+    var out = [];
+    (function walk(node) {
+      for (var n = node.firstChild; n; n = n.nextSibling) {
+        if (n.nodeType === 3) out.push(n.nodeValue);
+        else if (n.nodeType === 1) {
+          var tag = n.nodeName;
+          if (tag === 'SCRIPT' || tag === 'STYLE') continue;
+          var block = /^(P|LI|H[1-6]|DIV|BLOCKQUOTE|PRE|TR|TD|TH|TABLE|SECTION|UL|OL)$/.test(tag);
+          if (block) out.push(' ');
+          walk(n);
+          if (block) out.push(' ');
+        }
+      }
+    })(doc.body);
+    return out.join('').replace(/\s+/g, ' ').trim();
+  }
+
+  /** Longest-common-subsequence over word arrays. Fine for documents up to a few thousand words. */
+  function lcsTable(a, b) {
+    var n = a.length, m = b.length;
+    var rows = [];
+    for (var i = 0; i <= n; i++) rows.push(new Array(m + 1).fill(0));
+    for (i = n - 1; i >= 0; i--) {
+      for (var j = m - 1; j >= 0; j--) {
+        rows[i][j] = a[i] === b[j] ? rows[i + 1][j + 1] + 1 : Math.max(rows[i + 1][j], rows[i][j + 1]);
+      }
+    }
+    return rows;
+  }
+
+  function diffWords(a, b) {
+    // Very large inputs fall back to a whole-text replacement rather than a huge table.
+    if (a.length * b.length > 4000000) {
+      return [{ type: 'del', text: a.join(' ') }, { type: 'add', text: b.join(' ') }];
+    }
+    var rows = lcsTable(a, b);
+    var out = [], i = 0, j = 0;
+    function push(type, text) {
+      var last = out[out.length - 1];
+      if (last && last.type === type) last.text += ' ' + text;
+      else out.push({ type: type, text: text });
+    }
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) { push('same', a[i]); i++; j++; }
+      else if (rows[i + 1][j] >= rows[i][j + 1]) { push('del', a[i]); i++; }
+      else { push('add', b[j]); j++; }
+    }
+    while (i < a.length) { push('del', a[i++]); }
+    while (j < b.length) { push('add', b[j++]); }
+    return out;
+  }
+
+  AuroraDocs.diffHTML = function (oldHTML, newHTML) {
+    var a = textOf(oldHTML).split(' ').filter(Boolean);
+    var b = textOf(newHTML).split(' ').filter(Boolean);
+    var segments = diffWords(a, b);
+    var added = 0, removed = 0;
+    segments.forEach(function (s) {
+      var count = s.text.split(' ').length;
+      if (s.type === 'add') added += count;
+      if (s.type === 'del') removed += count;
+    });
+    return { segments: segments, added: added, removed: removed };
+  };
+})(window.AuroraDocs);
+

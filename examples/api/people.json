@@ -1,0 +1,9 @@
+[
+  { "id": "u1", "name": "Ada Lovelace" },
+  { "id": "u2", "name": "Alan Turing" },
+  { "id": "u3", "name": "Grace Hopper" },
+  { "id": "", "name": "No id" },
+  { "name": "Missing id" },
+  { "id": "u4", "name": "<img src=x onerror=alert(1)>" },
+  { "id": "u5", "name": "" }
+]

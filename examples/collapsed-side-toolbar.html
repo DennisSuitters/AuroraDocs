@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – Collapsed side toolbar</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<style>
+</style>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body class="ao-page">
+<main>
+<h1>Collapsed side toolbar</h1>
+<p>With <code>sideToolbar: 'collapsed'</code> a left or right toolbar shows only a narrow rail with a
+<strong>Tools</strong> button. Choosing it opens the full toolbar as a panel over the page, so the text does
+not move. The panel closes on Escape, on a click outside it, or after you choose a command, and focus returns to
+the Tools button. The first editor below is expanded, for comparison.</p>
+
+<p class="label">Left toolbar, expanded (default)</p>
+<div id="editor-expanded"></div>
+
+<p class="label">Left toolbar, collapsed</p>
+<div id="editor-left"></div>
+
+<p class="label">Right toolbar, collapsed</p>
+<div id="editor-right"></div>
+
+<h2>Try it</h2>
+<div class="panel">
+  <div class="row">
+    <button type="button" id="btn-open">Open the left panel from code</button>
+    <button type="button" id="btn-close">Close it</button>
+  </div>
+  <div class="log" id="log" role="status" aria-live="polite">Choose Tools to open the toolbar.</div>
+</div>
+
+<h2>Code</h2>
+<pre><code>AuroraDocs.create('#editor', {
+  placement: 'left',
+  sideToolbar: 'collapsed'   // a rail with a Tools button; the full toolbar opens as a panel
+});</code></pre>
+<section class="ao-options" aria-labelledby="ao-options-collapsed-side-toolbar-html">
+  <h2 id="ao-options-collapsed-side-toolbar-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <p>The first editor on the page is a left toolbar left <em>expanded</em>, for comparison.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>placement</code></td><td><code>'top'</code></td><td><code>'left' and 'right'</code></td><td>Toolbar side. Top and bottom toolbars ignore <code>sideToolbar</code>.</td></tr>
+      <tr><td><code>sideToolbar</code></td><td><code>'expanded'</code></td><td><code>'collapsed'</code></td><td>Left/right only: <code>'expanded'</code> shows every button beside the text; <code>'collapsed'</code> shows a Tools rail that opens the full bar as a panel.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../js/aurora-field.js"></script>
+<script>
+  var log = document.getElementById('log');
+  function say(t) { log.textContent = t; }
+  var base = { iconPath: '../icons/', langPath: '../lang/' };
+  function opts(extra) { return Object.assign({}, base, extra); }
+
+  Promise.all([
+    AuroraDocs.create('#editor-expanded', opts({ placement: 'left', sideToolbar: 'expanded', initialContent: '<p>Expanded: every button is beside the text.</p>' })),
+    AuroraDocs.create('#editor-left', opts({ placement: 'left', sideToolbar: 'collapsed', initialContent: '<p>Collapsed left toolbar. Choose Tools to open it.</p>' })),
+    AuroraDocs.create('#editor-right', opts({ placement: 'right', sideToolbar: 'collapsed', initialContent: '<p>Collapsed right toolbar. Choose Tools to open it.</p>' }))
+  ]).then(function (eds) {
+    window.editorLeft = eds[1];
+    window.editorRight = eds[2];
+    window.editorExpanded = eds[0];
+    document.getElementById('btn-open').onclick = function () { eds[1].openToolbar(); say('Left panel opened from code.'); };
+    document.getElementById('btn-close').onclick = function () { eds[1].closeToolbar(); say('Left panel closed.'); };
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') say('Escape closed the panel.'); });
+  });
+</script>
+</body>
+</html>

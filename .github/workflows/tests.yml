@@ -1,0 +1,390 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# A new pull-request run supersedes the old one; a push keeps its run so every commit is checked.
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  # The performance and timing trends read the previous run's artifacts.
+  actions: read
+
+jobs:
+  # Build and check once. Every browser job used to repeat both, though only Chromium runs the
+  # suite; the others need the built output and their own browser.
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      browser: ${{ steps.scope.outputs.browser }}
+      docs: ${{ steps.scope.outputs.docs }}
+      browsers: ${{ steps.browsers.outputs.browsers }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the scope decision compares against the base commit
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # build:check rebuilds and compares with the committed output first, so a change that forgot
+      # to commit dist/, the sanitizer policy or a minified plugin twin fails instead of being
+      # built over. `npm run check` also measures the generated documentation's payload budgets
+      # without a browser.
+      # Two builds of the same sources must be byte-identical, or the byte baseline is compared
+      # across machines with a build that is not reproducible and `size-latest` reports a phantom
+      # regression. This rebuilds dist/, so it runs before the freshness check that verifies it.
+      - name: The build is reproducible
+        run: npm run build:twice
+      - name: Build output is current
+        run: |
+          npm run build:check
+          npm run check
+      # The suite is ~10 minutes of browser work per engine, and the docs pages are rendered from
+      # the README and the generated size block. A change to documentation is fully covered by
+      # `npm run check` plus the one page-rendering check in the `docs` job, so the three-engine
+      # matrix is not needed for it. Anything outside README.md, CHANGELOG.md, LICENSE,
+      # SECURITY-NOTES.md and docs/ still runs it.
+      - name: Decide what this change needs
+        id: scope
+        run: |
+          case "${{ github.event_name }}" in
+            pull_request) base="${{ github.event.pull_request.base.sha }}" ;;
+            push) base="${{ github.event.before }}" ;;
+            *) echo "browser=true" >> "$GITHUB_OUTPUT"; echo "docs=false" >> "$GITHUB_OUTPUT"; exit 0 ;;
+          esac
+          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "browser=true" >> "$GITHUB_OUTPUT"
+            echo "docs=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only "$base" HEAD)
+          if [ -z "$changed" ] || echo "$changed" | grep -qvE '^(README\.md|CHANGELOG\.md|LICENSE|SECURITY-NOTES\.md|docs/)'; then
+            echo "browser=true" >> "$GITHUB_OUTPUT"
+            echo "docs=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "browser=false" >> "$GITHUB_OUTPUT"
+            echo "docs=true" >> "$GITHUB_OUTPUT"
+            echo "Only documentation changed; the browser matrix is skipped for the docs-only check." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      # Firefox and WebKit each run one check; on every pull request that is the largest cost after
+      # the suite itself. They run on merges to the default branch, and on a pull request labelled
+      # `cross-browser`, which is how a browser-specific change asks for them. The decision lives in
+      # a tested script rather than an `if` here, so every event it can see is exercised by
+      # test/browsers.mjs and an unexpected one fails the step instead of running less.
+      - name: Decide which browsers to run
+        id: browsers
+        run: node scripts/browsers.mjs >> "$GITHUB_OUTPUT"
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+      - name: Share the built output
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: build
+          path: |
+            dist/**
+          retention-days: 1
+
+  # One browser, one page-rendering check: what a documentation-only change needs.
+  docs:
+    needs: check
+    if: needs.check.outputs.docs == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Take the checked build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: build
+          path: .
+      # The version comes from the installed library, so the browser and the library cannot drift
+      # apart in this file: package.json is the one place it is pinned.
+      - name: Read the browser version
+        id: playwright
+        run: echo "version=$(node -p "require('./node_modules/playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - name: Install Chromium
+        run: npx "playwright@${{ steps.playwright.outputs.version }}" install --with-deps chromium
+      - name: Locate Chromium
+        id: chrome
+        run: |
+          path=$(find "$HOME/.cache/ms-playwright" -type f -path '*chrome-linux*/chrome' | head -1)
+          echo "path=$path" >> "$GITHUB_OUTPUT"
+      - name: The documentation pages render
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 &
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:8765/package.json && break; sleep 0.3; done
+          node test/docs-site.mjs
+        env:
+          CHROME: ${{ steps.chrome.outputs.path }}
+
+  test:
+    needs: check
+    if: needs.check.outputs.browser == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    # The flake tracker opens and closes an issue, so it needs write access; everything else here
+    # only reads the checkout and the previous run's artifacts.
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: ${{ fromJSON(needs.check.outputs.browsers) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Take the checked build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: build
+          path: .
+      - name: Read the browser version
+        id: playwright
+        run: echo "version=$(node -p "require('./node_modules/playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - name: Install browsers
+        run: npx "playwright@${{ steps.playwright.outputs.version }}" install --with-deps ${{ matrix.browser }}
+      # Only the suite uses Chromium; the other two matrix jobs only install their own browser.
+      - name: Locate Chromium
+        id: chrome
+        if: matrix.browser == 'chromium'
+        run: |
+          path=$(find "$HOME/.cache/ms-playwright" -type f -path '*chrome-linux*/chrome' | head -1)
+          echo "path=$path" >> "$GITHUB_OUTPUT"
+      # The trends compare like with like: the previous successful measurement from the default
+      # branch, never the committed baseline, which was recorded on a developer machine.
+      - name: Find the previous CI measurements
+        id: perf-prev
+        if: matrix.browser == 'chromium'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/tests.yml/runs?branch=${{ github.event.repository.default_branch }}&status=success&per_page=1" --jq '.workflow_runs[0].id' 2>/dev/null || true)
+          echo "run-id=$run_id" >> "$GITHUB_OUTPUT"
+      - name: Take the previous performance measurement
+        if: matrix.browser == 'chromium' && steps.perf-prev.outputs.run-id != ''
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: perf-latest
+          run-id: ${{ steps.perf-prev.outputs.run-id }}
+          github-token: ${{ github.token }}
+          path: perf-previous
+      - name: Take the previous check timings
+        if: matrix.browser == 'chromium' && steps.perf-prev.outputs.run-id != ''
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: timings-latest
+          run-id: ${{ steps.perf-prev.outputs.run-id }}
+          github-token: ${{ github.token }}
+          path: timings-previous
+      - name: Checks (Chromium)
+        if: matrix.browser == 'chromium'
+        run: npm test
+        env:
+          CHROME: ${{ steps.chrome.outputs.path }}
+      - name: Cross-browser checks
+        if: matrix.browser != 'chromium'
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 &
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:8765/package.json && break; sleep 0.3; done
+          node test/cross-browser.mjs
+        env:
+          AD_BROWSER: ${{ matrix.browser }}
+      # Ceilings are generous; this shows a drift that stays under them. Without a previous CI
+      # measurement there is deliberately nothing to compare with: the committed
+      # `perf-baseline.json` was recorded on a developer machine, and judging a shared runner
+      # against it is the comparison this step exists to avoid.
+      - name: Performance trend
+        if: always() && matrix.browser == 'chromium'
+        run: |
+          if [ -f perf-previous/perf-latest.json ]; then
+            node scripts/perf-summary.mjs --baseline perf-previous/perf-latest.json >> "$GITHUB_STEP_SUMMARY"
+          else
+            {
+              echo '**Performance trend:** no previous CI measurement to compare with, so this run is'
+              echo 'not judged. The committed `perf-baseline.json` is deliberately not used: it was'
+              echo 'recorded on a developer machine. This run records the first measurement for the'
+              echo 'next one to compare against.'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Keep this measurement for the next run
+        if: always() && matrix.browser == 'chromium'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: perf-latest
+          path: perf-latest.json
+          if-no-files-found: ignore
+          # Three months: a repository that merges less than once a month would otherwise lose
+          # the CI-to-CI baseline and quietly stop judging the trend.
+          retention-days: 90
+      # The suite records how long each check took; this says which one got slower. Informational,
+      # like the performance trend: a shared runner is noisy, but a check that doubles is not.
+      - name: Check timings
+        if: always() && matrix.browser == 'chromium'
+        run: |
+          if [ -f timings-previous/.timings.json ] && [ -f test/.timings.json ]; then
+            node scripts/timings-report.mjs --latest test/.timings.json --baseline timings-previous/.timings.json >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'No previous CI timings to compare with; this run records them.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Keep these timings for the next run
+        if: always() && matrix.browser == 'chromium'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: timings-latest
+          path: test/.timings.json
+          if-no-files-found: ignore
+          retention-days: 90
+      - name: Take the previous check outcomes
+        if: matrix.browser == 'chromium' && steps.perf-prev.outputs.run-id != ''
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: results-latest
+          run-id: ${{ steps.perf-prev.outputs.run-id }}
+          github-token: ${{ github.token }}
+          path: results-previous
+      # A check that fails one run in three looks like a regression every time and is never fixed,
+      # because nothing remembers it. This compares against the last few runs instead.
+      - name: Checks that fail intermittently
+        if: always() && matrix.browser == 'chromium'
+        run: |
+          args=(--current test/.results.json)
+          if [ -f results-previous/.result-history.json ]; then
+            args+=(--previous results-previous/.result-history.json)
+          fi
+          args+=(--write test/.result-history.json --flaky test/.flaky.txt --github)
+          node scripts/run-history.mjs "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+      # A flaky check is red-noise until it is named somewhere durable. The issue is opened the
+      # first time one is found, updated while it keeps happening and closed when it does not.
+      - name: Track intermittently failing checks
+        if: always() && matrix.browser == 'chromium'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -s test/.flaky.txt ]; then
+            {
+              echo "These checks failed more than once and not every time over the recorded runs, so a red"
+              echo "run of one is as likely to be the check as the change:"
+              echo
+              echo '```'
+              cat test/.flaky.txt
+              echo '```'
+              echo
+              echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            } > /tmp/flaky-body.md
+            bash scripts/track-issue.sh fail "Checks that fail intermittently" /tmp/flaky-body.md
+          else
+            bash scripts/track-issue.sh pass "Checks that fail intermittently" || echo "::warning::could not close the flake issue"
+          fi
+      - name: Keep these outcomes for the next run
+        if: always() && matrix.browser == 'chromium'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: results-latest
+          path: |
+            test/.results.json
+            test/.result-history.json
+          if-no-files-found: ignore
+          retention-days: 90
+      - name: Keep the logs of a failing run
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: test-logs-${{ matrix.browser }}
+          path: test/.out-*.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # One check to require: green when every job that ran passed, including when a job was skipped
+  # for the change under review. A skipped job reports as skipped, which a required status check
+  # does not accept.
+  finish:
+    needs: [check, test, docs]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - name: Fail if a needed job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+      # A weekly workflow that stops running looks exactly like a healthy repository: nothing fails.
+      # GitHub disables schedules after 60 days of inactivity, and a workflow can be disabled by
+      # hand, so every merge to the default branch checks the age of the last scheduled run. This
+      # cannot notice a repository that stops entirely: nothing would run to check. An external
+      # monitor is the only answer there.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        with:
+          persist-credentials: false
+      - name: The weekly workflows are still running
+        if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          stale=""
+          for workflow in size-latest.yml size-ratchet.yml; do
+            created=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?per_page=1" --jq '.workflow_runs[0].created_at' 2>/dev/null || true)
+            if [ -z "$created" ] || [ "$created" = "null" ]; then
+              stale="$stale
+              - \`$workflow\` has never run"
+              continue
+            fi
+            age=$(( ( $(date -u +%s) - $(date -u -d "$created" +%s) ) / 86400 ))
+            if [ "$age" -gt 14 ]; then
+              stale="$stale
+              - \`$workflow\` last ran ${age} days ago ($created)"
+            fi
+          done
+          if [ -n "$stale" ]; then
+            {
+              echo "A scheduled workflow has not run recently:$stale"
+              echo
+              echo "GitHub disables scheduled workflows after 60 days of repository inactivity, and one can"
+              echo "be disabled by hand. Check Actions → the workflow → Enable workflow, then dispatch it once."
+            } > /tmp/issue-body.md
+            bash scripts/track-issue.sh fail "A scheduled workflow has stopped running" /tmp/issue-body.md
+          else
+            bash scripts/track-issue.sh pass "A scheduled workflow has stopped running" || echo "::warning::could not close the tracking issue"
+          fi

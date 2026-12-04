@@ -1,0 +1,103 @@
+# Saving and serving
+
+`editor.save()` posts the sanitised HTML to your endpoint. The browser's sanitiser protects the
+editor, not your server: anyone can POST to the endpoint directly. The server must sanitise again,
+with the same policy (`sanitizer/rules.json`), before storing anything.
+
+Two reference endpoints ship with the project and are exercised on every test run:
+
+- `filemanager/save.php` — PHP, requires `sanitizer/sanitize.php`.
+- `examples/save-endpoint/server.mjs` — Node, runs `js/aurora-sanitize.js` in jsdom.
+
+Copy one, replace the write with your database or CMS, and keep the sanitising step.
+
+## The contract
+
+The editor sends `multipart/form-data`:
+
+| Field | Meaning |
+|---|---|
+| `content` | The document HTML, already sanitised in the browser. |
+| `id` | The editor's `id` option, or the container id. |
+
+A successful response is JSON with `ok: true` plus whatever the host wants to return
+(`bytes` and `saved` in the references). Non-2xx responses, or `ok: false`, make `save()` reject and
+leave the draft in place, so the writer does not lose work.
+
+```js
+AuroraDocs.create('#editor', {
+  id: 'handbook',
+  save: { url: '/api/pages/handbook', method: 'POST' }
+});
+```
+
+## Node, in full
+
+```js
+import http from 'node:http';
+import fs from 'node:fs';
+import { JSDOM } from 'jsdom';
+
+const MAX_BYTES = 2 * 1024 * 1024;
+const dom = new JSDOM('<!doctype html><body>', { runScripts: 'dangerously' });
+for (const file of ['js/auroradocs.js', 'js/aurora-sanitize.js']) {
+  dom.window.eval(fs.readFileSync(file, 'utf8'));
+}
+const sanitize = (html) => dom.window.AuroraDocs.sanitize(html);
+
+http.createServer(async (req, res) => {
+  if (req.method !== 'POST') return res.writeHead(405).end();
+  const chunks = []; let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BYTES) { res.writeHead(413).end(); return; }
+    chunks.push(chunk);
+  }
+  const form = await new Request('http://localhost/save', {
+    method: 'POST',
+    headers: { 'content-type': req.headers['content-type'] || '' },
+    body: Buffer.concat(chunks)
+  }).formData();
+  const clean = sanitize(String(form.get('content') || ''));
+  const id = String(form.get('id') || 'default').replace(/[^A-Za-z0-9_-]/g, '') || 'default';
+  fs.writeFileSync(`/var/lib/pages/${id}.html`, clean);
+  res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true, id }));
+}).listen(8099, '127.0.0.1');
+```
+
+## PHP, the parts that matter
+
+```php
+require __DIR__ . '/../sanitizer/sanitize.php';
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); exit; }
+$html = (string)($_POST['content'] ?? '');
+if (strlen($html) > 2 * 1024 * 1024) { http_response_code(413); exit; }
+$id = preg_replace('/[^A-Za-z0-9_\-]/', '', (string)($_POST['id'] ?? 'default')) ?: 'default';
+
+$clean = aurora_sanitize_html($html);          // not a regex, not the browser's job
+file_put_contents(__DIR__ . '/saved/' . $id . '.html', $clean, LOCK_EX);
+echo json_encode(['ok' => true, 'id' => $id]);
+```
+
+The complete version of this endpoint, with load, atomic writes, size limits and a demo page, is in
+[`examples/save-php/`](../examples/save-php/).
+
+## Checklist
+
+- **Sanitise on the server.** The shipped corpus (`test/sanitize-corpus.mjs`) and fuzz check
+  (`test/sanitize-fuzz.mjs`) exist because regex filters lost to payloads this editor still accepts.
+- **Limit the body before parsing.** The references refuse more than 2 MB with `413`.
+- **Allow-list the id.** It becomes a filename: keep it to `A-Za-z0-9_-` and a length cap.
+- **Write outside the web root**, or serve stored files through a route that sets
+  `Content-Type: text/html; charset=utf-8` and `X-Content-Type-Options: nosniff`.
+- **Authenticate and authorise before the write.** The editor sends no credentials of its own;
+  add the session check your app already uses.
+- **Serve with the CSP from the README**, and prefer `AuroraDocs.render()` for display, which
+  sanitises again and builds no editor.
+- **Do not trust `content-type` alone**; parse failures are `400`, not a stored empty document.
+
+`test/save-endpoints.mjs` starts both reference servers and posts the historical bypass payloads at
+them, so a regression fails the suite rather than shipping. `test/package-install.mjs` proves the
+sanitiser is in the published package; keep `sanitizer/` in your deployment even if you use the Node
+endpoint.

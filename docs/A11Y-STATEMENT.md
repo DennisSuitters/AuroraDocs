@@ -1,0 +1,85 @@
+# Accessibility statement
+
+AuroraDocs aims to meet **WCAG 2.2 level AA** for the editor interface — toolbar, menus, dialogs and
+the editing surface — and for these documentation pages. This is a target, not a claim of
+conformance: no independent audit or certification has been carried out, and the gaps below are
+real. Where something is verified, the check that verifies it is named.
+
+## Scope
+
+In scope: the editor's own controls, the dialogs it opens, the keyboard paths through them, and the
+generated documentation pages.
+
+Out of scope: the accessibility of content written in the editor (alt text, heading order, link text
+and colour choices belong to the author), pages that embed the editor, and plugins written outside
+this repository.
+
+## What is verified automatically
+
+| Area | Check | What it proves |
+| --- | --- | --- |
+| Toolbar and menus | `test/menubar-axe.mjs`, `test/ribbon.mjs`, `test/ribbon-advanced.mjs` | axe-core finds no violations of its WCAG 2.0/2.1/2.2 A and AA rules in the toolbar, menu bar and ribbon variants. |
+| Dialogs | `test/a11y-dialogs.mjs` | Each dialog has a role, an accessible name and focus on open; serious and critical axe violations are absent; Escape closes it and focus returns to the editor. |
+| Editing surface | `test/a11y-blocks.mjs` | The rendered content and its controls pass the WCAG 2.0 A and AA axe rules. |
+| Names and state | `test/a11y-names.mjs` | Every toolbar control has an accessible name, the toolbar and editing area are labelled, and the status slot is a polite live region. |
+| Status messages | `test/a11y-live.mjs`, `test/drafts.mjs` | The draft banner is a polite status region, and announcements are made once without stealing focus. |
+| Keyboard operation | `test/cross-browser.mjs`, `test/a11y-dialogs.mjs` | Typing, shortcuts, Tab order, Escape and focus return work in the Chromium, Firefox and WebKit jobs. |
+| Documentation pages | `test/docs-site.mjs` | Every generated page passes an axe scan of its WCAG 2.0/2.1/2.2 A and AA rules, uses a skip link and a `main` landmark, a labelled navigation, table headers with `scope` and print rules; every link and anchor resolves. The shared shell also defines visible focus rings. |
+
+axe-core checks a subset of WCAG: it catches missing names, roles and some contrast failures, but it
+cannot judge whether an announcement is understandable, whether reading order makes sense to a
+screen-reader user, or whether a control is usable at 200% zoom. A green axe run is not conformance.
+
+## What relies on manual review
+
+The script in [accessibility testing](A11Y-TESTING.md) covers the rest: a five-minute keyboard pass, a
+200% zoom pass, high-contrast themes, and walkthroughs for NVDA with Firefox and Chrome, VoiceOver
+with Safari on macOS and iOS, and TalkBack with Chrome on Android.
+
+**No screen-reader pass has been recorded against a release yet.** The manual script exists so that
+one can be repeated; until it is, treat screen-reader support as designed and tested by automation,
+not proven in use.
+
+## Known limitations
+
+- **Table editing** is a `contenteditable` grid. Screen-reader table navigation inside edit mode is
+  the weakest area and the first thing the manual script checks.
+- **No formal certification.** There is no VPAT, no third-party audit and no claim of full
+  conformance with WCAG 2.2 AA.
+- **Assistive-technology combinations are not covered** by the automated suite: NVDA, VoiceOver and
+  TalkBack are manual checks only.
+- **Physical mobile devices** are not part of the cross-browser run; WebKit and Chromium approximate
+  iOS Safari and Android Chrome.
+- **Colour contrast** is checked only for the specific colour pairs the tests name, such as the
+  unsaved indicator in the light and dark themes. Neither every theme nor every custom colour is
+  covered; a theme you define with `styles` is yours to check.
+
+- **Plugins you write** are outside this statement. The shipped plugins use the same shared controls
+  that the checks cover, but no per-plugin accessibility audit exists.
+- **Author-created content** can be inaccessible regardless of the editor: images without alt text,
+  skipped heading levels and low-contrast text are the author's responsibility. The optional
+  accessibility checker plugin flags missing alt text, empty headings and skipped heading levels
+  while writing, but it does not measure colour contrast.
+
+## Reporting an accessibility problem
+
+Open an issue in the tracker you obtained the project from, and include:
+
+- the browser and operating system, with versions;
+- the assistive technology and its version, if one was involved;
+- the page or example, and whether the problem is in the toolbar, a dialog or document content;
+- the steps to reproduce, and what happened instead of what you expected.
+
+Please do not include private document content in a report. A minimal reproduction in
+`examples/` or a code snippet is more useful.
+
+## Verifying it locally
+
+- `npm test` runs the whole suite (Node 22, Chromium and, where installed, PHP).
+- `bash test/run-all.sh --only a11y` runs the checks whose names contain `a11y`;
+  `menubar-axe`, `ribbon` and `axe-check-marks` are the remaining axe runs.
+- For the documentation pages, `bash test/run-all.sh --only docs-site` re-renders every page and
+  validates its structure, links, anchors and axe results.
+
+Neither command replaces the manual script: run [accessibility testing](A11Y-TESTING.md) before a
+release if accessibility is part of what you are shipping.

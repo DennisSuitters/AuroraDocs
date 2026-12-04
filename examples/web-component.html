@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – Web component</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<style>
+  .panel button { margin: .2rem .3rem .2rem 0; padding: .3rem .6rem; }
+  pre { background: #f6f6f6; color: #111827; padding: .8rem; border-radius: 6px; }
+  code { font-size: .92em; }
+  aurora-docs { display: block; border: 1px solid #ddd; border-radius: 8px; }
+</style>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body class="ao-page">
+<p><a href="../index.html">&larr; All examples</a></p>
+<h1>Web component</h1>
+<p><code>adapters/element.js</code> defines <code>&lt;aurora-docs&gt;</code>, so a page without React
+can drop in an editor as one element. Attributes cover the common setup; the element's properties and
+methods expose the whole editor through <code>element.editor</code>.</p>
+
+<h2>An editor element</h2>
+<aurora-docs id="doc" content="<p>Hello from a custom element.</p>" placeholder="Start writing" theme="light"></aurora-docs>
+
+<h2>Drive it from the page</h2>
+<div class="panel">
+  <button type="button" data-act="html">Show the HTML</button>
+  <button type="button" data-act="replace">Replace the content</button>
+  <button type="button" data-act="readonly">Toggle read-only</button>
+  <button type="button" data-act="dark">Toggle dark theme</button>
+</div>
+<pre><code id="out">Waiting for the element…</code></pre>
+
+<h2>Code</h2>
+<pre><code>&lt;script src="../dist/auroradocs.min.js"&gt;&lt;/script&gt;
+&lt;script src="../adapters/element.js"&gt;&lt;/script&gt;
+
+&lt;aurora-docs id="doc" content="&lt;p&gt;Hello&lt;/p&gt;" placeholder="Start writing"&gt;&lt;/aurora-docs&gt;
+
+&lt;script&gt;
+  var el = document.getElementById('doc');
+  el.addEventListener('aurora-change', function (e) {
+    console.log(e.detail.html);
+  });
+  el.ready.then(function (editor) {
+    editor.setTheme('dark');
+  });
+  el.value = '&lt;p&gt;Replaced&lt;/p&gt;';   // same as el.setHTML(...)
+&lt;/script&gt;</code></pre>
+
+<h2>In a framework</h2>
+<p>The element is a normal custom element, so Vue, Svelte, Angular and plain templates can render it:</p>
+<pre><code>&lt;!-- Vue --&gt;
+&lt;aurora-docs :content="html" @aurora-change="html = $event.detail.html"&gt;&lt;/aurora-docs&gt;
+
+&lt;!-- Svelte --&gt;
+&lt;aurora-docs content={html} on:aurora-change={(e) =&gt; html = e.detail.html}&gt;&lt;/aurora-docs&gt;
+
+&lt;!-- Angular --&gt;
+&lt;aurora-docs [attr.content]="html" (aurora-change)="onChange($event)"&gt;&lt;/aurora-docs&gt;</code></pre>
+<p>For larger apps use the React adapter (<code>adapters/react.js</code>) or the class API
+(<code>AuroraDocs.create</code>) directly; the element is a thin wrapper over the same editor.</p>
+
+<section class="ao-options" aria-labelledby="ao-options-web-component-html">
+  <h2 id="ao-options-web-component-html">Options on this page</h2>
+  <p>Attributes map to editor options; set any other option through <code>element.editor</code> after
+  <code>ready</code>. The full list is in the <a href="../docs.html#options">README</a> and
+  <a href="../api.html">API reference</a>.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>initialContent</code></td><td><code>null</code></td><td><code>The element's content attribute</code></td><td>Starting HTML; the <code>content</code> attribute fills it.</td></tr>
+      <tr><td><code>placeholder</code></td><td><code>''</code></td><td><code>'Start writing'</code></td><td>Text shown while the document is empty.</td></tr>
+      <tr><td><code>theme</code></td><td><code>'light'</code></td><td><code>'light'</code></td><td>Light, dark, high contrast or auto; the <code>theme</code> attribute sets it.</td></tr>
+      <tr><td><code>ribbon</code></td><td><code>false</code></td><td><code>false</code></td><td>Tabbed ribbon toolbar; add a <code>ribbon</code> attribute to switch it on.</td></tr>
+      <tr><td><code>lang</code></td><td><code>'en'</code></td><td><code>'en'</code></td><td>Language file name, also settable with the <code>lang</code> attribute.</td></tr>
+      <tr><td><code>iconPath</code>, <code>langPath</code></td><td>Beside <code>adapters/</code></td><td>Beside <code>adapters/</code></td><td>Where the element loads its icons and strings from; the defaults follow the adapter file, so this page in <code>examples/</code> needs no setup. Override with <code>icon-path</code> and <code>lang-path</code>.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Functions used on this page</caption>
+    <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>element.ready</code></td><td>A Promise of the editor, resolved once the element is built.</td></tr>
+      <tr><td><code>element.value</code></td><td>The document HTML; assigning it replaces the content.</td></tr>
+      <tr><td><code>element.setHTML(html)</code></td><td>Same as assigning <code>value</code>.</td></tr>
+      <tr><td><code>element.save()</code></td><td>Calls the editor's <code>save()</code>.</td></tr>
+      <tr><td><code>AuroraDocs.defineElement(name)</code></td><td>Defines the element under another tag name.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../js/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../adapters/element.js"></script>
+<script>
+(function () {
+  var el = document.getElementById('doc');
+  var out = document.getElementById('out');
+  var dark = false;
+
+  el.addEventListener('aurora-change', function (e) {
+    out.textContent = 'aurora-change: ' + e.detail.html.length + ' characters';
+  });
+
+  el.ready.then(function () {
+    out.textContent = 'Editor ready. Try the buttons.';
+  });
+
+  document.querySelector('.panel').addEventListener('click', function (e) {
+    var act = e.target.getAttribute('data-act');
+    if (!act) return;
+    if (act === 'html') out.textContent = el.value;
+    if (act === 'replace') el.value = '<h2>Replaced</h2><p>Set through <code>element.value</code>.</p>';
+    if (act === 'readonly') {
+      var on = !el.hasAttribute('readonly');
+      if (on) el.setAttribute('readonly', ''); else el.removeAttribute('readonly');
+      out.textContent = 'Read-only: ' + on;
+    }
+    if (act === 'dark') {
+      dark = !dark;
+      el.setAttribute('theme', dark ? 'dark' : 'light');
+    }
+  });
+})();
+</script>
+</body>
+</html>

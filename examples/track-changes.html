@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – Track changes</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<style>
+  ins { background: #dcfce7; text-decoration: underline; }
+  del { background: #fee2e2; }
+</style>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body class="ao-page">
+<main>
+<h1>Track changes</h1>
+<p>The <code>track-changes</code> plugin records edits so a reviewer can accept or reject them. It is
+off by default. Switch it on with the <strong>Track changes</strong> button, then type or delete text:
+new text is marked as an insertion and deleted text stays in the document as a deletion. Use
+<strong>Accept</strong> or <strong>Reject</strong> on a change, or the buttons below to act on all
+changes.</p>
+
+<p class="label">Document</p>
+<div id="editor"></div>
+
+<h2>Review</h2>
+<div class="panel">
+  <div class="row">
+    <button type="button" id="btn-on">Track on</button>
+    <button type="button" id="btn-off">Track off</button>
+    <button type="button" id="btn-prev">Previous change</button>
+    <button type="button" id="btn-next">Next change</button>
+    <button type="button" id="btn-accept">Accept all</button>
+    <button type="button" id="btn-reject">Reject all</button>
+    <button type="button" id="btn-html">Show saved HTML</button>
+  </div>
+  <div class="log" id="log" role="status" aria-live="polite">Tracking is off.</div>
+</div>
+
+<h2>Code</h2>
+<pre><code>AuroraDocs.create('#editor', {
+  iconPath: '../icons/', langPath: '../lang/',
+  plugins: ['track-changes']     // enables the plugin on this editor
+}).then(function (editor) {
+  var track = editor.getPlugin('track-changes');
+  track.setEnabled(true);        // edits are now recorded as &lt;ins&gt; and &lt;del&gt;
+  track.acceptAll();             // keep the insertions, remove the deletions
+});</code></pre>
+<section class="ao-options" aria-labelledby="ao-options-track-changes-html">
+  <h2 id="ao-options-track-changes-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <p>The plugin is loaded with tracking off; the page turns it on with <code>setEnabled(true)</code> so the reviewer controls it.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>plugins</code></td><td><code>[]</code></td><td><code>['track-changes']</code></td><td>The plugins loaded into this editor.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+      <tr><td><code>initialContent</code></td><td><code>null</code></td><td>A short two-paragraph document</td><td>Starting HTML.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Plugin options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>track-changes.enabled</code></td><td><code>false</code></td><td>—</td><td>Start recording edits as <code>&lt;ins&gt;</code> and <code>&lt;del&gt;</code>.</td></tr>
+      <tr><td><code>track-changes.author</code></td><td><code>''</code></td><td>—</td><td>Name stored with each insertion and deletion.</td></tr>
+      <tr><td><code>track-changes.onChange</code></td><td><code>null</code></td><td>—</td><td>Called when the recorded state changes.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Functions used on this page</caption>
+    <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>setEnabled(on)</code></td><td>Turns recording on or off.</td></tr>
+      <tr><td><code>acceptAll()</code></td><td>Keeps the insertions and removes the deletions.</td></tr>
+      <tr><td><code>rejectAll()</code></td><td>Restores the deletions and removes the insertions.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../js/aurora-field.js"></script>
+<script src="../plugins/track-changes/aurora-track-changes.js"></script>
+<script>
+  var log = document.getElementById('log');
+  function say(t) { log.textContent = t; }
+  var INITIAL = '<p>The quick brown fox jumps over the lazy dog.</p><p>Please review this paragraph.</p>';
+
+  AuroraDocs.create('#editor', {
+    iconPath: '../icons/', langPath: '../lang/', initialContent: INITIAL,
+    plugins: ['track-changes']
+  }).then(function (editor) {
+    window.editor = editor;
+    var track = editor.getPlugin('track-changes');
+    window.track = track;
+
+    document.getElementById('btn-on').onclick = function () {
+      track.setEnabled(true); say('Tracking is on. Edits are marked as insertions and deletions.');
+    };
+    document.getElementById('btn-off').onclick = function () {
+      track.setEnabled(false); say('Tracking is off. Edits are not marked.');
+    };
+    document.getElementById('btn-next').onclick = function () { track.next(); say('Moved to the next change.'); };
+    document.getElementById('btn-prev').onclick = function () { track.prev(); say('Moved to the previous change.'); };
+    document.getElementById('btn-accept').onclick = function () {
+      track.acceptAll(); say('Accepted all changes: deletions removed, insertions kept.');
+    };
+    document.getElementById('btn-reject').onclick = function () {
+      track.rejectAll(); say('Rejected all changes: insertions removed, deletions restored.');
+    };
+    document.getElementById('btn-html').onclick = function () {
+      say(editor.getHTML());
+    };
+  });
+</script>
+</body>
+</html>

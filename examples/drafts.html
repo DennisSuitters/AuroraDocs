@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – Draft recovery</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<style>
+  .stored { font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; background: #f9fafb; color: #111827; border: 1px solid #e5e7eb; border-radius: 6px; padding: .5rem .7rem; max-height: 9rem; overflow: auto; white-space: pre-wrap; margin: 0; }
+</style>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body class="ao-page">
+<main>
+<h1>Draft recovery</h1>
+<p><code>autosave</code> saves to a server. <code>drafts</code> is the local safety net: while the writer
+types, the editor keeps a copy of the sanitised content in the browser's storage, so a reload, a crash
+or a closed tab does not lose the work. This page keeps its draft under its own key, so it does not
+interfere with any other editor.</p>
+
+<p>Type something below, then press <strong>Reload page</strong>. The next load offers the draft back
+with a Restore / Discard banner above the toolbar.</p>
+
+<div id="editor"></div>
+
+<h2>Try it from code</h2>
+<div class="panel">
+  <div class="row">
+    <button type="button" id="btn-save">Save draft now</button>
+    <button type="button" id="btn-restore">Restore stored draft</button>
+    <button type="button" id="btn-discard">Discard draft</button>
+    <button type="button" id="btn-reload">Reload page</button>
+  </div>
+  <div class="log" id="log" role="status" aria-live="polite">Ready. A draft is written 300 ms after you stop typing.</div>
+  <p class="label">Stored for this page</p>
+  <pre class="stored" id="stored"></pre>
+</div>
+
+<h2>Code</h2>
+<pre><code>AuroraDocs.create('#editor', {
+  drafts: {
+    key: 'auroradocs-demo-draft',  // storage key; default is options.id or the container's id
+    interval: 300,                 // ms after the last edit before the copy is written
+    restore: 'prompt'              // 'prompt' | 'auto' | false
+  }
+}).then(function (editor) {
+  editor.draft();           // { html, at } or null
+  editor.saveDraft();       // write now; false when storage refuses
+  editor.restoreDraft();    // replace the content; false when there is no draft
+  editor.discardDraft();    // forget it
+});</code></pre>
+<p>A successful <code>save()</code> clears the draft. Set <code>restore: 'auto'</code> to apply it
+without asking, or <code>false</code> to record it for your own UI. The copy is
+<code>aria-live</code>-free and lives in <code>localStorage</code> by default; set
+<code>storage: 'session'</code> to keep it to the tab. Any script on the page can read it, so
+confidential documents still need server-side saving.</p>
+
+<section class="ao-options" aria-labelledby="ao-options-drafts-html">
+  <h2 id="ao-options-drafts-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>drafts</code></td><td><code>null</code></td><td><code>{ key, interval, restore }</code></td><td>Turns on the local copy of unsaved content.</td></tr>
+      <tr><td><code>drafts.key</code></td><td><code>options.id</code> or the container id</td><td><code>'auroradocs-demo-draft'</code></td><td>Storage key. A fixed key keeps this page's draft separate from other editors.</td></tr>
+      <tr><td><code>drafts.interval</code></td><td><code>800</code></td><td><code>300</code></td><td>Milliseconds after the last edit before the copy is written.</td></tr>
+      <tr><td><code>drafts.restore</code></td><td><code>'prompt'</code></td><td><code>'prompt'</code></td><td>Offers a Restore / Discard banner on load; <code>'auto'</code> restores at once.</td></tr>
+      <tr><td><code>save</code></td><td><code>{ url: null, … }</code></td><td><code>{ url: null }</code></td><td>No server here, so <code>save()</code> resolves with the HTML and still clears the draft.</td></tr>
+      <tr><td><code>initialContent</code></td><td><code>null</code></td><td>A starting paragraph</td><td>The content the draft is compared with on load.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Functions used on this page</caption>
+    <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>saveDraft()</code></td><td>Writes the draft now and returns whether storage accepted it.</td></tr>
+      <tr><td><code>draft()</code></td><td>Returns the stored draft as <code>{ html, at }</code>, or <code>null</code>.</td></tr>
+      <tr><td><code>restoreDraft()</code></td><td>Replaces the content with the stored draft, sanitised again.</td></tr>
+      <tr><td><code>discardDraft()</code></td><td>Forgets the stored draft.</td></tr>
+      <tr><td><code>on('change')</code></td><td>Refreshes the stored-draft preview after an edit.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../js/aurora-field.js"></script>
+<script>
+  var KEY = 'auroradocs-demo-draft';
+  var log = document.getElementById('log');
+  var stored = document.getElementById('stored');
+  function say(t) { log.textContent = t; }
+
+  AuroraDocs.create('#editor', {
+    iconPath: '../icons/',
+    langPath: '../lang/',
+    initialContent: '<p>Write something here, reload the page, and restore it from the banner.</p>',
+    save: { url: null },
+    drafts: { key: KEY, interval: 300, restore: 'prompt' }
+  }).then(function (editor) {
+    window.editor = editor;
+
+    function show() {
+      var d = editor.draft();
+      if (!d) { stored.textContent = 'No draft stored for this page.'; return; }
+      var html = d.html.length > 400 ? d.html.slice(0, 400) + '…' : d.html;
+      stored.textContent = 'Written ' + new Date(d.at).toLocaleString() + '\n\n' + html;
+    }
+
+    editor.on('change', function () { setTimeout(show, 350); });
+
+    document.getElementById('btn-save').onclick = function () {
+      var ok = editor.saveDraft();
+      say(ok ? 'Draft written now.' : 'Storage refused the write: drafts are off or storage is unavailable.');
+      show();
+    };
+    document.getElementById('btn-restore').onclick = function () {
+      say(editor.restoreDraft() ? 'Draft restored. The editor is now unsaved.' : 'There is no stored draft.');
+      show();
+    };
+    document.getElementById('btn-discard').onclick = function () {
+      editor.discardDraft();
+      say('Draft discarded.');
+      show();
+    };
+    document.getElementById('btn-reload').onclick = function () {
+      location.reload();
+    };
+
+    show();
+    if (editor.draft()) say('A draft is stored for this page. Reload to see the restore banner, or restore it here.');
+  });
+</script>
+</body>
+</html>

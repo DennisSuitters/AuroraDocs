@@ -1,0 +1,226 @@
+<?php
+/**
+ * AuroraDocs revision history endpoint (PHP + PDO).
+ *
+ * The browser plugin POSTs these fields (multipart or form-encoded):
+ *   id  the row id in the content table, set when the page loads
+ *   t   the content table name, for example 'articles'
+ *   c   the content column name, for example 'body'
+ *   da  for 'save': the revision HTML.
+ *       for 'get' and 'remove': the revision's id (the id in the revisions table).
+ *       for 'list': empty.
+ *   a   the action: 'list', 'get', 'save' or 'remove'.
+ *
+ * Revisions are stored in the revisions table. Its rid column holds the content row's id,
+ * so a revision points back to the content row it belongs to. Its own id is the value used
+ * by 'get' and 'remove'. Labels are generated here from the save time.
+ *
+ * Responses are JSON: {ok: true, ...} or {ok: false, error: "..."}.
+ */
+declare(strict_types=1);
+
+header('Content-Type: application/json; charset=utf-8');
+header('X-Content-Type-Options: nosniff');
+
+function rv_fail(string $message, int $status = 400): void {
+    http_response_code($status);
+    echo json_encode(['ok' => false, 'error' => $message]);
+    exit;
+}
+
+function rv_ok(array $data): void {
+    echo json_encode(['ok' => true] + $data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+/** Removes script, style, embedded objects, event handlers and unsafe URLs. */
+function rv_sanitise(string $html): string {
+    $clean = $html;
+    $clean = preg_replace('#<(script|style|iframe|object|embed|form|input|button|svg|math|link|meta|base)\b[^>]*>.*?</\1\s*>#is', '', $clean) ?? '';
+    $clean = preg_replace('#<(script|style|iframe|object|embed|form|input|button|svg|math|link|meta|base)\b[^>]*/?>#is', '', $clean) ?? '';
+    $clean = preg_replace('/\son[a-z]+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $clean) ?? '';
+    $clean = preg_replace('/(href|src|poster)\s*=\s*(["\'])\s*(?:javascript|vbscript|data:(?!image\/|video\/|audio\/))[^"\']*\2/i', '$1=$2#$2', $clean) ?? '';
+    return $clean;
+}
+
+function rv_ident(string $name): bool {
+    return (bool)preg_match('/^[A-Za-z_][A-Za-z0-9_]{0,63}$/', $name);
+}
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    rv_fail('Use POST', 405);
+}
+
+$cfg = require __DIR__ . '/config.php';
+
+// Optional token check.
+if ($cfg['token'] !== '') {
+    $sent = $_SERVER['HTTP_X_REVISIONS_TOKEN'] ?? ($_POST['token'] ?? '');
+    if (!is_string($sent) || !hash_equals($cfg['token'], $sent)) {
+        rv_fail('Invalid token.', 403);
+    }
+}
+
+$id = (string)($_POST['id'] ?? '');
+$t = (string)($_POST['t'] ?? '');
+$c = (string)($_POST['c'] ?? '');
+$da = (string)($_POST['da'] ?? '');
+$a = (string)($_POST['a'] ?? '');
+
+// The content row id: digits only.
+if (!preg_match('/^[0-9]{1,18}$/', $id) || (int)$id <= 0) {
+    rv_fail('Invalid id.');
+}
+$contentId = (int)$id;
+
+// Table and column must be in the allowlist from config.php. They are never used as raw SQL input.
+if (!isset($cfg['tables'][$t]) || !rv_ident($t)) {
+    rv_fail('Unknown table.');
+}
+if (!in_array($c, $cfg['tables'][$t], true) || !rv_ident($c)) {
+    rv_fail('Unknown column for this table.');
+}
+
+if (!in_array($a, ['list', 'get', 'save', 'remove'], true)) {
+    rv_fail('Unknown or missing action (a).');
+}
+
+// For get and remove, da holds the revision's id.
+$revId = 0;
+if ($a === 'get' || $a === 'remove') {
+    if (!preg_match('/^[0-9]{1,18}$/', $da) || (int)$da <= 0) {
+        rv_fail('Invalid revision id in da.');
+    }
+    $revId = (int)$da;
+}
+
+if ($a === 'save') {
+    if ($da === '') {
+        rv_fail('Missing HTML in da.');
+    }
+    if (strlen($da) > $cfg['maxContentBytes']) {
+        rv_fail('Content too large.', 413);
+    }
+}
+
+try {
+    $pdo = new PDO($cfg['dsn'], $cfg['dbUser'], $cfg['dbPass'], [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES => false,
+    ]);
+} catch (PDOException $e) {
+    error_log('AuroraDocs revisions: connection failed: ' . $e->getMessage());
+    rv_fail('Database unavailable.', 500);
+}
+
+$rt = $cfg['revisionTable'];
+if (!rv_ident($rt)) {
+    rv_fail('Invalid revisionTable name in config.', 500);
+}
+
+// Create the revisions table on first use. The DDL depends on the database driver.
+$driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+try {
+    if ($driver === 'mysql') {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS {$rt} (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            rid BIGINT UNSIGNED NOT NULL,
+            t VARCHAR(100) NOT NULL,
+            c VARCHAR(100) NOT NULL,
+            label VARCHAR(200) NOT NULL,
+            da LONGTEXT NOT NULL,
+            created_at INT UNSIGNED NOT NULL,
+            KEY idx_{$rt}_ref (rid, t, c, id)
+        ) DEFAULT CHARSET=utf8mb4");
+    } elseif ($driver === 'sqlite') {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS {$rt} (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            rid INTEGER NOT NULL,
+            t VARCHAR(100) NOT NULL,
+            c VARCHAR(100) NOT NULL,
+            label VARCHAR(200) NOT NULL,
+            da TEXT NOT NULL,
+            created_at INTEGER NOT NULL
+        )");
+        $pdo->exec("CREATE INDEX IF NOT EXISTS idx_{$rt}_ref ON {$rt} (rid, t, c, id)");
+    } else {
+        rv_fail('Unsupported database driver: use MySQL or SQLite.', 500);
+    }
+} catch (PDOException $e) {
+    error_log('AuroraDocs revisions: schema failed: ' . $e->getMessage());
+    rv_fail('Could not prepare the revisions table.', 500);
+}
+
+/** The content row must exist, so revisions are only kept for real content. */
+function rv_content_exists(PDO $pdo, string $table, int $contentId): bool {
+    $st = $pdo->prepare("SELECT 1 FROM {$table} WHERE id = :id LIMIT 1");
+    $st->execute([':id' => $contentId]);
+    return (bool)$st->fetchColumn();
+}
+
+/** The revisions for one content cell, newest first, without the HTML. */
+function rv_list(PDO $pdo, string $rt, int $contentId, string $t, string $c): array {
+    $st = $pdo->prepare("SELECT id, label, created_at FROM {$rt} WHERE rid = :cid AND t = :t AND c = :c ORDER BY id DESC");
+    $st->execute([':cid' => $contentId, ':t' => $t, ':c' => $c]);
+    return array_map(function ($r) {
+        return ['id' => (int)$r['id'], 'label' => (string)$r['label'], 'at' => (int)$r['created_at'] * 1000];
+    }, $st->fetchAll());
+}
+
+if (!rv_content_exists($pdo, $t, $contentId)) {
+    rv_fail('Content row not found.', 404);
+}
+
+switch ($a) {
+    case 'list':
+        rv_ok(['revisions' => rv_list($pdo, $rt, $contentId, $t, $c)]);
+
+    case 'get':
+        $st = $pdo->prepare("SELECT id, label, da, created_at FROM {$rt} WHERE id = :rev AND rid = :cid AND t = :t AND c = :c");
+        $st->execute([':rev' => $revId, ':cid' => $contentId, ':t' => $t, ':c' => $c]);
+        $row = $st->fetch();
+        if (!$row) {
+            rv_fail('Revision not found.', 404);
+        }
+        rv_ok([
+            'id' => (int)$row['id'],
+            'label' => (string)$row['label'],
+            'at' => (int)$row['created_at'] * 1000,
+            'da' => (string)$row['da'],
+        ]);
+
+    case 'save':
+        $label = gmdate('Y-m-d H:i');
+        $clean = rv_sanitise($da);
+
+        $pdo->beginTransaction();
+        try {
+            $st = $pdo->prepare("INSERT INTO {$rt} (rid, t, c, label, da, created_at) VALUES (:cid, :t, :c, :label, :da, :at)");
+            $st->execute([':cid' => $contentId, ':t' => $t, ':c' => $c, ':label' => $label, ':da' => $clean, ':at' => time()]);
+            $newId = (int)$pdo->lastInsertId();
+
+            // Keep only the newest 'max' revisions for this content cell.
+            $st = $pdo->prepare("DELETE FROM {$rt} WHERE rid = :cid AND t = :t AND c = :c AND id NOT IN (
+                SELECT id FROM (SELECT id FROM {$rt} WHERE rid = :cid2 AND t = :t2 AND c = :c2 ORDER BY id DESC LIMIT :lim) AS keep)");
+            $st->bindValue(':cid', $contentId, PDO::PARAM_INT);
+            $st->bindValue(':t', $t);
+            $st->bindValue(':c', $c);
+            $st->bindValue(':cid2', $contentId, PDO::PARAM_INT);
+            $st->bindValue(':t2', $t);
+            $st->bindValue(':c2', $c);
+            $st->bindValue(':lim', (int)$cfg['max'], PDO::PARAM_INT);
+            $st->execute();
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            error_log('AuroraDocs revisions: save failed: ' . $e->getMessage());
+            rv_fail('Could not save.', 500);
+        }
+        rv_ok(['id' => $newId, 'label' => $label, 'revisions' => rv_list($pdo, $rt, $contentId, $t, $c)]);
+
+    case 'remove':
+        $st = $pdo->prepare("DELETE FROM {$rt} WHERE id = :rev AND rid = :cid AND t = :t AND c = :c");
+        $st->execute([':rev' => $revId, ':cid' => $contentId, ':t' => $t, ':c' => $c]);
+        rv_ok(['removed' => $st->rowCount() > 0, 'revisions' => rv_list($pdo, $rt, $contentId, $t, $c)]);
+}

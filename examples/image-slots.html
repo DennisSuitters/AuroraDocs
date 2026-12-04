@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – Image slots</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<style>
+</style>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body class="ao-page">
+<main>
+<h1>Image slots</h1>
+<p>An image slot is a picture that a writer can replace. In a snippet or template it is marked with
+<code>data-aurora-slot="name"</code>. While the plugin is on, slots show a dashed outline. Clicking a
+slot opens the file manager in image mode; the picked file replaces the slot's picture.</p>
+<p>Slots are opened with the mouse. A slot is not reachable from the keyboard, so keyboard users should
+insert the image through the image dialog instead.</p>
+
+<div id="editor"></div>
+
+<h2>Try it</h2>
+<div class="panel">
+  <div class="row">
+    <button type="button" id="btn-slots">imageSlots()</button>
+    <button type="button" id="btn-off">Turn slots off</button>
+    <button type="button" id="btn-on">Turn slots on</button>
+    <button type="button" id="btn-html">Show saved HTML</button>
+  </div>
+  <div class="log" id="log" role="status" aria-live="polite">Ready.</div>
+</div>
+
+<h2>Code</h2>
+<pre><code>AuroraDocs.create('#editor', {
+  imageSlots: { enabled: true, onPick: function (name, url, ref) {} }
+}).then(function (editor) {
+  editor.imageSlots();            // ['hero', ...] in document order
+  editor.pickImageSlot('hero');   // opens the file manager; resolves to the URL or null
+});</code></pre>
+<section class="ao-options" aria-labelledby="ao-options-image-slots-html">
+  <h2 id="ao-options-image-slots-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>imageSlots</code></td><td><code>{ enabled: true, onPick: null }</code></td><td><code>{ enabled: true }</code></td><td>Image slots are built into the core; this is their option object.</td></tr>
+      <tr><td><code>initialContent</code></td><td><code>null</code></td><td><code>Hero card with a slot image</code></td><td>Starting HTML; the slot image carries <code>data-aurora-slot="hero"</code>.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Built-in tool options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>imageSlots.enabled</code></td><td><code>true</code></td><td><code>true</code></td><td>Makes slot images clickable so they can be replaced.</td></tr>
+      <tr><td><code>imageSlots.onPick</code></td><td><code>null</code></td><td>—</td><td>Called with <code>(name, url, ref)</code> after a slot changes; the code sample shows it.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Functions used on this page</caption>
+    <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>imageSlots()</code></td><td>Lists the slot names in document order.</td></tr>
+      <tr><td><code>pickImageSlot(name)</code></td><td>Opens the file manager for that slot; resolves to the URL or <code>null</code>.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../js/aurora-field.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script>
+  var log = document.getElementById('log');
+  function say(t) { log.textContent = t; }
+  var SVG = function (fill, label) { return 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="' + fill + '"/><text x="160" y="96" font-size="22" text-anchor="middle" fill="#fff" font-family="sans-serif">' + label + '</text></svg>'); };
+  AuroraDocs.create('#editor', {
+    initialContent: '<h2>Hero card</h2><p><img data-aurora-slot="hero" src="' + SVG('#0f766e', 'Hero image') + '" alt="Hero image" width="320" height="180"></p><p>Click the image to replace it.</p>',
+    iconPath: '../icons/',
+    langPath: '../lang/',
+    imageSlots: { enabled: true }
+  }).then(function (editor) {
+    window.editor = editor;
+    document.getElementById('btn-slots').onclick = function () { say('Slots: ' + JSON.stringify(editor.imageSlots())); };
+    document.getElementById('btn-off').onclick = function () { editor.setImageSlotsEnabled(false); say('Slots are off: no outline, and clicking does not open the picker.'); };
+    document.getElementById('btn-on').onclick = function () { editor.setImageSlotsEnabled(true); say('Slots are on.'); };
+    document.getElementById('btn-html').onclick = function () { say(editor.getHTML()); };
+    say('Ready. Click the image to choose a new one.');
+  });
+</script>
+</body>
+</html>

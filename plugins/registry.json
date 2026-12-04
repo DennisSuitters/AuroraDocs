@@ -1,0 +1,768 @@
+{
+  "version": "1.0.0",
+  "generatedBy": "scripts/plugin-registry.mjs",
+  "aliases": {
+    "themeSelect": "theme-select",
+    "codeLang": "code-lang",
+    "cellStyle": "cell-style",
+    "googleFonts": "google-fonts"
+  },
+  "entries": [
+    {
+      "name": "markdown-core",
+      "kind": "module",
+      "description": "The Markdown reader and writer shared by the Markdown and export plugins.",
+      "api": "markdown-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "markdown-core/aurora-markdown-core.js",
+        "bytes": 19569,
+        "sha256": "7cf6ca6f2e0e4109cf845b0f64f4fa171446e2b3a5534fafcf745e047e557cc0"
+      },
+      "min": {
+        "name": "markdown-core/aurora-markdown-core.min.js",
+        "bytes": 9053,
+        "sha256": "380751b5a25d2e9e844c14c48bd391c9f1d4fbb81a507c7361c3b00391fbe6d1"
+      }
+    },
+    {
+      "name": "spreadsheet-paste",
+      "kind": "plugin",
+      "description": "Turns a pasted spreadsheet grid into a table.",
+      "api": "spreadsheet-paste-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "spreadsheet-paste/aurora-spreadsheet-paste.js",
+        "bytes": 7539,
+        "sha256": "4053a32135e50586b623ccd4e331788132c377770dc44ee296fac3f3accff9b6"
+      },
+      "min": {
+        "name": "spreadsheet-paste/aurora-spreadsheet-paste.min.js",
+        "bytes": 3690,
+        "sha256": "14d54b8f2cec071c408e181c25993ae1c63e5d5827ee25148db98385d006c721"
+      }
+    },
+    {
+      "name": "office-paste",
+      "kind": "plugin",
+      "description": "Converts Word and Google Docs paste into clean HTML, and handles dropped images.",
+      "api": "drag-and-drop-and-office-paste",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "office-paste/aurora-office-paste.js",
+        "bytes": 13957,
+        "sha256": "b4bc71242fcbe19034919d6f90bfbd4fce8b344f272c3801e850e9c6d7e89bef"
+      },
+      "min": {
+        "name": "office-paste/aurora-office-paste.min.js",
+        "bytes": 8382,
+        "sha256": "4c78d0f43d8af309431f6adc4dc9df26fc78eace95e57fb4d25a1e306ef0e6ad"
+      }
+    },
+    {
+      "name": "class-menu",
+      "kind": "plugin",
+      "description": "Assign and clear CSS classes on the current block.",
+      "api": "class-menu-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "class-menu/aurora-class-menu.js",
+        "bytes": 2378,
+        "sha256": "c171c48562816fc1e0b57dc376e13d9a4e2683d4dc63cb742c41402354c33611"
+      },
+      "min": {
+        "name": "class-menu/aurora-class-menu.min.js",
+        "bytes": 1181,
+        "sha256": "e09fdc806cf7d3163dad89032c9464dd7e7fa947dc7b87bfd9c055ca1c42cfeb"
+      }
+    },
+    {
+      "name": "mention",
+      "kind": "plugin",
+      "description": "Server-backed @mentions with a suggestion list.",
+      "api": "server-backed-mentions",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "mention/aurora-mention.js",
+        "bytes": 8145,
+        "sha256": "d658695a0eeff966002f1801da0091ed9e99975b95bbc88aac74d30ba7314960"
+      },
+      "min": {
+        "name": "mention/aurora-mention.min.js",
+        "bytes": 4029,
+        "sha256": "82bc8f044870c49add5ca9bffe6d60a8e1f31d36e8cfd5a7234266a88a9f3436"
+      }
+    },
+    {
+      "name": "templates",
+      "kind": "plugin",
+      "description": "Thumbnail picker that inserts a filled HTML template.",
+      "api": "templates-plugin",
+      "requires": [],
+      "content": "templates/content",
+      "contentFiles": [
+        {
+          "name": "index.json",
+          "bytes": 473,
+          "sha256": "5603bac362791f7fbe3a1ee360e5f0cdadebd9c19e577b2cfcdc4d0d0178ac6f"
+        },
+        {
+          "name": "invoice.html",
+          "bytes": 276,
+          "sha256": "6254694c8727491bfc6b435e31730b3ac0c1bd7d99ad74cbdf189c25b1a9b2e2"
+        },
+        {
+          "name": "invoice.svg",
+          "bytes": 426,
+          "sha256": "d7f5d8ea4a91eec2eb6a41cbbad0301c2b213483146b196a89af9ab15a14b774"
+        },
+        {
+          "name": "letter.html",
+          "bytes": 152,
+          "sha256": "490e495d23deb9480abf86b013c51e8c9fd05c88a266edea4f3c7af2caa08c60"
+        },
+        {
+          "name": "letter.svg",
+          "bytes": 482,
+          "sha256": "c8ac8150eb8d2e9c257bb6e8282530a6780fb50ecdb88eca28d3c9268a3ba5f3"
+        },
+        {
+          "name": "letterhead.html",
+          "bytes": 625,
+          "sha256": "542235ab4a4b0aa0e8464d1b2658333f8a548d73d89fd75942201b1353d50e7d"
+        },
+        {
+          "name": "letterhead.svg",
+          "bytes": 490,
+          "sha256": "293b65abd4d599116c8e47d70110a9a1c2e9f82e5c215a71b8a41ac646ce5700"
+        },
+        {
+          "name": "meeting-notes.html",
+          "bytes": 254,
+          "sha256": "02b814e98e5dd6be0c4a37071d350e61bd46cb9c6e1c6d26c116c5ef0110c41e"
+        },
+        {
+          "name": "meeting-notes.svg",
+          "bytes": 482,
+          "sha256": "ccb07c0fa7c273f42ee7a9a89ef04c8a24d7957c947bdb818822dffd108057a5"
+        }
+      ],
+      "source": {
+        "name": "templates/aurora-templates.js",
+        "bytes": 13126,
+        "sha256": "5f834cacfdf23f98ce0e58c8a49dea33ac079270085cd3e2310d473921126e60"
+      },
+      "min": {
+        "name": "templates/aurora-templates.min.js",
+        "bytes": 6593,
+        "sha256": "973c22b345cf55bc53f743dc57bc3d9953792da1d8ac7b50c8d517a903e73d3a"
+      }
+    },
+    {
+      "name": "example",
+      "kind": "plugin",
+      "description": "A complete example plugin: command, dialog, settings and public API.",
+      "api": "example-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "example/aurora-example-full.js",
+        "bytes": 8454,
+        "sha256": "319d93395fb3014b47e93bcc579845c51855ad054663f6be2937aff09246660c"
+      },
+      "min": {
+        "name": "example/aurora-example-full.min.js",
+        "bytes": 4117,
+        "sha256": "d891e3d50c3f19af306106ad649ed5a12584686d62a18ea7b38989d912d241ea"
+      }
+    },
+    {
+      "name": "theme-select",
+      "kind": "plugin",
+      "description": "Pick the editor theme from the toolbar.",
+      "api": "theme-selector-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "theme-select/aurora-theme-select.js",
+        "bytes": 4475,
+        "sha256": "f4994b4ad82fdc5c4b137d41ed0a1a52c926b4f7122886f2470d50ec05e84a7a"
+      },
+      "min": {
+        "name": "theme-select/aurora-theme-select.min.js",
+        "bytes": 2204,
+        "sha256": "abf1c5e19f408340cd04c950b4501d87ac31685a8c23faeae855857288313c9a"
+      }
+    },
+    {
+      "name": "code-lang",
+      "kind": "plugin",
+      "description": "Set the language of a code block.",
+      "api": "code-block-language-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "code-lang/aurora-code-lang.js",
+        "bytes": 5322,
+        "sha256": "8fedc6c810c730ad60f5f0016c38466803ac7898bc0088ed2c16f4855ee0b92a"
+      },
+      "min": {
+        "name": "code-lang/aurora-code-lang.min.js",
+        "bytes": 2776,
+        "sha256": "8d7966cad839c61d776e3c64e55994c1bdf74888ba219a0ace9554a89fab8456"
+      }
+    },
+    {
+      "name": "cell-style",
+      "kind": "plugin",
+      "description": "Background, alignment and styling for table cells.",
+      "api": "table-cell-styling-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "cell-style/aurora-cell-style.js",
+        "bytes": 6435,
+        "sha256": "ec0abafc52d3c57cb777b58fe4f9f58e872e981b01f7f24e661069c942bc2165"
+      },
+      "min": {
+        "name": "cell-style/aurora-cell-style.min.js",
+        "bytes": 3658,
+        "sha256": "6949de597a42a1fc54dea8a93489440da682698d82831684d55c50801c81db80"
+      }
+    },
+    {
+      "name": "toc",
+      "kind": "plugin",
+      "description": "Generate and update a table of contents from the headings.",
+      "api": "table-of-contents-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "toc/aurora-toc.js",
+        "bytes": 3830,
+        "sha256": "ba1e332ff14e2510b4acd2485fe3553401bed39857700d7ade90c52cf7c73fd3"
+      },
+      "min": {
+        "name": "toc/aurora-toc.min.js",
+        "bytes": 2102,
+        "sha256": "4945f35b272f21f4401453ba1bb663d9d96f1a0779a1be4a5b40aa16d3dc0dcc"
+      }
+    },
+    {
+      "name": "outline",
+      "kind": "plugin",
+      "description": "A document outline panel that follows the headings.",
+      "api": "document-outline-and-offline-drafts",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "outline/aurora-outline.js",
+        "bytes": 3896,
+        "sha256": "fe3e90ddc425d50135c4fda5bc6b54cc59f1f3a8acac51557a9ad90184b301a1"
+      },
+      "min": {
+        "name": "outline/aurora-outline.min.js",
+        "bytes": 2375,
+        "sha256": "d9fcd7b84d9a6513fb7c28b78153113f602db3962cad7f95bd7ef6065437cded"
+      }
+    },
+    {
+      "name": "offline",
+      "kind": "plugin",
+      "description": "A service-worker install for offline editing and drafts.",
+      "api": "document-outline-and-offline-drafts",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "offline/aurora-offline.js",
+        "bytes": 12145,
+        "sha256": "4e563ec712f817eb9cf5f1083a1ad48d96f2a80c869491de7c49faab5e477f0d"
+      },
+      "min": {
+        "name": "offline/aurora-offline.min.js",
+        "bytes": 6563,
+        "sha256": "3450aedd0650ce1357c541b7265a7e86edacb971029dced5089a4c7436f42c20"
+      }
+    },
+    {
+      "name": "revisions",
+      "kind": "plugin",
+      "description": "Save and restore document revisions, locally or on a server.",
+      "api": "revisions-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "revisions/aurora-revisions.js",
+        "bytes": 13892,
+        "sha256": "0bb8e97685725e83b9ca549ab39ad63b0916920442a067cc7ed30821b5540a63"
+      },
+      "min": {
+        "name": "revisions/aurora-revisions.min.js",
+        "bytes": 6813,
+        "sha256": "f31c3bdd80008459b312cec54c13bfea0b760c20492ae7af29915e9677cffc06"
+      }
+    },
+    {
+      "name": "track-changes",
+      "kind": "plugin",
+      "description": "Record insertions and deletions, then accept or reject them.",
+      "api": "track-changes-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "track-changes/aurora-track-changes.js",
+        "bytes": 16902,
+        "sha256": "d8cfa39dd3f11cf3aedbdcd3165521858a244ebdd060bf2a28b4a3dfc968814c"
+      },
+      "min": {
+        "name": "track-changes/aurora-track-changes.min.js",
+        "bytes": 7044,
+        "sha256": "a9dddb91b77de3c9adbd4c58e7ddb8a0bbf765fb7c1ea0a6c4dee2bfff9b4457"
+      }
+    },
+    {
+      "name": "comments",
+      "kind": "plugin",
+      "description": "Threaded comments anchored to a text range.",
+      "api": "comments-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "comments/aurora-comments.js",
+        "bytes": 8052,
+        "sha256": "a76da087f447b37ee6d990322c9495d8c339dadb82ad4636a6e212c36739934f"
+      },
+      "min": {
+        "name": "comments/aurora-comments.min.js",
+        "bytes": 4325,
+        "sha256": "c4789bfabfc19693984b3e75c1990671acc9495de1b8537047c7a7d15b2a6f5d"
+      }
+    },
+    {
+      "name": "limit",
+      "kind": "plugin",
+      "description": "A character limit with a counter and a hard stop.",
+      "api": "character-limit-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "limit/aurora-limit.js",
+        "bytes": 5030,
+        "sha256": "8d373ebc5856707358890ab31a6bd930c48febd86a5b35a52c3ccaff629531f8"
+      },
+      "min": {
+        "name": "limit/aurora-limit.min.js",
+        "bytes": 2170,
+        "sha256": "7f24d10e62525d6f384a8760fb8d55fa4c58b8e7f192a4f94355cffe2ed9fb3c"
+      }
+    },
+    {
+      "name": "markdown",
+      "kind": "plugin",
+      "description": "Markdown import and export, plus live Markdown typing.",
+      "api": "markdown-plugin",
+      "requires": [
+        "markdown-core"
+      ],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "markdown/aurora-markdown.js",
+        "bytes": 23058,
+        "sha256": "298b5a35f8f128e7de7a92a763c6e3c146027b444c8a3587ae93f60f643acede"
+      },
+      "min": {
+        "name": "markdown/aurora-markdown.min.js",
+        "bytes": 12052,
+        "sha256": "07e5a6fca40c41e1c59a030e87abb76bdc18c8742820266475bf60ce19edf483"
+      }
+    },
+    {
+      "name": "docx",
+      "kind": "plugin",
+      "description": "Import and export Word .docx documents.",
+      "api": "word-documents-printing-and-pdf",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "docx/aurora-docx.js",
+        "bytes": 57219,
+        "sha256": "d647bc8e7a9feeef06eb9bd7ec7565ef6c04bed88edf608ec7e2c09f5cedcf25"
+      },
+      "min": {
+        "name": "docx/aurora-docx.min.js",
+        "bytes": 35436,
+        "sha256": "e9117b0b51905cc0d8b1b8aed8e1214bc168a2f1e79c15c932cf790e1aab34dd"
+      }
+    },
+    {
+      "name": "collab",
+      "kind": "plugin",
+      "description": "Real-time collaboration over a small server protocol.",
+      "api": "collaboration",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "collab/aurora-collab.js",
+        "bytes": 19740,
+        "sha256": "7e4d4eff414752e80dd14582852fdb9c25cedf5187d1e479d20c24046704b34f"
+      },
+      "min": {
+        "name": "collab/aurora-collab.min.js",
+        "bytes": 9081,
+        "sha256": "be3f6cd79d2e3be1640ce9b5c577e65b0950dc026be8f7be6a655f727a36f592"
+      }
+    },
+    {
+      "name": "slash",
+      "kind": "plugin",
+      "description": "Insert blocks and commands by typing / at the caret.",
+      "api": "slash-commands-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "slash/aurora-slash.js",
+        "bytes": 9050,
+        "sha256": "5221cf5e14952810f25e242281dee249789a67240f30e673d42e4675933023f0"
+      },
+      "min": {
+        "name": "slash/aurora-slash.min.js",
+        "bytes": 4913,
+        "sha256": "84efcf5262ac69f2758208592c3303791900d168d3f8f861b9b7bd290de44cad"
+      }
+    },
+    {
+      "name": "spellcheck",
+      "kind": "plugin",
+      "description": "Toggle the browser spellchecker and jump between flagged words.",
+      "api": "spell-check-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "spellcheck/aurora-spellcheck.js",
+        "bytes": 2500,
+        "sha256": "e1cf2a3675fa0476036d05e4809d73819a9e2ca3dc9e2fc73ac26c07cf72f4d6"
+      },
+      "min": {
+        "name": "spellcheck/aurora-spellcheck.min.js",
+        "bytes": 1157,
+        "sha256": "c6d44d64c7f55d70bf00179759f44161dfac9e204ca1030371b527ed71027f03"
+      }
+    },
+    {
+      "name": "blocks",
+      "kind": "plugin",
+      "description": "Block outlines: show each content block with the name of its type.",
+      "api": "blocks-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "blocks/aurora-blocks.js",
+        "bytes": 4019,
+        "sha256": "54d13e066962ff9cd9bc0f90f59b6f8b606d6cd81d8f457aa577e429b337326d"
+      },
+      "min": {
+        "name": "blocks/aurora-blocks.min.js",
+        "bytes": 1697,
+        "sha256": "e3f5f8af2f673df9ca1f446923dd584550fc39c17348c61fd4baf6c87599b996"
+      }
+    },
+    {
+      "name": "snippets",
+      "kind": "plugin",
+      "description": "The Blocks picker: insert reusable site blocks from a folder.",
+      "api": "blocks-plugin",
+      "requires": [],
+      "content": "blocks/content",
+      "contentFiles": [
+        {
+          "name": "advert.html",
+          "bytes": 124,
+          "sha256": "0e159c7a9d99140ad4bdf2368f132aadcf11765e4bc97b26d7751be360750f72"
+        },
+        {
+          "name": "advert.svg",
+          "bytes": 449,
+          "sha256": "decc545b817f8a438b4d66011e0893346a5f1c929c9e2081ef276e82a8da31fa"
+        },
+        {
+          "name": "author.html",
+          "bytes": 112,
+          "sha256": "b0de750ec7419cdb3f2c5e4f7439f96399b8ce94e4504cab3ffd90db37892f14"
+        },
+        {
+          "name": "author.svg",
+          "bytes": 388,
+          "sha256": "39aa322c388a495f6321415d491e50b58cd249a25ce3a29db787a92b33ee46d2"
+        },
+        {
+          "name": "breadcrumb.html",
+          "bytes": 80,
+          "sha256": "fa8e69994d416dcafb831d303cf82f532318324274a0981320180ee615c72e71"
+        },
+        {
+          "name": "breadcrumb.svg",
+          "bytes": 509,
+          "sha256": "a9f76ca1fc1024a938e8efc66fa952ec0a6291f6e3388c5c23a7d80d796c1939"
+        },
+        {
+          "name": "byline.html",
+          "bytes": 160,
+          "sha256": "7ec4ccd5f97d9f3afc2db18eafe93aeef5de01a93a059eea4bbcae2033bd3ba7"
+        },
+        {
+          "name": "byline.svg",
+          "bytes": 619,
+          "sha256": "78456f34da8c260b037c28ccc9eb2a4394d0533b864e996997fa1164eb061c54"
+        },
+        {
+          "name": "card.html",
+          "bytes": 151,
+          "sha256": "419ec1da3b176f3263f4c9ec0586653f7bdeb2fc923d6d8090cce6638965171f"
+        },
+        {
+          "name": "card.svg",
+          "bytes": 541,
+          "sha256": "a7f9db8dc94688141da4ecca08a295edc4c3fd3342a7aca381a09eb3e1d20ef7"
+        },
+        {
+          "name": "footer.html",
+          "bytes": 227,
+          "sha256": "bf54a026cae5688ef2710fabd7a450b9647330b3e3833e4d52f0e5bc04a4ca35"
+        },
+        {
+          "name": "footer.svg",
+          "bytes": 428,
+          "sha256": "c4dabe56987886659146d6ef2ea88d63d44a9944550dbb1b55a9f876a1c0066c"
+        },
+        {
+          "name": "hero-card.html",
+          "bytes": 565,
+          "sha256": "473ffac8d1dab7241362f1bbd3ad29fab7b3fa8f479c4a239b81ec7d14a653ad"
+        },
+        {
+          "name": "index.json",
+          "bytes": 1036,
+          "sha256": "db59f5bd0d482b45abcb04be1efb2d699b8a7b993d350089aabfc7963c87be93"
+        },
+        {
+          "name": "slider.html",
+          "bytes": 89,
+          "sha256": "dbdc26f2ce6a56271c4f6441aa781ef01fec3f513b0a8308f0a38b5c93af40f1"
+        },
+        {
+          "name": "slider.svg",
+          "bytes": 403,
+          "sha256": "08649a091fe724b8aa142e44900613517d7c2416b9d59adda3b224a1162c2813"
+        }
+      ],
+      "source": {
+        "name": "snippets/aurora-snippets.js",
+        "bytes": 17170,
+        "sha256": "2708a1936b7e5ea6008354c847cfaba47cc4fb595b6ce3b36b4c6401c6050ee2"
+      },
+      "min": {
+        "name": "snippets/aurora-snippets.min.js",
+        "bytes": 8426,
+        "sha256": "132a847df10c9091cf89b353eade5dbb8bc0c349890e00e3cde46fe71b33d4a2"
+      }
+    },
+    {
+      "name": "map",
+      "kind": "plugin",
+      "description": "Insert an OpenStreetMap location as an embed.",
+      "api": "openstreetmap-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "map/aurora-map.js",
+        "bytes": 21870,
+        "sha256": "2c87953c58b351602b8c947afd36e10155014a5b4844bffae0c291eca4c1e120"
+      },
+      "min": {
+        "name": "map/aurora-map.min.js",
+        "bytes": 11229,
+        "sha256": "29e41e87c87495c46d257ab952b22844dc3566925985d597d608838be3f16834"
+      }
+    },
+    {
+      "name": "seo",
+      "kind": "plugin",
+      "description": "Inline checks for headings, alt text, link text and length.",
+      "api": "seo-check-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "seo/aurora-seo.js",
+        "bytes": 16637,
+        "sha256": "ddbd9e73a0a763489ac1b1d7d89b377d6df54c30602ac8dd546a7351704b28a9"
+      },
+      "min": {
+        "name": "seo/aurora-seo.min.js",
+        "bytes": 7402,
+        "sha256": "93b3b1a8301f7c546b4709179c476f7a0d27b6b4e1cfebeff60a6d3241f0d2eb"
+      }
+    },
+    {
+      "name": "link-suggest",
+      "kind": "plugin",
+      "description": "Suggest internal links while a link is typed.",
+      "api": "link-suggestions-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "link-suggest/aurora-link-suggest.js",
+        "bytes": 7223,
+        "sha256": "8550968b1956c93a8a95df615f0046b2869870507279e820df7bec3701d92605"
+      },
+      "min": {
+        "name": "link-suggest/aurora-link-suggest.min.js",
+        "bytes": 3604,
+        "sha256": "72179f64398242747ff8182d4df391ca05cce0c34534b6373d2efbf054651fd4"
+      }
+    },
+    {
+      "name": "footnotes",
+      "kind": "plugin",
+      "description": "Insert and renumber footnotes.",
+      "api": "footnotes-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "footnotes/aurora-footnotes.js",
+        "bytes": 5253,
+        "sha256": "c7b5d3ab4ad2890a707a73886f58d8a6ffaa02cd8d0b3b841aafed554c397ffa"
+      },
+      "min": {
+        "name": "footnotes/aurora-footnotes.min.js",
+        "bytes": 2435,
+        "sha256": "322372ecb027b8e86b6e6b75cf3262e486426b634dec6869b996aa4442baebc0"
+      }
+    },
+    {
+      "name": "math",
+      "kind": "plugin",
+      "description": "Insert equations from a TeX subset, exported as OMML.",
+      "api": "equations-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "math/aurora-math.js",
+        "bytes": 14571,
+        "sha256": "01979e6e515ec39da65799d88525bb61dcd0577e5e3611760a3d161605054a59"
+      },
+      "min": {
+        "name": "math/aurora-math.min.js",
+        "bytes": 7886,
+        "sha256": "af64ca318c40ea111470a300dc7258dd9ba45278c387e69598f58c430ffc1b90"
+      }
+    },
+    {
+      "name": "link-check",
+      "kind": "plugin",
+      "description": "Check links for broken targets and unsafe schemes.",
+      "api": "link-checker-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "link-check/aurora-link-check.js",
+        "bytes": 8687,
+        "sha256": "a04045b81f9bced233d9f41fedddb2180a608fad981cd3a3e9ce69e67ae79e63"
+      },
+      "min": {
+        "name": "link-check/aurora-link-check.min.js",
+        "bytes": 3932,
+        "sha256": "e886d4818e04e66392f9ea7f2b5dc202d596138255244ba061c2cbef02858ce6"
+      }
+    },
+    {
+      "name": "a11y-check",
+      "kind": "plugin",
+      "description": "Report accessibility problems in the document.",
+      "api": "accessibility-checker-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "a11y-check/aurora-a11y-check.js",
+        "bytes": 7458,
+        "sha256": "e06b0f0d7cd782d23bcf970f1a8bac9855497d86e84f75ad9595dba49e51d379"
+      },
+      "min": {
+        "name": "a11y-check/aurora-a11y-check.min.js",
+        "bytes": 3833,
+        "sha256": "2c1cabedf60fc749aed70a210b25f7c952c84f4f67f375a091e42bf565f4089e"
+      }
+    },
+    {
+      "name": "direction",
+      "kind": "plugin",
+      "description": "Set text direction (LTR/RTL) for the selection or block.",
+      "api": "text-direction-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "direction/aurora-direction.js",
+        "bytes": 4817,
+        "sha256": "c72a3ed370c70675036fd83cff3130ab154e31a139870dcf298c3c5781ccc507"
+      },
+      "min": {
+        "name": "direction/aurora-direction.min.js",
+        "bytes": 1773,
+        "sha256": "f3995eb72082b3f3a5d3a1cc05edf33f97d3d7a5c5bddfc89a6c856274f0a9e9"
+      }
+    },
+    {
+      "name": "google-fonts",
+      "kind": "plugin",
+      "description": "Search Google Fonts and apply them to the document.",
+      "api": "google-fonts-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "google-fonts/aurora-google-fonts.js",
+        "bytes": 11621,
+        "sha256": "9f8267ca6eafa3fa48f0323133f1cb0583ab8c2f69e6246b6d0f3c30e7ef88f9"
+      },
+      "min": {
+        "name": "google-fonts/aurora-google-fonts.min.js",
+        "bytes": 5866,
+        "sha256": "7985a60b9bef176926e551c1dd1a06601338896c27dfbb7c65d8ec16d23f9a07"
+      }
+    }
+  ]
+}

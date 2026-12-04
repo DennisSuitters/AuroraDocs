@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- A policy in a meta tag cannot use frame-ancestors or report-to, but it is enough to show
+     the editor running under one in a static page. For real headers see test/csp.mjs. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src 'self' https://www.youtube.com; connect-src 'self'; object-src 'none'; base-uri 'none'">
+<title>AuroraDocs under CSP</title>
+<link rel="stylesheet" href="../dist/auroradocs.min.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 20px; background: #eef1f6; color: #1d1f23; }
+  main { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 20px; }
+  p.note { font-size: 14px; color: #4b5563; }
+</style>
+</head>
+<body>
+<main>
+  <h1>AuroraDocs under a Content-Security-Policy</h1>
+  <p class="note">This page carries the policy from the README in a meta tag. Edit the content, use the
+  toolbar, and check the console: no CSP violation should appear. The editor's own UI uses CSSOM,
+  so it needs no <code>'unsafe-inline'</code>; the policy allows it only for pasted inline styles.</p>
+  <div id="editor">
+    <p>Select this sentence and press <kbd>Ctrl</kbd>+<kbd>B</kbd>. Bold works because the editor
+    never injects script or an inline style sheet.</p>
+  </div>
+</main>
+<script src="../dist/auroradocs.min.js"></script>
+<script src="csp-demo.js"></script>
+
+<section class="ao-options" aria-labelledby="ao-options-csp-html">
+  <h2 id="ao-options-csp-html">Options on this page</h2>
+  <p>The setup lives in <code>csp-demo.js</code> because this page's policy forbids inline script.
+  Defaults are the editor's own. The full list is in the <a href="../options.html">options reference</a>.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+      <tr><td><code>minHeight</code></td><td><code>'200px'</code></td><td><code>'180px'</code></td><td>Height of the editing area.</td></tr>
+      <tr><td><code>placeholder</code></td><td><code>''</code></td><td><code>'Write something under CSP…'</code></td><td>Text shown while the document is empty.</td></tr>
+    </tbody>
+  </table>
+</section>
+</body>
+</html>

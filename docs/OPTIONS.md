@@ -1,0 +1,243 @@
+# Options reference
+
+Every option `AuroraDocs.create()` accepts, including the fields inside `save`, `drafts`, `toolbar`,
+`ribbon`, `dialog`, `codeView`, `sanitize`, `print` and the callbacks. Options not listed here do not
+exist. Defaults are the values used when the option is omitted.
+
+```js
+const editor = await AuroraDocs.create('#editor', {
+  theme: 'auto',
+  toolbar: [['undo', 'redo'], ['save'], ['bold', 'italic']],
+  save: { submitBy: 'button', field: 'content' }
+});
+```
+
+## General
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `id` | container id, else `aurora-N` | Identifier used for the editor namespace, draft key and the `id` sent with a save. |
+| `lang` | `'en'` | Language code. Loads `<langPath><lang>.json`; English is built in. The file is fetched once per `langPath` + `lang` on the page and shared by every editor that asks for it. |
+| `langPath` | `'lang/'` | Folder containing language JSON files. |
+| `strings` | `null` | Inline string overrides, `{ key: 'text' }`. |
+| `theme` | `'light'` | `'light'`, `'dark'`, `'hc'`, `'custom'` or `'auto'` (follows `data-theme` on `<body>` live). |
+| `styles` | `null` | CSS variables for the custom theme, e.g. `{ '--aurora-accent': '#0a0' }`. |
+| `initialContent` | `null` | HTML used instead of the container's own content. Wins over a textarea value. |
+| `title` | `null` | Document title for print headers and PDF bookmarks; falls back to `id`. |
+| `placeholder` | `''` | Text shown while the document is empty. |
+| `label` | `null` | Accessible name for this editor's group, so a page with several editors can tell them apart. Defaults to the container's `aria-label` or `aria-labelledby`. |
+| `initOnVisible` | `false` | `create()` only: build this editor when it first scrolls into view instead of immediately. The first editor in a call is always built now, because the promise carries it. |
+| `minHeight` | `'200px'` | Minimum height of the editing area. |
+| `maxHeight` | `null` | Maximum height; set a value such as `'60vh'` to scroll the editing area. |
+
+## Toolbar and interface
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `placement` | `'top'` | Toolbar position: `'top'`, `'bottom'`, `'left'` or `'right'`. |
+| `toolbar` | `null` | Exact flat-bar order. Nested arrays are groups separated by a divider; top-level strings share one group. `null` keeps the built-in order of every command. Unknown, hidden, contextual, disabled and duplicate names are skipped; `[]` shows no buttons. Takes precedence over `toolbarMenus`. Ignored by the ribbon. |
+| `toolbarMenus` | `false` | Group commands under Insert, Review, View and More dropdowns. Ignored when `toolbar` is an array or the ribbon is active. |
+| `toolbarStyle` | `'icons'` | With `toolbarMenus`: `'icons'` shows menu buttons; `'text'` shows a text menu bar with access keys. |
+| `toolbarOverflow` | `'auto'` | `'auto'` folds trailing flat-bar commands into a More menu when the bar would wrap too far on a narrow editor; `'wrap'` always keeps every button on wrapped rows. |
+| `ribbon` | `false` | Office-style tabbed toolbar. `true`, or the object described below. Requires `placement: 'top'`; takes precedence over `toolbarMenus` and `toolbarStyle`. |
+| `sideToolbar` | `'expanded'` | Left/right toolbar only: `'expanded'` shows every button; `'collapsed'` shows a Tools rail that opens the full bar as a panel. |
+| `autoHideToolbar` | `false` | Hide the toolbar until the editor is focused or hovered; a pin keeps it open. |
+| `persistUI` | `false` | Remember the ribbon tab, minimized state, pinned toolbar, theme, Quick Access list, hidden tabs and flat-toolbar layout per editor id. |
+| `mobileToolbar` | `'top'` | On phones: `'auto'` moves a top/bottom toolbar to a fixed bottom bar; `'bottom'` forces that; `'top'` keeps it. |
+| `touchSelection` | `true` on coarse pointers | Show the floating Format action above a touch selection. `false` leaves only the context menu. |
+| `selectionToolbar` | `true` | Show a small floating format bar above a non-collapsed selection on a fine pointer. |
+| `contextualTools` | `true` | Show a small table or link toolbar above the caret while it is inside one. |
+| `locked` | `false` | View-only lock: editing and the toolbar are disabled. Change at runtime with `setLocked()`. |
+| `contextMenu` | `true` | Enable the right-click menu. It only lists items for the clicked content. |
+
+### `ribbon` object
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `tabs` | built-in Home/Insert/Review/View/More | Replaces the tabs: `[{ id, label, members: ['bold', 'italic'] }]`. |
+| `quickAccess` | `['search', 'save', 'undo', 'redo']` | Commands in the always-visible Quick Access strip; `false` hides it. |
+| `minimized` | `false` | Start with only the tab strip and Quick Access visible. |
+| `autoMinimize` | `false` | On phone widths, start with the panels collapsed until a tab is chosen. |
+
+## Editing and content
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `features` | `{}` | Turn commands on or off, e.g. `{ strike: false, video: false }`. Alignment buttons are off by default because Justify covers them. |
+| `shortcuts` | `{ enabled: true, keys: {} }` | Keyboard shortcuts. `enabled: false` disables them; `keys: { bold: 'Mod+Alt+B' }` overrides individual keys. |
+| `colors` | 16 swatches | Colour palette used by the text and background colour pickers. |
+| `fonts` | 7 font families | `[{ name, family }]` entries for the font menu. |
+| `externalFonts` | `[]` | Extra `{ name, family, href }` fonts. The stylesheet at `href` is loaded before the editor starts; a failed load is skipped. |
+| `fontSizes` | `[10, 12, 14, 16, 18, 24, 32]` | Sizes offered by the font-size menu. |
+| `fontUnits` | `['px', 'pt', 'em', 'rem', '%']` | Units offered beside a custom font size. |
+| `blockTypes` | `['p', 'h1', 'h2', 'h3', 'blockquote', 'pre']` | Paragraph styles offered by the block-type menu. |
+| `classes` | `[]` | Classes offered by the class-menu plugin. |
+| `links` | `[]` | `[{ label, url }]` quick links shown in the link dialog. |
+| `icons` | `{}` | Override an icon by name with SVG markup or a URL. |
+| `iconPath` | `'icons/'` | Folder used to load SVG icons by command name. |
+| `history` | `100` | Number of undo steps kept. |
+| `warnUnsaved` | `false` | Warn before leaving the page with unsaved changes. |
+| `codeView` | see below | Source-view settings. |
+| `sanitize` | `{}` | Sanitiser allowlist overrides; see below. |
+
+### `codeView` object
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `codeMirror` | `false` | Use CodeMirror instead of the plain textarea source view. |
+| `codeMirrorSrc` | `null` | CodeMirror script URL when it is not already on the page. |
+| `codeMirrorCss` | `null` | CodeMirror stylesheet URL. |
+| `mode` | `'htmlmixed'` | `htmlmixed`, `xml`, `javascript`, `css`, `markdown`, `python`, `sql`, `clike` or `php`. |
+
+### `sanitize` object
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `addTags` | `[]` | Extra allowed tag names. |
+| `removeTags` | `[]` | Tags removed from the default allowlist. |
+| `addAttrs` | `{}` | Extra allowed attributes per tag, e.g. `{ a: ['data-id'] }`. |
+| `addStyles` | `[]` | Extra allowed CSS properties in inline styles. |
+
+## Saving and drafts
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `save` | see below | AJAX save or native form submit. |
+| `autosave` | `null` | `null` is off. `true` or `{ interval }` saves changed content periodically. Needs `save.url`; ignored in `submitBy: 'button'` mode. A failed save retries with a growing delay up to five minutes. |
+| `drafts` | `null` | `null` is off. `true` or the object below keeps unsaved content locally and offers it back after a reload. A successful save clears it. |
+
+### `save` object
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `url` | `null` | Endpoint for AJAX saves. `null` resolves `save()` with the HTML and posts nothing. |
+| `method` | `'POST'` | HTTP method used for the AJAX request. |
+| `field` | `'content'` | Form-data field name for the HTML, and the form field name in button mode. The editor prefers a field with this name when it finds a `<textarea>` target, and labels the generated hidden input. |
+| `submitBy` | `'ajax'` | `'ajax'` posts to `url`; `'button'` writes the sanitised HTML into the form field and submits the enclosing `<form>` with `requestSubmit()`. Button mode validates the form, carries the clicked submitter, and writes the current document on every submit path (toolbar, native submit, Enter or script). No `url` and no autosave in this mode. |
+| `onSave` | `null` | `function(html, editor)` called after a successful save, in addition to the editor-level `onSave`. |
+
+### `autosave` object
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `interval` | `30000` | Milliseconds between autosaves. Only changed documents are sent. |
+
+### `drafts` object
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `storage` | `'local'` | `'local'` survives a browser restart; `'session'` keeps the draft to this tab. |
+| `key` | `auroradocs:draft:` + id/path | Local-storage key. |
+| `interval` | `800` | Debounce in milliseconds after the last edit before writing. |
+| `restore` | `'prompt'` | `'prompt'` shows Restore/Discard, `'auto'` restores immediately, `false` only records. |
+| `maxBytes` | `2 MB` | Largest draft to store, in characters. Above it the write is refused and `draftError()` reports `too-large`. |
+
+## Dialogs and files
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `dialog` | see below | Dialog engine and animations. |
+| `fileManager` | see below | AuroraFM file-manager endpoint and options. |
+
+### `dialog` object
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `engine` | `'auto'` | `'auto'` uses AuroraBox when loaded and the native `<dialog>` otherwise; `'aurorabox'` or `'native'` forces one. |
+| `openTransition` | `'fade-zoom'` | `fade-zoom`, `fade`, `zoom`, `slide-up`, `slide-down`, `slide-left`, `slide-right`, `flip`, `drop` or `none`. |
+| `closeTransition` | `'fade-zoom'` | Same values as `openTransition`. |
+| `duration` | `180` | Animation length in milliseconds. |
+
+### `fileManager` object
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `url` | `null` | AuroraFM endpoint. `null` uses AuroraFM's default (`fm.php` beside the page). |
+| `options` | `{}` | Options passed to AuroraFM unchanged; see its own `fm.d.ts`. |
+
+## Print
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `print` | `null` | Page setup for `print()`, `printPreview()` and the print dialog. `null` uses browser defaults. |
+
+### `print` object
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `pageSize` | browser default | CSS page size such as `'A4'`, `'letter'` or `'210mm 297mm'`. |
+| `margin` | browser default | CSS margin string, or `{ top, right, bottom, left }`. |
+| `header` | browser default | Running header; `{title}`, `{date}` and `{url}` are replaced. |
+| `footer` | browser default | Running footer with the same placeholders. |
+| `pageNumbers` | browser default | Print “Page N of M” in the bottom margin. |
+
+## Text and image tools
+
+These five tools are part of the core: they load with `dist/auroradocs.js`, need no entry in
+`plugins` and each has one option object. See
+[the API reference](API.md#built-in-text-and-image-tools) for what each one does.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `search` | `{ enabled: true }` | Find and replace on the toolbar, `Ctrl+F` and `Ctrl+H`. |
+| `wordcount` | `{ enabled: true, chars: true, selection: true, onCount: null }` | Word and character counter in the status bar. |
+| `imageResize` | `{ enabled: true, minSize: 24, step: 15 }` | Resize and rotate the clicked image, keeping its proportions. |
+| `imageSlots` | `{ enabled: true, onPick: null }` | Replace an image marked `data-aurora-slot` from the file manager. |
+| `altPrompt` | `{ enabled: true, fileName: true }` | Ask for alt text on images that have none. |
+
+### `search` object
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `enabled` | `true` | `false` hides the Find button and disables both shortcuts. |
+
+### `wordcount` object
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `enabled` | `true` | Show the counter in the status bar. |
+| `chars` | `true` | Show the character count as well as the word count. |
+| `selection` | `true` | Append the word count of the selection while it is inside the editor. |
+| `onCount` | `null` | `function(stats)` called with `{ words, characters, selectedWords }` after every count. |
+
+### `imageResize` object
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `enabled` | `true` | Turn the overlay and both handles off or on. |
+| `minSize` | `24` | Smallest width or height in pixels a resize can reach. |
+| `step` | `15` | Rotation step in degrees; a drag snaps to multiples of it. |
+
+### `imageSlots` object
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `enabled` | `true` | Turn the slot outline and the click picker off or on. |
+| `onPick` | `null` | `function(slotName, url, ref)` called after a slot is replaced. |
+
+### `altPrompt` object
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `enabled` | `true` | Show the prompts. |
+| `fileName` | `true` | Treat file-name-like alt text (`IMG_2041.jpg`) as missing. |
+
+## Plugins
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `plugins` | `[]` | Plugin names or plugin objects to initialise with the editor. Scripts must already be loaded, or use `loadPlugins()`. |
+| `lazyPlugins` | `[]` | Plugin names whose scripts load after the editor is ready. |
+| `pluginOptions` | `{}` | Per-plugin options keyed by plugin name, e.g. `{ mention: { users: [...] } }`. |
+
+## Callbacks
+
+All callbacks are optional and are also emitted as events.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `onReady` | `null` | `function(editor)` after the editor has initialised. |
+| `onChange` | `null` | `function(editor)` when the document changes. |
+| `onSave` | `null` | `function(html, editor)` after a successful save. |
+| `onFocus` | `null` | `function(editor)` when the editing area gains focus. |
+| `onBlur` | `null` | `function(editor)` when the editing area loses focus. |

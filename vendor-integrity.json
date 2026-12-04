@@ -1,0 +1,36 @@
+{
+  "files": {
+    "aurorabox.min.css": {
+      "bytes": 8184,
+      "sha256": "2fdf970ccf344d9615385a4175ce3e781cc9865b2fe7ce0e9565c54b8cf9741a"
+    },
+    "aurorabox.min.js": {
+      "bytes": 31615,
+      "sha256": "14926a9c6a1c53baeca9095f3ee44543ddcc2ad267f579deab014ad27d7bd861"
+    },
+    "fm.d.ts": {
+      "bytes": 9542,
+      "sha256": "98dc77954e6c37243f9c91870af71854087b4f19f86c7ba47d357049d678f16b"
+    },
+    "fm.min.css": {
+      "bytes": 108791,
+      "sha256": "a2ccf773c8e378105998d0835bb5c125f012ff9711f58fae83f53038aaf8071d"
+    },
+    "fm.min.js": {
+      "bytes": 408097,
+      "sha256": "26f924b1edc84d5e7746dc46b75595017690ae2c9a67dd22a8e426fec937b4d9"
+    },
+    "fm.php": {
+      "bytes": 314866,
+      "sha256": "cd5b1bc3e86e830f8d5c9474617713571730c7ea90079fa60fe11236806038fd"
+    },
+    "uploads/README.txt": {
+      "bytes": 118,
+      "sha256": "cf98c7626b5e585e316588abe3e3f9623a6a56cf7168001b3d899dec37f74cc9"
+    },
+    "uploads/sunrise.svg": {
+      "bytes": 419,
+      "sha256": "926322e676cf7e52147254452b708f3fdd1d242704f1e6ba5e23be7e5b330281"
+    }
+  }
+}

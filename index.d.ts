@@ -1,0 +1,1040 @@
+// Type definitions for AuroraDocs 1.0
+// Project: https://github.com/auroradocs (repository URL to be added with the first release)
+// Definitions written against docs/API.md; `npm run typecheck` checks this file with tsc.
+
+export type AuroraTheme = 'light' | 'dark' | 'hc' | 'custom' | 'auto';
+export type AuroraPlacement = 'top' | 'bottom' | 'left' | 'right';
+export type AuroraToolbarStyle = 'icons' | 'text';
+export type AuroraMode = 'wysiwyg' | 'code';
+
+export type AuroraDialogTransition =
+  | 'fade-zoom' | 'fade' | 'zoom' | 'slide-up' | 'slide-down'
+  | 'slide-left' | 'slide-right' | 'flip' | 'drop' | 'none';
+
+export interface AuroraFont {
+  name: string;
+  family: string;
+}
+
+export interface AuroraExternalFont extends AuroraFont {
+  href: string;
+}
+
+export interface AuroraSaveOptions {
+  url?: string | null;
+  method?: string;
+  field?: string;
+  /** `'ajax'` (the default) posts to `url`; `'button'` writes `field` and submits the enclosing form. */
+  submitBy?: 'ajax' | 'button';
+  onSave?: ((html: string, editor: AuroraDocs) => void) | null;
+}
+
+export interface AuroraAutosaveOptions {
+  interval: number;
+}
+
+export interface AuroraDraftsOptions {
+  /** `local` survives a browser restart; `session` keeps the draft to this tab. Default `local`. */
+  storage?: 'local' | 'session';
+  /** Storage key. Default `auroradocs:draft:` plus `id` or the page path and container. */
+  key?: string;
+  /** Milliseconds after the last edit before the draft is written. Default 800. */
+  interval?: number;
+  /** `prompt` offers a Restore/Discard banner, `auto` restores at once, `false` only records. */
+  restore?: 'prompt' | 'auto' | false;
+  /** Largest copy to store, in characters. Default 2 MB; above it the write is refused. */
+  maxBytes?: number;
+}
+
+export interface AuroraDialogOptions {
+  engine?: 'auto' | 'aurorabox' | 'native';
+  openTransition?: AuroraDialogTransition;
+  closeTransition?: AuroraDialogTransition;
+  duration?: number;
+}
+
+export interface AuroraFileManagerOptions {
+  url?: string | null;
+  options?: Record<string, any>;
+}
+
+export interface AuroraShortcutOptions {
+  enabled?: boolean;
+  keys?: Record<string, string>;
+}
+
+export interface AuroraCodeViewOptions {
+  codeMirror?: boolean;
+  codeMirrorSrc?: string | null;
+  codeMirrorCss?: string | null;
+  mode?: 'htmlmixed' | 'xml' | 'javascript' | 'css' | 'markdown' | 'python' | 'sql' | 'clike' | 'php';
+}
+
+export interface AuroraSanitizeOverrides {
+  addTags?: string[];
+  removeTags?: string[];
+  addAttrs?: Record<string, string[]>;
+  addStyles?: string[];
+}
+
+export interface AuroraCallbacks {
+  onReady?: ((editor: AuroraDocs) => void) | null;
+  onChange?: ((editor: AuroraDocs) => void) | null;
+  onSave?: ((html: string, editor: AuroraDocs) => void) | null;
+  onFocus?: ((editor: AuroraDocs) => void) | null;
+  onBlur?: ((editor: AuroraDocs) => void) | null;
+}
+
+export interface AuroraStorage<T> {
+  load(docId: string): T;
+  save(docId: string, value: T): void;
+}
+
+export interface AuroraRevision {
+  id: string;
+  label: string;
+  at: number;
+}
+
+export interface AuroraRevisionsServer {
+  url: string;
+  id: number | string;
+  table: string;
+  column: string;
+  token?: string;
+  headers?: Record<string, string>;
+}
+
+export interface AuroraComment {
+  id: string;
+  text: string;
+  author?: string;
+  at?: number;
+  resolved?: boolean;
+}
+
+export interface AuroraSearchPluginOptions {
+  enabled?: boolean;
+}
+
+export interface AuroraLimitPluginOptions {
+  mode?: 'characters' | 'words';
+  max?: number;
+  warnAt?: number;
+  onLimit?: (stats: { count: number; max: number }) => void;
+}
+
+export interface AuroraRevisionsPluginOptions {
+  max?: number;
+  autoSnapshotMs?: number;
+  docId?: string;
+  storage?: AuroraStorage<AuroraRevision[]>;
+  server?: AuroraRevisionsServer;
+}
+
+export interface AuroraCommentsPluginOptions {
+  author?: string;
+  docId?: string;
+  storage?: AuroraStorage<AuroraComment[]>;
+  onChange?: (list: AuroraComment[]) => void;
+}
+
+export interface AuroraMarkdownPluginOptions {
+  liveConvert?: boolean;
+  allowHtml?: boolean;
+}
+
+export interface AuroraTocPluginOptions {
+  minLevel?: number;
+  maxLevel?: number;
+  numbered?: boolean;
+}
+
+export interface AuroraTemplatesPluginOptions {
+  index?: string;
+  templates?: Array<{ id: string; name: string; thumb?: string; file: string }>;
+  mode?: 'insert' | 'replace';
+}
+
+export interface AuroraBlocksPluginOptions {
+  index?: string;
+  blocks?: Array<{ id: string; name: string; file: string; icon?: string; mode?: 'locked' | 'inline' }>;
+  tags?: string[];
+  attrs?: Record<string, string[]>;
+}
+
+export interface AuroraMentionPluginOptions {
+  users?: Array<{ id?: string | number; name: string; [key: string]: any }>;
+  url?: string;
+  minChars?: number;
+  max?: number;
+}
+
+export interface AuroraPluginOptions {
+  search?: AuroraSearchPluginOptions;
+  limit?: AuroraLimitPluginOptions;
+  revisions?: AuroraRevisionsPluginOptions;
+  comments?: AuroraCommentsPluginOptions;
+  markdown?: AuroraMarkdownPluginOptions;
+  docx?: AuroraDocxPluginOptions;
+  collab?: AuroraCollabPluginOptions;
+  toc?: AuroraTocPluginOptions;
+  templates?: AuroraTemplatesPluginOptions;
+  snippets?: AuroraBlocksPluginOptions;
+  mention?: AuroraMentionPluginOptions;
+  [name: string]: any;
+}
+
+export interface AuroraSearchOptions {
+  /** Show the find button and bind Mod+F and Mod+H. Defaults to true. */
+  enabled?: boolean;
+}
+
+export interface AuroraWordcountOptions {
+  /** Show the counter in the status bar. Defaults to true. */
+  enabled?: boolean;
+  /** Show the character count as well as the word count. Defaults to true. */
+  chars?: boolean;
+  /** Append the word count of the current selection. Defaults to true. */
+  selection?: boolean;
+  /** Called with the counts after every update. */
+  onCount?: ((stats: AuroraWordcountStats) => void) | null;
+}
+
+export interface AuroraImageResizeOptions {
+  /** Turn the overlay and its handles on or off. Defaults to true. */
+  enabled?: boolean;
+  /** Smallest width or height in pixels a resize can reach. Defaults to 24. */
+  minSize?: number;
+  /** Rotation step in degrees. Defaults to 15. */
+  step?: number;
+}
+
+export interface AuroraImageSlotsOptions {
+  /** Turn the slot outline and the click picker on or off. Defaults to true. */
+  enabled?: boolean;
+  /** Called with (slotName, url, ref) after a slot is replaced. */
+  onPick?: ((slotName: string, url: string, ref: any) => void) | null;
+}
+
+export interface AuroraAltPromptOptions {
+  /** Show the alt-text prompts. Defaults to true. */
+  enabled?: boolean;
+  /** Treat file-name-like alt text as missing. Defaults to true. */
+  fileName?: boolean;
+}
+
+export interface AuroraDocsOptions extends AuroraCallbacks {
+  /** Defaults to the container's id, or an instance name such as `aurora-1`. */
+  id?: string | null;
+  lang?: string;
+  langPath?: string;
+  strings?: Record<string, string> | null;
+  theme?: AuroraTheme;
+  styles?: Record<string, string> | null;
+  placement?: AuroraPlacement;
+  autoHideToolbar?: boolean;
+  sideToolbar?: 'expanded' | 'collapsed';
+  /** Office-style tabbed toolbar: Home, Insert, Review, View, More. Requires placement: 'top'; overrides toolbarMenus and toolbarStyle. */
+  ribbon?: boolean | AuroraRibbonOptions;
+  /** Remember the active ribbon tab, minimized state, pinned toolbar, theme and toolbar layout per editor id. */
+  persistUI?: boolean;
+  /** On phones, auto moves the toolbar below the text. Defaults to 'top'. */
+  mobileToolbar?: 'top' | 'bottom' | 'auto';
+  /** Show the floating Format action above touch selections. Defaults to true on coarse pointers. */
+  touchSelection?: boolean;
+  /** Show a small floating format bar above a selection on a fine pointer. Defaults to true. */
+  selectionToolbar?: boolean;
+  /** Show a small table/link toolbar above the caret. Defaults to true. */
+  contextualTools?: boolean;
+  /** `auto` folds trailing flat-bar commands into a More menu on narrow widths; `wrap` never folds. */
+  toolbarOverflow?: 'auto' | 'wrap';
+  /**
+   * Exact toolbar order. Nested arrays are groups, separated by a divider:
+   * `[['save'], ['bold', 'italic']]`. Strings at the top level share one group.
+   */
+  toolbar?: Array<string | string[]> | null;
+  toolbarMenus?: boolean;
+  toolbarStyle?: AuroraToolbarStyle;
+  locked?: boolean;
+  features?: Record<string, boolean>;
+  shortcuts?: AuroraShortcutOptions;
+  colors?: string[];
+  fonts?: AuroraFont[];
+  externalFonts?: AuroraExternalFont[];
+  fontSizes?: number[];
+  fontUnits?: string[];
+  blockTypes?: string[];
+  classes?: string[];
+  links?: Array<{ label: string; url: string }>;
+  icons?: Record<string, string>;
+  iconPath?: string;
+  placeholder?: string;
+  /**
+   * Accessible name for this editor's group, so a page with several editors can tell them apart.
+   * Defaults to the container's `aria-label` or `aria-labelledby`.
+   */
+  label?: string | null;
+  /**
+   * `create()` only: build this editor the first time it scrolls into view instead of immediately.
+   * The first editor in a call is always built now, because the promise carries it.
+   */
+  initOnVisible?: boolean;
+  minHeight?: string;
+  maxHeight?: string | null;
+  initialContent?: string | null;
+  sanitize?: AuroraSanitizeOverrides;
+  history?: number;
+  contextMenu?: boolean;
+  warnUnsaved?: boolean;
+  plugins?: Array<string | AuroraPlugin>;
+  /** Plugin scripts to load after the editor is running (for features not needed on first paint). */
+  lazyPlugins?: string[];
+  pluginOptions?: AuroraPluginOptions;
+  /** Find and replace, with Mod+F and Mod+H. Built into the core; on unless disabled. */
+  search?: AuroraSearchOptions;
+  /** The word and character counter in the status bar. */
+  wordcount?: AuroraWordcountOptions;
+  /** Click an image to resize and rotate it. */
+  imageResize?: AuroraImageResizeOptions;
+  /** Replace an image marked with data-aurora-slot from the file manager. */
+  imageSlots?: AuroraImageSlotsOptions;
+  /** Ask for alt text on images that have none. */
+  altPrompt?: AuroraAltPromptOptions;
+  codeView?: AuroraCodeViewOptions;
+  save?: AuroraSaveOptions;
+  autosave?: AuroraAutosaveOptions | null;
+  drafts?: boolean | AuroraDraftsOptions | null;
+  dialog?: AuroraDialogOptions;
+  fileManager?: AuroraFileManagerOptions;
+  /** Page setup for print() and printPreview(). Null uses the browser defaults. */
+  print?: AuroraPrintOptions | null;
+  /** Document title used by print headers and PDF bookmarks; falls back to `id`. */
+  title?: string | null;
+}
+
+export interface AuroraPrintOptions {
+  /** A CSS page size: 'A4', 'letter', '210mm 297mm'… */
+  pageSize?: string;
+  margin?: string | { top?: string; right?: string; bottom?: string; left?: string };
+  /** Running header. {title}, {date} and {url} are replaced. */
+  header?: string | null;
+  /** Running footer. */
+  footer?: string | null;
+  /** Print "Page N of M" in the bottom margin box. */
+  pageNumbers?: boolean;
+}
+
+export interface AuroraRibbonTab {
+  id: string;
+  label: string;
+  /** Command names in display order. */
+  members: string[];
+}
+
+export interface AuroraRibbonOptions {
+  /** Replaces the default Home/Insert/Review/View/More tabs. */
+  tabs?: AuroraRibbonTab[];
+  /** Commands kept in the always-visible Quick Access strip. Defaults to search, save, undo, redo. */
+  quickAccess?: string[] | false;
+  /** Start with only the tab strip and Quick Access visible. */
+  minimized?: boolean;
+  /** On phone widths, start with panels collapsed until a tab is chosen. Defaults to false. */
+  autoMinimize?: boolean;
+}
+
+export interface AuroraCommand {
+  name: string;
+  label?: string;
+  text?: string;
+  icon?: string;
+  group?: string;
+  type?: 'button' | 'font' | 'block' | string;
+  shortcut?: string;
+  hidden?: boolean;
+  handlesCode?: boolean;
+  /** Put a plugin command on this ribbon tab instead of Home. */
+  ribbonTab?: string;
+  /** Override the caption group on the ribbon. */
+  ribbonGroup?: string;
+  /** Sort position inside the ribbon tab. Lower comes first. */
+  ribbonOrder?: number;
+  /** Put a plugin command in this flat-toolbar command group, for example `'view'`. */
+  toolbarGroup?: string;
+  /** Place a plugin command directly before this command on the flat toolbar. */
+  toolbarBefore?: string;
+  /** Place a plugin command directly after this command on the flat toolbar. */
+  toolbarAfter?: string;
+  /** Sort position inside `toolbarGroup`. Lower comes first. */
+  toolbarOrder?: number;
+  /** Keep this command off the built-in flat toolbar while leaving it in the ribbon and menus. */
+  defaultToolbar?: boolean;
+  /** Show only in a contextual ribbon tab: 'table', 'image' or 'link'. */
+  contextual?: 'table' | 'image' | 'link';
+  run?: (editor: AuroraDocs, event?: Event | null, arg?: any) => void;
+  active?: (editor: AuroraDocs) => boolean;
+  enabled?: (editor: AuroraDocs) => boolean;
+  popover?: (editor: AuroraDocs) => HTMLElement;
+}
+
+export type AuroraContextMenuItem =
+  | { label: string; run: () => void; disabled?: boolean; icon?: string }
+  | { sep: true }
+  | { title: string }
+  | { node: Node };
+
+export interface AuroraPasteContext {
+  html: string;
+  text: string;
+  event: ClipboardEvent;
+  plain: boolean;
+  handled?: boolean;
+}
+
+export interface AuroraModalApi {
+  body: HTMLElement;
+  foot: HTMLElement;
+  editor: AuroraDocs;
+  close: (result?: any) => void;
+}
+
+export type AuroraModalBuilder = (api: AuroraModalApi, opts?: any) => void;
+
+export interface AuroraFileAsset {
+  src: string;
+  url?: string;
+  filename?: string;
+  title?: string;
+  alt?: string;
+  type?: string;
+  [key: string]: any;
+}
+
+export interface AuroraUser {
+  id?: string | number;
+  name: string;
+  [key: string]: any;
+}
+
+/** Payloads of the built-in events. Plugins may emit any other name. */
+export interface AuroraEventMap {
+  ready: AuroraDocs;
+  change: { html: string };
+  state: { dirty: boolean };
+  save: { html: string };
+  data: { key: string; value: any };
+  focus: AuroraDocs;
+  blur: AuroraDocs;
+  modechange: AuroraMode;
+  fullscreen: { on: boolean };
+  readonly: { on: boolean };
+  locked: { on: boolean };
+  wordcount: string;
+  mention: AuroraUser;
+  pluginsloaded: { names: string[] };
+  pluginunloaded: { name: string };
+  destroy: AuroraDocs;
+  [name: string]: any;
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Plugin APIs: `getPlugin(name)` returns the object the plugin's init() returned, typed by one
+ * interface per shipped plugin. Shapes follow docs/API.md; `npm run typecheck` checks them.
+ * -------------------------------------------------------------------------------------------*/
+
+export interface AuroraSnippetBlock {
+  id: string;
+  name: string;
+  file: string;
+  icon?: string;
+  mode?: string;
+}
+
+export interface AuroraSnippetsPluginApi {
+  blocks(): Promise<AuroraSnippetBlock[]>;
+  insert(id: string): Promise<boolean>;
+  refresh(): void;
+}
+
+export interface AuroraCollabPluginOptions {
+  room?: string;
+  /** WebSocket relay URL. Omit to use BroadcastChannel between same-origin tabs. */
+  url?: string | null;
+  name?: string;
+  client?: string;
+  color?: string;
+  debounce?: number;
+  /** Optional REST snapshot endpoint; GET loads the latest, POST stores it. */
+  endpoint?: string | null;
+  /** Bearer token or a function returning one; also appended to the WebSocket URL. */
+  token?: string | null | ((context: { room: string }) => string | null);
+  saveDebounce?: number;
+  onStatus?: (connected: boolean, context: { room: string; client: string }) => void;
+}
+
+/** Optional real-time collaboration adapter. */
+export interface AuroraCollabPluginApi {
+  connected(): boolean;
+  peers(): Array<{ user: { name: string; color: string }; offset: number | null }>;
+  snapshot(): { rev: number; html: string };
+  close(): void;
+}
+
+export interface AuroraOutlinePluginApi {
+  open(): void;
+  close(): void;
+  toggle(): void;
+  refresh(): void;
+  headings(): string[];
+}
+
+export interface AuroraOfflinePluginApi {
+  status(): 'saved' | 'pending';
+  pending(): boolean;
+  save(): Promise<boolean>;
+  load(): Promise<{ html: string; at: number; pending: boolean } | null>;
+  clear(): Promise<void>;
+  sync(): Promise<boolean>;
+}
+
+export interface AuroraDocxPluginOptions {
+  /** 'replace' (default) replaces the document on import; 'insert' keeps it and inserts below. */
+  mode?: 'replace' | 'insert';
+  filename?: string;
+}
+
+/** Word .docx import and export. */
+export interface AuroraDocxImportReport {
+  headings: number;
+  paragraphs: number;
+  lists: number;
+  tables: number;
+  images: number;
+  dropped: string[];
+}
+
+export interface AuroraDocxPluginApi {
+  importBuffer(buffer: ArrayBuffer | Uint8Array): Promise<string>;
+  importFile(file: File): Promise<string>;
+  exportBuffer(): Promise<Uint8Array>;
+  exportFile(name?: string): Promise<Uint8Array>;
+  importReport(): AuroraDocxImportReport | null;
+}
+
+export interface AuroraMarkdownPluginApi {
+  toMarkdown(html?: string): string;
+  fromMarkdown(markdown: string): string;
+  importMarkdown(markdown: string): void;
+}
+
+export interface AuroraTocEntry {
+  level: number;
+  text: string;
+  id: string;
+  number: string;
+}
+
+export interface AuroraTocPluginApi {
+  entries(): AuroraTocEntry[];
+  refresh(): AuroraTocPluginApi;
+}
+
+export interface AuroraRevisionsPluginApi {
+  snapshot(label?: string | null): Promise<any>;
+  list(): AuroraRevision[];
+  restore(id: string): Promise<any>;
+  compare(a: string, b: string): Promise<{ segments: any[]; added: number; removed: number }>;
+  remove(id: string): Promise<any>;
+  refresh(): Promise<AuroraRevision[]>;
+  ready: Promise<AuroraRevision[]>;
+}
+
+export interface AuroraCommentsPluginApi {
+  add(text: string, opts?: { author?: string }): AuroraComment;
+  list(): AuroraComment[];
+  remove(id: string): void;
+  resolve(id: string): void;
+  count(): number;
+}
+
+export interface AuroraLimitPluginApi {
+  count(): number;
+  remaining(): number;
+  max(): number;
+}
+
+export interface AuroraSpellcheckPluginApi {
+  enabled(): boolean;
+  setEnabled(on: boolean): void;
+  toggle(): void;
+}
+
+export interface AuroraBlockOutlinesPluginApi {
+  enabled(): boolean;
+  setEnabled(on: boolean): void;
+  toggle(): void;
+}
+
+export interface AuroraSpreadsheetPastePluginApi {
+  enabled(): boolean;
+  setEnabled(on: boolean): void;
+  detect(html: string): 'Microsoft Excel' | 'LibreOffice Calc' | 'Google Sheets' | 'Apple Numbers' | null;
+  convert(html: string): string;
+}
+
+export interface AuroraMapPlace {
+  name: string;
+  lat: number;
+  lon: number;
+}
+
+export interface AuroraMapPluginApi {
+  insertMap(lat: number, lon: number, opts?: { zoom?: number; width?: number; height?: number }): void;
+  search(text: string): Promise<AuroraMapPlace[]>;
+  tileUrl(lat: number, lon: number, zoom: number): string;
+  mapUrl(lat: number, lon: number, zoom: number): string;
+}
+
+export interface AuroraSeoPluginApi {
+  run(): Promise<any>;
+  clear(): void;
+  visible(): boolean;
+  setVisible(on: boolean): void;
+  setOption(name: string, value: any): void;
+}
+
+export interface AuroraSlashCommand {
+  id: string;
+  label: string;
+  keywords?: string;
+  run?(editor: AuroraDocs): void;
+}
+
+export interface AuroraSlashPluginApi {
+  commands(): Array<{ id: string; label: string }>;
+  add(command: AuroraSlashCommand): void;
+  remove(id: string): void;
+  close(): void;
+}
+
+export interface AuroraLinkSuggestion {
+  title: string;
+  url: string;
+}
+
+export interface AuroraLinkSuggestPluginApi {
+  setPages(pages: AuroraLinkSuggestion[]): void;
+  search(text: string): Promise<AuroraLinkSuggestion[]>;
+}
+
+export interface AuroraFootnote {
+  n: number;
+  text: string;
+}
+
+export interface AuroraFootnotesPluginApi {
+  notes(): AuroraFootnote[];
+  insert(text: string): void;
+  renumber(): void;
+}
+
+export interface AuroraLinkCheckReport {
+  broken: any[];
+  unsafe: any[];
+  unknown: any[];
+  /** How many links passed. */
+  ok: number;
+}
+
+export interface AuroraLinkCheckPluginApi {
+  run(options?: { remote?: boolean }): Promise<AuroraLinkCheckReport>;
+  clear(): void;
+}
+
+export interface AuroraA11yReport {
+  errors: any[];
+  warnings: any[];
+}
+
+export interface AuroraA11yCheckPluginApi {
+  run(): Promise<AuroraA11yReport>;
+  clear(): void;
+  setOption(name: string, value: any): void;
+}
+
+export interface AuroraDirectionPluginApi {
+  setBlockDir(dir: 'ltr' | 'rtl' | 'auto' | null): void;
+  setDocumentDir(dir: 'ltr' | 'rtl' | null): void;
+  blockDir(): 'ltr' | 'rtl' | 'auto' | '';
+}
+
+export interface AuroraCodeLangPluginApi {
+  languages(): Array<{ id: string; label: string }>;
+  getLanguage(): string;
+  setLanguage(id: string): void;
+}
+
+export interface AuroraCellStylePluginApi {
+  apply(styles: Record<string, string>): void;
+  clear(): void;
+}
+
+export interface AuroraGoogleFontsPluginApi {
+  addFamily(name: string): void;
+  families(): string[];
+  urlFor(name: string): string;
+}
+
+export interface AuroraMentionPluginApi {
+  users(): AuroraUser[];
+  setUsers(users: AuroraUser[]): void;
+  close(): void;
+}
+
+export interface AuroraTemplatesPluginApi {
+  open(): void;
+  list(): Promise<any[]>;
+  fill(values: Record<string, string>): void;
+  placeholders(): string[];
+}
+
+export interface AuroraThemeSelectPluginApi {
+  themes(): Array<{ id: string; label: string }>;
+  current(): string;
+  set(id: string): boolean;
+}
+
+export interface AuroraWordcountStats {
+  words: number;
+  characters: number;
+  selectedWords: number;
+}
+
+export interface AuroraOfficePastePluginApi {
+  convert(html: string, opts?: Record<string, any>): string;
+}
+
+export interface AuroraTrackChangesPluginApi {
+  enabled(): boolean;
+  setEnabled(on: boolean): void;
+  toggle(): void;
+  changes(): any[];
+  accept(id?: string): void;
+  reject(id?: string): void;
+  acceptAll(): void;
+  rejectAll(): void;
+  next(): void;
+  prev(): void;
+  clearEmptyMarks(): void;
+}
+
+export interface AuroraEditor {
+  readonly options: AuroraDocsOptions;
+  readonly root: HTMLElement;
+  readonly editable: HTMLElement;
+  readonly toolbar: HTMLElement | null;
+  readonly plugins: Record<string, AuroraPlugin>;
+
+  init(): Promise<AuroraDocs>;
+  /** Removes the editor and returns its HTML. `restore` writes it back into the container. */
+  destroy(options?: { restore?: boolean }): string | null;
+  getVersion(): string;
+
+  getHTML(pretty?: boolean): string;
+  setHTML(html: string): this;
+  getText(): string;
+  insertHTML(html: string): void;
+  insertNode(node: Node): void;
+  insertText(text: string): void;
+  sanitize(html: string): string;
+  getData(key?: string): any;
+  setData(key: string, value: any): this;
+
+  /** In button mode, `submitter` is the action button passed to form.requestSubmit(). */
+  save(options?: { submitter?: HTMLElement | null }): Promise<string | void>;
+  isDirty(): boolean;
+
+  draft(): { html: string; at: number } | null;
+  saveDraft(): boolean;
+  /** Why the last saveDraft() failed, or null. */
+  draftError(): 'too-large' | 'quota' | 'unavailable' | null;
+  restoreDraft(): boolean;
+  discardDraft(): void;
+  undo(): void;
+  redo(): void;
+  focus(): void;
+  hasFocus(): boolean;
+  setTheme(theme: AuroraTheme, styles?: Record<string, string> | null): void;
+  /** Opens the searchable command palette (also Mod+Shift+P). */
+  openCommandPalette(): void;
+  /** Returns the remembered ribbon tab, minimized and pinned state. */
+  getUIState(): { tab: string | null; minimized: boolean; pinned: boolean; theme: AuroraTheme; quickAccess: string[] | null; hiddenTabs: string[]; toolbarOrder: string[]; toolbarHidden: string[] };
+  /** Applies a UI state saved by getUIState(). */
+  setUIState(state: { tab?: string | null; minimized?: boolean; pinned?: boolean; theme?: AuroraTheme; quickAccess?: string[]; hiddenTabs?: string[]; toolbarOrder?: string[]; toolbarHidden?: string[] }): void;
+  /** Opens the end-user ribbon customizer. */
+  openRibbonCustomize(): void;
+  /** Opens the flat-toolbar customizer. */
+  openToolbarCustomize(): void;
+  /** Opens a page-aware print preview in a clean window. */
+  printPreview(): Window | null;
+  themeName(): 'light' | 'dark' | 'hc';
+  setMode(mode: AuroraMode): void;
+  /** Adds a font to the menu from its name, family and stylesheet. Returns the entry. */
+  addFont(font: AuroraFont): Promise<AuroraFont>;
+  /** The editor's post-edit hook; public so plugins can trigger the same bookkeeping. */
+  afterEdit(): void;
+  /** A translated string for the editor's current language. */
+  t(key: string, vars?: Record<string, string | number>): string;
+  /** The computed colour at the caret, as a CSS colour string. */
+  getColorAtCaret(): { text: string; background: string | null };
+  /** The dialog transitions this build supports. */
+  dialogTransitions(): AuroraDialogTransition[];
+  tableSetCaption(text: string): void;
+  tableSetScope(scope: 'row' | 'col' | null): void;
+  /** Opens or closes the collapsed side toolbar. */
+  openToolbar(): void;
+  closeToolbar(): void;
+  /** Builds a popover menu for a plugin command. */
+  commandMenu(def: Record<string, any>): Record<string, any>;
+  isCodeView(): boolean;
+  notify(message: string, type?: 'ok' | 'error', timeout?: number): void;
+  setStatus(side: 'left' | 'right', content: string | null): void;
+  lockStatus(owner: string): void;
+  setReadOnly(on: boolean): void;
+  isReadOnly(): boolean;
+  setLocked(on: boolean): void;
+  isLocked(): boolean;
+  toggleFullscreen(): void;
+  print(options?: { preview?: boolean }): void;
+
+  /** Opens find and replace, optionally searching for `needle`. */
+  openSearch(needle?: string, caseSensitive?: boolean): this;
+  closeSearch(): this;
+  searchEnabled(): boolean;
+  setSearchEnabled(on: boolean): this;
+  /** Matches in the open find bar, or 0. */
+  searchCount(): number;
+
+  /** Current word, character and selected-word counts. */
+  wordCount(): AuroraWordcountStats;
+  refreshWordCount(): this;
+
+  selectImage(img: HTMLImageElement): this;
+  deselectImage(): this;
+  /** Focuses the resize handle; false when no image is selected. */
+  focusImageHandle(): boolean;
+  /** Sets an image's rotation, normalised to -180..180. Returns the angle. */
+  rotateImage(img: HTMLImageElement, deg: number): number | null;
+  /** Sets an image's width, keeping its proportions. */
+  resizeImage(img: HTMLImageElement, width: number): { width: number; height: number } | null;
+  imageResizeEnabled(): boolean;
+  setImageResizeEnabled(on: boolean): this;
+
+  /** The slot names in the document, in order. */
+  imageSlots(): string[];
+  /** Opens the file manager for a slot; resolves to the URL or null. */
+  pickImageSlot(name: string): Promise<string | null>;
+  imageSlotsEnabled(): boolean;
+  setImageSlotsEnabled(on: boolean): this;
+
+  /** The sources of the images that still need alt text. */
+  checkAltText(): string[];
+  altPromptEnabled(): boolean;
+  setAltPromptEnabled(on: boolean): this;
+
+  exec(name: string, arg?: any): any;
+  toggleInline(name: 'bold' | 'italic' | 'underline' | 'strike' | 'sub' | 'sup' | 'code'): void;
+  applyInlineStyle(prop: string, value: string): void;
+  clearFormatting(): void;
+  isInlineActive(tag: string): boolean;
+  setBlockType(tag: string): void;
+  getBlockType(): string;
+  setAlign(value: 'left' | 'center' | 'right' | 'justify'): void;
+  toggleList(type: 'ul' | 'ol'): void;
+  indent(): void;
+  outdent(): void;
+  toggleCodeBlock(): void;
+  toggleBlockQuote(): void;
+  insertHorizontalRule(): void;
+  /** Inserts a page break (hr.page-break) at the caret; it prints as a page break. */
+  insertPageBreak(): void;
+  getFontAtCaret(): { family?: string; size?: string; [key: string]: any };
+  setBlockClass(className: string | null): void;
+  getBlockClassName(): string | null;
+
+  insertTable(options?: { rows?: number; cols?: number; header?: boolean; footer?: boolean; caption?: string }): void;
+  tableInsertRow(where: 'above' | 'below'): void;
+  tableDeleteRow(): void;
+  tableInsertColumn(where: 'left' | 'right'): void;
+  tableDeleteColumn(): void;
+  tableMerge(where?: 'right' | 'down' | 'selection'): void;
+  tableSplit(): void;
+  tableToggleSection(section: 'thead' | 'tfoot'): void;
+  tableDelete(): void;
+  tableSetColumnWidth(index: number, px: number): void;
+
+  openModal(type: string, opts?: any): void;
+  closeModals(): void;
+  fileUploadButton(mode: string, onDone: (url: string, asset?: AuroraFileAsset) => void): void;
+  openFileManager(opts?: {
+    mode?: 'any' | 'image' | 'video' | 'audio';
+    onPick?: (url: string, asset: AuroraFileAsset) => void;
+    onCancel?: () => void;
+  }): void;
+  registerModal(type: string, builder: AuroraModalBuilder): void;
+  getModalBuilder(type: string): AuroraModalBuilder | undefined;
+  addCommand(definition: AuroraCommand): void;
+  addButton(definition: AuroraCommand): void;
+  removeCommand(name: string): void;
+  hasCommand(name: string): boolean;
+  setFeature(name: string, enabled: boolean): void;
+  registerShortcut(combo: string, fn: (editor: AuroraDocs) => void): void;
+  getShortcuts(): Array<{ name: string; label: string; keys: string }>;
+  addContextMenuHook(fn: (target: Node, editor: AuroraDocs) => AuroraContextMenuItem[]): void;
+  addPasteHandler(fn: (ctx: AuroraPasteContext, editor: AuroraDocs) => boolean | void): void;
+  openContextMenu(x: number, y: number, items: AuroraContextMenuItem[]): void;
+  getPlugin(name: 'docx'): AuroraDocxPluginApi;
+  getPlugin(name: 'collab'): AuroraCollabPluginApi;
+  getPlugin(name: 'outline'): AuroraOutlinePluginApi;
+  getPlugin(name: 'offline'): AuroraOfflinePluginApi;
+  getPlugin(name: 'snippets'): AuroraSnippetsPluginApi;
+  getPlugin(name: 'markdown'): AuroraMarkdownPluginApi;
+  getPlugin(name: 'toc'): AuroraTocPluginApi;
+  getPlugin(name: 'revisions'): AuroraRevisionsPluginApi;
+  getPlugin(name: 'comments'): AuroraCommentsPluginApi;
+  getPlugin(name: 'limit'): AuroraLimitPluginApi;
+  getPlugin(name: 'spellcheck'): AuroraSpellcheckPluginApi;
+  getPlugin(name: 'blocks'): AuroraBlockOutlinesPluginApi;
+  getPlugin(name: 'spreadsheet-paste'): AuroraSpreadsheetPastePluginApi;
+  getPlugin(name: 'map'): AuroraMapPluginApi;
+  getPlugin(name: 'seo'): AuroraSeoPluginApi;
+  getPlugin(name: 'slash'): AuroraSlashPluginApi;
+  getPlugin(name: 'link-suggest'): AuroraLinkSuggestPluginApi;
+  getPlugin(name: 'footnotes'): AuroraFootnotesPluginApi;
+  getPlugin(name: 'link-check'): AuroraLinkCheckPluginApi;
+  getPlugin(name: 'a11y-check'): AuroraA11yCheckPluginApi;
+  getPlugin(name: 'direction'): AuroraDirectionPluginApi;
+  getPlugin(name: 'code-lang'): AuroraCodeLangPluginApi;
+  getPlugin(name: 'cell-style'): AuroraCellStylePluginApi;
+  getPlugin(name: 'google-fonts'): AuroraGoogleFontsPluginApi;
+  getPlugin(name: 'mention'): AuroraMentionPluginApi;
+  getPlugin(name: 'templates'): AuroraTemplatesPluginApi;
+  getPlugin(name: 'theme-select'): AuroraThemeSelectPluginApi;
+  getPlugin(name: 'office-paste'): AuroraOfficePastePluginApi;
+  getPlugin(name: 'track-changes'): AuroraTrackChangesPluginApi;
+  /** Any other plugin: the object its init() returned. */
+  getPlugin(name: string): any;
+  /** Loads plugin scripts on demand and initialises them on this editor. */
+  loadPlugins(names: string | string[], options?: { base?: string; manifest?: string; registry?: string; verify?: 'auto' | 'strict' | 'off' | false }): Promise<string[]>;
+  /** Runs a plugin's destroy(), removes the commands it added and drops its API. */
+  unloadPlugin(name: string): boolean;
+  /** Unloads several plugins; returns the names that were removed. */
+  unloadPlugins(names: string | string[]): string[];
+
+  on<K extends keyof AuroraEventMap>(name: K, fn: (data: AuroraEventMap[K], editor: AuroraDocs) => void | boolean): this;
+  on(name: string, fn: (data: any, editor: AuroraDocs) => void | boolean): this;
+  off<K extends keyof AuroraEventMap>(name: K, fn: (data: AuroraEventMap[K], editor: AuroraDocs) => void | boolean): this;
+  off(name: string, fn: (data: any, editor: AuroraDocs) => void | boolean): this;
+  emit(name: string, data?: any): boolean;
+}
+
+export interface AuroraPlugin {
+  name: string;
+  displayName?: string;
+  strings?: Record<string, Record<string, string>>;
+  init(this: AuroraPlugin, editor: AuroraDocs, options: any): any;
+  destroy?(this: AuroraPlugin): void;
+}
+
+export interface AuroraDocsStatic {
+  new (target: string | HTMLElement, options?: AuroraDocsOptions): AuroraDocs;
+  /**
+   * Creates an editor in every element `target` names: every match of a selector, or every element
+   * in an array or NodeList. Elements that already have an editor are reused, never initialised
+   * twice. `options` is one object for all of them, an array by position, or a function
+   * `(element, index)`. Resolves with the first editor, so the return type stays one editor; read
+   * the others with `AuroraDocs.get(element)` or `AuroraDocs.instances()`.
+   */
+  create(
+    target: string | HTMLElement | ArrayLike<string | HTMLElement>,
+    options?: AuroraDocsOptions
+      | ReadonlyArray<AuroraDocsOptions | undefined>
+      | ((element: HTMLElement, index: number) => AuroraDocsOptions | undefined)
+  ): Promise<AuroraDocs>;
+  /** The editor mounted on an element (or on the first match of a selector), or null. */
+  get(target: string | HTMLElement): AuroraDocs | null;
+  /** Every editor still mounted on the page, in creation order. */
+  instances(): AuroraDocs[];
+  /** Forget loaded language files (and their once-per-URL warnings) so the next editor fetches again. */
+  clearLanguageCache(): void;
+  /** Renders sanitised HTML for reading, without the editor. Returns the element it made. */
+  render(target: string | HTMLElement, html: string, options?: { className?: string; id?: string; sanitize?: AuroraSanitizeOverrides }): HTMLElement;
+  registerPlugin(plugin: AuroraPlugin): AuroraPlugin;
+  getPlugin(name: string): AuroraPlugin | null;
+  loadPlugins(names: string | string[], opts?: { base?: string; manifest?: string; registry?: string; verify?: 'auto' | 'strict' | 'off' | false }): Promise<string[]>;
+  sanitize(html: string, overrides?: AuroraSanitizeOverrides): string;
+  pageTheme(): 'light' | 'dark' | 'hc';
+  normaliseCombo(combo: string): string;
+  eventCombo(event: KeyboardEvent): string | null;
+  isMac: boolean;
+  VERSION: string;
+  DEFAULT_STRINGS: Record<string, string>;
+  ICON_NAMES: string[];
+  /** A TrustedHTML value under Trusted Types, or the same string without the API. */
+  html(value: string): any;
+  /** The sink every editor HTML write uses. */
+  setHTML(el: Element, value: string): Element;
+  /** Set false before creating an editor to skip the 'auroradocs' policy. */
+  trustedTypes: boolean;
+  /** Defines <aurora-docs> (or another tag) from adapters/element.js. */
+  defineElement?(name?: string): string;
+  make(tag: string, attrs?: Record<string, any> | null, children?: Node[]): HTMLElement;
+  isBlockTag(node: Node | string): boolean;
+  unwrap(node: Node): void;
+  merge(from: Node, to: Node): void;
+  isPlainObject(value: any): boolean;
+  hasTables?: boolean;
+}
+
+/** An editor instance (the value `AuroraDocs.create()` resolves with). */
+export interface AuroraDocs extends AuroraEditor {}
+
+export declare const AuroraDocs: AuroraDocsStatic;
+export default AuroraDocs;
+
+/**
+ * One entry in plugins/manifest.json: the file the plugin build, the docs and the package exports
+ * are generated from. Paths are relative to plugins/.
+ */
+export interface AuroraPluginManifestEntry {
+  name: string;
+  /** Source path, for example "search/aurora-search.js". */
+  file: string;
+  /** Names that must load earlier; empty when the plugin needs only the core. */
+  requires?: string[];
+  /** The global a base module defines. */
+  global?: string;
+  description: string;
+  /** Heading id in docs/API.md, so the plugin page can link its section. */
+  api: string;
+  /** A folder under plugins/ holding an index.json the plugin fetches. */
+  content?: string;
+  /** A sentence for the plugin page when the name alone misleads. */
+  note?: string;
+}
+
+/** plugins/manifest.json: base modules and optional plugins, in load order. */
+export interface AuroraPluginManifest {
+  modules: AuroraPluginManifestEntry[];
+  plugins: AuroraPluginManifestEntry[];
+}
+
+declare global {
+  interface Window {
+    AuroraDocs: AuroraDocsStatic;
+
+    AuroraFM?: Record<string, any>;
+    AuroraBox?: Record<string, any>;
+    auroraEditors?: Record<string, AuroraDocs>;
+  }
+}
