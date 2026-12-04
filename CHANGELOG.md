@@ -37,6 +37,12 @@ authenticated REST snapshots and reconnect status callbacks.
 - Find and replace claims one of the 32 `::highlight()` rule slots when an editor builds its search UI and releases it on `destroy()`, so two live editors never share highlight names, however many editors a page creates and destroys over its life. A page with more than 32 open editors gets one warning and falls back to the old creation-order names. The language file (`<langPath><lang>.json`) is fetched and parsed once per `langPath` + `lang` for the whole page and shared by every editor that asks for it; a failed fetch is not cached and now warns once per file rather than once per editor, and `AuroraDocs.clearLanguageCache()` makes the next editor fetch it again. A per-instance `strings` override still wins.
 - `AuroraDocs.create()` initialises every element its target names: a selector that matches several elements, or an array or `NodeList` of elements, gives each one its own editor, in document order. The promise still resolves with the first editor, so the return type is unchanged; a selector that matches nothing throws before any editor is built. Calling create() again on those elements reuses their editors instead of building a second one over the first, a host nested inside another host is skipped with a warning, and a failed init destroys the editors that call built so a rejected create() leaves nothing behind. `AuroraDocs.get(element)` and `AuroraDocs.instances()` reach the editors the promise does not carry.
 - `AuroraDocs.createAll()` is the same one-call mount carried as an array: it resolves with every editor the call mounted or reused, in document order, while `create()` keeps its single-editor promise. `new AuroraDocs(selector)` and `AuroraDocs.get(selector)` warn once when the selector matches more than one element, because they use only the first; `AuroraDocs.get()` with no argument is the editor created most recently, and `AuroraDocs.destroyAll()` unmounts every editor and returns the count. `examples/multiple-editors.html` walks a class-selector page through all of it.
+- `await editor.ready()` resolves when an editor is built, at once when it already is, and also when it is destroyed before it was ever built. `createAll()` settles when its eager editors are built, so with `initOnVisible` the editors after the first are still unbuilt at that moment; `Promise.all(editors.map((editor) => editor.ready()))` is the documented wait. A host skipped for sitting inside another host is now reported once per host rather than on every `create()` call, and the created list `createAll()` walks is keyed by instance instead of scanned, so mounting many hosts no longer pays a quadratic pass; the performance budget measured thirty-two hosts in one call for the first time.
+- `adapters/auto.js` mounts every `[data-aurora-docs]` element when the document is parsed, so a page rendered by a CMS or a template needs no per-host script: options come from `data-aurora-options` as JSON (an unreadable value is reported once and the element gets the defaults), `data-draft-id` names the draft, and `AuroraAuto.init(root)` / `AuroraAuto.ready` cover a page that mounts its own markup later. It ships beside `adapters/element.js` and is not part of `dist/`.
+- `examples/multiple-editors.html`'s three containers carry a `data-draft-id` and turn drafts on, and the draft documentation says why: a host named only by its position changes key when a same-tag sibling is inserted above it, so a list that can be reordered or that gains items should name its hosts.
+- The Files page is navigable rather than one heading over 42 KB of tables: the size report now emits sections for bundle sizes, ceilings and caps, reference configurations, page and asset payloads, where the bytes come from, plugins and size history, so the page has an on-this-page list and an anchor per table. The size-tool documentation — exit codes, the ratchet, what a raise records — moved there from the API reference, which keeps a pointer to it.
+- A size raise recorded from 2026-12-04 needs a reason of at least four words. The check is that the reason appears in `CHANGELOG.md`, and `"the"` appears in every changelog, so a truncated reason used to pass; the four page ceilings recorded on that date carried it and now say what happened: raised in the bulk raise for createAll(), id-less draft keys and the Files page split; the reason text was lost.
+- Size budget: this batch moved ceilings and one cap for what it added — the core artifacts for `ready() and the single-pass created list`, `index.d.ts` to 36.6 KB for `the ready() method in the type declarations`, `files.html` for `the per-table sections and the ratchet documentation`, `changelog.html` for `the entries this batch adds to the changelog and the room for the line each raise records`, and `search.html` for `the new sections in the documentation`. The example-page payload cap moves to 212 KB brotli, because the German Markdown reference crossed 211 KB with the core's growth.
 - A container with no id keys its draft by its `data-draft-id` or its position in the page instead of the instance counter, so a class of editors keeps its unsaved copies when they are created in a different order after a reload.
 - The API reference no longer carries the file layout or the size tables: the file layout and every size table moved off the API reference onto their own page (`files.html`, from `docs/FILES.md`), which takes a quarter off the largest documentation page and gives the size report one place to write.
 - `create()` takes a different options object per element: an array by position or a function `(element, index)`. Option arrays are copied per instance, so a page cannot mutate one editor's list through another. `initOnVisible: true` defers the editors after the first until they scroll into view.
@@ -191,6 +197,30 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `docs/MIGRATING.md` and `examples/web-component.html`.
 
 ### Build and tests
+- Size budget: `changelog.html` htmlKB ceiling raised to 174 KB (the entries this batch adds to the changelog and the room for the line each raise records).
+- Size budget: `files.html` htmlKB ceiling raised to 72.4 KB (the per-table sections and the ratchet documentation).
+- Size budget: `changelog.html` htmlKB ceiling raised to 167.9 KB (the entries this batch adds to the changelog).
+- Size budget: `search.html` htmlKB ceiling raised to 131.8 KB (the new sections in the documentation).
+- Size budget: `files.html` htmlKB ceiling raised to 71.5 KB (the per-table sections and the ratchet documentation).
+- Size budget: `dist/auroradocs.full.js` brotli9 ceiling raised to 188.4 KB (ready() and the single-pass created list).
+- Size budget: `dist/auroradocs.full.js` raw ceiling raised to 813 KB (ready() and the single-pass created list).
+- Size budget: `dist/auroradocs.full.js` brotli ceiling raised to 172.4 KB (ready() and the single-pass created list).
+- Size budget: `dist/auroradocs.full.js` gzip ceiling raised to 216.9 KB (ready() and the single-pass created list).
+- Size budget: `dist/auroradocs.lite.js` brotli9 ceiling raised to 96 KB (ready() and the single-pass created list).
+- Size budget: `dist/auroradocs.lite.js` raw ceiling raised to 400.7 KB (ready() and the single-pass created list).
+- Size budget: `dist/auroradocs.lite.js` brotli ceiling raised to 88.1 KB (ready() and the single-pass created list).
+- Size budget: `dist/auroradocs.lite.js` gzip ceiling raised to 107.2 KB (ready() and the single-pass created list).
+- Size budget: `dist/auroradocs.esm.js` brotli9 ceiling raised to 102.9 KB (ready() and the single-pass created list).
+- Size budget: `dist/auroradocs.esm.js` raw ceiling raised to 434.3 KB (ready() and the single-pass created list).
+- Size budget: `dist/auroradocs.esm.js` brotli ceiling raised to 94.3 KB (ready() and the single-pass created list).
+- Size budget: `dist/auroradocs.esm.js` gzip ceiling raised to 115 KB (ready() and the single-pass created list).
+- Size budget: `dist/auroradocs.js` brotli9 ceiling raised to 102.9 KB (ready() and the single-pass created list).
+- Size budget: `dist/auroradocs.js` raw ceiling raised to 434.3 KB (ready() and the single-pass created list).
+- Size budget: `dist/auroradocs.js` brotli ceiling raised to 94.3 KB (ready() and the single-pass created list).
+- Size budget: `dist/auroradocs.js` gzip ceiling raised to 115 KB (ready() and the single-pass created list).
+- Size budget: `dist/auroradocs.full.min.js` raw ceiling raised to 424.8 KB (ready() and the single-pass created list).
+- Size budget: `dist/auroradocs.lite.min.js` raw ceiling raised to 212 KB (ready() and the single-pass created list).
+- Size budget: `dist/auroradocs.min.js` raw ceiling raised to 229.9 KB (ready() and the single-pass created list).
 - Size budget: `api.html` htmlKB ceiling raised to 170.2 KB (the image slots sample now carries the page it mounts, which the live-sample check runs).
 - Size budget: `files.html` htmlKB ceiling raised to 66.1 KB (the file layout and every size table moved off the API reference onto their own page).
 - Size budget: `changelog.html` htmlKB ceiling raised to 164.9 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
@@ -934,8 +964,8 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `index.d.ts` declares the options, every documented method, the built-in events and the plugin
   API. `package.json` gains `types`, an `exports` map, `unpkg`/`jsdelivr`, `homepage` and `author`;
   `test/types.mjs` compiles a usage fixture with `tsc --strict`.
-- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (58.1 KB
-  gzip against 62.6 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (121.1 KB
+- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (58.2 KB
+  gzip against 62.8 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (121.3 KB
   gzip). Both ship readable twins and source maps, and `build-min.mjs --check` covers all 39
   outputs. `test/build-variants.mjs` loads each bundle alone.
 - `AuroraDocs.loadPlugins(names, opts)` reads `plugins/manifest.json`, resolves `requires` and

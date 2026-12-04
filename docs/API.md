@@ -73,6 +73,16 @@ array too, so it is not a page-wide list. `destroy()` removes an editor from the
 fails to initialise, `create()` destroys the editors that call built and rejects, so the page is
 left as it was.
 
+With `initOnVisible: true`, `createAll()` settles as soon as its eager editors are built: the
+others are registered and build when they scroll into view. `ready()` is how a page waits for one
+of those before reading its `root` or setting content; it resolves at once for an editor that is
+already built.
+
+```js
+const editors = await AuroraDocs.createAll('.editor', { initOnVisible: true });
+await Promise.all(editors.map((editor) => editor.ready()));   // every editor is now built
+```
+
 ### Worked example: one class, several editors
 
 Two containers share a class, and one `create()` call mounts both with options that differ per
@@ -104,6 +114,25 @@ AuroraDocs.get('#notes') === notes;          // true
 `new AuroraDocs(target, options)` mounts only the element `querySelector` returns, so
 `new AuroraDocs('.doc-editor')` builds one editor, on the first match. Use `create()`, or pass each
 element to the constructor, when the class should mount every match.
+
+### Mounting from markup
+
+`adapters/auto.js` mounts every `[data-aurora-docs]` element when the document is parsed, so a page
+rendered by a CMS or a template needs no per-host script. Options come from
+`data-aurora-options` as JSON, and the host's `data-draft-id` names its draft.
+
+```html
+<script src="dist/auroradocs.js"></script>
+<script src="adapters/auto.js"></script>
+<div data-aurora-docs data-aurora-options='{"theme":"dark"}' data-draft-id="report">
+  <p>Editable on load.</p>
+</div>
+```
+
+`AuroraAuto.init(root)` mounts the hosts inside `root` (the document by default) and resolves with
+the editors, reusing the ones already mounted; `AuroraAuto.ready` is the promise of the automatic
+mount. A `data-aurora-options` value that is not a JSON object is reported once and that element
+gets the defaults.
 
 ### Refreshing language files
 
@@ -2102,42 +2131,8 @@ The file layout, the bundle sizes and every size table have their own page:
 
 ## Size report, drift and the ratchet
 
-`npm run sizes:summary` prints the Markdown report the pull-request comment shows: every surface,
-  its change against a base branch's baseline, wire bytes, the tightest headroom and any ceiling
-  that is over. `--budget-base <file>` adds the ceilings that moved, with the recorded reason for
-  each raise; `--modules` names the core files that moved. `--snapshot <file>` reports a recorded
-  measurement instead of taking one, so a check can ask many questions of a single build; a snapshot
-  that misses a surface the budget has is an error, never a partial re-measurement.
-
-It exits 0 for a report, 1 only when raw or minified bytes moved (`--fail-on-change`), and 2 on a
-  baseline it cannot read or one that misses a surface, and for a compressed-only move in an
-  unchanged environment. Raw and minified bytes are the real signal: identical sources that compress
-  differently are compressor drift, which is how the scheduled Node run tells a toolchain change
-  from a regression. Under a different environment that compressed-only move passes, because the
-  environment is part of the measurement.
-
-Growth against the base branch is reported, not failed. A ceiling and its floor are the only limit,
-  and `npm run sizes:check` enforces it, so a pull request cannot trade a raise for a green build.
-
-**What is budgeted.** The published artifacts, the playground page, the reference configurations,
-  the documentation sources (`README.md`, `docs/API.md`) and the generated site pages all carry a
-  ceiling, a floor and a history, and all of them are ratcheted. A site page is rebuilt before it is
-  measured, so a budget never describes yesterday's HTML.
-
-**Changing a ceiling.** `npm run sizes:raise` may sit at most its floor plus 1 KB above the measured
-  size, records the measurement with the reason, and refuses a ceiling that stores room for prose
-  nobody has written; `--force` is for deliberately reserved room. `npm run sizes:lower` goes the
-  other way and refuses to set a ceiling below the current size. `npm run sizes:relax` is neither:
-  it restores the floor when a measurement lands inside it without passing the ceiling, which is
-  compressor or rounding noise, not a decision.
-
-**What else can move.** A plugin more than `plugins.growthKB` above its baseline fails even under
-  the per-plugin cap. `dist-hashes.json` (`npm run build:hashes`) pins `dist/` and the generated
-  pages, so a different runner, zlib, esbuild or renderer is re-recorded deliberately; the weekly
-  job checks it. `npm run ratchet:check` reports the ceilings a ratchet would lower and by how much,
-  decided per ceiling so one tight artifact cannot hold the rest back; `-- --apply` performs it when
-  any is due, `-- --slack <KB>` sets the smallest drop worth a pull request and `-- --max <n>` the
-  most it lowers.
+The size tools, their exit codes and how a ceiling changes are documented beside the tables they
+produce: [Size report, drift and the ratchet](FILES.md#size-report-drift-and-the-ratchet).
 
 ## Draft recovery
 
@@ -2173,6 +2168,12 @@ With `storage: 'local'`, another tab writing the same key while this document ha
 reported in the status bar (`draftOtherTab`): the next autosave here would replace that copy.
 
 The copy is readable by any script on the page, so use server-side saving for confidential content.
+
+A host with no id and no `data-draft-id` is named by its position in the page, so inserting a new
+element of the same tag above it changes the key and leaves the older copy behind. A list of
+editors that can be reordered, or that gains items, should give each host a `data-draft-id`;
+[examples/multiple-editors.html](../examples/multiple-editors.html) does that for its three
+containers.
 
 [examples/drafts.html](../examples/drafts.html) shows the whole path: type, reload, restore from the
   banner, and the `saveDraft()` / `draft()` / `restoreDraft()` / `discardDraft()` calls beside it.

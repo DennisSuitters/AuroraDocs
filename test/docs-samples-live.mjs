@@ -55,7 +55,8 @@ function sections(file) {
 const samples = [];
 for (const file of files) {
   for (const section of sections(file)) {
-    const js = section.blocks.find((block) => block.lang === 'js' && /AuroraDocs\.create\s*\(/.test(block.code));
+    const js = section.blocks.find((block) => block.lang === 'js'
+      && /AuroraDocs\.(?:create|createAll)\s*\(|new AuroraDocs\s*\(/.test(block.code));
     if (!js) continue;
     const ids = [...js.code.matchAll(/['"]#([\w-]+)['"]/g)].map((m) => m[1]);
     // The page is the HTML block that supplies every element the call mounts; a section may show a

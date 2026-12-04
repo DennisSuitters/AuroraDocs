@@ -96,6 +96,8 @@
     "./adapters/react": "./adapters/react.js",
     "./adapters/element.js": "./adapters/element.js",
     "./adapters/element": "./adapters/element.js",
+    "./adapters/auto.js": "./adapters/auto.js",
+    "./adapters/auto": "./adapters/auto.js",
     "./server/render.mjs": "./server/render.mjs",
     "./server/render": "./server/render.mjs",
     "./sw/*": "./sw/*",

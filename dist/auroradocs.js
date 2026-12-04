@@ -518,6 +518,19 @@
       + 'Configure the editor when it is created, or destroy() it first.');
   }
 
+  // A host skipped for sitting inside another host is a fact about the page, not an event: a second
+  // create() call over the same selector should not repeat it. firstMatch() and warnReuse() warn
+  // once for the same reason.
+  var warnedNested = typeof WeakSet === 'function' ? new WeakSet() : null;
+
+  /** Tells a page once that a matched host sits inside another one. */
+  function warnNested(host) {
+    if (!warnedNested || warnedNested.has(host)) return;
+    warnedNested.add(host);
+    console.warn('AuroraDocs.create: <' + host.nodeName.toLowerCase() +
+      (host.id ? '#' + host.id : '') + '> is inside another editor host and was skipped.');
+  }
+
   function createHosts(target) {
     var hosts = [];
     (function add(item) {
@@ -538,10 +551,7 @@
       var nested = hosts.some(function (other) {
         return other !== host && other.contains(host);
       });
-      if (nested) {
-        console.warn('AuroraDocs.create: <' + host.nodeName.toLowerCase() +
-          (host.id ? '#' + host.id : '') + '> is inside another editor host and was skipped.');
-      }
+      if (nested) warnNested(host);
       return !nested;
     });
     if (!outer.length) throw new Error('AuroraDocs: container element not found');
@@ -587,6 +597,7 @@
   function mount(target, options) {
     var hosts = createHosts(target);
     var created = [];
+    var createdIds = Object.create(null);
     var editors = hosts.map(function (host, index) {
       var existing = editorFor(host);
       if (existing) {
@@ -595,12 +606,14 @@
       }
       var editor = new AuroraDocs(host, optionsFor(host, index, options));
       created.push(editor);
+      createdIds[editor.uid] = true;
       return editor;
     });
     var eager = [];
     editors.forEach(function (editor, index) {
-      // The first editor is always built now: the promise needs something to carry.
-      if (index > 0 && created.indexOf(editor) >= 0 && editor.options.initOnVisible) observeEditor(editor);
+      // The first editor is always built now: the promise needs something to carry. The set is
+      // keyed by uid so a page with many hosts does not scan the created list per editor.
+      if (index > 0 && createdIds[editor.uid] && editor.options.initOnVisible) observeEditor(editor);
       else eager.push(editor);
     });
     return Promise.all(eager.map(function (editor) { return editor.init(); })).then(function () {
@@ -704,7 +717,41 @@
       if (typeof self.options.onReady === 'function') self.options.onReady.call(self, self);
       return self;
     });
+    // ready() may be called before init(): a rejected init has to settle that promise too, or it
+    // waits for a build that will never happen.
+    if (this._readyResolve) this._initPromise.then(this._readyResolve, this._readyResolve);
     return this._initPromise;
+  };
+
+  /**
+   * Resolves once the editor is built, or at once when it already is.
+   *
+   * createAll() settles when its eager editors are built, so with `initOnVisible` the editors after
+   * the first are still unbuilt at that moment. This is how a page waits for one of those before
+   * reading its `root` or setting content. An editor destroyed before it was ever built resolves
+   * too: there is nothing left to wait for.
+   */
+  AuroraDocs.prototype.ready = function () {
+    var self = this;
+    if (this._readyPromise) return this._readyPromise;
+    if (this._ready || this._destroyed) return Promise.resolve(this);
+    this._readyPromise = new Promise(function (resolve) {
+      var done = false;
+      function finish() {
+        if (done) return;
+        done = true;
+        self.off('ready', finish);
+        self.off('destroy', finish);
+        resolve(self);
+      }
+      self._readyResolve = finish;
+      self.on('ready', finish);
+      self.on('destroy', finish);
+      // A rejected init() is a third settled state: the editor will never build, so a waiter must
+      // not hang. The mount() rollback destroys it as well, which finishes the same way.
+      if (self._initPromise) self._initPromise.then(finish, finish);
+    });
+    return this._readyPromise;
   };
 
   /** Removes the editor. Returns the document HTML; destroy({ restore: true }) puts it back in the container. */
@@ -713,6 +760,9 @@
     forgetLazy(this);
     if (!this.root) {              // created but never built: nothing to remove
       this._destroyed = true;
+      // Listeners still hear it: a ready() waiting on an editor that will never be built would
+      // otherwise wait forever, and this is the only signal such an editor produces.
+      this.emit('destroy', this);
       unregisterEditor(this);
       return null;
     }
