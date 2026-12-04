@@ -9,7 +9,15 @@ Two reference endpoints ship with the project and are exercised on every test ru
 - `filemanager/save.php` — PHP, requires `sanitizer/sanitize.php`.
 - `examples/save-endpoint/server.mjs` — Node, runs `js/aurora-sanitize.js` in jsdom.
 
-Copy one, replace the write with your database or CMS, and keep the sanitising step.
+```bash
+# The PHP demo refuses to run without this, so a copied folder is not an open write endpoint.
+AURORA_DEMO_ENABLED=1 php -S 127.0.0.1:8080
+node examples/save-endpoint/server.mjs   # 127.0.0.1:8090 by default
+```
+
+Copy one, replace the write with your database or CMS, and keep the sanitising step. The flag is a
+guard against publishing a demo by accident, not authentication: see
+[security notes](../SECURITY-NOTES.md) for what a real deployment still needs.
 
 ## The contract
 

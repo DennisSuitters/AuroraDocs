@@ -19,6 +19,16 @@
  */
 declare(strict_types=1);
 
+// A demo endpoint with no session, ownership or CSRF check (see SECURITY-NOTES.md): it refuses to
+// run unless the operator opts in, so deploying the folder does not publish an open history API.
+// Enable it for a local demo with: AURORA_DEMO_ENABLED=1 php -S 127.0.0.1:8080
+if (getenv('AURORA_DEMO_ENABLED') !== '1') {
+    http_response_code(403);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['ok' => false, 'error' => 'This demo endpoint is disabled. See SECURITY-NOTES.md.']);
+    exit;
+}
+
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 

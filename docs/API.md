@@ -2092,14 +2092,14 @@ or in the CHANGELOG is stale. Minified, before compression:
 
 | File | Size |
 | --- | --- |
-| `dist/auroradocs.min.js` | 225.5 KB (62.3 KB gzip, 52.5 KB brotli) |
-| `dist/auroradocs.lite.min.js` | 208.1 KB (57.7 KB gzip, 48.8 KB brotli) |
-| `dist/auroradocs.full.min.js` | 418.4 KB (120.8 KB gzip, 99.1 KB brotli) |
+| `dist/auroradocs.min.js` | 225.6 KB (62.3 KB gzip, 52.5 KB brotli) |
+| `dist/auroradocs.lite.min.js` | 208.2 KB (57.7 KB gzip, 48.7 KB brotli) |
+| `dist/auroradocs.full.min.js` | 418.5 KB (120.8 KB gzip, 99.1 KB brotli) |
 | `dist/auroradocs.min.css` | 76.4 KB (12.5 KB gzip, 10.8 KB brotli) |
-| `dist/auroradocs.js` | 425.5 KB (111.3 KB gzip, 91.1 KB brotli) |
-| `dist/auroradocs.esm.js` | 425.4 KB (111.3 KB gzip, 91.0 KB brotli) |
-| `dist/auroradocs.lite.js` | 392.0 KB (103.6 KB gzip, 84.8 KB brotli) |
-| `dist/auroradocs.full.js` | 802.1 KB (212.2 KB gzip, 168.1 KB brotli) |
+| `dist/auroradocs.js` | 426.2 KB (111.6 KB gzip, 91.2 KB brotli) |
+| `dist/auroradocs.esm.js` | 426.2 KB (111.6 KB gzip, 91.2 KB brotli) |
+| `dist/auroradocs.lite.js` | 392.8 KB (103.8 KB gzip, 85.0 KB brotli) |
+| `dist/auroradocs.full.js` | 802.9 KB (212.5 KB gzip, 168.3 KB brotli) |
 | all 33 plugin files | 375.0 KB (193.2 KB minified) |
 
 **Lower-effort encodings.** Quality 11 is the like-for-like baseline; a host that does not spend
@@ -2107,14 +2107,14 @@ maximum effort serves more. `gzip -6` and brotli quality 9 are what those users 
 
 | File | gzip 6 | brotli q9 |
 | --- | --- | --- |
-| `dist/auroradocs.min.js` | 62.5 KB | 56.5 KB |
-| `dist/auroradocs.lite.min.js` | 57.9 KB | 52.4 KB |
-| `dist/auroradocs.full.min.js` | 121.2 KB | 106.6 KB |
+| `dist/auroradocs.min.js` | 62.6 KB | 56.5 KB |
+| `dist/auroradocs.lite.min.js` | 58.0 KB | 52.4 KB |
+| `dist/auroradocs.full.min.js` | 121.2 KB | 106.7 KB |
 | `dist/auroradocs.min.css` | 12.6 KB | 11.6 KB |
-| `dist/auroradocs.js` | 111.8 KB | 99.5 KB |
-| `dist/auroradocs.esm.js` | 111.8 KB | 99.5 KB |
-| `dist/auroradocs.lite.js` | 104.0 KB | 92.6 KB |
-| `dist/auroradocs.full.js` | 213.1 KB | 183.9 KB |
+| `dist/auroradocs.js` | 112.1 KB | 99.7 KB |
+| `dist/auroradocs.esm.js` | 112.1 KB | 99.7 KB |
+| `dist/auroradocs.lite.js` | 104.2 KB | 92.8 KB |
+| `dist/auroradocs.full.js` | 213.4 KB | 184.2 KB |
 
 **Budgets.** `size-budget.json` holds a gzip and a brotli ceiling for every published file and
 page. Each ceiling carries a floor: a build passes only while it stays that far below the
@@ -2128,36 +2128,36 @@ the same file.
 | --- | --- | --- | --- | --- | --- |
 | `dist/auroradocs.min.js` | gzip | 64.6 KB | 1.5 KB | 0.8 KB | 2026-12-03 |
 | `dist/auroradocs.min.js` | brotli | 53.5 KB | 0.2 KB | 0.8 KB | 2026-12-03 |
-| `dist/auroradocs.min.js` | raw | 228.3 KB | 2 KB | 0.8 KB | 2026-12-03 |
+| `dist/auroradocs.min.js` | raw | 228.3 KB | 2 KB | 0.7 KB | 2026-12-03 |
 | `dist/auroradocs.min.js` | brotli9 | 58.3 KB | 1 KB | 0.8 KB | 2026-12-03 |
 | `dist/auroradocs.lite.min.js` | gzip | 59.5 KB | 1 KB | 0.8 KB | 2026-12-03 |
-| `dist/auroradocs.lite.min.js` | brotli | 50.0 KB | 0.5 KB | 0.7 KB | 2026-12-03 |
-| `dist/auroradocs.lite.min.js` | raw | 210.5 KB | 1.5 KB | 0.9 KB | 2026-12-03 |
-| `dist/auroradocs.lite.min.js` | brotli9 | 54.0 KB | 0.75 KB | 0.9 KB | 2026-12-03 |
+| `dist/auroradocs.lite.min.js` | brotli | 50.0 KB | 0.5 KB | 0.8 KB | 2026-12-03 |
+| `dist/auroradocs.lite.min.js` | raw | 210.5 KB | 1.5 KB | 0.8 KB | 2026-12-03 |
+| `dist/auroradocs.lite.min.js` | brotli9 | 54.0 KB | 0.75 KB | 0.8 KB | 2026-12-03 |
 | `dist/auroradocs.full.min.js` | gzip | 123.6 KB | 2 KB | 0.8 KB | 2026-12-03 |
 | `dist/auroradocs.full.min.js` | brotli | 102.1 KB | 2 KB | 1.0 KB | 2026-12-03 |
-| `dist/auroradocs.full.min.js` | raw | 423.3 KB | 4 KB | 0.9 KB | 2026-12-03 |
-| `dist/auroradocs.full.min.js` | brotli9 | 108.7 KB | 2 KB | 0.1 KB | 2026-12-03 |
+| `dist/auroradocs.full.min.js` | raw | 423.3 KB | 4 KB | 0.8 KB | 2026-12-03 |
+| `dist/auroradocs.full.min.js` | brotli9 | 108.7 KB | 2 KB | 0.0 KB | 2026-12-03 |
 | `dist/auroradocs.min.css` | gzip | 13.2 KB | 0.5 KB | 0.2 KB | 2026-12-02 |
 | `dist/auroradocs.min.css` | brotli | 11.4 KB | 0.5 KB | 0.1 KB | 2026-12-03 |
 | `dist/auroradocs.min.css` | raw | 77.5 KB | 1 KB | 0.1 KB | 2026-12-03 |
 | `dist/auroradocs.min.css` | brotli9 | 12.0 KB | 0.4 KB | 0.0 KB | 2026-12-03 |
-| `dist/auroradocs.js` | gzip | 113.1 KB | 1 KB | 0.8 KB | 2026-12-03 |
-| `dist/auroradocs.js` | brotli | 92.9 KB | 1 KB | 0.8 KB | 2026-12-03 |
-| `dist/auroradocs.js` | raw | 428.3 KB | 2 KB | 0.8 KB | 2026-12-03 |
-| `dist/auroradocs.js` | brotli9 | 101.3 KB | 1 KB | 0.8 KB | 2026-12-03 |
-| `dist/auroradocs.esm.js` | gzip | 113.1 KB | 1 KB | 0.8 KB | 2026-12-03 |
-| `dist/auroradocs.esm.js` | brotli | 92.8 KB | 1 KB | 0.8 KB | 2026-12-03 |
-| `dist/auroradocs.esm.js` | raw | 428.2 KB | 2 KB | 0.8 KB | 2026-12-03 |
-| `dist/auroradocs.esm.js` | brotli9 | 101.3 KB | 1 KB | 0.8 KB | 2026-12-03 |
-| `dist/auroradocs.lite.js` | gzip | 105.4 KB | 1 KB | 0.8 KB | 2026-12-03 |
-| `dist/auroradocs.lite.js` | brotli | 86.6 KB | 1 KB | 0.8 KB | 2026-12-03 |
-| `dist/auroradocs.lite.js` | raw | 394.8 KB | 2 KB | 0.8 KB | 2026-12-03 |
-| `dist/auroradocs.lite.js` | brotli9 | 94.4 KB | 1 KB | 0.8 KB | 2026-12-03 |
-| `dist/auroradocs.full.js` | gzip | 215.0 KB | 2 KB | 0.8 KB | 2026-12-03 |
-| `dist/auroradocs.full.js` | brotli | 170.9 KB | 2 KB | 0.8 KB | 2026-12-03 |
-| `dist/auroradocs.full.js` | raw | 806.9 KB | 4 KB | 0.8 KB | 2026-12-03 |
-| `dist/auroradocs.full.js` | brotli9 | 186.7 KB | 2 KB | 0.8 KB | 2026-12-03 |
+| `dist/auroradocs.js` | gzip | 113.1 KB | 1 KB | 0.5 KB | 2026-12-03 |
+| `dist/auroradocs.js` | brotli | 92.9 KB | 1 KB | 0.7 KB | 2026-12-03 |
+| `dist/auroradocs.js` | raw | 428.3 KB | 2 KB | 0.1 KB | 2026-12-03 |
+| `dist/auroradocs.js` | brotli9 | 101.3 KB | 1 KB | 0.6 KB | 2026-12-03 |
+| `dist/auroradocs.esm.js` | gzip | 113.1 KB | 1 KB | 0.5 KB | 2026-12-03 |
+| `dist/auroradocs.esm.js` | brotli | 92.8 KB | 1 KB | 0.6 KB | 2026-12-03 |
+| `dist/auroradocs.esm.js` | raw | 428.2 KB | 2 KB | 0.0 KB | 2026-12-03 |
+| `dist/auroradocs.esm.js` | brotli9 | 101.3 KB | 1 KB | 0.6 KB | 2026-12-03 |
+| `dist/auroradocs.lite.js` | gzip | 105.4 KB | 1 KB | 0.6 KB | 2026-12-03 |
+| `dist/auroradocs.lite.js` | brotli | 86.6 KB | 1 KB | 0.6 KB | 2026-12-03 |
+| `dist/auroradocs.lite.js` | raw | 394.8 KB | 2 KB | 0.0 KB | 2026-12-03 |
+| `dist/auroradocs.lite.js` | brotli9 | 94.4 KB | 1 KB | 0.6 KB | 2026-12-03 |
+| `dist/auroradocs.full.js` | gzip | 215.0 KB | 2 KB | 0.5 KB | 2026-12-03 |
+| `dist/auroradocs.full.js` | brotli | 170.9 KB | 2 KB | 0.6 KB | 2026-12-03 |
+| `dist/auroradocs.full.js` | raw | 807.9 KB | 4 KB | 1.0 KB | 2026-12-04 |
+| `dist/auroradocs.full.js` | brotli9 | 186.7 KB | 2 KB | 0.5 KB | 2026-12-03 |
 | `playground.html` | gzip | 143.2 KB | 2 KB | 0.8 KB | 2026-12-03 |
 | `playground.html` | brotli | 123.9 KB | 2 KB | 0.8 KB | 2026-12-03 |
 | `core` | gzip | 77.1 KB | 1.5 KB | 0.8 KB | 2026-12-03 |
@@ -2435,7 +2435,6 @@ version and commit that produced it, and the tarball it packed.
 
 | Date | Version | Node | Core brotli | Lite brotli | Full brotli | CSS brotli | Playground brotli | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-03 | 1.0.0 | 22.23.5 | 54.3 KB | 50.2 KB | 104.5 KB | 10.7 KB | 124.1 KB | — |
 | 2026-12-03 | 1.0.0 | 22.23.5 | 54.3 KB | 50.2 KB | 104.6 KB | 10.8 KB | 124.2 KB | — |
 | 2026-12-03 | 1.0.0 | 22.23.5 | 54.3 KB | 50.3 KB | 104.6 KB | 10.8 KB | 124.3 KB | — |
 | 2026-12-03 | 1.0.0 | 22.23.5 | 54.3 KB | 50.3 KB | 104.6 KB | 10.8 KB | 124.3 KB | — |
@@ -2443,6 +2442,7 @@ version and commit that produced it, and the tarball it packed.
 | 2026-12-03 | 1.0.0 | 22.23.5 | 52.4 KB | 48.6 KB | 99.0 KB | 10.8 KB | 121.0 KB | — |
 | 2026-12-03 | 1.0.0 | 22.23.5 | 52.5 KB | 48.7 KB | 99.3 KB | 10.8 KB | 121.1 KB | — |
 | 2026-12-04 | 1.0.0 | 22.23.5 | 52.5 KB | 48.8 KB | 99.1 KB | 10.8 KB | 121.1 KB | — |
+| 2026-12-04 | 1.0.0 | 22.23.5 | 52.5 KB | 48.7 KB | 99.1 KB | 10.8 KB | 121.1 KB | — |
 
 `npm run sizes:check` also compares `size-baseline.json`, a committed snapshot of these numbers
 taken in the recorded environment (Node 22.23.5, zlib 1.3.1-e00f703, linux-x64, esbuild 0.25.0 --minify), so a different zlib build

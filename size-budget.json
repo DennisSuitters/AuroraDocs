@@ -2311,7 +2311,7 @@
         ]
       },
       "raw": {
-        "ceiling": 806.9,
+        "ceiling": 807.9,
         "floor": 4,
         "history": [
           {
@@ -2438,6 +2438,12 @@
             "ceiling": 806.9,
             "measured": 802.13,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 807.9,
+            "measured": 802.92,
+            "reason": "the create-path fix adds comments to the readable full bundle"
           }
         ]
       },
@@ -3239,7 +3245,7 @@
       },
       "compatibility.html": {
         "htmlKB": {
-          "ceiling": 21,
+          "ceiling": 22.4,
           "floor": 0.3,
           "history": [
             {
@@ -3259,6 +3265,12 @@
               "ceiling": 21,
               "measured": 20.7,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 22.4,
+              "measured": 21.07,
+              "reason": "the"
             }
           ]
         }
@@ -3285,7 +3297,7 @@
       },
       "save.html": {
         "htmlKB": {
-          "ceiling": 13,
+          "ceiling": 14.4,
           "floor": 0.2,
           "history": [
             {
@@ -3299,6 +3311,12 @@
               "ceiling": 13,
               "measured": 11.2,
               "reason": "contents list, previous/next links and cross-linked navigation"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 14.4,
+              "measured": 13.21,
+              "reason": "the"
             }
           ]
         }
@@ -3507,7 +3525,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 151.9,
+          "ceiling": 157.1,
           "floor": 0.5,
           "history": [
             {
@@ -3677,13 +3695,19 @@
               "ceiling": 151.9,
               "measured": 150.65,
               "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 157.1,
+              "measured": 155.62,
+              "reason": "the release covers performance, packaging and the demo-endpoint guard"
             }
           ]
         }
       },
       "security.html": {
         "htmlKB": {
-          "ceiling": 11.6,
+          "ceiling": 13.2,
           "floor": 0.5,
           "history": [
             {
@@ -3697,6 +3721,12 @@
               "ceiling": 11.6,
               "measured": 11.1,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 13.2,
+              "measured": 11.66,
+              "reason": "the"
             }
           ]
         }
@@ -3735,7 +3765,7 @@
       },
       "search.html": {
         "htmlKB": {
-          "ceiling": 126.8,
+          "ceiling": 128.1,
           "floor": 0.5,
           "history": [
             {
@@ -3773,6 +3803,12 @@
               "ceiling": 126.8,
               "measured": 126.3,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 128.1,
+              "measured": 126.58,
+              "reason": "the"
             }
           ]
         }

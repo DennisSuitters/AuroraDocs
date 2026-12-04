@@ -19,11 +19,20 @@ const pkg = JSON.parse(readFileSync(PKG, 'utf8'));
 const manifest = JSON.parse(readFileSync(join(ROOT, 'plugins/manifest.json'), 'utf8'));
 const entries = (manifest.modules || []).concat(manifest.plugins || []);
 
-/** The subpath each plugin should be importable by: its minified twin. */
+/**
+ * The subpaths each plugin should be importable by: its minified twin as a classic script, and its
+ * ES module twin under `/esm` for an app that imports the core as a module.
+ */
 export function pluginExports() {
   const map = {};
+  const modules = new Set((manifest.modules || []).map((entry) => entry.name));
   for (const entry of entries) {
     map['./plugins/' + entry.name] = './plugins/' + entry.file.replace(/\.js$/, '.min.js');
+    // A module (markdown-core) exports its own API; only a plugin has a core import to make, so
+    // only a plugin gets the ES module twin.
+    if (!modules.has(entry.name)) {
+      map['./plugins/' + entry.name + '/esm'] = './plugins/' + entry.file.replace(/\.js$/, '.esm.js');
+    }
   }
   return map;
 }

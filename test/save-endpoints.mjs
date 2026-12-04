@@ -57,12 +57,29 @@ function assertClean(name, html) {
 }
 
 // ---------- PHP endpoint ----------
+// The demo endpoints refuse to run unless the operator opts in, so the enabled server below passes
+// AURORA_DEMO_ENABLED=1 and the first check proves a server without it answers 403.
+if (process.env.AURORA_SKIP_PHP !== '1') {
+  const closedPort = await freePort();
+  const closed = spawn('php', ['-S', '127.0.0.1:' + closedPort], { cwd: ROOT, stdio: 'ignore', env: { ...process.env, AURORA_DEMO_ENABLED: '' } });
+  try {
+    await waitFor(() => fetch('http://127.0.0.1:' + closedPort + '/filemanager/save.php'), 'php (disabled)');
+    const res = await fetch('http://127.0.0.1:' + closedPort + '/filemanager/save.php');
+    const text = await res.text();
+    check('php refuses to run without AURORA_DEMO_ENABLED=1', res.status === 403 && /disabled/i.test(text), String(res.status));
+  } catch (err) {
+    check('php refuses to run without AURORA_DEMO_ENABLED=1', false, String(err.message || err));
+  } finally {
+    killed(closed);
+  }
+}
+
 let php = null;
 const phpPort = await freePort();
 const phpId = 'adt' + process.pid;
 const phpFile = path.join(ROOT, 'filemanager', 'saved', phpId + '.html');
 try {
-  php = spawn('php', ['-S', '127.0.0.1:' + phpPort], { cwd: ROOT, stdio: 'ignore' });
+  php = spawn('php', ['-S', '127.0.0.1:' + phpPort], { cwd: ROOT, stdio: 'ignore', env: { ...process.env, AURORA_DEMO_ENABLED: '1' } });
   await waitFor(() => fetch('http://127.0.0.1:' + phpPort + '/filemanager/save.php'), 'php');
   for (const [name, html] of Object.entries(PAYLOADS)) {
     const res = await post(phpPort, phpId, html);

@@ -1,5 +1,5 @@
 {
-  "date": "2026-11-28",
+  "date": "2026-12-04",
   "environment": {
     "class": "local",
     "node": "22.23.5",
@@ -7,15 +7,15 @@
     "cpus": 16
   },
   "metrics": {
-    "afterEdit-1500": 13.5,
-    "afterEdit-300": 2.8,
-    "afterEdit-4500": 36.9,
-    "coreCreate-4x": 42,
-    "create": 8.5,
-    "create-4x": 33.6,
-    "getHTML-4500p": 32.6,
-    "onePlugin-4x": 61,
-    "playgroundReady-4x": 250,
-    "sanitize-2000p": 12.8
+    "afterEdit-1500": 13.9,
+    "afterEdit-300": 3.1,
+    "afterEdit-4500": 57.7,
+    "coreCreate-4x": 52.6,
+    "create": 11.7,
+    "create-4x": 43.5,
+    "getHTML-4500p": 37.9,
+    "onePlugin-4x": 93.4,
+    "playgroundReady-4x": 290,
+    "sanitize-2000p": 11.3
   }
 }

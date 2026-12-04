@@ -600,7 +600,14 @@
       if (typeof self._startDrafts === 'function') self._startDrafts();
       self._bindEvents();
       self._renderToolbar();
+      // Plugins and the built-in tools add commands and flip features while _ready is still false, so
+      // none of that re-renders. Rendering the bar again after them is only needed when a command
+      // actually appeared: an editor with no plugins used to build the whole bar twice for nothing.
+      var commandsBeforePlugins = self.commands.size;
       self._initPlugins();
+      // Counted here, not after the built-ins: those always add commands (search), and a count taken
+      // later would ask for the second render on every editor.
+      var commandsAfterPlugins = self.commands.size;
       // Built-in tools run after plugins: a plugin may add the content they act on (snippets,
       // templates), and their commands still exist before _ready is set.
       if (typeof self._initSearch === 'function') self._initSearch();
@@ -617,7 +624,7 @@
       if (self.options.toolbarMenus && !self._ribbonOn() && !self._toolbarGroups()) self._groupToolbar();
       // Plugins add commands during init, before _ready is set, so addCommand did not re-render
       // the toolbar. Render it once more so their buttons appear.
-      self._renderToolbar();
+      if (commandsAfterPlugins !== commandsBeforePlugins) self._renderToolbar();
       self._ready = true;
       if (self.options.locked) self.setLocked(true);   // a locked editor starts locked, before onReady
       self.emit('ready', self);
@@ -1431,7 +1438,9 @@
   /** Turns a feature on or off at runtime (toolbar button and shortcut). */
   AuroraDocs.prototype.setFeature = function (name, enabled) {
     this.features[name] = !!enabled;
-    this._renderToolbar();
+    // Built-in tools call this while they initialise, before the bar exists in its final form; the
+    // render at the end of init already reflects the change.
+    if (this._ready) this._renderToolbar();
     return this;
   };
 
