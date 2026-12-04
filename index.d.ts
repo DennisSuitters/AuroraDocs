@@ -736,6 +736,12 @@ export interface AuroraEditor {
   readonly plugins: Record<string, AuroraPlugin>;
 
   init(): Promise<AuroraDocs>;
+  /**
+   * Resolves once the editor is built. With `initOnVisible` the editors after the first build
+   * later, so this is how a page waits for one before reading `root` or setting content; an
+   * editor already built (or destroyed before it was built) resolves at once.
+   */
+  ready(): Promise<this>;
   /** Removes the editor and returns its HTML. `restore` writes it back into the container. */
   destroy(options?: { restore?: boolean }): string | null;
   getVersion(): string;
@@ -963,7 +969,8 @@ export interface AuroraDocsStatic {
   ): Promise<AuroraDocs>;
   /**
    * Like `create()`, but resolves with every editor this call mounted or reused, in document
-   * order — built now and already present alike, never the whole page.
+   * order — built now and already present alike, never the whole page. With `initOnVisible` the
+   * editors after the first are still unbuilt when it resolves; await their `ready()` to wait.
    */
   createAll(
     target: string | HTMLElement | ArrayLike<string | HTMLElement>,

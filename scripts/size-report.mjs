@@ -31,7 +31,7 @@ import { BASELINE_SCHEMA, BaselineError, baselineCoverage, readBaseline } from '
 import {
   budgetCeilings, ceilingLabel, measuredBytes, ratchetMaxPerRun, ratchetPlan, ratchetState, ratchetTargetKB,
 } from './ratchet-rule.mjs';
-import { lowerProblem, raiseProblem, relaxState } from './raise-rule.mjs';
+import { lowerProblem, raiseProblem, reasonProblem, relaxState } from './raise-rule.mjs';
 import { measureSitePages } from './site-measure.mjs';
 import { pluginGrowthProblems } from './plugin-growth.mjs';
 import { fileCapProblems, fileCaps } from './file-caps.mjs';
@@ -118,7 +118,14 @@ function budgetProblems(budget, changelog) {
       if (!entry.date || !entry.reason) problems.push(label + ': a history entry needs a date and a reason');
     }
     for (let i = 1; i < history.length; i++) {
-      if (history[i].ceiling > history[i - 1].ceiling && !changelog.includes(history[i].reason)) {
+      if (history[i].ceiling <= history[i - 1].ceiling) continue;
+      // `changelog.includes("the")` is true of every CHANGELOG, so a truncated reason used to pass
+      // the check that a raise is explained; raise-rule.reasonProblem() is that half of the rule.
+      const badReason = reasonProblem({ date: history[i].date, reason: history[i].reason });
+      if (badReason) {
+        problems.push(label + ': ' + badReason + ' (the raise to ' + history[i].ceiling + ' KB)');
+      }
+      if (!changelog.toLowerCase().includes(String(history[i].reason).toLowerCase())) {
         problems.push(label + ': the raise to ' + history[i].ceiling
           + ' KB needs its reason in CHANGELOG.md: "' + history[i].reason + '"');
       }
@@ -264,6 +271,8 @@ function docsBlock(snap, historyText) {
   const history = historyRows(historyText ?? read(HISTORY));
   return [
     START,
+    '### Bundle sizes',
+    '',
     '`npm run sizes` prints this section from the files on disk; `npm run sizes:write` rewrites it,',
     'and `npm run sizes:check` (part of `npm run check`) fails when any figure here, in the README',
     'or in the CHANGELOG is stale. Minified, before compression:',
@@ -275,7 +284,9 @@ function docsBlock(snap, historyText) {
     '',
     table(['File', 'gzip 6', 'brotli q9'], ARTIFACTS.map((file) => ['`' + file + '`', kb(sizes[file].gzip6) + ' KB', kb(sizes[file].brotli9) + ' KB'])),
     '',
-    '**Budgets.** `size-budget.json` holds a gzip and a brotli ceiling for every published file and',
+    '### Ceilings and caps',
+    '',
+    '`size-budget.json` holds a gzip and a brotli ceiling for every published file and',
     'page. Each ceiling carries a floor: a build passes only while it stays that far below the',
     'ceiling, so passing always leaves room for the next change. A ceiling only moves through',
     '`npm run sizes:ratchet` (down, to the measured size plus its floor, so the room the next change is',
@@ -290,14 +301,18 @@ function docsBlock(snap, historyText) {
         + table(['File', 'Metric', 'From', 'To', 'Date', 'Reason'], changes)
       : 'No ceiling has been raised since the budgets were introduced.',
     '',
-    '**File caps.** Two downloads are capped with a single number rather than a ceiling and a floor:',
+    '#### File caps',
+    '',
+    'Two downloads are capped with a single number rather than a ceiling and a floor:',
     'the declarations a TypeScript user gets, and the example pages\' shared chrome, which a reader',
     'downloads with every demo. A floor would be most of what either file may grow by, so the cap',
     'is the whole limit.',
     '',
     table(['File', 'Used', 'Cap', 'Free'], capRows(budget)),
     '',
-    '**Reference configurations.** Most integrations load the core and a handful of plugins, not the',
+    '### Reference configurations',
+    '',
+    'Most integrations load the core and a handful of plugins, not the',
     'full bundle. These named sets are budgeted so the common choice cannot drift unnoticed:',
     '',
     table(['Configuration', 'Files', 'gzip', 'brotli'], Object.entries(configs).map(([name, payload]) => {
@@ -308,17 +323,23 @@ function docsBlock(snap, historyText) {
         kb(payload.brotli) + ' KB (' + free(rule.brotli, payload.brotli) + ' KB free)'];
     })),
     '',
-    '**Page payloads.** A page pays for every script and stylesheet it references, compressed, and',
+    '### Page payloads',
+    '',
+    'A page pays for every script and stylesheet it references, compressed, and',
     'those files are fetched separately, so the sum is the real transfer cost. `playground.html`',
     'loads the core, the stylesheet, every plugin and AuroraBox.',
     '',
     table(['Page', 'Files', 'gzip', 'brotli'], pageRows(pages, budget)),
     '',
-    '**Asset payloads.** These folders ship and load at run time without being scripts:',
+    '### Asset payloads',
+    '',
+    'These folders ship and load at run time without being scripts:',
     '',
     table(['Folder', 'Files', 'Size', 'Cap'], assetRows(assets, budget)),
     '',
-    '**Where the core\'s bytes come from.** The core is a concatenation rather than a module graph, so',
+    '### Where the bytes come from',
+    '',
+    'The core is a concatenation rather than a module graph, so',
     'there is nothing for esbuild\'s metafile to attribute. `node scripts/feature-cost.mjs` measures',
     'each file by leaving it out of a full build and comparing brotli sizes (`--without a,b` asks the',
     'same question about a group). The files share one compression dictionary, so the column does not',
@@ -326,18 +347,24 @@ function docsBlock(snap, historyText) {
     '',
     table(['Source file', 'Compressed cost', 'Share of the core'], moduleRows(core.modules, core.total)),
     '',
-    '**Where the stylesheet\'s bytes go.** The same leave-one-out measurement over the sections the',
+    '#### Where the stylesheet\'s bytes go',
+    '',
+    'The same leave-one-out measurement over the sections the',
     'stylesheet already marks with comments:',
     '',
     table(['Section', 'Compressed cost', 'Share of the CSS'], cssRows(css)),
     '',
-    '**Every plugin.** Source, minified, and what a page downloads for that script alone. A plugin',
+    '### Plugins',
+    '',
+    'Source, minified, and what a page downloads for that script alone. A plugin',
     'over ' + budget.plugins.maxEachKB + ' KB minified or ' + budget.plugins.maxEachBrotliKB + ' KB brotli fails the budget, and so',
     'does the set over ' + budget.plugins.totalMinifiedKB + ' KB minified or ' + budget.plugins.totalBrotliKB + ' KB brotli.',
     '',
     table(['Plugin', 'Source', 'Minified', 'gzip', 'brotli'], pluginRows(plugins)),
     '',
-    '**Largest downloads.** The plugin set sorted by what it costs to fetch, rather than by source:',
+    '#### Largest downloads',
+    '',
+    'The plugin set sorted by what it costs to fetch, rather than by source:',
     '',
     table(['Plugin', 'brotli', 'gzip'], largestPluginRows(plugins)),
     '',
@@ -345,10 +372,12 @@ function docsBlock(snap, historyText) {
     'already-minified plugin at a time from the full bundle and recompresses (about twenty seconds),',
     'so it is on demand rather than part of the check.',
     '',
+    '### Size history',
+    '',
     history.length
-      ? '**Size history.** `npm run sizes:write` appends a row when the shipped numbers change\n(`size-history.jsonl`), so slow growth is visible instead of remembered. Each row names the\nversion and commit that produced it, and the tarball it packed.\n\n'
+      ? '`npm run sizes:write` appends a row when the shipped numbers change\n(`size-history.jsonl`), so slow growth is visible instead of remembered. Each row names the\nversion and commit that produced it, and the tarball it packed.\n\n'
         + table(['Date', 'Version', 'Node', 'Core brotli', 'Lite brotli', 'Full brotli', 'CSS brotli', 'Playground brotli', 'Commit'], history)
-      : '**Size history.** `npm run sizes:write` appends a row to `size-history.jsonl` when the shipped\nnumbers change, so slow growth is visible instead of remembered.',
+      : '`npm run sizes:write` appends a row to `size-history.jsonl` when the shipped\nnumbers change, so slow growth is visible instead of remembered.',
     '',
     '`npm run sizes:check` also compares `size-baseline.json`, a committed snapshot of these numbers',
     'taken in the recorded environment (Node ' + ENVIRONMENT.node + ', zlib ' + ENVIRONMENT.zlib + ', ' + ENVIRONMENT.platform + ', ' + ENVIRONMENT.minifier + '), so a different zlib build',
@@ -806,8 +835,8 @@ function raise() {
     console.error('size-report: the new ceiling must be a number above the current ' + rule.ceiling + ' KB');
     process.exit(2);
   }
-  if (!reason) {
-    console.error('size-report: a raise needs a reason; it is recorded in the budget history and CHANGELOG.md');
+  if (reasonProblem({ date: today(), reason })) {
+    console.error('size-report: ' + reasonProblem({ date: today(), reason }));
     process.exit(2);
   }
   // A raise is for bytes that exist, not for prose nobody has written yet: the ceiling may not sit

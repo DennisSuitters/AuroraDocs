@@ -204,6 +204,7 @@ run dialog-engine        node dialog-engine.mjs
 run fm-adoption          node fm-adoption.mjs
 run page-theme           node page-theme.mjs
 run create-multi         node create-multi.mjs
+run auto-init            node auto-init.mjs
 run lazy-init            node lazy-init.mjs
 run lang-cache           node lang-cache.mjs
 run many-editors         node many-editors.mjs

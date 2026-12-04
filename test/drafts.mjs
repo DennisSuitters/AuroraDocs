@@ -69,14 +69,33 @@ try {
     const named = await AuroraDocs.create(namedHost, base);
     const namedKey = named._draftKey();
     named.destroy();
+    // options.id is the most specific name, and data-draft-id beats the element id.
+    const bothHost = mk('draft-both', 'attr-key');
+    const both = await AuroraDocs.create(bothHost, Object.assign({}, base, { id: 'opt-key' }));
+    const bothKey = both._draftKey();
+    both.destroy();
+    // A named host keeps its key when a same-tag sibling is inserted above it, which is the case
+    // a positional key cannot survive and the reason a list of editors names its hosts.
+    const sibling = document.createElement('div');
+    sibling.className = 'draft-sibling';
+    namedHost.parentNode.insertBefore(sibling, namedHost);
+    const namedAgain = await AuroraDocs.create(namedHost, base);
+    const namedAgainKey = namedAgain._draftKey();
+    namedAgain.destroy();
     plainHost.remove();
     namedHost.remove();
-    return { plainKey, namedKey };
+    sibling.remove();
+    bothHost.remove();
+    return { plainKey, namedKey, bothKey, namedAgainKey };
   });
   check('a host with no id keys its draft by its place in the page',
     /^auroradocs:draft:body(:nth-of-type\(\d+\))?>div:nth-of-type\(\d+\)$/.test(path.plainKey || ''), path.plainKey);
   check('data-draft-id names the draft of a host with no id',
     path.namedKey === 'auroradocs:draft:invoice-42', path.namedKey);
+  check('options.id names the draft ahead of data-draft-id',
+    path.bothKey === 'auroradocs:draft:opt-key', path.bothKey);
+  check('data-draft-id keeps its key when a sibling is inserted above the host',
+    path.namedAgainKey === 'auroradocs:draft:invoice-42', path.namedAgainKey);
 
   check('a seeded draft is restored with restore: "auto"',
     /Auto restored/.test(await p.evaluate(() => window.ed2.getHTML())));

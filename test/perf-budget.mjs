@@ -118,6 +118,28 @@ check('creating eight editors in one createAll() stays under 320ms',
   multiMs.count === 8 && metric('createAll-8', multiMs.ms) <= 320,
   multiMs.count + ' editors, ' + multiMs.ms + 'ms');
 
+// createAll() exists for pages with many hosts, so eight is not the shape it is for. Thirty-two
+// hosts are measured separately: a per-host cost that only appears in a group (an index scan per
+// editor, a full re-render) shows up here and nowhere else.
+const manyMs = await p.evaluate(async () => {
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'position:absolute;left:-9999px;top:0;width:600px';
+  wrap.innerHTML = new Array(32).fill('<div class="pm-many" style="width:600px"><p>Text</p></div>').join('');
+  document.body.appendChild(wrap);
+  try {
+    const t0 = performance.now();
+    const editors = await window.AuroraDocs.createAll('.pm-many', {});
+    const ms = performance.now() - t0;
+    editors.forEach((ed) => ed.destroy());
+    return { ms: Math.round(ms * 100) / 100, count: editors.length };
+  } finally {
+    wrap.remove();
+  }
+});
+check('creating thirty-two editors in one createAll() stays under 1400ms',
+  manyMs.count === 32 && metric('createAll-32', manyMs.ms) <= 1400,
+  manyMs.count + ' editors, ' + manyMs.ms + 'ms');
+
 // Bytes and timings both missed a create() regression once: the whole toolbar was rendered three
 // times per editor, which cost more than everything else init does. Counting renders is
 // deterministic, so it fails on a change no timing would catch on a fast machine.

@@ -103,6 +103,7 @@
     "pickImageSlot",
     "print",
     "printPreview",
+    "ready",
     "redo",
     "refreshWordCount",
     "registerModal",

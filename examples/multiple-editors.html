@@ -16,14 +16,17 @@
 <p>Three containers share the class <code>doc-editor</code>. One <code>AuroraDocs.createAll()</code>
 call mounts an editor in each of them, with options that differ per element: each editor takes its
 accessible name from <code>data-title</code>, and the second one is dark.</p>
+<p>Each container also carries a <code>data-draft-id</code>. Drafts are keyed by that name rather
+than by position, so reordering the containers, or inserting another one above them, does not
+strand the unsaved copies.</p>
 
-<div class="doc-editor" id="report" data-title="Quarterly report">
+<div class="doc-editor" id="report" data-title="Quarterly report" data-draft-id="report">
   <p>Revenue rose in every region. Replace this with the real report.</p>
 </div>
-<div class="doc-editor" id="notes" data-title="Meeting notes">
+<div class="doc-editor" id="notes" data-title="Meeting notes" data-draft-id="notes">
   <p>Agenda, decisions and owners. This editor is dark.</p>
 </div>
-<div class="doc-editor" id="minutes" data-title="Minutes">
+<div class="doc-editor" id="minutes" data-title="Minutes" data-draft-id="minutes">
   <p>Minutes of the last meeting.</p>
 </div>
 
@@ -41,6 +44,7 @@ accessible name from <code>data-title</code>, and the second one is dark.</p>
   return {
     label: element.dataset.title,                 // the editor group's accessible name
     theme: index === 1 ? 'dark' : 'light',
+    drafts: true,                                 // keyed by each host's data-draft-id
     langPath: '../lang/', iconPath: '../icons/'
   };
 }).then(function (editors) {
@@ -64,6 +68,7 @@ selector names several elements, so a class that covers the page needs <code>cre
     <tbody>
       <tr><td><code>label</code></td><td><code>null</code></td><td><code>element.dataset.title</code></td><td>Names the editor group for assistive technology.</td></tr>
       <tr><td><code>theme</code></td><td><code>'light'</code></td><td><code>'dark'</code> on the second editor</td><td>Colour theme of that one editor.</td></tr>
+      <tr><td><code>drafts</code></td><td><code>null</code></td><td><code>true</code></td><td>Keeps an unsaved copy per host, under the name in its <code>data-draft-id</code>.</td></tr>
       <tr><td><code>initialContent</code></td><td><code>null</code></td><td>—</td><td>Starting HTML; here it comes from each container.</td></tr>
       <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
       <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
@@ -105,6 +110,7 @@ AuroraDocs.createAll('.doc-editor', function (element, index) {
   return {
     label: element.dataset.title,
     theme: index === 1 ? 'dark' : 'light',
+    drafts: true,
     langPath: '../lang/',
     iconPath: '../icons/'
   };

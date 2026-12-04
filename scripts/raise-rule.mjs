@@ -17,6 +17,31 @@ export function raiseRoomKB({ measuredKB, floor = 0 }) {
   return Number((measuredKB + floor + GUARD_KB).toFixed(1));
 }
 
+/**
+ * Raises recorded from this date must explain themselves in a phrase.
+ *
+ * The other half of the check is that the reason appears in CHANGELOG.md, and `"the"` appears in
+ * every changelog: a raise whose text a shell dropped used to pass both the record and the review.
+ * Earlier entries keep the wording they were recorded with; rewriting old history to satisfy a new
+ * rule would make the history say something nobody decided.
+ */
+export const REASON_RULE_DATE = '2026-12-04';
+const MIN_REASON_WORDS = 4;
+
+/** Why a raise reason is refused, or null. */
+export function reasonProblem({ date, reason, ruleDate = REASON_RULE_DATE }) {
+  if (!reason || !String(reason).trim()) {
+    return 'a raise needs a reason; it is recorded in the budget history and CHANGELOG.md';
+  }
+  if (String(date) < ruleDate) return null;
+  const words = String(reason).trim().split(/\s+/).length;
+  if (words < MIN_REASON_WORDS) {
+    return 'the reason "' + reason + '" is ' + words + ' word' + (words === 1 ? '' : 's')
+      + '; a raise needs at least ' + MIN_REASON_WORDS + ' words';
+  }
+  return null;
+}
+
 /** Why a raise is refused, or null when it is allowed. */
 export function raiseProblem({ ceiling, measuredKB, floor = 0, force = false }) {
   if (!Number.isFinite(ceiling) || ceiling <= 0) return 'the new ceiling must be a positive number';

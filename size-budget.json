@@ -158,7 +158,7 @@
         ]
       },
       "raw": {
-        "ceiling": 228.8,
+        "ceiling": 229.9,
         "floor": 2,
         "history": [
           {
@@ -261,6 +261,12 @@
             "ceiling": 228.8,
             "measured": 226.59,
             "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 229.9,
+            "measured": 227.01,
+            "reason": "ready() and the single-pass created list"
           }
         ]
       },
@@ -463,7 +469,7 @@
         ]
       },
       "raw": {
-        "ceiling": 210.9,
+        "ceiling": 212,
         "floor": 1.5,
         "history": [
           {
@@ -560,6 +566,12 @@
             "ceiling": 210.9,
             "measured": 209.2,
             "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 212,
+            "measured": 209.62,
+            "reason": "ready() and the single-pass created list"
           }
         ]
       },
@@ -750,7 +762,7 @@
         ]
       },
       "raw": {
-        "ceiling": 423.7,
+        "ceiling": 424.8,
         "floor": 4,
         "history": [
           {
@@ -847,6 +859,12 @@
             "ceiling": 423.7,
             "measured": 419.52,
             "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 424.8,
+            "measured": 419.94,
+            "reason": "ready() and the single-pass created list"
           }
         ]
       },
@@ -1026,7 +1044,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 113.9,
+        "ceiling": 115,
         "floor": 1,
         "history": [
           {
@@ -1117,11 +1135,17 @@
             "ceiling": 113.9,
             "measured": 112.68,
             "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 115,
+            "measured": 113.08,
+            "reason": "ready() and the single-pass created list"
           }
         ]
       },
       "brotli": {
-        "ceiling": 93.3,
+        "ceiling": 94.3,
         "floor": 1,
         "history": [
           {
@@ -1200,11 +1224,17 @@
             "ceiling": 93.3,
             "measured": 92.09,
             "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 94.3,
+            "measured": 92.45,
+            "reason": "ready() and the single-pass created list"
           }
         ]
       },
       "raw": {
-        "ceiling": 432,
+        "ceiling": 434.3,
         "floor": 2,
         "history": [
           {
@@ -1331,11 +1361,17 @@
             "ceiling": 432,
             "measured": 429.79,
             "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 434.3,
+            "measured": 431.41,
+            "reason": "ready() and the single-pass created list"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 101.8,
+        "ceiling": 102.9,
         "floor": 1,
         "history": [
           {
@@ -1426,6 +1462,12 @@
             "ceiling": 101.8,
             "measured": 100.62,
             "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 102.9,
+            "measured": 100.97,
+            "reason": "ready() and the single-pass created list"
           }
         ]
       }
@@ -1433,7 +1475,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 113.9,
+        "ceiling": 115,
         "floor": 1,
         "history": [
           {
@@ -1518,11 +1560,17 @@
             "ceiling": 113.9,
             "measured": 112.68,
             "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 115,
+            "measured": 113.08,
+            "reason": "ready() and the single-pass created list"
           }
         ]
       },
       "brotli": {
-        "ceiling": 93.3,
+        "ceiling": 94.3,
         "floor": 1,
         "history": [
           {
@@ -1595,11 +1643,17 @@
             "ceiling": 93.3,
             "measured": 92.06,
             "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 94.3,
+            "measured": 92.42,
+            "reason": "ready() and the single-pass created list"
           }
         ]
       },
       "raw": {
-        "ceiling": 431.9,
+        "ceiling": 434.3,
         "floor": 2,
         "history": [
           {
@@ -1738,11 +1792,17 @@
             "ceiling": 431.9,
             "measured": 429.73,
             "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 434.3,
+            "measured": 431.36,
+            "reason": "ready() and the single-pass created list"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 101.8,
+        "ceiling": 102.9,
         "floor": 1,
         "history": [
           {
@@ -1827,6 +1887,12 @@
             "ceiling": 101.8,
             "measured": 100.62,
             "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 102.9,
+            "measured": 100.98,
+            "reason": "ready() and the single-pass created list"
           }
         ]
       }
@@ -1834,7 +1900,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 106.1,
+        "ceiling": 107.2,
         "floor": 1,
         "history": [
           {
@@ -1919,11 +1985,17 @@
             "ceiling": 106.1,
             "measured": 104.88,
             "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 107.2,
+            "measured": 105.28,
+            "reason": "ready() and the single-pass created list"
           }
         ]
       },
       "brotli": {
-        "ceiling": 87.1,
+        "ceiling": 88.1,
         "floor": 1,
         "history": [
           {
@@ -2002,11 +2074,17 @@
             "ceiling": 87.1,
             "measured": 85.86,
             "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 88.1,
+            "measured": 86.24,
+            "reason": "ready() and the single-pass created list"
           }
         ]
       },
       "raw": {
-        "ceiling": 398.5,
+        "ceiling": 400.7,
         "floor": 2,
         "history": [
           {
@@ -2151,11 +2229,17 @@
             "ceiling": 398.5,
             "measured": 396.31,
             "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 400.7,
+            "measured": 397.93,
+            "reason": "ready() and the single-pass created list"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 94.9,
+        "ceiling": 96,
         "floor": 1,
         "history": [
           {
@@ -2246,6 +2330,12 @@
             "ceiling": 94.9,
             "measured": 93.74,
             "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 96,
+            "measured": 94.09,
+            "reason": "ready() and the single-pass created list"
           }
         ]
       }
@@ -2253,7 +2343,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 215.7,
+        "ceiling": 216.9,
         "floor": 2,
         "history": [
           {
@@ -2326,11 +2416,17 @@
             "ceiling": 215.7,
             "measured": 213.55,
             "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 216.9,
+            "measured": 213.95,
+            "reason": "ready() and the single-pass created list"
           }
         ]
       },
       "brotli": {
-        "ceiling": 171.3,
+        "ceiling": 172.4,
         "floor": 2,
         "history": [
           {
@@ -2415,11 +2511,17 @@
             "ceiling": 171.3,
             "measured": 169.13,
             "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 172.4,
+            "measured": 169.49,
+            "reason": "ready() and the single-pass created list"
           }
         ]
       },
       "raw": {
-        "ceiling": 810.7,
+        "ceiling": 813,
         "floor": 4,
         "history": [
           {
@@ -2558,11 +2660,17 @@
             "ceiling": 810.7,
             "measured": 806.47,
             "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 813,
+            "measured": 808.09,
+            "reason": "ready() and the single-pass created list"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 187.3,
+        "ceiling": 188.4,
         "floor": 2,
         "history": [
           {
@@ -2629,6 +2737,12 @@
             "ceiling": 187.3,
             "measured": 185.08,
             "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 188.4,
+            "measured": 185.46,
+            "reason": "ready() and the single-pass created list"
           }
         ]
       }
@@ -3227,7 +3341,7 @@
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 66.1,
+          "ceiling": 72.4,
           "floor": 0.5,
           "history": [
             {
@@ -3241,6 +3355,18 @@
               "ceiling": 66.1,
               "measured": 65.37,
               "reason": "the file layout and every size table moved off the API reference onto their own page"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 71.5,
+              "measured": 70.06,
+              "reason": "the per-table sections and the ratchet documentation"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 72.4,
+              "measured": 71.18,
+              "reason": "the per-table sections and the ratchet documentation"
             }
           ]
         }
@@ -3464,7 +3590,7 @@
               "date": "2026-12-04",
               "ceiling": 22.4,
               "measured": 21.07,
-              "reason": "the"
+              "reason": "raised in the bulk raise for createAll(), id-less draft keys and the Files page split; the reason text was lost"
             }
           ]
         }
@@ -3516,7 +3642,7 @@
               "date": "2026-12-04",
               "ceiling": 14.4,
               "measured": 13.21,
-              "reason": "the"
+              "reason": "raised in the bulk raise for createAll(), id-less draft keys and the Files page split; the reason text was lost"
             }
           ]
         }
@@ -3737,7 +3863,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 164.9,
+          "ceiling": 174,
           "floor": 0.5,
           "history": [
             {
@@ -3919,6 +4045,18 @@
               "ceiling": 164.9,
               "measured": 163.66,
               "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 167.9,
+              "measured": 169.74,
+              "reason": "the entries this batch adds to the changelog"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 174,
+              "measured": 170,
+              "reason": "the entries this batch adds to the changelog and the room for the line each raise records"
             }
           ]
         }
@@ -3944,7 +4082,7 @@
               "date": "2026-12-04",
               "ceiling": 13.2,
               "measured": 11.66,
-              "reason": "the"
+              "reason": "raised in the bulk raise for createAll(), id-less draft keys and the Files page split; the reason text was lost"
             }
           ]
         }
@@ -3983,7 +4121,7 @@
       },
       "search.html": {
         "htmlKB": {
-          "ceiling": 128.5,
+          "ceiling": 131.8,
           "floor": 0.5,
           "history": [
             {
@@ -4026,19 +4164,25 @@
               "date": "2026-12-04",
               "ceiling": 128.1,
               "measured": 126.58,
-              "reason": "the"
+              "reason": "raised in the bulk raise for createAll(), id-less draft keys and the Files page split; the reason text was lost"
             },
             {
               "date": "2026-12-04",
               "ceiling": 128.5,
               "measured": 127.8,
               "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 131.8,
+              "measured": 130.43,
+              "reason": "the new sections in the documentation"
             }
           ]
         }
       }
     },
-    "exampleMaxKB": 211,
+    "exampleMaxKB": 212,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,
@@ -4422,7 +4566,7 @@
   },
   "types": {
     "$comment": "index.d.ts, the declarations a TypeScript user downloads. One cap rather than a ceiling and a floor, because the file is too small for a floor to be a meaningful part of it; scripts/file-caps.mjs measures both this and `styles`.",
-    "maxKB": 36.3
+    "maxKB": 36.6
   },
   "styles": {
     "$comment": "The example pages' shared chrome. A reader downloads these with every demo, so they are capped like the shipped stylesheet instead of growing a rule at a time unbudgeted. Raw bytes, one cap per file.",

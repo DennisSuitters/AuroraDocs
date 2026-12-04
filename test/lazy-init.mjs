@@ -47,10 +47,16 @@ const res = await p.evaluate(async () => {
   out.before = [root(a), root(bHost), root(c)];
   const bEditor = AuroraDocs.get(bHost);
   out.registered = !!bEditor && bEditor.root === undefined;
+  out.readyBefore = await Promise.race([
+    bEditor.ready().then(() => 'resolved'),
+    wait(300).then(() => 'pending')
+  ]);
 
   bHost.scrollIntoView();
   await wait(500);
   out.afterB = [root(a), root(bHost), root(c)];
+  await bEditor.ready();
+  out.readyAfter = bEditor.root !== undefined;
 
   c.scrollIntoView();
   await wait(500);
@@ -61,7 +67,12 @@ const res = await p.evaluate(async () => {
   const d2 = mk('lz-d2', 800);
   await AuroraDocs.create('#lz-d1, #lz-d2', { plugins: [], initOnVisible: true });
   const deferred = AuroraDocs.get(d2);
+  const waiting = deferred.ready();
   const destroyed = deferred.destroy();
+  out.readyOnDestroy = await Promise.race([
+    waiting.then(() => 'resolved'),
+    wait(300).then(() => 'pending')
+  ]);
   d2.scrollIntoView();
   await wait(500);
   out.destroyed = { returned: destroyed, root: root(d2), get: AuroraDocs.get(d2), first: root(d1) };
@@ -78,6 +89,11 @@ check('scrolling to the third editor builds it', res.afterC[2] === 1, JSON.strin
 check('a deferred editor destroyed before it appears is never built',
   res.destroyed.returned === null && res.destroyed.root === 0 && res.destroyed.get === null && res.destroyed.first === 1,
   JSON.stringify(res.destroyed));
+check('ready() stays pending for an editor that is not built yet',
+  res.readyBefore === 'pending', String(res.readyBefore));
+check('ready() resolves once the deferred editor is built', res.readyAfter === true, String(res.readyAfter));
+check('ready() settles for a deferred editor destroyed before it appears',
+  res.readyOnDestroy === 'resolved', String(res.readyOnDestroy));
 check('no script errors', errs.length === 0, errs.slice(0, 3).join(' | '));
 
 await b.close();

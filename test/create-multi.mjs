@@ -120,6 +120,20 @@ const res = await p.evaluate(async () => {
     outer: roots('#cm-nested-outer'),
     inner: inner.querySelectorAll('.aurora').length
   };
+  // Repeating the call must not repeat the skip. The outer editor moves its content into a new
+  // node, so the first repeat can see a different element once; from then on the warnings stick.
+  function captureNested(fn) {
+    const seen = [];
+    const original = console.warn;
+    console.warn = function () { seen.push(Array.prototype.slice.call(arguments).join(' ')); };
+    return Promise.resolve(fn()).then(function () {
+      console.warn = original;
+      return seen.filter((w) => /inside another editor host/.test(w)).length;
+    }, function (err) { console.warn = original; throw err; });
+  }
+  out.nestedRepeat = [];
+  out.nestedRepeat.push(await captureNested(() => AuroraDocs.create('.cm-nested-inner, #cm-nested-outer')));
+  out.nestedRepeat.push(await captureNested(() => AuroraDocs.create('.cm-nested-inner, #cm-nested-outer')));
 
   // 11. One failing editor destroys the editors that call built.
   const origIcons = AuroraDocs.prototype._loadIcons;
@@ -139,6 +153,19 @@ const res = await p.evaluate(async () => {
   } finally {
     AuroraDocs.prototype._loadIcons = origIcons;
   }
+
+  // 11b. A ready() waiting on an editor whose init fails settles instead of hanging.
+  const brokenHost = mk('cm-broken');
+  const broken = new AuroraDocs(brokenHost, { plugins: [] });
+  const brokenReady = broken.ready();
+  AuroraDocs.prototype._loadIcons = function () { return Promise.reject(new Error('ready-fail')); };
+  try { await broken.init(); } catch (err) { out.brokenInit = err.message; }
+  AuroraDocs.prototype._loadIcons = origIcons;
+  out.readyOnFail = await Promise.race([
+    brokenReady.then(() => 'resolved'),
+    new Promise((resolve) => setTimeout(() => resolve('pending'), 800))
+  ]);
+  broken.destroy();
 
   // 12. The editor can be named for assistive technology, directly or from its container.
 // 13-16 below cover createAll(), the constructor's first-match warning and destroyAll().
@@ -160,6 +187,10 @@ const res = await p.evaluate(async () => {
   };
   const againAll = await AuroraDocs.createAll('#cm-all-a');
   out.allReuse = { count: againAll.length, same: againAll[0] === all[0] };
+  out.ready = await Promise.race([
+    againAll[0].ready().then(() => 'resolved'),
+    new Promise((resolve) => setTimeout(() => resolve('timeout'), 1000))
+  ]);
 
   // 14. The constructor mounts the first match only, and warns once about the rest.
   mk('cm-first-a', 'cm-first'); mk('cm-first-b', 'cm-first');
@@ -234,6 +265,13 @@ check('a label names the editor group', res.label && res.label.role === 'group' 
 check('the container aria-label names the editor group',
   res.hostLabel && res.hostLabel.role === 'group' && res.hostLabel.name === 'Comments', JSON.stringify(res.hostLabel));
 check('a nested host is reported', warns.some((w) => /inside another editor host/.test(w)), JSON.stringify(warns.slice(0, 3)));
+check('a repeat create() does not report the same skipped host again',
+  res.nestedRepeat[1] === 0 && res.nestedRepeat[0] <= 1, JSON.stringify(res.nestedRepeat));
+check('ready() resolves at once for an editor that is already built',
+  res.ready === 'resolved', String(res.ready));
+check('ready() settles when the editor\'s init fails',
+  res.readyOnFail === 'resolved' && /ready-fail/.test(res.brokenInit || ''),
+  JSON.stringify({ ready: res.readyOnFail, init: res.brokenInit }));
 const reuseWarns = warns.filter((w) => /already has an editor/.test(w));
 check('options passed for an existing editor are reported once per element',
   reuseWarns.length === 2 && /#cm-a/.test(reuseWarns.join(' ')) && /#cm-b/.test(reuseWarns.join(' ')),
