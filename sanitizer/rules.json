@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "_comment": "Single source of the sanitiser policy. build-sanitize.js writes these values into the generated block in js/aurora-sanitize.js and into sanitizer/rules.php. Edit here, then run npm run build.",
+  "tags": ["p", "br", "span", "div", "strong", "b", "em", "i", "u", "s", "strike", "del", "ins", "sub", "sup",
+    "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "code", "hr", "ul", "ol", "li",
+    "a", "img", "picture", "figure", "figcaption", "video", "audio", "source", "table", "caption", "thead", "tbody", "tfoot",
+    "tr", "td", "th", "colgroup", "col"],
+  "attrs": {
+    "*": ["class", "style", "id", "title", "dir", "lang"],
+    "a": ["href", "target", "rel"],
+    "img": ["src", "srcset", "sizes", "alt", "width", "height", "loading", "decoding", "data-decorative", "data-aurora-slot", "data-rotate"],
+    "video": ["src", "poster", "controls", "autoplay", "loop", "muted", "preload", "width", "height", "playsinline"],
+    "audio": ["src", "controls", "autoplay", "loop", "muted", "preload"],
+    "source": ["src", "srcset", "sizes", "type", "media"],
+    "ol": ["start", "type"],
+    "li": ["value"],
+    "td": ["colspan", "rowspan", "scope"],
+    "th": ["colspan", "rowspan", "scope"],
+    "col": ["span"],
+    "colgroup": ["span"]
+  },
+  "styles": ["color", "background-color", "font-family", "font-size", "font-weight", "font-style",
+    "text-decoration", "text-align", "text-decoration-line", "width", "height", "max-width", "margin",
+    "margin-left", "margin-right", "margin-top", "margin-bottom", "padding", "padding-left", "border",
+    "vertical-align", "display", "float", "transform", "left", "top"],
+  "urlAttrs": ["href", "src", "poster"],
+  "schemes": {
+    "default": "^(https?:|mailto:|tel:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|bmp)|video/|audio/))",
+    "img": "^(https?:|mailto:|tel:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|svg\\+xml|bmp)|video/|audio/))"
+  },
+  "dropWithContent": "^(script|style|iframe|object|embed|noscript|template|frame|frameset|applet|form|input|button|select|textarea|svg|math|link|meta|base)$",
+  "dataAttrPattern": "^data-(mention|mention-id|figure-caption|note)$",
+  "classPattern": "^[\\w-]{1,64}$",
+  "classPrefixDeny": "aurora-",
+  "styleValueDeny": "url\\s*\\(|expression\\s*\\(|javascript:|@import|\\\\",
+  "transformPattern": "^rotate\\(\\s*-?\\d{1,3}(\\.\\d+)?deg\\s*\\)$",
+  "youtubeEmbed": "^https://www.youtube-nocookie.com/embed/[A-Za-z0-9_-]{11}$",
+  "youtubeAttrs": ["src", "width", "height", "title", "allow", "allowfullscreen", "frameborder", "loading", "referrerpolicy"]
+}

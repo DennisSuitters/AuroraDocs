@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AuroraFM – embedded</title>
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<link rel="stylesheet" href="../vendor/fm.min.css">
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+<main>
+<h1>Embedded file manager (AuroraFM)</h1>
+<p>Mounts the real AuroraFM manager into a page element. It talks to the fm.php backend in
+vendor/ and needs PHP on the server; without one the manager shows a connection error.</p>
+<div id="box" style="height:420px;border:1px solid #ccc"></div>
+<p>Selected: <span id="out">nothing yet</span></p>
+<script src="../vendor/fm.min.js"></script>
+<script>
+  var out = document.getElementById('out');
+  if (!window.AuroraFM) {
+    out.textContent = 'AuroraFM is not loaded — expected ../vendor/fm.min.js.';
+  } else {
+    var fm = AuroraFM.mount(document.getElementById('box'), {
+      endpoint: '../vendor/fm.php',   // fm.js defaults to fm.php beside the page
+      theme: 'light',
+      onSelect: function (assets) {
+        // Assets use AuroraFM's shape: { type, provider, filename, title, alt, src, … }.
+        // The event can fire with null (selection cleared) or a single asset object.
+        if (assets && !Array.isArray(assets)) assets = [assets];
+        out.textContent = assets && assets.length ? assets.map(function (a) { return a.src; }).join(', ') : 'nothing yet';
+      }
+    });
+  }
+</script>
+<section class="ao-options" aria-labelledby="ao-options-fm-embed">
+  <h2 id="ao-options-fm-embed">Options on this page</h2>
+  <p>These are AuroraFM's own options, not the editor's. They are passed to <code>AuroraFM.mount()</code>; the defaults are AuroraFM's. The page mounts the manager into an element and listens for the selection. The same object is what the editor forwards through <code>fileManager.options</code>.</p>
+  <table>
+    <caption>AuroraFM options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>endpoint</code></td><td><code>'fm.php'</code></td><td><code>'../vendor/fm.php'</code></td><td>Backend endpoint. <code>fm.php</code> ships in <code>vendor/</code>; without PHP the manager shows its connection error.</td></tr>
+      <tr><td><code>theme</code></td><td><code>'auto'</code></td><td><code>'light'</code></td><td><code>'auto'</code> follows <code>data-theme</code> on the page. The modal passes <code>'light'</code> or <code>'dark'</code> to AuroraBox; an embedded manager is styled by the page theme.</td></tr>
+      <tr><td><code>multiple</code></td><td><code>false</code></td><td><code>false</code></td><td>Allow more than one file to be picked; when off, a selection is one asset.</td></tr>
+      <tr><td><code>accept</code></td><td>images, video, audio, PDF, Office, text and archive types</td><td>the default list</td><td>File types offered in the picker.</td></tr>
+      <tr><td><code>tabs</code></td><td>every stock tab</td><td>the default tabs</td><td>Provider tabs: <code>files</code>, <code>url</code>, <code>unsplash</code>, <code>commons</code>, <code>google</code>, <code>pixabay</code> and <code>youtube</code>.</td></tr>
+      <tr><td><code>lang</code></td><td><code>'en'</code></td><td><code>'en'</code></td><td>Interface language.</td></tr>
+      <tr><td><code>tree</code></td><td><code>true</code></td><td><code>true</code></td><td>Show the folder tree.</td></tr>
+      <tr><td><code>diagnostics</code></td><td><code>true</code></td><td><code>true</code></td><td>Show the diagnostics panel.</td></tr>
+      <tr><td><code>token</code></td><td><code>''</code></td><td><code>''</code></td><td>Shared secret for <code>fm.php</code>'s <code>auth</code> setting, sent as <code>?token=…</code> and the <code>X-FM-Token</code> header.</td></tr>
+      <tr><td><code>maxUpload</code></td><td><code>null</code></td><td><code>null</code></td><td>Browser-side downscale before upload, e.g. <code>{ width: 1600, height: 1600, quality: 0.85 }</code>; <code>null</code> uploads as-is.</td></tr>
+      <tr><td><code>menuItems</code></td><td><code>null</code></td><td><code>null</code></td><td>Extra entries for the item menu.</td></tr>
+      <tr><td><code>hooks</code></td><td><code>null</code></td><td><code>null</code></td><td>Event callbacks at mount: <code>select</code>, <code>change</code>, <code>upload</code> and <code>error</code>.</td></tr>
+      <tr><td><code>onEdit</code></td><td><code>null</code></td><td>—</td><td>Called when the user chooses “Edit image”; the editor wires this for its own image dialog.</td></tr>
+      <tr><td><code>strings</code></td><td>built-in strings</td><td>the defaults</td><td>Per-instance text overrides; <code>AuroraFM.setStrings()</code> changes them globally.</td></tr>
+      <tr><td><code>pageSize</code></td><td><code>0</code></td><td><code>0</code></td><td>Page size for the first listing; <code>0</code> uses the server default.</td></tr>
+      <tr><td><code>dualBtn</code></td><td><code>true</code></td><td><code>true</code></td><td>Show the dual-pane button.</td></tr>
+      <tr><td><code>dirPrefKey</code></td><td><code>'dir'</code></td><td><code>'dir'</code></td><td><code>localStorage</code> key for the last folder.</td></tr>
+      <tr><td><code>onSelect</code></td><td>—</td><td>function</td><td>Called with the selected assets, or <code>null</code> when the selection is cleared. It can fire with one asset object rather than an array.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Functions used on this page</caption>
+    <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>AuroraFM.mount(el, options)</code></td><td>Mounts the manager into <code>el</code> and returns a controller.</td></tr>
+      <tr><td><code>controller.on(event, fn)</code></td><td>Subscribes to <code>select</code>, <code>change</code>, <code>upload</code> or <code>error</code>; returns an unsubscribe function.</td></tr>
+      <tr><td><code>controller.getSelection()</code></td><td>The current selection in AuroraFM's asset shape: one asset, an array with <code>multiple: true</code>, or <code>null</code>.</td></tr>
+      <tr><td><code>controller.refresh()</code></td><td>Reloads the current folder.</td></tr>
+      <tr><td><code>controller.navigateTo(dir)</code></td><td>Opens a folder; <code>''</code> is the root.</td></tr>
+      <tr><td><code>controller.filter(q)</code></td><td>Sets the filter box and re-runs an open search.</td></tr>
+      <tr><td><code>controller.upload(files)</code></td><td>Queues a <code>File</code>, <code>File[]</code> or <code>FileList</code> exactly like the dropzone.</td></tr>
+      <tr><td><code>controller.destroy()</code></td><td>Removes the manager from the element.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+</body>
+</html>

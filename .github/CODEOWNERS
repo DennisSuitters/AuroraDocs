@@ -1,0 +1,5 @@
+# Raises and ratchets are reviewed decisions: these files are the ones that move a ceiling.
+# Replace @aurora-maintainers with the team that owns this repository before merging.
+/size-budget.json @aurora-maintainers
+/size-history.jsonl @aurora-maintainers
+/size-baseline.json @aurora-maintainers

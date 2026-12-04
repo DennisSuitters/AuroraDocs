@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<head>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs demo</title>
+<link rel="stylesheet" href="css/auroradocs.css">
+<!-- AuroraBox: when these load, editor dialogs run in AuroraBox; without them the editor
+     falls back to its built-in native <dialog> engine. -->
+<link rel="stylesheet" href="vendor/aurorabox.min.css">
+<!-- AuroraFM: the file manager (Files/Upload buttons and openFileManager). It talks to the
+     fm.php backend in vendor/ (needs a writable vendor/uploads/ folder). -->
+<link rel="stylesheet" href="vendor/fm.min.css">
+<style>
+  /* The page follows data-theme on <body>; an empty value is the light default.
+     Editors created with theme: 'auto' follow the same attribute live. */
+  body { font-family: system-ui, sans-serif; margin: 0; background: #eef1f6; color: #1d1f23; }
+  body[data-theme="dark"] { background: #0b1220; color: #e5e7eb; }
+  body[data-theme="hc"] { background: #ffffff; color: #000000; }
+  header { padding: 14px 20px; background: #1f2937; color: #fff; display: flex; gap: 16px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
+  header p { margin: 4px 0 0; opacity: .8; font-size: 14px; }
+  header nav { display: flex; gap: 14px; flex-wrap: wrap; }
+  header nav a { color: #fff; font-size: 14px; text-decoration: none; border-bottom: 1px solid transparent; padding-bottom: 1px; }
+  header nav a:hover, header nav a:focus-visible { border-bottom-color: #fff; }
+  #theme-toggle {
+    font: 600 14px system-ui, sans-serif; padding: 7px 14px; cursor: pointer;
+    border-radius: 6px; border: 1px solid #4b5563; background: #374151; color: #fff; white-space: nowrap;
+  }
+  #theme-toggle:hover { background: #4b5563; }
+  body[data-theme="hc"] #theme-toggle { border-color: #000; background: #000; color: #fff; }
+  body[data-theme="hc"] #theme-toggle:hover { background: #1f2328; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; padding: 18px; }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; padding: 12px; gap: 12px; } }
+  #api-list code { overflow-wrap: anywhere; }
+  @media (max-width: 640px) { #api-list { columns: 1; } }
+  section.card { background: #fff; padding: 12px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); min-width: 0; }
+  body[data-theme="dark"] section.card { background: #151b26; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
+  body[data-theme="hc"] section.card { background: #fff; box-shadow: none; border: 2px solid #000; }
+  section.card > *, .aurora-host { min-width: 0; max-width: 100%; }
+  section.card h2 { font-size: 15px; margin: 0 0 8px; }
+  section.card pre { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; max-width: 100%; }
+  .wide { grid-column: 1 / -1; }
+  .aurora-host { margin-bottom: 8px; }
+  #api-list code { background: #f3f4f6; padding: 0 3px; border-radius: 3px; }
+  body[data-theme="dark"] #api-list code { background: #232b3a; }
+  #api-list { font-size: 13px; line-height: 1.6; columns: 2; }
+  ul.examples { font-size: 13px; line-height: 1.6; columns: 2; margin: 0; padding-left: 1.2em; }
+  ul.examples li { margin-bottom: 4px; break-inside: avoid; }
+  @media (max-width: 640px) { ul.examples { columns: 1; } }
+  /* The library exposes each toolbar label as data-tooltip and ships no tooltip rules, so this
+     page styles them: a button that also carries a title keeps the browser's own tooltip. */
+  [data-tooltip]:not([title]) { position: relative; }
+  [data-tooltip]:not([title]):hover::after,
+  [data-tooltip]:not([title]):focus-visible::after { content: attr(data-tooltip); position: absolute; left: 50%; top: calc(100% + 6px); transform: translateX(-50%); padding: .25rem .45rem; border-radius: 5px; background: #111827; color: #fff; font: 12px/1.3 system-ui, sans-serif; white-space: nowrap; z-index: 50; pointer-events: none; }
+  [data-tooltip].aurora-tip-end:not([title])::after { left: auto; right: 0; transform: none; }
+</style>
+</head>
+<body data-theme="">
+<header>
+  <div>
+    <strong>AuroraDocs</strong>
+    <p>Plain JavaScript WYSIWYG editor · no document.execCommand() · multiple instances · plugins</p>
+  </div>
+  <nav aria-label="Documentation">
+    <a href="docs.html">Guide</a>
+    <a href="features.html">Features</a>
+    <a href="options.html">Options</a>
+    <a href="api.html">API</a>
+    <a href="examples.html">Examples</a>
+    <a href="builder.html">Build a bundle</a>
+  </nav>
+  <button id="theme-toggle" type="button" aria-label="Change the page theme">Theme: light</button>
+</header>
+
+<main>
+  <section class="card wide">
+    <h2>1. Default (top toolbar, follows the page theme)</h2>
+    <div id="editor-top" data-aurora-colors='["#7c3aed","#0891b2"]'>
+      <h1>Welcome to AuroraDocs</h1>
+      <p>This <strong>paragraph</strong> is <em>formatted</em>, <u>underlined</u> and <s>struck</s>. Select text and try the toolbar, or press Ctrl+Alt+C for code view.</p>
+      <ul><li>Bullet one<ul><li>Nested item</li></ul></li><li>Bullet two</li></ul>
+      <p>Mention someone: type @ then a name.</p>
+    </div>
+  </section>
+
+  <section class="card wide">
+    <h2>Functions available on an editor instance</h2>
+    <ul id="api-list"></ul>
+  </section>
+
+  <section class="card wide">
+    <h2>Examples</h2>
+    <p>Each page is the complete source in <code>examples/</code>. Shipping the editor? <a href="builder.html">Build a bundle</a> picks the plugins you need and shows the real size. The same list, with every plugin and option page, is in the <a href="docs.html">documentation</a>.</p>
+    <p>Each example is a working page. Open one to try a feature, and read its code on the page.</p>
+    <ul class="examples">
+      <li><a href="examples/blocks.html">Blocks</a>: Locked and inline snippets, CMS tags, and the blocks() and insert() API.</li>
+      <li><a href="examples/csp.html">Under Content-Security-Policy</a>: The editor on a page with a strict policy, and the directives plugins need.</li>
+      <li><a href="examples/dialog-transitions.html">Dialog transitions</a>: Choose and preview the open and close animations for dialogs.</li>
+      <li><a href="examples/dialog-engine.html">Dialog engine</a>: AuroraBox dialogs beside the built-in native dialog engine.</li>
+      <li><a href="examples/drafts.html">Draft recovery</a>: Unsaved work is kept locally and offered back after a reload.</li>
+      <li><a href="examples/ribbon.html">Ribbon toolbar</a>: The toolbar as a tabbed Office 2007-style ribbon with large labelled buttons, group captions and keyboard tab switching.</li>
+      <li><a href="examples/save-php/">Save with PHP</a>: A complete sanitising save and load endpoint, with atomic storage and a demo page.</li>
+      <li><a href="examples/docx.html">Word import and export</a>: Round-trip a document through .docx and print it to PDF.</li>
+      <li><a href="examples/collab.html">Collaboration</a>: Two editors in one room exchanging patches, presence and carets.</li>
+      <li><a href="examples/render.html">Read-only rendering</a>: Sanitise saved HTML into a reading view with no editor chrome.</li>
+      <li><a href="examples/fm-dialog.html">File manager in a dialog</a>: The standalone file manager opened from a native dialog.</li>
+      <li><a href="examples/fm-embed.html">File manager embedded</a>: The standalone file manager mounted inside a page.</li>
+      <li><a href="examples/google-fonts.html">Google Fonts</a>: The searchable font picker and external font loading.</li>
+      <li><a href="examples/image-resize.html">Image resize and rotate</a>: Resize with proportions locked, rotate in steps, and the resize/rotate API.</li>
+      <li><a href="examples/auto-hide-toolbar.html">Auto-hide toolbar</a>: Show the toolbar on hover or focus, pin it open, and compare with an always-visible toolbar.</li>
+      <li><a href="examples/collapsed-side-toolbar.html">Collapsed side toolbar</a>: A left or right toolbar as a narrow Tools rail that opens the full bar as a panel.</li>
+      <li><a href="examples/track-changes.html">Track changes</a>: Record typed and deleted text as insertions and deletions, then accept or reject them.</li>
+      <li><a href="examples/image-slots.html">Image slots</a>: Clickable picture slots that a snippet or template can mark.</li>
+      <li><a href="examples/new-features.html">Link suggestions, alt text, footnotes and more</a>: Link suggestions, alt-text prompts, footnotes, link and accessibility checks, text direction, and server mentions.</li>
+      <li><a href="examples/new-plugins.html">Newer plugins</a>: Table of contents, revisions, comments, limits, spell-check, theme, code language, table cells, and slash commands.</li>
+      <li><a href="examples/markdown-reference-de.html">Markdown reference (German)</a>: A German Markdown syntax reference with <code>lang: 'de'</code> and the text menu bar.</li>
+      <li><a href="examples/office-paste.html">Office paste and drag and drop</a>: Word and Google Docs paste conversion, and dropping images into the editor.</li>
+      <li><a href="examples/page-theme.html">Page theme</a>: An editor with <code>theme: 'auto'</code> follows <code>data-theme</code> on the page live; a fixed-theme editor ignores it.</li>
+      <li><a href="examples/revisions-server.html">Revisions stored in a database</a>: The revisions plugin with server storage (needs PHP and a database).</li>
+      <li><a href="examples/seo.html">SEO check</a>: Inline severity marks for headings, alt text, link text and length.</li>
+      <li><a href="examples/spreadsheet-map.html">Spreadsheet paste and map</a>: Insert a spreadsheet grid as a table, and place an OpenStreetMap location.</li>
+      <li><a href="examples/tables.html">Tables</a>: Insert and change rows, columns and merged cells, set a column width, and drag a header edge to resize.</li>
+      <li><a href="examples/templates.html">Templates</a>: Thumbnail template picker, placeholder fields and the list() and open() API.</li>
+      <li><a href="examples/web-component.html">Web component</a>: The <code>&lt;aurora-docs&gt;</code> element, its attributes, properties and events, and how to use it from Vue, Svelte or Angular.</li>
+      <li><a href="examples/codemirror.html">CodeMirror source view</a>: Edit the HTML source with CodeMirror, and the textarea fallback.</li>
+    </ul>
+  </section>
+
+  <section class="card wide">
+    <h2>Set up an editor</h2>
+    <p>Create an editor with <code>AuroraDocs.create(target, options)</code>. It returns a promise that
+    resolves to the editor once it is ready. Every option is optional: your object is merged over the
+    defaults, so pass only what you change, and the value shown is the default (an option whose default
+    is <code>null</code> or <code>false</code> also shows the object form it accepts). This page loads the
+    core and every plugin with script tags; the minimum set is in the <a href="docs.html#quick-start">guide
+    quick start</a>. Every option has a description in the <a href="options.html">options reference</a>,
+    and the methods are in the <a href="api.html">API reference</a>.</p>
+    <!-- options:start -->
+<pre><code>AuroraDocs.create('#editor', {
+  // identity and language
+  id: null,                       // editor id; when null it becomes 'aurora-' plus a unique number
+  lang: 'en',                     // loads langPath + lang + '.json'
+  langPath: 'lang/',              // folder holding the language JSON files
+  strings: null,                  // inline string overrides, e.g. { bold: 'Fett' }
+  title: null,                    // document title for print headers and PDF bookmarks; falls back to id
+
+  // appearance and the editing area
+  theme: 'light',                 // 'light' | 'dark' | 'hc' (high contrast) | 'custom' | 'auto' (follows data-theme on &lt;body&gt;)
+  styles: null,                   // CSS variables for theme 'custom', e.g. { '--aurora-accent': '#0a0' }
+  placeholder: '',                // text shown while the document is empty
+  label: null,                    // accessible name for this editor's group; defaults to the container's aria-label / aria-labelledby
+  initOnVisible: false,           // create() only: build this editor when it first scrolls into view (the first one is always built now)
+  minHeight: '200px',
+  maxHeight: null,                // scroll the editing area past this, e.g. '60vh'
+  initialContent: null,           // HTML used instead of the container's own content (wins over a textarea)
+
+  // toolbar and interface
+  placement: 'top',               // toolbar: 'top' | 'bottom' | 'left' | 'right'
+  toolbar: null,                  // exact flat-bar order, e.g. [['undo', 'redo'], ['save'], ['bold', 'italic']];
+                                  // nested arrays are groups with a divider, [] shows no buttons, null keeps the built-in order
+  toolbarMenus: false,            // group commands under Insert, Review, View and More instead of one flat bar
+  toolbarStyle: 'icons',          // with toolbarMenus: 'icons' menu buttons, or 'text' for a menu bar with access keys
+  ribbon: false,                  // false: off. true, or the object form:
+  // ribbon: {
+  //   tabs: [{ id: 'home', label: 'Home', members: ['bold', 'italic'] }],  // null keeps Home/Insert/Review/View/More
+  //   quickAccess: ['search', 'save', 'undo', 'redo'],                     // false hides the Quick Access strip
+  //   minimized: false,                                                    // start with only the tab strip visible
+  //   autoMinimize: false                                                  // phone widths start collapsed until a tab is chosen
+  // },
+  sideToolbar: 'expanded',        // left/right only: 'expanded' shows every button; 'collapsed' shows a Tools rail that opens the bar as a panel
+  autoHideToolbar: false,         // hide until focused or hovered; a pin button keeps it open
+  persistUI: false,               // remember the active ribbon tab, minimized state, pinned toolbar, theme, Quick Access and hidden tabs
+  mobileToolbar: 'top',           // phones: 'auto' moves a top/bottom toolbar to a fixed bottom bar, 'bottom' forces it, 'top' keeps it
+  toolbarOverflow: 'auto',        // 'auto' folds trailing commands into More on narrow widths; 'wrap' keeps every row
+  selectionToolbar: true,         // compact format bar above a desktop selection
+  contextualTools: true,          // table and link tools above the caret
+  touchSelection: true,           // floating Format action above a touch selection (true by default on coarse pointers)
+  locked: false,                  // view only: no editing, no toolbar, only Print and Full screen in the context menu
+  contextMenu: true,              // right-click menu; it lists only items for the clicked content
+
+  // content and editing
+  features: {},                   // switch items off, e.g. { strike: false, video: false }; all on by default
+  shortcuts: {
+    enabled: true,                // false disables keyboard shortcuts
+    keys: {}                      // per-command overrides, e.g. { bold: 'Mod+Alt+B' }
+  },
+  colors: ['#000000', '#434343', '#666666', '#999999', '#ffffff', '#e11d48', '#f97316', '#eab308',
+           '#22c55e', '#0ea5e9', '#6366f1', '#a855f7', '#fbcfe8', '#fef08a', '#bbf7d0', '#bae6fd'],
+  fonts: [                        // the font menu: { name, family } pairs; this is the built-in list
+    { name: 'System UI', family: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' },
+    { name: 'Arial', family: 'Arial, Helvetica, sans-serif' },
+    { name: 'Georgia', family: 'Georgia, "Times New Roman", serif' },
+    { name: 'Times New Roman', family: '"Times New Roman", Times, serif' },
+    { name: 'Courier New', family: '"Courier New", Courier, monospace' },
+    { name: 'Verdana', family: 'Verdana, Geneva, sans-serif' },
+    { name: 'Monospace', family: 'ui-monospace, Menlo, Consolas, monospace' }
+  ],
+  externalFonts: [],              // [{ name, family, href }] stylesheets loaded before the editor starts
+  fontSizes: [10, 12, 14, 16, 18, 24, 32],
+  fontUnits: ['px', 'pt', 'em', 'rem', '%'],
+  blockTypes: ['p', 'h1', 'h2', 'h3', 'blockquote', 'pre'],
+  classes: [],                    // classes for the context-menu class plugin
+  links: [],                      // [{ label, url }] offered in the link dialog
+  icons: {},                      // override icons by name, e.g. { bold: 'my/bold.svg' }, or an inline SVG string
+  iconPath: 'icons/',             // folder used to load SVG icons by command name
+  history: 100,                   // number of undo steps kept
+  warnUnsaved: false,             // warn before leaving with unsaved changes
+
+  // code view and the sanitiser
+  codeView: {
+    codeMirror: false,            // true edits the source in CodeMirror instead of the plain textarea
+    codeMirrorSrc: null,          // CodeMirror script URL when it is not already on the page
+    codeMirrorCss: null,          // CodeMirror stylesheet URL
+    mode: 'htmlmixed'             // htmlmixed | xml | javascript | css | markdown | python | sql | clike | php
+  },
+  sanitize: {
+    addTags: [],                  // extra allowed tag names
+    removeTags: [],               // tags removed from the default allowlist
+    addAttrs: {},                 // extra allowed attributes per tag, e.g. { a: ['data-id'] }
+    addStyles: []                 // extra allowed CSS properties in inline styles
+  },
+
+  // saving, autosave and drafts
+  save: {
+    url: null,                    // AJAX endpoint; null resolves save() with the HTML and posts nothing
+    method: 'POST',               // HTTP method used for the AJAX request
+    field: 'content',             // form-data field name, and the form field written in button mode
+    submitBy: 'ajax',             // 'ajax' posts to url; 'button' writes field and submits the enclosing &lt;form&gt;
+    onSave: null                  // function(html, editor) after a successful save
+  },
+  autosave: null,                 // null: off. true, or the object form:
+  // autosave: { interval: 30000 },                            // ms between saves; needs save.url
+  drafts: null,                   // null: off. true, or the object form:
+  // drafts: {
+  //   storage: 'local',                                         // 'local' survives a restart; 'session' is this tab only
+  //   key: 'auroradocs:draft:editor',                           // storage key; default is auroradocs:draft: plus the id
+  //   interval: 800,                                            // ms after the last edit before writing
+  //   restore: 'prompt',                                        // 'prompt' | 'auto' | false (record only)
+  //   maxBytes: 2 * 1024 * 1024                                 // largest draft kept, in characters
+  // },
+
+  // dialogs and the file manager
+  dialog: {
+    engine: 'auto',               // 'auto': AuroraBox when loaded, native &lt;dialog&gt; otherwise | 'aurorabox' | 'native'
+    openTransition: 'fade-zoom',  // fade | zoom | fade-zoom | slide-up | slide-down | slide-left | slide-right | flip | drop | none
+    closeTransition: 'fade-zoom', // same values as openTransition
+    duration: 180                 // animation length in milliseconds
+  },
+  fileManager: {
+    url: null,                    // AuroraFM endpoint; null uses 'fm.php' beside the page
+    options: {}                   // options passed to AuroraFM unchanged, see its fm.d.ts
+  },
+
+  // printing and PDF
+  print: null,                    // null: browser defaults. Or the object form:
+  // print: {
+  //   pageSize: 'A4',                                           // CSS page size: 'A4', 'letter', '210mm 297mm'
+  //   margin: '20mm',                                           // CSS margin, or { top, right, bottom, left }
+  //   header: '{title}',                                        // running header; {title}, {date} and {url} are replaced
+  //   footer: '{date}',                                         // running footer with the same placeholders
+  //   pageNumbers: true                                         // print "Page N of M" in the bottom margin
+  // },
+
+  // plugins
+  plugins: [],                    // plugin names or objects; load their files first (see the plugins page)
+  lazyPlugins: [],                // plugin names whose scripts load after the editor is ready
+  pluginOptions: {},              // per-plugin options, e.g. { mention: { users: [...] } }
+  search: { enabled: true },      // built in: find and replace on Ctrl+F and Ctrl+H
+  wordcount: { enabled: true, chars: true, selection: true, onCount: null },  // built in: status bar counter
+  imageResize: { enabled: true, minSize: 24, step: 15 },                      // built in: resize and rotate overlay
+  imageSlots: { enabled: true, onPick: null },                                // built in: replace data-aurora-slot images
+  altPrompt: { enabled: true, fileName: true },                               // built in: ask for missing alt text
+
+  // events
+  onReady: null,                  // function(editor) once the editor is ready
+  onChange: null,                 // function(editor) when the content changes
+  onSave: null,                   // function(html, editor) on save, in addition to save.onSave
+  onFocus: null,                  // function(editor) when the editing area gains focus
+  onBlur: null                    // function(editor) when the editing area loses focus
+}).then(function (editor) {
+  console.log(editor.getVersion());   // the editor is ready; call any method here
+});</code></pre>
+    <!-- options:end -->
+  </section>
+</main>
+
+<script src="js/auroradocs.js"></script>
+<script src="js/aurora-sanitize.js"></script>
+<script src="js/aurora-format.js"></script>
+<script src="js/aurora-tables.js"></script>
+<script src="js/aurora-col-resize.js"></script>
+<script src="js/aurora-search.js"></script>
+<script src="js/aurora-wordcount.js"></script>
+<script src="js/aurora-image-resize.js"></script>
+<script src="js/aurora-image-slots.js"></script>
+<script src="js/aurora-alt-prompt.js"></script>
+<script src="js/aurora-ui.js"></script>
+
+<!-- AuroraBox + AuroraFM, then the editor's dialog system which uses them -->
+<script src="vendor/aurorabox.min.js"></script>
+<script src="vendor/fm.min.js"></script>
+<script src="js/aurora-modals.js"></script>
+<script src="js/aurora-commands.js"></script>
+<script src="js/aurora-extras.js"></script>
+<script src="plugins/spreadsheet-paste/aurora-spreadsheet-paste.js"></script>
+<script src="plugins/office-paste/aurora-office-paste.js"></script>
+<script src="plugins/class-menu/aurora-class-menu.js"></script>
+<script src="plugins/mention/aurora-mention.js"></script>
+<script src="js/aurora-field.js"></script>
+<script src="plugins/templates/aurora-templates.js"></script>
+<script src="plugins/example/aurora-example-full.js"></script>
+<script src="plugins/theme-select/aurora-theme-select.js"></script>
+<script src="plugins/code-lang/aurora-code-lang.js"></script>
+<script src="plugins/cell-style/aurora-cell-style.js"></script>
+<script src="plugins/toc/aurora-toc.js"></script>
+<script src="js/aurora-diff.js"></script>
+<script src="plugins/revisions/aurora-revisions.js"></script>
+<script src="plugins/track-changes/aurora-track-changes.js"></script>
+<script src="plugins/comments/aurora-comments.js"></script>
+<script src="plugins/docx/aurora-docx.js"></script>
+<script src="plugins/collab/aurora-collab.js"></script>
+<script src="plugins/outline/aurora-outline.js"></script>
+<script src="plugins/offline/aurora-offline.js"></script>
+<script src="plugins/limit/aurora-limit.js"></script>
+<script src="plugins/markdown-core/aurora-markdown-core.js"></script>
+<script src="plugins/markdown/aurora-markdown.js"></script>
+<script src="plugins/slash/aurora-slash.js"></script>
+<script src="plugins/spellcheck/aurora-spellcheck.js"></script>
+<script src="plugins/blocks/aurora-blocks.js"></script>
+<script src="plugins/snippets/aurora-snippets.js"></script>
+<script src="plugins/map/aurora-map.js"></script>
+<script src="plugins/seo/aurora-seo.js"></script>
+<script src="plugins/link-suggest/aurora-link-suggest.js"></script>
+<script src="plugins/footnotes/aurora-footnotes.js"></script>
+<script src="plugins/math/aurora-math.js"></script>
+<script src="plugins/link-check/aurora-link-check.js"></script>
+<script src="plugins/a11y-check/aurora-a11y-check.js"></script>
+<script src="plugins/direction/aurora-direction.js"></script>
+<script src="plugins/google-fonts/aurora-google-fonts.js"></script>
+<script src="js/aurora-demo.js"></script>
+</body>
+</html>

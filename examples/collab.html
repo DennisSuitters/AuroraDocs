@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs — Collaboration</title>
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<style>
+  body { max-width: 1200px; margin: 32px auto; padding: 0 16px; font: 15px/1.5 system-ui, sans-serif; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 800px) { .pair { grid-template-columns: 1fr; } }
+  h2 { font-size: 15px; margin: 0 0 6px; }
+  .note { color: #555; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>Two editors, one room</h1>
+<p class="note">Both editors use the same room over BroadcastChannel, so edits and presence sync without a server. Open this page in another tab and it joins too. Pass a WebSocket <code>url</code> to use a relay instead.</p>
+<div class="pair">
+  <section><h2>Ada</h2><div id="a"><p>We can edit the same paragraph from either side.</p></div></section>
+  <section><h2>Grace</h2><div id="b"><p>We can edit the same paragraph from either side.</p></div></section>
+</div>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../js/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../plugins/collab/aurora-collab.js"></script>
+<script>
+Promise.all([
+  AuroraDocs.create('#a', {
+    id: 'collab-ada', plugins: ['collab'], iconPath: '../icons/', langPath: '../lang/',
+    pluginOptions: { collab: { room: 'aurora-demo', name: 'Ada', color: '#4f46e5' } }
+  }),
+  AuroraDocs.create('#b', {
+    id: 'collab-grace', plugins: ['collab'], iconPath: '../icons/', langPath: '../lang/',
+    pluginOptions: { collab: { room: 'aurora-demo', name: 'Grace', color: '#059669' } }
+  })
+]).then(function (eds) { window.editors = eds; });
+</script>
+
+<section class="ao-options" aria-labelledby="ao-options-collab-html">
+  <h2 id="ao-options-collab-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options
+  are passed in <code>pluginOptions</code> under the plugin name. The full list is in the
+  <a href="../options.html">options reference</a> and <a href="../api.html">API reference</a>.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>plugins</code></td><td><code>[]</code></td><td><code>['collab']</code></td><td>Loads the collaboration plugin in both editors.</td></tr>
+      <tr><td><code>pluginOptions.collab.room</code></td><td><code>'default'</code></td><td><code>'aurora-demo'</code></td><td>Both editors join the same room.</td></tr>
+      <tr><td><code>pluginOptions.collab.name</code></td><td>client id</td><td><code>'Ada'</code>, <code>'Grace'</code></td><td>The presence label beside each caret.</td></tr>
+      <tr><td><code>pluginOptions.collab.color</code></td><td>assigned</td><td><code>'#4f46e5'</code>, <code>'#059669'</code></td><td>The presence chip and remote caret colour.</td></tr>
+      <tr><td><code>pluginOptions.collab.url</code></td><td><code>null</code></td><td>not set</td><td>Omitted, so same-origin tabs use BroadcastChannel; set a WebSocket URL for a relay.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+          <tr><td><code>id</code></td><td><code>null</code></td><td><code>'collab-ada'</code>, <code>'collab-grace'</code></td><td>Editor id; the demo names its two instances.</td></tr>
+    </tbody>
+  </table>
+</section>
+</body>
+</html>

@@ -1,0 +1,107 @@
+/* The example pages' shared shell.
+ *
+ * Every page in examples/ links this file. It holds the rules that used to be copied into
+ * each page: the reading column, headings, code blocks, panels, button rows, log boxes and
+ * the small label above an editor. Page-specific rules stay in that page's own <style>.
+ *
+ * Two details keep a page that does not use the shell untouched:
+ *   - the chrome selectors start with body.ao-page, and a page that uses the shell marks its
+ *     body with class="ao-page"; the tooltip rules at the end are the exception, because a page
+ *     that keeps its own chrome still wants tooltips on the editor's toolbar;
+ *   - the rules are in a cascade layer, so an unlayered page rule wins regardless of the
+ *     order the two stylesheets load in.
+ *
+ * The options tables are separate: examples/options.css still styles .ao-options and is
+ * loaded by the pages that end with one. */
+
+@layer examples-shell {
+  body.ao-page {
+    font: 16px/1.5 system-ui, sans-serif;
+    max-width: 960px;
+    margin: 2rem auto;
+    padding: 0 1rem;
+    color: #222;
+  }
+
+  .ao-page h2 {
+    margin-top: 2rem;
+    font-size: 1.25rem;
+  }
+
+  .ao-page code {
+    background: #f3f4f6;
+    color: #111827;
+    padding: 0 .25rem;
+    border-radius: 3px;
+  }
+
+  .ao-page pre {
+    background: #111827;
+    color: #e5e7eb;
+    padding: .8rem 1rem;
+    border-radius: 8px;
+    overflow: auto;
+    font-size: 14px;
+  }
+
+  .ao-page pre code {
+    background: none;
+    color: inherit;
+    padding: 0;
+  }
+
+  .ao-page .panel {
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: .8rem 1rem;
+    margin: .8rem 0;
+  }
+
+  .ao-page .row {
+    display: flex;
+    gap: .6rem;
+    align-items: center;
+    flex-wrap: wrap;
+    margin: .4rem 0;
+  }
+
+  .ao-page button {
+    font: inherit;
+    padding: .4rem .9rem;
+    border: 1px solid #888;
+    border-radius: 6px;
+    background: #fff;
+    cursor: pointer;
+  }
+
+  .ao-page button.primary {
+    background: #4f46e5;
+    color: #fff;
+    border-color: #4f46e5;
+  }
+
+  .ao-page .log {
+    font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace;
+    background: #f9fafb;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    padding: .5rem .7rem;
+    min-height: 2.5rem;
+    white-space: pre-wrap;
+  }
+
+  .ao-page .label {
+    font-weight: 600;
+    margin: 1.2rem 0 .3rem;
+  }
+
+  /* Tooltips for the library's data-tooltip labels; with a title, the native one is kept. */
+  [data-tooltip]:not([title]){position:relative}
+  [data-tooltip]:not([title]):hover::after, [data-tooltip]:not([title]):focus-visible::after { content:attr(data-tooltip); position:absolute; left:50%; top:calc(100% + 6px); transform:translateX(-50%); padding:.25rem .45rem; border-radius:5px; background:#111827; color:#fff; font:12px/1.3 system-ui, sans-serif; white-space:nowrap; z-index:50; pointer-events:none }
+  [data-tooltip].aurora-tip-end:not([title])::after { left: auto; right: 0; transform: none; }
+  /* The collapsed side panel is 46px wide and clips its content, so its tooltip would show as a
+     cut-off strip over the buttons. They keep their aria-label and data-tooltip instead. */
+  .aurora-side-panel [data-tooltip]:not([title])::after,
+  .aurora-side-panel [data-tooltip]:not([title]):hover::after,
+  .aurora-side-panel [data-tooltip]:not([title]):focus-visible::after { content: none; }
+}

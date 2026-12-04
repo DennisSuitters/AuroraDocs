@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AuroraDocs – page theme</title>
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<style>
+  body { font-family: system-ui, sans-serif; margin: 24px auto; max-width: 880px; padding: 0 16px; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+  pre { background: #f4f4f5; padding: 10px 12px; border-radius: 6px; overflow-x: auto; }
+</style>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body data-theme="">
+<!-- The page chooses the theme: empty = light, "dark", "hc" (high contrast). -->
+<main>
+  <header>
+    <h1>Page theme (<code>data-theme</code> on &lt;body&gt;)</h1>
+    <button id="toggle" type="button" aria-label="Theme: light — click to change the page theme">Theme: light</button>
+  </header>
+  <p>The button cycles <code>light &rarr; dark &rarr; hc &rarr; light</code> by writing
+  <code>data-theme</code> on <code>&lt;body&gt;</code>. The first editor was created with
+  <code>theme: 'auto'</code>, so it follows the attribute live; the second keeps its own
+  <code>'dark'</code> theme and ignores the page.</p>
+  <pre>&lt;body data-theme="dark"&gt;
+AuroraDocs.create('#e1', { theme: 'auto' });  // follows the page
+AuroraDocs.create('#e2', { theme: 'dark' });  // stays dark</pre>
+  <h2>theme: 'auto'</h2>
+  <div id="e1"><p>This editor follows the page theme.</p></div>
+  <h2>theme: 'dark' (fixed)</h2>
+  <div id="e2"><p>This editor stays dark whatever the page does.</p></div>
+<section class="ao-options" aria-labelledby="ao-options-page-theme-html">
+  <h2 id="ao-options-page-theme-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <p>The page button writes <code>data-theme</code> on the body; the first editor follows it and the second keeps its fixed theme.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>theme</code></td><td><code>'light'</code></td><td><code>'auto' (first editor), 'dark' (second)</code></td><td>Resolves to the page theme, or stays fixed. <code>'auto'</code> follows <code>data-theme</code> live.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+          <tr><td><code>plugins</code></td><td><code>[]</code></td><td><code>['wordcount']</code></td><td>Loads the word-count plugin in both editors.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Plugin options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>wordcount.chars</code></td><td><code>true</code></td><td>—</td><td>Show the character count next to the word count.</td></tr>
+      <tr><td><code>wordcount.selection</code></td><td><code>true</code></td><td>—</td><td>Show the count for the selection.</td></tr>
+      <tr><td><code>wordcount.onCount</code></td><td><code>null</code></td><td>—</td><td>Called with the counts after each update.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script>
+  var LABELS = { '': 'light', dark: 'dark', hc: 'high contrast' };
+  var CYCLE = ['', 'dark', 'hc'];
+  var i = 0;
+  document.getElementById('toggle').onclick = function () {
+    i = (i + 1) % CYCLE.length;
+    var t = CYCLE[i];
+    document.body.setAttribute('data-theme', t);
+    var label = 'Theme: ' + LABELS[t];
+    this.textContent = label;
+    this.setAttribute('aria-label', label + ' — click to change the page theme');
+  };
+  AuroraDocs.create('#e1', { theme: 'auto', plugins: ['wordcount'],
+    langPath: '../lang/', iconPath: '../icons/' });
+  AuroraDocs.create('#e2', { theme: 'dark', plugins: ['wordcount'],
+    langPath: '../lang/', iconPath: '../icons/' });
+</script>
+</body>
+</html>

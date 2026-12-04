@@ -1,0 +1,128 @@
+// Type-level usage of the public API. `npm run typecheck` compiles this with tsc --strict.
+import AuroraDocs, { AuroraDocs as Named, AuroraPlugin, AuroraPasteContext } from '../index';
+
+const editor: AuroraDocs = await AuroraDocs.create('#editor', {
+  theme: 'dark',
+  placement: 'top',
+  toolbarMenus: true,
+  toolbarStyle: 'text',
+  lang: 'de',
+  plugins: ['markdown'],
+  pluginOptions: {
+    markdown: { liveConvert: true, allowHtml: false },
+    limit: { mode: 'words', max: 500 }
+  },
+  search: { enabled: true },
+  wordcount: { chars: true, selection: false, onCount: (stats) => stats.words },
+  imageResize: { minSize: 32, step: 15 },
+  imageSlots: { onPick: (name, url, ref) => name + url + ref },
+  altPrompt: { fileName: false },
+  save: { url: '/save', method: 'POST', field: 'content' },
+  dialog: { engine: 'auto', openTransition: 'slide-up', duration: 200 }
+});
+
+// @ts-expect-error an unknown theme is a mistake the types should catch
+AuroraDocs.create('#editor', { theme: 'neon' });
+
+
+const created: Named = new AuroraDocs('#host', { initialContent: '<p>Hi</p>' }) as Named;
+const many: AuroraDocs = await AuroraDocs.create(document.querySelectorAll('.editor') as NodeListOf<HTMLElement>);
+const listed: AuroraDocs = await AuroraDocs.create(['#a', document.createElement('div')], [
+  { theme: 'dark' },
+  { initOnVisible: true, label: 'Second' }
+]);
+const byElement: AuroraDocs = await AuroraDocs.create('.editor', (element, index) => ({
+  label: element.id + ':' + index,
+  initOnVisible: true
+}));
+const named: AuroraDocs | null = AuroraDocs.get('#a');
+const all: AuroraDocs[] = AuroraDocs.instances();
+AuroraDocs.clearLanguageCache();
+many.focus(); listed.focus(); byElement.focus();
+named?.focus(); all.forEach((ed) => ed.focus());
+created.init().then((ed) => ed.focus());
+
+const html: string = editor.getHTML(true);
+const text: string = editor.getText();
+editor.setHTML(html).setData('id', 42);
+const stored: any = editor.getData('id');
+
+editor.on('change', ({ html }) => html.length > 0);
+editor.on('save', ({ html }, ed) => ed.notify(String(html.length)));
+editor.on('locked', ({ on }) => on);
+
+editor.toggleInline('bold');
+editor.setAlign('justify');
+editor.insertTable({ rows: 3, cols: 2, header: true });
+editor.tableSetColumnWidth(0, 120);
+editor.applyInlineStyle('color', '#e11d48');
+
+editor.addCommand({
+  name: 'today',
+  group: 'insert',
+  shortcut: 'Mod+Shift+D',
+  run: (ed) => ed.insertText(new Date().toISOString().slice(0, 10))
+});
+editor.addPasteHandler((ctx: AuroraPasteContext, ed) => {
+  if (!ctx.html) return false;
+  ed.insertText(ctx.text);
+  return true;
+});
+editor.addContextMenuHook((target) => [{ label: 'Inspect', run: () => console.log(target) }]);
+
+editor.registerModal('mine', (api) => {
+  const button = document.createElement('button');
+  button.textContent = 'Insert';
+  button.addEventListener('click', () => {
+    api.editor.insertText('x');
+    api.close();
+  });
+  api.foot.appendChild(button);
+});
+
+const plugin: AuroraPlugin = {
+  name: 'mine',
+  strings: { en: { mine: 'Mine' }, de: { mine: 'Meins' } },
+  init(ed, opts) {
+    return { greet: () => ed.insertText(String(opts.greeting || 'hello')) };
+  }
+};
+AuroraDocs.registerPlugin(plugin);
+AuroraDocs.loadPlugins('search').then((names: string[]) => names.join(','));
+AuroraDocs.sanitize('<p onclick="x()">ok</p>');
+AuroraDocs.pageTheme();
+AuroraDocs.VERSION;
+AuroraDocs.hasTables;
+
+editor.on('destroy', () => { text.trim(); });
+
+// The five built-in tools are methods on the editor, not plugin APIs.
+editor.openSearch('word', true);
+editor.searchCount().toFixed(0);
+editor.closeSearch();
+editor.wordCount().words;
+editor.refreshWordCount();
+editor.imageSlots().map((name) => name.toUpperCase());
+editor.checkAltText().map((src) => src.length);
+
+// Plugin APIs are typed per plugin, not `any`.
+editor.getPlugin('revisions').compare('before', 'current').then(({ segments, added }) => segments.length + added);
+editor.getPlugin('toc').entries().map((entry) => entry.level + entry.text);
+editor.getPlugin('limit').remaining();
+editor.getPlugin('link-check').run({ remote: false }).then((report) => report.ok);
+editor.getPlugin('a11y-check').run().then((report) => report.errors.length);
+editor.getPlugin('map').search('Berlin').then((places) => places[0]?.lat);
+editor.getPlugin('spreadsheet-paste').detect('<table></table>');
+editor.getPlugin('themeSelect').set('dark');
+editor.getPlugin('track-changes').acceptAll();
+// @ts-expect-error openSearch() takes text, not a number
+editor.openSearch(1);
+
+// Draft recovery.
+const draft = editor.draft();
+if (draft) draft.at.toFixed(0);
+editor.saveDraft();
+editor.restoreDraft();
+editor.discardDraft();
+AuroraDocs.create('#editor', { drafts: { storage: 'session', interval: 1200, restore: 'auto' } });
+AuroraDocs.create('#editor', { drafts: true });

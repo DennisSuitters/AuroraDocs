@@ -1,0 +1,18 @@
+{
+  "viewport": "1100x800",
+  "tolerance": {
+    "abs": 8,
+    "rel": 0.2
+  },
+  "metrics": {
+    "tabs": 4,
+    "groups": 13,
+    "commands": 25,
+    "quickAccess": 4,
+    "ribbonHeight": 243,
+    "tablistHeight": 26,
+    "panelHeight": 170,
+    "outlineWidth": 280,
+    "startInset": 6
+  }
+}

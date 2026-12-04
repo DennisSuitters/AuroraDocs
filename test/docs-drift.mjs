@@ -1,0 +1,409 @@
+// Documentation drift guard.
+//
+// The README option table, the API reference and the example pages each list editor options by
+// hand. This check keeps those lists honest against the two things that are actually true: the
+// declarations in index.d.ts and the example files on disk. It catches the failures that have
+// bitten this project before: an option that is documented but not typed, a typed option that is
+// not documented, a documented method that does not exist, and an example page missing from the
+// demo's list.
+import fs from 'fs';
+import path from 'path';
+import vm from 'node:vm';
+import { measureBuffer } from '../scripts/compressed-size.mjs';
+import { fileURLToPath } from 'url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+let ok = 0, total = 0;
+const problems = [];
+function check(name, pass, detail) {
+  total++;
+  if (pass) ok++;
+  else problems.push({ name, detail: detail || '' });
+  console.log((pass ? 'PASS ' : 'FAIL ') + name + (pass || !detail ? '' : '\n      ' + String(detail).replace(/\n/g, '\n      ')));
+}
+
+const README = read('README.md');
+const API = read('docs/API.md');
+const OPTIONS = read('docs/OPTIONS.md');
+const DTS = read('index.d.ts');
+
+// The option interfaces that nest inside AuroraDocsOptions. Each one's fields are documented either
+// as a table row or as an object key in backticks, and the check derives them from the types: there
+// is no hand-written list of nested names to fall behind.
+const OPTION_INTERFACES = ['AuroraDocsOptions', 'AuroraCallbacks', 'AuroraSaveOptions',
+  'AuroraAutosaveOptions', 'AuroraDraftsOptions', 'AuroraDialogOptions', 'AuroraFileManagerOptions',
+  'AuroraShortcutOptions', 'AuroraCodeViewOptions', 'AuroraSanitizeOverrides',
+  'AuroraRibbonOptions', 'AuroraRibbonTab', 'AuroraPrintOptions'];
+
+/** The body of a top-level interface, or '' when the declaration is missing. */
+function interfaceSource(name) {
+  const start = DTS.indexOf('export interface ' + name + ' ');
+  if (start < 0) return '';
+  return DTS.slice(start, DTS.indexOf('\n}', start));
+}
+
+/* ---------- README option table ---------- */
+
+const optionsStart = README.indexOf('\n## Options');
+const optionsEnd = README.indexOf('\n### CodeMirror source view', optionsStart);
+if (optionsStart < 0 || optionsEnd < 0) {
+  console.error('docs-drift: cannot find the Options section in README.md');
+  process.exit(1);
+}
+const optionsSection = README.slice(optionsStart, optionsEnd);
+
+/** Every `name` in the first cell of an option row; the callbacks row names four. */
+const readmeOptions = new Set();
+for (const line of optionsSection.split('\n')) {
+  if (!line.startsWith('| `')) continue;
+  const firstCell = line.slice(0, line.indexOf('|', 2));
+  for (const m of firstCell.matchAll(/`([A-Za-z][\w.]*)`/g)) readmeOptions.add(m[1]);
+}
+
+const dtsOptionKeys = new Set();
+{
+  const start = DTS.indexOf('export interface AuroraDocsOptions');
+  const body = DTS.slice(start, DTS.indexOf('\n}', start));
+  for (const m of body.matchAll(/^\s+([A-Za-z][\w]*)\??:/gm)) dtsOptionKeys.add(m[1]);
+}
+const callbackKeys = new Set();
+{
+  const start = DTS.indexOf('export interface AuroraCallbacks');
+  const body = DTS.slice(start, DTS.indexOf('\n}', start));
+  for (const m of body.matchAll(/^\s+([A-Za-z][\w]*)\??:/gm)) callbackKeys.add(m[1]);
+}
+
+const missingFromTypes = [...readmeOptions].filter((n) => !dtsOptionKeys.has(n) && !callbackKeys.has(n));
+check('every option in the README table is declared in index.d.ts', missingFromTypes.length === 0,
+  missingFromTypes.map((n) => `README documents "${n}", index.d.ts does not declare it`).join('\n'));
+
+const missingFromReadme = [...dtsOptionKeys].filter((n) => !readmeOptions.has(n));
+check('every option declared in index.d.ts is in the README table', missingFromReadme.length === 0,
+  missingFromReadme.map((n) => `index.d.ts declares "${n}", the README table does not list it`).join('\n'));
+
+/* ---------- complete options reference ---------- */
+
+// docs/OPTIONS.md is the exhaustive list. It must name every top-level typed option and every nested
+// field that has caused a gap before; the README table is only the short overview.
+const optionsDocNames = new Set([...OPTIONS.matchAll(/^\| `([A-Za-z][\w.]*)`/gm)].map((m) => m[1]));
+const missingFromOptionsDoc = [...dtsOptionKeys].filter((n) => !optionsDocNames.has(n) && !callbackKeys.has(n));
+check('every top-level option is in docs/OPTIONS.md', missingFromOptionsDoc.length === 0,
+  missingFromOptionsDoc.map((n) => `index.d.ts declares "${n}", docs/OPTIONS.md does not list it`).join('\n'));
+// A nested field counts as documented when it has its own row, or when it is shown as an object key
+// in backticks (`{ id, label, members: [...] }`), which is how the tab and shortcut shapes are
+// written. The field list comes from the interfaces, not from a list kept here.
+const documentedNestedKeys = new Set();
+const missingOptionInterfaces = [];
+for (const name of OPTION_INTERFACES) {
+  if (name === 'AuroraDocsOptions' || name === 'AuroraCallbacks') continue;
+  const body = interfaceSource(name);
+  if (!body) { missingOptionInterfaces.push(name); continue; }
+  for (const m of body.matchAll(/^\s+([A-Za-z][\w]*)\??:/gm)) documentedNestedKeys.add(m[1]);
+}
+const keyMentioned = (name) => new RegExp('`[^`\\n]*\\b' + name + '\\s*[:,}]').test(OPTIONS);
+const missingNested = [...documentedNestedKeys]
+  .filter((name) => !optionsDocNames.has(name) && !keyMentioned(name))
+  .sort();
+check('every nested option field in index.d.ts is documented in docs/OPTIONS.md',
+  missingOptionInterfaces.length === 0 && missingNested.length === 0,
+  missingOptionInterfaces.length
+    ? 'index.d.ts is missing ' + missingOptionInterfaces.join(', ')
+    : missingNested.map((name) => '"' + name + '" is declared but has no row or object-key mention').join('\n'));
+
+// The other direction: a row that no longer names a declared field is stale documentation.
+const inventedOptions = [...optionsDocNames]
+  .filter((name) => !new RegExp('\\b' + name + '\\??\\s*:').test(DTS))
+  .sort();
+check('every option named in docs/OPTIONS.md is declared in index.d.ts',
+  inventedOptions.length === 0,
+  inventedOptions.map((name) => 'docs/OPTIONS.md documents "' + name + '", index.d.ts does not declare it').join('\n'));
+
+/* ---------- documented defaults ---------- */
+
+// OPTIONS.md states the value used when an option is omitted. Read that table from the file and the
+// real values from DEFAULT_OPTIONS in the core, so a changed default cannot leave the reference
+// saying something the editor no longer does. Prose defaults ("on coarse pointers") are skipped.
+const coreSource = read('js/auroradocs.js');
+const fontsStart = coreSource.indexOf('var DEFAULT_FONTS =');
+const defaultsStart = coreSource.indexOf('var DEFAULT_OPTIONS =');
+const featuresStart = coreSource.indexOf('var FEATURE_DEFAULTS =');
+let defaults = null;
+if (fontsStart >= 0 && defaultsStart > fontsStart && featuresStart > defaultsStart) {
+  try {
+    defaults = vm.runInNewContext(coreSource.slice(fontsStart, featuresStart) + '\nDEFAULT_OPTIONS',
+      Object.create(null));
+  } catch { /* reported by the check below */ }
+}
+
+let section = '';
+let comparedDefaults = 0;
+const wrongDefaults = [];
+for (const line of OPTIONS.split('\n')) {
+  if (/^##\s+/.test(line)) { section = ''; continue; }
+  const heading = /^###\s+`([A-Za-z][\w]*)` object/.exec(line);
+  if (heading) { section = heading[1]; continue; }
+  if (!line.startsWith('| `')) continue;
+  const cells = line.split('|').map((cell) => cell.trim());
+  const name = (/^`([A-Za-z][\w.]*)`$/.exec(cells[1]) || [])[1];
+  const literal = cells[2] && /^`([^`]+)`$/.exec(cells[2]);
+  if (!name || !literal || !/^(?:null|true|false|-?\d|\[|\{|['"])/.test(literal[1])) continue;
+  let expected;
+  try { expected = vm.runInNewContext('(' + literal[1] + ')', Object.create(null)); } catch { continue; }
+  const parent = section ? defaults && defaults[section] : defaults;
+  const actual = parent && typeof parent === 'object' ? parent[name] : undefined;
+  if (actual === undefined) continue;
+  comparedDefaults++;
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    wrongDefaults.push('`' + (section ? section + '.' : '') + name + '` says ' + literal[1]
+      + ', DEFAULT_OPTIONS has ' + JSON.stringify(actual));
+  }
+}
+check('every documented default matches DEFAULT_OPTIONS',
+  comparedDefaults >= 25 && wrongDefaults.length === 0,
+  defaults === null
+    ? 'cannot evaluate DEFAULT_OPTIONS in js/auroradocs.js'
+    : wrongDefaults.join('\n') || 'only ' + comparedDefaults + ' defaults were comparable');
+
+/* ---------- API reference: public methods ---------- */
+
+const methodsStart = API.indexOf('\n## Public methods');
+const methodsEnd = API.indexOf('\n## Events', methodsStart);
+const methodsSection = API.slice(methodsStart, methodsEnd);
+const apiMethods = new Set();
+for (const m of methodsSection.matchAll(/^\|\s*`([a-zA-Z][\w]*)\(/gm)) apiMethods.add(m[1]);
+
+const undocumentedTypes = [];
+for (const name of apiMethods) {
+  if (!new RegExp('\\b' + name + '\\s*\\(').test(DTS)) undocumentedTypes.push(name);
+}
+check('every method in the API reference is declared in index.d.ts', undocumentedTypes.length === 0,
+  undocumentedTypes.map((n) => `docs/API.md documents ${n}(), index.d.ts does not declare it`).join('\n'));
+
+/* ---------- example pages ---------- */
+
+const examplesDir = path.join(ROOT, 'examples');
+const examplePages = fs.readdirSync(examplesDir).filter((f) => f.endsWith('.html')).sort();
+const indexHtml = read('index.html');
+const linked = new Set();
+for (const m of indexHtml.matchAll(/examples\/([a-z0-9-]+\.html)/g)) linked.add(m[1]);
+const unlisted = examplePages.filter((f) => !linked.has(f));
+const dangling = [...linked].filter((f) => !fs.existsSync(path.join(examplesDir, f)));
+check('index.html links every example page', unlisted.length === 0,
+  unlisted.map((f) => `examples/${f} is not linked from index.html`).join('\n'));
+check('every example page index.html links exists', dangling.length === 0,
+  dangling.map((f) => `index.html links examples/${f}, which is not on disk`).join('\n'));
+
+/* ---------- options tables on the example pages ---------- */
+
+// Example tables name plugin options without their pluginOptions wrapper (snippets.index) and the
+// two AuroraFM pages list AuroraFM's own options, so those bases are legitimate too.
+const manifest = JSON.parse(read('plugins/manifest.json'));
+const shippedPlugins = (manifest.modules || []).concat(manifest.plugins || []);
+const pluginNames = new Set(shippedPlugins.map((p) => p.name));
+
+/* ---------- shipped plugin catalog ---------- */
+
+// The API reference carries the site's plugin index in Markdown. Keep it equal to the manifest and
+// make its example references real pages, or the primary documentation drifts from what ships.
+const catalogStart = API.indexOf('### Shipped plugins');
+const catalogEnd = API.indexOf('### Writing a plugin', catalogStart);
+const catalogRows = catalogStart >= 0 && catalogEnd > catalogStart
+  ? API.slice(catalogStart, catalogEnd).split('\n').filter((line) => line.startsWith('| `')).map((line) => {
+    const cells = line.split('|').map((cell) => cell.trim());
+    return {
+      name: (cells[1].match(/`([^`]+)`/) || [])[1],
+      source: (cells[2].match(/`([^`]+)`/) || [])[1],
+      examples: [...(cells[4] || '').matchAll(/`([^`]+)`/g)].map((m) => m[1])
+    };
+  }) : [];
+const catalogNames = new Set(catalogRows.map((row) => row.name));
+check('the shipped plugin table lists every manifest entry',
+  catalogRows.length === shippedPlugins.length && shippedPlugins.every((p) => catalogNames.has(p.name)),
+  catalogRows.length + ' rows for ' + shippedPlugins.length + ' entries');
+check('every shipped plugin table source exists',
+  catalogRows.every((row) => row.source && fs.existsSync(path.join(ROOT, row.source))),
+  catalogRows.filter((row) => !row.source || !fs.existsSync(path.join(ROOT, row.source))).map((row) => row.name).join(', '));
+check('every example named by the shipped plugin table exists',
+  catalogRows.every((row) => row.examples.every((name) => fs.existsSync(path.join(examplesDir, name + '.html')))),
+  catalogRows.flatMap((row) => row.examples.filter((name) => !fs.existsSync(path.join(examplesDir, name + '.html'))).map((name) => row.name + ': ' + name)).join(', '));
+const fmOptions = new Set();
+{
+  const fm = read('vendor/fm.d.ts');
+  for (const m of fm.matchAll(/^\s+([a-zA-Z][\w]*)\??:/gm)) fmOptions.add(m[1]);
+}
+const knownOptions = new Set([...readmeOptions, ...pluginNames, ...fmOptions, 'pluginOptions', 'features']);
+const optionBase = (text) => text.replace(/[.[].*$/, '').replace(/^['"]|['"]$/g, '');
+const badExampleOptions = [];
+let optionRows = 0;
+
+for (const file of examplePages) {
+  const html = fs.readFileSync(path.join(examplesDir, file), 'utf8');
+  const section = html.slice(html.indexOf('class="ao-options"'));
+  if (!html.includes('class="ao-options"')) continue;
+  // Each options table: its caption says what it lists, then the first cell of each row names
+  // the option. Function tables are labelled differently and are not options.
+  for (const table of section.matchAll(/<table[^>]*>([\s\S]*?)<\/table>/g)) {
+    const body = table[1];
+    const caption = (/<caption[^>]*>([\s\S]*?)<\/caption>/.exec(body) || [, ''])[1];
+    const head = (/<thead[^>]*>([\s\S]*?)<\/thead>/.exec(body) || [, ''])[1];
+    if (!/option/i.test(caption) || !/option/i.test(head)) continue;
+    for (const row of body.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)) {
+      const cell = (/<td[^>]*>([\s\S]*?)<\/td>/.exec(row[1]) || null);
+      if (!cell) continue;
+      const code = /<code>([\s\S]*?)<\/code>/.exec(cell[1]);
+      if (!code) continue;
+      const name = optionBase(code[1].replace(/<[^>]+>/g, '').trim());
+      if (!name) continue;
+      optionRows++;
+      if (!knownOptions.has(name)) badExampleOptions.push(`${file}: "${name}" is not an editor option (row: ${code[1].slice(0, 60)})`);
+    }
+  }
+}
+check('every option named in an example options table is a real option', badExampleOptions.length === 0,
+  badExampleOptions.join('\n'));
+check('the example pages document their options', optionRows > 60, `only ${optionRows} option rows found across ${examplePages.length} pages`);
+
+// The gallery promises that every example ends with its own options section. An example that has
+// none is easy to miss because the aggregate row count above still passes.
+const examplesWithoutOptions = examplePages.filter((file) => !read('examples/' + file).includes('class="ao-options"'));
+check('every example page has an options section', examplesWithoutOptions.length === 0,
+  examplesWithoutOptions.map((file) => 'examples/' + file + ' has no class="ao-options" section').join('\n'));
+
+/* ---------- source links ---------- */
+
+// The Markdown is shipped and read on its own, not only through the build. Every relative link and
+// image must resolve from the source file's own folder, so a moved screenshot fails here rather
+// than only in a rendered page that the build rewrote.
+const sourceFiles = ['README.md', 'SECURITY-NOTES.md', 'CHANGELOG.md',
+  ...fs.readdirSync(path.join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).sort().map((f) => 'docs/' + f),
+  ...fs.readdirSync(path.join(ROOT, 'examples'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(ROOT, 'examples', entry.name, 'README.md')))
+    .map((entry) => 'examples/' + entry.name + '/README.md')];
+const missingSourceLinks = [];
+for (const file of sourceFiles) {
+  for (const match of read(file).matchAll(/!?\[[^\]]*\]\(([^)\s]+)\)/g)) {
+    const href = match[1];
+    if (/^(?:[a-z][a-z0-9+.-]*:|#)/i.test(href)) continue;
+    const target = path.resolve(path.dirname(path.join(ROOT, file)), href.split('#')[0]);
+    if (!fs.existsSync(target)) missingSourceLinks.push(file + ' -> ' + href);
+  }
+}
+check('every relative link and image in a Markdown source resolves from its own folder',
+  missingSourceLinks.length === 0, missingSourceLinks.join('\n'));
+
+/* ---------- bundle and plugin sizes ---------- */
+
+// Size numbers are the easiest documentation to leave stale. Compare every published figure with
+// the file it describes: the API table (size, gzip, brotli), the plugin table, and the README prose.
+// Same measurement as the report and the budget check (scripts/compressed-size.mjs).
+const kb = (bytes) => (bytes / 1024).toFixed(1);
+const gzipKB = (buf) => kb(measureBuffer(buf).gzip);
+const brotliKB = (buf) => kb(measureBuffer(buf).brotli);
+
+const sizeRows = [...API.matchAll(/^\| `(dist\/[\w.]+?\.min\.(?:js|css))` \| ([\d.]+) KB(?: \(([\d.]+) KB gzip(?:, ([\d.]+) KB brotli)?\))? \|$/gm)]
+  .map((m) => ({ file: m[1], size: m[2], gzip: m[3], brotli: m[4] }));
+const wrongSizes = [];
+for (const row of sizeRows) {
+  const full = path.join(ROOT, row.file);
+  if (!fs.existsSync(full)) { wrongSizes.push(row.file + ' is documented but not on disk'); continue; }
+  const buf = fs.readFileSync(full);
+  if (kb(buf.length) !== row.size) wrongSizes.push(row.file + ': says ' + row.size + ' KB, is ' + kb(buf.length) + ' KB');
+  if (row.gzip && gzipKB(buf) !== row.gzip) wrongSizes.push(row.file + ': says ' + row.gzip + ' KB gzip, is ' + gzipKB(buf) + ' KB');
+  if (row.brotli && brotliKB(buf) !== row.brotli) wrongSizes.push(row.file + ': says ' + row.brotli + ' KB brotli, is ' + brotliKB(buf) + ' KB');
+}
+check('the documented bundle sizes match the files', sizeRows.length >= 4 && wrongSizes.length === 0,
+  wrongSizes.join('\n') || 'no size rows found in docs/API.md');
+
+// A plugin's size row names its file inside its folder: `search/aurora-search.js`.
+const pluginRows = [...API.matchAll(/^\| `((?:[\w-]+\/)?aurora-[\w-]+\.js)` \| ([\d.]+) KB \| ([\d.]+) KB \| ([\d.]+) KB \| ([\d.]+) KB \|$/gm)];
+const wrongPluginSizes = [];
+for (const m of pluginRows) {
+  const compressed = [[m[1].replace(/\.js$/, '.min.js'), m[4], 'gzip'], [m[1].replace(/\.js$/, '.min.js'), m[5], 'brotli']];
+  for (const [file, documented] of [[m[1], m[2]], [m[1].replace(/\.js$/, '.min.js'), m[3]]]) {
+    const full = path.join(ROOT, 'plugins', file);
+    if (!fs.existsSync(full)) { wrongPluginSizes.push(file + ' is documented but not on disk'); continue; }
+    const actual = kb(fs.statSync(full).size);
+    if (actual !== documented) wrongPluginSizes.push(file + ': says ' + documented + ' KB, is ' + actual + ' KB');
+  }
+  for (const [file, documented, kind] of compressed) {
+    const actual = kb(measureBuffer(fs.readFileSync(path.join(ROOT, 'plugins', file)))[kind]);
+    if (actual !== documented) wrongPluginSizes.push(file + ' ' + kind + ': says ' + documented + ' KB, is ' + actual + ' KB');
+  }
+}
+check('the documented plugin sizes match the files', pluginRows.length >= 30 && wrongPluginSizes.length === 0,
+  wrongPluginSizes.join('\n') || 'no plugin rows found in docs/API.md');
+
+const fullBuf = fs.readFileSync(path.join(ROOT, 'dist/auroradocs.full.min.js'));
+const liteBuf = fs.readFileSync(path.join(ROOT, 'dist/auroradocs.lite.min.js'));
+const coreBuf = fs.readFileSync(path.join(ROOT, 'dist/auroradocs.min.js'));
+const readmeFull = /full\.min\.js` is the core \*\*plus every shipped plugin\*\* in one file \(([\d.]+) KB,\s*([\d.]+) KB gzip\)/.exec(README);
+const readmeLite = /lite\.min\.js` leaves out table editing and column resizing \(([\d.]+) KB, ([\d.]+) KB\s*gzip, against ([\d.]+) KB/.exec(README);
+const readmeProblems = [];
+if (!readmeFull) readmeProblems.push('README full-bundle sentence not found');
+else {
+  if (readmeFull[1] !== kb(fullBuf.length)) readmeProblems.push('full bundle: says ' + readmeFull[1] + ' KB, is ' + kb(fullBuf.length) + ' KB');
+  if (readmeFull[2] !== gzipKB(fullBuf)) readmeProblems.push('full bundle gzip: says ' + readmeFull[2] + ', is ' + gzipKB(fullBuf));
+}
+if (!readmeLite) readmeProblems.push('README lite-bundle sentence not found');
+else {
+  if (readmeLite[1] !== kb(liteBuf.length)) readmeProblems.push('lite bundle: says ' + readmeLite[1] + ' KB, is ' + kb(liteBuf.length) + ' KB');
+  if (readmeLite[2] !== gzipKB(liteBuf)) readmeProblems.push('lite bundle gzip: says ' + readmeLite[2] + ', is ' + gzipKB(liteBuf));
+  if (readmeLite[3] !== gzipKB(coreBuf)) readmeProblems.push('core gzip: says ' + readmeLite[3] + ', is ' + gzipKB(coreBuf));
+}
+check('the README bundle figures match the files', readmeProblems.length === 0, readmeProblems.join('\n'));
+
+/* ---------- shipped plugin count ---------- */
+
+const shippedCount = (manifest.modules || []).length + (manifest.plugins || []).length;
+const countClaims = [
+  ['README', /all (\d+) plugins/, README],
+  ['docs/API.md', /all (\d+) plugin files/, API]
+];
+const wrongCounts = countClaims
+  .map(([where, re, text]) => {
+    const m = re.exec(text);
+    if (!m) return where + ' does not state how many plugin files ship';
+    return Number(m[1]) === shippedCount ? null : where + ' says ' + m[1] + ', the manifest has ' + shippedCount;
+  })
+  .filter(Boolean);
+check('the documented plugin count matches the manifest', wrongCounts.length === 0, wrongCounts.join('\n'));
+
+/* ---------- changelog claims ---------- */
+
+// A stale "known limit" once described the regex sanitiser in save.php after it had been replaced.
+const CHANGELOG = read('CHANGELOG.md');
+check('the changelog does not describe the removed regex sanitiser as current',
+  !/Its regex sanitiser can be bypassed/i.test(CHANGELOG),
+  'CHANGELOG.md still says filemanager/save.php uses a regex sanitiser');
+
+/* ---------- the demo page's options block ---------- */
+
+// index.html is hand-written and is the page a reader copies from, so its sample is the most likely
+// place to fall behind the types. The markers around the sample let this check compare it with
+// index.d.ts instead of trusting it to stay complete.
+const DEMO = read('index.html');
+const demoStart = DEMO.indexOf('<!-- options:start -->');
+const demoEnd = DEMO.indexOf('<!-- options:end -->', demoStart + 1);
+const demoOptions = demoStart >= 0 && demoEnd > demoStart ? DEMO.slice(demoStart, demoEnd) : '';
+const declaredOptionKeys = new Set();
+const missingDemoInterfaces = [];
+for (const name of OPTION_INTERFACES) {
+  const body = interfaceSource(name);
+  if (!body) { missingDemoInterfaces.push(name); continue; }
+  for (const m of body.matchAll(/^\s+([A-Za-z][\w]*)\??:/gm)) declaredOptionKeys.add(m[1]);
+}
+const missingFromDemo = [...declaredOptionKeys]
+  .filter((name) => !new RegExp('(?:^|[^\\w.$])' + name + '\\s*:', 'm').test(demoOptions))
+  .sort();
+check('the demo options block names every option and nested field',
+  demoOptions.length > 0 && missingDemoInterfaces.length === 0 && missingFromDemo.length === 0,
+  demoOptions.length === 0
+    ? 'the <!-- options:start --> / <!-- options:end --> markers are missing from index.html'
+    : missingDemoInterfaces.length
+      ? 'index.d.ts is missing ' + missingDemoInterfaces.join(', ')
+      : 'index.html does not name: ' + missingFromDemo.join(', '));
+
+console.log(ok + '/' + total + ' documentation drift checks pass');
+process.exit(ok === total ? 0 : 1);

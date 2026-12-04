@@ -1,0 +1,9 @@
+{
+  "name": "tracked changes import as ins and del with their author",
+  "parts": {
+    "word/document.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body><w:p><w:r><w:t xml:space=\"preserve\">Kept </w:t></w:r><w:ins w:id=\"1\" w:author=\"Ada\" w:date=\"2024-01-01T00:00:00Z\"><w:r><w:t>new words</w:t></w:r></w:ins><w:del w:id=\"2\" w:author=\"Bob\" w:date=\"2024-01-02T00:00:00Z\"><w:r><w:delText>old words</w:delText></w:r></w:del></w:p></w:body></w:document>"
+  },
+  "text": { "ins.docx-ins": "new words", "del.docx-del": "old words" },
+  "attributes": { "ins.docx-ins": { "title": "Ada" }, "del.docx-del": { "title": "Bob" } },
+  "report": { "paragraphs": 1 }
+}

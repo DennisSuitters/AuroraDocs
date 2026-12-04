@@ -1,0 +1,160 @@
+name: size-latest
+
+# Two questions, two jobs.
+#
+# `pinned` rebuilds on the Node version .nvmrc records — the one the baseline was measured with —
+# so bytes must match exactly. Any source move fails, and so does a compressed-only move, because
+# the same Node, zlib and minifier cannot produce different bytes from identical sources. That is
+# the failure the tracking issue is for: it means the baseline is stale or hand-edited.
+#
+# `probe` rebuilds on two newer Node versions and answers "what would upgrading ship?": the newest
+# release, and the newest 22.x patch, which is the upgrade that will actually happen while .nvmrc is
+# on 22. Both are information, never a gate. Comparing bytes across machines is safe in a way timings
+# are not: bytes are deterministic for a source tree and compressor, and the environment is recorded
+# and compared explicitly, so the same bytes cannot come from a different machine.
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+# A dispatch during the weekly run would race the tracking issue.
+concurrency:
+  group: size-latest
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  pinned:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    # Pin the OS image, which supplies the C library the Node build links against. The full image is
+    # needed for git, which actions/checkout uses; the slim image has none.
+    container: node:22-bookworm
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Rebuild and compare with the committed baseline
+        run: |
+          npm run build
+          # The committed hashes are what catch a different runner image or toolchain moving bytes;
+          # the generated pages are hashed too, so the renderer is covered and this has to build them.
+          npm run docs:build
+          node scripts/dist-hashes.mjs --check
+          status=0
+          node scripts/size-summary.mjs --fail-on-change > size-pinned.md || status=$?
+          cat size-pinned.md >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -eq 0 ]; then
+            echo "No size change against size-baseline.json on $(node -v)."
+            exit 0
+          fi
+          if [ "$status" -eq 2 ]; then
+            echo "::error::Compressed bytes moved on identical sources in the same environment, which the same Node, zlib and minifier cannot do. Check for a hand-edited or stale size-baseline.json, then re-measure with npm run sizes:write."
+          else
+            echo "::error::Source bytes differ from size-baseline.json; review the run summary before re-baselining."
+          fi
+          exit "$status"
+      # The report is only read when the gate fails; a passing run needs no artifact.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure()
+        with:
+          name: size-latest
+          path: size-pinned.md
+          if-no-files-found: ignore
+          retention-days: 7
+
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    # The comparison is informational; a build that fails is not. Each step carries its own
+    # continue-on-error so a broken build on a new Node is visible instead of looking like drift.
+    container: node:22-bookworm
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The upgrade that will actually happen: .nvmrc pins 22.23.5.
+          - node: '22.x'
+            label: newest 22.x
+          # And what a jump to the next major would ship.
+          - node: node
+            label: newest release
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - name: Build with this Node
+        run: npm run build
+      - name: Report what this Node would ship
+        continue-on-error: true
+        run: |
+          node scripts/size-summary.mjs > size-probe.md || true
+          {
+            echo '## ${{ matrix.label }}, for information'
+            echo
+            echo "The same sources built with \`$(node -v)\`. This is not a gate: the weekly comparison is \`pinned\`."
+            echo
+            cat size-probe.md
+          } >> "$GITHUB_STEP_SUMMARY"
+          if grep -q 'Compressed bytes moved with identical sources' size-probe.md; then
+            echo "::notice::Node $(node -v) compresses these sources differently from the recorded baseline. Nothing to fix now; re-baseline deliberately with npm run sizes:write when that upgrade is intended."
+          fi
+
+  # The container has no `gh`, and this job must not need one. It runs only for the schedule, so a
+  # manual dispatch cannot close an issue that a real scheduled failure opened, and skips a
+  # cancelled run: a cancellation is not a failure to report.
+  track:
+    needs: [pinned, probe]
+    if: ${{ !cancelled() && github.event_name == 'schedule' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: needs.pinned.result != 'success'
+        continue-on-error: true
+        with:
+          name: size-latest
+          path: /tmp/size-latest
+      # Step status functions do not see `needs`, so the gate names the result explicitly.
+      - name: Open or update the tracking issue on failure
+        if: needs.pinned.result != 'success'
+        run: |
+          {
+            echo "The weekly \`size-latest\` run failed on $(date -u +%F). It rebuilds on the Node"
+            echo "version recorded in \`.nvmrc\` and compares the result with \`size-baseline.json\`."
+            echo "It fails when the source bytes moved, or when compressed bytes moved with an"
+            echo "identical environment."
+            echo
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo
+            if [ -s /tmp/size-latest/size-pinned.md ]; then
+              head -n 100 /tmp/size-latest/size-pinned.md
+            else
+              echo "No report was written; see the run log."
+            fi
+          } > /tmp/issue-body.md
+          bash scripts/track-issue.sh fail "Scheduled size-latest run is failing" /tmp/issue-body.md
+      - name: Close the tracking issue when the run passes
+        if: needs.pinned.result == 'success'
+        run: bash scripts/track-issue.sh pass "Scheduled size-latest run is failing" || echo "::warning::could not close the tracking issue"

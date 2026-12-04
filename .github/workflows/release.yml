@@ -1,0 +1,78 @@
+name: Release
+
+# Publishing is driven by a version tag: `git tag -a v1.1.0 -m 1.1.0 && git push --follow-tags`.
+# npm provenance needs the id-token permission, and the tag must match package.json.
+on:
+  push:
+    tags:
+      - 'v*'
+
+# Two tags published at once would race for the registry; queue them.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      # The committed dist must be exactly what the sources build, including the readable twins and
+      # the plugin files that `npm run check` does not rebuild.
+      - run: npm run build:check
+      - run: npm run check
+      # What `npm pack` would ship, before it is published: publish is the one step here that cannot
+      # be undone, and a wrong `files` entry or a missing dist file would otherwise be found from the
+      # registry afterwards (see the post-publish comparison below).
+      - name: The tarball would contain the distribution
+        run: node test/pack-budget.mjs
+      # The file list is not enough: a tarball whose dist/ files differ from the checkout passes the
+      # check above and is only caught after publishing, when it is already irreversible. Packing and
+      # comparing the contents first makes the post-publish comparison a confirmation, not the alarm.
+      - name: The packed tarball contains this checkout
+        run: |
+          rm -rf /tmp/aurora-pack && mkdir -p /tmp/aurora-pack/tree
+          npm pack --pack-destination /tmp/aurora-pack >/dev/null
+          tar -xzf /tmp/aurora-pack/*.tgz -C /tmp/aurora-pack/tree
+          node scripts/published-diff.mjs --dir /tmp/aurora-pack/tree/package
+      - name: The tag matches package.json
+        run: |
+          node -e "const v=require('./package.json').version; const t=process.env.GITHUB_REF_NAME.replace(/^v/,''); if(v!==t){console.error('tag '+t+' != version '+v);process.exit(1)}"
+      - run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      # What users install is the registry's tarball, not this checkout: fetch it back and compare,
+      # so a wrong `files` list or a stale dist is caught by the release rather than by a user.
+      - name: Verify what the registry serves
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          dir=$(mktemp -d)
+          for attempt in $(seq 1 10); do
+            if npm pack "auroradocs@$version" --pack-destination "$dir" --silent > /dev/null 2>&1; then
+              break
+            fi
+            echo "the registry does not serve $version yet (attempt $attempt); waiting"
+            sleep 6
+          done
+          tarball=""
+          for candidate in "$dir"/*.tgz; do
+            [ -e "$candidate" ] && tarball="$candidate"
+          done
+          if [ -z "$tarball" ]; then
+            echo "::error::the registry never served $version; the release needs a manual check"
+            exit 1
+          fi
+          tar -xzf "$tarball" -C "$dir"
+          node scripts/published-diff.mjs --dir "$dir/package"

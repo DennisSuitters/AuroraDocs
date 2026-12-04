@@ -1,0 +1,26 @@
+import { chromium } from 'playwright-core';
+const BASE = process.env.AD_BASE || 'http://127.0.0.1:8765';
+const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/chromium', args: ['--no-sandbox'] });
+const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
+const errs = []; p.on('pageerror', e => errs.push(e.message));
+await p.goto(`${BASE}/index.html`, { waitUntil: 'load' });
+await p.waitForFunction(() => window.auroraEditors && window.auroraEditors.top, null, { timeout: 10000 });
+await p.evaluate(() => window.auroraEditors.top.setHTML('<p>Original text</p>'));
+await p.locator('#editor-top button[data-cmd="moreMenu"]').click(); await p.locator('.aurora-popover-item', { hasText: /SEO/ }).first().click();;
+await p.waitForSelector('#editor-top .aurora-seo-busy', { timeout: 2000 });
+// Try to type while the overlay is up, via a focused caret and real key presses.
+await p.evaluate(() => { const ed = document.querySelector('#editor-top .aurora-editable'); ed.focus(); });
+await p.keyboard.type('XYZ');
+const during = await p.evaluate(() => window.auroraEditors.top.getText());
+const editable = await p.getAttribute('#editor-top .aurora-editable', 'contenteditable');
+await p.waitForSelector('#editor-top .aurora-seo-busy', { state: 'detached', timeout: 4000 });
+await p.evaluate(() => document.querySelector('#editor-top .aurora-editable').focus());
+await p.keyboard.type('!');
+const after = await p.evaluate(() => window.auroraEditors.top.getText());
+console.log('during check: contenteditable =', editable, '| text =', JSON.stringify(during));
+console.log('after check typed "!": text =', JSON.stringify(after));
+console.log('page errors:', errs.length);
+const locked = editable === 'false' && !during.includes('XYZ');
+const unlocked = after.includes('!');
+console.log(locked && unlocked ? 'PASS typing locked during check, unlocked after' : 'FAIL');
+await b.close();

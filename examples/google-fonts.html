@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – Google Fonts</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<style>
+  pre { background: #f6f6f6; color: #111827; border-radius: 6px; }
+</style>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body class="ao-page">
+<main>
+<h1>Google Fonts plugin</h1>
+<p>Select some text in the editor, then press <strong>Google Fonts</strong> and choose a font. The
+font is applied to the selection and added to the font menu.</p>
+
+<div id="editor"><p>Select this sentence, then choose a Google font from the toolbar.</p></div>
+
+<h2>How it is set up</h2>
+<pre><code>AuroraDocs.create('#editor', {
+  iconPath: '../icons/',
+  langPath: '../lang/',
+  plugins: ['google-fonts'],
+  pluginOptions: {
+    'google-fonts': { weights: '400;700', apply: true, preload: ['Roboto'] }
+  },
+  externalFonts: [
+    { name: 'Lobster', family: "'Lobster', cursive",
+      href: 'https://fonts.googleapis.com/css2?family=Lobster&amp;display=swap' }
+  ]
+});</code></pre>
+
+<p>The stylesheets come from <code>fonts.googleapis.com</code>, so the page must allow that host
+and <code>fonts.gstatic.com</code> (font files). The list of families in the dialog is the
+built-in catalogue; pass <code>catalogue</code> in the plugin options to replace it.</p>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../plugins/google-fonts/aurora-google-fonts.js"></script>
+<script>
+  AuroraDocs.create('#editor', {
+    iconPath: '../icons/',
+    langPath: '../lang/',
+    plugins: ['google-fonts'],
+    pluginOptions: {
+      'google-fonts': { weights: '400;700', apply: true, preload: ['Roboto'] }
+    },
+    externalFonts: [
+      { name: 'Lobster', family: "'Lobster', cursive",
+        href: 'https://fonts.googleapis.com/css2?family=Lobster&display=swap' }
+    ]
+  });
+</script>
+<section class="ao-options" aria-labelledby="ao-options-google-fonts-html">
+  <h2 id="ao-options-google-fonts-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>externalFonts</code></td><td><code>[]</code></td><td><code>[{ name: 'Lobster', family: "'Lobster', cursive", href: 'fonts.googleapis.com/...' }]</code></td><td>Extra fonts added to the font menu, loaded from the stylesheet URL.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+          <tr><td><code>plugins</code></td><td><code>[]</code></td><td><code>['google-fonts']</code></td><td>The plugins loaded into this editor.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Plugin options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>'google-fonts'.catalogue</code></td><td><code>null</code></td><td>—</td><td>Replaces the built-in Google Fonts catalogue with <code>[{ name, category }]</code>.</td></tr>
+      <tr><td><code>'google-fonts'.weights</code></td><td><code>'400;700'</code></td><td><code>'400;700'</code></td><td>Weights loaded for the chosen font.</td></tr>
+      <tr><td><code>'google-fonts'.italic</code></td><td><code>false</code></td><td>—</td><td>Also load italic faces.</td></tr>
+      <tr><td><code>'google-fonts'.apply</code></td><td><code>true</code></td><td><code>true</code></td><td>Apply the font to the selection when it is chosen.</td></tr>
+      <tr><td><code>'google-fonts'.preload</code></td><td><code>[]</code></td><td><code>['Roboto']</code></td><td>Families loaded when the editor starts.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+</body>
+</html>

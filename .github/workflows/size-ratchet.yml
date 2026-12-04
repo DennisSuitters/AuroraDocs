@@ -1,0 +1,96 @@
+name: size-ratchet
+
+# Floors only keep headroom if they move when a build shrinks. A ceiling is lowered when it has the
+# slack `ratchet` in size-budget.json asks for, per ceiling: demanding it of every ceiling at once
+# held the ratchet back on whichever artifact was tightest, and a ceiling that was just lowered has
+# exactly one floor of room, so a percentage of the artifact could never be met again.
+on:
+  schedule:
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+
+# Two ratchets at once would race for the same branch; queue them instead of cancelling.
+concurrency:
+  group: size-ratchet
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  ratchet:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Ratchet the ceilings that have slack
+        run: node scripts/ratchet-check.mjs --apply
+      # Ratcheting only moves size-budget.json; the generated docs would otherwise be stale and the
+      # pull request's own `npm run check` would fail.
+      - name: Regenerate the documented sizes
+        run: npm run sizes:write
+      # GITHUB_TOKEN-created pull requests start their checks in an approval-required state, so the
+      # PR would arrive looking untested. A fine-grained token (contents + pull-requests: write) in
+      # SIZE_RATCHET_TOKEN makes the checks run on their own; without it this still works, but a
+      # maintainer has to approve the workflows on the pull request.
+      - uses: peter-evans/create-pull-request@c5a7806660adbe173f04e3e038b0ccdcd758773c # v6
+        with:
+          token: ${{ secrets.SIZE_RATCHET_TOKEN || github.token }}
+          branch: size-ratchet
+          title: Ratchet size budgets to the measured sizes
+          commit-message: Ratchet size budgets to the measured sizes
+          body: |
+            A ceiling is lowered when it has the slack `ratchet` in `size-budget.json` asks for;
+            tight ceilings are left alone so one of them cannot hold the rest back. Review the
+            budget history and the documented sizes before merging.
+          add-paths: |
+            size-budget.json
+            size-baseline.json
+            size-history.jsonl
+            CHANGELOG.md
+            docs/API.md
+            README.md
+      # The pull request is updated in place, so a ratchet nobody merges looks like a quiet week.
+      # Say so once it has been open a week rather than opening a second pull request.
+      - name: Note a ratchet pull request nobody merged
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          created=$(gh pr view size-ratchet --json createdAt --jq .createdAt 2>/dev/null || true)
+          [ -n "$created" ] || exit 0
+          days=$(( ( $(date +%s) - $(date -d "$created" +%s) ) / 86400 ))
+          if [ "$days" -ge 7 ]; then
+            gh pr comment size-ratchet --body "This ratchet has been open for $days days. Ceilings that stay due keep drifting; merge or close it before the next weekly run."
+          fi
+      # One issue for a scheduled failure, updated while it keeps failing and closed when a run
+      # passes. A manual dispatch leaves the issue alone.
+      - name: Open or update the tracking issue on failure
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "The weekly \`size-ratchet\` run failed on $(date -u +%Y-%m-%d)."
+            echo
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo
+            echo "The job lowers the ceilings that have slack, regenerates the documented sizes and"
+            echo "opens a pull request; a failure means one of those steps did not finish."
+          } > /tmp/issue-body.md
+          bash scripts/track-issue.sh fail "Scheduled size-ratchet run is failing" /tmp/issue-body.md
+      - name: Close the tracking issue when the run passes
+        if: success() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/track-issue.sh pass "Scheduled size-ratchet run is failing" || echo "::warning::could not close the tracking issue"

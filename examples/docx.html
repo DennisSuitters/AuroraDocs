@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs — Word import and export</title>
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<style>
+  body { max-width: 900px; margin: 32px auto; padding: 0 16px; font: 15px/1.5 system-ui, sans-serif; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 16px 0; }
+  .bar button, .bar label { padding: 6px 10px; border: 1px solid #bbb; border-radius: 6px; background: #fff; cursor: pointer; }
+  .bar input { display: none; }
+  .note { color: #555; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>Word documents</h1>
+<p class="note">Import replaces the editor content. Export downloads a real .docx package; Print opens the browser dialog where you can choose Save as PDF. The same actions are on the ribbon's File menu.</p>
+<div class="bar">
+  <label>Import .docx<input type="file" id="pick" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label>
+  <button type="button" id="export">Export .docx</button>
+  <button type="button" id="print">Print / PDF</button>
+</div>
+<div id="editor">
+  <h2>Quarterly report</h2>
+  <p>This paragraph, the heading and the list can all round-trip through a Word document.</p>
+  <ul><li>First point</li><li>Second point</li></ul>
+</div>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../js/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../plugins/docx/aurora-docx.js"></script>
+<script>
+(async function () {
+  const editor = await AuroraDocs.create('#editor', {
+    id: 'docx-example', ribbon: true, plugins: ['docx'],
+    iconPath: '../icons/', langPath: '../lang/'
+  });
+  const docx = editor.getPlugin('docx');
+  document.querySelector('#pick').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (file) await docx.importFile(file);
+    e.target.value = '';
+  });
+  document.querySelector('#export').addEventListener('click', () => docx.exportFile('aurora-report'));
+  document.querySelector('#print').addEventListener('click', () => window.print());
+})();
+</script>
+
+<section class="ao-options" aria-labelledby="ao-options-docx-html">
+  <h2 id="ao-options-docx-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets. The full list
+  is in the <a href="../options.html">options reference</a> and <a href="../api.html">API reference</a>.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>plugins</code></td><td><code>[]</code></td><td><code>['docx']</code></td><td>Adds Word import, export and print actions.</td></tr>
+      <tr><td><code>ribbon</code></td><td><code>false</code></td><td><code>true</code></td><td>The File menu holds the same import, export and print commands.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+          <tr><td><code>id</code></td><td><code>null</code></td><td><code>'docx-example'</code></td><td>Editor id.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Functions used on this page</caption>
+    <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>getPlugin('docx').importFile(file)</code></td><td>Replaces the document from a .docx package.</td></tr>
+      <tr><td><code>getPlugin('docx').exportFile(name)</code></td><td>Downloads the document as a .docx package.</td></tr>
+    </tbody>
+  </table>
+</section>
+</body>
+</html>

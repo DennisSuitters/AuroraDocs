@@ -1,0 +1,164 @@
+#!/usr/bin/env node
+// Minifies the distribution in dist/ and every plugin:
+//   dist/auroradocs.js              -> dist/auroradocs.min.js  (+ .map)
+//   css/auroradocs.css              -> dist/auroradocs.min.css (+ .map)
+//   plugins/x/aurora-x.js           -> plugins/x/aurora-x.min.js
+//
+// The core ships readable, minified, and as a bundle-free ES module (dist/auroradocs.esm.js,
+// written by build-core.js); plugins stay separate add-ons, each with a minified twin.
+//
+// Usage:
+//   node build-core.js && node build-min.mjs           build
+//   node build-min.mjs --check                         compare without writing (CI)
+//   node build-min.mjs --sizes                         print a Markdown size table
+//
+// Minifier: esbuild, a devDependency. Run `npm install` once; this script uses
+// node_modules/.bin/esbuild. Set ESBUILD to use a different copy.
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, unlinkSync, cpSync, rmSync } from 'node:fs';
+import { basename, dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
+import { minify } from 'terser';
+import { writeStamp } from './scripts/build-stamp.mjs';
+import { pluginFiles } from './scripts/plugin-files.mjs';
+
+const ROOT = dirname(fileURLToPath(import.meta.url));
+const ESBUILD = process.env.ESBUILD || join(ROOT, 'node_modules', '.bin', 'esbuild');
+const DIST = join(ROOT, 'dist');
+const PLUGINS = join(ROOT, 'plugins');
+const CORE = join(DIST, 'auroradocs.js');
+const CSS = join(ROOT, 'css', 'auroradocs.css');
+const ARGS = process.argv.slice(2);
+const CHECK = ARGS.includes('--check');
+const SIZES = ARGS.includes('--sizes');
+
+for (const f of [CORE, CSS]) {
+  if (!existsSync(f)) { console.error('build-min: missing ' + f + ' (run build-core.js first)'); process.exit(1); }
+}
+
+function targets() {
+  const list = [
+    { input: 'dist/auroradocs.js', out: 'dist/auroradocs.min.js', loader: 'js', map: true },
+    { input: 'dist/auroradocs.lite.js', out: 'dist/auroradocs.lite.min.js', loader: 'js', map: true },
+    { input: 'dist/auroradocs.full.js', out: 'dist/auroradocs.full.min.js', loader: 'js', map: true },
+    { input: 'css/auroradocs.css', out: 'dist/auroradocs.min.css', loader: 'css', map: true },
+  ];
+  // Only shipped plugins are minified: aurora-*.js inside a plugin folder. Files starting with _
+  // (the plugin template) and the generated demo pages are not part of the runtime files.
+  for (const f of pluginFiles(ROOT)) {
+    list.push({ input: 'plugins/' + f, out: 'plugins/' + f.replace(/\.js$/, '.min.js'), loader: 'js', map: false });
+  }
+  return list;
+}
+
+// Paths stay relative to the project root, so source maps are the same on every machine.
+// `outOverride` is used by --check to build in a scratch copy first.
+//
+// CSS stays on esbuild. JavaScript goes through terser: its compressor finds about 3 KB of brotli
+// in the core that esbuild's --minify leaves behind, and that is the room the next change may use.
+async function build(t, cwd = ROOT, outOverride) {
+  const out = outOverride || t.out;
+  const target = join(cwd, out);
+  mkdirSync(dirname(target), { recursive: true });
+  if (t.loader === 'css') {
+    const args = [t.input, '--minify', '--outfile=' + out, '--log-level=warning', '--sourcemap=external'];
+    execFileSync(ESBUILD, args, { cwd, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
+    return readFileSync(target);
+  }
+  const result = await minify(readFileSync(join(cwd, t.input), 'utf8'), {
+    compress: { passes: 3 },
+    mangle: true,
+    format: { comments: false },
+    // No `url`: the map is shipped beside the file, but the minified artifact must not end in a
+    // sourceMappingURL comment (test/dist-determinism.mjs keeps shipped files free of one).
+    sourceMap: t.map ? { filename: basename(out) } : false
+  });
+  writeFileSync(target, result.code);
+  if (t.map) writeFileSync(target + '.map', result.map);
+  return Buffer.from(result.code);
+}
+
+const kb = n => (n / 1024).toFixed(1) + ' KB';
+
+if (SIZES) {
+  const rows = targets().filter(t => t.input.endsWith('.js') && t.input.startsWith('plugins/'));
+  console.log('| Plugin | Source | Minified |');
+  console.log('| --- | --- | --- |');
+  for (const t of rows) {
+    const min = t.out;
+    console.log('| `' + t.input.replace('plugins/', '') + '` | ' + kb(statSize(t.input)) + ' | '
+      + (existsSync(join(ROOT, min)) ? kb(statSize(min)) : 'not built') + ' |');
+  }
+  process.exit(0);
+}
+
+function statSize(rel) { return existsSync(join(ROOT, rel)) ? readFileSync(join(ROOT, rel)).length : 0; }
+
+if (CHECK) {
+  // Build into a scratch copy laid out the same way, so map sources and sourceMappingURL
+  // comments are byte-identical to a real build, then compare.
+  const scratch = join(tmpdir(), 'auroradocs-buildmin-' + process.pid);
+  rmSync(scratch, { recursive: true, force: true });
+  let stale = 0;
+  const all = targets();
+  for (const t of all) {
+    cpSync(join(ROOT, t.input), join(scratch, t.input), { recursive: true });
+  }
+  try {
+    for (const t of all) {
+      const expected = await build(t, scratch);
+      const real = join(ROOT, t.out);
+      if (!existsSync(real) || !readFileSync(real).equals(expected)) {
+        console.error((existsSync(real) ? 'stale' : 'missing') + ': ' + t.out);
+        stale++;
+      }
+      if (t.map) {
+        const map = join(ROOT, t.out + '.map');
+        const expectedMap = join(scratch, t.out + '.map');
+        if (!existsSync(map) || !existsSync(expectedMap) || !readFileSync(map).equals(readFileSync(expectedMap))) {
+          console.error((existsSync(map) ? 'stale' : 'missing') + ': ' + t.out + '.map');
+          stale++;
+        }
+      }
+    }
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+  if (stale) {
+    console.error('build-min: ' + stale + ' output(s) out of date; run npm run build');
+    process.exit(1);
+  }
+  console.log('build-min: ' + all.length + ' targets are current');
+  process.exit(0);
+}
+
+// Normal build.
+mkdirSync(DIST, { recursive: true });
+let jsBytes = 0, cssBytes = 0, pluginCount = 0, pluginBytes = 0;
+for (const t of targets()) {
+  const out = await build(t);
+  if (t.input === 'dist/auroradocs.js') jsBytes = out.length;
+  else if (t.loader === 'css') cssBytes = out.length;
+  else if (t.input.startsWith('plugins/')) { pluginCount++; pluginBytes += out.length; }
+}
+
+// A minified twin whose source is gone is stale output, not a plugin.
+for (const f of pluginFiles(ROOT, { minified: true })) {
+  const source = join(PLUGINS, f.replace(/\.min\.js$/, '.js'));
+  if (!existsSync(source)) {
+    unlinkSync(join(PLUGINS, f));
+    console.log('build-min: removed stale plugins/' + f);
+  }
+}
+
+// Files earlier builds produced and this one does not: remove them so dist/ shows exactly
+// what ships.
+for (const stale of ['auroradocs.bundle.js', 'auroradocs.min.combined.js']) {
+  const f = join(DIST, stale);
+  if (existsSync(f)) { unlinkSync(f); console.log('build-min: removed stale ' + stale); }
+}
+
+writeStamp();
+console.log('build-min: js ' + kb(jsBytes) + ', css ' + kb(cssBytes)
+  + ', plugins ' + pluginCount + ' (' + kb(pluginBytes) + ')');

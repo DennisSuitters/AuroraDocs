@@ -1,0 +1,26 @@
+[
+  {
+    "id": "invoice",
+    "name": "Invoice",
+    "thumb": "invoice.svg",
+    "file": "invoice.html"
+  },
+  {
+    "id": "letter",
+    "name": "Letter",
+    "thumb": "letter.svg",
+    "file": "letter.html"
+  },
+  {
+    "id": "letterhead",
+    "name": "Letter with logo",
+    "thumb": "letterhead.svg",
+    "file": "letterhead.html"
+  },
+  {
+    "id": "meeting-notes",
+    "name": "Meeting notes",
+    "thumb": "meeting-notes.svg",
+    "file": "meeting-notes.html"
+  }
+]

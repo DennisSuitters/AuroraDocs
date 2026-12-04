@@ -1,0 +1,23 @@
+# Every action is pinned to a commit and the compressor/minifier are pinned for reproducibility.
+# This keeps the pins current: a pinned action silently rots otherwise, and a stale esbuild or
+# playwright changes what the size and browser checks measure.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    ignore:
+      # The suite installs browsers at this exact version in tests.yml, so a bump here would
+      # desynchronise the library from the browser the checks run in. Bump both by hand.
+      - dependency-name: playwright-core

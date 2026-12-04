@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – Spreadsheet paste and map</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<style>
+</style>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body class="ao-page">
+<main>
+<h1>Spreadsheet paste and OpenStreetMap</h1>
+<p>Two plugins that add content from outside the editor. <strong>Spreadsheet paste</strong> turns a
+copied Excel or LibreOffice Calc grid into a real table with its merges and column widths.
+<strong>Map</strong> inserts an OpenStreetMap picture of a location, with the credit and a link.</p>
+
+<div id="editor"></div>
+
+<h2>Spreadsheet paste</h2>
+<div class="panel">
+  <p>Copy cells from Excel or LibreOffice Calc and paste them into the editor. The button below runs the same
+  conversion on a sample grid, so you can see the result without a clipboard.</p>
+  <div class="row">
+    <button type="button" id="btn-sheet">Insert a sample sheet</button>
+    <button type="button" id="btn-detect">detect() on the sample</button>
+  </div>
+  <div class="log" id="log-sheet" role="status" aria-live="polite">Ready.</div>
+</div>
+
+<h2>Map</h2>
+<div class="panel">
+  <p>The map button in the toolbar opens a location picker. The buttons below insert a map from code.</p>
+  <div class="row">
+    <button type="button" id="btn-paris">Insert a map of Paris</button>
+    <button type="button" id="btn-bad">Insert with bad coordinates</button>
+    <button type="button" id="btn-html">Show saved HTML</button>
+  </div>
+  <div class="log" id="log-map" role="status" aria-live="polite">Ready.</div>
+</div>
+
+<h2>Code</h2>
+<pre><code>var sheet = editor.getPlugin('spreadsheet-paste');
+sheet.detect(html);          // 'Microsoft Excel', 'LibreOffice Calc', ... or null
+sheet.convert(html);         // cleaned table HTML, or '' if it is not a grid
+
+var map = editor.getPlugin('map');
+map.insertMap(48.8584, 2.2945, { zoom: 14 });   // inserts the figure; throws on bad coordinates
+map.mapUrl(48.8584, 2.2945, 14);                // the openstreetmap.org link</code></pre>
+<section class="ao-options" aria-labelledby="ao-options-spreadsheet-map-html">
+  <h2 id="ao-options-spreadsheet-map-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <p>This page uses the defaults for both plugins; no <code>pluginOptions</code> are passed.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>initialContent</code></td><td><code>null</code></td><td><code>Insert a sample sheet or map</code></td><td>Starting HTML.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+      <tr><td><code>plugins</code></td><td><code>[]</code></td><td><code>['spreadsheet-paste', 'map']</code></td><td>The plugins loaded into this editor.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Plugin options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>spreadsheet-paste.enabled</code></td><td><code>true</code></td><td>—</td><td>Convert pasted spreadsheet grids into tables.</td></tr>
+      <tr><td><code>spreadsheet-paste.keepWidths</code></td><td><code>true</code></td><td>—</td><td>Keep the column widths the sheet used.</td></tr>
+      <tr><td><code>spreadsheet-paste.headerRow</code></td><td><code>true</code></td><td>—</td><td>Make the first row header cells when it looks like a heading row.</td></tr>
+      <tr><td><code>map.zoom</code></td><td><code>14</code></td><td>—</td><td>Starting zoom level.</td></tr>
+      <tr><td><code>map.width</code></td><td><code>480</code></td><td>—</td><td>Map width in pixels.</td></tr>
+      <tr><td><code>map.height</code></td><td><code>300</code></td><td>—</td><td>Map height in pixels.</td></tr>
+      <tr><td><code>map.tileUrl</code></td><td><code>OpenStreetMap tiles</code></td><td>—</td><td>Tile URL template.</td></tr>
+      <tr><td><code>map.searchUrl</code></td><td><code>Nominatim</code></td><td>—</td><td>Place search endpoint.</td></tr>
+      <tr><td><code>map.language</code></td><td><code>''</code></td><td>—</td><td>Search language; empty uses the browser language.</td></tr>
+      <tr><td><code>map.searchDelay</code></td><td><code>1000</code></td><td>—</td><td>Wait in ms after typing before searching.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../js/aurora-field.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../plugins/spreadsheet-paste/aurora-spreadsheet-paste.js"></script>
+<script src="../plugins/map/aurora-map.js"></script>
+<script>
+  var SAMPLE = '<table><tr><td>Item</td><td>Q1</td><td>Q2</td></tr><tr><td colspan="2">Merged</td><td>12</td></tr><tr><td>Total</td><td>4</td><td>8</td></tr></table>';
+  function sample() {
+    return '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta name="ProgId" content="Excel.Sheet"></head><body>' + SAMPLE + '</body></html>';
+  }
+  var logSheet = document.getElementById('log-sheet'), logMap = document.getElementById('log-map');
+  AuroraDocs.create('#editor', {
+    initialContent: '<p>Insert a sample sheet or a map below to see them here.</p>',
+    iconPath: '../icons/',
+    langPath: '../lang/',
+    plugins: ['spreadsheet-paste', 'map']
+  }).then(function (editor) {
+    window.editor = editor;
+    var sheet = editor.getPlugin('spreadsheet-paste');
+    var map = editor.getPlugin('map');
+    document.getElementById('btn-sheet').onclick = function () {
+      var t = sheet.convert(sample());
+      if (!t) { logSheet.textContent = 'The sample was not read as a grid.'; return; }
+      editor.insertHTML(editor.sanitize(t));
+      logSheet.textContent = 'Inserted the sample as a table.';
+    };
+    document.getElementById('btn-detect').onclick = function () {
+      logSheet.textContent = 'detect() returned: ' + sheet.detect(sample());
+    };
+    document.getElementById('btn-paris').onclick = function () {
+      map.insertMap(48.8584, 2.2945, { zoom: 14 });
+      logMap.textContent = 'Inserted a map. Its link: ' + map.mapUrl(48.8584, 2.2945, 14);
+    };
+    document.getElementById('btn-bad').onclick = function () {
+      try { map.insertMap(200, 2.2945); logMap.textContent = 'Inserted (unexpected).'; }
+      catch (e) { logMap.textContent = 'Refused: ' + e.message + '. Nothing was inserted.'; }
+    };
+    document.getElementById('btn-html').onclick = function () { logMap.textContent = editor.getHTML(); };
+    logSheet.textContent = 'Ready.';
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – SEO check</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<style>
+  label { display: inline-flex; gap: .35rem; align-items: center; }
+</style>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body class="ao-page">
+<main>
+<h1>SEO check</h1>
+<p>The <code>seo</code> plugin checks the editor's content against Google's published
+guidance and marks each problem in place: red for errors, amber for suggestions. Hover a
+mark to read its tip. Press the toolbar's SEO button to run a check; press it again to
+clear the marks. While a check runs, the editor is dimmed and locked.</p>
+
+<h2>Editor</h2>
+<p>The sample below has deliberate problems: a skipped heading level, an image without
+alt text, a vague link, and content that is short. Edit it, then run the check.</p>
+<div id="editor"></div>
+
+<h2>Plugin options</h2>
+<div class="panel">
+  <div class="row">
+    <label><input type="checkbox" id="warnH1"> Warn about an H1 (turn on when your CMS adds the page H1)</label>
+  </div>
+  <div class="row">
+    <label>Minimum words <input type="number" id="minWords" value="300" min="0" style="width:6em"></label>
+    <span>Set 0 to turn the length check off.</span>
+  </div>
+  <div class="row">
+    <label><input type="checkbox" id="noHeadings"> Turn the heading-order check off</label>
+  </div>
+  <div class="row"><button id="apply" class="primary">Apply options</button></div>
+</div>
+
+<h2>Plugin methods</h2>
+<div class="panel">
+  <div class="row">
+    <button id="run">run() – check now</button>
+    <button id="clear">clear() – remove marks</button>
+    <button id="visible">visible() – are marks showing?</button>
+    <button id="hide">setVisible(false)</button>
+    <button id="show">setVisible(true)</button>
+  </div>
+  <div class="log" id="log" aria-live="polite">Ready.</div>
+</div>
+
+<h2>Code</h2>
+<pre><code>AuroraDocs.create('#editor', {
+  plugins: ['seo'],
+  pluginOptions: {
+    seo: {
+      warnH1: true,        // flag an H1 in the editor (for CMSes that add the page H1)
+      minWords: 300,       // 0 turns the length check off
+      checks: { headingOrder: false },  // turn single checks off
+      onReport: function (report) { console.log(report); }
+    }
+  }
+}).then(function (editor) {
+  var seo = editor.getPlugin('seo');
+  seo.run().then(function (report) { /* report.errors, report.warnings, report.words, report.h1Count */ });
+  seo.clear();
+  seo.setOption('minWords', 150);
+});</code></pre>
+<section class="ao-options" aria-labelledby="ao-options-seo-html">
+  <h2 id="ao-options-seo-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <p>The controls on the page call <code>setOption()</code>, so the live editor starts with <code>warnH1: false</code>; the code sample shows the option turned on.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>plugins</code></td><td><code>[]</code></td><td><code>['seo']</code></td><td>The plugins loaded into this editor.</td></tr>
+      <tr><td><code>initialContent</code></td><td><code>null</code></td><td><code>Sample page</code></td><td>Starting HTML.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+          <tr><td><code>lang</code></td><td><code>'en'</code></td><td><code>'en'</code></td><td>Language file.</td></tr>
+          <tr><td><code>placement</code></td><td><code>'top'</code></td><td><code>'top'</code></td><td>Toolbar position.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Plugin options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>seo.warnH1</code></td><td><code>false</code></td><td><code>false (code sample: true)</code></td><td>Flag an H1 in the editor, for CMSes that add the page H1.</td></tr>
+      <tr><td><code>seo.minWords</code></td><td><code>300</code></td><td><code>300</code></td><td>Word count below which the length notice appears; 0 is off.</td></tr>
+      <tr><td><code>seo.checks</code></td><td><code>{}</code></td><td>—</td><td>Turn single checks off.</td></tr>
+      <tr><td><code>seo.onReport</code></td><td><code>null</code></td><td><code>function</code></td><td>Called with the report when a check finishes.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Functions used on this page</caption>
+    <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>run()</code></td><td>Checks the content and resolves with <code>report.errors</code>, <code>warnings</code>, <code>words</code> and <code>h1Count</code>.</td></tr>
+      <tr><td><code>clear()</code></td><td>Removes the marks.</td></tr>
+      <tr><td><code>visible()</code></td><td>True while the marks are shown.</td></tr>
+      <tr><td><code>setVisible(on)</code></td><td>Shows or hides the marks.</td></tr>
+      <tr><td><code>setOption(name, value)</code></td><td>Changes an option at run time.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../plugins/seo/aurora-seo.js"></script>
+<script>
+  var log = document.getElementById('log');
+  function say(msg) { log.textContent = msg; }
+  var seoApi = null;
+  var editorPromise = AuroraDocs.create('#editor', {
+    lang: 'en',
+    iconPath: '../icons/',
+    langPath: '../lang/',
+    placement: 'top',
+    plugins: ['seo'],
+    pluginOptions: { seo: { warnH1: false, minWords: 300, onReport: function (r) { say('Report: ' + r.errors.length + ' to fix, ' + r.warnings.length + ' suggestions.'); } } },
+    initialContent: '<h2>Sample page</h2>' +
+      '<h4>Details that skip a level</h4>' +
+      '<p>Short text about the product. It covers only the basics and is kept brief on purpose so that the length notice appears.</p>' +
+      '<p><img src="data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22120%22 height=%2260%22%3E%3Crect width=%22120%22 height=%2260%22 fill=%22%23c7d2fe%22/%3E%3C/svg%3E" width="120" alt="Product diagram"></p>' +
+      '<p>For more information <a href="https://example.com/">click here</a>.</p>'
+  }).then(function (editor) {
+    seoApi = editor.getPlugin('seo');
+    say('Ready. Press the SEO button to check.');
+    return editor;
+  });
+
+  document.getElementById('run').addEventListener('click', function () {
+    seoApi.run().then(function (report) { say('run() resolved: ' + report.errors.length + ' to fix, ' + report.warnings.length + ' suggestions.'); });
+  });
+  document.getElementById('clear').addEventListener('click', function () {
+    seoApi.clear(); say('clear() called. Marks removed.');
+  });
+  document.getElementById('visible').addEventListener('click', function () {
+    say('visible() = ' + seoApi.visible());
+  });
+  document.getElementById('hide').addEventListener('click', function () {
+    seoApi.setVisible(false); say('setVisible(false) called.');
+  });
+  document.getElementById('show').addEventListener('click', function () {
+    seoApi.setVisible(true); say('setVisible(true) called.');
+  });
+  document.getElementById('apply').addEventListener('click', function () {
+    seoApi.setOption('warnH1', document.getElementById('warnH1').checked);
+    seoApi.setOption('minWords', parseInt(document.getElementById('minWords').value, 10) || 0);
+    seoApi.setOption('checks', { headingOrder: !document.getElementById('noHeadings').checked });
+    say('Options applied.');
+  });
+</script>
+</body>
+</html>

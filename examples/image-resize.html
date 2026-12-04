@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – Image resize and rotate</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<style>
+</style>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body class="ao-page">
+<main>
+<h1>Image resize and rotate</h1>
+<p>Click an image in the editor to select it. Drag the square handle at its bottom-right corner to resize
+it, keeping its proportions. Drag the round handle above it to rotate it in 15-degree steps. Click outside
+the image, or press Escape, to deselect.</p>
+
+<div id="editor"></div>
+
+<h2>Try it from code</h2>
+<div class="panel">
+  <div class="row">
+    <button type="button" id="btn-resize">resizeImage(img, 240)</button>
+    <button type="button" id="btn-rotate">rotateImage(img, 45)</button>
+    <button type="button" id="btn-off">Turn overlay off</button>
+    <button type="button" id="btn-on">Turn overlay on</button>
+    <button type="button" id="btn-html">Show saved HTML</button>
+  </div>
+  <div class="log" id="log" role="status" aria-live="polite">Click the image first, then try the buttons.</div>
+</div>
+
+<h2>Code</h2>
+<pre><code>AuroraDocs.create('#editor', {
+  imageResize: { enabled: true, minSize: 24, step: 15 }
+}).then(function (editor) {
+  var img = editor.editable.querySelector('img');
+  editor.resizeImage(img, 240);   // width 240, height follows the aspect ratio
+  editor.rotateImage(img, 45);    // saved as a rotate() transform
+});</code></pre>
+<section class="ao-options" aria-labelledby="ao-options-image-resize-html">
+  <h2 id="ao-options-image-resize-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>imageResize</code></td><td><code>{ enabled: true, minSize: 24, step: 15 }</code></td><td><code>{ enabled: true, minSize: 24, step: 15 }</code></td><td>Resize and rotate is built into the core; this is its option object.</td></tr>
+          <tr><td><code>initialContent</code></td><td><code>null</code></td><td>An image to resize</td><td>Starting HTML: a gradient image.</td></tr>
+          <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+          <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Built-in tool options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>imageResize.enabled</code></td><td><code>true</code></td><td><code>true</code></td><td>Show the overlay and its handles when an image is selected.</td></tr>
+      <tr><td><code>imageResize.minSize</code></td><td><code>24</code></td><td><code>24</code></td><td>Smallest width or height in pixels a resize can reach.</td></tr>
+      <tr><td><code>imageResize.step</code></td><td><code>15</code></td><td><code>15</code></td><td>Rotation step in degrees; a drag snaps to multiples of it.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Functions used on this page</caption>
+    <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>selectImage(img)</code></td><td>Selects an image and shows the overlay.</td></tr>
+      <tr><td><code>deselectImage()</code></td><td>Removes the overlay.</td></tr>
+      <tr><td><code>rotateImage(img, deg)</code></td><td>Sets an image's rotation, normalised to -180 to 180.</td></tr>
+      <tr><td><code>resizeImage(img, w)</code></td><td>Sets an image's width and keeps its proportions.</td></tr>
+      <tr><td><code>focusImageHandle()</code></td><td>Moves focus to the resize handle; returns <code>false</code> when no image is selected.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../js/aurora-field.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script>
+  var PHOTO = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#60a5fa"/><stop offset="1" stop-color="#f472b6"/></linearGradient></defs><rect width="400" height="200" fill="url(#g)"/><text x="200" y="110" font-size="28" text-anchor="middle" fill="#fff" font-family="sans-serif">Resize me</text></svg>');
+  var log = document.getElementById('log');
+  function say(t) { log.textContent = t; }
+  AuroraDocs.create('#editor', {
+    initialContent: '<p>Select the image, then drag its handles.</p><p><img src="' + PHOTO + '" alt="Gradient panel" width="400" height="200"></p>',
+    iconPath: '../icons/',
+    langPath: '../lang/',
+    imageResize: { enabled: true, minSize: 24, step: 15 }
+  }).then(function (editor) {
+    window.editor = editor;
+    function img() { return editor.editable.querySelector('img'); }
+    document.getElementById('btn-resize').onclick = function () { editor.resizeImage(img(), 240); say('Resized to width 240.'); };
+    document.getElementById('btn-rotate').onclick = function () { editor.rotateImage(img(), 45); say('Rotated to 45 degrees.'); };
+    document.getElementById('btn-off').onclick = function () { editor.setImageResizeEnabled(false); say('Overlay is off. Clicking an image no longer selects it.'); };
+    document.getElementById('btn-on').onclick = function () { editor.setImageResizeEnabled(true); say('Overlay is on.'); };
+    document.getElementById('btn-html').onclick = function () { say(editor.getHTML()); };
+    say('Ready. Click the image to select it.');
+  });
+</script>
+</body>
+</html>

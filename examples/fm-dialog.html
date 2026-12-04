@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AuroraFM – dialog</title>
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<link rel="stylesheet" href="../vendor/fm.min.css">
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+<main>
+<h1>File manager modal picker (AuroraFM.open)</h1>
+<p>AuroraFM's own modal picker: it hosts itself in AuroraBox when that is loaded, otherwise
+in a native <code>&lt;dialog&gt;</code>. It resolves with the selected assets when the host
+inserts, and with <code>null</code> when the dialog is dismissed. The fm.php backend in vendor/ is
+used; PHP is needed on the server.</p>
+<button id="open" type="button">Choose a file</button>
+<p>Picked: <span id="out">nothing yet</span></p>
+<script src="../vendor/aurorabox.min.js"></script>
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<script src="../vendor/fm.min.js"></script>
+<script>
+  var out = document.getElementById('out');
+  document.getElementById('open').onclick = function () {
+    if (!window.AuroraFM) {
+      out.textContent = 'AuroraFM is not loaded — expected ../vendor/fm.min.js.';
+      return;
+    }
+    AuroraFM.open({ theme: 'light', endpoint: '../vendor/fm.php' }).then(function (assets) {
+      // Single-pick mode resolves with one asset object; multiple mode with an array.
+      if (!assets) { out.textContent = 'cancelled'; return; }
+      if (!Array.isArray(assets)) assets = [assets];
+      out.textContent = assets.map(function (a) { return a.src; }).join(', ');
+    });
+  };
+</script>
+<section class="ao-options" aria-labelledby="ao-options-fm-dialog">
+  <h2 id="ao-options-fm-dialog">Options on this page</h2>
+  <p>These are AuroraFM's own options, not the editor's. They are passed to <code>AuroraFM.open()</code>; the defaults are AuroraFM's. The picker hosts itself in AuroraBox when that is loaded and in a native <code>&lt;dialog&gt;</code> otherwise, and resolves with the choice. The same object is what the editor forwards through <code>fileManager.options</code>.</p>
+  <table>
+    <caption>AuroraFM options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>endpoint</code></td><td><code>'fm.php'</code></td><td><code>'../vendor/fm.php'</code></td><td>Backend endpoint. <code>fm.php</code> ships in <code>vendor/</code>; without PHP the manager shows its connection error.</td></tr>
+      <tr><td><code>theme</code></td><td><code>'auto'</code></td><td><code>'light'</code></td><td><code>'auto'</code> follows <code>data-theme</code> on the page. The modal passes <code>'light'</code> or <code>'dark'</code> to AuroraBox; an embedded manager is styled by the page theme.</td></tr>
+      <tr><td><code>multiple</code></td><td><code>false</code></td><td><code>false</code></td><td>Allow more than one file to be picked; when off, a selection is one asset.</td></tr>
+      <tr><td><code>accept</code></td><td>images, video, audio, PDF, Office, text and archive types</td><td>the default list</td><td>File types offered in the picker.</td></tr>
+      <tr><td><code>tabs</code></td><td>every stock tab</td><td>the default tabs</td><td>Provider tabs: <code>files</code>, <code>url</code>, <code>unsplash</code>, <code>commons</code>, <code>google</code>, <code>pixabay</code> and <code>youtube</code>.</td></tr>
+      <tr><td><code>lang</code></td><td><code>'en'</code></td><td><code>'en'</code></td><td>Interface language.</td></tr>
+      <tr><td><code>tree</code></td><td><code>true</code></td><td><code>true</code></td><td>Show the folder tree.</td></tr>
+      <tr><td><code>diagnostics</code></td><td><code>true</code></td><td><code>true</code></td><td>Show the diagnostics panel.</td></tr>
+      <tr><td><code>token</code></td><td><code>''</code></td><td><code>''</code></td><td>Shared secret for <code>fm.php</code>'s <code>auth</code> setting, sent as <code>?token=…</code> and the <code>X-FM-Token</code> header.</td></tr>
+      <tr><td><code>maxUpload</code></td><td><code>null</code></td><td><code>null</code></td><td>Browser-side downscale before upload, e.g. <code>{ width: 1600, height: 1600, quality: 0.85 }</code>; <code>null</code> uploads as-is.</td></tr>
+      <tr><td><code>menuItems</code></td><td><code>null</code></td><td><code>null</code></td><td>Extra entries for the item menu.</td></tr>
+      <tr><td><code>hooks</code></td><td><code>null</code></td><td><code>null</code></td><td>Event callbacks at mount: <code>select</code>, <code>change</code>, <code>upload</code> and <code>error</code>.</td></tr>
+      <tr><td><code>onEdit</code></td><td><code>null</code></td><td>—</td><td>Called when the user chooses “Edit image”; the editor wires this for its own image dialog.</td></tr>
+      <tr><td><code>strings</code></td><td>built-in strings</td><td>the defaults</td><td>Per-instance text overrides; <code>AuroraFM.setStrings()</code> changes them globally.</td></tr>
+      <tr><td><code>pageSize</code></td><td><code>0</code></td><td><code>0</code></td><td>Page size for the first listing; <code>0</code> uses the server default.</td></tr>
+      <tr><td><code>dualBtn</code></td><td><code>true</code></td><td><code>true</code></td><td>Show the dual-pane button.</td></tr>
+      <tr><td><code>dirPrefKey</code></td><td><code>'dir'</code></td><td><code>'dir'</code></td><td><code>localStorage</code> key for the last folder.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Functions used on this page</caption>
+    <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>AuroraFM.open(options)</code></td><td>Opens the modal picker and returns a Promise for the selection.</td></tr>
+      <tr><td><code>Promise result</code></td><td>One asset object in single-pick mode, an array with <code>multiple: true</code>, or <code>null</code> when the dialog is dismissed.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+</body>
+</html>

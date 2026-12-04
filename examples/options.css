@@ -1,0 +1,53 @@
+/* Options tables on the example pages. Loaded by examples that document their settings,
+   so every page lists options the same way. Colours use the page's own text colour, so the
+   tables work on light and dark example pages alike. */
+
+.ao-options {
+  margin: 2.5rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(128, 128, 128, .35);
+}
+
+.ao-options h2 {
+  margin: 0 0 .5rem;
+}
+
+.ao-options > p {
+  margin: 0 0 1rem;
+}
+
+.ao-options table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 1.25rem;
+  font-size: 14px;
+}
+
+.ao-options caption {
+  text-align: left;
+  font-weight: 600;
+  padding: 0 0 .4rem;
+}
+
+.ao-options th,
+.ao-options td {
+  border: 1px solid rgba(128, 128, 128, .45);
+  padding: .35rem .55rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.ao-options th {
+  background: rgba(128, 128, 128, .14);
+  font-weight: 600;
+}
+
+.ao-options code {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* Cells wrap, so a long default or a long option list widens a row instead of the page. */
+.ao-options td {
+  overflow-wrap: anywhere;
+}

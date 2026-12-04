@@ -1,0 +1,610 @@
+/* AuroraDocs — extra commands: subscript/superscript, horizontal rule, code block,
+ * block quote, justify, fullscreen, print, read-only, autosave and special characters.
+ * Loaded after the core, before the UI is built. Nothing here uses document.execCommand().
+ */
+(function (AuroraDocs) {
+  'use strict';
+  var P = AuroraDocs.prototype;
+  var make = AuroraDocs.make;
+
+  var EXTRA_FEATURES = {
+    sub: true, sup: true, hr: true, codeBlock: true, quote: true, justify: true,
+    fullscreen: true, print: true, readOnly: true, emoji: true, commandPalette: true, unlink: true
+  };
+
+  var EMOJI = ['😀', '😂', '😍', '🤔', '👍', '👏', '🎉', '🔥', '✅', '❌', '⚠️', 'ℹ️', '💡', '📌', '📎', '🔗', '📷', '📝', '⭐', '❤️'];
+  var SPECIAL = ['—', '–', '…', '©', '®', '™', '€', '£', '¥', '§', '¶', '•', '←', '→', '↑', '↓', '≈', '≠', '≤', '≥', '±', '×', '÷', '°', '½', '¼', '¾', '“', '”', '‘', '’'];
+
+  /* ---------- commands (added to the core command registry) ---------- */
+
+  P._registerExtraCommands = function () {
+    var self = this;
+    var extra = [
+      { name: 'sub', group: 'inline', shortcut: 'Mod+,', label: 'sub', run: function (ed) { ed.toggleInline('sub'); },
+        active: function (ed) { return ed.isInlineActive('sub'); } },
+      { name: 'sup', group: 'inline', shortcut: 'Mod+.', label: 'sup', run: function (ed) { ed.toggleInline('sup'); },
+        active: function (ed) { return ed.isInlineActive('sup'); } },
+      { name: 'hr', group: 'insert', label: 'hr', run: function (ed) { ed.insertHorizontalRule(); } },
+      { name: 'pageBreak', group: 'insert', label: 'pageBreak', icon: 'hr', handlesCode: false,
+        run: function (ed) { ed.insertPageBreak(); } },
+      { name: 'codeBlock', group: 'insert', label: 'codeBlock', shortcut: 'Mod+Alt+p', run: function (ed) { ed.toggleCodeBlock(); },
+        active: function (ed) { return ed.getBlockType() === 'pre'; } },
+      { name: 'quote', group: 'text', label: 'quote', shortcut: 'Mod+Shift+q', run: function (ed) { ed.toggleBlockQuote(); },
+        active: function (ed) { return ed.getBlockType() === 'blockquote'; } },
+      { name: 'justify', group: 'align', type: 'popover', label: 'justify', handlesCode: false,
+        popover: function (ed) {
+          var self = ed;
+          var items = [
+            { label: self.t('alignLeft') || 'Left', value: 'left' },
+            { label: self.t('alignCenter') || 'Centre', value: 'center' },
+            { label: self.t('alignRight') || 'Right', value: 'right' },
+            { label: self.t('justifyAlign') || 'Justify', value: 'justify' }
+          ];
+          return self._listPopover(items, function (value) { self.setAlign(value); });
+        } },
+      { name: 'fullscreen', group: 'view', type: 'button', label: 'fullscreen', shortcut: 'F11', handlesCode: true,
+        run: function (ed) { ed.toggleFullscreen(); },
+        active: function (ed) { return !!ed._fullscreen; } },
+      { name: 'print', group: 'file', label: 'print', shortcut: 'Mod+p', handlesCode: true, run: function (ed) { ed.print(); } },
+      { name: 'commandPalette', group: 'view', label: 'commandPalette', icon: 'search', shortcut: 'Mod+Shift+p', handlesCode: true,
+        run: function (ed) { ed.openCommandPalette(); } },
+      { name: 'customizeToolbar', group: 'view', label: 'customizeToolbar', icon: 'theme-select', hidden: true, handlesCode: true,
+        run: function (ed) { ed.openToolbarCustomize(); } },
+      { name: 'customizeRibbon', group: 'view', label: 'customizeRibbon', icon: 'theme-select', hidden: true, handlesCode: true,
+        run: function (ed) { ed.openRibbonCustomize(); } },
+      { name: 'linkEdit', group: 'link', label: 'link', icon: 'link', hidden: true, contextual: 'link', ribbonOrder: 10,
+        enabled: function (ed) { return !!ed._linkAtCaret(); },
+        run: function (ed) { ed.openModal('link', { target: ed._linkAtCaret() }); } },
+      { name: 'unlink', group: 'link', label: 'unlink', icon: 'unlink', hidden: true, contextual: 'link', ribbonOrder: 20,
+        enabled: function (ed) { return !!ed._linkAtCaret(); },
+        run: function (ed) {
+          var a = ed._linkAtCaret();
+          if (a) { ed._pushHistory(); AuroraDocs.unwrap(a); ed.afterEdit(); }
+        } },
+      { name: 'imageEdit', group: 'image', label: 'editImage', icon: 'image', hidden: true, contextual: 'image', ribbonOrder: 10,
+        enabled: function (ed) { return !!ed._imageAtCaret(); },
+        run: function (ed) { var img = ed._imageAtCaret(); if (img) ed.openModal('image', { target: img }); } },
+      { name: 'imageRemove', group: 'image', label: 'removeMedia', icon: 'image', hidden: true, contextual: 'image', ribbonOrder: 20,
+        enabled: function (ed) { return !!ed._imageAtCaret(); },
+        run: function (ed) {
+          var img = ed._imageAtCaret();
+          if (img) ed._removeImage(img);
+        } },
+      { name: 'readOnly', group: 'view', type: 'button', label: 'readOnly', handlesCode: true,
+        run: function (ed) { ed.setReadOnly(!ed.isReadOnly()); },
+        active: function (ed) { return ed.isReadOnly(); } },
+      { name: 'emoji', group: 'insert', type: 'popover', label: 'emoji', handlesCode: false,
+        defaultToolbar: false,
+        popover: function (ed) { return ed._charPopover(); } }
+    ];
+    extra.forEach(function (c) {
+      if (self.features[c.name] === false) return;
+      self.commands.set(c.name, Object.assign({ type: 'button' }, c));
+    });
+  };
+
+  /**
+   * Print settings, shared by print() and printPreview():
+   *
+   *   pageSize   'auto' (the browser's default), 'A4', 'Letter', 'Legal', …
+   *   margin     any CSS length, or { top, right, bottom, left }
+   *   header     running header text; {title}, {date}, {url} are replaced
+   *   footer     running footer text
+   *   pageNumbers  adds "Page X of Y" through @page margin boxes
+   *   title      prints the document title in the page header when no header is set
+   */
+  P._printConfig = function () {
+    var cfg = this.options.print === true ? {} : (this.options.print || {});
+    var margin = cfg.margin === undefined ? '18mm' : cfg.margin;
+    if (margin && typeof margin === 'object') {
+      margin = [margin.top || '18mm', margin.right || '18mm', margin.bottom || '18mm', margin.left || '18mm'].join(' ');
+    }
+    return {
+      pageSize: cfg.pageSize || 'auto',
+      margin: margin || '18mm',
+      header: cfg.header === undefined ? '' : String(cfg.header),
+      footer: cfg.footer === undefined ? '' : String(cfg.footer),
+      pageNumbers: cfg.pageNumbers !== false,
+      title: cfg.title !== false
+    };
+  };
+
+  /** Fills {title}, {date}, {url} and {page} in running header/footer text. */
+  P._printTokens = function (text) {
+    var title = this.options.title || this.options.id || document.title || 'AuroraDocs';
+    var date = '';
+    try { date = new Date().toLocaleDateString(this.options.lang || undefined); } catch (e) { date = new Date().toDateString(); }
+    var url = '';
+    try { url = location.href; } catch (e) { url = ''; }
+    return String(text)
+      .replace(/\{title\}/g, title)
+      .replace(/\{date\}/g, date)
+      .replace(/\{url\}/g, url)
+      .replace(/\{page\}/g, '');
+  };
+
+  /* ---------- block operations ---------- */
+
+  /** Inserts a page break at the caret. It prints (and exports to .docx) as a page break. */
+  P.insertPageBreak = function () {
+    this._pushHistory();
+    var block = this._selectedBlocks()[0];
+    var hr = document.createElement('hr');
+    hr.className = 'page-break';
+    hr.setAttribute('aria-label', this.t('pageBreak') || 'Page break');
+    var p = document.createElement('p');
+    p.appendChild(document.createElement('br'));
+    if (block && block.parentNode) {
+      block.parentNode.insertBefore(hr, block.nextSibling);
+      hr.parentNode.insertBefore(p, hr.nextSibling);
+    } else {
+      this.editable.appendChild(hr);
+      this.editable.appendChild(p);
+    }
+    this._placeCaret(p);
+    this.afterEdit();
+  };
+
+  P.insertHorizontalRule = function () {
+    this._pushHistory();
+    var r = this._currentRange() || this._restoreRange();
+    var hr = document.createElement('hr');
+    var block = this._selectedBlocks()[0];
+    if (block && block.parentNode) {
+      block.parentNode.insertBefore(hr, block.nextSibling);
+      var p = document.createElement('p');
+      p.appendChild(document.createElement('br'));
+      hr.parentNode.insertBefore(p, hr.nextSibling);
+      this._placeCaret(p);
+    } else {
+      this.editable.appendChild(hr);
+    }
+    this.afterEdit();
+  };
+
+  /** Toggles a <pre> block. Lines inside a code block keep their line breaks. */
+  P.toggleCodeBlock = function () {
+    this._pushHistory();
+    var blocks = this._selectedBlocks();
+    var isPre = blocks.length && blocks.every(function (b) { return b.nodeName === 'PRE'; });
+    var ed = this.editable;
+    if (isPre) {
+      blocks.forEach(function (b) {
+        var p = document.createElement('p');
+        p.textContent = b.textContent;
+        b.parentNode.replaceChild(p, b);
+        selectNode(p);
+      });
+    } else {
+      blocks.forEach(function (b) {
+        if (b.nodeName === 'PRE' || b.parentNode === ed && b.nodeName === 'LI') return;
+        var pre = document.createElement('pre');
+        pre.textContent = b.textContent;
+        b.parentNode.replaceChild(pre, b);
+        selectNode(pre);
+      });
+    }
+    this.afterEdit();
+  };
+
+  /** Toggles a blockquote around the selected blocks. */
+  P.toggleBlockQuote = function () {
+    this._pushHistory();
+    var blocks = this._selectedBlocks();
+    // A quote is a blockquote that wraps the selected paragraphs, so look up the enclosing one too.
+    var quotes = [];
+    blocks.forEach(function (b) {
+      var q = b.nodeName === 'BLOCKQUOTE' ? b : enclosing(b, 'BLOCKQUOTE', this.editable);
+      if (q && quotes.indexOf(q) < 0) quotes.push(q);
+    }, this);
+    var isQuote = blocks.length && quotes.length && blocks.every(function (b) {
+      return b.nodeName === 'BLOCKQUOTE' || enclosing(b, 'BLOCKQUOTE', this.editable);
+    }, this);
+    if (isQuote) {
+      quotes.forEach(function (q) {
+        var parent = q.parentNode;
+        while (q.firstChild) parent.insertBefore(q.firstChild, q);
+        parent.removeChild(q);
+      });
+    } else {
+      var first = blocks[0];
+      if (!first) return;
+      var bq = document.createElement('blockquote');
+      first.parentNode.insertBefore(bq, first);
+      blocks.forEach(function (b) { bq.appendChild(b); });
+      selectNode(bq);
+    }
+    this.afterEdit();
+  };
+
+  /* ---------- editor modes ---------- */
+
+  P.toggleFullscreen = function () {
+    var on = !this._fullscreen;
+    this._fullscreen = on;
+    this.root.classList.toggle('aurora-fullscreen', on);
+    this.emit('fullscreen', { on: on });
+    this._updateState && this._updateState();
+  };
+
+  /**
+   * The lock is a view-only state for publishing: no editing, no toolbar, and a context menu with
+   * only print and fullscreen. Unlike Read-only it cannot be undone from the page; the caller
+   * unlocks it with setLocked(false). Print and fullscreen stay available while locked.
+   */
+  P.isLocked = function () { return !!this._locked; };
+
+  P.setLocked = function (on) {
+    this._locked = !!on;
+    var locked = this._locked;
+    this.root.classList.toggle('aurora-locked', locked);
+    this.editable.setAttribute('contenteditable', locked ? 'false' : 'true');
+    // The toolbar is hidden and stays hidden: auto-hide and the pin cannot show it while locked.
+    // The pin is removed too, so a locked editor has no control for opening the toolbar.
+    if (this.toolbar) {
+      this.toolbar.hidden = locked;
+      this.toolbar.setAttribute('aria-hidden', locked ? 'true' : 'false');
+      if (locked) this.toolbar.classList.remove('aurora-tb-show', 'aurora-tb-pinned');
+      var pin = this.toolbar.querySelector('.aurora-tb-pin');
+      if (locked && pin) pin.parentNode.removeChild(pin);
+      if (!locked && this.options.autoHideToolbar && !this.toolbar.querySelector('.aurora-tb-pin')) {
+        if (typeof this._appendAutoHidePin === 'function') this._appendAutoHidePin();
+      }
+    }
+    this.emit('locked', { on: locked });
+    if (typeof this._updateState === 'function') this._updateState();
+  };
+
+  P.isReadOnly = function () { return !!this._readOnly; };
+
+  P.setReadOnly = function (on) {
+    // A locked editor stays locked: read-only cannot release it, and releasing read-only does not unlock it.
+    if (this._locked) return;
+    this._readOnly = !!on;
+    this.editable.setAttribute('contenteditable', on ? 'false' : 'true');
+    this.root.classList.toggle('aurora-readonly', !!on);
+    if (this._updateToolbarMode) this._updateToolbarMode();
+    this.emit('readonly', { on: !!on });
+    this._updateState && this._updateState();
+  };
+
+  /** The paged document shared by print and print preview. */
+  P._printDocument = function (preview) {
+    var cfg = this._printConfig();
+    var title = escapeText(this.options.title || this.options.id || 'AuroraDocs');
+    var html = this.getHTML();
+    var header = cfg.header || (cfg.title ? '{title}' : '');
+    var top = header ? escapeText(this._printTokens(header)) : '';
+    var bottom = escapeText(this._printTokens(cfg.footer));
+    // Margin boxes are the only place a page counter is defined in print CSS. Browsers that do
+    // not implement them (Chrome) ignore these rules; the running header/footer below still
+    // repeats on every printed page there because it is position:fixed.
+    var marginBoxes = '@page{' + (cfg.pageNumbers ? '@bottom-center{content:"Page " counter(page) " of " counter(pages);font:10px system-ui,sans-serif;color:#555}' : '') +
+      (top ? '@top-center{content:"' + top.replace(/"/g, '\\"') + '";font:10px system-ui,sans-serif;color:#555}' : '') + '}';
+    var css = '@page{size:' + cfg.pageSize + ';margin:' + cfg.margin + '}' + marginBoxes +
+      'body{font:16px/1.5 system-ui,sans-serif;margin:0;color:#000}' +
+      'table{border-collapse:collapse}td,th{border:1px solid #888;padding:4px}th{text-align:start}' +
+      'img{max-width:100%}hr{border:0;border-top:1px solid #888}hr.page-break{border:0;break-after:page;page-break-after:always;height:0;margin:0}' +
+      'pre{white-space:pre-wrap;background:#f3f4f6;padding:8px;break-inside:avoid}' +
+      'blockquote{border-left:3px solid #888;margin-left:0;padding-left:1em}h1,h2,h3{break-after:avoid}' +
+      // PDF bookmarks, so a printed PDF keeps a navigable outline (Chrome and Firefox read these).
+      'h1{bookmark-level:1}h2{bookmark-level:2}h3{bookmark-level:3}h4{bookmark-level:4}h5{bookmark-level:5}h6{bookmark-level:6}' +
+      'tr,img{break-inside:avoid}thead{display:table-header-group}' +
+      '.footnotes{break-inside:avoid;border-top:1px solid #888;margin-top:1.5em;font-size:.9em}' +
+      '.footnote-ref a{text-decoration:none;color:inherit}' +
+      '.docx-header,.docx-footer{border:1px solid #bbb;padding:.5em;margin:.5em 0;font-size:.9em}' +
+      '.docx-comment{background:#fff3b0}.docx-del{text-decoration:line-through;color:#b00}.docx-ins{text-decoration:underline}' +
+      '.running{position:fixed;left:0;right:0;color:#555;font:10px system-ui,sans-serif;display:none}' +
+      '.running-top{top:0}.running-bottom{bottom:0}' +
+      '.preview-bar{display:flex;gap:8px;align-items:center;padding:10px 16px;background:#f3f4f6;border-bottom:1px solid #ccc;font:13px system-ui,sans-serif}' +
+      '.preview-bar button{padding:6px 14px;border:1px solid #888;border-radius:5px;background:#fff;cursor:pointer}' +
+      '@media print{.preview-bar{display:none}body{margin:0}.running{display:block}}';
+    var bar = preview ? '<div class="preview-bar"><strong>' + escapeText(this.t('printPreview')) + '</strong><button type="button" onclick="window.print()">' + escapeText(this.t('printNow')) + '</button></div>' : '';
+    var running = '<div class="running running-top" aria-hidden="true">' + top + '</div>' +
+      '<div class="running running-bottom" aria-hidden="true">' + bottom + '</div>';
+    var lang = escapeText(this.options.lang || 'en');
+    return '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8"><title>' + title + '</title><style>' + css + '</style></head><body>' + bar + running + html + '</body></html>';
+  };
+
+  /** Prints only the editor content in a clean window. options.preview opens the preview instead. */
+  P.print = function (opts) {
+    if (opts && opts.preview) return this.printPreview();
+    var w = window.open('', '_blank', 'width=800,height=900');
+    if (w) w.opener = null;
+    if (!w) { this.notify(this.t('printBlocked') || 'Pop-up blocked', 'error'); return; }
+    var doc = w.document;
+    doc.open(); doc.write(AuroraDocs.html(this._printDocument(false))); doc.close();
+    w.focus(); w.print();
+  };
+
+  /** A page-aware preview in a clean window; the Print button there opens the browser dialog. */
+  P.printPreview = function () {
+    var w = window.open('', '_blank', 'width=900,height=1000');
+    if (w) w.opener = null;
+    if (!w) { this.notify(this.t('printBlocked') || 'Pop-up blocked', 'error'); return null; }
+    var doc = w.document;
+    doc.open(); doc.write(AuroraDocs.html(this._printDocument(true))); doc.close();
+    w.focus();
+    return w;
+  };
+
+  function escapeText(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  /* ---------- autosave ---------- */
+
+  /**
+   * options.autosave = { interval } in milliseconds (default 30000), or a truthy value for the default.
+   * The save goes to the editor's own save option (save.url), not to a URL in this object.
+   * Saves only when the content changed since the last save. Uses save() so the dirty state
+   * and save events behave as for a manual save.
+   */
+  P._startAutosave = function () {
+    // A form submit saves and leaves the page: an interval would reload it over and over.
+    if (this._saveVia && this._saveVia() === 'button') return;
+    var cfg = this.options.autosave;
+    if (!cfg) return;
+    var self = this;
+    var base = (cfg && cfg.interval) || 30000;
+    var failures = 0;
+    var inFlight = false;
+    // Each tick checks the editor and saves only when it changed. A tick is skipped while a save
+    // is still in flight, and after a failure the wait doubles (up to 5 minutes), so a server that
+    // is down is not hit every interval.
+    function tick() {
+      if (inFlight || !self._dirty || self._readOnly || self.mode === 'code') { schedule(); return; }
+      inFlight = true;
+      self.save().then(function () { failures = 0; }, function () {
+        failures++;
+        self.notify(self.t('autosaveFailed') || 'Autosave failed', 'error');
+      }).then(function () { inFlight = false; schedule(); });
+    }
+    function schedule() {
+      if (self._destroyed) return;
+      var wait = failures ? Math.min(base * Math.pow(2, failures), 300000) : base;
+      self._autosaveTimer = setTimeout(tick, wait);
+    }
+    schedule();
+    this.on && this.on('destroy', function () { clearTimeout(self._autosaveTimer); });
+  };
+
+  /* ---------- draft recovery ---------- */
+
+  /**
+   * options.drafts keeps a local copy of unsaved content, so a reload, crash or closed tab does
+   * not lose work. null (the default) is off. true turns it on with the defaults below.
+   *
+   *   storage  'local' (localStorage, survives a browser restart) or 'session' (this tab only)
+   *   key      storage key; default 'auroradocs:draft:' + options.id or the page path and container
+   *   interval milliseconds after the last edit before the copy is written (default 800)
+   *   restore  'prompt' shows a Restore / Discard banner on load, 'auto' restores at once,
+   *            false only records the draft (use draft() and restoreDraft() yourself)
+   *   maxBytes largest copy to store, in characters (default 2 MB). Above it the write is refused
+   *            before it can hit the browser quota, so a huge document cannot fill storage with
+   *            a copy that would fail to save silently.
+   *
+   * The copy is the sanitised HTML, and restoring it runs it through the sanitiser again, so a
+   * draft cannot introduce markup the editor would refuse. A successful save clears it.
+   */
+  P._draftConfig = function () {
+    var cfg = this.options.drafts;
+    if (!cfg) return null;
+    var o = cfg === true ? {} : cfg;
+    return {
+      storage: o.storage === 'session' ? 'session' : 'local',
+      key: o.key || null,
+      interval: o.interval > 0 ? o.interval : 800,
+      restore: o.restore === undefined ? 'prompt' : o.restore,
+      maxBytes: o.maxBytes > 0 ? o.maxBytes : 2 * 1024 * 1024
+    };
+  };
+
+  P._draftKey = function () {
+    var cfg = this._draftConfig();
+    if (!cfg) return null;
+    if (cfg.key) return cfg.key;
+    // options.id defaults to the generated instance name (aurora-1, aurora-2, …), which is stable
+    // within a page but shifts if editors are created conditionally. The container's own id, or
+    // the element id the page gave it, is the stable name a reload can find again.
+    return 'auroradocs:draft:' + (this._draftId || this.ns);
+  };
+
+  /** The storage object, or null when storage is unavailable (private mode, a blocked cookie jar). */
+  P._draftStore = function () {
+    var cfg = this._draftConfig();
+    if (!cfg) return null;
+    try {
+      return cfg.storage === 'session' ? window.sessionStorage : window.localStorage;
+    } catch (e) {
+      return null;
+    }
+  };
+
+  /** The stored draft as { html, at }, or null. Never throws: unreadable storage reads as no draft. */
+  P.draft = function () {
+    var store = this._draftStore();
+    if (!store) return null;
+    try {
+      var raw = store.getItem(this._draftKey());
+      if (!raw) return null;
+      var data = JSON.parse(raw);
+      if (!data || typeof data.html !== 'string' || typeof data.at !== 'number') return null;
+      return { html: data.html, at: data.at };
+    } catch (e) {
+      return null;
+    }
+  };
+
+  /**
+   * Writes the draft now. Returns false when drafts are off, the document is over maxBytes, or
+   * storage refuses the write. draftError() says which, so a host can tell a full quota from a
+   * document that is simply too large for a copy to be worth keeping.
+   */
+  P.saveDraft = function () {
+    var cfg = this._draftConfig();
+    if (!cfg) return false;   // drafts are off: not a failure, so draftError() stays null
+    var store = this._draftStore();
+    if (!store) { this._draftError = 'unavailable'; return false; }
+    var payload = JSON.stringify({ html: this.getHTML(), at: Date.now(), version: AuroraDocs.VERSION });
+    // Measured in characters rather than bytes: the limit is a guard against filling the origin's
+    // storage, and this is the cheapest conservative approximation available synchronously.
+    if (payload.length > cfg.maxBytes) {
+      this._draftError = 'too-large';
+      this._warnDraft('too-large');
+      return false;
+    }
+    try {
+      store.setItem(this._draftKey(), payload);
+      this._draftError = null;
+      this._draftWarned = null;
+      return true;
+    } catch (e) {
+      this._draftError = 'quota';
+      this._warnDraft('quota');
+      return false;
+    }
+  };
+
+  /** Why the last saveDraft() failed: 'too-large' | 'quota' | 'unavailable', or null. */
+  P.draftError = function () { return this._draftError || null; };
+
+  /** Tells the writer once per cause, instead of on every debounced retry. */
+  P._warnDraft = function (reason) {
+    if (this._draftWarned === reason) return;
+    this._draftWarned = reason;
+    this.notify(this.t(reason === 'too-large' ? 'draftTooLarge' : 'draftStorageFull'), 'error', 8000);
+  };
+
+  /** Removes the stored draft. */
+  P._clearDraft = function () {
+    var store = this._draftStore();
+    this._dismissDraftNotice();
+    if (!store) return;
+    try { store.removeItem(this._draftKey()); } catch (e) { /* storage may be read-only */ }
+  };
+
+  P._dismissDraftNotice = function () {
+    if (this._draftNotice && this._draftNotice.parentNode) this._draftNotice.parentNode.removeChild(this._draftNotice);
+    this._draftNotice = null;
+  };
+
+  /** Applies the stored draft. Returns false when there is none. The content is sanitised again. */
+  P.restoreDraft = function () {
+    var d = this.draft();
+    if (!d) return false;
+    this.setHTML(d.html);
+    this._dismissDraftNotice();
+    this.notify(this.t('draftRestored'), 'ok');
+    return true;
+  };
+
+  /** Forgets the stored draft. */
+  P.discardDraft = function () {
+    this._clearDraft();
+    this.notify(this.t('draftDiscarded'), 'ok');
+  };
+
+  P._showDraftNotice = function (d) {
+    if (this._draftNotice || !this.root) return;
+    var self = this;
+    var when = '';
+    try { when = new Date(d.at).toLocaleString(); } catch (e) { when = ''; }
+    var text = this.t('draftFound') + (when ? ' \u00b7 ' + when : '');
+    var restore = make('button', { type: 'button', class: 'aurora-draft-restore', text: this.t('draftRestore') });
+    var discard = make('button', { type: 'button', class: 'aurora-draft-discard', text: this.t('draftDiscard') });
+    restore.addEventListener('click', function () { self.restoreDraft(); });
+    discard.addEventListener('click', function () { self.discardDraft(); });
+    var box = make('div', { class: 'aurora-draft', role: 'status' }, [
+      make('span', { class: 'aurora-draft-text', text: text }), restore, discard
+    ]);
+    this._draftNotice = box;
+    this.root.insertBefore(box, this.root.firstChild);
+  };
+
+  /** Called once at init: starts the debounced writes and offers an existing draft. */
+  P._startDrafts = function () {
+    var cfg = this._draftConfig();
+    if (!cfg) return;
+    var self = this;
+    var timer = null;
+    this.on('change', function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () { if (!self._destroyed) self.saveDraft(); }, cfg.interval);
+    });
+    this.on('destroy', function () { clearTimeout(timer); });
+
+    // Another tab writing this document's draft would be silently overwritten by the next autosave
+    // here. Only local storage is shared between tabs, and only unsaved work is worth warning about.
+    if (cfg.storage === 'local' && typeof window !== 'undefined') {
+      var draftKey = this._draftKey();
+      var onStorage = function (e) {
+        if (self._destroyed || e.key !== draftKey || !self.isDirty()) return;
+        self.notify(self.t('draftOtherTab'), 'error', 8000);
+      };
+      window.addEventListener('storage', onStorage);
+      this.on('destroy', function () { window.removeEventListener('storage', onStorage); });
+    }
+
+    var d = this.draft();
+    if (!d) return;
+    // A copy that matches the content on the page is not worth offering, and restoring it would
+    // mark an unchanged document dirty. Drop it and move on.
+    if (d.html === this.getHTML()) { this._clearDraft(); return; }
+    if (cfg.restore === 'auto') { this.restoreDraft(); return; }
+    if (cfg.restore === 'prompt') this._showDraftNotice(d);
+  };
+
+  /* ---------- special characters and emoji ---------- */
+
+  P._charPopover = function () {
+    var self = this;
+    var wrap = make('div', { class: 'aurora-chars' });
+    function grid(items, label) {
+      var g = make('div', { class: 'aurora-chars-grid', role: 'group', 'aria-label': label });
+      items.forEach(function (ch) {
+        g.appendChild(make('button', { type: 'button', class: 'aurora-char', text: ch, 'aria-label': ch, '@click': function () {
+          self._closePopover(); self._restoreRange(); self.insertText(ch);
+        } }));
+      });
+      return g;
+    }
+    wrap.appendChild(grid(EMOJI, this.t('emoji') || 'Emoji'));
+    wrap.appendChild(grid(SPECIAL, this.t('specialChars') || 'Special characters'));
+    return wrap;
+  };
+
+  /** Inserts plain text at the caret (as a text node, never as HTML). */
+  P.insertText = function (text) {
+    this._pushHistory();
+    var r = this._currentRange() || this._restoreRange();
+    if (!r) { this.editable.appendChild(document.createTextNode(text)); this.afterEdit(); return; }
+    r.deleteContents();
+    var node = document.createTextNode(text);
+    r.insertNode(node);
+    var after = document.createRange();
+    after.setStartAfter(node); after.collapse(true);
+    var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(after);
+    this.afterEdit();
+  };
+
+  function enclosing(node, name, stop) {
+    var n = node.parentNode;
+    while (n && n !== stop) { if (n.nodeName === name) return n; n = n.parentNode; }
+    return null;
+  }
+
+  /** Selects the contents of a node (keeps the editor's selection on the block we just made). */
+  function selectNode(node) {
+    var r = document.createRange();
+    r.selectNodeContents(node);
+    var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+  }
+
+  /** Puts the caret at the start of an element. */
+  P._placeCaret = function (el) {
+    var r = document.createRange();
+    r.selectNodeContents(el); r.collapse(true);
+    var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+  };
+
+  AuroraDocs.EXTRA_FEATURES = EXTRA_FEATURES;
+})(window.AuroraDocs);

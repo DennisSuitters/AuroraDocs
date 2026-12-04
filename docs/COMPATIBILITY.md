@@ -1,0 +1,124 @@
+# Compatibility
+
+AuroraDocs needs no runtime dependencies and runs entirely in the browser. This page states what
+the repository actually exercises and what is untested rather than promised: it is a support matrix,
+not a guarantee, and there is no formal certification of any browser version.
+
+## Browsers
+
+| Engine | How it is exercised | What that covers |
+| --- | --- | --- |
+| Chromium | Every pull request, and the local suite through `CHROME` | The editor, dialogs, tables, sanitiser and the documentation pages. Chrome and Chromium are the same engine; the build of Chromium used locally is whatever `CHROME` points at. |
+| Firefox | Playwright's Firefox on merges to the default branch and on a pull request labelled `cross-browser` (`test/cross-browser.mjs`, `scripts/browsers.mjs`) | Selection and range editing, inline formatting, undo, table insertion, the dialog path and the sanitiser. |
+| WebKit | Playwright's WebKit on the same runs | The same smoke path. It approximates Safari, but it is not Safari on macOS or iOS. |
+| Edge | Not run separately | Edge uses the Chromium engine, so the Chromium result is the closest evidence, but no Edge-specific run is recorded. |
+| Mobile browsers | No physical device run | Chromium and WebKit viewport tests approximate phones; physical iOS Safari and Android Chrome are listed as a gap in [accessibility testing](A11Y-TESTING.md). |
+
+No minimum browser version is declared. `package.json` has no `browserslist` and no legacy build,
+and the checks run whatever Playwright 1.65.0 and the local Chromium provide. Treat
+"evergreen browsers" as the target: a browser too old for the DOM APIs the editor uses is untested,
+and Internet Explorer is not supported. A missing Firefox or WebKit on a developer machine skips
+that engine locally instead of failing; CI installs it.
+
+## Feature support
+
+Each row is one browser capability the editor actually uses, and what the repository has run for it.
+`supported` means a check in this repository exercises the capability in that engine; `partial`
+means it is exercised only as part of a wider path; `untested` means the engine is not run for it;
+`not used` means the API is absent or the editor does not call it there. No cell is a promise about
+a browser version.
+
+| Capability | Chromium | Firefox | WebKit | Notes |
+| --- | --- | --- | --- | --- |
+| Selection and Range editing | supported | supported | supported | `test/cross-browser.mjs` selects, types, formats, undoes and inserts a table in all three engines. |
+| `contenteditable` and `input` events | supported | supported | supported | The same typing path runs in each engine; IME composition is untested everywhere. |
+| Clipboard API | supported | untested | untested | `test/real-clipboard-paste.mjs` runs on Chromium only; the editor also reads `paste` events, so a browser without the async API still pastes. |
+| IndexedDB drafts | supported | untested | untested | `test/offline.mjs` and the offline plugin page; the cross-browser draft check uses `sessionStorage`, not IndexedDB. |
+| Service Worker offline | supported | untested | untested | `test/sw-cache.mjs` and the offline demo; a worker needs a root scope or the `Service-Worker-Allowed` header. |
+| `ResizeObserver` | supported | untested | untested | Used for the ribbon layout; only the Chromium suite exercises it. |
+| Custom elements / Web Components | supported | untested | untested | `adapters/element.js` and `test/web-component.mjs`; there is no cross-browser run of the element. |
+| Trusted Types | supported | not used | not used | A Chromium-only API, covered by `test/trusted-types.mjs`; where it is absent the policy is not enforced and the editor runs unchanged. |
+| `<dialog>` and modal focus management | supported | supported | supported | The native dialog path and Escape-to-close are in `test/cross-browser.mjs`. |
+| `FileReader` image drops | supported | untested | untested | Dropped and pasted images are read as data URLs; exercised on Chromium only. |
+| `fetch` for language, icon and plugin files | supported | supported | supported | Every engine fetches `lang/` and `icons/`; `loadPlugins()` is exercised on Chromium only. |
+| `crypto.subtle` plugin integrity | untested | untested | untested | Available only in a secure context (HTTPS or `localhost`). The loader's optional integrity check is covered by `test/plugin-integrity.mjs` in Node, not by a browser run. |
+| CSS custom properties | supported | supported | supported | Themes and the documentation shell are built on them; the cross-browser pages render with the stylesheet. |
+
+## Build and runtime
+
+| Requirement | Version | Evidence |
+| --- | --- | --- |
+| Node.js | 22 or later | `package.json` `engines.node` is `>=22`, `.nvmrc` pins 22.23.5, and the suite refuses an older major. |
+| npm | The version shipped with Node 22 | `package-lock.json` is committed; `npm ci` is the reproducible install. |
+| esbuild | Installed as a dev dependency | `npm run build` writes `dist/`; there is no runtime dependency at all. |
+| TypeScript | Optional | `index.d.ts` ships with the package; `npm run typecheck` checks the declarations. |
+
+The editor itself has no server requirement: any static host that serves the files works. The
+documentation pages are plain HTML and need no server of their own.
+
+## Server-side pieces
+
+| Piece | Requirement | Notes |
+| --- | --- | --- |
+| `sanitizer/sanitize.php` and `filemanager/save.php` | PHP 8.0 or later with the DOM extension | The reference server sanitiser parses with `DOMDocument`; the demo save endpoint writes files and needs no database. |
+| Revisions endpoint | PHP 8.0 or later with PDO and a driver | SQLite by default, MySQL supported through `AURORA_DB_DSN`; see the [API reference](API.md#revisions-plugin). |
+| AuroraFM file manager | PHP for `vendor/fm.php` | The bundled AuroraFM is 3.83.2 and ships its own backend; review it as its own project. |
+| Node rendering | Node 22 or later | `server/render.mjs` sanitises and renders stored HTML without a DOM. |
+
+The optional endpoints are demos with no authentication, authorisation or CSRF protection; the
+[security notes](../SECURITY-NOTES.md) say what to add before exposing them.
+
+## Shipped bundles and formats
+
+| File | Format | Use |
+| --- | --- | --- |
+| `dist/auroradocs.js` | Classic script and CommonJS (`main`, `require`) | The core editor as a global (`AuroraDocs`). |
+| `dist/auroradocs.esm.js` | ES module (`module`, `import`) | Bundlers and modern `<script type="module">`. |
+| `dist/auroradocs.lite.js`, `dist/auroradocs.full.js` | Classic scripts | Lite leaves out table editing and column resizing; full is the core plus every shipped plugin. |
+| `dist/*.min.js` and `dist/*.min.css` | Minified, with source maps | Production pages. |
+| `css/auroradocs.css` | Readable stylesheet | Editing and debugging; pairs with any bundle. |
+| `server/render.mjs` | ES module | DOM-free `sanitize`, `toText` and `render` for Node, Workers, Deno and Bun. |
+| `adapters/react.js`, `adapters/element.js` | React wrapper, `<aurora-docs>` custom element | Framework use; see [framework integration](FRAMEWORKS.md). |
+| `plugins/<name>/` (plugin, minified twin, demo page and its `content/`), `lang/`, `icons/` | Optional assets | Loaded on demand by the manifest and the relevant plugin. |
+
+Server-side rendering means rendering **stored, already-sanitised HTML** with `server/render.mjs`
+and mounting the editor over it in the browser. The editor bundle touches `window` and `document` at
+load, so importing it in Node without a DOM is not supported; import it only in the browser, or use
+jsdom in a test.
+
+## Vendored pieces
+
+- **AuroraFM 3.83.2** is vendored in `vendor/` (`fm.min.js`, `fm.php`), for the file manager dialog.
+- **CodeMirror is not bundled.** The source view loads the URLs you give it in
+  `codeView.codeMirrorSrc` and `codeView.codeMirrorCss`; the example pins CodeMirror 5.65.16 from a
+  CDN. If it cannot load, the editor keeps the plain textarea and logs a warning, so a page without
+  CodeMirror still has a working source view.
+
+## Content Security Policy
+
+The editor runs under a policy whose `script-src` is `'self'`; the
+[security notes](../SECURITY-NOTES.md) and the
+[CSP section of the guide](../README.md#content-security-policy) list the directives. Two
+additions depend on what your pages contain: keep `style-src` (or `style-src-attr`) able to allow
+`'unsafe-inline'` when saved content carries `style="…"` attributes, and allow `img-src data:` while
+dropped or pasted images are still data URLs. Embeds need `frame-src` for their host.
+
+## What is not supported
+
+- **Legacy browsers.** No legacy build, polyfill bundle or `browserslist` is shipped; Internet
+  Explorer and old evergreen releases are untested and unsupported.
+- **Opening the editor from `file://`.** Serve the folder over HTTP: PHP does not run from disk and
+  the language and icon files are fetched. (The generated documentation pages are the exception —
+  they work from disk because their search index is inline.)
+- **Importing the editor bundle in Node or an edge runtime.** It expects a DOM at load. Use
+  `server/render.mjs` for stored HTML.
+- **Third-party plugins.** The plugin contract is documented and `npm run audit:plugin-deps` checks
+  the shipped manifest, but a plugin you write is yours to test; no compatibility is promised.
+- **Physical mobile devices and Edge.** Neither is exercised on real hardware, so neither is claimed.
+
+## See also
+
+- [Framework integration](FRAMEWORKS.md) for React, Vue, Svelte and server-rendered content.
+- [Saving and serving](SAVE-ENDPOINTS.md) for the endpoint contract.
+- [Security notes](../SECURITY-NOTES.md) for sanitising, CSP and Trusted Types.
+- [Accessibility statement](A11Y-STATEMENT.md) for what assistive-technology support is verified.

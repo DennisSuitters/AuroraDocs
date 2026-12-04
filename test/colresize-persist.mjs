@@ -1,0 +1,21 @@
+import { chromium } from 'playwright-core';
+const BASE = process.env.AD_BASE || 'http://127.0.0.1:8765';
+const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/chromium', args: ['--no-sandbox'] });
+const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
+const errs = []; p.on('pageerror', e => errs.push(e.message));
+await p.goto(`${BASE}/index.html`, { waitUntil: 'load' });
+await p.waitForFunction(() => window.auroraEditors && window.auroraEditors.top, null, { timeout: 10000 });
+const saved = '<table><colgroup><col style="width: 300px"><col><col></colgroup><thead><tr><th>Name</th><th>Qty</th><th>Price</th></tr></thead><tbody><tr><td>Pen</td><td>2</td><td>1.50</td></tr></tbody></table>';
+const out = await p.evaluate(async (saved) => {
+  const host = document.createElement('div'); host.id = 'persist-host'; document.body.appendChild(host);
+  const ed = await AuroraDocs.create(host, { lang: 'en', toolbar: 'top', plugins: [] });
+  ed.setHTML(saved);
+  await new Promise(r => setTimeout(r, 200));
+  const w = document.querySelector('#persist-host th').getBoundingClientRect().width;
+  const roundtrip = ed.getHTML();
+  return { firstColWidth: Math.round(w), kept: /width:\s*300px/.test(roundtrip), roundtrip: roundtrip.slice(0, 120) };
+}, saved);
+console.log(JSON.stringify(out));
+const ok = out.kept && out.firstColWidth >= 290 && out.firstColWidth <= 310 && errs.length === 0;
+console.log(ok ? 'PASS width survives save and reload' : 'FAIL');
+await b.close(); process.exit(ok ? 0 : 1);

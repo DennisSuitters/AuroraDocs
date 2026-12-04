@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – Blocks</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+  <link rel="stylesheet" href="options.css">
+</head>
+<body class="ao-page">
+<main>
+<h1>Blocks</h1>
+<p>Click <strong>Blocks</strong> in the toolbar to pick a block. A <em>locked</em> block is one unit:
+its body can be edited, but it cannot be split. An <em>inline</em> block is plain content, such as the
+breadcrumb. CMS tags such as <code>&lt;slider&gt;</code> and <code>&lt;author&gt;</code> are kept.</p>
+
+<div id="editor"></div>
+
+<h2>Try it</h2>
+<div class="panel">
+  <div class="row">
+    <button type="button" id="btn-list">blocks()</button>
+    <button type="button" id="btn-insert-slider">insert('slider')</button>
+    <button type="button" id="btn-insert-breadcrumb">insert('breadcrumb')</button>
+    <button type="button" id="btn-html">Show saved HTML</button>
+  </div>
+  <div class="log" id="log" role="status" aria-live="polite">Ready.</div>
+</div>
+
+<h2>Code</h2>
+<pre><code>AuroraDocs.create('#editor', {
+  plugins: ['snippets'],
+  pluginOptions: {
+    snippets: {
+      index: 'plugins/blocks/content/index.json',
+      tags: ['card'],                 // extra CMS tags, if your site has more
+      attrs: { card: ['data-variant'] }
+    }
+  }
+});</code></pre>
+
+<h2>Block index</h2>
+<p>Each block is one HTML file and one icon, listed in <code>plugins/blocks/content/index.json</code>. Add a block by
+adding its files and an entry in that list.</p>
+<section class="ao-options" aria-labelledby="ao-options-blocks-html">
+  <h2 id="ao-options-blocks-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <p>The code sample also shows <code>tags</code> and <code>attrs</code>; the live editor uses the defaults for both.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>plugins</code></td><td><code>[]</code></td><td><code>['snippets']</code></td><td>The plugins loaded into this editor.</td></tr>
+      <tr><td><code>initialContent</code></td><td><code>null</code></td><td><code>&lt;h2&gt;Article&lt;/h2&gt; …</code></td><td>Starting HTML; the container's own HTML is used when null.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Plugin options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>snippets.index</code></td><td><code>'plugins/blocks/content/index.json'</code></td><td><code>'../plugins/blocks/content/index.json'</code></td><td>Block index: each entry names an HTML file and its icon.</td></tr>
+      <tr><td><code>snippets.blocks</code></td><td><code>null</code></td><td>—</td><td>An inline block list instead of loading the index.</td></tr>
+      <tr><td><code>snippets.tags</code></td><td><code>[]</code></td><td>—</td><td>Extra CMS tag names the sanitiser keeps (code sample).</td></tr>
+      <tr><td><code>snippets.attrs</code></td><td><code>{}</code></td><td>—</td><td>Extra attributes allowed on those CMS tags (code sample).</td></tr>
+      <tr><td><code>imageSlots.enabled</code></td><td><code>true</code></td><td>—</td><td>Makes images marked with <code>data-aurora-slot</code> replaceable.</td></tr>
+      <tr><td><code>imageSlots.onPick</code></td><td><code>null</code></td><td>—</td><td>Called after a slot is replaced; this page uses <code>pickImageSlot()</code> instead.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../js/aurora-field.js"></script>
+<script src="../plugins/snippets/aurora-snippets.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script>
+(function () {
+  var log = document.getElementById('log');
+  function say(t) { log.textContent = t; }
+  AuroraDocs.create('#editor', {
+    iconPath: '../icons/',
+    langPath: '../lang/',
+    plugins: ['snippets'],
+    pluginOptions: { snippets: { index: '../plugins/blocks/content/index.json' } },
+    initialContent: '<h2>Article</h2><p>Text before the blocks.</p>'
+  }).then(function (e) {
+    var snip = e.getPlugin('snippets');
+    document.getElementById('btn-list').onclick = function () {
+      snip.blocks().then(function (l) { say(l.map(function (b) { return b.id + ' (' + b.mode + ')'; }).join(', ')); });
+    };
+    document.getElementById('btn-insert-slider').onclick = function () {
+      snip.insert('slider').then(function (ok) { say(ok ? 'Inserted a locked slider.' : 'Could not insert.'); });
+    };
+    document.getElementById('btn-insert-breadcrumb').onclick = function () {
+      snip.insert('breadcrumb').then(function (ok) { say(ok ? 'Inserted an inline breadcrumb.' : 'Could not insert.'); });
+    };
+    document.getElementById('btn-html').onclick = function () {
+      say(e.getHTML());
+    };
+  }).catch(function (err) { say('Could not start: ' + err.message); });
+})();
+</script>
+</body>
+</html>

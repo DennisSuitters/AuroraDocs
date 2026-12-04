@@ -1,0 +1,14 @@
+{
+  "name": "footnotes and comments keep their text",
+  "parts": {
+    "word/document.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body><w:p><w:r><w:t xml:space=\"preserve\">Claim</w:t></w:r><w:r><w:footnoteReference w:id=\"1\"/></w:r><w:r><w:t xml:space=\"preserve\"> and </w:t></w:r><w:commentRangeStart w:id=\"1\"/><w:r><w:t>marked text</w:t></w:r><w:commentRangeEnd w:id=\"1\"/><w:r><w:commentReference w:id=\"1\"/></w:r></w:p></w:body></w:document>",
+    "word/footnotes.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><w:footnotes xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:footnote w:type=\"separator\" w:id=\"-1\"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:id=\"1\"><w:p><w:r><w:t>Source: annual report</w:t></w:r></w:p></w:footnote></w:footnotes>",
+    "word/comments.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><w:comments xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:comment w:id=\"1\" w:author=\"Ada\"><w:p><w:r><w:t>Please check this number</w:t></w:r></w:p></w:comment></w:comments>"
+  },
+  "attributes": {
+    "sup.footnote-ref a": { "data-note": "Source: annual report" },
+    ".docx-comment": { "title": "Please check this number" }
+  },
+  "text": { ".footnotes": "Source: annual report" },
+  "report": { "footnotes": 1, "comments": 1, "dropped": [] }
+}

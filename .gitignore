@@ -1,0 +1,49 @@
+# Dependencies and generated output
+node_modules/
+test/.out-*.log
+test/.server-*.log
+test/.timings.json
+test/.results.json
+test/.result-history.json
+perf-latest.json
+_*-test.html
+*.log
+
+# Local state written at run time. The two upload samples that ship with the demo stay tracked.
+vendor/uploads/*
+!vendor/uploads/README.txt
+!vendor/uploads/sunrise.svg
+filemanager/saved/
+filemanager/saved-node/
+revisions/*.sqlite
+revisions/*.sqlite-journal
+
+# Generated local documentation pages (npm run docs). They live in the project root so Apache serves
+# them beside the files they describe; the sources are README.md and docs/.
+/docs.html
+/features.html
+/options.html
+/api.html
+/plugins.html
+/plugin-guide.html
+/examples.html
+/save.html
+/frameworks.html
+/a11y.html
+/migrating.html
+/translating.html
+/changelog.html
+/security.html
+/developing.html
+/search.html
+/plugin-*.html
+# The demo page in each plugin folder is generated too, and is not part of the package.
+/plugins/*/index.html
+/theming.html
+/shortcuts.html
+/recipes.html
+/troubleshooting.html
+/compatibility.html
+/a11y-statement.html
+# The page set the last build wrote, so a page removed from the manifest is removed here too.
+/.docs-pages.json

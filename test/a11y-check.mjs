@@ -1,0 +1,52 @@
+import { chromium } from 'playwright-core';
+const BASE = process.env.AD_BASE || 'http://127.0.0.1:8765';
+const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/chromium', args: ['--no-sandbox'] });
+const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
+const errs = []; p.on('pageerror', e => errs.push(e.message));
+let ok = true; const note = (n, pass, x='') => { if (!pass) ok = false; console.log((pass?'PASS':'FAIL')+'  '+n+(x?'  '+x:'')); };
+await p.goto(`${BASE}/index.html`, { waitUntil: 'load' });
+await p.waitForFunction(() => window.auroraEditors && window.auroraEditors.top, null, { timeout: 10000 });
+const G = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+await p.evaluate((g) => window.auroraEditors.top.setHTML(
+  '<h1>Guide</h1>' +
+  '<h4>Skipped level</h4>' +
+  '<h2>Empty heading</h2><h2></h2>' +
+  '<p><img src="' + g + '"></p>' +
+  '<p><img src="' + g + '" alt="A red bicycle"></p>' +
+  '<p><img src="' + g + '" alt="holiday-photo.jpg"></p>' +
+  '<p><img src="' + g + '" alt="" data-decorative="true"></p>' +
+  '<p><a href="/docs"></a></p>' +
+  '<p><a href="/help">Help</a></p>' +
+  '<table><tr><td>a</td><td>b</td></tr></table>' +
+  '<p style="font-size:10px">Tiny text here</p>'), G);
+await p.waitForTimeout(200);
+const r = await p.evaluate(() => window.auroraEditors.top.getPlugin('a11y-check').run());
+const errMsgs = r.errors.map(x => x.message).join(' || ');
+const warnMsgs = r.warnings.map(x => x.message).join(' || ');
+note('missing alt is an error', r.errors.filter(x => /alt text/.test(x.message)).length === 1, errMsgs);
+const flaggedImgs = await p.evaluate(() => [...window.auroraEditors.top.editable.querySelectorAll('img[data-aurora-a11y]')].map(i => ({ alt: i.getAttribute('alt'), deco: i.getAttribute('data-decorative') })));
+note('only the unlabelled image is an error, not the labelled or decorative ones', flaggedImgs.length === 2 && flaggedImgs.some(i => i.alt === null && i.deco === null), JSON.stringify(flaggedImgs));
+note('a file name as alt text is a warning', r.warnings.some(x => /file name/i.test(x.message)), warnMsgs);
+note('an empty heading is an error', r.errors.some(x => /heading is empty/i.test(x.message)), errMsgs);
+note('a skipped heading level is a warning naming the levels', r.warnings.some(x => /H1 to H4|H2 to H4/.test(x.message) || /skips from/.test(x.message)), warnMsgs);
+note('an empty link is an error', r.errors.some(x => /no text a screen reader/i.test(x.message)), errMsgs);
+note('a table without header cells is a warning', r.warnings.some(x => /header cells/i.test(x.message)), warnMsgs);
+note('small body text is a warning naming the size', r.warnings.some(x => /Text is \d+px/.test(x.message)), warnMsgs);
+const marked = await p.evaluate(() => [...window.auroraEditors.top.editable.querySelectorAll('[data-aurora-a11y]')].map(n => n.getAttribute('data-aurora-a11y')));
+note('problems are marked in place (errors and warnings)', marked.includes('error') && marked.includes('warning'), marked.join(','));
+const saved = await p.evaluate(() => window.auroraEditors.top.getHTML());
+note('saved HTML contains no accessibility marks', !/data-aurora-a11y/.test(saved));
+note('the decorative image keeps its flag in saved HTML', /data-decorative="true"/.test(saved));
+
+// The toolbar button toggles: a second press clears the marks.
+await p.evaluate(() => window.auroraEditors.top.getPlugin('a11y-check').clear());
+note('clear removes every mark', (await p.locator('[data-aurora-a11y]').count()) === 0);
+
+// A fully accessible page reports no errors.
+await p.evaluate((g) => window.auroraEditors.top.setHTML('<h1>Clear</h1><h2>Section</h2><p><img src="' + g + '" alt="A clear picture"></p><p><a href="/x">Read more</a></p>'), G);
+await p.waitForTimeout(150);
+const clean = await p.evaluate(() => window.auroraEditors.top.getPlugin('a11y-check').run());
+note('a page with no problems reports no errors', clean.errors.length === 0, JSON.stringify(clean.errors));
+note('no page errors', errs.length === 0, errs.join(' | '));
+console.log(ok ? 'PASS accessibility checker' : 'FAIL accessibility checker');
+await b.close(); process.exit(ok ? 0 : 1);

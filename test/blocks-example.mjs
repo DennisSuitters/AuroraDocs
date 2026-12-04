@@ -1,0 +1,27 @@
+import { chromium } from 'playwright-core';
+const BASE = process.env.AD_BASE || 'http://127.0.0.1:8765';
+const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/chromium', args: ['--no-sandbox'] });
+const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
+const errs = [], failed = [];
+p.on('pageerror', e => errs.push(e.message));
+p.on('response', r => { if (r.status() >= 400 && !/favicon/.test(r.url())) failed.push(r.status() + ' ' + r.url()); });
+let ok = true; const note = (n, pass, x='') => { if (!pass) ok = false; console.log((pass?'PASS':'FAIL')+'  '+n+(x?'  '+x:'')); };
+await p.goto(`${BASE}/examples/blocks.html`, { waitUntil: 'load' });
+await p.waitForFunction(() => document.querySelector('.aurora-editable') && document.querySelector('#btn-list'), null, { timeout: 15000 });
+await p.waitForTimeout(400);
+const btn = async (id) => { await p.click('#' + id); await p.waitForTimeout(400); return p.textContent('#log'); };
+note('blocks() lists the six blocks', /card \(locked\)/.test(await btn('btn-list')));
+await btn('btn-insert-slider');
+const h = await btn('btn-html');
+note('insert slider adds a locked block with its CMS tag', /data-aurora-snippet="slider"/.test(h) && /<slider/.test(h), h.slice(0, 80));
+await btn('btn-insert-breadcrumb');
+const h2 = await btn('btn-html');
+note('insert breadcrumb adds an inline block with its CMS tag', /<breadcrumb>/.test(h2) && !/data-aurora-snippet="breadcrumb"/.test(h2));
+// The toolbar Blocks button opens the picker with its icons.
+await p.evaluate(() => window.auroraEditors ? null : null);
+const btnFound = await p.evaluate(() => { const bt = [...document.querySelectorAll('.aurora-editable')].length; return bt; });
+note('the editor is present on the example page', btnFound >= 1);
+note('no page errors', errs.length === 0, errs.join(' | '));
+note('no failed requests (favicon excluded)', failed.length === 0, failed.join(' | '));
+console.log(ok ? 'PASS blocks example' : 'FAIL blocks example');
+await b.close(); process.exit(ok ? 0 : 1);

@@ -1,0 +1,827 @@
+/* AuroraDocs — modal system.
+ * Two engines build the same dialog markup:
+ *   aurorabox  — the dialog runs in AuroraBox's inline panel (needs window.AuroraBox);
+ *   native     — a built <dialog> with showModal(); also the automatic fallback
+ *                when AuroraBox is not loaded, or options.dialog.engine is 'native'.
+ * Dialogs are created on demand and removed on close. */
+(function (AuroraDocs) {
+  'use strict';
+  var P = AuroraDocs.prototype;
+  var make = AuroraDocs.make;
+  var global = window;
+  var seq = 0;   // unique ids across editors on one page, for titles and AuroraBox templates
+
+  /** Which engine a dialog uses: 'aurorabox' when AuroraBox is loaded and not forced off. */
+  function useAuroraBox(self, dcfg) {
+    var engine = (dcfg && dcfg.engine) || (self.options.dialog && self.options.dialog.engine) || 'auto';
+    if (engine === 'native') return false;
+    if (engine !== 'auto' && engine !== 'aurorabox') return false;
+    return !!(global.AuroraBox && typeof global.AuroraBox.open === 'function');
+  }
+
+  /** Builds the shared dialog markup: shell, head (title + X), body and foot. */
+  function buildShell(self, type, opts, dcfg, tag, extraAttrs) {
+    var attrs = Object.assign({
+      class: 'aurora-dialog aurora-theme-' + (self.themeName ? self.themeName() : (self.options.theme === 'dark' ? 'dark' : 'light')),
+      'data-modal': type
+    }, extraAttrs || {});
+    var dlg = make(tag, attrs);
+    // Animation: per-dialog options win over the editor's dialog options.
+    var openT = DIALOG_TRANSITIONS.indexOf(dcfg.openTransition) >= 0 ? dcfg.openTransition : 'fade-zoom';
+    var closeT = DIALOG_TRANSITIONS.indexOf(dcfg.closeTransition) >= 0 ? dcfg.closeTransition : openT;
+    dlg.setAttribute('data-open-transition', openT);
+    dlg.setAttribute('data-close-transition', closeT);
+    dlg.style.setProperty('--aurora-dlg-duration', Math.max(0, +dcfg.duration || 180) + 'ms');
+    var titleId = self.ns + '-modal-' + (++seq) + '-title';
+    var head = make('div', { class: 'aurora-dialog-head' });
+    var title = make('h3', { id: titleId, text: self.t(opts.title || type + 'Title') });
+    var close = make('button', { type: 'button', class: 'aurora-close', 'aria-label': self.t('close'), text: '×' });
+    head.appendChild(title);
+    head.appendChild(close);
+    var body = make('div', { class: 'aurora-dialog-body', tabindex: '0', role: 'region', 'aria-labelledby': titleId });
+    var foot = make('div', { class: 'aurora-dialog-foot' });
+    var box = make('div', { class: 'aurora-dialog-box' });
+    box.appendChild(head); box.appendChild(body); box.appendChild(foot);
+    dlg.appendChild(box);
+    dlg.setAttribute('aria-labelledby', titleId);
+    return { dlg: dlg, head: head, body: body, foot: foot, close: close, box: box };
+  }
+
+  /**
+   * Opens a dialog. Built-in types: image | link | video | audio | table | help | about | filemanager.
+   * Plugins can register more with editor.registerModal(type, builder).
+   */
+  P.openModal = function (type, opts) {
+    opts = opts || {};
+    var builder = this._modalBuilders && this._modalBuilders[type];
+    if (!builder) { this.notify('Unknown modal: ' + type, 'error'); return null; }
+    var dcfg = Object.assign({}, this.options.dialog || {}, opts.dialog || {});
+    if (useAuroraBox(this, dcfg)) return this._openModalInAuroraBox(type, opts, builder, dcfg);
+    return this._openNativeModal(type, opts, builder, dcfg);
+  };
+
+  /** Native engine: a <dialog> under document.body, opened with showModal(). */
+  P._openNativeModal = function (type, opts, builder, dcfg) {
+    var self = this;
+    var saved = this._currentRange();
+    // Dialogs live under document.body, outside the editor root, so they carry the
+    // editor's theme class themselves; otherwise the theme variables are undefined.
+    var dlg = buildShell(this, type, opts, dcfg, 'dialog', { 'aria-modal': 'true' });
+    var body = dlg.body, foot = dlg.foot;
+
+    var api = {
+      dialog: dlg.dlg, body: body, foot: foot, editor: this, opts: opts,
+      close: function () { self._closeModal(dlg.dlg); },
+      setResult: function (v) { dlg.dlg._result = v; }
+    };
+    dlg.close.addEventListener('click', api.close);
+    // Close on backdrop click: a click whose target is the dialog itself (outside the box).
+    dlg.dlg.addEventListener('mousedown', function (e) { dlg.dlg._downOnBackdrop = e.target === dlg.dlg; });
+    dlg.dlg.addEventListener('click', function (e) {
+      if (e.target === dlg.dlg && dlg.dlg._downOnBackdrop) self._closeModal(dlg.dlg);
+    });
+    // Esc: stop the browser closing it at once, so it closes through the same animated path as the X.
+    dlg.dlg.addEventListener('cancel', function (e) { e.preventDefault(); self._closeModal(dlg.dlg); });
+    dlg.dlg.addEventListener('close', function () { self._removeModal(dlg.dlg); });
+
+    builder.call(this, api, opts);
+    document.body.appendChild(dlg.dlg);
+    this._modals.push({ kind: 'native', dlg: dlg.dlg, close: api.close, range: saved ? saved.cloneRange() : null, opts: opts });
+    dlg.dlg.showModal();
+    var focusTarget = body.querySelector('input,select,textarea,button');
+    if (focusTarget) focusTarget.focus();
+    return api;
+  };
+
+  /**
+   * AuroraBox engine. The same dialog markup goes into a <template>; AuroraBox.open('#id')
+   * clones it into its inline panel. cloneNode does not copy event listeners, so once the
+   * aurorabox:content event says the clone is in, the clone is swapped for the original
+   * element (moving a node keeps its listeners). Closing goes through AuroraBox.close();
+   * the aurorabox:closed event then runs the same cleanup the native engine does.
+   */
+  P._openModalInAuroraBox = function (type, opts, builder, dcfg) {
+    var self = this;
+    var AB = global.AuroraBox;
+    var saved = this._currentRange();
+    var shellId = this.ns + '-abmodal-' + (++seq);
+    var shell = buildShell(this, type, opts, dcfg, 'div', { id: shellId, role: 'dialog', 'aria-modal': 'true' });
+    var dlg = shell.dlg, body = shell.body, foot = shell.foot;
+    var entry = { kind: 'box', dlg: dlg, levelDlg: null, close: null, range: saved ? saved.cloneRange() : null, opts: opts, opened: false, done: false };
+    var result;
+    // AuroraBox writes its deep-link hash for inline panels (its current build does not
+    // honour hash: '' for inline opens), so the page's own hash is remembered and restored.
+    var preHash = location.hash;
+
+    function cleanup() {
+      if (entry.done) return;
+      entry.done = true;
+      document.removeEventListener('aurorabox:content', onContent);
+      document.removeEventListener('aurorabox:closed', onOurLevelClosed);
+      // Parity with the native engine, where the dialog fires a close event on teardown.
+      try { dlg.dispatchEvent(new global.Event('close')); } catch (e) { /* very old engines */ }
+      // Restore the page's own URL hash (replaceState does not fire hashchange).
+      try {
+        if (location.hash !== preHash && /#aurorabox=/.test(location.hash))
+          history.replaceState(null, '', location.pathname + location.search + preHash);
+      } catch (e) { /* ignore */ }
+      if (entry.tpl && entry.tpl.parentNode) entry.tpl.parentNode.removeChild(entry.tpl);
+      if (dlg.parentNode) dlg.parentNode.removeChild(dlg);
+      var i = self._modals.indexOf(entry);
+      if (i >= 0) self._modals.splice(i, 1);
+      if (entry.range) self._savedRange = entry.range;
+      if (opts && typeof opts.onClose === 'function') opts.onClose.call(self, result);
+      if (self.editable && !self._destroyed) self.editable.focus({ preventScroll: true });
+    }
+    // AuroraBox v1.2 stacks dialogs — one <dialog> element per stack level — and
+    // dispatches aurorabox:closed on the dialog element that closed, AFTER emptying
+    // that level's content (so our shell is no longer inside it). A dialog closing
+    // in another level (for example AuroraFM's help modal, opened from a stacked
+    // manager) must NOT tear this session down; only our own level may.
+    function onOurLevelClosed(e) {
+      var t = e && e.target;
+      if (t && t.nodeType === 1) {          // the closing <dialog>
+        if (t !== entry.levelDlg) return;   // another AuroraBox level closed
+      } else if (AB.isOpen && AB.isOpen()) {
+        return;                             // not attributed to a dialog, session still open
+      }
+      cleanup();
+    }
+    function onContent() {
+      var clone = document.getElementById(shellId);
+      if (!clone || clone === dlg || !clone.parentNode) return;
+      // Swap AuroraBox's listener-less clone for the original element.
+      clone.parentNode.replaceChild(dlg, clone);
+      entry.opened = true;
+      // Remember the AuroraBox stack level that hosts this dialog, so the
+      // aurorabox:closed handler can tell our level's close from another's.
+      entry.levelDlg = dlg.closest('dialog');
+      var focusTarget = body.querySelector('input,select,textarea,button');
+      if (focusTarget) focusTarget.focus();
+    }
+    entry.close = function () {
+      if (entry.done) return;
+      if (entry.opened) { AB.close(); return; }   // cleanup runs on aurorabox:closed
+      cleanup();
+    };
+
+    var api = {
+      dialog: dlg, body: body, foot: foot, editor: self, opts: opts,
+      close: entry.close,
+      setResult: function (v) { result = v; }
+    };
+    shell.close.addEventListener('click', api.close);
+
+    builder.call(self, api, opts);
+    var tpl = make('template', { id: shellId + '-tpl' });
+    tpl.content.appendChild(dlg);
+    document.body.appendChild(tpl);
+    entry.tpl = tpl;
+    this._modals.push(entry);
+    document.addEventListener('aurorabox:content', onContent);
+    document.addEventListener('aurorabox:closed', onOurLevelClosed);
+    try {
+      // hash: '' keeps AuroraBox from writing its own #aurorabox= deep link.
+      AB.open('#' + tpl.id, { theme: this.themeName ? this.themeName() : (this.options.theme === 'dark' ? 'dark' : 'light'), hash: '' });
+    } catch (e) {
+      cleanup();
+      throw e;
+    }
+    // Safety net: if AuroraBox never reports injected content, undo the open.
+    setTimeout(function () { if (!entry.opened) cleanup(); }, 600);
+    return api;
+  };
+
+  P.registerModal = function (type, builder) {
+    this._modalBuilders = this._modalBuilders || Object.create(null);
+    this._modalBuilders[type] = builder;
+  };
+
+  /** Dialog transitions, selectable with options.dialog.openTransition / closeTransition. */
+  var DIALOG_TRANSITIONS = ['fade-zoom', 'fade', 'zoom', 'slide-up', 'slide-down', 'slide-left', 'slide-right', 'flip', 'drop', 'none'];
+  P.dialogTransitions = function () { return DIALOG_TRANSITIONS.slice(); };
+
+  /** Reduced motion: skip the animation and close straight away. */
+  function prefersNoMotion() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  /**
+   * Closes a dialog with its exit animation. The dialog is closed (and removed) once the
+   * animation ends, or after a short fallback timer if the animation never fires.
+   */
+  P._closeModal = function (dlg) {
+    if (!dlg || dlg._closing) return;
+    if (!dlg.open) { this._removeModal(dlg); return; }
+    dlg._closing = true;
+    var self = this;
+    var finish = function () {
+      if (dlg._finished) return;
+      dlg._finished = true;
+      if (dlg.open) dlg.close();
+      self._removeModal(dlg);
+    };
+    if (prefersNoMotion()) { finish(); return; }
+    dlg.classList.add('aurora-closing');
+    var box = dlg.querySelector('.aurora-dialog-box');
+    if (box) box.addEventListener('animationend', function (e) { if (e.target === box) finish(); });
+    var ms = parseFloat(dlg.style.getPropertyValue('--aurora-dlg-duration')) || 180;
+    setTimeout(finish, ms + 80);
+  };
+
+  P._removeModal = function (dlg) {
+    if (dlg) dlg._finished = true;
+    var idx = -1;
+    for (var i = 0; i < this._modals.length; i++) if (this._modals[i].dlg === dlg) idx = i;
+    if (idx >= 0) {
+      var entry = this._modals.splice(idx, 1)[0];
+      if (entry.range) this._savedRange = entry.range;
+      if (entry.opts && typeof entry.opts.onClose === 'function') entry.opts.onClose.call(this, dlg._result);
+    }
+    if (dlg && dlg.parentNode) dlg.parentNode.removeChild(dlg);
+    if (this.editable && !this._destroyed) this.editable.focus({ preventScroll: true });
+  };
+
+  P.closeModals = function () {
+    this._modals.slice().forEach(function (m) { m.close(); });
+  };
+
+  /* ---------- small form helpers ---------- */
+
+  function field(label, control) {
+    return make('div', { class: 'aurora-field' }, [make('label', { text: label }), control]);
+  }
+  function input(type, value, attrs) {
+    return make('input', Object.assign({ type: type, value: value == null ? '' : value }, attrs || {}));
+  }
+  function checkbox(label, checked) {
+    var c = make('input', { type: 'checkbox' });
+    c.checked = !!checked;
+    return { el: make('label', { class: 'aurora-field-check' }, [c, label]), input: c };
+  }
+  function footButtons(api, primaryText, onPrimary) {
+    var cancel = make('button', { type: 'button', class: 'aurora-secondary', text: api.editor.t('cancel') });
+    cancel.addEventListener('click', api.close);
+    var ok = make('button', { type: 'button', class: 'aurora-primary', text: primaryText });
+    ok.addEventListener('click', onPrimary);
+    api.foot.appendChild(cancel);
+    api.foot.appendChild(ok);
+    return ok;
+  }
+
+  /* ---------- image modal (figure + figcaption) ---------- */
+
+  P._modalBuildersInit = function () {
+    var self = this;
+    if (this._modalBuilders) return;
+    this._modalBuilders = Object.create(null);
+
+    this.registerModal('image', function (api, opts) {
+      var ed = this, t = function (k) { return ed.t(k); };
+      var target = opts.target && opts.target.nodeName === 'IMG' ? opts.target : null;
+      var fig = target && target.closest ? target.closest('figure') : null;
+      // The caption that belongs to this picture, not simply the first caption in the figure.
+      var cap = fig ? ed._figureCaptionOf(fig, target) : null;
+      function pxSize(v) { var m = /^([\d.]+)px$/i.exec(String(v || '').trim()); return m ? m[1] : ''; }
+      var src = input('text', target ? target.getAttribute('src') : '', { placeholder: 'https://… or data:image/…', 'aria-label': t('src') });
+      var alt = input('text', target ? target.getAttribute('alt') : '', { 'aria-label': t('alt') });
+      var title = input('text', target ? target.getAttribute('title') : '', { 'aria-label': t('title') });
+      // The resizer keeps sizes in inline styles, so seed from those when the attributes are absent.
+      var w = input('number', target ? (target.getAttribute('width') || pxSize(target.style.width)) : '', { min: '0', 'aria-label': t('width') });
+      var h = input('number', target ? (target.getAttribute('height') || pxSize(target.style.height)) : '', { min: '0', 'aria-label': t('height') });
+      var align = make('select', { 'aria-label': t('align') }, [
+        make('option', { value: '', text: t('none') }),
+        make('option', { value: 'left', text: t('left') }),
+        make('option', { value: 'center', text: t('center') }),
+        make('option', { value: 'right', text: t('right') })
+      ]);
+      align.value = target ? (target.style.float || target.getAttribute('data-align') || '') : '';
+      var caption = input('text', cap ? cap.textContent : '', { 'aria-label': t('caption') });
+      // A new picture is only wrapped when it has a caption; an existing figure always stays.
+      var figureChk = checkbox(t('figure'), !!fig);
+      var keepFig = figureChk.input;
+      var decorative = checkbox(t('decorative'), !!target && target.getAttribute('data-decorative') === 'true');
+      var dec = decorative.input;
+      function syncCaption() {
+        caption.disabled = !keepFig.checked;
+        if (!keepFig.checked) caption.value = '';
+      }
+      keepFig.addEventListener('change', syncCaption);
+      syncCaption();
+      dec.addEventListener('change', function () {
+        alt.disabled = dec.checked;
+        if (dec.checked) alt.value = '';
+      });
+      alt.disabled = dec.checked;
+      var upBtn = ed.fileUploadButton('image', function (url) { src.value = url; });
+      var filesBtn = make('button', { type: 'button', text: t('files') });
+      filesBtn.addEventListener('click', function () { ed.openFileManager({ mode: 'image', onPick: function (url) { src.value = url; } }); });
+
+      api.body.appendChild(field(t('src'), make('div', { class: 'aurora-field-row' }, [src, upBtn, filesBtn])));
+      api.body.appendChild(field(t('alt'), alt));
+      api.body.appendChild(field(t('title'), title));
+      // Lock aspect ratio: while on, changing one size sets the other to keep the picture's ratio.
+      // The ratio is the picture's own shape, read from the preview once it has loaded.
+      var lock = checkbox(t('lockRatio'), true);
+      var ratio = 0;   // width / height of the picture; 0 until it is known
+      function follow(from) {
+        if (!lock.input.checked || !ratio) return;
+        if (from === 'w' && w.value) h.value = String(Math.round(Number(w.value) / ratio));
+        if (from === 'h' && h.value) w.value = String(Math.round(Number(h.value) * ratio));
+      }
+      w.addEventListener('input', function () { follow('w'); });
+      h.addEventListener('input', function () { follow('h'); });
+      api.body.appendChild(field(t('width') + ' / ' + t('height'), make('div', { class: 'aurora-field-row' }, [w, h])));
+      api.body.appendChild(field('', lock.el));
+      api.body.appendChild(field(t('align'), align));
+      api.body.appendChild(field(t('figure'), figureChk.el));
+      api.body.appendChild(field(t('caption'), caption));
+      api.body.appendChild(field('', decorative.el));
+      // Responsive sources: a <picture> can hold several <source> elements, and the dialog used to
+      // edit only the <img>, leaving them unreachable. Empty rows are ignored on save.
+      var sourceList = make('div', { class: 'aurora-img-sources' });
+      var sourceRows = [];
+      function addSourceRow(data) {
+        var d = data || {};
+        var row = make('div', { class: 'aurora-img-source' });
+        var url = input('text', d.srcset || '', { placeholder: 'a-2x.jpg 2x', 'aria-label': t('srcset') });
+        var media = input('text', d.media || '', { placeholder: '(min-width: 800px)', 'aria-label': t('mediaQuery') });
+        var mime = input('text', d.type || '', { placeholder: 'image/webp', 'aria-label': t('mimeType') });
+        var del = make('button', { type: 'button', class: 'aurora-img-source-remove', text: '×', 'aria-label': t('removeMedia') });
+        var entry = { row: row, srcset: url, media: media, type: mime };
+        del.addEventListener('click', function () {
+          sourceRows = sourceRows.filter(function (r) { return r !== entry; });
+          row.remove();
+        });
+        row.appendChild(url);
+        row.appendChild(media);
+        row.appendChild(mime);
+        row.appendChild(del);
+        sourceList.appendChild(row);
+        sourceRows.push(entry);
+      }
+      if (target && target.closest) {
+        var pic = target.closest('picture');
+        if (pic) Array.prototype.forEach.call(pic.querySelectorAll('source'), function (s) {
+          addSourceRow({ srcset: s.getAttribute('srcset') || '', media: s.getAttribute('media') || '', type: s.getAttribute('type') || '' });
+        });
+      }
+      var addSourceBtn = make('button', { type: 'button', text: t('addSource') });
+      addSourceBtn.addEventListener('click', function () { addSourceRow({}); });
+      api.body.appendChild(field(t('sources') + ' · ' + t('mediaQuery') + ' · ' + t('mimeType'), make('div', null, [sourceList, addSourceBtn])));
+
+      // Preview
+      var preview = make('img', { alt: '', style: { maxWidth: '100%', maxHeight: '160px', display: 'block', margin: '8px auto' } });
+      // The picture's own shape sets the ratio the lock keeps. It is read when the preview loads.
+      preview.addEventListener('load', function () {
+        if (preview.naturalWidth && preview.naturalHeight) ratio = preview.naturalWidth / preview.naturalHeight;
+      });
+      src.addEventListener('input', function () { preview.src = src.value; });
+      preview.src = src.value;
+      api.body.appendChild(make('div', { class: 'aurora-field' }, [make('span', { class: 'aurora-label', text: '' }), preview]));
+
+      if (target) {
+        var removeBtn = make('button', { type: 'button', class: 'aurora-img-remove', text: t('removeMedia') });
+        removeBtn.addEventListener('click', function () {
+          api.editor._removeImage(target);
+          api.close();
+        });
+        api.foot.appendChild(removeBtn);
+      }
+      footButtons(api, target ? t('update') : t('insert'), function () {
+        var url = src.value.trim();
+        if (!url) { api.editor.notify(t('src') + ' is required', 'error'); return; }
+        var sourceData = [], badSource = false;
+        sourceRows.forEach(function (row) {
+          var s = row.srcset.value.trim();
+          if (!s) return;
+          if (!AuroraDocs.sanitize('<img src="/x.jpg" srcset="' + escapeAttr(s) + '">', {}).includes('srcset=')) { badSource = true; return; }
+          sourceData.push({ srcset: s, media: row.media.value.trim(), type: row.type.value.trim() });
+        });
+        if (badSource) { api.editor.notify('Unsafe image URL', 'error'); return; }
+        // Final URL check: the sanitiser drops the src attribute if the scheme is unsafe.
+        if (!AuroraDocs.sanitize('<img src="' + escapeAttr(url) + '">', {}).includes('src="')) {
+          api.editor.notify('Unsafe image URL', 'error'); return;
+        }
+        var img = target || make('img');
+        img.setAttribute('src', url);
+        if (dec.checked) {
+          // A decorative picture needs an empty alt, not a missing one: screen readers then skip it.
+          img.setAttribute('alt', '');
+          img.setAttribute('data-decorative', 'true');
+        } else {
+          setOrRemove(img, 'alt', alt.value.trim());
+          img.removeAttribute('data-decorative');
+        }
+        setOrRemove(img, 'title', title.value);
+        var wv = String(w.value || '').trim();
+        var hv = String(h.value || '').trim();
+        setOrRemove(img, 'width', wv);
+        setOrRemove(img, 'height', hv);
+        // The resizer writes inline styles, which win over the attributes. The dialog is the authority
+        // here, so it writes both and clears a stale size rather than leaving the old one in place.
+        if (wv) img.style.width = wv + 'px'; else img.style.removeProperty('width');
+        if (hv) img.style.height = hv + 'px'; else img.style.removeProperty('height');
+        if (align.value) { img.style.float = align.value; img.setAttribute('data-align', align.value); }
+        else { img.style.removeProperty('float'); img.removeAttribute('data-align'); }
+        if (img.getAttribute('style') === '') img.removeAttribute('style');
+        // Apply the source rows: build a picture when there are sources, update it when there is
+        // one, and unwrap it when every source was removed.
+        var picNow = img.closest ? img.closest('picture') : null;
+        if (sourceData.length) {
+          if (!picNow) {
+            picNow = make('picture');
+            if (img.parentNode) img.parentNode.insertBefore(picNow, img);
+            picNow.appendChild(img);
+          }
+          Array.prototype.slice.call(picNow.querySelectorAll('source')).forEach(function (s) { s.remove(); });
+          sourceData.forEach(function (s) {
+            var so = make('source', { srcset: s.srcset });
+            if (s.media) so.setAttribute('media', s.media);
+            if (s.type) so.setAttribute('type', s.type);
+            picNow.insertBefore(so, img);
+          });
+        } else if (picNow) {
+          picNow.parentNode.insertBefore(img, picNow);
+          picNow.remove();
+        }
+        var text = caption.value.trim();
+        if (!target) {
+          api.editor._restoreRange();
+          api.editor._pushHistory();
+          var out = img;
+          if (keepFig.checked) {
+            out = make('figure');
+            out.appendChild(img);
+            if (text) out.appendChild(make('figcaption', { text: text }));
+          }
+          api.editor.insertNode(out);
+        } else {
+          // Only this picture's own frame and caption change: siblings in a shared figure stay.
+          api.editor._updateImageFigure(img, keepFig.checked, text);
+        }
+        api.editor.afterEdit();
+        api.close();
+      });
+    });
+
+    this.registerModal('link', function (api, opts) {
+      var ed = this, t = function (k) { return ed.t(k); };
+      var target = opts.target && opts.target.nodeName === 'A' ? opts.target : null;
+      var selText = target ? target.textContent : (ed._currentRange() ? ed._currentRange().toString() : '');
+      var text = input('text', selText, { 'aria-label': t('text') });
+      var url = input('url', target ? target.getAttribute('href') : '', { 'aria-label': t('url'), placeholder: 'https://' });
+      var title = input('text', target ? target.getAttribute('title') : '', { 'aria-label': t('title') });
+      var targetSel = make('select', { 'aria-label': t('target') }, [
+        make('option', { value: '_self', text: t('sameWindow') }),
+        make('option', { value: '_blank', text: t('newWindow') })
+      ]);
+      targetSel.value = target && target.getAttribute('target') === '_blank' ? '_blank' : '_self';
+      var saved = (ed.options.links || []);
+      var pick = make('select', { 'aria-label': t('chooseLink') }, [make('option', { value: '', text: t('chooseLink') })]);
+      saved.forEach(function (l, i) { pick.appendChild(make('option', { value: String(i), text: l.label || l.url })); });
+      pick.addEventListener('change', function () {
+        var l = saved[+pick.value];
+        if (l) { url.value = l.url; if (!text.value && l.label) text.value = l.label; }
+      });
+      api.body.appendChild(field(t('text'), text));
+      api.body.appendChild(field(t('url'), url));
+      if (saved.length) api.body.appendChild(field(t('selectLink'), pick));
+      api.body.appendChild(field(t('title'), title));
+      api.body.appendChild(field(t('target'), targetSel));
+      footButtons(api, target ? t('update') : t('insert'), function () {
+        var href = url.value.trim();
+        if (!href) { api.editor.notify(t('url') + ' is required', 'error'); return; }
+        if (!/^(https?:|mailto:|tel:|\/|#|\.)/i.test(href)) href = 'https://' + href;
+        var a = target || make('a');
+        a.setAttribute('href', href);
+        if (text.value.trim() && (!target || target.textContent !== text.value)) a.textContent = text.value;
+        if (!a.textContent) a.textContent = href;
+        setOrRemove(a, 'title', title.value);
+        if (targetSel.value === '_blank') { a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener noreferrer'); }
+        else { a.removeAttribute('target'); a.removeAttribute('rel'); }
+        if (!target) {
+          api.editor._restoreRange();
+          api.editor.insertNode(a);
+        }
+        api.editor.afterEdit();
+        api.close();
+      });
+    });
+
+    this.registerModal('video', function (api, opts) { buildMediaModal.call(this, api, opts, 'video'); });
+    this.registerModal('audio', function (api, opts) { buildMediaModal.call(this, api, opts, 'audio'); });
+
+    if (AuroraDocs.hasTables) this.registerModal('table', function (api, opts) {
+      var ed = this, t = function (k) { return ed.t(k); };
+      var rows = input('number', 3, { min: '1', max: '50', 'aria-label': t('rows') });
+      var cols = input('number', 3, { min: '1', max: '30', 'aria-label': t('cols') });
+      var hdr = checkbox(t('header'), true);
+      var ftr = checkbox(t('footer'), false);
+      var cap = input('text', '', { 'aria-label': t('caption') });
+      api.body.appendChild(field(t('rows'), rows));
+      api.body.appendChild(field(t('cols'), cols));
+      api.body.appendChild(field(t('header'), hdr.el));
+      api.body.appendChild(field(t('footer'), ftr.el));
+      api.body.appendChild(field(t('caption'), cap));
+      footButtons(api, t('insert'), function () {
+        api.editor._restoreRange();
+        api.editor.insertTable({ rows: +rows.value, cols: +cols.value, header: hdr.input.checked, footer: ftr.input.checked, caption: cap.value.trim() });
+        api.close();
+      });
+    });
+
+    this.registerModal('help', function (api) {
+      var ed = this;
+      var rows = [];
+      var list = ed.getShortcuts();
+      list.forEach(function (s) {
+        rows.push(make('tr', null, [
+          make('td', { text: s.label }),
+          make('td', null, [make('kbd', { text: s.keys })])
+        ]));
+      });
+      api.body.appendChild(make('table', { class: 'aurora-help-table' }, [make('tbody', null, rows)]));
+      footButtons(api, ed.t('close'), api.close);
+    });
+
+    // Readable names for the About list: a plugin's displayName, else its ID split into words.
+    function pluginNames(editor) {
+      return Object.keys(editor.plugins).map(function (id) {
+        var p = editor.plugins[id] || {};
+        if (p.displayName) return p.displayName;
+        var words = String(id).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[-_]+/g, ' ').trim();
+        return words.charAt(0).toUpperCase() + words.slice(1);
+      }).join(', ');
+    }
+    this.registerModal('about', function (api) {
+      var ed = this;
+      var body = make('div', null, [
+        make('p', { text: 'AuroraDocs ' + AuroraDocs.VERSION }),
+        make('p', { text: ed.t('version') + ': ' + AuroraDocs.VERSION + ' · ' + ed.t('plugins') + ': ' + pluginNames(ed) }),
+        make('p', { text: 'Plain JavaScript · no document.execCommand()' })
+      ]);
+      api.body.appendChild(body);
+      footButtons(api, ed.t('close'), api.close);
+    });
+
+    this.registerModal('filemanager', function (api, opts) {
+      // AuroraFM (vendor/fm.min.js) is mounted into the dialog body. Used by
+      // openFileManager when the dialog must stack above an AuroraBox session.
+      // It mounts in AuroraFM's modal mode (_modal), the same build AuroraFM.open()
+      // uses, so the manager brings its full styling: tab header, close button and
+      // its own Insert control. The editor shell stays invisible around it.
+      var ed = this;
+      var host = make('div', { class: 'aurora-fm-host' });
+      api.body.appendChild(host);
+      // The manager's completion: Insert resolves with the selection (one asset
+      // object in single-pick mode, an array in multiple mode), the close button
+      // resolves with null. Both close this dialog.
+      var fmOpts = Object.assign({}, opts.fmOptions || {}, {
+        _modal: true,
+        onSelect: function (value) {
+          var assets = Array.isArray(value) ? value : (value && typeof value === 'object' ? [value] : []);
+          api.setResult(assets);
+          api.close();
+        }
+      });
+      var fm = global.AuroraFM.mount(host, fmOpts);
+      // The manager carries its own head and foot; drop the editor's chrome and
+      // name the dialog for screen readers directly. (api has no head handle, so
+      // the head is found in the dialog.)
+      var shellHead = api.dialog.querySelector('.aurora-dialog-head');
+      if (shellHead && shellHead.parentNode) shellHead.parentNode.removeChild(shellHead);
+      if (api.foot && api.foot.parentNode) api.foot.parentNode.removeChild(api.foot);
+      api.dialog.removeAttribute('aria-labelledby');
+      api.dialog.setAttribute('aria-label', this.t('fileManager'));
+      // When the dialog is removed, tear the manager down and then run the caller's handler.
+      var prevOnClose = opts.onClose;
+      opts.onClose = function (result) {
+        fm.destroy();
+        if (typeof prevOnClose === 'function') prevOnClose.call(this, result);
+      };
+    });
+  };
+
+  function setOrRemove(el, name, value) {
+    if (value === '' || value === null || value === undefined) el.removeAttribute(name);
+    else el.setAttribute(name, value);
+  }
+
+  function escapeAttr(v) { return String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+
+  function buildMediaModal(api, opts, kind) {
+    var ed = this, t = function (k) { return ed.t(k); };
+    var target = opts.target && opts.target.nodeName === (kind === 'video' ? 'VIDEO' : 'AUDIO') ? opts.target : null;
+    var src = input('text', target ? target.getAttribute('src') : '', { 'aria-label': t('src') });
+    var poster = input('text', target ? target.getAttribute('poster') : '', { 'aria-label': t('poster') });
+    var w = input('number', target ? (target.getAttribute('width') || '') : '', { min: '0', 'aria-label': t('width') });
+    var h = input('number', target ? (target.getAttribute('height') || '') : '', { min: '0', 'aria-label': t('height') });
+    var controls = checkbox(t('controls'), target ? target.hasAttribute('controls') : true);
+    var autoplay = checkbox(t('autoplay'), target && target.hasAttribute('autoplay'));
+    var loop = checkbox(t('loop'), target && target.hasAttribute('loop'));
+    var muted = checkbox(t('muted'), target && target.hasAttribute('muted'));
+    var preload = make('select', { 'aria-label': t('preload') }, ['none', 'metadata', 'auto'].map(function (v) {
+      // The value is the HTML attribute; the label is the text the user reads.
+      var labels = { none: t('preloadNone'), metadata: t('preloadMetadata'), auto: t('preloadAuto') };
+      return make('option', { value: v, text: labels[v] });
+    }));
+    preload.value = target ? (target.getAttribute('preload') || 'metadata') : 'metadata';
+    var upBtn = ed.fileUploadButton(kind, function (url) { src.value = url; });
+    var filesBtn = make('button', { type: 'button', text: t('files') });
+    filesBtn.addEventListener('click', function () {
+      ed.openFileManager({ mode: kind, onPick: function (url) { src.value = url; } });
+    });
+    api.body.appendChild(field(t('src'), make('div', { class: 'aurora-field-row' }, [src, upBtn, filesBtn])));
+    if (kind === 'video') {
+      api.body.appendChild(field(t('poster'), poster));
+      api.body.appendChild(field(t('width') + ' / ' + t('height'), make('div', { class: 'aurora-field-row' }, [w, h])));
+    }
+    api.body.appendChild(field(t('preload'), preload));
+    var flags = make('div', { class: 'aurora-field' }, [make('span', { class: 'aurora-label', text: '' }), make('div', null, [
+      controls.el, autoplay.el, loop.el, muted.el
+    ])]);
+    api.body.appendChild(flags);
+
+    footButtons(api, target ? t('update') : t('insert'), function () {
+      var url = src.value.trim();
+      if (!url) { ed.notify(t('src') + ' is required', 'error'); return; }
+      var el = target || make(kind);
+      el.setAttribute('src', url);
+      setOrRemove(el, 'poster', kind === 'video' ? poster.value.trim() : '');
+      if (kind === 'video') { setOrRemove(el, 'width', w.value); setOrRemove(el, 'height', h.value); }
+      el.setAttribute('preload', preload.value);
+      if (controls.input.checked) el.setAttribute('controls', ''); else el.removeAttribute('controls');
+      if (autoplay.input.checked) el.setAttribute('autoplay', ''); else el.removeAttribute('autoplay');
+      if (loop.input.checked) el.setAttribute('loop', ''); else el.removeAttribute('loop');
+      if (muted.input.checked) el.setAttribute('muted', ''); else el.removeAttribute('muted');
+      if (!target) {
+        ed._restoreRange();
+        ed.insertNode(el);
+      }
+      ed.afterEdit();
+      api.close();
+    });
+  }
+
+  /* ---------- keyboard shortcut list for the help modal ---------- */
+
+  P.getShortcuts = function () {
+    var self = this;
+    var out = [];
+    this.commands.forEach(function (cmd) {
+      if (self.features[cmd.name] === false) return;
+      var sc = self._shortcutFor(cmd);
+      if (!sc) return;
+      out.push({ name: cmd.name, label: self.t(cmd.label || cmd.name), keys: self._shortcutLabel(sc) });
+    });
+    // The text menu bar has keys of its own. They are listed only when the bar is shown, and they
+    // work only while a menu button has focus, so they never clash with the editor shortcuts above.
+    if (this.options.toolbarStyle === 'text') {
+      out.push({ name: 'menuBarOpen', label: this.t('menuBarOpen'), keys: this._keyLabel('Enter / Space / ↓') });
+      out.push({ name: 'menuBarMove', label: this.t('menuBarMove'), keys: this._keyLabel('← / →') });
+      out.push({ name: 'menuBarLetter', label: this.t('menuBarLetter'), keys: this._keyLabel('Underlined letter') });
+    }
+    return out;
+  };
+
+  // A key label for a row that is not a command shortcut, formatted like the others.
+  P._keyLabel = function (text) { return text; };
+
+  /* ---------- file manager bridge (AuroraFM) ---------- */
+
+  /**
+   * Maps the editor's fileManager options and a mode to AuroraFM mount options.
+   * cfg.options passes anything straight through to AuroraFM (see its typings).
+   */
+  function buildFmOptions(self, cfg, opts) {
+    var fmOpts = Object.assign({}, cfg.options || {});
+    if (cfg.url) fmOpts.endpoint = cfg.url;
+    if (cfg.token) fmOpts.token = cfg.token;
+    var mode = opts.mode || 'any';
+    if (!fmOpts.accept) {
+      if (mode === 'image') fmOpts.accept = 'image/*';
+      else if (mode === 'video') fmOpts.accept = 'video/*';
+      else if (mode === 'audio') fmOpts.accept = 'audio/*';
+    }
+    // No tabs override: AuroraFM decides which provider tabs to show from the
+    // backend's config and the accept filter, so pages keep the tabs their
+    // backend actually offers (e.g. the keyless Commons tab).
+    if (!fmOpts.theme) fmOpts.theme = (self.themeName ? self.themeName() : (self.options.theme === 'dark' ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light';
+    if (!fmOpts.lang && self.options.lang) fmOpts.lang = self.options.lang;
+    return fmOpts;
+  }
+
+  /**
+   * Opens the file manager (AuroraFM). Normal flow: AuroraFM.open(), its own modal
+   * picker (AuroraBox when that is loaded, otherwise a native fm-dialog), resolving
+   * with the selected assets. When an editor dialog is already open in the AuroraBox
+   * engine, AuroraBox cannot host a second dialog, so the manager is mounted into a
+   * native <dialog> stacked above the AuroraBox session instead.
+   *
+   * opts: { mode: 'any'|'image'|'video'|'audio', onPick(url, asset), onCancel() }.
+   * onPick is called once per selected asset with its full-size URL; the second
+   * argument is the AuroraFM asset object ({src, alt, title, filename, …}).
+   */
+  P.openFileManager = function (opts) {
+    opts = opts || {};
+    var self = this;
+    var cfg = this.options.fileManager || {};
+    if (!(global.AuroraFM && typeof global.AuroraFM.open === 'function')) {
+      this.notify('The file manager (AuroraFM) is not loaded. Add vendor/fm.min.js to the page.', 'error');
+      return;
+    }
+    var fmOpts = buildFmOptions(this, cfg, opts);
+    function emit(value) {
+      // open() resolves with one asset object in single-pick mode and an array in
+      // multiple mode (the typings only mention the array); normalise to an array.
+      var assets = Array.isArray(value) ? value : (value && typeof value === 'object' ? [value] : []);
+      if (assets.length && typeof opts.onPick === 'function') {
+        assets.forEach(function (a) {
+          opts.onPick.call(self, (a && (a.src || a.url)) || '', a);
+        });
+      } else if (typeof opts.onCancel === 'function') {
+        opts.onCancel.call(self);
+      }
+    }
+    var overBox = !!(global.AuroraBox && this._modals.some(function (m) { return m.kind === 'box'; }));
+    if (overBox) {
+      this.openModal('filemanager', {
+        title: 'fileManager',
+        dialog: { engine: 'native' },
+        fmOptions: fmOpts,
+        onClose: function (sel) { emit(sel); }
+      });
+    } else {
+      global.AuroraFM.open(fmOpts).then(emit, function () { emit(null); });
+    }
+  };
+
+  /**
+   * A plain "Upload" button: a native file input that posts the file to the AuroraFM
+   * server backend (fm.php's upload action) and passes the stored file's URL to onDone.
+   * Nothing is opened in a dialog.
+   */
+  P.fileUploadButton = function (mode, onDone) {
+    var self = this;
+    var cfg = this.options.fileManager || {};
+    var endpoint = cfg.url || 'fm.php';
+    var sep = endpoint.indexOf('?') >= 0 ? '&' : '?';
+    var input = make('input', { type: 'file', class: 'aurora-hidden-file', accept: mode === 'any' ? '' : mode + '/*', 'aria-label': this.t('upload') });
+    var btn = make('button', { type: 'button', text: this.t('upload') });
+    btn.addEventListener('click', function () { input.click(); });
+    input.addEventListener('change', function () {
+      var f = input.files && input.files[0];
+      if (!f) return;
+      var fd = new FormData();
+      // Field names follow AuroraFM's server contract (fm.php): file, name, dir.
+      fd.append('file', f);
+      fd.append('name', f.name);
+      fd.append('dir', '');
+      // fm.php checks the CSRF token as a token field on the POST body.
+      if (cfg.token) fd.append('token', cfg.token);
+      btn.disabled = true;
+      self.notify(self.t('uploading') || 'Uploading…');
+      // fm.php refuses writes without its CSRF token. When the page does not supply
+      // one, read it from the backend's config action (same origin, session cookie)
+      // and cache it per endpoint for the next uploads.
+      var ready = cfg.token ? Promise.resolve() : fmConfigToken(endpoint).then(function (token) { if (token) fd.append('token', token); });
+      ready.then(function () {
+        return fetch(endpoint + sep + 'action=upload', { method: 'POST', body: fd, credentials: 'same-origin' })
+          .then(function (r) { return r.text().then(function (t) {
+            var j; try { j = JSON.parse(t); } catch (e) { throw new Error('Upload failed: server did not return JSON (is the fm.php backend running?)'); }
+            if (!j.ok) throw new Error(j.error || 'Upload failed');
+            return j;
+          }); });
+      })
+        .then(function (j) {
+          var a = j.result || {};
+          var name = a.title || a.filename || f.name;
+          var url = a.src || a.url;
+          if (!url) throw new Error('Upload response had no file URL');
+          self.notify((self.t('uploaded') || 'Uploaded') + ': ' + name + ' → ' + url);
+          if (typeof onDone === 'function') onDone(url, a);
+        })
+        .catch(function (e) { self.notify(e.message, 'error'); })
+        .then(function () { btn.disabled = false; input.value = ''; });
+    });
+    var wrap = make('span', null, [btn, input]);
+    return wrap;
+  };
+
+  // The CSRF token of an fm.php endpoint, read from its config action and cached
+  // for the browser session. Resolves '' when the backend does not answer.
+  var fmTokenCache = {};
+  function fmConfigToken(endpoint) {
+    if (!fmTokenCache[endpoint]) {
+      var sep = endpoint.indexOf('?') >= 0 ? '&' : '?';
+      fmTokenCache[endpoint] = fetch(endpoint + sep + 'action=config', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+        .then(function (r) { return r.json(); })
+        .then(function (j) { return (j && j.ok && j.csrf) ? j.csrf : ''; })
+        .catch(function () { return ''; });
+    }
+    return fmTokenCache[endpoint];
+  }
+
+  P.getModalBuilder = function (type) { return this._modalBuilders && this._modalBuilders[type]; };
+})(window.AuroraDocs);

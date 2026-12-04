@@ -1,0 +1,462 @@
+#!/bin/bash
+# Runs the AuroraDocs checks in this folder against the demo pages, in one command.
+#
+# It starts a static server itself on port 8765 (AD_PORT changes it), serving the project
+# root. Checks read the base URL from AD_BASE. Each check exits 0 on pass.
+#
+# Requirements:
+#   npm install            (installs playwright-core and jsdom, from package.json)
+#   Chromium               CHROME, or the first chromium/chrome binary in /usr/bin
+#   python3                for the static server
+#
+# Usage:
+#   bash test/run-all.sh                     every check, one at a time
+#   bash test/run-all.sh --only markdown     only the checks whose name contains "markdown"
+#   bash test/run-all.sh --jobs 4            four at a time (a check that starts its own server runs alone)
+#
+# `--jobs` is for the local loop: the timing history CI compares against is only meaningful when the
+# checks run one at a time, so CI keeps the default.
+
+set -u
+START_SECONDS=$(date +%s)
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(dirname "$HERE")"
+ONLY=""
+JOBS=1
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --only) [ $# -ge 2 ] || { echo "--only needs a pattern" >&2; exit 2; }; ONLY="$2"; shift 2 ;;
+    --only=*) ONLY="${1#*=}"; shift ;;
+    --jobs) [ $# -ge 2 ] || { echo "--jobs needs a number" >&2; exit 2; }; JOBS="$2"; shift 2 ;;
+    --jobs=*) JOBS="${1#*=}"; shift ;;
+    -h|--help) grep '^#' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' | head -12; exit 0 ;;
+    *) echo "unknown option: $1 (try --only <pattern>, --jobs <n>, --help)" >&2; exit 2 ;;
+  esac
+done
+case "$JOBS" in
+  ''|*[!0-9]*) echo "--jobs needs a positive whole number, not '$JOBS'" >&2; exit 2 ;;
+esac
+if [ "$JOBS" -lt 1 ]; then echo "--jobs needs a positive whole number" >&2; exit 2; fi
+# Chromium: honour CHROME, otherwise use the first common binary that exists. The checks
+# launch it themselves, so a wrong path fails every browser check.
+if [ -z "${CHROME:-}" ]; then
+  for candidate in /usr/bin/chromium /usr/bin/chromium-browser /usr/bin/google-chrome /usr/bin/google-chrome-stable; do
+    if [ -x "$candidate" ]; then CHROME="$candidate"; break; fi
+  done
+fi
+if [ -z "${CHROME:-}" ] || [ ! -x "$CHROME" ]; then
+  echo "FAIL  Chromium not found. Set CHROME=/path/to/chrome (got: ${CHROME:-no candidate})." >&2
+  exit 2
+fi
+export CHROME
+
+if [ ! -d "$ROOT/node_modules/playwright-core" ]; then
+  echo "playwright-core is not installed. Run: npm install" >&2
+  exit 2
+fi
+
+# The checks need Node >= 22 (playwright-core needs 20, the jsdom/Markdown checks need 22).
+# AURORA_NODE points them at another binary — a Node 22 install, or bun, which reports a
+# Node-compatible version — without changing the system default.
+if [ -n "${AURORA_NODE:-}" ]; then
+  if [ ! -x "$AURORA_NODE" ]; then
+    echo "FAIL  AURORA_NODE=$AURORA_NODE is not executable" >&2
+    exit 2
+  fi
+  SHIM="$(mktemp -d)"
+  ln -s "$AURORA_NODE" "$SHIM/node"
+  PATH="$SHIM:$PATH"
+  export PATH
+fi
+NODE_MAJOR=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)
+if [ "$NODE_MAJOR" -lt 22 ]; then
+  echo "FAIL  these checks need Node >= 22 (see .nvmrc); this is node ${NODE_MAJOR:-unknown} ($(command -v node))." >&2
+  echo "      Use nvm use, install Node 22, or point the checks at one: AURORA_NODE=/path/to/node22 npm test" >&2
+  exit 2
+fi
+
+# The checks request this base URL. They must be served from THIS folder, so the harness
+# refuses to start if something else already holds the port — a stale server there would
+# otherwise make the whole suite pass or fail against a different copy of the project.
+free_port() { ! (exec 3<>"$1") 2>/dev/null; }
+PORT="${AD_PORT:-8765}"
+
+if ! free_port "/dev/tcp/127.0.0.1/$PORT"; then
+  # An explicit AD_PORT means the caller wants that port, so refuse. Otherwise 8765 was
+  # only the default and something unrelated holds it: pick a free port instead of making
+  # the whole suite unusable on a machine that happens to run another server there.
+  if [ -n "${AD_PORT:-}" ]; then
+    echo "FAIL  port $PORT is already in use, so these checks would test another server." >&2
+    echo "      Stop what is listening there, then run npm test again. It is:" >&2
+    command -v ss >/dev/null 2>&1 && ss -ltnp 2>/dev/null | grep ":$PORT " >&2
+    exit 2
+  fi
+  found=0
+  for p in $(seq 8766 8800); do
+    # 8771 belongs to the file-manager backend check, which starts PHP there itself.
+    if [ "$p" = 8771 ]; then continue; fi
+    if free_port "/dev/tcp/127.0.0.1/$p"; then PORT=$p; found=1; break; fi
+  done
+  if [ "$found" -ne 1 ]; then
+    echo "FAIL  no free port between 8765 and 8800 for the test server." >&2
+    exit 2
+  fi
+  echo "note: port 8765 is in use; the checks will use $PORT (set AD_PORT to choose)."
+fi
+BASE="http://127.0.0.1:$PORT"
+export AD_BASE="$BASE"
+
+PIDS=()
+cleanup() {
+  for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null; done
+  [ -n "${SHIM:-}" ] && rm -rf "$SHIM"
+  [ -n "${TIMINGS:-}" ] && rm -f "$TIMINGS"
+  [ -n "${RESULTS:-}" ] && rm -f "$RESULTS"
+}
+trap cleanup EXIT
+
+(cd "$ROOT" && python3 -m http.server "$PORT" --bind 127.0.0.1 > "$HERE/.server-$PORT.log" 2>&1) & PIDS+=($!)
+
+# Wait until it answers, then prove it is serving this folder before trusting 100+ checks to it.
+ready=0
+for _ in $(seq 1 50); do
+  if curl -fsS "$BASE/package.json" >/dev/null 2>&1; then ready=1; break; fi
+  sleep 0.2
+done
+if [ "$ready" -ne 1 ]; then
+  echo "FAIL  the test server did not answer on $BASE (see test/.server-$PORT.log)" >&2
+  exit 2
+fi
+LOCAL_SUM=$(sha256sum "$ROOT/css/auroradocs.css" | cut -d' ' -f1)
+SERVED_SUM=$(curl -fsS "$BASE/css/auroradocs.css" | sha256sum | cut -d' ' -f1)
+if [ "$LOCAL_SUM" != "$SERVED_SUM" ]; then
+  echo "FAIL  $BASE is not serving this folder (css/auroradocs.css differs), so the checks would be meaningless." >&2
+  exit 2
+fi
+
+cd "$HERE" || exit 2
+# The whole suite is capped by time.suiteMinutes, but a total alone cannot say which check got
+# slower. Each check's duration is recorded and the slowest are printed at the end; each outcome is
+# recorded too, so a check that fails intermittently can be recognised on a later run.
+TIMINGS=$(mktemp)
+RESULTS=$(mktemp)
+# PIDs of the checks running under --jobs. The trap's array is for the servers this script starts.
+POOL=()
+matches_only() { [ -z "$ONLY" ] || case "$1" in *"$ONLY"*) return 0 ;; *) return 1 ;; esac; }
+now_ms() {
+  local ns
+  ns=$(date +%s%N 2>/dev/null) || { echo $(( $(date +%s) * 1000 )); return; }
+  case "$ns" in
+    *N) echo $(( $(date +%s) * 1000 )) ;;
+    *) echo $(( ns / 1000000 )) ;;
+  esac
+}
+execute() {
+  local name="$1" limit="$2" started status=0; shift 2
+  started=$(now_ms)
+  timeout "$limit" "$@" > ".out-$name.log" 2>&1 || status=$?
+  echo "$(( $(now_ms) - started )) $name" >> "$TIMINGS"
+  if [ "$status" -eq 0 ]; then
+    echo "PASS  $name"; echo "pass $name" >> "$RESULTS"
+  else
+    echo "FAIL  $name (see test/.out-$name.log)"; echo "fail $name" >> "$RESULTS"
+  fi
+  return "$status"
+}
+# Start a check, or run it now when the pool is full. `wait` on the oldest PID needs no wait -n,
+# which macOS's bash 3.2 does not have.
+launch() {
+  local limit="$1" name="$2"; shift 2
+  matches_only "$name" || return 0
+  if [ "$JOBS" -le 1 ]; then execute "$name" "$limit" "$@"; return 0; fi
+  execute "$name" "$limit" "$@" &
+  POOL+=("$!")
+  while [ "${#POOL[@]}" -ge "$JOBS" ]; do wait "${POOL[0]}"; POOL=("${POOL[@]:1}"); done
+  return 0
+}
+run_slow() { launch 400 "$@"; }
+run() { launch 150 "$@"; }
+# A check that binds a fixed port cannot share the machine with the pool.
+run_alone() {
+  local pid
+  matches_only "$1" || return 0
+  # Bash 3.2 treats an empty "${POOL[@]}" as unset under `set -u`; the + form is safe on both.
+  for pid in ${POOL[@]+"${POOL[@]}"}; do wait "$pid"; done
+  POOL=()
+  execute "$1" 150 "${@:2}"
+}
+skip() { echo "skip $1" >> "$RESULTS"; echo "SKIP  $1 ($2)"; }
+
+# Each line: name, then the command. Keep this list in step with the test files.
+run seo-marks            node seo-marks.mjs
+run savehtml             node savehtml2.mjs
+run busy-overlay         node busyshot.mjs
+run font-popover         node fontpop.mjs
+run toc-popover          node toconly.mjs
+run blocks               node blocks-check.mjs
+run seo-typing-lock      node seo-typelock.mjs
+run seo-focus-return     node seo-focus.mjs
+run bottom-popover       node bottom-measure.mjs
+run markdown-escape      node escapeExport.js
+run markdown-roundtrip   node roundtrip.js
+run markdown-typed       node allowOn.js
+run dialog-engine        node dialog-engine.mjs
+run fm-adoption          node fm-adoption.mjs
+run page-theme           node page-theme.mjs
+run create-multi         node create-multi.mjs
+run lazy-init            node lazy-init.mjs
+run lang-cache           node lang-cache.mjs
+run many-editors         node many-editors.mjs
+if command -v php >/dev/null 2>&1; then
+  run_alone fm-backend   node fm-backend.mjs      # needs the php CLI; its server holds port 8771
+else
+  skip fm-backend "php CLI not found"
+fi
+run col-resize           node colresize.mjs
+run col-persist          node colresize-persist.mjs
+run col-merged           node colresize-merged2.mjs
+run col-undo             node colresize-undo.mjs
+run col-handle-follow   node colresize-handle-follow.mjs
+run tables-example      node tables-example.mjs
+run ctx-table-plugins   node ctx-table-plugins.mjs
+run markdown-live       node markdown-live.mjs
+run dropdown-scroll  node dropdown-scroll.mjs
+run popup-keyboard  node popup-keyboard.mjs
+run mention-escape  node mention-escape.mjs
+run slash-highlight  node slash-highlight.mjs
+run markdown-reference  node markdown-reference.mjs
+run markdown-inline-tasks  node markdown-inline-tasks.mjs
+run markdown-reference-states  node markdown-reference-states.mjs
+run nested-lists-footer  node nested-lists-footer.mjs
+run markdown-reference-tablet  node markdown-reference-tablet.mjs
+run search-bar-layout  node search-bar-layout.mjs
+run table-regress        node table-regress.mjs
+run dialog-labels        node dialog-labels.mjs
+run threshold            node threshold3.mjs
+run seo-example          node seo-example.mjs
+run all-examples         node all-examples.mjs
+run link-suggest         node link-suggest.mjs
+run alt-prompt           node alt-prompt.mjs
+run footnotes            node footnotes.mjs
+run sanitiser            node san-check.mjs
+run sanitizer-parity     node sanitizer-parity.mjs
+run link-check           node link-check.mjs
+run a11y-check           node a11y-check.mjs
+run rev-diff             node rev-diff.mjs
+run direction            node direction.mjs
+run mention-server       node mention-server.mjs
+run gaps                 node gaps.mjs
+run dirty-contrast       node contrast2.mjs
+run axe-check-marks      node axe-check-marks.mjs
+run new-features-ex      node new-features-example.mjs
+run snippets             node snippets.mjs
+run snip-lock            node snip-lock.mjs
+run snip-sanitize        node snip-sanitize.mjs
+run snip-api             node snip-api.mjs
+run blocks-example       node blocks-example.mjs
+run snip-form            node snip-form.mjs
+run snip-caret           node snip-caret.mjs
+run snip-split           node split-check.mjs
+run templates-regress    node templates-regress.mjs
+run slot-sanitize        node slot-sanitize.mjs
+run image-slots          node image-slots.mjs
+run image-slots-unsafe   node image-slots-unsafe.mjs
+run plain-paste          node plain-paste.mjs
+run paste-image          node paste-image.mjs
+run a11y-blocks          node a11y-blocks.mjs
+run office-plain         node office-plain.mjs
+run date-pickers         node date-pickers.mjs
+run date-time-template   node date-time-template.mjs
+run snippet-date         node snippet-date.mjs
+run aspect-lock          node lock-ratio.mjs
+run toolbar-autohide     node autohide.mjs
+run date-format          node date-format.mjs
+run toolbar-icons        node toolbar-audit.mjs
+run toolbar-groups       node toolbar-groups.mjs
+run toolbar-advanced     node toolbar-advanced.mjs
+run youtube-iframe-rule  node iframe-rule.mjs
+run youtube-srcdoc       node iframe-srcdoc.mjs
+run template-slot        node template-slot.mjs
+run resize-undo          node resize-undo-check.mjs
+run image-overlay        node image-overlay.mjs
+run codeview-colours     node codeview-colours.mjs
+run codeview-layout      node codeview-layout.mjs
+run codeview-gutter node codeview-gutter.mjs
+run track-typing         node track-changes-typing.mjs
+run side-collapsed       node side-collapsed.mjs
+run side-panel-icons     node side-collapsed-panel.mjs
+run codeview-modes      node codeview-modes.mjs
+run shortcuts-codeview  node shortcuts-codeview.mjs
+run dropdown-placement  node toolbar-dropdown-placement.mjs
+run german-menus        node german-menus.mjs
+run track-paste         node track-changes-paste.mjs
+run real-clipboard      node real-clipboard-paste.mjs
+run lock-view            node lock-check.mjs
+run lock-guards          node lock-fixed.mjs
+run lock-search          node search-lock.mjs
+run dist-min             node dist-min.mjs
+run plugin-manifest      node plugin-manifest.mjs
+run plugin-template      node plugin-template.mjs
+run tooltip-contract     node tooltip-contract.mjs
+run plugin-content       node plugin-content.mjs
+run plugin-lang          node plugin-lang.mjs
+run plugin-aliases       node plugin-aliases.mjs
+run bundle-esbuild       node bundle-esbuild.mjs
+run bundle-matrix        node bundle-matrix.mjs
+run compat-matrix        node compat-matrix.mjs
+run build-variants       node build-variants.mjs
+run image-keys           node image-resize-keys.mjs
+run csp                  node csp.mjs
+run touch                node touch.mjs
+run types                node types.mjs
+run docs-structure       node docs-structure.mjs
+run docs-drift           node docs-drift.mjs
+run docs-tokens          node docs-tokens.mjs
+run docs-shortcuts       node docs-shortcuts.mjs
+run docs-coverage        node docs-coverage.mjs
+run docs-samples         node docs-samples.mjs
+run site-payload         node site-payload.mjs
+run example-options      node example-options.mjs
+run option-tables        node ../scripts/option-tables.mjs
+# Rebuilds the documentation pages to age them; must not race the page checks.
+run_alone site-freshness  node site-freshness.mjs
+run docs-site            node docs-site.mjs
+run drafts               node drafts.mjs
+run render               node render.mjs
+run ribbon               node ribbon.mjs
+run ribbon-advanced      node ribbon-advanced.mjs
+run ribbon-layout        node ribbon-layout.mjs
+run followups             node followups.mjs
+run save-form             node save-form.mjs
+run figure-sweep          node figure-sweep.mjs
+run image-dialog         node image-dialog.mjs
+run css-isolation        node css-isolation.mjs
+run overflow-host        node overflow-host.mjs
+run visual-rtl            node visual-rtl.mjs
+run docx                 node docx.mjs
+run collab               node collab.mjs
+run math                 node math.mjs
+run offline              node offline.mjs
+run server-render        node server-render.mjs
+run print-page           node print-page.mjs
+run web-component        node web-component.mjs
+run trusted-types        node trusted-types.mjs
+run i18n-coverage        node i18n-coverage.mjs
+run plugin-contract      node plugin-contract.mjs
+run_slow docx-corpus     node docx-corpus.mjs
+run_slow perf-large      node perf-large.mjs
+run mobile               node mobile.mjs
+run clipboard-fixtures   node clipboard-fixtures.mjs
+run package-install      node package-install.mjs
+run a11y-live            node a11y-live.mjs
+run lang-template        node lang-template.mjs
+run release-script       node release-script.mjs
+if command -v php >/dev/null 2>&1; then
+  run save-endpoints     node save-endpoints.mjs
+else
+  skip save-endpoints "php CLI not found"
+fi
+run plugin-min           node plugin-min.mjs
+run builder              node builder.mjs
+run build-builder        node ../scripts/build-builder.mjs --check
+run version              node version.mjs
+run sanitize-rules       node sanitize-rules.mjs
+run sanitize-corpus      node sanitize-corpus.mjs
+run sanitize-fuzz        node sanitize-fuzz.mjs
+run lifecycle            node lifecycle.mjs
+run dialog-centre        node dialog-centre.mjs
+run i18n-keys            node i18n-keys.mjs
+run i18n-override        node i18n-override.mjs
+run perf-budget          node perf-budget.mjs
+run perf-summary         node ../scripts/perf-summary.mjs
+run perf-trend           node perf-summary.mjs
+run lazy-load           node lazy-load.mjs
+run network-budget      node network-budget.mjs
+run sw-cache            node sw-cache.mjs
+run render-blocking     node render-blocking.mjs
+run size-budget          node size-budget.mjs
+run api-surface          node api-surface.mjs
+run pack-budget          node pack-budget.mjs
+run feature-cost         node feature-cost.mjs
+run unused-exports       node ../scripts/unused-exports.mjs
+run size-report          node ../scripts/size-report.mjs --check
+run size-write           node size-write.mjs
+run size-history         node size-history.mjs
+run size-explain        node ../scripts/size-report.mjs --explain
+run size-summary        node size-summary.mjs
+run timings-report       node timings-report.mjs
+run run-history          node run-history.mjs
+run ratchet-check       node ratchet-check.mjs
+run type-surface        node type-surface.mjs
+run dist-determinism    node dist-determinism.mjs
+run build-freshness     node build-freshness.mjs
+run node-version        node node-version.mjs
+run tracking-issue     node tracking-issue.mjs
+run workflows            node workflows.mjs
+run browsers             node browsers.mjs
+run raise-rule           node raise-rule.mjs
+run plugin-growth        node plugin-growth.mjs
+run dist-hashes          node dist-hashes.mjs
+run sizes-check         node sizes-check.mjs
+run published-diff      node published-diff.mjs
+run plugin-deps         node plugin-deps.mjs
+run plugin-registry     node plugin-registry.mjs
+run plugin-integrity    node plugin-integrity.mjs
+run plugin-exports      node ../scripts/plugin-exports.mjs --check
+run pack-audit          node ../scripts/pack-audit.mjs
+run vendor-integrity     node vendor-integrity.mjs
+run duplicates          node duplicates.mjs
+run a11y-dialogs         node a11y-dialogs.mjs
+run a11y-names           node a11y-names.mjs
+run_slow examples-a11y   node examples-a11y.mjs
+run fullscreen-button    node fs-button.mjs
+run text-menubar         node textmenu.mjs
+run menubar-axe         node menubar-axe.mjs
+run scenarios            node scenarios.mjs
+run gate-parity          node gate-parity.mjs
+run cross-browser       node cross-browser.mjs
+
+# --jobs leaves the last few checks running: wait for them before counting anything.
+for pid in ${POOL[@]+"${POOL[@]}"}; do wait "$pid"; done
+POOL=()
+
+if [ -n "$ONLY" ] && [ ! -s "$RESULTS" ]; then
+  echo "FAIL  no check matches --only '$ONLY'" >&2
+  exit 2
+fi
+
+if [ -s "$TIMINGS" ]; then
+  # Kept for the next run to compare against (`scripts/timings-report.mjs`, used by CI); the file
+  # is ignored by git because a timing belongs to the machine that took it. A filtered or parallel
+  # run writes no history: it is not a full run, and the history cannot tell the difference.
+  if [ -z "$ONLY" ] && [ "$JOBS" -le 1 ]; then
+    awk 'BEGIN { print "{" } { printf "%s  \"%s\": %s", (NR > 1 ? ",\n" : "\n"), $2, $1 } END { print "\n}" }' \
+      "$TIMINGS" > .timings.json
+  fi
+  echo "--- slowest checks"
+  sort -k1 -rn "$TIMINGS" | head -8 | while read -r ms name; do
+    printf '  %6ss  %s\n' "$(awk -v ms="$ms" 'BEGIN { printf "%.1f", ms / 1000 }')" "$name"
+  done
+fi
+
+elapsed=$(( $(date +%s) - START_SECONDS ))
+# A filtered run follows no schedule: its elapsed time says nothing about the suite's budget.
+if [ -n "$ONLY" ]; then
+  :
+elif node -e 'const b = require(process.argv[1]); process.exit(Number(process.argv[2]) <= (b.time?.suiteMinutes || 20) * 60 ? 0 : 1)' "$ROOT/size-budget.json" "$elapsed"; then
+  echo "PASS  suite-duration"; echo "pass suite-duration" >> "$RESULTS"
+else
+  echo "FAIL  suite-duration  ${elapsed}s over the budget"; echo "fail suite-duration" >> "$RESULTS"
+fi
+
+# Per-check outcomes, kept for `scripts/run-history.mjs`: a check that fails one run in three is a
+# flake, and without the history it looks like an ordinary red run every time.
+if [ -z "$ONLY" ] && [ "$JOBS" -le 1 ]; then
+  awk 'BEGIN { print "{" } { printf "%s  \"%s\": \"%s\"", (NR > 1 ? ",\n" : "\n"), $2, $1 } END { print "\n}" }' \
+    "$RESULTS" > .results.json
+fi
+pass=$(grep -c '^pass ' "$RESULTS" || true)
+fail=$(grep -c '^fail ' "$RESULTS" || true)
+skip=$(grep -c '^skip ' "$RESULTS" || true)
+echo "--- $pass passed, $fail failed, $skip skipped"
+exit "$fail"

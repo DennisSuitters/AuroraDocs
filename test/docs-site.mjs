@@ -1,0 +1,475 @@
+// The local documentation: the generated pages in the project root, their cross-links, anchors,
+// table of contents, previous/next links, search and the demo's link into them. This builds the
+// pages the way `npm run docs` does, checks the files, then loads them in a browser.
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { execFileSync } from 'child_process';
+import { chromium } from 'playwright-core';
+import { siteBudgetChecks } from './site-payload.mjs';
+import { DOC_PAGES, pluginPage } from '../scripts/docs-pages.mjs';
+import { DEMOS } from '../scripts/plugin-demos.mjs';
+
+// Plugin commands that are disabled on purpose, with the state that enables them. It is empty today:
+// every plugin command is reachable from its demo because the demo either supplies the content it
+// needs or places the caret (plugin-demos.mjs `focus`). An entry here needs a reason — a command
+// that is greyed out for a reader is a demo nobody can use, not an exception to add casually.
+const DISABLED_BY_DESIGN = new Map();
+
+const BASE = process.env.AD_BASE || 'http://127.0.0.1:8765';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const TARGETS = DOC_PAGES.map((page) => page.target);
+const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins/manifest.json'), 'utf8'));
+const shipped = (manifest.modules || []).concat(manifest.plugins || []);
+const PLUGIN_PAGES = shipped.map((entry) => pluginPage(entry.name));
+const ALL_PAGES = [...TARGETS, ...PLUGIN_PAGES];
+let ok = 0, total = 0;
+const check = (name, pass, detail) => {
+  total++; if (pass) ok++;
+  console.log((pass ? 'PASS ' : 'FAIL ') + name + (detail && !pass ? '  ' + String(detail).slice(0, 200) : ''));
+};
+
+execFileSync(process.execPath, ['build-docs.mjs'], { cwd: ROOT, stdio: 'pipe' });
+
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const examplePages = fs.readdirSync(path.join(ROOT, 'examples')).filter((f) => f.endsWith('.html')).sort();
+
+// Plugin pages live in plugins/<name>/, so their links are relative to that folder. Resolve every
+// href to a project-relative path before comparing it with the page set.
+const resolveHref = (page, href) => {
+  const [target, ...hash] = href.split('#');
+  if (!target) return { target: page, hash: hash.join('#') };
+  const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(page), target));
+  return { target: resolved.replace(/^\.\//, ''), hash: hash.join('#') };
+};
+
+check('the build writes the full page set into the project root',
+  ALL_PAGES.every((f) => fs.existsSync(path.join(ROOT, f))), ALL_PAGES.filter((f) => !fs.existsSync(path.join(ROOT, f))).join(', '));
+
+// Every page carries the same navigation, so the documentation can be walked from any page.
+const navLinks = [...TARGETS, 'index.html'];
+const missingNav = ALL_PAGES.filter((page) => {
+  const html = read(page);
+  const nav = (/<nav aria-label="Documentation">([\s\S]*?)<\/nav>/.exec(html) || [, ''])[1];
+  const hrefs = new Set([...nav.matchAll(/href="([^"]+)"/g)].map((m) => resolveHref(page, m[1]).target));
+  return !/<nav[\s>]/.test(html) || navLinks.some((link) => !hrefs.has(link));
+});
+check('every documentation page cross-links the rest of the documentation', missingNav.length === 0, missingNav.slice(0, 8).join(', '));
+check('the demo index.html links the documentation', /href="docs\.html"/.test(read('index.html')));
+
+// Links and anchors must resolve inside the project folder. A renamed heading is the failure this
+// catches: the page still exists, so a file-only check would pass.
+const ids = new Map(ALL_PAGES.map((page) => [page, new Set(
+  [...read(page).matchAll(/id="([^"]+)"/g)].map((m) => m[1]))]));
+const broken = [];
+for (const page of ALL_PAGES) {
+  for (const m of read(page).matchAll(/href="([^"]+)"/g)) {
+    const href = m[1];
+    if (/^(?:https?:|mailto:|data:)/.test(href)) continue;
+    if (href.startsWith('#')) {
+      if (href.length > 1 && !ids.get(page).has(href.slice(1))) broken.push(page + ' -> ' + href);
+      continue;
+    }
+    const { target, hash } = resolveHref(page, href);
+    if (!/\.html$/.test(target)) continue;
+    if (!ids.has(target)) {
+      // Example pages are hand-written sources, not generated pages: check the file, not its ids.
+      if (!fs.existsSync(path.join(ROOT, target))) broken.push(page + ' -> ' + target + ' (missing page)');
+      continue;
+    }
+    if (hash && !ids.get(target).has(hash)) broken.push(page + ' -> ' + target + '#' + hash);
+  }
+}
+check('every page link and anchor in the documentation resolves', broken.length === 0, broken.slice(0, 8).join(', '));
+
+// Linked files are as easy to break as links: a moved screenshot, stylesheet or plugin file.
+const missingAssets = [];
+for (const page of ALL_PAGES) {
+  for (const m of read(page).matchAll(/src="([^"]+)"/g)) {
+    const src = m[1].split('?')[0];
+    if (/^(?:https?:|data:|blob:)/.test(src)) continue;
+    if (!/\.(?:png|jpe?g|gif|svg|webp|css|js)$/i.test(src)) continue;
+    const { target } = resolveHref(page, src);
+    if (!fs.existsSync(path.join(ROOT, target))) missingAssets.push(page + ' -> ' + target);
+  }
+}
+check('every image, script and stylesheet a page references exists', missingAssets.length === 0,
+  missingAssets.slice(0, 8).join(', '));
+
+check('every page names its version and the source it came from',
+  ALL_PAGES.every((page) => /<footer class="doc-meta">AuroraDocs v[^<]*generated from/.test(read(page))),
+  ALL_PAGES.filter((page) => !/<footer class="doc-meta">AuroraDocs v[^<]*generated from/.test(read(page))).slice(0, 8).join(', '));
+
+const docs = read('docs.html');
+check('the guide renders its sections', /id="options"/.test(docs) && /id="quick-start"/.test(docs) && (docs.match(/<table>/g) || []).length >= 5);
+check('the guide links the API page instead of the Markdown file', /href="api\.html/.test(docs) && !/href="docs\/API\.md/.test(docs));
+
+// The page shell provides the contents list and previous/next links on every Markdown page.
+check('the guide has a table of contents', /class="toc"/.test(docs) && /class="toc-title">On this page/.test(docs) && /href="#quick-start"/.test(docs));
+check('the options page contents link the nested save object', /class="toc"[\s\S]*href="#save-object"/.test(read('options.html')));
+const save = read('save.html');
+check('pages link the previous and next page', /class="prev-next"/.test(save) && /rel="prev" href="builder\.html"/.test(save) && /rel="next"[^>]*href="frameworks\.html"/.test(save));
+
+// Accessibility and print support live in the shared shell.
+check('every page is reachable by keyboard without the navigation',
+  /class="skip" href="#main"/.test(docs) && /<main id="main">/.test(docs) && /@media print/.test(docs));
+check('the navigation is labelled and tables name their headers',
+  /<nav aria-label="Documentation">/.test(docs) && /<th scope="col">/.test(docs));
+
+const migrating = read('migrating.html');
+check('the migration page renders its sections', /Trusted Types/.test(migrating) && /Printing/.test(migrating) && /id="web-component"/.test(migrating));
+check('the guide links the migration page', /href="migrating\.html"/.test(docs));
+
+const api = read('api.html');
+check('the API reference includes the draft methods', /Draft recovery/.test(api) && /saveDraft/.test(api));
+
+// A plugin page sends readers to one API heading for its options. An anchor that resolves but lands
+// on a section that never mentions the plugin is a dead end the link check cannot see.
+const apiHeadings = [...api.matchAll(/<h[23] id="([^"]+)">([\s\S]*?)<\/h[23]>/g)];
+const apiSections = {};
+apiHeadings.forEach((m, i) => {
+  const start = m.index + m[0].length;
+  const end = i + 1 < apiHeadings.length ? apiHeadings[i + 1].index : api.length;
+  apiSections[m[1]] = api.slice(start, end).toLowerCase();
+});
+const vagueAnchors = shipped.filter((e) => e.api && e.api !== 'plugins').filter((e) => {
+  const section = apiSections[e.api] || '';
+  return !section || (!section.includes(e.name.toLowerCase()) && !section.includes('pluginoptions'));
+});
+check('every plugin links an API section that names it or its options', vagueAnchors.length === 0,
+  vagueAnchors.map((e) => e.name + ' -> ' + e.api).slice(0, 6).join(', '));
+check('headings get stable anchors', /id="draft-recovery"/.test(api) && /id="public-methods"/.test(api));
+
+const examples = read('examples.html');
+const galleryLinks = [...examples.matchAll(/href="examples\/([a-z0-9-]+\.html)"/g)].map((m) => m[1]);
+check('the gallery lists every example page', galleryLinks.length === examplePages.length && examplePages.every((f) => galleryLinks.includes(f)),
+  galleryLinks.length + ' links for ' + examplePages.length + ' pages');
+// Which pages call a backend comes from the page source, not a list in the generator.
+const backendPages = examplePages.filter((f) => /(?:filemanager\/save\.php|vendor\/fm\.php|revisions\/index\.php)/
+  .test(read('examples/' + f)));
+check('the gallery marks every example that needs a backend',
+  (examples.match(/Needs PHP and a backend/g) || []).length === backendPages.length,
+  backendPages.join(', ') + ' need a backend');
+check('the examples gallery names the source it was generated from',
+  /<footer class="doc-meta">[^<]*generated from (?:<code>)?index\.html/.test(examples), 'footer does not name index.html');
+check('the example pages keep their shared options stylesheet', fs.existsSync(path.join(ROOT, 'examples', 'options.css')));
+check('the gallery links the plugin pages each example loads',
+  /href="plugins\/footnotes\/index\.html"/.test(examples) && /Plugins:/.test(examples));
+check('the example pages link the HTML documentation instead of Markdown files',
+  examplePages.every((f) => !/href="\.\.\/(README|docs\/[A-Z-]+)\.md/.test(fs.readFileSync(path.join(ROOT, 'examples', f), 'utf8'))));
+
+const features = read('features.html');
+check('the features page is a complete feature rundown',
+  /<h1>Features<\/h1>/.test(features) && /id="plugins"/.test(features) && /shipped plugin catalog/.test(features));
+const options = read('options.html');
+check('the options page lists top-level and nested save/toolbar options',
+  /<h1>Options reference<\/h1>/.test(options) && /submitBy/.test(options) && /maxBytes/.test(options) && /quickAccess/.test(options));
+check('the guide links the dedicated features and options pages',
+  /href="features\.html"/.test(docs) && /href="options\.html"/.test(docs));
+
+// Per-plugin pages, generated from the manifest.
+const pluginsPage = read('plugins.html');
+check('the plugin index lists every shipped file',
+  (pluginsPage.match(/<tr><td><a href="plugins\//g) || []).length === shipped.length,
+  String((pluginsPage.match(/<tr><td><a href="plugins\//g) || []).length) + ' rows for ' + shipped.length);
+check('the catalog separates base modules from optional plugins',
+  /<h2>Base modules<\/h2>/.test(pluginsPage) && /<h2>Plugins<\/h2>/.test(pluginsPage) &&
+  /<h2>Base modules<\/h2>[\s\S]*<h2>Plugins<\/h2>/.test(pluginsPage));
+check('every catalog row links its source file as well as its page',
+  (pluginsPage.match(/href="plugins\/[^"]+\.js"/g) || []).length >= shipped.length,
+  String((pluginsPage.match(/href="plugins\/[^"]+\.js"/g) || []).length) + ' source links');
+check('the catalog links the machine-readable registry', /href="plugins\/registry\.json"/.test(pluginsPage));
+check('the catalog has a client-side filter over the rows',
+  /id="plugin-filter"/.test(pluginsPage) && /querySelectorAll\('\.table-wrap tbody tr'\)/.test(pluginsPage));
+check('the filter reports its match count, offers Clear and says when nothing matches',
+  /id="plugin-filter-count"/.test(pluginsPage) && /id="plugin-filter-clear"/.test(pluginsPage) &&
+  /id="plugin-filter-empty"/.test(pluginsPage));
+
+const markdownPage = read(pluginPage('markdown'));
+check('a plugin page names its dependency and loads it first',
+  new RegExp('href="\\.\\./\\.\\./' + pluginPage('markdown-core').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"').test(markdownPage) &&
+  /aurora-markdown-core\.min\.js[\s\S]*aurora-markdown\.min\.js/.test(markdownPage));
+check('a plugin page links the API section for its own options',
+  /href="\.\.\/\.\.\/api\.html#markdown-plugin"/.test(markdownPage));
+check('a plugin page has an addressable demo section', /id="try-it"/.test(markdownPage));
+check('the by-name pages mount through the loader', ['toc', 'snippets', 'outline']
+  .every((name) => /data-load="by-name"/.test(read(pluginPage(name)))),
+  ['toc', 'snippets', 'outline'].filter((name) => !/data-load="by-name"/.test(read(pluginPage(name)))).join(', '));
+// The plugin page's Loaded by is the full list; the catalog keeps the compact two-plus-N form.
+const loaderPages = ['index.html', 'playground.html']
+  .concat(examplePages.map((f) => 'examples/' + f))
+  .filter((file) => read(file).includes('plugins/markdown/aurora-markdown'));
+const searchPluginPage = read(pluginPage('markdown'));
+check('a plugin page lists every page that loads it',
+  loaderPages.length > 2 && loaderPages.every((file) => searchPluginPage.includes('href="../../' + file + '"')),
+  loaderPages.filter((file) => !searchPluginPage.includes('href="../../' + file + '"')).join(', '));
+check('a plugin page links its source and minified files',
+  /href="\.\.\/\.\.\/plugins\/markdown\/aurora-markdown\.js"/.test(markdownPage) &&
+  /href="\.\.\/\.\.\/plugins\/markdown\/aurora-markdown\.min\.js"/.test(markdownPage));
+check('a plugin page has a copy button for its load snippet',
+  /class="ad-copy" data-copy="snippet-markdown"/.test(markdownPage) &&
+  /<code id="snippet-markdown">/.test(markdownPage) && fs.existsSync(path.join(ROOT, 'docs-copy.js')));
+check('a plugin page lists the example that loads it',
+  /href="\.\.\/\.\.\/examples\/office-paste\.html"/.test(read(pluginPage('office-paste'))));
+const snippetFiles = [...markdownPage.replace(/&quot;/g, '"')
+  .matchAll(/src="(plugins\/[^"]+)"/g)].map((m) => m[1]);
+check('a plugin page names real files', snippetFiles.length > 0 && snippetFiles.every((f) => fs.existsSync(path.join(ROOT, f))), snippetFiles.join(', '));
+
+check('the builder comes with the documentation', fs.existsSync(path.join(ROOT, 'builder.html')) && /id="bundle-data"/.test(read('builder.html')));
+check('the builder links back to the guide', /href="docs\.html"/.test(read('builder.html')));
+check('the builder names the content folders a chosen plugin needs copied',
+  /"content":"blocks\/content"/.test(read('builder.html')) && /id="assets"/.test(read('builder.html')));
+check('plugin pages name the manifest as their source',
+  /generated from plugins\/manifest\.json/.test(read(pluginPage('markdown'))));
+const footerOf = (page) => (/<footer class="doc-meta">([\s\S]*?)<\/footer>/.exec(read(page)) || [, ''])[1];
+check('only the generated plugin pages name the manifest',
+  ALL_PAGES.filter((page) => !page.startsWith('plugins/') && page !== 'plugins.html'
+    && /generated from plugins\/manifest\.json/.test(footerOf(page))).length === 0);
+check('the security notes and changelog are pages',
+  /<h1>/.test(read('security.html')) && /id="100-unreleased"/.test(read('changelog.html')));
+check('the developer guide is a page', /<h1>Developing AuroraDocs<\/h1>/.test(read('developing.html')));
+check('the framework, saving, accessibility and translating pages render',
+  /<h1>Framework integration<\/h1>/.test(read('frameworks.html')) &&
+  /<h1>Saving and serving<\/h1>/.test(save) &&
+  /<h1>Accessibility testing<\/h1>/.test(read('a11y.html')) &&
+  /<h1>Translating/.test(read('translating.html')));
+check('the guide links the new pages instead of Markdown files',
+  /href="frameworks\.html"/.test(docs) && /href="save\.html"/.test(docs) && /href="developing\.html"/.test(docs) && !/docs\/(FRAMEWORKS|SAVE-ENDPOINTS|A11Y-TESTING)\.md/.test(docs));
+const pkgVersion = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
+check('the pages show the package version', docs.includes('v' + pkgVersion), 'v' + pkgVersion + ' missing');
+check('the new reference pages render', ['theming.html', 'shortcuts.html', 'troubleshooting.html', 'compatibility.html', 'a11y-statement.html']
+  .every((page) => /<h1>[^<]+<\/h1>/.test(read(page))));
+check('the recipes page collects the common tasks and server rendering',
+  /<h1>Recipes<\/h1>/.test(read('recipes.html')) && /server\/render/.test(read('recipes.html'))
+  && /toolbar/.test(read('recipes.html')) && /save/.test(read('recipes.html')));
+check('the guide links the recipes page', /href="recipes\.html"/.test(docs));
+check('the troubleshooting page covers the common failures',
+  /CSP/.test(read('troubleshooting.html')) && /save/.test(read('troubleshooting.html')) && /toolbar/.test(read('troubleshooting.html')));
+check('the theming page names custom properties', /--aurora-[a-z-]+/.test(read('theming.html')));
+check('the compatibility page states the PHP requirement', /PHP/.test(read('compatibility.html')));
+check('the documentation links the search page', /href="search\.html"/.test(docs));
+
+// Every browser-free budget is asserted once, in test/site-payload.mjs, which `npm run check`
+// also runs; this file adds the rendering checks below.
+for (const result of siteBudgetChecks()) check(result.name, result.pass, result.detail);
+
+// Rendering, in a real browser. The dev server serves the project root, so the pages are at /.
+const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/chromium', args: ['--no-sandbox'] });
+const p = await b.newPage({ viewport: { width: 1100, height: 800 } });
+const errs = [];
+p.on('pageerror', (e) => errs.push(e.message));
+// The footnote command asks for its text with window.prompt(); answer it so the demo can insert
+// the footnote instead of being auto-dismissed.
+p.on('dialog', (dialog) => dialog.accept('A footnote from the demo').catch(() => {}));
+for (const target of TARGETS) {
+  await p.goto(BASE + '/' + target, { waitUntil: 'load' });
+  const h1 = (await p.textContent('h1')) || '';
+  check(target + ' renders a heading', h1.trim().length > 0, h1);
+  const width = await p.evaluate(() => getComputedStyle(document.querySelector('main')).maxWidth);
+  check(target + ' is styled', width !== 'none', width);
+  await p.addScriptTag({ path: path.join(ROOT, 'node_modules/axe-core/axe.min.js') });
+  const axeProblems = await p.evaluate(async () => (await window.axe.run(document, {
+    runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }
+  })).violations.map((v) => v.id + '×' + v.nodes.length));
+  check(target + ' has no axe violations', axeProblems.length === 0, axeProblems.join(', '));
+}
+// The plugin pages are generated as well, and each one mounts a real editor. The editor's own UI is
+// left out of axe here: the a11y checks load the editor directly, and this page only has to be a
+// sound shell around it.
+for (const entry of shipped) {
+  const page = pluginPage(entry.name);
+  await p.goto(BASE + '/' + page, { waitUntil: 'load' });
+  const heading = (await p.textContent('h1')) || '';
+  check(page + ' renders a heading', heading.trim().length > 0, heading);
+  const width = await p.evaluate(() => getComputedStyle(document.querySelector('main')).maxWidth);
+  check(page + ' is styled', width !== 'none', width);
+  await p.waitForFunction(() => {
+    const status = document.getElementById('ad-demo-status');
+    return !status || !/^Loading/.test(status.textContent || '');
+  }, { timeout: 3000 }).catch(() => {});
+  const { demo, skipped, byName } = await p.evaluate(() => {
+    const status = document.getElementById('ad-demo-status');
+    const box = document.querySelector('.ad-demo');
+    return {
+      demo: status ? status.textContent || '' : '',
+      // A skipped plugin page has no editor at all; a note under the title is not a skip.
+      skipped: !document.getElementById('ad-demo-editor'),
+      byName: Boolean(box && box.getAttribute('data-load') === 'by-name')
+    };
+  });
+  const demoOk = demo
+    ? !/^Loading/.test(demo) && !/could not start/i.test(demo)
+    : skipped;
+  check(page + ' starts its demo', demoOk, demo.slice(0, 120));
+  // Axe runs before the interaction below: a popover opened by a click is a transient state. The
+  // editor renders into a shadow root, so excluding #ad-demo cannot hide its UI anyway — the
+  // editor's own controls are audited here and by the page that loads them directly.
+  await p.addScriptTag({ path: path.join(ROOT, 'node_modules/axe-core/axe.min.js') });
+  const axeProblems = await p.evaluate(async () => (await window.axe.run({
+    runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }
+  })).violations.map((v) => v.id + '×' + v.nodes.length));
+  check(page + ' has no axe violations', axeProblems.length === 0, axeProblems.join(', '));
+  // A status line that stopped saying “Loading” is not a demo: the editor has to have height and a
+  // toolbar, and the plugin has to answer a click on the command it adds.
+  if (demoOk && !skipped) {
+    const ui = await p.evaluate(() => {
+      const editor = document.getElementById('ad-demo-editor');
+      return {
+        height: editor ? editor.offsetHeight : 0,
+        width: editor ? editor.offsetWidth : 0,
+        commands: editor ? editor.querySelectorAll('[data-cmd]').length : 0
+      };
+    });
+    check(page + ' renders a usable editor', ui.height >= 200 && ui.width >= 400 && ui.commands >= 20, JSON.stringify(ui));
+
+    // Every command the plugin adds is a toolbar button: it has to be on the page and enabled, or
+    // the demo advertises a control nobody can use. The precondition-sensitive plugins get their
+    // caret placed by the generated demo script (plugin-demos.mjs `focus`).
+    const pluginSource = read('plugins/' + entry.file);
+    const commands = [...pluginSource.matchAll(/addCommand\(\{\s*name:\s*'([^']+)'/g)].map((m) => m[1]);
+    const wanted = commands.filter((name) => !DISABLED_BY_DESIGN.has(name));
+    if (wanted.length) {
+      const states = await p.evaluate((names) => {
+        const editor = document.getElementById('ad-demo-editor');
+        const out = {};
+        for (const name of names) {
+          const button = editor.querySelector('[data-cmd="' + name + '"]');
+          out[name] = button ? (button.disabled ? 'disabled' : 'enabled') : 'absent';
+        }
+        return out;
+      }, wanted);
+      const bad = wanted.filter((name) => states[name] !== 'enabled').map((name) => name + ' is ' + states[name]);
+      check(page + ' leaves its plugin commands enabled', bad.length === 0, bad.join(', '));
+    }
+
+    // The three by-name pages must mount without a plugin <script> tag, so the loader is what
+    // registered the plugin.
+    if (byName) {
+      const tags = [...read(page).matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
+      check(page + ' loads its plugin by name without a plugin script tag',
+        !tags.some((src) => /aurora-[^/]+\.min\.js$/.test(src)), tags.join(', '));
+      check(page + ' reports the by-name load', /loaded by name/i.test(demo), demo.slice(0, 120));
+    }
+
+    // The offline page is the only demo with a setup step; clicking it must report a result, not
+    // hang. The worker scope is refused by the test server, so either message is a pass.
+    if (entry.name === 'offline' && await p.locator('#ad-demo-setup').count()) {
+      const before = await p.textContent('#ad-demo-status');
+      await p.click('#ad-demo-setup');
+      const reported = await p.waitForFunction((previous) => {
+        const status = document.getElementById('ad-demo-status');
+        const text = status ? status.textContent || '' : '';
+        return text !== previous && /registered|Registration failed/i.test(text);
+      }, before, { timeout: 5000 }).then(() => true).catch(() => false);
+      const after = await p.textContent('#ad-demo-status');
+      check(page + ' reports the service-worker setup result', reported && /registered|Registration failed/i.test(after), after);
+      // Do not leave a worker behind for the rest of the run, if the server did allow it.
+      await p.evaluate(() => navigator.serviceWorker
+        ? navigator.serviceWorker.getRegistrations().then((list) => Promise.all(list.map((r) => r.unregister())))
+        : null).catch(() => {});
+    }
+
+    const cmd = DEMOS[entry.name] && DEMOS[entry.name].interact;
+    if (cmd) {
+      const before = await p.evaluate(() => document.getElementById('ad-demo-editor').innerHTML.length);
+      const errsBefore = errs.length;
+      await p.click('#ad-demo-editor [data-cmd="' + cmd + '"]', { timeout: 2000 }).catch(() => {});
+      await p.waitForTimeout(150);
+      const after = await p.evaluate((name) => {
+        const editor = document.getElementById('ad-demo-editor');
+        const button = editor.querySelector('[data-cmd="' + name + '"]');
+        const overlays = [...document.querySelectorAll('[role="dialog"], dialog[open], [role="menu"], .aurora-popover, .aurora-outline')]
+          .filter((el) => el.getClientRects().length > 0).length;
+        return { length: editor.innerHTML.length, expanded: button ? button.getAttribute('aria-expanded') : null, overlays };
+      }, cmd);
+      check(page + ' answers its ' + cmd + ' command',
+        errs.length === errsBefore && (after.length !== before || after.expanded === 'true' || after.overlays > 0),
+        JSON.stringify({ before, after }));
+    }
+  }
+}
+// Narrow screens: the plugin pages carry the widest layout (a full toolbar inside a docs page).
+await p.setViewportSize({ width: 360, height: 800 });
+for (const name of ['toc', 'snippets', 'cell-style']) {
+  const page = pluginPage(name);
+  await p.goto(BASE + '/' + page, { waitUntil: 'load' });
+  await p.waitForFunction(() => {
+    const status = document.getElementById('ad-demo-status');
+    return !status || !/^Loading/.test(status.textContent || '');
+  }, { timeout: 3000 }).catch(() => {});
+  const narrow = await p.evaluate(() => {
+    const button = document.querySelector('#ad-demo-editor [data-cmd]');
+    const rect = button ? button.getBoundingClientRect() : null;
+    return {
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+      toolbar: rect ? rect.width > 0 && rect.height > 0 : false
+    };
+  });
+  check(page + ' fits a 360 px viewport with its toolbar visible',
+    narrow.scrollWidth <= narrow.clientWidth + 1 && narrow.toolbar,
+    JSON.stringify(narrow));
+}
+await p.setViewportSize({ width: 1100, height: 800 });
+
+check('the documentation pages have no runtime errors', errs.length === 0, errs.slice(0, 3).join(' | '));
+
+// Search filters the index in the page, with no request and no dependency.
+await p.goto(BASE + '/search.html?q=' + encodeURIComponent('Find and replace'), { waitUntil: 'load' });
+const demoHits = await p.$$eval('#search-results a', (links) => links.map((a) => a.getAttribute('href')));
+check('search finds a section by its own text',
+  demoHits.some((href) => href && href.startsWith('api.html#built-in-text-and-image-tools')), demoHits.slice(0, 5).join(', '));
+
+await p.goto(BASE + '/search.html?q=submitBy', { waitUntil: 'load' });
+const hits = await p.$$eval('#search-results a', (links) => links.map((a) => a.getAttribute('href')));
+check('search finds an option by name', hits.some((href) => href && href.startsWith('options.html')), hits.slice(0, 5).join(', '));
+await p.fill('#q', 'ribbon');
+await p.press('#q', 'Enter');
+await p.waitForTimeout(100);
+const ribbonHits = await p.$$eval('#search-results a', (links) => links.map((a) => a.getAttribute('href')));
+check('search updates as the query changes', ribbonHits.length > 0 && ribbonHits.some((href) => /options\.html|api\.html/.test(href || '')), ribbonHits.slice(0, 5).join(', '));
+check('the search query follows what was typed into the address',
+  new URL(p.url()).searchParams.get('q') === 'ribbon', p.url());
+// Ranking: an exact keyword (a plugin name) must beat a page that only mentions it.
+await p.goto(BASE + '/search.html?q=theme-select', { waitUntil: 'load' });
+const ranked = await p.$$eval('#search-results a', (links) => links.map((a) => a.getAttribute('href')));
+check('search ranks the plugin page first for an exact plugin name',
+  ranked[0] === 'plugins/theme-select/index.html', ranked.slice(0, 4).join(', '));
+await p.goto(BASE + '/search.html?q=submitBy', { waitUntil: 'load' });
+const optionRank = await p.$$eval('#search-results a', (links) => links.map((a) => a.getAttribute('href')));
+check('search ranks the options page first for an exact option name',
+  Boolean(optionRank[0] && optionRank[0].startsWith('options.html')), optionRank.slice(0, 4).join(', '));
+await p.fill('#q', 'ribbon');
+await p.press('#q', 'Escape');
+check('Escape clears the search field and the query',
+  (await p.inputValue('#q')) === '' && new URL(p.url()).search === '', p.url());
+
+await p.goto(BASE + '/search.html', { waitUntil: 'load' });
+await p.evaluate(() => document.activeElement && document.activeElement.blur());
+await p.keyboard.press('/');
+check('pressing / focuses the search field',
+  (await p.evaluate(() => document.activeElement && document.activeElement.id)) === 'q');
+await p.keyboard.type('submitBy');
+await p.waitForTimeout(200);
+await p.keyboard.press('ArrowDown');
+check('arrow keys move focus into the results',
+  Boolean(await p.evaluate(() => document.activeElement && document.activeElement.getAttribute('href'))));
+
+await p.goto(BASE + '/docs.html', { waitUntil: 'load' });
+await p.emulateMedia({ media: 'print' });
+check('printing hides the navigation, contents and previous/next links',
+  (await p.evaluate(() => ['nav', '.toc', '.prev-next'].map((s) => getComputedStyle(document.querySelector(s)).display)))
+    .every((display) => display === 'none'));
+check('printing keeps the source footer visible',
+  (await p.evaluate(() => getComputedStyle(document.querySelector('.doc-meta')).display)) !== 'none');
+await p.emulateMedia({ media: 'screen' });
+
+// The demo page is the way in: its documentation link must reach the guide.
+await p.goto(BASE + '/index.html', { waitUntil: 'load' });
+await p.click('a[href="docs.html"]');
+await p.waitForLoadState('load');
+check('the demo page documents itself', (p.url().endsWith('/docs.html')) && /id="quick-start"/.test(await p.content()), p.url());
+
+await b.close();
+console.log(ok + '/' + total + ' docs site checks pass');
+process.exit(ok === total ? 0 : 1);

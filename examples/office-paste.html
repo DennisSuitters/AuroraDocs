@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – Office paste and drag and drop</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<style>
+  pre { background: #f6f6f6; color: #111827; border-radius: 6px; }
+  .drop-hint { border: 2px dashed #9ca3af; border-radius: 8px; padding: .6rem .9rem; margin: .5rem 0; color: #374151; }
+</style>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body class="ao-page">
+<main>
+<h1>Office paste and drag and drop</h1>
+<p>Two things happen when content comes into the editor from outside.</p>
+<ul>
+  <li><strong>Office paste.</strong> Copy from Word, Google Docs or LibreOffice and paste into the editor.
+  A dialog asks what to keep before anything is inserted.</li>
+  <li><strong>Drag and drop.</strong> Drop image files from your computer onto the editor. Each image is
+  inserted at the drop point. Other file types are ignored.</li>
+</ul>
+
+<h2>Try it</h2>
+<p class="drop-hint">Drop one or more image files onto the editor below.</p>
+
+<div id="editor" style="min-height: 240px; border: 1px solid #d1d5db; border-radius: 6px;"></div>
+
+<h2>How the options work</h2>
+<p>The Office paste dialog lists what it can keep. Untick a box to drop that kind of content.</p>
+<ul>
+  <li><strong>Headings, lists, tables, links</strong> keep the matching structure. When off, the text stays
+  but the structure is removed.</li>
+  <li><strong>Inline styles</strong> keeps bold, italic, colour, size and alignment.</li>
+  <li><strong>Images</strong> chooses how pictures are imported (see below).</li>
+</ul>
+
+<h2>Image import</h2>
+<p>Set with <code>imageMode</code>:</p>
+<ul>
+  <li><code>'data'</code> (the default) embeds each picture in the document, so it travels with the content.</li>
+  <li><code>'reference'</code> keeps the picture's original URL or path, so the document stays small but the
+  picture must still be reachable.</li>
+  <li><code>'skip'</code> drops the pictures.</li>
+</ul>
+
+<h2>Code</h2>
+<pre tabindex="0" role="region" aria-label="Sample code"><code>AuroraDocs.create('#editor', {
+  iconPath: '../icons/',
+  langPath: '../lang/',
+  plugins: ['office-paste'],
+  pluginOptions: {
+    'office-paste': { headings: true, lists: true, tables: true, styles: true, links: true, images: true, imageMode: 'data' }
+  }
+});</code></pre>
+<section class="ao-options" aria-labelledby="ao-options-office-paste-html">
+  <h2 id="ao-options-office-paste-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <p>The dialog lists these choices on every paste, so a writer can change them for one paste without touching the page.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>plugins</code></td><td><code>[]</code></td><td><code>['office-paste']</code></td><td>The plugin loaded into this editor.</td></tr>
+      <tr><td><code>initialContent</code></td><td><code>null</code></td><td>A paste hint</td><td>Starting HTML.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Plugin options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>office-paste.headings</code></td><td><code>true</code></td><td><code>true</code></td><td>Keep headings.</td></tr>
+      <tr><td><code>office-paste.lists</code></td><td><code>true</code></td><td><code>true</code></td><td>Keep bulleted and numbered lists.</td></tr>
+      <tr><td><code>office-paste.tables</code></td><td><code>true</code></td><td><code>true</code></td><td>Keep tables.</td></tr>
+      <tr><td><code>office-paste.styles</code></td><td><code>true</code></td><td><code>true</code></td><td>Keep inline bold, italic, colour, size and alignment.</td></tr>
+      <tr><td><code>office-paste.links</code></td><td><code>true</code></td><td><code>true</code></td><td>Keep links.</td></tr>
+      <tr><td><code>office-paste.images</code></td><td><code>true</code></td><td><code>true</code></td><td>Import pictures.</td></tr>
+      <tr><td><code>office-paste.imageMode</code></td><td><code>'data'</code></td><td><code>'data'</code></td><td>How pictures are imported: <code>'data'</code>, <code>'reference'</code> or <code>'skip'</code>.</td></tr>
+      <tr><td><code>office-paste.stripFonts</code></td><td><code>false</code></td><td>—</td><td>Remove the font-family names Office sets.</td></tr>
+      <tr><td><code>office-paste.threshold</code></td><td><code>20000</code></td><td>—</td><td>With <code>'data'</code>, pictures larger than this many bytes are kept as references.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../plugins/spreadsheet-paste/aurora-spreadsheet-paste.js"></script>
+<script src="../plugins/office-paste/aurora-office-paste.js"></script>
+<script>
+  AuroraDocs.create('#editor', {
+    iconPath: '../icons/',
+    langPath: '../lang/',
+    plugins: ['office-paste'],
+    pluginOptions: {
+      'office-paste': { headings: true, lists: true, tables: true, styles: true, links: true, images: true, imageMode: 'data' }
+    },
+    initialContent: '<p>Paste from Word here, or drop an image onto this editor.</p>'
+  });
+</script>
+</body>
+</html>

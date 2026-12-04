@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs: revisions stored in a database</title>
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; background: #f8fafc; color: #111827; }
+  h1 { font-size: 22px; margin: 0 0 8px; }
+  p.lead { margin: 0 0 16px; max-width: 70ch; color: #374151; }
+  #editor { max-width: 900px; background: #fff; }
+  #status { margin-top: 12px; font: 13px ui-monospace, monospace; color: #374151; white-space: pre-wrap; }
+  code { background: #eef2f7; padding: 1px 4px; border-radius: 3px; }
+</style>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+<h1>Revisions stored in a database</h1>
+<p class="lead">
+  Snapshots are saved through <code>revisions/index.php</code> (PHP and PDO), keyed to a content row (<code>id</code>, <code>table</code>, <code>column</code>). Save a revision with
+  the Revisions button, then reload the page: the list comes back from the database. This page
+  needs PHP, so serve it over HTTP. Opening the file directly will not run the endpoint.
+</p>
+
+<div id="editor"></div>
+<div id="status">Loading...</div>
+
+<section class="ao-options" aria-labelledby="ao-options-revisions-server-html">
+  <h2 id="ao-options-revisions-server-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <p>The server keeps its own maximum in <code>revisions/config.php</code>; the plugin option only caps the list in the editor.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>id</code></td><td><code>null</code></td><td><code>'revisions-server-demo'</code></td><td>Editor id, sent with a save.</td></tr>
+      <tr><td><code>initialContent</code></td><td><code>null</code></td><td><code>Quarterly notes</code></td><td>Starting HTML.</td></tr>
+      <tr><td><code>plugins</code></td><td><code>[]</code></td><td><code>['revisions']</code></td><td>The plugins loaded into this editor.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Plugin options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>revisions.max</code></td><td><code>20</code></td><td><code>20</code></td><td>Revisions kept in the editor list.</td></tr>
+      <tr><td><code>revisions.autoSnapshotMs</code></td><td><code>0</code></td><td>—</td><td>Automatic snapshot interval in ms; 0 is off.</td></tr>
+      <tr><td><code>revisions.storage</code></td><td><code>null</code></td><td>—</td><td>Browser storage object; unused here because the server is set.</td></tr>
+      <tr><td><code>revisions.docId</code></td><td><code>'default'</code></td><td>—</td><td>Key for browser storage.</td></tr>
+      <tr><td><code>revisions.server.url</code></td><td>—</td><td><code>'../revisions/index.php'</code></td><td>Revisions endpoint.</td></tr>
+      <tr><td><code>revisions.server.id</code></td><td>—</td><td><code>1</code></td><td>Row id in the content table.</td></tr>
+      <tr><td><code>revisions.server.table</code></td><td>—</td><td><code>'articles'</code></td><td>Table name; it must be listed in <code>revisions/config.php</code>.</td></tr>
+      <tr><td><code>revisions.server.column</code></td><td>—</td><td><code>'body'</code></td><td>Column that holds the HTML.</td></tr>
+      <tr><td><code>revisions.server.token</code></td><td>—</td><td><code>REVISIONS_TOKEN</code></td><td>Shared secret sent as <code>X-Revisions-Token</code>.</td></tr>
+      <tr><td><code>revisions.server.headers</code></td><td>—</td><td>—</td><td>Extra request headers.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../plugins/revisions/aurora-revisions.js"></script>
+<script>
+  // The endpoint's token, if you turn one on in revisions/config.php. Leave empty when it is off.
+  var REVISIONS_TOKEN = '';
+
+  var editor = null;
+  AuroraDocs.create('#editor', {
+    iconPath: '../icons/',
+    langPath: '../lang/',
+    id: 'revisions-server-demo',
+    initialContent: '<h2>Quarterly notes</h2><p>Edit this text, save a revision, then reload.</p>',
+    plugins: ['revisions'],
+    pluginOptions: {
+      revisions: {
+        max: 20,                          // the editor's own list; the server keeps its max from config.php
+        server: {
+          url: '../revisions/index.php',
+          id: 1,                          // the row id in the content table (articles, column body)
+          table: 'articles',              // must be listed in revisions/config.php
+          column: 'body',                 // must be listed for that table in revisions/config.php
+          token: REVISIONS_TOKEN
+        }
+      }
+    }
+  }).then(function (ed) {
+    editor = ed;
+    var rev = ed.getPlugin('revisions');
+    document.getElementById('status').textContent = 'Editor ready. Loading saved revisions...';
+    return rev.ready.then(function () {
+      document.getElementById('status').textContent =
+        'Saved revisions for this document: ' + rev.list().length +
+        (rev.list().length ? '\n' + rev.list().map(function (r) { return '- ' + r.label; }).join('\n') : '');
+    });
+  }).catch(function (err) {
+    document.getElementById('status').textContent = 'Could not start the editor: ' + err.message;
+  });
+</script>
+</body>
+</html>

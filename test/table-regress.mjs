@@ -1,0 +1,28 @@
+import { chromium } from 'playwright-core';
+const BASE = process.env.AD_BASE || 'http://127.0.0.1:8765';
+const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/chromium', args: ['--no-sandbox'] });
+const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
+const errs = []; p.on('pageerror', e => errs.push(e.message));
+await p.goto(`${BASE}/index.html`, { waitUntil: 'load' });
+await p.waitForFunction(() => window.auroraEditors && window.auroraEditors.top, null, { timeout: 10000 });
+let ok = true; const note = (n, pass, x='') => { if (!pass) ok = false; console.log((pass?'PASS':'FAIL')+'  '+n+(x?'  '+x:'')); };
+const r = await p.evaluate(async () => {
+  const host = document.createElement('div'); host.id = 'tr-host'; document.body.appendChild(host);
+  const ed = await AuroraDocs.create(host, { lang: 'en', toolbar: 'top', plugins: [] });
+  ed.setHTML('<table><colgroup><col style="width: 200px"><col><col></colgroup><tbody><tr><td>a</td><td>b</td><td>c</td></tr><tr><td>d</td><td>e</td><td>f</td></tr></tbody></table>');
+  const cell = document.querySelector('#tr-host td');
+  const sel = window.getSelection(); const rng = document.createRange(); rng.setStart(cell.firstChild, 0); rng.collapse(true); sel.removeAllRanges(); sel.addRange(rng);
+  const rowsBefore = document.querySelectorAll('#tr-host tr').length;
+  ed.tableInsertRow('below');
+  const rowsAfterRow = document.querySelectorAll('#tr-host tr').length;
+  ed.tableInsertColumn('right');
+  const colsAfter = document.querySelector('#tr-host tr').cells.length;
+  const kept = /width:\s*200px/.test(ed.getHTML());
+  return { rowsBefore, rowsAfterRow, colsAfter, kept, html: ed.getHTML().slice(0, 160) };
+});
+note('insert row adds a row', r.rowsAfterRow === r.rowsBefore + 1, `${r.rowsBefore}->${r.rowsAfterRow}`);
+note('insert column adds a cell per row', r.colsAfter === 4, 'cells=' + r.colsAfter);
+note('the first column width is kept', r.kept, r.html);
+note('no page errors', errs.length === 0, errs.join(' | '));
+console.log(ok ? 'PASS table operations still work with column widths' : 'FAIL');
+await b.close(); process.exit(ok ? 0 : 1);
