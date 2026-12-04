@@ -26,6 +26,7 @@ function check(name, pass, detail) {
 
 const README = read('README.md');
 const API = read('docs/API.md');
+const FILES = read('docs/FILES.md');
 const OPTIONS = read('docs/OPTIONS.md');
 const DTS = read('index.d.ts');
 
@@ -302,7 +303,7 @@ const kb = (bytes) => (bytes / 1024).toFixed(1);
 const gzipKB = (buf) => kb(measureBuffer(buf).gzip);
 const brotliKB = (buf) => kb(measureBuffer(buf).brotli);
 
-const sizeRows = [...API.matchAll(/^\| `(dist\/[\w.]+?\.min\.(?:js|css))` \| ([\d.]+) KB(?: \(([\d.]+) KB gzip(?:, ([\d.]+) KB brotli)?\))? \|$/gm)]
+const sizeRows = [...FILES.matchAll(/^\| `(dist\/[\w.]+?\.min\.(?:js|css))` \| ([\d.]+) KB(?: \(([\d.]+) KB gzip(?:, ([\d.]+) KB brotli)?\))? \|$/gm)]
   .map((m) => ({ file: m[1], size: m[2], gzip: m[3], brotli: m[4] }));
 const wrongSizes = [];
 for (const row of sizeRows) {
@@ -314,10 +315,10 @@ for (const row of sizeRows) {
   if (row.brotli && brotliKB(buf) !== row.brotli) wrongSizes.push(row.file + ': says ' + row.brotli + ' KB brotli, is ' + brotliKB(buf) + ' KB');
 }
 check('the documented bundle sizes match the files', sizeRows.length >= 4 && wrongSizes.length === 0,
-  wrongSizes.join('\n') || 'no size rows found in docs/API.md');
+  wrongSizes.join('\n') || 'no size rows found in docs/FILES.md');
 
 // A plugin's size row names its file inside its folder: `search/aurora-search.js`.
-const pluginRows = [...API.matchAll(/^\| `((?:[\w-]+\/)?aurora-[\w-]+\.js)` \| ([\d.]+) KB \| ([\d.]+) KB \| ([\d.]+) KB \| ([\d.]+) KB \|$/gm)];
+const pluginRows = [...FILES.matchAll(/^\| `((?:[\w-]+\/)?aurora-[\w-]+\.js)` \| ([\d.]+) KB \| ([\d.]+) KB \| ([\d.]+) KB \| ([\d.]+) KB \|$/gm)];
 const wrongPluginSizes = [];
 for (const m of pluginRows) {
   const compressed = [[m[1].replace(/\.js$/, '.min.js'), m[4], 'gzip'], [m[1].replace(/\.js$/, '.min.js'), m[5], 'brotli']];
@@ -333,7 +334,7 @@ for (const m of pluginRows) {
   }
 }
 check('the documented plugin sizes match the files', pluginRows.length >= 30 && wrongPluginSizes.length === 0,
-  wrongPluginSizes.join('\n') || 'no plugin rows found in docs/API.md');
+  wrongPluginSizes.join('\n') || 'no plugin rows found in docs/FILES.md');
 
 const fullBuf = fs.readFileSync(path.join(ROOT, 'dist/auroradocs.full.min.js'));
 const liteBuf = fs.readFileSync(path.join(ROOT, 'dist/auroradocs.lite.min.js'));
@@ -359,7 +360,7 @@ check('the README bundle figures match the files', readmeProblems.length === 0, 
 const shippedCount = (manifest.modules || []).length + (manifest.plugins || []).length;
 const countClaims = [
   ['README', /all (\d+) plugins/, README],
-  ['docs/API.md', /all (\d+) plugin files/, API]
+  ['docs/FILES.md', /all (\d+) plugin files/, FILES]
 ];
 const wrongCounts = countClaims
   .map(([where, re, text]) => {

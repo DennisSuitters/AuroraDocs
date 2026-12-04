@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – Several editors from one class</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+  <link rel="stylesheet" href="options.css">
+</head>
+<body class="ao-page">
+<p><a href="../index.html">&larr; All examples</a></p>
+<h1>Several editors from one class</h1>
+<p>Three containers share the class <code>doc-editor</code>. One <code>AuroraDocs.createAll()</code>
+call mounts an editor in each of them, with options that differ per element: each editor takes its
+accessible name from <code>data-title</code>, and the second one is dark.</p>
+
+<div class="doc-editor" id="report" data-title="Quarterly report">
+  <p>Revenue rose in every region. Replace this with the real report.</p>
+</div>
+<div class="doc-editor" id="notes" data-title="Meeting notes">
+  <p>Agenda, decisions and owners. This editor is dark.</p>
+</div>
+<div class="doc-editor" id="minutes" data-title="Minutes">
+  <p>Minutes of the last meeting.</p>
+</div>
+
+<h2>What the call returns</h2>
+<div class="panel" id="controls">
+  <button type="button" id="btn-list">List the editors from this call</button>
+  <button type="button" id="btn-get">AuroraDocs.get('#notes')</button>
+  <button type="button" id="btn-instances">AuroraDocs.instances()</button>
+  <button type="button" id="btn-destroy">AuroraDocs.destroyAll()</button>
+</div>
+<pre id="log" aria-live="polite">Mounting the editors…</pre>
+
+<h2>Code</h2>
+<pre><code>AuroraDocs.createAll('.doc-editor', function (element, index) {
+  return {
+    label: element.dataset.title,                 // the editor group's accessible name
+    theme: index === 1 ? 'dark' : 'light',
+    langPath: '../lang/', iconPath: '../icons/'
+  };
+}).then(function (editors) {
+  // editors[0] is #report, editors[1] is #notes, editors[2] is #minutes
+});</code></pre>
+
+<p><code>create()</code> is the same call and resolves with the first editor only, which is what a
+page that builds one editor wants. <code>AuroraDocs.get('#notes')</code> reaches one editor by
+element or selector, <code>AuroraDocs.instances()</code> lists every editor on the page, and
+<code>new AuroraDocs('.doc-editor')</code> would mount only the first match — it warns once when a
+selector names several elements, so a class that covers the page needs <code>create()</code> or
+<code>createAll()</code>.</p>
+
+<section class="ao-options" aria-labelledby="ao-options-multiple-editors-html">
+  <h2 id="ao-options-multiple-editors-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <p>The options are not one object for every editor: the page returns a different object per element from a function, which <code>create()</code> and <code>createAll()</code> both accept.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>label</code></td><td><code>null</code></td><td><code>element.dataset.title</code></td><td>Names the editor group for assistive technology.</td></tr>
+      <tr><td><code>theme</code></td><td><code>'light'</code></td><td><code>'dark'</code> on the second editor</td><td>Colour theme of that one editor.</td></tr>
+      <tr><td><code>initialContent</code></td><td><code>null</code></td><td>—</td><td>Starting HTML; here it comes from each container.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Functions used on this page</caption>
+    <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>createAll(target, options)</code></td><td>Mounts every matched element and resolves with this call's editors, in document order.</td></tr>
+      <tr><td><code>AuroraDocs.get(target)</code></td><td>One editor by element or selector, or <code>null</code>.</td></tr>
+      <tr><td><code>AuroraDocs.instances()</code></td><td>Every editor still on the page, in creation order.</td></tr>
+      <tr><td><code>AuroraDocs.destroyAll()</code></td><td>Destroys every editor and returns the count.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script>
+var log = document.getElementById('log');
+function say(text) { log.textContent = text; }
+var mounted = [];
+
+AuroraDocs.createAll('.doc-editor', function (element, index) {
+  return {
+    label: element.dataset.title,
+    theme: index === 1 ? 'dark' : 'light',
+    langPath: '../lang/',
+    iconPath: '../icons/'
+  };
+}).then(function (editors) {
+  mounted = editors;
+  say('createAll() resolved with ' + editors.length + ' editors: '
+    + editors.map(function (ed) { return ed.container.id; }).join(', ')
+    + '. The second is ' + editors[1].themeName() + '.');
+  document.body.dataset.ready = '1';
+}).catch(function (err) {
+  say('Could not mount the editors: ' + err.message);
+});
+
+document.getElementById('btn-list').addEventListener('click', function () {
+  say('This call resolved with ' + mounted.length + ' editors: '
+    + mounted.map(function (ed) { return '#' + ed.container.id; }).join(', ') + '.');
+});
+document.getElementById('btn-get').addEventListener('click', function () {
+  var notes = AuroraDocs.get('#notes');
+  say(notes ? '#notes is mounted, named "' + notes.root.getAttribute('aria-label') + '", theme '
+    + notes.themeName() + '.' : '#notes has no editor.');
+});
+document.getElementById('btn-instances').addEventListener('click', function () {
+  var all = AuroraDocs.instances();
+  say(all.length + ' editor' + (all.length === 1 ? '' : 's') + ' on the page: '
+    + all.map(function (ed) { return '#' + ed.container.id; }).join(', ') + '.');
+});
+document.getElementById('btn-destroy').addEventListener('click', function () {
+  var count = AuroraDocs.destroyAll();
+  mounted = [];
+  say('destroyAll() destroyed ' + count + ' editor' + (count === 1 ? '' : 's') + '. The containers stay;'
+    + ' reload the page to mount them again.');
+});
+</script>
+</body>
+</html>

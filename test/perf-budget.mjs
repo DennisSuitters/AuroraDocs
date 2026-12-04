@@ -96,6 +96,28 @@ const createMs = await p.evaluate(async () => {
 });
 check('creating an editor stays under 60ms', metric('create', createMs) <= 60, createMs + 'ms');
 
+// A page of editors is the path several-editor pages pay for: one createAll() over eight hosts.
+// The single-editor budget cannot see a per-instance cost that only shows up in a group, and a
+// selector that re-queries or re-renders per editor shows up here first.
+const multiMs = await p.evaluate(async () => {
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'position:absolute;left:-9999px;top:0;width:600px';
+  wrap.innerHTML = new Array(8).fill('<div class="pm-host" style="width:600px"><p>Text</p></div>').join('');
+  document.body.appendChild(wrap);
+  try {
+    const t0 = performance.now();
+    const editors = await window.AuroraDocs.createAll('.pm-host', {});
+    const ms = performance.now() - t0;
+    editors.forEach((ed) => ed.destroy());
+    return { ms: Math.round(ms * 100) / 100, count: editors.length };
+  } finally {
+    wrap.remove();
+  }
+});
+check('creating eight editors in one createAll() stays under 320ms',
+  multiMs.count === 8 && metric('createAll-8', multiMs.ms) <= 320,
+  multiMs.count + ' editors, ' + multiMs.ms + 'ms');
+
 // Bytes and timings both missed a create() regression once: the whole toolbar was rendered three
 // times per editor, which cost more than everything else init does. Counting renders is
 // deterministic, so it fails on a change no timing would catch on a fast machine.

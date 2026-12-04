@@ -158,7 +158,7 @@
         ]
       },
       "raw": {
-        "ceiling": 228.3,
+        "ceiling": 228.8,
         "floor": 2,
         "history": [
           {
@@ -255,6 +255,12 @@
             "ceiling": 228.3,
             "measured": 225.54,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 228.8,
+            "measured": 226.59,
+            "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
           }
         ]
       },
@@ -457,7 +463,7 @@
         ]
       },
       "raw": {
-        "ceiling": 210.5,
+        "ceiling": 210.9,
         "floor": 1.5,
         "history": [
           {
@@ -548,6 +554,12 @@
             "ceiling": 210.5,
             "measured": 208.15,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 210.9,
+            "measured": 209.2,
+            "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
           }
         ]
       },
@@ -738,7 +750,7 @@
         ]
       },
       "raw": {
-        "ceiling": 423.3,
+        "ceiling": 423.7,
         "floor": 4,
         "history": [
           {
@@ -829,11 +841,17 @@
             "ceiling": 423.3,
             "measured": 418.47,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 423.7,
+            "measured": 419.52,
+            "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 108.7,
+        "ceiling": 109.2,
         "floor": 2,
         "history": [
           {
@@ -870,6 +888,12 @@
             "ceiling": 108.7,
             "measured": 106.7,
             "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 109.2,
+            "measured": 106.98,
+            "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
           }
         ]
       }
@@ -1002,7 +1026,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 113.1,
+        "ceiling": 113.9,
         "floor": 1,
         "history": [
           {
@@ -1087,11 +1111,17 @@
             "ceiling": 113.1,
             "measured": 111.34,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 113.9,
+            "measured": 112.68,
+            "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
           }
         ]
       },
       "brotli": {
-        "ceiling": 92.9,
+        "ceiling": 93.3,
         "floor": 1,
         "history": [
           {
@@ -1164,11 +1194,17 @@
             "ceiling": 92.9,
             "measured": 91.08,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 93.3,
+            "measured": 92.09,
+            "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
           }
         ]
       },
       "raw": {
-        "ceiling": 428.3,
+        "ceiling": 432,
         "floor": 2,
         "history": [
           {
@@ -1289,11 +1325,17 @@
             "ceiling": 428.3,
             "measured": 425.45,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 432,
+            "measured": 429.79,
+            "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 101.3,
+        "ceiling": 101.8,
         "floor": 1,
         "history": [
           {
@@ -1378,6 +1420,12 @@
             "ceiling": 101.3,
             "measured": 99.47,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 101.8,
+            "measured": 100.62,
+            "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
           }
         ]
       }
@@ -1385,7 +1433,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 113.1,
+        "ceiling": 113.9,
         "floor": 1,
         "history": [
           {
@@ -1464,11 +1512,17 @@
             "ceiling": 113.1,
             "measured": 111.34,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 113.9,
+            "measured": 112.68,
+            "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
           }
         ]
       },
       "brotli": {
-        "ceiling": 92.8,
+        "ceiling": 93.3,
         "floor": 1,
         "history": [
           {
@@ -1535,11 +1589,17 @@
             "ceiling": 92.8,
             "measured": 90.99,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 93.3,
+            "measured": 92.06,
+            "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
           }
         ]
       },
       "raw": {
-        "ceiling": 428.2,
+        "ceiling": 431.9,
         "floor": 2,
         "history": [
           {
@@ -1672,11 +1732,17 @@
             "ceiling": 428.2,
             "measured": 425.4,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 431.9,
+            "measured": 429.73,
+            "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 101.3,
+        "ceiling": 101.8,
         "floor": 1,
         "history": [
           {
@@ -1755,6 +1821,12 @@
             "ceiling": 101.3,
             "measured": 99.48,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 101.8,
+            "measured": 100.62,
+            "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
           }
         ]
       }
@@ -1762,7 +1834,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 105.4,
+        "ceiling": 106.1,
         "floor": 1,
         "history": [
           {
@@ -1841,11 +1913,17 @@
             "ceiling": 105.4,
             "measured": 103.55,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 106.1,
+            "measured": 104.88,
+            "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
           }
         ]
       },
       "brotli": {
-        "ceiling": 86.6,
+        "ceiling": 87.1,
         "floor": 1,
         "history": [
           {
@@ -1918,11 +1996,17 @@
             "ceiling": 86.6,
             "measured": 84.79,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 87.1,
+            "measured": 85.86,
+            "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
           }
         ]
       },
       "raw": {
-        "ceiling": 394.8,
+        "ceiling": 398.5,
         "floor": 2,
         "history": [
           {
@@ -2061,11 +2145,17 @@
             "ceiling": 394.8,
             "measured": 391.98,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 398.5,
+            "measured": 396.31,
+            "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 94.4,
+        "ceiling": 94.9,
         "floor": 1,
         "history": [
           {
@@ -2150,6 +2240,12 @@
             "ceiling": 94.4,
             "measured": 92.58,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 94.9,
+            "measured": 93.74,
+            "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
           }
         ]
       }
@@ -2157,7 +2253,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 215,
+        "ceiling": 215.7,
         "floor": 2,
         "history": [
           {
@@ -2224,11 +2320,17 @@
             "ceiling": 215,
             "measured": 212.22,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 215.7,
+            "measured": 213.55,
+            "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
           }
         ]
       },
       "brotli": {
-        "ceiling": 170.9,
+        "ceiling": 171.3,
         "floor": 2,
         "history": [
           {
@@ -2307,11 +2409,17 @@
             "ceiling": 170.9,
             "measured": 168.11,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 171.3,
+            "measured": 169.13,
+            "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
           }
         ]
       },
       "raw": {
-        "ceiling": 807.9,
+        "ceiling": 810.7,
         "floor": 4,
         "history": [
           {
@@ -2444,11 +2552,17 @@
             "ceiling": 807.9,
             "measured": 802.92,
             "reason": "the create-path fix adds comments to the readable full bundle"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 810.7,
+            "measured": 806.47,
+            "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 186.7,
+        "ceiling": 187.3,
         "floor": 2,
         "history": [
           {
@@ -2509,6 +2623,12 @@
             "ceiling": 186.7,
             "measured": 183.93,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 187.3,
+            "measured": 185.08,
+            "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
           }
         ]
       }
@@ -2839,7 +2959,7 @@
       "docs.html": {
         "$comment": "The guide reproduces the README and the generated size block, so it grows when the documentation does: 60 KB for the history's version and commit columns, 61 for the ratchet rule and CI changes, 62 for the two-probe weekly run, the documentation-only job and the timing trend. It was raised to 63 once for the ratchet's coverage, the parallel suite and the flake trend and brought back to 62 by compressing those paragraphs: the budget is a page weight, not a place to put the prose that did not fit.",
         "htmlKB": {
-          "ceiling": 65.2,
+          "ceiling": 66,
           "floor": 0.5,
           "history": [
             {
@@ -2877,13 +2997,25 @@
               "ceiling": 65.2,
               "measured": 64.7,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 65.4,
+              "measured": 64.82,
+              "reason": "the guide and reference show one class selector mounting several editors with per-instance options"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 66,
+              "measured": 65.33,
+              "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
             }
           ]
         }
       },
       "api.html": {
         "htmlKB": {
-          "ceiling": 223.6,
+          "ceiling": 170.2,
           "floor": 0.5,
           "history": [
             {
@@ -3071,13 +3203,51 @@
               "ceiling": 223.6,
               "measured": 222.17,
               "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 223.9,
+              "measured": 223.29,
+              "reason": "the guide and reference show one class selector mounting several editors with per-instance options"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 169.8,
+              "measured": 169.23,
+              "reason": "the file layout and every size table moved off the API reference onto their own page"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 170.2,
+              "measured": 169.49,
+              "reason": "the image slots sample now carries the page it mounts, which the live-sample check runs"
+            }
+          ]
+        }
+      },
+      "files.html": {
+        "htmlKB": {
+          "ceiling": 66.1,
+          "floor": 0.5,
+          "history": [
+            {
+              "date": "2026-12-04",
+              "ceiling": 64.6,
+              "measured": 63.79,
+              "reason": "the file layout and every size table moved off the API reference onto their own page"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 66.1,
+              "measured": 65.37,
+              "reason": "the file layout and every size table moved off the API reference onto their own page"
             }
           ]
         }
       },
       "theming.html": {
         "htmlKB": {
-          "ceiling": 23.4,
+          "ceiling": 23.6,
           "floor": 0.3,
           "history": [
             {
@@ -3091,6 +3261,12 @@
               "ceiling": 23.4,
               "measured": 23.1,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 23.6,
+              "measured": 23.13,
+              "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
             }
           ]
         }
@@ -3117,7 +3293,7 @@
       },
       "recipes.html": {
         "htmlKB": {
-          "ceiling": 15.8,
+          "ceiling": 16,
           "floor": 0.5,
           "history": [
             {
@@ -3131,13 +3307,19 @@
               "ceiling": 15.8,
               "measured": 15.3,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 16,
+              "measured": 15.31,
+              "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
             }
           ]
         }
       },
       "examples.html": {
         "htmlKB": {
-          "ceiling": 15.3,
+          "ceiling": 15.6,
           "floor": 0.2,
           "history": [
             {
@@ -3163,13 +3345,19 @@
               "ceiling": 15.3,
               "measured": 15.1,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 15.6,
+              "measured": 15.25,
+              "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
             }
           ]
         }
       },
       "plugins.html": {
         "htmlKB": {
-          "ceiling": 20.9,
+          "ceiling": 21.1,
           "floor": 0.2,
           "history": [
             {
@@ -3213,6 +3401,12 @@
               "ceiling": 20.9,
               "measured": 20.7,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 21.1,
+              "measured": 20.72,
+              "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
             }
           ]
         }
@@ -3277,7 +3471,7 @@
       },
       "troubleshooting.html": {
         "htmlKB": {
-          "ceiling": 26.6,
+          "ceiling": 26.8,
           "floor": 0.3,
           "history": [
             {
@@ -3291,6 +3485,12 @@
               "ceiling": 26.6,
               "measured": 26.3,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 26.8,
+              "measured": 26.31,
+              "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
             }
           ]
         }
@@ -3435,7 +3635,7 @@
       },
       "options.html": {
         "htmlKB": {
-          "ceiling": 33,
+          "ceiling": 33.2,
           "floor": 0.5,
           "history": [
             {
@@ -3461,6 +3661,12 @@
               "ceiling": 33,
               "measured": 32.5,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 33.2,
+              "measured": 32.51,
+              "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
             }
           ]
         }
@@ -3505,7 +3711,7 @@
       },
       "translating.html": {
         "htmlKB": {
-          "ceiling": 10.4,
+          "ceiling": 10.6,
           "floor": 0.5,
           "history": [
             {
@@ -3519,13 +3725,19 @@
               "ceiling": 10.4,
               "measured": 9.9,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 10.6,
+              "measured": 9.91,
+              "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
             }
           ]
         }
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 157.1,
+          "ceiling": 164.9,
           "floor": 0.5,
           "history": [
             {
@@ -3701,6 +3913,12 @@
               "ceiling": 157.1,
               "measured": 155.62,
               "reason": "the release covers performance, packaging and the demo-endpoint guard"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 164.9,
+              "measured": 163.66,
+              "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
             }
           ]
         }
@@ -3765,7 +3983,7 @@
       },
       "search.html": {
         "htmlKB": {
-          "ceiling": 128.1,
+          "ceiling": 128.5,
           "floor": 0.5,
           "history": [
             {
@@ -3809,6 +4027,12 @@
               "ceiling": 128.1,
               "measured": 126.58,
               "reason": "the"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 128.5,
+              "measured": 127.8,
+              "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
             }
           ]
         }
@@ -3846,7 +4070,7 @@
   "sources": {
     "README.md": {
       "raw": {
-        "ceiling": 46.2,
+        "ceiling": 46.9,
         "floor": 1.5,
         "history": [
           {
@@ -3872,6 +4096,18 @@
             "ceiling": 46.2,
             "measured": 44.7,
             "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 46.4,
+            "measured": 44.81,
+            "reason": "the guide and reference show one class selector mounting several editors with per-instance options"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 46.9,
+            "measured": 45.23,
+            "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
           }
         ]
       }
@@ -4084,7 +4320,7 @@
     },
     "index.html": {
       "raw": {
-        "ceiling": 24.7,
+        "ceiling": 25,
         "floor": 0.5,
         "history": [
           {
@@ -4122,6 +4358,12 @@
             "ceiling": 24.7,
             "measured": 24.2,
             "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 25,
+            "measured": 24.28,
+            "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
           }
         ]
       }

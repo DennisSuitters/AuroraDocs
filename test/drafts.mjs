@@ -49,6 +49,35 @@ try {
   key = await p.evaluate(() => window.ed._draftKey());
   check('the draft key follows the container id, not the instance counter', key === 'auroradocs:draft:host', key);
 
+  // A host with no id names its draft with data-draft-id or its place in the page, so a class of
+  // containers keeps its drafts when the editors are created in a different order on reload.
+  const path = await p.evaluate(async () => {
+    const mk = (cls, draftId) => {
+      const d = document.createElement('div');
+      d.className = cls;
+      d.innerHTML = '<p>x</p>';
+      if (draftId) d.setAttribute('data-draft-id', draftId);
+      document.body.appendChild(d);
+      return d;
+    };
+    const base = { drafts: true, iconPath: '/icons/', langPath: '/lang/' };
+    const plainHost = mk('draft-path');
+    const plain = await AuroraDocs.create(plainHost, base);
+    const plainKey = plain._draftKey();
+    plain.destroy();
+    const namedHost = mk('draft-named', 'invoice-42');
+    const named = await AuroraDocs.create(namedHost, base);
+    const namedKey = named._draftKey();
+    named.destroy();
+    plainHost.remove();
+    namedHost.remove();
+    return { plainKey, namedKey };
+  });
+  check('a host with no id keys its draft by its place in the page',
+    /^auroradocs:draft:body(:nth-of-type\(\d+\))?>div:nth-of-type\(\d+\)$/.test(path.plainKey || ''), path.plainKey);
+  check('data-draft-id names the draft of a host with no id',
+    path.namedKey === 'auroradocs:draft:invoice-42', path.namedKey);
+
   check('a seeded draft is restored with restore: "auto"',
     /Auto restored/.test(await p.evaluate(() => window.ed2.getHTML())));
   // create() reuses an editor already mounted on a host, so #host2 is freed before the next

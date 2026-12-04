@@ -132,10 +132,10 @@ instead of the `js/aurora-*.js` list above, then add the plugins you use. See [B
 
 Two more bundles cover the common cases:
 
-- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (418.5 KB, 120.8 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
+- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (419.5 KB, 121.1 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
   [builder.html](builder.html) shows the real size of each plugin and copies the script tags for
   just the set you choose.
-- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (208.2 KB, 57.7 KB gzip, against 62.3 KB for the full core). Tables already in the content still load, sanitise
+- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (209.2 KB, 58.1 KB gzip, against 62.6 KB for the full core). Tables already in the content still load, sanitise
   and save; the table button and dialog are simply absent.
 
 ### Loading plugins without script tags
@@ -162,10 +162,15 @@ const editor = await AuroraDocs.create('#editor', { theme: 'light' });
 ```
 
 A page with several editors can create them in one call and reach the ones beyond the first with
-`AuroraDocs.get(element)` (or `AuroraDocs.instances()`). A second call on the same elements reuses
-their editors instead of building a second one. Options can differ per element: pass an array by
-position or a function `(element, index)`, and set `initOnVisible: true` to build the editors after
-the first only when they scroll into view.
+`AuroraDocs.get(element)` (or `AuroraDocs.instances()`), or take them all at once from
+`AuroraDocs.createAll()`. A second call on the same elements reuses their editors instead of
+building a second one. Options can differ per element: pass an array by position or a function
+`(element, index)`, and set `initOnVisible: true` to build the editors after the first only when
+they scroll into view. `new AuroraDocs(target, options)` mounts only the first element its target
+matches and warns when the selector names several, so use `create()` (or one constructor call per
+element) when a class should cover the whole page. The
+[worked example](docs/API.md#worked-example-one-class-several-editors) and
+[examples/multiple-editors.html](examples/multiple-editors.html) show the whole pattern.
 
 ```js
 await AuroraDocs.create('.editor', (element) => ({ label: element.dataset.title }));
@@ -316,6 +321,7 @@ Every example is a complete page under [`examples/`](examples/). Each one ends w
 | [dialog-engine.html](examples/dialog-engine.html) | AuroraBox dialogs beside the built-in native `<dialog>` engine. |
 | [dialog-transitions.html](examples/dialog-transitions.html) | Choose and preview the open and close animations for dialogs. |
 | [drafts.html](examples/drafts.html) | Unsaved work is kept locally, offered back after a reload, and cleared by a save. |
+| [multiple-editors.html](examples/multiple-editors.html) | One class selector mounting an editor in every match, options per element, and the registry calls. |
 | [render.html](examples/render.html) | Saved HTML rendered read-only through the sanitiser, with no editor chrome. |
 | [ribbon.html](examples/ribbon.html) | The toolbar as a tabbed Office 2007-style ribbon with large labelled buttons. |
 | [docx.html](examples/docx.html) | Import and export Word documents, and print to PDF. |
@@ -600,5 +606,5 @@ The full reference is in [docs/API.md](docs/API.md):
 - [Events](docs/API.md#events) and [Commands](docs/API.md#commands), with [grouped menus](docs/API.md#grouped-menus)
 - [Plugins](docs/API.md#plugins) — every shipped plugin, its options and its API
 - [File manager (AuroraFM)](docs/API.md#file-manager-aurorafm)
-- [Files](docs/API.md#files), [Security](docs/API.md#security), [Browser support](docs/API.md#browser-support)
+- [Files and sizes](docs/FILES.md), [Security](docs/API.md#security), [Browser support](docs/API.md#browser-support)
 - [Compatibility](docs/COMPATIBILITY.md) and the [accessibility statement](docs/A11Y-STATEMENT.md)

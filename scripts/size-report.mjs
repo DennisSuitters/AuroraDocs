@@ -40,6 +40,9 @@ import { annotateError, fileIn } from './gh-annotate.mjs';
 const START = '<!-- size-report:start -->';
 const END = '<!-- size-report:end -->';
 const API_DOC = 'docs/API.md';
+// The generated size block has its own page: the API reference carries the methods and plugins,
+// docs/FILES.md the file layout and every size table.
+const SIZE_DOC = 'docs/FILES.md';
 const BASELINE = 'size-baseline.json';
 const HISTORY = 'size-history.jsonl';
 // `AURORA_BUDGET` exists so the gate can be exercised against a doctored budget without editing
@@ -371,6 +374,7 @@ function staleSite(budget = budgets()) {
     const source = {
       'docs.html': 'README.md',
       'api.html': 'docs/API.md',
+      'files.html': 'docs/FILES.md',
       'changelog.html': 'CHANGELOG.md',
       'security.html': 'SECURITY-NOTES.md',
       'developing.html': 'docs/DEVELOPING.md'
@@ -561,7 +565,7 @@ function compareProblems(snap) {
   const problems = [];
   const add = (kind, text) => problems.push({ kind, text });
   const api = read(API_DOC);
-  if (currentBlock(api) !== docsBlock(snap)) add('docs', 'docs/API.md: generated size block is stale (run `npm run sizes:write`)');
+  if (currentBlock(read(SIZE_DOC)) !== docsBlock(snap)) add('docs', SIZE_DOC + ': generated size block is stale (run `npm run sizes:write`)');
 
   const readmeText = read('README.md');
   const readme = syncReadme(readmeText, snap.sizes);
@@ -990,13 +994,15 @@ if (mode === 'raise') {
     // row and everything is written from those computed strings, not one file at a time.
     const history = nextHistory(snap);
     const api = read(API_DOC);
+    const sizeDoc = read(SIZE_DOC);
     const readme = syncReadme(read('README.md'), snap.sizes);
     if (readme.problems.length) { console.error(readme.problems.join('\n')); process.exit(2); }
     const changelog = syncChangelog(changelogText, snap.sizes);
     if (changelog.problems.length) { console.error(changelog.problems.join('\n')); process.exit(2); }
 
     const outputs = [
-      { file: API_DOC, text: syncCounts(withBlock(api, docsBlock(snap, history.text)), snap.plugins.length) },
+      { file: API_DOC, text: syncCounts(api, snap.plugins.length) },
+      { file: SIZE_DOC, text: withBlock(sizeDoc, docsBlock(snap, history.text)) },
       { file: 'README.md', text: syncCounts(readme.text, snap.plugins.length) },
       { file: 'CHANGELOG.md', text: changelog.text },
       { file: BASELINE, text: JSON.stringify(baselineOf(snap), null, 2) + '\n' },

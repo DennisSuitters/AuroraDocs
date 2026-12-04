@@ -184,6 +184,23 @@ try {
     out.multiBoth = !!AuroraDocs.get(multiB)
       && document.querySelectorAll(multiA + ' .aurora, ' + multiB + ' .aurora').length === 2;
     out.multiReuse = (await AuroraDocs.create(multiA)) === multiFirst;
+    // createAll() is the same mount, carried as an array: the engine must build both and reuse
+    // them on a second call, exactly as create() does through the promise.
+    const allA = host('xb-all-a');
+    const allB = host('xb-all-b');
+    const every = await AuroraDocs.createAll(allA + ', ' + allB, base);
+    out.allCount = every.length;
+    out.allOrder = every.map((ed) => ed.container.id).join(',');
+    out.allFirst = every[0] === AuroraDocs.get(allA);
+    out.allReuse = (await AuroraDocs.createAll(allA)).length === 1;
+    // A selector that names two fresh hosts still mounts only the first through the constructor.
+    const ctorA = host('xb-ctor-a');
+    const ctorB = host('xb-ctor-b');
+    const firstOnly = new AuroraDocs(ctorA + ', ' + ctorB, base);
+    await firstOnly.init();
+    out.ctorFirst = firstOnly.container.id;
+    out.ctorSecond = document.querySelectorAll(ctorB + ' .aurora').length;
+    firstOnly.destroy();
     const lazyA = host('xb-lazy-a');
     const lazyB = host('xb-lazy-b');
     await AuroraDocs.create(lazyA + ', ' + lazyB, Object.assign({ initOnVisible: true }, base));
@@ -199,6 +216,13 @@ try {
   check('create() builds every element it names', ui.multiOne && ui.multiBoth,
     JSON.stringify({ first: ui.multiOne, both: ui.multiBoth }));
   check('create() reuses the editor already on a host', ui.multiReuse === true, String(ui.multiReuse));
+  check('createAll() resolves with every editor it mounted, in document order',
+    ui.allCount === 2 && ui.allOrder === 'xb-all-a,xb-all-b' && ui.allFirst === true,
+    JSON.stringify({ count: ui.allCount, order: ui.allOrder, first: ui.allFirst }));
+  check('createAll() reuses the editor already on a host', ui.allReuse === true, String(ui.allReuse));
+  check('the constructor mounts only the first match of a selector',
+    ui.ctorFirst === 'xb-ctor-a' && ui.ctorSecond === 0,
+    JSON.stringify({ first: ui.ctorFirst, second: ui.ctorSecond }));
   await p.evaluate(() => document.querySelector('#xb-lazy-b').scrollIntoView({ block: 'center' }));
   const lazyBuilt = await p.waitForFunction(() => !!document.querySelector('#xb-lazy-b .aurora'), null, { timeout: 5000 })
     .then(() => true).catch(() => false);

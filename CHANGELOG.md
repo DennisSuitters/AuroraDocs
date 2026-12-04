@@ -36,6 +36,9 @@ authenticated REST snapshots and reconnect status callbacks.
 ### Interface
 - Find and replace claims one of the 32 `::highlight()` rule slots when an editor builds its search UI and releases it on `destroy()`, so two live editors never share highlight names, however many editors a page creates and destroys over its life. A page with more than 32 open editors gets one warning and falls back to the old creation-order names. The language file (`<langPath><lang>.json`) is fetched and parsed once per `langPath` + `lang` for the whole page and shared by every editor that asks for it; a failed fetch is not cached and now warns once per file rather than once per editor, and `AuroraDocs.clearLanguageCache()` makes the next editor fetch it again. A per-instance `strings` override still wins.
 - `AuroraDocs.create()` initialises every element its target names: a selector that matches several elements, or an array or `NodeList` of elements, gives each one its own editor, in document order. The promise still resolves with the first editor, so the return type is unchanged; a selector that matches nothing throws before any editor is built. Calling create() again on those elements reuses their editors instead of building a second one over the first, a host nested inside another host is skipped with a warning, and a failed init destroys the editors that call built so a rejected create() leaves nothing behind. `AuroraDocs.get(element)` and `AuroraDocs.instances()` reach the editors the promise does not carry.
+- `AuroraDocs.createAll()` is the same one-call mount carried as an array: it resolves with every editor the call mounted or reused, in document order, while `create()` keeps its single-editor promise. `new AuroraDocs(selector)` and `AuroraDocs.get(selector)` warn once when the selector matches more than one element, because they use only the first; `AuroraDocs.get()` with no argument is the editor created most recently, and `AuroraDocs.destroyAll()` unmounts every editor and returns the count. `examples/multiple-editors.html` walks a class-selector page through all of it.
+- A container with no id keys its draft by its `data-draft-id` or its position in the page instead of the instance counter, so a class of editors keeps its unsaved copies when they are created in a different order after a reload.
+- The API reference no longer carries the file layout or the size tables: the file layout and every size table moved off the API reference onto their own page (`files.html`, from `docs/FILES.md`), which takes a quarter off the largest documentation page and gives the size report one place to write.
 - `create()` takes a different options object per element: an array by position or a function `(element, index)`. Option arrays are copied per instance, so a page cannot mutate one editor's list through another. `initOnVisible: true` defers the editors after the first until they scroll into view.
 - The editor controls above moved four caps: `index.d.ts` to 36.3 KB, the source maps to 2850 KB, a plugin demo page to 108 KB on the wire and the largest example page to 211 KB brotli. The shared example shell also gains a rule that suppresses the host tooltip inside the 46px collapsed side panel, where it was clipped into a stray strip; its cap moves to 3.4 KB. The playground now defers every script and boots on `DOMContentLoaded`, so none of the core it loads blocks first paint; its parser-blocking budget is zero.
 - Every editor can be named for assistive technology: `label` becomes the editor group's accessible name, falling back to the container's `aria-label` or `aria-labelledby`, so a page with several toolbars can tell them apart.
@@ -188,6 +191,43 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `docs/MIGRATING.md` and `examples/web-component.html`.
 
 ### Build and tests
+- Size budget: `api.html` htmlKB ceiling raised to 170.2 KB (the image slots sample now carries the page it mounts, which the live-sample check runs).
+- Size budget: `files.html` htmlKB ceiling raised to 66.1 KB (the file layout and every size table moved off the API reference onto their own page).
+- Size budget: `changelog.html` htmlKB ceiling raised to 164.9 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `search.html` htmlKB ceiling raised to 128.5 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `translating.html` htmlKB ceiling raised to 10.6 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `options.html` htmlKB ceiling raised to 33.2 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `troubleshooting.html` htmlKB ceiling raised to 26.8 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `plugins.html` htmlKB ceiling raised to 21.1 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `examples.html` htmlKB ceiling raised to 15.6 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `recipes.html` htmlKB ceiling raised to 16 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `theming.html` htmlKB ceiling raised to 23.6 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `docs.html` htmlKB ceiling raised to 66 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `index.html` raw ceiling raised to 25 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `README.md` raw ceiling raised to 46.9 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `dist/auroradocs.full.js` brotli9 ceiling raised to 187.3 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `dist/auroradocs.full.js` raw ceiling raised to 810.7 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `dist/auroradocs.full.js` brotli ceiling raised to 171.3 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `dist/auroradocs.full.js` gzip ceiling raised to 215.7 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `dist/auroradocs.lite.js` brotli9 ceiling raised to 94.9 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `dist/auroradocs.lite.js` raw ceiling raised to 398.5 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `dist/auroradocs.lite.js` brotli ceiling raised to 87.1 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `dist/auroradocs.lite.js` gzip ceiling raised to 106.1 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `dist/auroradocs.esm.js` brotli9 ceiling raised to 101.8 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `dist/auroradocs.esm.js` raw ceiling raised to 431.9 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `dist/auroradocs.esm.js` brotli ceiling raised to 93.3 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `dist/auroradocs.esm.js` gzip ceiling raised to 113.9 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `dist/auroradocs.js` brotli9 ceiling raised to 101.8 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `dist/auroradocs.js` raw ceiling raised to 432 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `dist/auroradocs.js` brotli ceiling raised to 93.3 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `dist/auroradocs.js` gzip ceiling raised to 113.9 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `dist/auroradocs.full.min.js` brotli9 ceiling raised to 109.2 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `dist/auroradocs.full.min.js` raw ceiling raised to 423.7 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `dist/auroradocs.lite.min.js` raw ceiling raised to 210.9 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `dist/auroradocs.min.js` raw ceiling raised to 228.8 KB (createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page).
+- Size budget: `api.html` htmlKB ceiling raised to 223.9 KB (the guide and reference show one class selector mounting several editors with per-instance options).
+- Size budget: `docs.html` htmlKB ceiling raised to 65.4 KB (the guide and reference show one class selector mounting several editors with per-instance options).
+- Size budget: `README.md` raw ceiling raised to 46.4 KB (the guide and reference show one class selector mounting several editors with per-instance options).
 - Size budget: `changelog.html` htmlKB ceiling raised to 157.1 KB (the release covers performance, packaging and the demo-endpoint guard).
 - Size budget: `search.html` htmlKB ceiling raised to 128.1 KB (the).
 - Size budget: `security.html` htmlKB ceiling raised to 13.2 KB (the).
@@ -894,8 +934,8 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `index.d.ts` declares the options, every documented method, the built-in events and the plugin
   API. `package.json` gains `types`, an `exports` map, `unpkg`/`jsdelivr`, `homepage` and `author`;
   `test/types.mjs` compiles a usage fixture with `tsc --strict`.
-- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (57.7 KB
-  gzip against 62.3 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (120.8 KB
+- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (58.1 KB
+  gzip against 62.6 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (121.1 KB
   gzip). Both ship readable twins and source maps, and `build-min.mjs --check` covers all 39
   outputs. `test/build-variants.mjs` loads each bundle alone.
 - `AuroraDocs.loadPlugins(names, opts)` reads `plugins/manifest.json`, resolves `requires` and

@@ -374,7 +374,8 @@
    * not lose work. null (the default) is off. true turns it on with the defaults below.
    *
    *   storage  'local' (localStorage, survives a browser restart) or 'session' (this tab only)
-   *   key      storage key; default 'auroradocs:draft:' + options.id or the page path and container
+   *   key      storage key; default 'auroradocs:draft:' + options.id, the container's
+   *            data-draft-id, its id, or (for a container with no id) its position in the page
    *   interval milliseconds after the last edit before the copy is written (default 800)
    *   restore  'prompt' shows a Restore / Discard banner on load, 'auto' restores at once,
    *            false only records the draft (use draft() and restoreDraft() yourself)
@@ -403,8 +404,9 @@
     if (!cfg) return null;
     if (cfg.key) return cfg.key;
     // options.id defaults to the generated instance name (aurora-1, aurora-2, …), which is stable
-    // within a page but shifts if editors are created conditionally. The container's own id, or
-    // the element id the page gave it, is the stable name a reload can find again.
+    // within a page but shifts if editors are created conditionally. The container's own id, the
+    // data-draft-id the page gave it, or (for a host with neither) its position in the page, is
+    // the stable name a reload can find again.
     return 'auroradocs:draft:' + (this._draftId || this.ns);
   };
 
