@@ -1,12 +1,14 @@
 {
   "$comment": "Public runtime surface: statics that index.d.ts declares and methods without a leading underscore. Regenerate with `node test/api-surface.mjs --update` and review the diff: removing a name here changes what plugins can call.",
-  "generated": "2026-12-03",
+  "generated": "2026-12-04",
   "statics": [
     "DEFAULT_STRINGS",
     "ICON_NAMES",
     "VERSION",
     "clearLanguageCache",
     "create",
+    "createAll",
+    "destroyAll",
     "eventCombo",
     "get",
     "getPlugin",

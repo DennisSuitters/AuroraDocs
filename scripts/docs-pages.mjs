@@ -8,6 +8,7 @@ export const DOC_PAGES = [
   { target: 'features.html', source: 'docs/FEATURES.md', title: 'Features', label: 'Features' },
   { target: 'options.html', source: 'docs/OPTIONS.md', title: 'Options reference', label: 'Options' },
   { target: 'api.html', source: 'docs/API.md', title: 'API reference', label: 'API' },
+  { target: 'files.html', source: 'docs/FILES.md', title: 'Files and sizes', label: 'Files' },
   { target: 'theming.html', source: 'docs/THEMING.md', title: 'Theming', label: 'Theming' },
   { target: 'shortcuts.html', source: 'docs/SHORTCUTS.md', title: 'Keyboard shortcuts', label: 'Shortcuts' },
   { target: 'recipes.html', source: 'docs/RECIPES.md', title: 'Recipes', label: 'Recipes' },

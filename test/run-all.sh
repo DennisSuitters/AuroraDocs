@@ -315,6 +315,7 @@ run docs-tokens          node docs-tokens.mjs
 run docs-shortcuts       node docs-shortcuts.mjs
 run docs-coverage        node docs-coverage.mjs
 run docs-samples         node docs-samples.mjs
+run docs-samples-live    node docs-samples-live.mjs
 run site-payload         node site-payload.mjs
 run example-options      node example-options.mjs
 run option-tables        node ../scripts/option-tables.mjs

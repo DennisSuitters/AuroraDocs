@@ -141,6 +141,7 @@ const res = await p.evaluate(async () => {
   }
 
   // 12. The editor can be named for assistive technology, directly or from its container.
+// 13-16 below cover createAll(), the constructor's first-match warning and destroyAll().
   mk('cm-label');
   const labelled = await AuroraDocs.create('#cm-label', { plugins: [], label: 'Bio editor' });
   out.label = { role: labelled.root.getAttribute('role'), name: labelled.root.getAttribute('aria-label') };
@@ -148,6 +149,33 @@ const res = await p.evaluate(async () => {
   hostLabelledEl.setAttribute('aria-label', 'Comments');
   const hostLabelled = await AuroraDocs.create('#cm-host-label', { plugins: [] });
   out.hostLabel = { role: hostLabelled.root.getAttribute('role'), name: hostLabelled.root.getAttribute('aria-label') };
+
+  // 13. createAll() resolves with every editor this call mounted, in document order.
+  mk('cm-all-a', 'cm-all'); mk('cm-all-b', 'cm-all');
+  const all = await AuroraDocs.createAll('.cm-all', { plugins: [] });
+  out.all = {
+    count: all.length,
+    order: all.map((ed) => ed.container.id),
+    first: all[0] === AuroraDocs.get('#cm-all-a')
+  };
+  const againAll = await AuroraDocs.createAll('#cm-all-a');
+  out.allReuse = { count: againAll.length, same: againAll[0] === all[0] };
+
+  // 14. The constructor mounts the first match only, and warns once about the rest.
+  mk('cm-first-a', 'cm-first'); mk('cm-first-b', 'cm-first');
+  const ctor = new AuroraDocs('.cm-first', { plugins: [] });
+  await ctor.init();
+  out.ctor = { roots: [roots('#cm-first-a'), roots('#cm-first-b')], host: ctor.container.id };
+  ctor.destroy();
+  const ctorAgain = new AuroraDocs('.cm-first', { plugins: [] });
+  ctorAgain.destroy();
+  // 15. get() says the same for a selector, and get() with no argument is the newest editor.
+  AuroraDocs.get('.cm-first');
+  const live = AuroraDocs.instances();
+  out.getNewest = AuroraDocs.get() === live[live.length - 1];
+
+  // 16. destroyAll() unmounts every editor and reports the count.
+  out.destroyAll = { count: AuroraDocs.destroyAll(), left: AuroraDocs.instances().length };
 
   return out;
 });
@@ -184,6 +212,23 @@ check('a host nested inside another host is skipped', res.nested && res.nested.o
 check('a failed init removes the editors that call built',
   res.rollback && /rollback-test/.test(res.rollback.message) && res.rollback.roots === 0 &&
   res.rollback.get === null && res.rollback.registered === 0, JSON.stringify(res.rollback));
+check('createAll() resolves with every editor this call mounted, in document order',
+  res.all && res.all.count === 2 && res.all.order.join(',') === 'cm-all-a,cm-all-b' && res.all.first === true,
+  JSON.stringify(res.all));
+check('createAll() on an existing editor resolves with that one editor',
+  res.allReuse && res.allReuse.count === 1 && res.allReuse.same === true, JSON.stringify(res.allReuse));
+check('the constructor mounts only the first match of a selector',
+  res.ctor && res.ctor.roots[0] === 1 && res.ctor.roots[1] === 0 && res.ctor.host === 'cm-first-a',
+  JSON.stringify(res.ctor));
+check('get() with no argument returns the newest editor', res.getNewest === true, String(res.getNewest));
+check('destroyAll() destroys every editor and reports the count',
+  res.destroyAll && res.destroyAll.count > 0 && res.destroyAll.left === 0, JSON.stringify(res.destroyAll));
+check('the constructor warns once that it mounts only the first match',
+  warns.filter((w) => /new AuroraDocs/.test(w) && /matches 2 elements/.test(w)).length === 1,
+  JSON.stringify(warns.filter((w) => /AuroraDocs:/.test(w)).slice(-4)));
+check('AuroraDocs.get() warns once for a selector that matches several elements',
+  warns.filter((w) => /AuroraDocs\.get/.test(w) && /matches 2 elements/.test(w)).length === 1,
+  JSON.stringify(warns.filter((w) => /AuroraDocs:/.test(w)).slice(-4)));
 check('a label names the editor group', res.label && res.label.role === 'group' && res.label.name === 'Bio editor',
   JSON.stringify(res.label));
 check('the container aria-label names the editor group',

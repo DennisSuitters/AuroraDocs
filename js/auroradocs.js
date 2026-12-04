@@ -275,7 +275,7 @@
 
   function AuroraDocs(target, options) {
     if (!(this instanceof AuroraDocs)) throw new TypeError('Use new AuroraDocs(target, options)');
-    this.container = typeof target === 'string' ? document.querySelector(target) : target;
+    this.container = typeof target === 'string' ? firstMatch(target, 'new AuroraDocs') : target;
     if (!this.container || this.container.nodeType !== 1) {
       throw new Error('AuroraDocs: container element not found');
     }
@@ -298,7 +298,12 @@
     // A stable name for this editor's container, before options.id defaults to the instance name.
     // Draft storage keys off it, so a reload finds the same editor even though uid restarts at 1.
     this._hostId = (this._mountTextarea || this.container).id || '';
-    this._draftId = (options && options.id) || this._hostId || this.ns;
+    // A host with no id may still name its draft explicitly, and otherwise gets a key from where
+    // it sits in the page. The instance counter is the last resort: it shifts when an editor is
+    // created conditionally, which would hide the draft written by the previous load.
+    this._draftId = (options && options.id)
+      || (this._mountTextarea || this.container).getAttribute('data-draft-id')
+      || this._hostId || hostPathKey(this._mountTextarea || this.container) || this.ns;
     this.version = VERSION;
     this.options = merge(DEFAULT_OPTIONS, options || {});
     this.options.id = this.options.id || this.ns;
@@ -406,9 +411,55 @@
   }
 
   function editorFor(target) {
-    if (typeof target === 'string') target = document.querySelector(target);
+    // get() with no argument is the editor built most recently, which is what a page that builds
+    // editors one at a time usually means by "the current one".
+    if (target === null || target === undefined) {
+      return liveEditors && liveEditors.size ? Array.from(liveEditors).pop() : null;
+    }
+    if (typeof target === 'string') target = firstMatch(target, 'AuroraDocs.get');
     if (!target || target.nodeType !== 1) return null;
     return (editorsByHost && editorsByHost.get(target)) || null;
+  }
+
+  /**
+   * The first element a selector names, warning once when it names several.
+   *
+   * The constructor and get() build or find one editor, so a class selector silently mounting only
+   * its first match is a page-length bug that looks like a working page. create() and createAll()
+   * take every match, and the warning says so.
+   */
+  var warnedMulti = Object.create(null);
+  function firstMatch(selector, api) {
+    var found = document.querySelectorAll(selector);
+    if (found.length > 1 && !warnedMulti[api + ' ' + selector]) {
+      warnedMulti[api + ' ' + selector] = true;
+      var host = found[0];
+      console.warn('AuroraDocs: "' + selector + '" matches ' + found.length + ' elements, and ' + api
+        + ' uses only the first (<' + host.nodeName.toLowerCase() + (host.id ? '#' + host.id : '') + '>). '
+        + 'Use AuroraDocs.create() or AuroraDocs.createAll() to mount every match.');
+    }
+    return found[0] || null;
+  }
+
+  /**
+   * A stable name for a host with no id: its tag names and positions from <body> down.
+   *
+   * Draft storage keys off it, so a class of containers keeps its drafts across a reload even
+   * though the instance counter starts again at 1 and creation order may differ.
+   */
+  function hostPathKey(host) {
+    var parts = [];
+    var node = host;
+    while (node && node.nodeType === 1 && parts.length < 40) {
+      var index = 1;
+      for (var sib = node.previousElementSibling; sib; sib = sib.previousElementSibling) {
+        if (sib.nodeName === node.nodeName) index++;
+      }
+      parts.unshift(node.nodeName.toLowerCase() + ':nth-of-type(' + index + ')');
+      if (node === document.body || node === document.documentElement) break;
+      node = node.parentNode;
+    }
+    return parts.length ? parts.join('>') : '';
   }
 
   function forgetLazy(editor) {
@@ -513,6 +564,22 @@
    * every instance reads them with AuroraDocs.get(element) or AuroraDocs.instances().
    */
   AuroraDocs.create = function (target, options) {
+    return mount(target, options).then(function (editors) { return editors[0]; });
+  };
+
+  /**
+   * Like create(), but resolves with every editor the call mounted or reused, in document order.
+   *
+   * The array is this call's editors only: it may hold editors built now and editors that were
+   * already on those elements, so it is never a page-wide list. Use AuroraDocs.instances() for
+   * every editor on the page, or create() when only the first one is wanted.
+   */
+  AuroraDocs.createAll = function (target, options) {
+    return mount(target, options);
+  };
+
+  /** Builds or reuses one editor per host, initialises them, and resolves with the array. */
+  function mount(target, options) {
     var hosts = createHosts(target);
     var created = [];
     var editors = hosts.map(function (host, index) {
@@ -532,7 +599,7 @@
       else eager.push(editor);
     });
     return Promise.all(eager.map(function (editor) { return editor.init(); })).then(function () {
-      return editors[0];
+      return editors;
     }).catch(function (err) {
       // A failed create() leaves nothing behind: no half-built editors, no stale handles.
       created.forEach(function (editor) {
@@ -541,7 +608,7 @@
       });
       throw err;
     });
-  };
+  }
 
   /**
    * The editor mounted on an element (or on the first match of a selector), or null.
@@ -553,6 +620,13 @@
   /** Every editor still mounted on the page, in creation order. */
   AuroraDocs.instances = function () {
     return liveEditors ? Array.from(liveEditors) : [];
+  };
+
+  /** Destroys every mounted editor and returns how many there were. */
+  AuroraDocs.destroyAll = function () {
+    var all = AuroraDocs.instances();
+    all.forEach(function (editor) { try { editor.destroy(); } catch (ignored) {} });
+    return all.length;
   };
 
   /**

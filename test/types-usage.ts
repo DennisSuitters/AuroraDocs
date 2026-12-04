@@ -37,9 +37,19 @@ const byElement: AuroraDocs = await AuroraDocs.create('.editor', (element, index
 }));
 const named: AuroraDocs | null = AuroraDocs.get('#a');
 const all: AuroraDocs[] = AuroraDocs.instances();
+const thisCall: AuroraDocs[] = await AuroraDocs.createAll('#a, #b', { theme: 'dark' });
+const perElement: AuroraDocs[] = await AuroraDocs.createAll(
+  document.querySelectorAll('.editor') as NodeListOf<HTMLElement>,
+  (element, index) => ({ label: element.id + ':' + index })
+);
+const newest: AuroraDocs | null = AuroraDocs.get();
+const destroyed: number = AuroraDocs.destroyAll();
 AuroraDocs.clearLanguageCache();
 many.focus(); listed.focus(); byElement.focus();
 named?.focus(); all.forEach((ed) => ed.focus());
+thisCall.forEach((ed) => ed.focus());
+perElement.forEach((ed) => ed.focus());
+newest?.focus(); destroyed.toFixed(0);
 created.init().then((ed) => ed.focus());
 
 const html: string = editor.getHTML(true);

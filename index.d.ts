@@ -961,10 +961,25 @@ export interface AuroraDocsStatic {
       | ReadonlyArray<AuroraDocsOptions | undefined>
       | ((element: HTMLElement, index: number) => AuroraDocsOptions | undefined)
   ): Promise<AuroraDocs>;
-  /** The editor mounted on an element (or on the first match of a selector), or null. */
-  get(target: string | HTMLElement): AuroraDocs | null;
+  /**
+   * Like `create()`, but resolves with every editor this call mounted or reused, in document
+   * order — built now and already present alike, never the whole page.
+   */
+  createAll(
+    target: string | HTMLElement | ArrayLike<string | HTMLElement>,
+    options?: AuroraDocsOptions
+      | ReadonlyArray<AuroraDocsOptions | undefined>
+      | ((element: HTMLElement, index: number) => AuroraDocsOptions | undefined)
+  ): Promise<AuroraDocs[]>;
+  /**
+   * The editor mounted on an element (or on the first match of a selector), or null. With no
+   * argument, the editor created most recently.
+   */
+  get(target?: string | HTMLElement): AuroraDocs | null;
   /** Every editor still mounted on the page, in creation order. */
   instances(): AuroraDocs[];
+  /** Destroys every mounted editor and returns how many there were. */
+  destroyAll(): number;
   /** Forget loaded language files (and their once-per-URL warnings) so the next editor fetches again. */
   clearLanguageCache(): void;
   /** Renders sanitised HTML for reading, without the editor. Returns the element it made. */

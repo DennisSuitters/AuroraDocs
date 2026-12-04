@@ -163,7 +163,7 @@ the esbuild version as well as Node and zlib, so a toolchain change is a deliber
 | Command | What it does |
 | --- | --- |
 | `npm run sizes` | Measures the published files, pages and plugins, shows headroom and the change since `size-baseline.json` (`--diff` first), and the largest compressed costs in the core and stylesheet. |
-| `npm run sizes:write` | Rewrites the generated size section of `docs/API.md`, the README and CHANGELOG figures, `size-baseline.json` and `size-history.jsonl`. It is deterministic: nothing changes when the tree is current, and `-- --dry-run` says which files would change while writing nothing. |
+| `npm run sizes:write` | Rewrites the generated size section of `docs/FILES.md`, the README and CHANGELOG figures, `size-baseline.json` and `size-history.jsonl`. It is deterministic: nothing changes when the tree is current, and `-- --dry-run` says which files would change while writing nothing. |
 | `npm run sizes:check` | Fails when a documented figure, the baseline, the build stamp or a budget's history is stale (part of `npm run check`). |
 | `npm run sizes:ratchet` | Lowers a ceiling to the measured size plus its floor, so freed space is not given back. Covers artifacts, pages and reference configurations; one run lowers at most `ratchet.maxPerRun` of them (`-- --max <n>`), so the pull request stays reviewable. |
 | `npm run sizes:explain` | Says which sources changed since the recorded build, the change since the baseline, and the last history row — the one command to run when a number moved. |
