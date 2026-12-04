@@ -415,6 +415,14 @@ run menubar-axe         node menubar-axe.mjs
 run scenarios            node scenarios.mjs
 run gate-parity          node gate-parity.mjs
 run cross-browser       node cross-browser.mjs
+run plugin-esm           node ../scripts/plugin-esm.mjs --check
+run budget-debt          node budget-debt.mjs
+run release-preflight    node release-preflight.mjs
+run syntax-floor         node syntax-floor.mjs
+run changelog-pages      node changelog-pages.mjs
+run pseudo-locale       node pseudo-locale.mjs
+run playground-share    node playground-share.mjs
+run_slow consumer-build node consumer-build.mjs
 
 # --jobs leaves the last few checks running: wait for them before counting anything.
 for pid in ${POOL[@]+"${POOL[@]}"}; do wait "$pid"; done

@@ -50,6 +50,10 @@ jobs:
       - name: The tag matches package.json
         run: |
           node -e "const v=require('./package.json').version; const t=process.env.GITHUB_REF_NAME.replace(/^v/,''); if(v!==t){console.error('tag '+t+' != version '+v);process.exit(1)}"
+      # The versions, the CHANGELOG heading, the tarball's required and forbidden files. Each of
+      # these is cheap offline, and each one is only checkable before the publish.
+      - name: Release preflight
+        run: node scripts/release-preflight.mjs
       - run: npm publish --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

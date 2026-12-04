@@ -12,6 +12,7 @@ import { readdirSync, statSync, existsSync, writeFileSync, readFileSync, rmSync,
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderMarkdown, documentPage, escapeHtml, slugify } from './scripts/md-to-html.mjs';
+import { splitReleases } from './scripts/changelog-pages.mjs';
 import { DOC_PAGES, pluginPage } from './scripts/docs-pages.mjs';
 import { pluginDemo } from './scripts/plugin-demos.mjs';
 
@@ -235,6 +236,40 @@ for (const page of DOC_PAGES) {
   const headingMatch = /^#\s+(.+)$/m.exec(raw);
   const heading = headingMatch ? headingMatch[1].trim() : page.title;
   const markdown = raw.replace(/^#\s+[^\n]*\n+/, '');
+  if (page.target === 'changelog.html') {
+    // Newest release on this page; each older one gets its own, so the page a reader lands on does
+    // not grow with the project's history. With one release this is the whole file, unchanged.
+    const { preamble, releases } = splitReleases(markdown);
+    const latest = releases[0];
+    const older = releases.slice(1);
+    const renderRelease = (release) => renderMarkdown(release.markdown, {
+      link: (href) => siteLink(href, page.source), anchor,
+    });
+    for (const release of older) {
+      seen.clear();
+      const releaseBody = '<h1>' + escapeHtml(heading) + ': ' + escapeHtml(release.title) + '</h1>\n'
+        + '<p class="lead"><a href="changelog.html">All releases</a></p>\n'
+        + renderRelease(release);
+      writePage('changelog-' + release.slug + '.html', {
+        title: 'Changelog · ' + release.title, body: releaseBody, from: 'CHANGELOG.md',
+      });
+    }
+    const list = releases.map((release) => '<li>' +
+      (release === latest
+        ? '<strong>' + escapeHtml(release.title) + '</strong> <span class="tag">on this page</span>'
+        : '<a href="changelog-' + release.slug + '.html">' + escapeHtml(release.title) + '</a>') +
+      '</li>').join('\n');
+    const index = releases.length > 1
+      ? '<h2>Releases</h2>\n<ul class="cards">' + list + '</ul>\n'
+      : '';
+    const body = '<h1>' + escapeHtml(heading) + '</h1>\n'
+      + (preamble ? renderMarkdown(preamble, { link: (href) => siteLink(href, page.source), anchor }) : '')
+      + index
+      + (latest ? renderRelease(latest) : '');
+    indexPage(page.target, page.title, body);
+    writePage(page.target, { title: page.title, body });
+    continue;
+  }
   const body = '<h1>' + escapeHtml(heading) + '</h1>\n' +
     renderMarkdown(markdown, { link: (href) => siteLink(href, page.source), anchor });
   if (page.target === 'api.html') apiSections = headingsIn(body);

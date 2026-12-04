@@ -33,6 +33,7 @@ revisions/*.sqlite-journal
 /migrating.html
 /translating.html
 /changelog.html
+/changelog-*.html
 /security.html
 /developing.html
 /search.html

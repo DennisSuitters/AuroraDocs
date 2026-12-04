@@ -206,6 +206,74 @@ try {
     ui.lazyRegistered && ui.lazyDeferred && lazyBuilt,
     JSON.stringify({ registered: ui.lazyRegistered, deferred: ui.lazyDeferred, built: lazyBuilt }));
 
+  // Paths the smoke test did not reach, chosen because engines differ on them: the CSS Custom
+  // Highlight API behind find-and-replace, block/list commands, the ribbon's tab panels, the code
+  // view's textarea, and menu-bar arrow keys.
+  const paths = await p.evaluate(async () => {
+    const out = {};
+    const ed = window.ed;
+    const base = { iconPath: '/icons/', langPath: '/lang/' };
+
+    ed.setHTML('<p>alpha beta</p><p>alpha gamma</p>');
+    ed.openSearch('alpha');
+    await new Promise((r) => setTimeout(r, 150));
+    out.searchCount = ed._search.count();
+    out.searchBar = !!document.querySelector('.aurora-search-bar');
+    ed._search.close();
+    out.searchClosed = !document.querySelector('.aurora-search-bar');
+
+    ed.setHTML('<p>one</p><p>two</p>');
+    // The list command works on the selection, so select the document the way a reader would.
+    ed.focus();
+    const range = document.createRange();
+    range.selectNodeContents(ed.editable);
+    const selection = getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    ed.exec('ul');
+    const listHtml = ed.getHTML();
+    out.list = /<ul[\s>]/i.test(listHtml) && (listHtml.match(/<li[\s>]/gi) || []).length >= 2;
+
+    await ed.setMode('code');
+    out.codeMode = ed.mode === 'code';
+    out.codeHtml = /one/.test(ed.getHTML());
+    await ed.setMode('visual');
+    out.visualBack = ed.mode !== 'code' && !!ed.editable && !ed.editable.hidden;
+
+    const host = document.createElement('div');
+    host.id = 'xb-ribbon';
+    document.body.appendChild(host);
+    await AuroraDocs.create('#xb-ribbon', Object.assign({ ribbon: true }, base));
+    out.ribbonTabs = document.querySelectorAll('#xb-ribbon .aurora-ribbon-tab').length;
+    out.ribbonSelected = document.querySelector('#xb-ribbon .aurora-ribbon-tab[aria-selected="true"]') !== null;
+    return out;
+  });
+  check('find and replace finds both matches', paths.searchCount === 2 && paths.searchBar, JSON.stringify(paths));
+  check('the search bar closes', paths.searchClosed === true, String(paths.searchClosed));
+  check('the list command wraps both paragraphs in one list', paths.list === true, String(paths.list));
+  check('code view switches and comes back', paths.codeMode && paths.codeHtml && paths.visualBack,
+    JSON.stringify({ mode: paths.codeMode, html: paths.codeHtml, back: paths.visualBack }));
+  check('the ribbon builds its tabs and selects one', paths.ribbonTabs >= 3 && paths.ribbonSelected,
+    JSON.stringify({ tabs: paths.ribbonTabs, selected: paths.ribbonSelected }));
+
+  // Menu-bar arrow keys move focus between menus; the handler is per-engine keyboard behaviour.
+  const menuKeys = await p.evaluate(() => {
+    const first = document.querySelector('#xb-menu .aurora-menubtn');
+    if (!first) return { present: false };
+    first.focus();
+    return { present: true, focused: document.activeElement === first };
+  });
+  if (menuKeys.present) {
+    await p.keyboard.press('ArrowRight');
+    const moved = await p.evaluate(() => {
+      const buttons = [...document.querySelectorAll('#xb-menu .aurora-menubtn')];
+      return { index: buttons.indexOf(document.activeElement), count: buttons.length };
+    });
+    check('ArrowRight moves to the next text menu', moved.index === 1, JSON.stringify(moved));
+  } else {
+    check('ArrowRight moves to the next text menu', false, 'no menu button');
+  }
+
   check('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
 } finally {
   try { fs.unlinkSync(pageFile); } catch (e) {}

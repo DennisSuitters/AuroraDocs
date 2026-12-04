@@ -21,6 +21,12 @@ The endpoint is still a demo: it has no authentication, no authorisation and no 
 protection, and it writes into `filemanager/saved/`. Put it behind your session layer, or
 copy the sanitising step into your own endpoint, before exposing it.
 
+Neither demo endpoint runs at all unless the operator opts in: both `filemanager/save.php` and
+`revisions/index.php` answer `403` unless the server was started with `AURORA_DEMO_ENABLED=1`.
+Copying the folder onto a web server therefore does not publish an open write endpoint by
+accident. `test/save-endpoints.mjs` checks both states: the refusal without the variable, and
+the sanitising behaviour with it.
+
 ## Responsive image attributes — reviewed
 
 `picture`, `source`, `srcset`, `sizes`, `loading` and `decoding` are allowed on images. `srcset`
@@ -40,6 +46,7 @@ without a failing check.
   File features now use AuroraFM's `fm.php` backend, which is reviewed with its own project.
 - `revisions/index.php` has not been reviewed for authentication, object ownership (IDOR) or
   CSRF. It is a demo that trusts the row id, table and column sent by the client, subject to
-  `revisions/config.php`. Do not expose it without adding a session check and a CSRF token.
+  `revisions/config.php`. It is disabled unless `AURORA_DEMO_ENABLED=1`, which is a guard against
+  accidents, not a security control: do not expose it without a session check and a CSRF token.
   Its SQLite default file also sits under the web root; move it outside, or point `dsn` at a
   database that is not served.

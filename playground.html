@@ -43,6 +43,7 @@
     <button type="button" data-theme-set="hc">High contrast</button>
     <button type="button" id="sample">Load sample</button>
     <button type="button" id="clear">Clear</button>
+    <button type="button" id="share">Copy link</button>
   </div>
   <div id="editor"></div>
   <p class="note">This page is static: saving, the file manager and the revisions server need a backend.
@@ -101,6 +102,29 @@ document.addEventListener('DOMContentLoaded', function () {
     '<tr><td>Plugins</td><td>plugins/*.min.js</td></tr></tbody></table>'
   ].join('');
 
+  // A document can travel in the URL, so a link opens the playground with content in it:
+  //   playground.html#doc=<base64url of the UTF-8 HTML>
+  // The hash is read here and never sent anywhere; nothing is stored by the page itself.
+  var MAX_SHARED = 64 * 1024;
+  function decodeDoc() {
+    var hash = String(location.hash || '').replace(/^#/, '');
+    var match = /(?:^|&)doc=([^&]+)/.exec(hash);
+    if (!match) return null;
+    try {
+      var b64 = decodeURIComponent(match[1]).replace(/-/g, '+').replace(/_/g, '/');
+      var bytes = atob(b64);
+      var escaped = '';
+      for (var i = 0; i < bytes.length; i++) escaped += '%' + ('00' + bytes.charCodeAt(i).toString(16)).slice(-2);
+      var html = decodeURIComponent(escaped);
+      return html.length <= MAX_SHARED ? html : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  function encodeDoc(html) {
+    return btoa(unescape(encodeURIComponent(html))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
   var editor = null;
   var PLUGINS = ['spreadsheet-paste', 'office-paste', 'class-menu', 'mention',
     'templates', 'example', 'theme-select', 'code-lang', 'cell-style', 'toc', 'revisions', 'track-changes',
@@ -108,6 +132,7 @@ document.addEventListener('DOMContentLoaded', function () {
     'map', 'seo', 'link-suggest', 'footnotes', 'link-check', 'a11y-check',
     'direction', 'google-fonts'];
 
+  var shared = decodeDoc();
   AuroraDocs.create('#editor', {
     plugins: PLUGINS,
     toolbarMenus: true,
@@ -116,7 +141,7 @@ document.addEventListener('DOMContentLoaded', function () {
     lang: 'en',
     langPath: 'lang/',
     iconPath: 'icons/',
-    initialContent: SAMPLE,
+    initialContent: shared === null ? SAMPLE : shared,
     save: { url: null },
     fileManager: { url: null },
     pluginOptions: { limit: { mode: 'characters', max: 20000 }, seo: { warnH1: true } }
@@ -139,6 +164,22 @@ document.addEventListener('DOMContentLoaded', function () {
   });
   document.getElementById('clear').addEventListener('click', function () {
     if (editor) editor.setHTML('<p><br></p>');
+  });
+  document.getElementById('share').addEventListener('click', function () {
+    if (!editor) return;
+    var html = editor.getHTML();
+    if (html.length > MAX_SHARED) {
+      editor.notify('This document is too large for a link (' + Math.round(html.length / 1024) + ' KB).', 'error');
+      return;
+    }
+    location.hash = 'doc=' + encodeDoc(html);
+    var btn = document.getElementById('share');
+    var done = function () { btn.textContent = 'Link copied'; setTimeout(function () { btn.textContent = 'Copy link'; }, 1600); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(location.href).then(done, function () { btn.textContent = 'Link in the address bar'; });
+    } else {
+      btn.textContent = 'Link in the address bar';
+    }
   });
 })();
 });

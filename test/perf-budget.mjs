@@ -94,7 +94,32 @@ const createMs = await p.evaluate(async () => {
     host.remove();
   }
 });
-check('creating an editor stays under 250ms', metric('create', createMs) <= 250, createMs + 'ms');
+check('creating an editor stays under 60ms', metric('create', createMs) <= 60, createMs + 'ms');
+
+// Bytes and timings both missed a create() regression once: the whole toolbar was rendered three
+// times per editor, which cost more than everything else init does. Counting renders is
+// deterministic, so it fails on a change no timing would catch on a fast machine.
+const renders = await p.evaluate(async () => {
+  const host = document.createElement('div');
+  host.style.cssText = 'position:absolute;left:-9999px;top:0;width:600px';
+  document.body.appendChild(host);
+  let calls = 0;
+  const original = window.AuroraDocs.prototype._renderToolbar;
+  window.AuroraDocs.prototype._renderToolbar = function () { calls++; return original.apply(this, arguments); };
+  try {
+    const ed = await window.AuroraDocs.create(host, {});
+    const beforeDestroy = calls;
+    ed.destroy();
+    return { beforeDestroy, afterDestroy: calls };
+  } finally {
+    window.AuroraDocs.prototype._renderToolbar = original;
+    host.remove();
+  }
+});
+check('creating an editor with no plugins renders the toolbar once', renders.beforeDestroy === 1,
+  renders.beforeDestroy + ' render(s)');
+check('destroying an editor does not render the toolbar', renders.afterDestroy === renders.beforeDestroy,
+  renders.afterDestroy + ' render(s) after destroy');
 
 // Desktop timings hide what a low-end phone feels. A 4x CPU throttle is the standard approximation:
 // the byte budget cannot see parse or init work, so this is measured directly.
@@ -115,7 +140,7 @@ const slowCreateMs = await p.evaluate(async () => {
   }
 });
 await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-check('creating an editor at 4x CPU throttle stays under 600ms', metric('create-4x', slowCreateMs) <= 600, slowCreateMs + 'ms');
+check('creating an editor at 4x CPU throttle stays under 200ms', metric('create-4x', slowCreateMs) <= 200, slowCreateMs + 'ms');
 
 // Memory is the other cost a byte budget cannot see: per-instance caches and string tables can
 // grow without changing the download. Chromium exposes performance.memory; other engines skip it.
@@ -154,8 +179,8 @@ const coreCreateMs = await measureCreate(p2, {});
 await p2.addScriptTag({ url: BASE + '/plugins/footnotes/aurora-footnotes.min.js' });
 const onePluginMs = await measureCreate(p2, { plugins: ['footnotes'] });
 await cdp2.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-check('core-only creation at 4x CPU throttle stays under 350ms', metric('coreCreate-4x', coreCreateMs) <= 350, coreCreateMs + 'ms');
-check('core plus one plugin at 4x CPU throttle stays under 500ms', metric('onePlugin-4x', onePluginMs) <= 500, onePluginMs + 'ms');
+check('core-only creation at 4x CPU throttle stays under 220ms', metric('coreCreate-4x', coreCreateMs) <= 220, coreCreateMs + 'ms');
+check('core plus one plugin at 4x CPU throttle stays under 350ms', metric('onePlugin-4x', onePluginMs) <= 350, onePluginMs + 'ms');
 
 // Lifecycle: a plugin that forgets to release listeners shows up as heap that never comes back.
 const leak = await p2.evaluate(async () => {

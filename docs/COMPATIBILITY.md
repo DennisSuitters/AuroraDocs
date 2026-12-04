@@ -9,16 +9,20 @@ not a guarantee, and there is no formal certification of any browser version.
 | Engine | How it is exercised | What that covers |
 | --- | --- | --- |
 | Chromium | Every pull request, and the local suite through `CHROME` | The editor, dialogs, tables, sanitiser and the documentation pages. Chrome and Chromium are the same engine; the build of Chromium used locally is whatever `CHROME` points at. |
-| Firefox | Playwright's Firefox on merges to the default branch and on a pull request labelled `cross-browser` (`test/cross-browser.mjs`, `scripts/browsers.mjs`) | Selection and range editing, inline formatting, undo, table insertion, the dialog path and the sanitiser. |
-| WebKit | Playwright's WebKit on the same runs | The same smoke path. It approximates Safari, but it is not Safari on macOS or iOS. |
+| Firefox | Playwright's Firefox on merges to the default branch, on a pull request labelled `cross-browser`, and weekly in the `cross-engine` workflow (`test/cross-browser.mjs`, `scripts/browsers.mjs`) | 27 checks: selection and range editing, inline formatting, undo, tables, the dialog path, the sanitiser, tracked changes, image slots, the menu bar and side rail, drafts, the ribbon, code view, find and replace, and menu keyboard navigation. |
+| WebKit | Playwright's WebKit on the same runs | The same 27 checks. It approximates Safari, but it is not Safari on macOS or iOS. |
 | Edge | Not run separately | Edge uses the Chromium engine, so the Chromium result is the closest evidence, but no Edge-specific run is recorded. |
 | Mobile browsers | No physical device run | Chromium and WebKit viewport tests approximate phones; physical iOS Safari and Android Chrome are listed as a gap in [accessibility testing](A11Y-TESTING.md). |
 
-No minimum browser version is declared. `package.json` has no `browserslist` and no legacy build,
-and the checks run whatever Playwright 1.65.0 and the local Chromium provide. Treat
-"evergreen browsers" as the target: a browser too old for the DOM APIs the editor uses is untested,
-and Internet Explorer is not supported. A missing Firefox or WebKit on a developer machine skips
-that engine locally instead of failing; CI installs it.
+The shipped JavaScript targets **ES2017**: `test/syntax-floor.mjs` transforms every `dist/` file and
+every plugin (source and minified twin) at ES2017 and at `esnext`, and fails when the two outputs
+differ, which is exactly when a file uses newer syntax. That is a language floor, not a browser
+version: the editor still depends on DOM APIs an older engine may not have, and the table above is
+the only support claim. `package.json` has no `browserslist` and no legacy build, and the checks run
+whatever Playwright 1.65.0 and the local Chromium provide. Treat "evergreen browsers" as the
+target: a browser too old for the DOM APIs the editor uses is untested, and Internet Explorer is not
+supported. A missing Firefox or WebKit on a developer machine skips that engine locally instead of
+failing; CI installs it.
 
 ## Feature support
 

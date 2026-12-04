@@ -1,0 +1,54 @@
+name: cross-engine
+
+# The pull-request suite is Chromium-only; Firefox and WebKit run one file there, and only on
+# merges to the default branch or a `cross-browser` label. This schedule runs that same expanded
+# file on both engines every week, so an engine-specific regression is found by the calendar
+# rather than by a user. It reports, it does not gate: a red run here is a work item, and the
+# engine-portable subset (not the whole Chromium suite) is what runs.
+
+on:
+  schedule:
+    - cron: '0 5 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: cross-engine
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  engines:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Read the browser version
+        id: playwright
+        run: echo "version=$(node -p "require('./node_modules/playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ matrix.engine }}-${{ steps.playwright.outputs.version }}
+      - name: Install ${{ matrix.engine }}
+        run: npx "playwright@${{ steps.playwright.outputs.version }}" install --with-deps ${{ matrix.engine }}
+      - name: Serve the project
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 &
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:8765/package.json && break; sleep 0.3; done
+      - name: ${{ matrix.engine }}
+        run: AD_BROWSER=${{ matrix.engine }} node test/cross-browser.mjs
+        env:
+          AD_BASE: http://127.0.0.1:8765

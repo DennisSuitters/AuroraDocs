@@ -11,6 +11,19 @@
  */
 declare(strict_types=1);
 
+// This is a demo endpoint, not a production API: it has no authentication, no authorisation and no
+// CSRF protection (see SECURITY-NOTES.md). It refuses every request unless the operator opts in,
+// so copying this folder onto a server does not publish an open write endpoint by accident.
+// Enable it for a local demo with: AURORA_DEMO_ENABLED=1 php -S 127.0.0.1:8080
+if (getenv('AURORA_DEMO_ENABLED') !== '1') {
+    http_response_code(403);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo "This demo endpoint is disabled. It has no authentication, authorisation or CSRF protection.\n"
+        . "Read SECURITY-NOTES.md, add your own session and ownership checks, and start the server with\n"
+        . "AURORA_DEMO_ENABLED=1 only for local demonstrations.\n";
+    exit;
+}
+
 require __DIR__ . '/../sanitizer/sanitize.php';
 
 header('Content-Type: application/json; charset=utf-8');
