@@ -4,7 +4,7 @@
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 70.1,
+        "ceiling": 72.3,
         "floor": 1.5,
         "history": [
           {
@@ -125,11 +125,17 @@
             "ceiling": 70.1,
             "measured": 68.13,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 72.3,
+            "measured": 69.9,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       },
       "brotli": {
-        "ceiling": 57.8,
+        "ceiling": 59.6,
         "floor": 0.2,
         "history": [
           {
@@ -244,11 +250,17 @@
             "ceiling": 57.8,
             "measured": 57.11,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 59.6,
+            "measured": 58.5,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       },
       "raw": {
-        "ceiling": 248.9,
+        "ceiling": 255.5,
         "floor": 2,
         "history": [
           {
@@ -411,11 +423,17 @@
             "ceiling": 248.9,
             "measured": 246.43,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 255.5,
+            "measured": 252.6,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 62.9,
+        "ceiling": 64.8,
         "floor": 1,
         "history": [
           {
@@ -524,6 +542,12 @@
             "ceiling": 62.9,
             "measured": 61.45,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 64.8,
+            "measured": 62.9,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       }
@@ -531,7 +555,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 65,
+        "ceiling": 67.2,
         "floor": 1,
         "history": [
           {
@@ -640,11 +664,17 @@
             "ceiling": 65,
             "measured": 63.53,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 67.2,
+            "measured": 65.3,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       },
       "brotli": {
-        "ceiling": 54.3,
+        "ceiling": 56.2,
         "floor": 0.5,
         "history": [
           {
@@ -735,11 +765,17 @@
             "ceiling": 54.3,
             "measured": 53.31,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 56.2,
+            "measured": 54.8,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       },
       "raw": {
-        "ceiling": 231,
+        "ceiling": 237.6,
         "floor": 1.5,
         "history": [
           {
@@ -896,11 +932,17 @@
             "ceiling": 231,
             "measured": 229.04,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 237.6,
+            "measured": 235.2,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 58.65,
+        "ceiling": 60.55,
         "floor": 0.75,
         "history": [
           {
@@ -991,6 +1033,12 @@
             "ceiling": 58.65,
             "measured": 57.39,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 60.55,
+            "measured": 58.9,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       }
@@ -998,7 +1046,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 129.5,
+        "ceiling": 131.8,
         "floor": 2,
         "history": [
           {
@@ -1095,11 +1143,17 @@
             "ceiling": 129.5,
             "measured": 127.03,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 131.8,
+            "measured": 128.9,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       },
       "brotli": {
-        "ceiling": 106.6,
+        "ceiling": 108.5,
         "floor": 2,
         "history": [
           {
@@ -1190,11 +1244,17 @@
             "ceiling": 106.6,
             "measured": 104.08,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 108.5,
+            "measured": 105.6,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       },
       "raw": {
-        "ceiling": 445.4,
+        "ceiling": 452.5,
         "floor": 4,
         "history": [
           {
@@ -1357,11 +1417,17 @@
             "ceiling": 445.4,
             "measured": 440.9,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 452.5,
+            "measured": 447.6,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 114.4,
+        "ceiling": 116.4,
         "floor": 2,
         "history": [
           {
@@ -1446,6 +1512,12 @@
             "ceiling": 114.4,
             "measured": 111.93,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 116.4,
+            "measured": 113.5,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       }
@@ -1453,7 +1525,7 @@
     "dist/auroradocs.min.css": {
       "maxBrotliRatio": 0.22,
       "gzip": {
-        "ceiling": 13.2,
+        "ceiling": 14.1,
         "floor": 0.5,
         "history": [
           {
@@ -1472,11 +1544,17 @@
             "ceiling": 13.2,
             "measured": 12.16,
             "reason": "flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 14.1,
+            "measured": 12.7,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       },
       "brotli": {
-        "ceiling": 11.4,
+        "ceiling": 12.4,
         "floor": 0.5,
         "history": [
           {
@@ -1501,11 +1579,17 @@
             "ceiling": 11.4,
             "measured": 10.9,
             "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 12.4,
+            "measured": 11,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       },
       "raw": {
-        "ceiling": 77.5,
+        "ceiling": 79.9,
         "floor": 1,
         "history": [
           {
@@ -1542,11 +1626,17 @@
             "ceiling": 77.5,
             "measured": 76.5,
             "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 79.9,
+            "measured": 78,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 12,
+        "ceiling": 13.1,
         "floor": 0.4,
         "history": [
           {
@@ -1571,6 +1661,12 @@
             "ceiling": 12,
             "measured": 11.6,
             "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 13.1,
+            "measured": 11.8,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       }
@@ -1578,7 +1674,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 127.6,
+        "ceiling": 131.1,
         "floor": 1,
         "history": [
           {
@@ -1729,11 +1825,17 @@
             "ceiling": 127.6,
             "measured": 126.06,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 131.1,
+            "measured": 129.2,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       },
       "brotli": {
-        "ceiling": 103.9,
+        "ceiling": 106.8,
         "floor": 1,
         "history": [
           {
@@ -1872,11 +1974,17 @@
             "ceiling": 103.9,
             "measured": 102.38,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 106.8,
+            "measured": 104.9,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       },
       "raw": {
-        "ceiling": 479.2,
+        "ceiling": 492.7,
         "floor": 2,
         "history": [
           {
@@ -2087,11 +2195,23 @@
             "ceiling": 479.2,
             "measured": 476.7,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 491.8,
+            "measured": 488.9,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 492.7,
+            "measured": 489.8,
+            "reason": "the profile link policy, standalone autolink guard, clipboard conversion, versioned save metadata and collaboration conflict resolver"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 113.3,
+        "ceiling": 116.4,
         "floor": 1,
         "history": [
           {
@@ -2236,6 +2356,12 @@
             "ceiling": 113.3,
             "measured": 111.84,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 116.4,
+            "measured": 114.5,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       }
@@ -2243,7 +2369,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 127.6,
+        "ceiling": 131.1,
         "floor": 1,
         "history": [
           {
@@ -2388,11 +2514,17 @@
             "ceiling": 127.6,
             "measured": 126.06,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 131.1,
+            "measured": 129.2,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       },
       "brotli": {
-        "ceiling": 103.9,
+        "ceiling": 106.7,
         "floor": 1,
         "history": [
           {
@@ -2525,11 +2657,17 @@
             "ceiling": 103.9,
             "measured": 102.4,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 106.7,
+            "measured": 104.8,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       },
       "raw": {
-        "ceiling": 479.1,
+        "ceiling": 492.7,
         "floor": 2,
         "history": [
           {
@@ -2752,11 +2890,23 @@
             "ceiling": 479.1,
             "measured": 476.64,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 491.7,
+            "measured": 488.8,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 492.7,
+            "measured": 489.8,
+            "reason": "the profile link policy, standalone autolink guard, clipboard conversion, versioned save metadata and collaboration conflict resolver"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 113.3,
+        "ceiling": 116.4,
         "floor": 1,
         "history": [
           {
@@ -2901,6 +3051,12 @@
             "ceiling": 113.3,
             "measured": 111.82,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 116.4,
+            "measured": 114.5,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       }
@@ -2908,7 +3064,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 119.8,
+        "ceiling": 123.3,
         "floor": 1,
         "history": [
           {
@@ -3053,11 +3209,17 @@
             "ceiling": 119.8,
             "measured": 118.28,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 123.3,
+            "measured": 121.4,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       },
       "brotli": {
-        "ceiling": 97.7,
+        "ceiling": 100.4,
         "floor": 1,
         "history": [
           {
@@ -3196,11 +3358,17 @@
             "ceiling": 97.7,
             "measured": 96.17,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 100.4,
+            "measured": 98.5,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       },
       "raw": {
-        "ceiling": 445.7,
+        "ceiling": 459.2,
         "floor": 2,
         "history": [
           {
@@ -3429,11 +3597,23 @@
             "ceiling": 445.7,
             "measured": 443.22,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 458.3,
+            "measured": 455.4,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 459.2,
+            "measured": 456.3,
+            "reason": "the profile link policy, standalone autolink guard, clipboard conversion, versioned save metadata and collaboration conflict resolver"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 106.5,
+        "ceiling": 109.5,
         "floor": 1,
         "history": [
           {
@@ -3584,6 +3764,12 @@
             "ceiling": 106.5,
             "measured": 104.96,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 109.5,
+            "measured": 107.6,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       }
@@ -3591,7 +3777,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 230.5,
+        "ceiling": 234.4,
         "floor": 2,
         "history": [
           {
@@ -3724,11 +3910,17 @@
             "ceiling": 230.5,
             "measured": 228.03,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 234.4,
+            "measured": 231.5,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       },
       "brotli": {
-        "ceiling": 182.5,
+        "ceiling": 185.7,
         "floor": 2,
         "history": [
           {
@@ -3873,11 +4065,17 @@
             "ceiling": 182.5,
             "measured": 180.04,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 185.7,
+            "measured": 182.8,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       },
       "raw": {
-        "ceiling": 861.6,
+        "ceiling": 876.8,
         "floor": 4,
         "history": [
           {
@@ -4100,11 +4298,23 @@
             "ceiling": 861.6,
             "measured": 857.13,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 875.9,
+            "measured": 871,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 876.8,
+            "measured": 871.9,
+            "reason": "the profile link policy, standalone autolink guard, clipboard conversion, versioned save metadata and collaboration conflict resolver"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 199.5,
+        "ceiling": 202.9,
         "floor": 2,
         "history": [
           {
@@ -4231,6 +4441,12 @@
             "ceiling": 199.5,
             "measured": 196.98,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 202.9,
+            "measured": 200,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       }
@@ -4239,7 +4455,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 148.8,
+        "ceiling": 151.2,
         "floor": 2,
         "history": [
           {
@@ -4318,11 +4534,17 @@
             "ceiling": 148.8,
             "measured": 146.26,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 151.2,
+            "measured": 148.3,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       },
       "brotli": {
-        "ceiling": 128.2,
+        "ceiling": 130.3,
         "floor": 2,
         "history": [
           {
@@ -4395,6 +4617,12 @@
             "ceiling": 128.2,
             "measured": 125.75,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 130.3,
+            "measured": 127.4,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       }
@@ -4407,7 +4635,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 82.7,
+        "ceiling": 85,
         "floor": 1.5,
         "history": [
           {
@@ -4504,11 +4732,17 @@
             "ceiling": 82.7,
             "measured": 80.7,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 85,
+            "measured": 82.6,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       },
       "brotli": {
-        "ceiling": 69.9,
+        "ceiling": 71.9,
         "floor": 1.5,
         "history": [
           {
@@ -4599,11 +4833,17 @@
             "ceiling": 69.9,
             "measured": 67.9,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 71.9,
+            "measured": 69.5,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       },
       "maxFiles": 2,
-      "maxWireKB": 82
+      "maxWireKB": 85
     },
     "common": {
       "files": [
@@ -4618,7 +4858,7 @@
         "plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
-        "ceiling": 111.5,
+        "ceiling": 113.8,
         "floor": 2,
         "history": [
           {
@@ -4709,11 +4949,17 @@
             "ceiling": 111.5,
             "measured": 109,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 113.8,
+            "measured": 110.9,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       },
       "brotli": {
-        "ceiling": 95.7,
+        "ceiling": 97.7,
         "floor": 2,
         "history": [
           {
@@ -4798,6 +5044,12 @@
             "ceiling": 95.7,
             "measured": 93.2,
             "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 97.7,
+            "measured": 94.8,
+            "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
           }
         ]
       },
@@ -4813,13 +5065,13 @@
       "maxPageKB": 12.3,
       "maxTotalKB": 425,
       "maxFiles": 6,
-      "wireKB": 110
+      "wireKB": 112
     },
     "pages": {
       "docs.html": {
         "$comment": "The guide reproduces the README and the generated size block, so it grows when the documentation does: 60 KB for the history's version and commit columns, 61 for the ratchet rule and CI changes, 62 for the two-probe weekly run, the documentation-only job and the timing trend. It was raised to 63 once for the ratchet's coverage, the parallel suite and the flake trend and brought back to 62 by compressing those paragraphs: the budget is a page weight, not a place to put the prose that did not fit.",
         "htmlKB": {
-          "ceiling": 68.6,
+          "ceiling": 70,
           "floor": 0.5,
           "history": [
             {
@@ -4893,6 +5145,12 @@
               "ceiling": 68.6,
               "measured": 67.86,
               "reason": "the markup switch guard"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 70,
+              "measured": 68.6,
+              "reason": "the documented profile link policy and autolink options"
             }
           ]
         }
@@ -5117,7 +5375,7 @@
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 94.9,
+          "ceiling": 99.8,
           "floor": 0.5,
           "history": [
             {
@@ -5197,6 +5455,12 @@
               "ceiling": 94.9,
               "measured": 93.95,
               "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 99.8,
+              "measured": 98.4,
+              "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
             }
           ]
         }
@@ -5645,7 +5909,7 @@
           ]
         },
         "maxFiles": 3,
-        "wireKB": 13
+        "wireKB": 14
       },
       "features.html": {
         "htmlKB": {
@@ -5687,7 +5951,7 @@
       },
       "options.html": {
         "htmlKB": {
-          "ceiling": 42.3,
+          "ceiling": 44.6,
           "floor": 0.5,
           "history": [
             {
@@ -5767,6 +6031,12 @@
               "ceiling": 42.3,
               "measured": 40.8,
               "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 44.6,
+              "measured": 43.2,
+              "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
             }
           ]
         }
@@ -5855,7 +6125,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 227.4,
+          "ceiling": 229.9,
           "floor": 0.5,
           "history": [
             {
@@ -6151,6 +6421,12 @@
               "ceiling": 227.4,
               "measured": 225.9,
               "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 229.9,
+              "measured": 228.5,
+              "reason": "the profile link policy, clipboard conversion, versioned save metadata and collaboration conflict resolver"
             }
           ]
         }
@@ -6344,7 +6620,7 @@
         }
       }
     },
-    "exampleMaxKB": 223,
+    "exampleMaxKB": 226,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,
@@ -6353,7 +6629,7 @@
   },
   "assets": {
     "lang": {
-      "maxKB": 45,
+      "maxKB": 48,
       "maxFileKB": 16
     },
     "vendor": {
@@ -6376,7 +6652,7 @@
   "sources": {
     "README.md": {
       "raw": {
-        "ceiling": 48.7,
+        "ceiling": 49.9,
         "floor": 1.5,
         "history": [
           {
@@ -6438,6 +6714,12 @@
             "ceiling": 48.7,
             "measured": 46.96,
             "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 49.9,
+            "measured": 47.5,
+            "reason": "the documented profile link policy and autolink options"
           }
         ]
       }

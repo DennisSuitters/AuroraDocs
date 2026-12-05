@@ -473,10 +473,17 @@
       var hrefNow = target ? target.getAttribute('href') || '' : '';
       var url = input('url', hrefNow, { 'aria-label': t('url'), placeholder: 'https://' });
       var types = AuroraDocs.LINK_TYPES || ['web', 'email', 'tel', 'sms'];
+      var allowed = AuroraDocs.linkTypesFor ? AuroraDocs.linkTypesFor(ed.markup, ed.options.markupLinkTypes) : types;
       var typeNames = { web: 'linkTypeWeb', email: 'linkTypeEmail', tel: 'linkTypePhone', sms: 'linkTypeSms' };
       var typeSel = make('select', { 'aria-label': t('linkType') }, types.map(function (kind) {
-        return make('option', { value: kind, text: t(typeNames[kind]) });
+        var option = make('option', { value: kind, text: t(typeNames[kind]) });
+        if (allowed.indexOf(kind) < 0) option.disabled = true;
+        return option;
       }));
+      var hintId = 'aurora-link-hint-' + ed.uid;
+      var hint = make('p', { class: 'aurora-link-hint', id: hintId, role: 'status' });
+      var useHttps = checkbox(t('linkUseHttps'), false);
+      useHttps.el.hidden = true;
       var bare = function (kind, value) {
         var v = String(value == null ? '' : value).trim();
         if (kind === 'email') return v.replace(/^mailto:/i, '');
@@ -490,6 +497,7 @@
           : kind === 'tel' || kind === 'sms' ? '+1 555 0100' : 'https://');
       };
       typeSel.value = AuroraDocs.linkTypeOf ? AuroraDocs.linkTypeOf(hrefNow) : 'web';
+      if (allowed.indexOf(typeSel.value) < 0) typeSel.value = allowed[0] || 'web';
       url.value = bare(typeSel.value, hrefNow);
       syncPlaceholder();
       var title = input('text', target ? target.getAttribute('title') : '', { 'aria-label': t('title') });
@@ -513,19 +521,63 @@
       typeSel.addEventListener('change', function () {
         url.value = bare(typeSel.value, url.value);
         syncPlaceholder();
+        url.focus();
+        updateHint();
+      });
+      var updateHint = function () {
+        var kind = typeSel.value;
+        var href = AuroraDocs.normalizeLink ? AuroraDocs.normalizeLink(kind, url.value, ed.markup, ed.options.markupLinkTypes) : null;
+        hint.textContent = '';
+        hint.className = 'aurora-link-hint';
+        url.removeAttribute('aria-invalid');
+        useHttps.el.hidden = true;
+        useHttps.input.checked = false;
+        if (!url.value.trim()) return;
+        if (!href) {
+          hint.textContent = t('linkInvalid').replace('{type}', t(typeNames[kind] || 'linkTypeWeb'));
+          hint.className = 'aurora-link-hint aurora-link-hint-error';
+          url.setAttribute('aria-invalid', 'true');
+          return;
+        }
+        if (href !== url.value.trim()) {
+          hint.textContent = t('linkNormalised').replace('{href}', href);
+        }
+        if (kind === 'web' && /^http:\/\//i.test(href)) {
+          useHttps.el.hidden = false;
+          if (!hint.textContent) hint.textContent = t('linkInsecure');
+        }
+        var shown = kind === 'web' ? href : bare(kind, href);
+        var typed = text.value.trim();
+        if (typed && shown && typed !== shown && /^(?:https?:\/\/|www\.|[^\s@]+@[^\s@]+$|\+?[\d().\-\s]{7,}$)/i.test(typed)) {
+          hint.textContent = t('linkTextMismatch');
+          hint.className = 'aurora-link-hint aurora-link-hint-warn';
+        }
+      };
+      text.addEventListener('input', updateHint);
+      url.addEventListener('input', updateHint);
+      useHttps.input.addEventListener('change', function () {
+        if (useHttps.input.checked && /^http:\/\//i.test(url.value.trim())) url.value = url.value.trim().replace(/^http:/i, 'https:');
+        updateHint();
       });
       api.body.appendChild(field(t('text'), text));
       api.body.appendChild(field(t('linkType'), typeSel));
       api.body.appendChild(field(t('url'), url));
+      api.body.appendChild(hint);
+      api.body.appendChild(useHttps.el);
       if (saved.length) api.body.appendChild(field(t('selectLink'), pick));
       api.body.appendChild(field(t('title'), title));
       api.body.appendChild(field(t('target'), targetSel));
+      updateHint();
+      url.setAttribute('aria-describedby', hintId);
       footButtons(api, target ? t('update') : t('insert'), function () {
         var kind = typeSel.value;
-        var href = AuroraDocs.normalizeLink ? AuroraDocs.normalizeLink(kind, url.value) : null;
+        var href = AuroraDocs.normalizeLink ? AuroraDocs.normalizeLink(kind, url.value, ed.markup, ed.options.markupLinkTypes) : null;
         if (!href) {
           var label = t(typeNames[kind] || 'linkTypeWeb');
           api.editor.notify(t('linkInvalid').replace('{type}', label), 'error');
+          url.setAttribute('aria-invalid', 'true');
+          hint.textContent = t('linkInvalid').replace('{type}', label);
+          hint.className = 'aurora-link-hint aurora-link-hint-error';
           url.focus();
           return;
         }
@@ -592,9 +644,12 @@
     }
     this.registerModal('about', function (api) {
       var ed = this;
+      var status = ed.pluginStatus ? ed.pluginStatus() : { skipped: {} };
+      var skipped = Object.keys(status.skipped || {});
       var body = make('div', null, [
         make('p', { text: 'AuroraDocs ' + AuroraDocs.VERSION }),
         make('p', { text: ed.t('version') + ': ' + AuroraDocs.VERSION + ' · ' + ed.t('plugins') + ': ' + pluginNames(ed) }),
+        skipped.length ? make('p', { class: 'aurora-plugin-skipped', text: ed.t('pluginsSkipped') + ': ' + skipped.map(function (name) { return name + ' (' + (status.skipped[name] || []).join(', ') + ')'; }).join(', ') }) : null,
         make('p', { text: 'Plain JavaScript · no document.execCommand()' })
       ]);
       api.body.appendChild(body);

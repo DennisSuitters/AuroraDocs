@@ -24,7 +24,19 @@
     "margin-left", "margin-right", "margin-top", "margin-bottom", "padding", "padding-left", "border",
     "vertical-align", "display", "float", "transform", "left", "top"],
   "urlAttrs": ["href", "src", "poster"],
+  "linkTypes": {
+    "web": ["http", "https"],
+    "email": ["mailto"],
+    "tel": ["tel"],
+    "sms": ["sms"]
+  },
+  "markupLinkTypes": {
+    "html": ["web", "email", "tel", "sms"],
+    "email": ["web", "email"],
+    "plain": []
+  },
   "schemes": {
+    "href": "^(https?:|mailto:|tel:|sms:|#|/|\\.|[^:]*$)",
     "default": "^(https?:|mailto:|tel:|sms:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|bmp)|video/|audio/))",
     "img": "^(https?:|mailto:|tel:|sms:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|svg\\+xml|bmp)|video/|audio/))"
   },

@@ -16,7 +16,7 @@ const check = (name, pass, detail) => {
 const pageFile = path.join(ROOT, '_collab-markup-test.html');
 fs.writeFileSync(pageFile, `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>collab markup</title>
 <link rel="stylesheet" href="/dist/auroradocs.min.css"></head><body>
-<div id="rich"></div><div id="plain"></div>
+<div id="rich"></div><div id="plain"></div><div id="resolver"></div>
 <script src="/dist/auroradocs.min.js"></script>
 <script src="/plugins/collab/aurora-collab.js"></script>
 <script>
@@ -24,9 +24,14 @@ window.ready = Promise.all([
   AuroraDocs.create('#rich', { id: 'cm-rich', iconPath: '/icons/', langPath: '/lang/', initialContent: '<p>Start</p>',
     plugins: ['collab'], pluginOptions: { collab: { room: 'markup-room', name: 'Rich', client: 'rich', debounce: 40 } } }),
   AuroraDocs.create('#plain', { id: 'cm-plain', markup: 'plain', iconPath: '/icons/', langPath: '/lang/', initialContent: 'Start',
-    plugins: ['collab'], pluginOptions: { collab: { room: 'markup-room', name: 'Plain', client: 'plain', debounce: 40 } } })
+    plugins: ['collab'], pluginOptions: { collab: { room: 'markup-room', name: 'Plain', client: 'plain', debounce: 40 } } }),
+  AuroraDocs.create('#resolver', { id: 'cm-resolver', markup: 'plain', iconPath: '/icons/', langPath: '/lang/', initialContent: 'Start',
+    plugins: ['collab'], pluginOptions: { collab: { room: 'markup-room', name: 'Resolver', client: 'resolver', debounce: 40,
+      resolveMarkupConflict: function () { return 'remote'; } } } })
 ]).then(function (eds) {
-  window.rich = eds[0]; window.plain = eds[1];
+  window.rich = eds[0]; window.plain = eds[1]; window.resolver = eds[2];
+  window.resolverConflicts = [];
+  window.resolver.on('collab-markup-conflict', function (detail) { window.resolverConflicts.push(detail); });
   window.mismatch = null;
   window.events = [];
   window.plain.on('collab-markup', function (detail) { window.mismatch = detail; window.events.push(detail); });
@@ -80,6 +85,18 @@ try {
     JSON.stringify(recovered));
   check('the recovery is reported through collab-markup', recovered.events.some((e) => e.blocked === false),
     JSON.stringify(recovered.events));
+
+  const resolved = await p.evaluate(async () => {
+    const rich = window.rich, resolver = window.resolver;
+    rich.setHTML('<p>Resolved words</p>');
+    rich.afterEdit();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    return { markup: resolver.markup, text: resolver.getText(), conflicts: window.resolverConflicts };
+  });
+  check('a host can resolve a profile conflict in favour of the remote peer', resolved.markup === 'html' && /Resolved words/.test(resolved.text),
+    JSON.stringify(resolved));
+  check('the conflict choice is reported on the resolver', resolved.conflicts.length > 0 && resolved.conflicts[0].blocked === true,
+    JSON.stringify(resolved.conflicts));
   check('no page errors', errs.length === 0, errs.join('; '));
 } finally {
   await b.close();

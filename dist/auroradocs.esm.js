@@ -21,7 +21,7 @@
   // options.icons = { bold: 'my/bold.svg' } or options.icons = { bold: '<svg ...>' }.
   var ICON_NAMES = [
     'bold', 'italic', 'underline', 'strike', 'clear', 'font', 'font-size', 'fore-color',
-    'back-color', 'block', 'align-left', 'align-center', 'align-right', 'ul', 'ol', 'indent',
+    'back-color', 'block', 'block-type', 'align-left', 'align-center', 'align-right', 'ul', 'ol', 'indent',
     'outdent', 'table', 'image', 'link', 'unlink', 'video', 'audio', 'code', 'save',
     'undo', 'redo', 'find', 'help', 'about', 'mention', 'class', 'word-count', 'paste',
     'file-manager', 'color-picker', 'justify', 'fullscreen',
@@ -176,6 +176,8 @@
     blockTypes: ['p', 'h1', 'h2', 'h3', 'blockquote', 'pre'],
     classes: [],                // used by the context-menu class plugin
     links: [],                  // [{label, url}] shown in the link modal dropdown
+    markupLinkTypes: null,      // per-profile link types, e.g. { email: ['web', 'email'] }; null keeps the built-in policy
+    autolink: true,             // turn a pasted or typed URL, email address or phone number into a typed link
     icons: {},
     iconPath: 'icons/',
     placeholder: '',
@@ -240,6 +242,14 @@
   // value gets and how it is checked before it reaches an <a href>; the sanitiser then allows only
   // the schemes below, so a hand-written javascript: link never survives either path.
   var LINK_TYPES = ['web', 'email', 'tel', 'sms'];
+  // Which link kinds each document profile can carry. Email drops SMS because most clients do not
+  // support an sms: body, and plain text has no links at all. A host can widen one profile with
+  // options.markupLinkTypes; the sanitiser still allows only the four schemes.
+  var MARKUP_LINK_TYPES = {
+    html: ['web', 'email', 'tel', 'sms'],
+    email: ['web', 'email'],
+    plain: []
+  };
 
   function cleanLinkValue(value) {
     return String(value == null ? '' : value).replace(/[\u0000-\u001F\u007F]+/g, '').trim();
@@ -260,8 +270,9 @@
    * lose it so the dialog can show the bare address or number. Every result is one the sanitiser
    * keeps, so the dialog and a pasted document agree about what a link may be.
    */
-  function normalizeLink(type, value) {
+  function normalizeLink(type, value, markup, overrides) {
     var kind = LINK_TYPES.indexOf(type) >= 0 ? type : 'web';
+    if (markup && linkTypesFor(markup, overrides).indexOf(kind) < 0) return null;
     var v = cleanLinkValue(value);
     if (!v) return null;
     if (kind === 'email') {
@@ -288,6 +299,41 @@
     if (/^[a-z][a-z0-9+.-]*:/i.test(v) && !/^https?:/i.test(v)) return null;
     if (!/^https?:\/\//i.test(v) && !/^[\/#.?]/.test(v)) v = 'https://' + v;
     return v;
+  }
+
+  /** The link types a profile can carry; an unknown profile gets the rich-HTML set. */
+  function linkTypesFor(markup, overrides) {
+    var mode = normalizeMarkup(markup);
+    var custom = overrides && overrides[mode];
+    var list = Array.isArray(custom) ? custom : (MARKUP_LINK_TYPES[mode] || MARKUP_LINK_TYPES.html);
+    return list.filter(function (type) { return LINK_TYPES.indexOf(type) >= 0; });
+  }
+
+  /**
+   * Finds a typed link in plain text, for autolinking pasted or typed values. Returns
+   * `{ type, href, text }` or null. A bare number is a telephone link; an address is email; a
+   * scheme or a host name is web. SMS is only recognised from an explicit sms: scheme.
+   */
+  function detectLink(text) {
+    var v = cleanLinkValue(text);
+    if (!v || /[\r\n]/.test(v)) return null;
+    if (/^sms:/i.test(v)) {
+      var sms = normalizeLink('sms', v);
+      return sms ? { type: 'sms', href: sms, text: v } : null;
+    }
+    if (/^mailto:/i.test(v) || /^[^@<>\s]+@[^@<>\s]+\.[^@<>\s]+$/.test(v)) {
+      var email = normalizeLink('email', v);
+      return email ? { type: 'email', href: email, text: v.replace(/^mailto:/i, '') } : null;
+    }
+    if (/^tel:/i.test(v) || (/^\+?[\d().\-\s]{7,}$/.test(v) && !/^\d{4}-\d{2}-\d{2}$/.test(v))) {
+      var tel = normalizeLink('tel', v);
+      return tel ? { type: 'tel', href: tel, text: v.replace(/^tel:/i, '') } : null;
+    }
+    if (/^(?:https?:\/\/|www\.)/i.test(v) || /^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}(?:[/:?#]|$)/i.test(v)) {
+      var web = normalizeLink('web', v);
+      return web ? { type: 'web', href: web, text: v } : null;
+    }
+    return null;
   }
 
   /** Unknown or missing values are the default, so an upgrade cannot silently change a host. */
@@ -439,6 +485,14 @@
       var link = emailEmbedFallback(el, d);
       if (link) el.parentNode.replaceChild(link, el);
       else el.parentNode.removeChild(el);       // no address to point at
+    });
+    // A link kind the email profile cannot carry loses its anchor but keeps its words. This is the
+    // same policy the dialog and the linter use, so an sms: or tel: link cannot slip through
+    // formatMarkup() just because it was typed before the profile changed.
+    var emailLinkTypes = linkTypesFor('email');
+    Array.prototype.forEach.call(content.querySelectorAll('a[href]'), function (a) {
+      var type = linkTypeOf(a.getAttribute('href'));
+      if (emailLinkTypes.indexOf(type) < 0) AuroraDocs.unwrap(a);
     });
     // An inbox has no site origin: a relative picture or link would resolve against the mail
     // client, so both are made absolute against the page the markup is written from.
@@ -638,6 +692,10 @@
   AuroraDocs.normalizeLink = normalizeLink;
   /** The type a stored href belongs to, for preselecting the link dialog. */
   AuroraDocs.linkTypeOf = linkTypeOf;
+  /** The link types a markup profile can carry; host overrides may be passed as the second value. */
+  AuroraDocs.linkTypesFor = linkTypesFor;
+  /** A typed link found in plain text, or null. Used by paste and typing autolink. */
+  AuroraDocs.detectLink = detectLink;
 
   /**
    * Writes stored HTML in one of the markup profiles without an editor: the same pipeline
@@ -701,8 +759,11 @@
       var v = cleanLinkValue(value);
       return !v || /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(v);
     };
+    var emailTypes = linkTypesFor('email');
     Array.prototype.forEach.call(tpl.content.querySelectorAll('a[href]'), function (el) {
       if (!absolute(el.getAttribute('href'))) add('relative-href', el, el.getAttribute('href'));
+      var type = linkTypeOf(el.getAttribute('href'));
+      if (emailTypes.indexOf(type) < 0) add('link-type', el, type);
     });
     Array.prototype.forEach.call(tpl.content.querySelectorAll('img[src]'), function (el) {
       if (!absolute(el.getAttribute('src'))) add('relative-src', el, el.getAttribute('src'));
@@ -1639,7 +1700,26 @@
         if (!known[key]) self._pluginCommands[name].push(key);
       });
     });
+    this._syncSkippedPlugins();
   };
+
+  /** Publishes the profile-skipped plugins on the root, so a host and its CSS can explain them. */
+  AuroraDocs.prototype._syncSkippedPlugins = function () {
+    if (!this.root) return;
+    var names = Object.keys(this._pluginSkipped || {});
+    if (names.length) this.root.setAttribute('data-plugin-skipped', names.join(' '));
+    else this.root.removeAttribute('data-plugin-skipped');
+  };
+
+  /** Active and profile-skipped plugins, with the profiles each skipped plugin supports. */
+  AuroraDocs.prototype.pluginStatus = function () {
+    var skipped = {};
+    Object.keys(this._pluginSkipped || {}).forEach(function (name) {
+      skipped[name] = (this._pluginSkipped[name] || []).slice();
+    }, this);
+    return { active: Object.keys(this.plugins), skipped: skipped, markup: this.markup };
+  };
+  AuroraDocs.prototype.getSkippedPlugins = function () { return this.pluginStatus().skipped; };
 
   /* ---------- content ---------- */
 
@@ -1798,7 +1878,7 @@
         method: cfg.method || 'POST',
         body: body,
         credentials: 'same-origin',
-        headers: { 'X-Aurora-Markup': this.markup }
+        headers: { 'X-Aurora-Markup': this.markup, 'X-Aurora-Markup-Version': '1' }
       })
         .then(function (r) {
           if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -2388,9 +2468,15 @@
       if (typeof self.options.onBlur === 'function') self.options.onBlur.call(self, self);
     });
     ed.addEventListener('paste', function (e) { self._onPaste(e); });
+    ed.addEventListener('copy', function (e) { self._onCopy(e); });
     ed.addEventListener('keydown', function (e) {
       // Ctrl/Cmd+Shift+V: the browser fires paste next, so flag it as plain text.
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'v' || e.key === 'V')) self._pastePlain = true;
+      // Space and Enter end a typed value; autolink it before the character is inserted so the
+      // caret stays after the new anchor. Modifier combinations are left to shortcuts.
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === ' ' || e.key === 'Enter')) {
+        if (self._autolinkBeforeCaret()) setTimeout(function () { self.afterEdit(); }, 0);
+      }
     });
     ed.addEventListener('drop', function (e) { self._onDrop(e); });
     ed.addEventListener('keydown', function (e) { self._onEditorKeydown(e); });
@@ -2679,6 +2765,95 @@
     return true;
   };
 
+  /* ---------- typed-link autolink and clipboard profile ---------- */
+
+  /** The link types this document can carry, including a host's per-profile override. */
+  AuroraDocs.prototype.linkTypes = function () {
+    return linkTypesFor(this.markup, this.options.markupLinkTypes);
+  };
+
+  /** Makes a typed anchor, or null when the profile does not allow that link type. */
+  AuroraDocs.prototype._typedAnchor = function (found) {
+    if (!found || this.linkTypes().indexOf(found.type) < 0) return null;
+    var a = make('a');
+    a.setAttribute('href', found.href);
+    a.textContent = found.text;
+    return a;
+  };
+
+  /**
+   * Converts the word just before the caret into a typed link when Space or Enter ends it. Runs
+   * only in the visible editor, outside an existing link or code, and only when `autolink` is on.
+   * Returns true when the caret is now after a new anchor.
+   */
+  AuroraDocs.prototype._autolinkBeforeCaret = function () {
+    if (this.options.autolink === false || this.markup === 'plain' || this._readOnly || this._locked) return false;
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return false;
+    var range = sel.getRangeAt(0);
+    if (!range.collapsed || range.startContainer.nodeType !== 3) return false;
+    var node = range.startContainer;
+    var parent = node.parentNode;
+    while (parent && parent !== this.editable) {
+      if (/^(A|CODE|PRE)$/.test(parent.nodeName)) return false;
+      parent = parent.parentNode;
+    }
+    var before = node.nodeValue.slice(0, range.startOffset);
+    var match = /([^\s]+)$/.exec(before);
+    if (!match) return false;
+    // Only a value that is the whole block becomes a link. A URL inside a sentence is left alone;
+    // otherwise ordinary prose such as "length.Typing" is mistaken for a host name as it is typed.
+    if (before.slice(0, before.length - match[1].length).trim()) return false;
+    var found = detectLink(match[1]);
+    var anchor = this._typedAnchor(found);
+    if (!anchor) return false;
+    this._pushHistory();
+    var r = document.createRange();
+    r.setStart(node, before.length - match[1].length);
+    r.setEnd(node, range.startOffset);
+    r.deleteContents();
+    r.insertNode(anchor);
+    var after = document.createRange();
+    after.setStartAfter(anchor);
+    after.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(after);
+    this._savedRange = after.cloneRange();
+    return true;
+  };
+
+  /**
+   * Copies the selection with the source profile attached. A paste from another profile is then
+   * a known conversion rather than an unexplained loss: it is announced (and converted by the
+   * target's own insertHTML path) instead of silently changing the document's contract.
+   */
+  AuroraDocs.prototype._onCopy = function (e) {
+    if (!this.editable || !e.clipboardData) return;
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return;
+    var range = sel.getRangeAt(0);
+    if (range.collapsed || !this.editable.contains(range.commonAncestorContainer)) return;
+    var holder = make('div');
+    holder.setAttribute('data-aurora-markup', this.markup);
+    holder.appendChild(range.cloneContents());
+    e.clipboardData.setData('text/html', holder.outerHTML);
+    e.clipboardData.setData('text/plain', sel.toString());
+    e.preventDefault();
+  };
+
+  /** Reads the profile wrapper a copy wrote, returning { html, markup } with the wrapper removed. */
+  function clipboardMarkup(html) {
+    if (!html) return { html: html, markup: null };
+    var tpl = make('template');
+    AuroraDocs.setHTML(tpl, html);
+    var first = tpl.content.firstElementChild;
+    if (!first || !first.hasAttribute || !first.hasAttribute('data-aurora-markup')) return { html: html, markup: null };
+    var markup = normalizeMarkup(first.getAttribute('data-aurora-markup'));
+    var out = '';
+    Array.prototype.forEach.call(first.childNodes, function (n) { out += n.nodeType === 1 ? n.outerHTML : (n.nodeValue || ''); });
+    return { html: out, markup: markup };
+  }
+
   /* ---------- plugin-facing helpers for paste and drop ---------- */
 
   AuroraDocs.prototype._onPaste = function (e) {
@@ -2709,7 +2884,13 @@
     }
     var plain = !!this._pastePlain;
     this._pastePlain = false;
-    var ctx = { html: plain ? '' : html, text: text, event: e, handled: false, plain: plain };
+    var source = clipboardMarkup(plain ? '' : html);
+    if (source.markup && source.markup !== this.markup) {
+      this.emit('markupclipboard', { from: source.markup, to: this.markup });
+      this.notify(this.t('markupClipboard', { from: source.markup, to: this.markup }), 'info', 3500);
+    }
+    html = source.html;
+    var ctx = { html: html, text: text, event: e, handled: false, plain: plain };
     for (var i = 0; i < this._pasteHandlers.length; i++) {
       var r = this._pasteHandlers[i].call(this, ctx, this);
       if (r === true || ctx.handled) { e.preventDefault(); return; }
@@ -2720,6 +2901,9 @@
       // the report, so this does not add a second warning on every rich paste.
       this.insertHTML(ctx.html, { quiet: true });
     } else if (text) {
+      var single = /\r\n?|\n/.test(text.trim()) ? null : detectLink(text.trim());
+      var anchor = this.options.autolink === false ? null : this._typedAnchor(single);
+      if (anchor) { this.insertNode(anchor); return; }
       var lines = text.replace(/\r\n?/g, '\n').split('\n');
       var frag = document.createDocumentFragment();
       lines.forEach(function (line, idx) {
@@ -3227,6 +3411,7 @@
       "poster"
     ],
     "schemes": {
+      "href": "^(https?:|mailto:|tel:|sms:|#|/|\\.|[^:]*$)",
       "default": "^(https?:|mailto:|tel:|sms:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|bmp)|video/|audio/))",
       "img": "^(https?:|mailto:|tel:|sms:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|svg\\+xml|bmp)|video/|audio/))"
     },
@@ -7068,9 +7253,13 @@
       return btn;
     }
 
-    // popover-backed controls: font, size, block, colours, and plugin menus
+    // popover-backed controls: font, size, block, colours, and plugin menus. In the ribbon the
+    // document-level controls are large fields too: their icon sits above the current value, as on
+    // the other ribbon buttons, instead of shrinking into a compact row.
+    var ribbonField = ribbon && (cmd.type === 'block' || cmd.type === 'font' || cmd.type === 'color' || cmd.name === 'justify');
+    if (ribbonField && !cmd.text) content.push(make('span', { class: 'aurora-btn-text', text: label }));
     var pop = make('button', {
-      type: 'button', class: 'aurora-btn' + (cmd.type === 'color' ? ' aurora-btn-color' : '') + (ribbon ? ' aurora-ribbon-compact' : ''), 'data-cmd': cmd.name,
+      type: 'button', class: 'aurora-btn' + (cmd.type === 'color' ? ' aurora-btn-color' : '') + (ribbon ? (ribbonField ? ' aurora-ribbon-field' : ' aurora-ribbon-compact') : ''), 'data-cmd': cmd.name,
       'data-tooltip': tip, 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-disabled': 'false'
     }, content.concat(cmd.type === 'color' ? [make('span', { class: 'aurora-swatch-bar', style: { background: cmd.swatch || 'currentColor' } })] : []));
     pop.setAttribute('aria-label', label);
@@ -7081,6 +7270,7 @@
       if (cmd.name === 'font') this._fontBtn = pop;
       if (cmd.name === 'fontSize') this._fontSizeBtn = pop;
     }
+    if (cmd.name === 'blockType') this._blockBtn = pop;
     pop.addEventListener('mousedown', function (e) { e.preventDefault(); });
     pop.addEventListener('click', function (e) { e.stopPropagation(); self._togglePopover(cmd, pop); });
     return pop;
@@ -7393,6 +7583,14 @@
       var sizeText = this._fontSizeBtn.querySelector('.aurora-btn-text');
       if (sizeText && size) sizeText.textContent = size;
       this._fontSizeBtn.setAttribute('aria-label', this.t('fontSize') + ': ' + (size || ''));
+    }
+    if (this._blockBtn) {
+      var block = this.getBlockType();
+      var blockNames = { p: 'paragraph', h1: 'heading1', h2: 'heading2', h3: 'heading3', blockquote: 'quote', pre: 'preformatted' };
+      var blockLabel = this.t(blockNames[block] || 'paragraph');
+      var blockText = this._blockBtn.querySelector('.aurora-btn-text');
+      if (blockText) blockText.textContent = blockLabel;
+      this._blockBtn.setAttribute('aria-label', this.t('blockType') + ': ' + blockLabel);
     }
   };
 
@@ -8962,10 +9160,17 @@
       var hrefNow = target ? target.getAttribute('href') || '' : '';
       var url = input('url', hrefNow, { 'aria-label': t('url'), placeholder: 'https://' });
       var types = AuroraDocs.LINK_TYPES || ['web', 'email', 'tel', 'sms'];
+      var allowed = AuroraDocs.linkTypesFor ? AuroraDocs.linkTypesFor(ed.markup, ed.options.markupLinkTypes) : types;
       var typeNames = { web: 'linkTypeWeb', email: 'linkTypeEmail', tel: 'linkTypePhone', sms: 'linkTypeSms' };
       var typeSel = make('select', { 'aria-label': t('linkType') }, types.map(function (kind) {
-        return make('option', { value: kind, text: t(typeNames[kind]) });
+        var option = make('option', { value: kind, text: t(typeNames[kind]) });
+        if (allowed.indexOf(kind) < 0) option.disabled = true;
+        return option;
       }));
+      var hintId = 'aurora-link-hint-' + ed.uid;
+      var hint = make('p', { class: 'aurora-link-hint', id: hintId, role: 'status' });
+      var useHttps = checkbox(t('linkUseHttps'), false);
+      useHttps.el.hidden = true;
       var bare = function (kind, value) {
         var v = String(value == null ? '' : value).trim();
         if (kind === 'email') return v.replace(/^mailto:/i, '');
@@ -8979,6 +9184,7 @@
           : kind === 'tel' || kind === 'sms' ? '+1 555 0100' : 'https://');
       };
       typeSel.value = AuroraDocs.linkTypeOf ? AuroraDocs.linkTypeOf(hrefNow) : 'web';
+      if (allowed.indexOf(typeSel.value) < 0) typeSel.value = allowed[0] || 'web';
       url.value = bare(typeSel.value, hrefNow);
       syncPlaceholder();
       var title = input('text', target ? target.getAttribute('title') : '', { 'aria-label': t('title') });
@@ -9002,19 +9208,63 @@
       typeSel.addEventListener('change', function () {
         url.value = bare(typeSel.value, url.value);
         syncPlaceholder();
+        url.focus();
+        updateHint();
+      });
+      var updateHint = function () {
+        var kind = typeSel.value;
+        var href = AuroraDocs.normalizeLink ? AuroraDocs.normalizeLink(kind, url.value, ed.markup, ed.options.markupLinkTypes) : null;
+        hint.textContent = '';
+        hint.className = 'aurora-link-hint';
+        url.removeAttribute('aria-invalid');
+        useHttps.el.hidden = true;
+        useHttps.input.checked = false;
+        if (!url.value.trim()) return;
+        if (!href) {
+          hint.textContent = t('linkInvalid').replace('{type}', t(typeNames[kind] || 'linkTypeWeb'));
+          hint.className = 'aurora-link-hint aurora-link-hint-error';
+          url.setAttribute('aria-invalid', 'true');
+          return;
+        }
+        if (href !== url.value.trim()) {
+          hint.textContent = t('linkNormalised').replace('{href}', href);
+        }
+        if (kind === 'web' && /^http:\/\//i.test(href)) {
+          useHttps.el.hidden = false;
+          if (!hint.textContent) hint.textContent = t('linkInsecure');
+        }
+        var shown = kind === 'web' ? href : bare(kind, href);
+        var typed = text.value.trim();
+        if (typed && shown && typed !== shown && /^(?:https?:\/\/|www\.|[^\s@]+@[^\s@]+$|\+?[\d().\-\s]{7,}$)/i.test(typed)) {
+          hint.textContent = t('linkTextMismatch');
+          hint.className = 'aurora-link-hint aurora-link-hint-warn';
+        }
+      };
+      text.addEventListener('input', updateHint);
+      url.addEventListener('input', updateHint);
+      useHttps.input.addEventListener('change', function () {
+        if (useHttps.input.checked && /^http:\/\//i.test(url.value.trim())) url.value = url.value.trim().replace(/^http:/i, 'https:');
+        updateHint();
       });
       api.body.appendChild(field(t('text'), text));
       api.body.appendChild(field(t('linkType'), typeSel));
       api.body.appendChild(field(t('url'), url));
+      api.body.appendChild(hint);
+      api.body.appendChild(useHttps.el);
       if (saved.length) api.body.appendChild(field(t('selectLink'), pick));
       api.body.appendChild(field(t('title'), title));
       api.body.appendChild(field(t('target'), targetSel));
+      updateHint();
+      url.setAttribute('aria-describedby', hintId);
       footButtons(api, target ? t('update') : t('insert'), function () {
         var kind = typeSel.value;
-        var href = AuroraDocs.normalizeLink ? AuroraDocs.normalizeLink(kind, url.value) : null;
+        var href = AuroraDocs.normalizeLink ? AuroraDocs.normalizeLink(kind, url.value, ed.markup, ed.options.markupLinkTypes) : null;
         if (!href) {
           var label = t(typeNames[kind] || 'linkTypeWeb');
           api.editor.notify(t('linkInvalid').replace('{type}', label), 'error');
+          url.setAttribute('aria-invalid', 'true');
+          hint.textContent = t('linkInvalid').replace('{type}', label);
+          hint.className = 'aurora-link-hint aurora-link-hint-error';
           url.focus();
           return;
         }
@@ -9081,9 +9331,12 @@
     }
     this.registerModal('about', function (api) {
       var ed = this;
+      var status = ed.pluginStatus ? ed.pluginStatus() : { skipped: {} };
+      var skipped = Object.keys(status.skipped || {});
       var body = make('div', null, [
         make('p', { text: 'AuroraDocs ' + AuroraDocs.VERSION }),
         make('p', { text: ed.t('version') + ': ' + AuroraDocs.VERSION + ' · ' + ed.t('plugins') + ': ' + pluginNames(ed) }),
+        skipped.length ? make('p', { class: 'aurora-plugin-skipped', text: ed.t('pluginsSkipped') + ': ' + skipped.map(function (name) { return name + ' (' + (status.skipped[name] || []).join(', ') + ')'; }).join(', ') }) : null,
         make('p', { text: 'Plain JavaScript · no document.execCommand()' })
       ]);
       api.body.appendChild(body);

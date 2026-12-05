@@ -64,6 +64,8 @@ const editor = await AuroraDocs.create('#editor', {
 | Option | Default | Description |
 | --- | --- | --- |
 | `markup` | `'html'` | The document language: `'html'`, `'plain'` or `'email'`. It hides the commands the profile cannot use and changes what `getHTML()`, `save()` and drafts write out; see [Markup profiles](#markup-profiles). Change at run time with `setMarkup()`. |
+| `markupLinkTypes` | `null` | Per-profile link types, for example `{ email: ['web', 'email', 'tel'] }`. `null` uses the built-in policy (HTML all four, email web/email, plain none); a value is merged over it. |
+| `autolink` | `true` | Turn a pasted or typed URL, email address or phone number into a typed link. `false` leaves pasted text literal. |
 | `features` | `{}` | Turn commands on or off, e.g. `{ strike: false, video: false }`. Alignment buttons are off by default because Justify covers them. |
 | `shortcuts` | `{ enabled: true, keys: {} }` | Keyboard shortcuts. `enabled: false` disables them; `keys: { bold: 'Mod+Alt+B' }` overrides individual keys. |
 | `colors` | 16 swatches | Colour palette used by the text and background colour pickers. |
@@ -93,6 +95,24 @@ offers and what `getHTML()`, `save()` and the drafts write out.
 | `'html'` (default) | Every enabled command. | The sanitised rich HTML. |
 | `'plain'` | Formatting, insert, table, block-type, alignment, list, code-block and source-view commands are off, and so is every other command that is not on the plain keep list or a plugin command that opted in with `plainSafe: true` — including commands registered after init. Save, undo and redo, find and replace, print, read-only, fullscreen, the command palette, help and about stay. | Text only: one `<p>` per line and no inline markup. Markup handed to `setHTML()` or pasted is read for its words and its lines. The editing surface asks for `contenteditable="plaintext-only"` where the browser supports it. |
 | `'email'` | Video, audio and page-break commands are off; the rest stay, because a newsletter is written in the same editor. | Markup a client can render: inline `style` only (no `class`, `id`, `srcset`, `sizes` or `data-*`), `<picture>` reduced to its `<img>`, `video`, `audio` and iframes replaced by a link to what they played (a video's poster image when it has one, otherwise the URL, or the element's `title` as the link text; a relative address is resolved against the page), a `<figcaption>` turned into a styled `<p>`. |
+
+### Link types by profile
+
+Links are typed (`web`, `email`, `tel`, `sms`) as well as sanitised. A profile can carry only the
+types its output can keep; the dialog disables the others and `normalizeLink(type, value, markup)`
+returns `null` for them.
+
+| Profile | Link types | Why |
+| --- | --- | --- |
+| `'html'` | `web`, `email`, `tel`, `sms` | The full editor supports every scheme the sanitiser allows. |
+| `'email'` | `web`, `email` | Most mail clients drop `sms:` bodies and many do not handle `tel:`; `lintEmailMarkup()` reports `link-type` for either. |
+| `'plain'` | none | Plain output is text: the link command is off and a typed value is written as text. |
+
+Set `markupLinkTypes` to widen or narrow a profile, for example
+`markupLinkTypes: { email: ['web', 'email', 'tel'] }`. The value is merged over the defaults, not
+replacing the whole table. `editor.linkTypes()` reports the current set and
+`AuroraDocs.linkTypesFor(markup)` reports the built-in one. Email linting uses the same table, so a
+host override changes both the dialog and the report.
 
 The exact lists, kept in step with `MARKUP_OFF` and `PLAIN_SAFE` by `test/docs-markup-lists.mjs`:
 
@@ -124,6 +144,11 @@ edits typed there are carried over rather than replaced by the WYSIWYG copy behi
 reaches the toolbar layouts: a ribbon tab or a grouped menu with nothing left to run is not
 rendered, and a ribbon whose tabs are all empty falls back to the flat bar rather than an empty
 strip.
+
+Plugins can declare the profiles they work in. A skipped plugin is not initialised; `editor.pluginStatus()`
+returns `{ active, skipped }`, `getSkippedPlugins()` returns just the map, and the root carries
+`data-plugin-skipped="name …"` so a host can show the reason. The About dialog lists the same names and
+the profiles each supports.
 
 A saved page can carry the profile on its host as `data-markup="plain"` (or `email`). When no
 `markup` option is passed, the editor reads it; an explicit option still wins, and

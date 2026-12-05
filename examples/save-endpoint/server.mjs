@@ -69,6 +69,10 @@ const server = http.createServer(async (req, res) => {
 
   const html = String(form.get('content') ?? '');
   const id = String(form.get('id') ?? 'default').replace(/[^A-Za-z0-9_-]/g, '') || 'default';
+  const markupVersion = String(req.headers['x-aurora-markup-version'] || '1').trim();
+  if (markupVersion !== '1') {
+    return send(res, 400, { ok: false, error: 'Unsupported markup metadata version' });
+  }
   // The editor always names its profile in X-Aurora-Markup; a form post can send it as a field.
   const markup = String(req.headers['x-aurora-markup'] || form.get('markup') || 'html').trim().toLowerCase();
   if (!['html', 'plain', 'email'].includes(markup)) {
@@ -77,10 +81,18 @@ const server = http.createServer(async (req, res) => {
   const clean = sanitize(html);
 
   fs.mkdirSync(OUT, { recursive: true });
-  const file = path.join(OUT, id + '.html');
-  fs.writeFileSync(file, clean, 'utf8');
-  fs.writeFileSync(path.join(OUT, id + '.markup'), markup + '\n', 'utf8');
-  send(res, 200, { ok: true, id, markup, bytes: Buffer.byteLength(clean), saved: new Date().toISOString() });
+  const saved = new Date().toISOString();
+  const writeAtomic = (name, text) => {
+    const target = path.join(OUT, name);
+    const tmp = target + '.' + process.pid + '.' + Math.random().toString(36).slice(2) + '.tmp';
+    fs.writeFileSync(tmp, text, 'utf8');
+    fs.renameSync(tmp, target);
+  };
+  writeAtomic(id + '.html', clean);
+  writeAtomic(id + '.markup.json', JSON.stringify({ version: 1, markup, saved }) + '\n');
+  // The plain sidecar stays for endpoints and scripts written against the first save contract.
+  writeAtomic(id + '.markup', markup + '\n');
+  send(res, 200, { ok: true, id, markup, markupVersion: 1, bytes: Buffer.byteLength(clean), saved });
 });
 
 server.listen(PORT, '127.0.0.1', () => {

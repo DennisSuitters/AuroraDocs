@@ -9,10 +9,11 @@ export type AuroraMode = 'wysiwyg' | 'code';
 /** The document language: `'html'` (default), `'plain'` text or client-safe `'email'` HTML. */
 export type AuroraMarkup = 'html' | 'plain' | 'email';
 export type AuroraLinkType = 'web' | 'email' | 'tel' | 'sms';
+export type AuroraLinkPolicy = Partial<Record<AuroraMarkup, AuroraLinkType[]>>;
 
 /** One problem `lintEmailMarkup()` found in markup intended for the email profile. */
 export interface AuroraEmailIssue {
-  code: 'class' | 'id' | 'responsive-picture' | 'media' | 'data-attribute' | 'style' | 'relative-href' | 'relative-src' | string;
+  code: 'class' | 'id' | 'responsive-picture' | 'media' | 'data-attribute' | 'style' | 'relative-href' | 'relative-src' | 'link-type' | string;
   tag: string;
   detail: string;
 }
@@ -310,6 +311,10 @@ export interface AuroraDocsOptions extends AuroraCallbacks {
   blockTypes?: string[];
   classes?: string[];
   links?: Array<{ label: string; url: string }>;
+  /** Link types each profile can carry. Defaults: HTML all four, email web and email, plain none. */
+  markupLinkTypes?: AuroraLinkPolicy | null;
+  /** Turn a pasted or typed URL, email address or phone number into a typed link. Default true. */
+  autolink?: boolean;
   icons?: Record<string, string>;
   iconPath?: string;
   placeholder?: string;
@@ -844,6 +849,11 @@ export interface AuroraEditor {
   setMode(mode: AuroraMode): void;
   /** Adds a font to the menu from its name, family and stylesheet. Returns the entry. */
   addFont(font: AuroraFont): Promise<AuroraFont>;
+  /** The link types the current document profile allows, including a host override. */
+  linkTypes(): AuroraLinkType[];
+  /** Active plugins, plus the plugins this profile skipped and the profiles each supports. */
+  pluginStatus(): { active: string[]; skipped: Record<string, AuroraMarkup[]>; markup: AuroraMarkup };
+  getSkippedPlugins(): Record<string, AuroraMarkup[]>;
   /** The editor's post-edit hook; public so plugins can trigger the same bookkeeping. */
   afterEdit(): void;
   /** A translated string for the editor's current language. */
@@ -1069,10 +1079,17 @@ export interface AuroraDocsStatic {
    */
   /** `options.document` runs the conversion against another DOM, for Node with jsdom or linkedom. */
   formatMarkup(html: string, markup?: AuroraMarkup, options?: { document?: Document }): string;
-  /** A safe href of `type`, or null when the value is not one; accepts a bare address or the scheme. */
-  normalizeLink(type: AuroraLinkType, value: string): string | null;
+  /**
+   * A safe href of `type`, or null when the value is not one; accepts a bare address or the scheme.
+   * Pass a profile to enforce its link policy, and an optional policy map to override the defaults.
+   */
+  normalizeLink(type: AuroraLinkType, value: string, markup?: AuroraMarkup, policy?: AuroraLinkPolicy | null): string | null;
   /** The type of a stored href, for preselecting the link dialog. */
   linkTypeOf(href: string): AuroraLinkType;
+  /** The link types a profile allows; an unknown profile gets the HTML set. */
+  linkTypesFor(markup?: AuroraMarkup, policy?: AuroraLinkPolicy | null): AuroraLinkType[];
+  /** A typed link found in one plain-text token, or null. */
+  detectLink(text: string): { type: AuroraLinkType; href: string; text: string } | null;
   /** Problems in markup intended for the email profile; empty when it is ready for a newsletter. */
   lintEmailMarkup(html: string, options?: { document?: Document }): AuroraEmailIssue[];
   pageTheme(): 'light' | 'dark' | 'hc';

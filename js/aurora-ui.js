@@ -1224,9 +1224,13 @@
       return btn;
     }
 
-    // popover-backed controls: font, size, block, colours, and plugin menus
+    // popover-backed controls: font, size, block, colours, and plugin menus. In the ribbon the
+    // document-level controls are large fields too: their icon sits above the current value, as on
+    // the other ribbon buttons, instead of shrinking into a compact row.
+    var ribbonField = ribbon && (cmd.type === 'block' || cmd.type === 'font' || cmd.type === 'color' || cmd.name === 'justify');
+    if (ribbonField && !cmd.text) content.push(make('span', { class: 'aurora-btn-text', text: label }));
     var pop = make('button', {
-      type: 'button', class: 'aurora-btn' + (cmd.type === 'color' ? ' aurora-btn-color' : '') + (ribbon ? ' aurora-ribbon-compact' : ''), 'data-cmd': cmd.name,
+      type: 'button', class: 'aurora-btn' + (cmd.type === 'color' ? ' aurora-btn-color' : '') + (ribbon ? (ribbonField ? ' aurora-ribbon-field' : ' aurora-ribbon-compact') : ''), 'data-cmd': cmd.name,
       'data-tooltip': tip, 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-disabled': 'false'
     }, content.concat(cmd.type === 'color' ? [make('span', { class: 'aurora-swatch-bar', style: { background: cmd.swatch || 'currentColor' } })] : []));
     pop.setAttribute('aria-label', label);
@@ -1237,6 +1241,7 @@
       if (cmd.name === 'font') this._fontBtn = pop;
       if (cmd.name === 'fontSize') this._fontSizeBtn = pop;
     }
+    if (cmd.name === 'blockType') this._blockBtn = pop;
     pop.addEventListener('mousedown', function (e) { e.preventDefault(); });
     pop.addEventListener('click', function (e) { e.stopPropagation(); self._togglePopover(cmd, pop); });
     return pop;
@@ -1549,6 +1554,14 @@
       var sizeText = this._fontSizeBtn.querySelector('.aurora-btn-text');
       if (sizeText && size) sizeText.textContent = size;
       this._fontSizeBtn.setAttribute('aria-label', this.t('fontSize') + ': ' + (size || ''));
+    }
+    if (this._blockBtn) {
+      var block = this.getBlockType();
+      var blockNames = { p: 'paragraph', h1: 'heading1', h2: 'heading2', h3: 'heading3', blockquote: 'quote', pre: 'preformatted' };
+      var blockLabel = this.t(blockNames[block] || 'paragraph');
+      var blockText = this._blockBtn.querySelector('.aurora-btn-text');
+      if (blockText) blockText.textContent = blockLabel;
+      this._blockBtn.setAttribute('aria-label', this.t('blockType') + ': ' + blockLabel);
     }
   };
 

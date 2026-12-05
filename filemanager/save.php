@@ -40,6 +40,12 @@ $id = preg_replace('/[^A-Za-z0-9_\-]/', '', (string)($_POST['id'] ?? 'default'))
 if ($id === '') $id = 'default';
 // The editor always names its profile in X-Aurora-Markup; a native form post can send the
 // optional markup field. Reject an unknown value instead of storing content under a false type.
+$markupVersion = trim((string)($_SERVER['HTTP_X_AURORA_MARKUP_VERSION'] ?? '1'));
+if ($markupVersion !== '1') {
+    http_response_code(400);
+    echo json_encode(['ok' => false, 'error' => 'Unsupported markup metadata version']);
+    exit;
+}
 $markup = strtolower(trim((string)($_SERVER['HTTP_X_AURORA_MARKUP'] ?? ($_POST['markup'] ?? 'html'))));
 if (!in_array($markup, ['html', 'plain', 'email'], true)) {
     http_response_code(400);
@@ -64,5 +70,15 @@ if ($ok === false) {
     echo json_encode(['ok' => false, 'error' => 'Could not write']);
     exit;
 }
-@file_put_contents($dir . '/' . $id . '.markup', $markup . "\n");
-echo json_encode(['ok' => true, 'id' => $id, 'markup' => $markup, 'bytes' => $ok, 'saved' => date('c')]);
+$meta = json_encode(['version' => 1, 'markup' => $markup, 'saved' => date('c')], JSON_UNESCAPED_SLASHES) . "\n";
+$tmp = $dir . '/' . $id . '.markup.' . bin2hex(random_bytes(6)) . '.tmp';
+if (@file_put_contents($tmp, $meta) === false || !@rename($tmp, $dir . '/' . $id . '.markup.json')) {
+    @unlink($tmp);
+    http_response_code(500);
+    echo json_encode(['ok' => false, 'error' => 'Could not write markup metadata']);
+    exit;
+}
+// The plain sidecar stays for endpoints and scripts written against the first save contract.
+$legacy = $dir . '/' . $id . '.markup.' . bin2hex(random_bytes(6)) . '.tmp';
+if (@file_put_contents($legacy, $markup . "\n") !== false) @rename($legacy, $dir . '/' . $id . '.markup');
+echo json_encode(['ok' => true, 'id' => $id, 'markup' => $markup, 'markupVersion' => 1, 'bytes' => $ok, 'saved' => date('c')]);

@@ -31,13 +31,14 @@ const PAYLOADS = {
   keepMarkup: '<p>Hello <strong>world</strong></p>'
 };
 
-function post(port, id, html, markup) {
+function post(port, id, html, markup, version) {
   const form = new FormData();
   form.append('content', html);
   form.append('id', id);
-  return fetch('http://127.0.0.1:' + port + '/filemanager/save.php', {
-    method: 'POST', body: form, headers: markup ? { 'X-Aurora-Markup': markup } : {}
-  });
+  const headers = {};
+  if (markup) headers['X-Aurora-Markup'] = markup;
+  if (version) headers['X-Aurora-Markup-Version'] = version;
+  return fetch('http://127.0.0.1:' + port + '/filemanager/save.php', { method: 'POST', body: form, headers });
 }
 
 async function waitFor(fn, label) {
@@ -83,12 +84,17 @@ const phpFile = path.join(ROOT, 'filemanager', 'saved', phpId + '.html');
 try {
   php = spawn('php', ['-S', '127.0.0.1:' + phpPort], { cwd: ROOT, stdio: 'ignore', env: { ...process.env, AURORA_DEMO_ENABLED: '1' } });
   await waitFor(() => fetch('http://127.0.0.1:' + phpPort + '/filemanager/save.php'), 'php');
-  for (const [name, html] of Object.entries(PAYLOADS)) {
+    for (const [name, html] of Object.entries(PAYLOADS)) {
     const res = await post(phpPort, phpId, html);
     const json = await res.json();
     check('php ' + name + ' answers ok', res.status === 200 && json.ok === true, String(res.status));
     assertClean('php ' + name + ' is sanitised', fs.readFileSync(phpFile, 'utf8'));
   }
+  const metaFile = path.join(ROOT, 'filemanager', 'saved', phpId + '.markup.json');
+  const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
+  check('php writes versioned markup metadata atomically', meta.version === 1 && meta.markup === 'html', JSON.stringify(meta));
+  const badVersion = await post(phpPort, phpId, '<p>x</p>', 'html', '2');
+  check('php rejects an unsupported metadata version', badVersion.status === 400, String(badVersion.status));
   const kept = fs.readFileSync(phpFile, 'utf8');
   check('php keeps ordinary markup', /<strong>world<\/strong>/.test(kept), kept.slice(0, 80));
   check('php records the default markup profile', fs.readFileSync(path.join(ROOT, 'filemanager', 'saved', phpId + '.markup'), 'utf8').trim() === 'html');
@@ -106,6 +112,7 @@ try {
   if (php) killed(php);
   try { fs.unlinkSync(phpFile); } catch (e) {}
   try { fs.unlinkSync(path.join(ROOT, 'filemanager', 'saved', phpId + '.markup')); } catch (e) {}
+  try { fs.unlinkSync(path.join(ROOT, 'filemanager', 'saved', phpId + '.markup.json')); } catch (e) {}
 }
 
 // ---------- Node endpoint ----------
@@ -132,6 +139,11 @@ try {
   }
   check('node keeps ordinary markup', /<strong>world<\/strong>/.test(fs.readFileSync(nodeFile, 'utf8')));
   check('node records the markup profile', fs.readFileSync(path.join(nodeDir, nodeId + '.markup'), 'utf8').trim() === 'email');
+  const nodeMeta = JSON.parse(fs.readFileSync(path.join(nodeDir, nodeId + '.markup.json'), 'utf8'));
+  check('node writes versioned markup metadata', nodeMeta.version === 1 && nodeMeta.markup === 'email', JSON.stringify(nodeMeta));
+  const badVersion = await fetch('http://127.0.0.1:' + nodePort + '/save', { method: 'POST', headers: { 'X-Aurora-Markup': 'email', 'X-Aurora-Markup-Version': '2' },
+    body: (() => { const form = new FormData(); form.append('content', '<p>x</p>'); form.append('id', nodeId); return form; })() });
+  check('node rejects an unsupported metadata version', badVersion.status === 400, String(badVersion.status));
   const badNode = await fetch('http://127.0.0.1:' + nodePort + '/save', { method: 'POST', headers: { 'X-Aurora-Markup': 'markdown' },
     body: (() => { const form = new FormData(); form.append('content', '<p>x</p>'); form.append('id', nodeId); return form; })() });
   check('node rejects an unknown markup profile', badNode.status === 400, String(badNode.status));

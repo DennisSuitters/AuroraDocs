@@ -154,6 +154,9 @@ These are the methods on an editor instance, grouped by what they act on:
 | `getHTML(pretty?)` | string | The document in the editor's `markup` profile: sanitised rich HTML by default, text in `<p>` elements for `'plain'`, and inline-styled client-safe markup for `'email'`. `pretty` adds line breaks. |
 | `setHTML(html, options?)` |  | Replaces the content. The HTML is sanitised first and written in the current profile; content that profile would drop emits `markuploss` and shows a warning. `{ quiet: true }` skips the warning for an internal restore. |
 | `getText()` | string | The plain text. |
+| `linkTypes()` | string[] | The link types the current profile can carry, including a `markupLinkTypes` override. |
+| `pluginStatus()` | object | `{ active, skipped, markup }`; each skipped plugin names the profiles it supports. |
+| `getSkippedPlugins()` | object | Just the profile-skipped plugin map. |
 | `insertHTML(html, options?)` |  | Inserts HTML at the caret. The HTML is sanitised first and written in the current profile; content it would drop emits `markuploss`. |
 | `insertNode(node)` |  | Inserts a DOM node at the caret. |
 | `insertText(text)` |  | Inserts plain text at the caret. |
@@ -1078,7 +1081,19 @@ refused and the dialog stays open instead of writing a half-valid link.
 |---|---|
 | `AuroraDocs.LINK_TYPES` | `['web', 'email', 'tel', 'sms']`. |
 | `AuroraDocs.linkTypeOf(href)` | The type of a stored link, for preselecting the dialog. |
-| `AuroraDocs.normalizeLink(type, value)` | A safe `href`, or `null` when the value is not one. |
+| `AuroraDocs.normalizeLink(type, value, markup?)` | A safe `href`, or `null` when the value is not one or the profile does not allow its type. |
+| `AuroraDocs.linkTypesFor(markup)` | The types a profile allows (HTML all four, email web/email, plain none). |
+| `AuroraDocs.detectLink(text)` | A typed link found in one plain-text token, or `null`. |
+| `editor.linkTypes()` | The current profile's types, including `markupLinkTypes`. |
+| `editor.pluginStatus()` | `{ active, skipped, markup }`; skipped plugins keep the profiles they support. |
+
+The link dialog also reviews the value before writing it: a normalised address is shown, an
+`http://` address offers **Use HTTPS**, and text that looks like a different address from the
+destination gets a warning. The error and hint are connected to the field with `aria-describedby`
+and `aria-invalid`, so the check is announced rather than only coloured. Pasted or typed URLs,
+email addresses and phone numbers become typed links when `autolink` is on (the default), and a
+link copied from an editor carries its profile so a cross-profile paste is reported as a
+conversion instead of an unexplained loss. Set `autolink: false` to keep pasted text literal.
 
 ```js
 AuroraDocs.normalizeLink('web', 'example.com/page');      // 'https://example.com/page'

@@ -180,6 +180,22 @@
 .aurora-ribbon-big .aurora-btn-label {
   font-size: 10.5px; line-height: 1.15; text-align: center; white-space: normal;
 }
+/* The document-level fields (paragraph style, font, size and colours) keep their current value
+   below the icon in the ribbon. Without the field class the base rule hides that text on every
+   button with an icon, which left the controls with no readable value. */
+.aurora-btn.aurora-ribbon-field {
+  flex-direction: column; justify-content: flex-start; align-items: center;
+  min-width: 54px; max-width: 92px; height: auto; min-height: 58px;
+  padding: 4px 5px 3px; gap: 3px; font-size: 11px;
+}
+.aurora-btn.aurora-ribbon-field .aurora-icon { width: 24px; height: 24px; flex: 0 0 24px; }
+.aurora-btn.aurora-ribbon-field .aurora-btn-text {
+  display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; font-size: 10.5px; line-height: 1.15; text-align: center;
+}
+.aurora-btn.aurora-ribbon-field.aurora-btn-wide { min-width: 96px; max-width: 124px; justify-content: flex-start; gap: 3px; }
+.aurora-btn.aurora-ribbon-field.aurora-btn-color { padding-bottom: 7px; max-width: 112px; }
+.aurora-btn.aurora-ribbon-field.aurora-btn-color .aurora-swatch-bar { left: 6px; right: 6px; bottom: 2px; }
 .aurora-ribbon-compact { align-self: flex-start; }
 .aurora-ribbon-tabs .aurora-tb-pin { margin-left: auto; align-self: center; margin-bottom: 2px; }
 /* Quick Access: small, always-visible commands above the tabs. */
@@ -854,6 +870,10 @@ dialog.aurorabox .aurora-dialog[data-open-transition] .aurora-dialog-box {
 .aurora-dialog-head h3 { margin: 0; font-size: 17px; }
 .aurora-dialog-body { padding: 14px 16px; overflow: auto; }
 .aurora-dialog-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--aurora-border); }
+.aurora-link-hint { margin: -2px 0 6px; color: var(--aurora-muted); font-size: 12px; line-height: 1.35; }
+.aurora-link-hint:empty { display: none; }
+.aurora-link-hint-warn { color: var(--aurora-dirty); }
+.aurora-link-hint-error { color: #b42318; }
 .aurora-dialog button.aurora-primary { background: var(--aurora-accent); color: #fff; border: 0; border-radius: 4px; padding: 6px 14px; cursor: pointer; font: inherit; }
 .aurora-dialog button.aurora-secondary { background: transparent; color: inherit; border: 1px solid var(--aurora-border); border-radius: 4px; padding: 6px 14px; cursor: pointer; font: inherit; }
 .aurora-dialog .aurora-close { background: transparent; border: 0; color: inherit; font-size: 20px; cursor: pointer; line-height: 1; }

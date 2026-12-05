@@ -74,7 +74,12 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       var target = decodeURIComponent(href.slice(1));
       return target && ids.indexOf(target) < 0 ? 'anchor' : null;
     }
-    if (/^(https?:\/\/|mailto:|tel:|sms:|\/(?!\/)|\.\.?\/)/i.test(href)) return null;
+    // Typed links are validated by the same normaliser the dialog uses. They are never sent to the
+    // network: a phone number or an SMS body is not an HTTP resource, and fetching it would leak it.
+    if (/^mailto:/i.test(href)) return AuroraDocs.normalizeLink && AuroraDocs.normalizeLink('email', href) ? null : 'malformed';
+    if (/^tel:/i.test(href)) return AuroraDocs.normalizeLink && AuroraDocs.normalizeLink('tel', href) ? null : 'malformed';
+    if (/^sms:/i.test(href)) return AuroraDocs.normalizeLink && AuroraDocs.normalizeLink('sms', href) ? null : 'malformed';
+    if (/^(https?:\/\/|\/(?!\/)|\.\.?\/)/i.test(href)) return null;
     return 'malformed';
   }
 

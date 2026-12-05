@@ -182,6 +182,8 @@
 
   // content and editing
   markup: 'html',                 // 'html', 'plain' (text only, formatting commands hidden) or 'email' (newsletter-safe output)
+  markupLinkTypes: null,          // per-profile link types, e.g. { email: ['web', 'email'] }; null keeps the built-in policy
+  autolink: true,                 // pasted or typed URLs, email addresses and phone numbers become typed links
   features: {},                   // switch items off, e.g. { strike: false, video: false }; all on by default
   shortcuts: {
     enabled: true,                // false disables keyboard shortcuts

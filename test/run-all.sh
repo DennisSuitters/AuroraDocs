@@ -247,6 +247,8 @@ run sanitiser            node san-check.mjs
 run sanitizer-parity     node sanitizer-parity.mjs
 run link-check           node link-check.mjs
 run link-types           node link-types.mjs
+run link-policy          node link-policy.mjs
+run size-reconcile       node size-reconcile.mjs
 run a11y-check           node a11y-check.mjs
 run rev-diff             node rev-diff.mjs
 run direction            node direction.mjs
