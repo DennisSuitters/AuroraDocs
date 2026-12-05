@@ -292,5 +292,17 @@
   "draftDiscarded": "Draft discarded",
   "draftTooLarge": "Draft not saved: the document is larger than the draft limit. Save your work to keep it.",
   "draftStorageFull": "Draft not saved: browser storage is full. Save your work to keep it.",
-  "draftOtherTab": "Another tab saved a draft for this document. Saving here will replace it."
+  "draftOtherTab": "Another tab saved a draft for this document. Saving here will replace it.",
+  "profileBadgeTitle": "Document profile: {markup}. Open for link types and plugins.",
+  "profileTitle": "Document profile",
+  "profileCurrent": "Current profile",
+  "profileHtml": "HTML",
+  "profileEmail": "Email",
+  "profilePlain": "Plain text",
+  "profileLinks": "Allowed link types",
+  "profilePlugins": "Active plugins",
+  "profileSkipped": "Plugins off in this profile",
+  "profileMetadata": "Save metadata version",
+  "profileNone": "None",
+  "profileHint": "Switching profile may convert or remove formatting. The editor asks before a lossy switch when confirmMarkup is enabled."
 }

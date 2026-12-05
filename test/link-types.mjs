@@ -205,6 +205,45 @@ try {
   });
   check('typing a bare web address autolinks it', autolink === true, String(autolink));
 
+  const autolinkGuard = await p.evaluate(() => {
+    const ed = window.auroraEditors.top;
+    ed.setMarkup('html');
+    ed.setHTML('<p>length.Typing</p>');
+    const text = ed.editable.querySelector('p').firstChild;
+    const range = document.createRange();
+    range.setStart(text, text.nodeValue.length);
+    range.collapse(true);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    const proseMade = ed._autolinkBeforeCaret();
+    const proseLinks = ed.editable.querySelectorAll('a').length;
+    ed.setHTML('<p>example.com</p>');
+    const word = ed.editable.querySelector('p').firstChild;
+    const at = document.createRange();
+    at.setStart(word, word.nodeValue.length);
+    at.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(at);
+    const made = ed._autolinkBeforeCaret();
+    const linked = ed.editable.querySelectorAll('a').length;
+    ed.undo();
+    return {
+      proseMade, proseLinks, made, linked,
+      afterUndo: ed.editable.querySelectorAll('a').length,
+      text: ed.editable.textContent,
+      detected: [AuroraDocs.detectLink('length.Typing'), AuroraDocs.detectLink('Example.com')]
+    };
+  });
+  check('prose with a capitalised suffix is not autolinked',
+    autolinkGuard.proseMade === false && autolinkGuard.proseLinks === 0
+      && autolinkGuard.detected[0] === null && autolinkGuard.detected[1] === null,
+    JSON.stringify(autolinkGuard));
+  check('an autolink is one undo step back to plain text',
+    autolinkGuard.made === true && autolinkGuard.linked === 1
+      && autolinkGuard.afterUndo === 0 && autolinkGuard.text === 'example.com',
+    JSON.stringify(autolinkGuard));
+
   const dialogA11y = await p.evaluate(async () => {
     const ed = window.auroraEditors.top;
     if (ed.closeModals) ed.closeModals();

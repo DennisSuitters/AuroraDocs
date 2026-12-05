@@ -245,6 +245,13 @@
       "requires": [],
       "description": "Search Google Fonts and apply them to the document.",
       "api": "google-fonts-plugin"
+    },
+    {
+      "name": "forms",
+      "file": "forms/aurora-forms.js",
+      "requires": [],
+      "description": "Build and edit accessible HTML forms with a builder and quick field edits.",
+      "api": "forms-plugin"
     }
   ]
 }

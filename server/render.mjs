@@ -19,7 +19,8 @@ export const ALLOWED_TAGS = [
   'p', 'br', 'span', 'div', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del', 'ins', 'sub', 'sup',
   'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'code', 'hr', 'ul', 'ol', 'li',
   'a', 'img', 'picture', 'figure', 'figcaption', 'video', 'audio', 'source', 'table', 'caption', 'thead',
-  'tbody', 'tfoot', 'tr', 'td', 'th', 'colgroup', 'col'
+  'tbody', 'tfoot', 'tr', 'td', 'th', 'colgroup', 'col',
+  'form', 'fieldset', 'legend', 'label', 'input', 'select', 'option', 'optgroup', 'textarea', 'button', 'datalist'
 ];
 
 export const ALLOWED_ATTRS = {
@@ -34,7 +35,18 @@ export const ALLOWED_ATTRS = {
   td: ['colspan', 'rowspan', 'scope'],
   th: ['colspan', 'rowspan', 'scope'],
   col: ['span'],
-  colgroup: ['span']
+  colgroup: ['span'],
+  form: ['action', 'method', 'target', 'enctype', 'autocomplete', 'novalidate', 'name', 'rel'],
+  fieldset: ['disabled', 'name'],
+  legend: [],
+  label: ['for'],
+  input: ['type', 'name', 'value', 'placeholder', 'required', 'disabled', 'readonly', 'checked', 'min', 'max', 'step', 'pattern', 'autocomplete', 'minlength', 'maxlength', 'size', 'multiple', 'accept', 'list'],
+  select: ['name', 'required', 'disabled', 'multiple', 'size', 'autocomplete'],
+  option: ['value', 'selected', 'disabled', 'label'],
+  optgroup: ['label', 'disabled'],
+  textarea: ['name', 'rows', 'cols', 'placeholder', 'required', 'disabled', 'readonly', 'minlength', 'maxlength', 'autocomplete', 'wrap'],
+  button: ['type', 'name', 'value', 'disabled', 'formmethod', 'formtarget', 'formenctype', 'formnovalidate'],
+  datalist: ['id']
 };
 
 export const ALLOWED_STYLES = [
@@ -44,10 +56,10 @@ export const ALLOWED_STYLES = [
   'padding-left', 'border', 'vertical-align', 'display', 'float', 'transform', 'left', 'top'
 ];
 
-const VOID = new Set(['br', 'hr', 'img', 'col', 'source']);
+const VOID = new Set(['br', 'hr', 'img', 'col', 'source', 'input']);
 const DROP_WITH_CONTENT = new Set(['script', 'style', 'iframe', 'object', 'embed', 'noscript', 'template',
-  'frame', 'frameset', 'applet', 'form', 'input', 'button', 'select', 'textarea', 'svg', 'math', 'link', 'meta', 'base']);
-const URL_ATTRS = new Set(['href', 'src', 'poster']);
+  'frame', 'frameset', 'applet', 'svg', 'math', 'link', 'meta', 'base']);
+const URL_ATTRS = new Set(['href', 'src', 'poster', 'action']);
 const STYLE_SET = new Set(ALLOWED_STYLES);
 const DATA_ATTR = /^data-(mention|mention-id|figure-caption|note)$/;
 const CLASS_PATTERN = /^[\w-]{1,64}$/;
@@ -56,6 +68,10 @@ const TRANSFORM_OK = /^rotate\(\s*-?\d{1,3}(\.\d+)?deg\s*\)$/;
 const DATA_IMAGE_SVG = /^data:image\/(png|jpe?g|gif|webp|svg\+xml|bmp)/i;
 const DATA_MEDIA = /^data:(image\/(png|jpe?g|gif|webp|bmp)|video\/|audio\/)/i;
 const SAFE_URL = SAFE_HREF;
+const INPUT_TYPES = new Set(['text', 'email', 'search', 'tel', 'url', 'number', 'range', 'date', 'time',
+  'datetime-local', 'month', 'week', 'color', 'checkbox', 'radio', 'submit', 'reset', 'button']);
+const FORM_ENCTYPES = new Set(['application/x-www-form-urlencoded', 'multipart/form-data', 'text/plain']);
+const FORM_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,63}$/;
 
 const MAX_DEPTH = 200;
 const MAX_LENGTH = 5 * 1024 * 1024;
@@ -163,7 +179,39 @@ function cleanAttrs(tag, rawAttrs, issues, opts = {}) {
     if (an === 'target' && value === '_blank') out.push(['rel', 'noopener noreferrer']);
     out.push([an, value]);
   }
-  return out;
+  const isForm = tag === 'form' || tag === 'fieldset' || tag === 'legend' || tag === 'label'
+    || tag === 'input' || tag === 'select' || tag === 'option' || tag === 'optgroup'
+    || tag === 'textarea' || tag === 'button' || tag === 'datalist';
+  if (!isForm) return out;
+  const kept = [];
+  for (const [name, value] of out) {
+    if (name === 'method' && tag === 'form' && !/^(get|post)$/i.test(value)) continue;
+    if (name === 'method' && tag !== 'form') continue;
+    if (name === 'target' && (tag === 'form' || tag === 'button') && !['_self', '_blank', '_parent', '_top'].includes(value)) continue;
+    if (name === 'enctype' && tag === 'form' && !FORM_ENCTYPES.has(value.toLowerCase())) continue;
+    if (name === 'enctype' && tag !== 'form') continue;
+    if (name === 'formmethod' && !/^(get|post)$/i.test(value)) continue;
+    if (name === 'formtarget' && !['_self', '_blank', '_parent', '_top'].includes(value)) continue;
+    if (name === 'formenctype' && !FORM_ENCTYPES.has(value.toLowerCase())) continue;
+    if (name === 'type' && tag === 'input' && !INPUT_TYPES.has(value.toLowerCase())) continue;
+    if (name === 'type' && tag === 'input') { kept.push([name, value.toLowerCase()]); continue; }
+    if (name === 'type' && tag === 'button' && !/^(submit|reset|button)$/i.test(value)) continue;
+    if (name === 'name' && (tag === 'input' || tag === 'select' || tag === 'textarea' || tag === 'button') && !FORM_NAME.test(value)) continue;
+    if (name === 'for' && tag === 'label' && !FORM_NAME.test(value)) continue;
+    if (name === 'list' && tag === 'input' && !FORM_NAME.test(value)) continue;
+    if (['rows', 'cols', 'size', 'minlength', 'maxlength'].includes(name)) {
+      const n = Number(value);
+      if (!Number.isFinite(n) || n < 0 || n > 10000) continue;
+      kept.push([name, String(Math.floor(n))]); continue;
+    }
+    if (['min', 'max', 'step'].includes(name) && (value.length > 40 || /[\u0000-\u001F\u007F<>]/.test(value))) continue;
+    if (name === 'pattern' && (value.length > 200 || /[\u0000-\u001F\u007F]/.test(value))) continue;
+    kept.push([name, value]);
+  }
+  if (tag === 'form' && kept.some(([n, v]) => n === 'target' && v === '_blank') && !kept.some(([n]) => n === 'rel')) {
+    kept.push(['rel', 'noopener noreferrer']);
+  }
+  return kept;
 }
 
 /** Parses a start tag at `i` (just after '<'). Returns null when it is not a tag. */
@@ -290,13 +338,42 @@ export function toText(html) {
     .trim();
 }
 
+/** Reads the attributes of a start tag without a DOM. Values are the sanitised, escaped text. */
+function tagAttrs(text) {
+  const out = {};
+  const re = /([^\s=/>"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
+  let m;
+  while ((m = re.exec(text))) out[m[1].toLowerCase()] = m[2] !== undefined ? m[2] : m[3] !== undefined ? m[3] : m[4] !== undefined ? m[4] : '';
+  return out;
+}
+
+/** A removed player becomes a link to what it held, with the video poster kept as its image. */
+function emailPlayerFallback(tag, attrsText, inner) {
+  const attrs = tagAttrs(attrsText);
+  let src = attrs.src || attrs['data-src'] || attrs.data;
+  if (!src) {
+    const source = /<source\b([^>]*)>/i.exec(inner || '');
+    if (source) src = tagAttrs(source[1]).src;
+  }
+  if (!src) return '';
+  const label = attrs.title || attrs['aria-label'] || '';
+  const poster = tag === 'video' ? attrs.poster : '';
+  if (poster) {
+    return '<a href="' + src + '"><img src="' + poster + '" alt="' + label + '" style="max-width: 100%; border: 0;"></a>';
+  }
+  return '<a href="' + src + '">' + (label || src) + '</a>';
+}
+
 /** Removes the markup an email client drops, leaving inline styles and ordinary blocks. */
 export function emailMarkup(clean) {
   return String(clean)
     .replace(/<\/?picture\b[^>]*>/gi, '')
     .replace(/<source\b[^>]*\/?>/gi, '')
-    .replace(/<(video|audio)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
-    .replace(/<(video|audio)\b[^>]*\/?>/gi, '')
+    .replace(/<(video|audio)\b([^>]*)>[\s\S]*?<\/\1>/gi, (m, tag, attrs) => emailPlayerFallback(tag.toLowerCase(), attrs, m))
+    .replace(/<(video|audio)\b([^>]*)\/?>/gi, (m, tag, attrs) => emailPlayerFallback(tag.toLowerCase(), attrs, ''))
+    .replace(/<(input|option|optgroup|datalist)\b[^>]*\/?>/gi, '')
+    .replace(/<(select|textarea|button)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+    .replace(/<\/?(?:form|fieldset|legend|label)\b[^>]*>/gi, '')
     .replace(/\s(?:class|id|srcset|sizes|data-[\w-]+)="[^"]*"/gi, '')
     .replace(/\s(?:class|id|srcset|sizes|data-[\w-]+)='[^']*'/gi, '')
     .replace(/\s(?:class|id|srcset|sizes|data-[\w-]+)=[^\s>]+/gi, '');

@@ -19,7 +19,11 @@ const run = (...args) => JSON.parse(execFileSync(process.execPath,
   }));
 
 const all = run();
-check('the report scans the core and every plugin', all.files === 34, all.files + ' files');
+const pluginTwins = fs.readdirSync(path.join(ROOT, 'plugins'), { withFileTypes: true })
+  .filter((d) => d.isDirectory())
+  .reduce((n, d) => n + fs.readdirSync(path.join(ROOT, 'plugins', d.name))
+    .filter((f) => /^aurora-.*\.min\.js$/.test(f)).length, 0);
+check('the report scans the core and every plugin', all.files === pluginTwins + 1, all.files + ' files for ' + pluginTwins + ' plugin twins');
 check('pairs are at or above the requested run length', all.pairs.every((p) => p.tokens >= all.minRun));
 check('a pair names two real files and a byte estimate',
   all.pairs.every((p) => p.a !== p.b && p.bytes > 0 && /\.min\.js$/.test(p.a) && /\.min\.js$/.test(p.b)));

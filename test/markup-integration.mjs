@@ -29,6 +29,8 @@ fs.writeFileSync(pageFile, `<!doctype html><html lang="en"><head><meta charset="
 <div id="mdPlain"></div>
 <div id="saver"></div>
 <div id="clip"></div>
+<div id="clipEmail"></div>
+<div id="clipSource"></div>
 <script src="/dist/auroradocs.min.js"></script>
 <script src="/plugins/markdown-core/aurora-markdown-core.js"></script>
 <script src="/plugins/markdown/aurora-markdown.js"></script>
@@ -98,6 +100,26 @@ try {
     clip._onPaste({ clipboardData: dt, preventDefault: function () {} });
     await new Promise((r) => setTimeout(r, 80));
 
+    const clipEmail = await make('#clipEmail', { markup: 'email' });
+    const clipSource = await make('#clipSource', { markup: 'html', initialContent: '<p class="lead" style="position:absolute"><strong>Converted</strong> words</p>' });
+    let conversion = null;
+    clipEmail.on('markupclipboard', function (e) { conversion = e; });
+    const sourceRange = document.createRange();
+    sourceRange.selectNodeContents(clipSource.editable);
+    copySel.removeAllRanges();
+    copySel.addRange(sourceRange);
+    const conversionClip = new DataTransfer();
+    clipSource._onCopy({ clipboardData: conversionClip, preventDefault: function () {} });
+    clipEmail.editable.focus();
+    const emailRange = document.createRange();
+    emailRange.selectNodeContents(clipEmail.editable);
+    emailRange.collapse(false);
+    copySel.removeAllRanges();
+    copySel.addRange(emailRange);
+    clipEmail._onPaste({ clipboardData: conversionClip, preventDefault: function () {} });
+    await new Promise((r) => setTimeout(r, 80));
+
+    const emailForm = AuroraDocs.formatMarkup('<form action="/contact"><label>Email</label><input name="email" type="email"></form>', 'email');
     const lint = AuroraDocs.lintEmailMarkup('<p class="x" data-note="1">Hi</p><a href="/rel">x</a><a href="tel:+15550100">Call</a><video src="/v.mp4"></video>');
     const lintClean = AuroraDocs.lintEmailMarkup(AuroraDocs.formatMarkup('<p class="x"><strong>Hi</strong></p>', 'email'));
 
@@ -121,10 +143,11 @@ try {
       render: { markup: renderEl && renderEl.getAttribute('data-markup'), html: renderEl && renderEl.innerHTML },
       emailDrop: emailDropHtml,
       plainDrop: plain.getHTML(),
-      plugin: { ran, plainSkipped: Object.keys(plainPlugin._pluginSkipped), emailLoaded: !!emailPlugin.plugins['profile-probe'], status: plainPlugin.pluginStatus(), attr: plainPlugin.root.getAttribute('data-plugin-skipped') },
-      clipboard: { html: clip.getHTML(), wrapper: dt.getData('text/html'), event: clipEvent },
+      plugin: { ran, plainSkipped: Object.keys(plainPlugin._pluginSkipped), emailLoaded: !!emailPlugin.plugins['profile-probe'], status: plainPlugin.pluginStatus(), attr: plainPlugin.root.getAttribute('data-plugin-skipped'), badge: plainPlugin.profileBtn && plainPlugin.profileBtn.textContent, badgeTitle: plainPlugin.profileBtn && plainPlugin.profileBtn.title, info: plainPlugin.profileInfo() },
+      clipboard: { html: clip.getHTML(), wrapper: dt.getData('text/html'), event: clipEvent, conversion: conversion, converted: clipEmail.getHTML() },
       markdownEmail: mdEmail.getPlugin('markdown').toMarkdown(),
       markdownPlain: mdPlain.getPlugin('markdown').toMarkdown(),
+      emailForm,
       lint: lint.map((i) => i.code).sort(),
       lintClean,
       save: captured
@@ -148,11 +171,22 @@ try {
   check('the same plugin is initialised in email', out.plugin.emailLoaded === true, JSON.stringify(out.plugin));
   check('the skipped plugin is visible on the root and in pluginStatus()', out.plugin.attr === 'profile-probe'
     && out.plugin.status.skipped['profile-probe'].join(',') === 'email', JSON.stringify(out.plugin));
+  check('the profile badge and profileInfo() explain the skipped plugin',
+    /Plain text/.test(out.plugin.badge) && /· 1$/.test(out.plugin.badge)
+      && /profile/i.test(out.plugin.badgeTitle) && /skipped/i.test(out.plugin.badgeTitle)
+      && out.plugin.info.markup === 'plain' && out.plugin.info.linkTypes.length === 0
+      && out.plugin.info.skippedPlugins['profile-probe'].join(',') === 'email',
+    JSON.stringify({ badge: out.plugin.badge, title: out.plugin.badgeTitle, info: out.plugin.info }));
 
   check('a copy carries its source profile', /data-aurora-markup="email"/.test(out.clipboard.wrapper), out.clipboard.wrapper);
   check('a cross-profile paste is reported and converted', out.clipboard.event && out.clipboard.event.from === 'email'
     && /Copied/.test(out.clipboard.html) && !/data-aurora-markup|class=/.test(out.clipboard.html), JSON.stringify(out.clipboard));
+  check('the paste report carries the conversion counts', out.clipboard.conversion
+    && out.clipboard.conversion.from === 'html' && out.clipboard.conversion.to === 'email'
+    && out.clipboard.conversion.change && out.clipboard.conversion.change.attributes > 0
+    && !/class=|position:\s*absolute/.test(out.clipboard.converted), JSON.stringify(out.clipboard));
 
+  check('email output strips forms and their controls', !/<form|<input|action=/i.test(out.emailForm) && /Email/.test(out.emailForm), out.emailForm);
   check('lintEmailMarkup reports classes, data attributes, media, relative links and unsupported link types',
     ['class', 'data-attribute', 'media', 'relative-href', 'link-type'].every((code) => out.lint.includes(code)), JSON.stringify(out.lint));
   check('formatted email output has no lint issues', out.lintClean.length === 0, JSON.stringify(out.lintClean));

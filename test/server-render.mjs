@@ -42,7 +42,12 @@ const hostile = server.sanitize('<p onclick="alert(1)">Hi<script>alert(2)</scrip
   '<form><input name="q"></form><svg><circle r="4"/></svg>');
 check('scripts, style blocks and their content are removed', !/<script|<style|background:url/i.test(hostile), hostile);
 check('event handlers are removed', !/onclick/i.test(hostile), hostile);
-check('iframes and form controls are removed', !/<iframe|<form|<input/i.test(hostile), hostile);
+check('iframes and inline SVG are removed', !/<iframe|<svg/i.test(hostile), hostile);
+check('form controls survive server rendering', /<form>/.test(hostile) && /<input name="q">/.test(hostile), hostile);
+const safeForm = server.render(`<form action="/contact" method="post" target="_top"><label for="mail">Email</label><input id="mail" name="email" type="email" required></form>`, { markup: 'html' }).html;
+check('a safe form keeps its action, method, target and labelled control', /<form[^>]*action="\/contact"/.test(safeForm) && /method="post"/i.test(safeForm) && /target="_top"/.test(safeForm) && /<label for="mail">Email<\/label>/.test(safeForm) && /type="email"/.test(safeForm), safeForm);
+const unsafeForm = server.render(`<form action="javascript:alert(1)" method="trace"><input name="x" type="file"></form>`, { markup: 'html' }).html;
+check('an unsafe form action and method are refused', !/javascript:/i.test(unsafeForm) && !/method="trace"/i.test(unsafeForm), unsafeForm);
 check('javascript: URLs are removed', !/javascript:/i.test(hostile), hostile);
 check('data: text/html images are removed', !/data:text\/html/i.test(hostile), hostile);
 check('allowed markup is kept', /<p>Hi<\/p>/.test(hostile) && /<a [^>]*target="_blank"[^>]*>link<\/a>/.test(hostile) && /rel="noopener noreferrer"/.test(hostile), hostile);

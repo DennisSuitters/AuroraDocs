@@ -27,10 +27,12 @@
   var strings = {
     en: { collabSynced: 'Document synced', collabConflict: 'Document changed elsewhere; your changes were kept on top', collabPeers: 'People editing',       collabOffline: 'Offline; changes will sync when the connection returns',
       collabMarkupMismatch: 'Another editor is using {remote} markup while this one is {local}; its changes were not applied.',
-      collabMarkupMatch: 'Both editors use {markup} markup again; changes are applied.' },
+      collabMarkupMatch: 'Both editors use {markup} markup again; changes are applied.',
+        collabMarkupKept: 'Kept {markup} markup; the other profile was not adopted.' },
     de: { collabSynced: 'Dokument abgeglichen', collabConflict: 'Dokument wurde anderswo geändert; Ihre Änderungen wurden darübergelegt', collabPeers: 'Personen bearbeiten', collabOffline: 'Offline; Änderungen werden bei Verbindung abgeglichen',
       collabMarkupMismatch: 'Ein anderes Fenster verwendet {remote}-Markup, dieses {local}; seine Änderungen wurden nicht übernommen.',
-      collabMarkupMatch: 'Beide Fenster verwenden wieder {markup}-Markup; Änderungen werden übernommen.' }
+      collabMarkupMatch: 'Beide Fenster verwenden wieder {markup}-Markup; Änderungen werden übernommen.',
+        collabMarkupKept: '{markup}-Markup beibehalten; das andere Profil wurde nicht übernommen.' }
   };
 
   function id() {
@@ -150,6 +152,8 @@
       // Peers can be in different markup profiles. Applying their HTML here would run it through
       // this editor's profile and flatten it, so mismatched peers are reported and not applied.
       var markupPeers = {};
+      var resolvingMarkup = false;
+      var remoteAttempts = Object.create(null);
       function sameMarkup(msg) {
         if (!msg.markup || msg.markup === ed.markup) {
           // A peer that switched back (or whose host reloaded with the same profile) can be applied
@@ -166,18 +170,37 @@
         if (!markupPeers[key]) {
           markupPeers[key] = true;
           markupPeers[String(msg.client) + '!blocked'] = true;
-          var detail = { client: msg.client, local: ed.markup, remote: msg.markup, blocked: true };
+          var detail = { client: msg.client, local: ed.markup, remote: msg.markup, blocked: true, resolved: false };
           ed.emit('collab-markup', detail);
           ed.emit('collab-markup-conflict', detail);
           ed.notify(ed.t('collabMarkupMismatch', { remote: msg.markup, local: ed.markup }), 'error', 5000);
           // A host can decide which profile wins. The switch goes through requestMarkup(), so a
           // switch that would lose formatting still asks or calls onMarkupChange first.
+          var attemptKey = String(msg.client) + ':' + String(msg.markup);
+          if (resolvingMarkup || remoteAttempts[attemptKey]) return false;
           var choice = typeof opts.resolveMarkupConflict === 'function'
             ? opts.resolveMarkupConflict.call(ed, detail, ed) : 'local';
           if (choice === 'remote' && typeof ed.requestMarkup === 'function') {
+            resolvingMarkup = true;
+            remoteAttempts[attemptKey] = true;
             ed.requestMarkup(msg.markup).then(function (ok) {
-              if (!ok) return;
+              resolvingMarkup = false;
+              detail.resolved = !!ok;
+              ed.emit('collab-markup-resolved', detail);
+              if (!ok) {
+                // Keep the conflict reported, but do not retry in a loop if the writer declined.
+                ed.notify(ed.t('collabMarkupKept', { markup: ed.markup }), 'info', 4000);
+                return;
+              }
               transport.send({ type: 'markup', client: opts.client, markup: ed.markup });
+              // The peer's last patch was ignored while the profiles differed; ask for a fresh
+              // snapshot now that both sides can accept one.
+              transport.send({ type: 'request', client: opts.client });
+              setTimeout(function () { delete remoteAttempts[attemptKey]; }, 10000);
+            }, function () {
+              resolvingMarkup = false;
+              delete remoteAttempts[attemptKey];
+              ed.emit('collab-markup-resolved', detail);
             });
           }
         }

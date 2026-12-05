@@ -427,13 +427,13 @@
       "contentFiles": [],
       "source": {
         "name": "collab/aurora-collab.js",
-        "bytes": 24186,
-        "sha256": "d04d8f011be5a1cfdc9065c8d498fd4fb9ca0746a1797e706459abac0b78e9a2"
+        "bytes": 25550,
+        "sha256": "785d9fc03d8c783d90df068df03db5c0c795c006735c8e853a7dbb576d64c19d"
       },
       "min": {
         "name": "collab/aurora-collab.min.js",
-        "bytes": 10831,
-        "sha256": "e8fcf4244fa98d267a649dfa1d719ef883e431262d1cd9646a473ef003de7251"
+        "bytes": 11384,
+        "sha256": "c69fc0af5bbc2989d684a832585b24ae119db22e7262b5a396195abc1aa4e3d3"
       }
     },
     {
@@ -698,13 +698,13 @@
       "contentFiles": [],
       "source": {
         "name": "link-check/aurora-link-check.js",
-        "bytes": 9253,
-        "sha256": "a13e425e3df8a6eb9f7b8765f096a5841bbc298bfcef91f8d5cc22eac258f0a6"
+        "bytes": 11674,
+        "sha256": "c4efcd36971b6caad9123e4a49c01d8a4d522719c7a94283ea488750f7e2b8ec"
       },
       "min": {
         "name": "link-check/aurora-link-check.min.js",
-        "bytes": 4152,
-        "sha256": "0ebfc7ea77ca40a4bcba7e6b60195ce3ed43cc4aa3fd4a0c3802040ccdf6addf"
+        "bytes": 5231,
+        "sha256": "9046c6e4dd95ed668311df15e04f3340fd6b532d75b4ab7cf2bd7dea6e812da5"
       }
     },
     {
@@ -762,6 +762,25 @@
         "name": "google-fonts/aurora-google-fonts.min.js",
         "bytes": 5866,
         "sha256": "7985a60b9bef176926e551c1dd1a06601338896c27dfbb7c65d8ec16d23f9a07"
+      }
+    },
+    {
+      "name": "forms",
+      "kind": "plugin",
+      "description": "Build and edit accessible HTML forms with a builder and quick field edits.",
+      "api": "forms-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "forms/aurora-forms.js",
+        "bytes": 38001,
+        "sha256": "17856e358a5778affcc54ca18447a219051e84731fad7b7f15998cb3f1933336"
+      },
+      "min": {
+        "name": "forms/aurora-forms.min.js",
+        "bytes": 22500,
+        "sha256": "a1f13b3615823a024281a064b0b10859186c09468595def47cfef6d26b8495ad"
       }
     }
   ]

@@ -245,7 +245,10 @@ run alt-prompt           node alt-prompt.mjs
 run footnotes            node footnotes.mjs
 run sanitiser            node san-check.mjs
 run sanitizer-parity     node sanitizer-parity.mjs
+run profile-parity       node profile-parity.mjs
+run forms                 node forms.mjs
 run link-check           node link-check.mjs
+run link-check-policy    node link-check-policy.mjs
 run link-types           node link-types.mjs
 run link-policy          node link-policy.mjs
 run size-reconcile       node size-reconcile.mjs

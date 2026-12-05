@@ -93,6 +93,28 @@ try {
   const metaFile = path.join(ROOT, 'filemanager', 'saved', phpId + '.markup.json');
   const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
   check('php writes versioned markup metadata atomically', meta.version === 1 && meta.markup === 'html', JSON.stringify(meta));
+  check('php checksums the saved HTML in its sidecar', /^sha256:[0-9a-f]{64}$/.test(meta.checksum || ''), String(meta.checksum));
+  const roundTrip = await fetch('http://127.0.0.1:' + phpPort + '/filemanager/save.php?id=' + phpId);
+  const roundTripJson = await roundTrip.json();
+  check('php returns the saved HTML with its sidecar', roundTrip.status === 200 && roundTripJson.ok === true
+    && roundTripJson.html === fs.readFileSync(phpFile, 'utf8') && roundTripJson.markup === 'html'
+    && roundTripJson.checksumValid === true, String(roundTrip.status));
+  const tamperId = phpId + 't';
+  const tamperFile = path.join(ROOT, 'filemanager', 'saved', tamperId + '.html');
+  await post(phpPort, tamperId, '<p>tampered</p>');
+  fs.writeFileSync(tamperFile, '<p>changed after save</p>');
+  const tampered = await fetch('http://127.0.0.1:' + phpPort + '/filemanager/save.php?id=' + tamperId);
+  check('php rejects HTML that no longer matches the checksum', tampered.status === 409, String(tampered.status));
+  const legacyId = phpId + 'l';
+  const legacyHtmlFile = path.join(ROOT, 'filemanager', 'saved', legacyId + '.html');
+  const legacyMetaFile = path.join(ROOT, 'filemanager', 'saved', legacyId + '.markup.json');
+  fs.writeFileSync(legacyHtmlFile, '<p>legacy</p>');
+  fs.writeFileSync(path.join(ROOT, 'filemanager', 'saved', legacyId + '.markup'), 'plain\n');
+  const legacy = await fetch('http://127.0.0.1:' + phpPort + '/filemanager/save.php?id=' + legacyId);
+  const legacyJson = await legacy.json();
+  check('php migrates a legacy sidecar and adds a checksum', legacy.status === 200 && legacyJson.migrated === true
+    && legacyJson.markup === 'plain' && /^sha256:/.test(legacyJson.checksum), JSON.stringify(legacyJson).slice(0, 160));
+  check('php writes the migrated sidecar back', /^sha256:/.test(JSON.parse(fs.readFileSync(legacyMetaFile, 'utf8')).checksum || ''));
   const badVersion = await post(phpPort, phpId, '<p>x</p>', 'html', '2');
   check('php rejects an unsupported metadata version', badVersion.status === 400, String(badVersion.status));
   const kept = fs.readFileSync(phpFile, 'utf8');
@@ -110,9 +132,11 @@ try {
   check('php endpoint runs', false, String(err.message || err));
 } finally {
   if (php) killed(php);
-  try { fs.unlinkSync(phpFile); } catch (e) {}
-  try { fs.unlinkSync(path.join(ROOT, 'filemanager', 'saved', phpId + '.markup')); } catch (e) {}
-  try { fs.unlinkSync(path.join(ROOT, 'filemanager', 'saved', phpId + '.markup.json')); } catch (e) {}
+  for (const suffix of ['.html', '.markup', '.markup.json']) {
+    for (const base of [phpId, phpId + 't', phpId + 'l']) {
+      try { fs.unlinkSync(path.join(ROOT, 'filemanager', 'saved', base + suffix)); } catch (e) {}
+    }
+  }
 }
 
 // ---------- Node endpoint ----------
@@ -141,6 +165,24 @@ try {
   check('node records the markup profile', fs.readFileSync(path.join(nodeDir, nodeId + '.markup'), 'utf8').trim() === 'email');
   const nodeMeta = JSON.parse(fs.readFileSync(path.join(nodeDir, nodeId + '.markup.json'), 'utf8'));
   check('node writes versioned markup metadata', nodeMeta.version === 1 && nodeMeta.markup === 'email', JSON.stringify(nodeMeta));
+  check('node checksums the saved HTML in its sidecar', /^sha256:[0-9a-f]{64}$/.test(nodeMeta.checksum || ''), String(nodeMeta.checksum));
+  const nodeRound = await fetch('http://127.0.0.1:' + nodePort + '/save?id=' + nodeId);
+  const nodeRoundJson = await nodeRound.json();
+  check('node returns the saved HTML with its sidecar', nodeRound.status === 200 && nodeRoundJson.ok === true
+    && nodeRoundJson.html === fs.readFileSync(nodeFile, 'utf8') && nodeRoundJson.markup === 'email'
+    && nodeRoundJson.checksumValid === true, String(nodeRound.status));
+  fs.writeFileSync(nodeFile, '<p>tampered</p>');
+  const nodeTampered = await fetch('http://127.0.0.1:' + nodePort + '/save?id=' + nodeId);
+  check('node rejects HTML that no longer matches the checksum', nodeTampered.status === 409, String(nodeTampered.status));
+  fs.writeFileSync(nodeFile, '<p>legacy</p>');
+  fs.writeFileSync(path.join(nodeDir, nodeId + '.markup'), 'plain\n');
+  fs.unlinkSync(path.join(nodeDir, nodeId + '.markup.json'));
+  const nodeLegacy = await fetch('http://127.0.0.1:' + nodePort + '/save?id=' + nodeId);
+  const nodeLegacyJson = await nodeLegacy.json();
+  check('node migrates a legacy sidecar and adds a checksum', nodeLegacy.status === 200
+    && nodeLegacyJson.migrated === true && nodeLegacyJson.markup === 'plain'
+    && /^sha256:/.test(nodeLegacyJson.checksum), JSON.stringify(nodeLegacyJson).slice(0, 160));
+  check('node writes the migrated sidecar back', /^sha256:/.test(JSON.parse(fs.readFileSync(path.join(nodeDir, nodeId + '.markup.json'), 'utf8')).checksum || ''));
   const badVersion = await fetch('http://127.0.0.1:' + nodePort + '/save', { method: 'POST', headers: { 'X-Aurora-Markup': 'email', 'X-Aurora-Markup-Version': '2' },
     body: (() => { const form = new FormData(); form.append('content', '<p>x</p>'); form.append('id', nodeId); return form; })() });
   check('node rejects an unsupported metadata version', badVersion.status === 400, String(badVersion.status));

@@ -21,7 +21,7 @@
   // options.icons = { bold: 'my/bold.svg' } or options.icons = { bold: '<svg ...>' }.
   var ICON_NAMES = [
     'bold', 'italic', 'underline', 'strike', 'clear', 'font', 'font-size', 'fore-color',
-    'back-color', 'block', 'block-type', 'align-left', 'align-center', 'align-right', 'ul', 'ol', 'indent',
+    'back-color', 'block-type', 'align-left', 'align-center', 'align-right', 'ul', 'ol', 'indent',
     'outdent', 'table', 'image', 'link', 'unlink', 'video', 'audio', 'code', 'save',
     'undo', 'redo', 'find', 'help', 'about', 'mention', 'class', 'word-count', 'paste',
     'file-manager', 'color-picker', 'justify', 'fullscreen',
@@ -30,7 +30,7 @@
     'a11y', 'dir-auto', 'dir-clear', 'dir-ltr', 'dir-rtl', 'footnote', 'linkcheck', 'templates', 'map',
     // Plugin icons added with the toolbar cleanup, one per plugin command.
     'snippets', 'toc', 'revisions', 'comment', 'comment-list', 'markdown', 'spellcheck',
-    'google-fonts', 'seo', 'cell-style', 'track', 'theme-select'
+    'google-fonts', 'seo', 'cell-style', 'track', 'theme-select', 'forms'
   ];
 
   // Built-in English strings. lang/<code>.json files override these. Keeping the
@@ -61,6 +61,12 @@
     saveFailed: 'Save failed', saveNoForm: 'No enclosing form to submit',
     markupConfirm: 'Switching to plain text or email markup rewrites the document and cannot be undone. Continue?',
     markupPersistWarn: 'Formatting was removed by the markup switch; autosave and saved drafts now hold the converted document.',
+    profileBadgeTitle: 'Document profile: {markup}. Open for link types and plugins.',
+    profileTitle: 'Document profile',
+    profileCurrent: 'Current profile', profileHtml: 'HTML', profileEmail: 'Email', profilePlain: 'Plain text',
+    profileLinks: 'Allowed link types', profilePlugins: 'Active plugins',
+    profileSkipped: 'Plugins off in this profile', profileMetadata: 'Save metadata version', profileNone: 'None',
+    profileHint: 'Switching profile may convert or remove formatting. The editor asks before a lossy switch when confirmMarkup is enabled.',
     markupContentLossWarn: 'Content added through {source} lost formatting the current markup profile cannot keep.',
     markupContinue: 'Continue',
     draftMarkupWarn: 'This draft has formatting the current markup profile cannot keep; restoring it drops that formatting.',
@@ -305,8 +311,14 @@
   function linkTypesFor(markup, overrides) {
     var mode = normalizeMarkup(markup);
     var custom = overrides && overrides[mode];
+    // A malformed override must not make every link unusable: a non-array falls back to the
+    // profile's policy. An empty array is intentional and means the host allows no link types.
     var list = Array.isArray(custom) ? custom : (MARKUP_LINK_TYPES[mode] || MARKUP_LINK_TYPES.html);
-    return list.filter(function (type) { return LINK_TYPES.indexOf(type) >= 0; });
+    var out = [];
+    list.forEach(function (type) {
+      if (LINK_TYPES.indexOf(type) >= 0 && out.indexOf(type) < 0) out.push(type);
+    });
+    return out;
   }
 
   /**
@@ -329,9 +341,23 @@
       var tel = normalizeLink('tel', v);
       return tel ? { type: 'tel', href: tel, text: v.replace(/^tel:/i, '') } : null;
     }
-    if (/^(?:https?:\/\/|www\.)/i.test(v) || /^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}(?:[/:?#]|$)/i.test(v)) {
+    if (/^(?:https?:\/\/|www\.)/i.test(v) || /^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}(?:[/:?#]|$)/.test(v)) {
+      // A bare host has no scheme to tell a domain from prose. Reject capitals and malformed
+      // labels so a typed sentence fragment such as "length.Typing" is not linked; an explicit
+      // http(s):// or www. address keeps the browser's own host validation.
+      if (!/^(?:https?:\/\/|www\.)/i.test(v)) {
+        if (/[A-Z]/.test(v)) return null;
+        if (/^\.|\.$|\.\.|^[0-9.]+$/.test(v)) return null;
+      }
       var web = normalizeLink('web', v);
-      return web ? { type: 'web', href: web, text: v } : null;
+      if (!web) return null;
+      if (!/^(?:https?:\/\/|www\.)/i.test(v)) {
+        try {
+          var host = new URL(web).hostname;
+          if (!host || host.indexOf('.') < 0 || /^\.|\.$/.test(host)) return null;
+        } catch (err) { return null; }
+      }
+      return { type: 'web', href: web, text: v };
     }
     return null;
   }
@@ -485,6 +511,14 @@
       var link = emailEmbedFallback(el, d);
       if (link) el.parentNode.replaceChild(link, el);
       else el.parentNode.removeChild(el);       // no address to point at
+    });
+    // An inbox has no form handling. Control and choice text is kept where it reads as content,
+    // but the controls and the form/fieldset wrappers go; a saved newsletter cannot post anywhere.
+    Array.prototype.forEach.call(content.querySelectorAll('input, select, textarea, button, option, optgroup, datalist, output'), function (el) {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    });
+    Array.prototype.forEach.call(content.querySelectorAll('form, fieldset, legend, label'), function (el) {
+      if (el.parentNode) AuroraDocs.unwrap(el);
     });
     // A link kind the email profile cannot carry loses its anchor but keeps its words. This is the
     // same policy the dialog and the linter use, so an sms: or tel: link cannot slip through
@@ -1495,9 +1529,11 @@
     this.cmHost = make('div', { class: 'aurora-cm-host', hidden: true });
     this.colorInput = make('input', { type: 'color', style: { position: 'absolute', width: '1px', height: '1px', opacity: '0', pointerEvents: 'none' }, tabindex: '-1', 'aria-hidden': 'true' });
     this.statusLeft = make('output', { class: 'aurora-left', 'aria-live': 'polite' });
+    this.profileBtn = make('button', { type: 'button', class: 'aurora-profile-badge', 'aria-haspopup': 'dialog' });
     this.statusDirty = make('span', { class: 'aurora-dirty' });
     this.statusExtra = make('span', { class: 'aurora-extra' });
-    this.statusRight = make('output', { class: 'aurora-right' }, [this.statusDirty, this.statusExtra]);
+    this.statusRight = make('output', { class: 'aurora-right' }, [this.profileBtn, this.statusDirty, this.statusExtra]);
+    this.profileBtn.addEventListener('click', function () { this.openModal('profile'); }.bind(this));
     // A full-width slot above the notice cells. Plugins such as search use it so their bar can span
     // the whole status row without taking the room that notices need.
     this.statusWide = make('div', { class: 'aurora-wide', hidden: 'hidden' });
@@ -1530,6 +1566,18 @@
       if (/^(INPUT|BUTTON|SELECT|TEXTAREA)$/.test(el.nodeName) && keptFields.indexOf(el) < 0) keptFields.push(el);
     });
     this._keptFields = keptFields;
+    // The same controls are also present in the container's HTML. Remove them from the content
+    // copy before it becomes editable, so a posts-once field is not duplicated inside the editor
+    // (and does not become a second form control with the same name).
+    var contentHolder = make('template');
+    AuroraDocs.setHTML(contentHolder, original);
+    Array.prototype.forEach.call(contentHolder.content.querySelectorAll('input[type="hidden"]'), function (el) {
+      el.parentNode.removeChild(el);
+    });
+    Array.prototype.forEach.call(contentHolder.content.children, function (el) {
+      if (/^(INPUT|BUTTON|SELECT|TEXTAREA)$/.test(el.nodeName)) el.parentNode.removeChild(el);
+    });
+    original = contentHolder.innerHTML;
     // Editing area gets the original content, sanitised. Then the original is removed.
     this._setEditableHTML(original);
     this._savedHTML = this.getHTML();
@@ -1663,7 +1711,7 @@
 
   AuroraDocs.prototype._initPlugins = function () {
     var self = this;
-    var pluginOpts = this.options.pluginOptions || {};
+    this._pluginEntries = Object.create(null);
     this.options.plugins.forEach(function (entry) {
       var wanted = typeof entry === 'string' ? entry : entry && entry.name;
       var resolved = typeof wanted === 'string' ? (LEGACY_PLUGIN_NAMES[wanted] || wanted) : wanted;
@@ -1672,33 +1720,83 @@
       }
       var plugin = typeof entry === 'string' ? pluginRegistry[resolved] : entry;
       if (!plugin) { console.warn('AuroraDocs: unknown plugin "' + wanted + '"'); return; }
-      var name = plugin.name;
-      if (self.plugins[name]) return;
-      // A plugin may declare the profiles it works in. In any other profile it is not initialised,
-      // so a widget that needs rich HTML cannot inject classes or media into email output.
-      var profiles = plugin.profiles || plugin.markup;
-      if (Array.isArray(profiles) && profiles.indexOf(self.markup) < 0) {
-        self._pluginSkipped[name] = profiles.slice();
-        return;
+      // Keep the definition, not just the instance: a later profile switch may need to initialize
+      // this plugin again. Inline plugin objects are kept as they were passed.
+      self._pluginEntries[plugin.name] = plugin;
+    });
+    this._syncPluginsForMarkup();
+    this._syncSkippedPlugins();
+  };
+
+  /** The profiles a plugin declares, or null when it works in every profile. */
+  function pluginProfiles(plugin) {
+    var profiles = plugin.profiles || plugin.markup;
+    return Array.isArray(profiles) ? profiles : null;
+  }
+
+  /** Initializes one plugin for this editor, exactly once. */
+  AuroraDocs.prototype._activatePlugin = function (name) {
+    var self = this;
+    var plugin = this._pluginEntries && this._pluginEntries[name];
+    if (!plugin || this.plugins[name]) return false;
+    var profiles = pluginProfiles(plugin);
+    if (profiles && profiles.indexOf(this.markup) < 0) return false;
+    var pluginStrings = plugin.strings && (plugin.strings[this.options.lang] || plugin.strings.en);
+    if (pluginStrings) Object.assign(this._strings, pluginStrings);
+    if (this._langOverrides) Object.assign(this._strings, this._langOverrides);
+    this.plugins[name] = plugin;
+    delete this._pluginSkipped[name];
+    var known = Object.create(null);
+    this.commands.forEach(function (cmd, key) { known[key] = true; });
+    var opts = (this.options.pluginOptions || {})[name] || {};
+    var api = plugin.init.call(plugin, this, opts);
+    this._pluginApi[name] = api && typeof api === 'object' ? api : {};
+    this._pluginCommands[name] = [];
+    this.commands.forEach(function (cmd, key) {
+      if (!known[key]) self._pluginCommands[name].push(key);
+    });
+    this.emit('plugin-active', { name: name, api: this._pluginApi[name] });
+    this._syncSkippedPlugins();
+    return true;
+  };
+
+  /**
+   * Removes a plugin's commands and API when the document profile no longer supports it. The
+   * plugin's editor-scoped listeners are its own to release on the 'plugin-inactive' event; the
+   * global destroy hook is not called because it may belong to another editor instance.
+   */
+  AuroraDocs.prototype._deactivatePlugin = function (name) {
+    var plugin = this.plugins[name];
+    if (!plugin) return false;
+    var commands = this._pluginCommands[name] || [];
+    commands.forEach(function (key) { this.commands.delete(key); }, this);
+    var api = this._pluginApi[name];
+    if (api && typeof api.destroy === 'function') {
+      try { api.destroy.call(api, this); } catch (err) { console.error('AuroraDocs plugin cleanup failed:', err); }
+    }
+    delete this.plugins[name];
+    delete this._pluginApi[name];
+    delete this._pluginCommands[name];
+    this.emit('plugin-inactive', { name: name });
+    this._syncSkippedPlugins();
+    return true;
+  };
+
+  /** Activates plugins the new profile supports and unloads those it does not. */
+  AuroraDocs.prototype._syncPluginsForMarkup = function () {
+    if (!this._pluginEntries) return;
+    var self = this;
+    Object.keys(this._pluginEntries).forEach(function (name) {
+      var plugin = self._pluginEntries[name];
+      var profiles = pluginProfiles(plugin);
+      var supported = !profiles || profiles.indexOf(self.markup) >= 0;
+      if (supported) {
+        if (self.plugins[name]) return;
+        self._activatePlugin(name);
+      } else {
+        if (self.plugins[name]) self._deactivatePlugin(name);
+        if (!self._pluginSkipped[name]) self._pluginSkipped[name] = profiles.slice();
       }
-      // A plugin ships en/de; another language uses its English defaults until the language
-      // file translates the keys (which happens just below).
-      var pluginStrings = plugin.strings && (plugin.strings[self.options.lang] || plugin.strings.en);
-      if (pluginStrings) Object.assign(self._strings, pluginStrings);
-      // A language file may translate plugin strings too; it wins over the plugin's defaults.
-      if (self._langOverrides) Object.assign(self._strings, self._langOverrides);
-      self.plugins[name] = plugin;
-      // Commands a plugin registers are recorded here, so unloading it removes exactly those and
-      // leaves the core commands (and another plugin's) alone.
-      var known = Object.create(null);
-      self.commands.forEach(function (cmd, key) { known[key] = true; });
-      // Per-instance API: stored on this editor only, so instances never share state.
-      var api = plugin.init.call(plugin, self, pluginOpts[name] || {});
-      self._pluginApi[name] = api && typeof api === 'object' ? api : {};
-      self._pluginCommands[name] = [];
-      self.commands.forEach(function (cmd, key) {
-        if (!known[key]) self._pluginCommands[name].push(key);
-      });
     });
     this._syncSkippedPlugins();
   };
@@ -1709,6 +1807,7 @@
     var names = Object.keys(this._pluginSkipped || {});
     if (names.length) this.root.setAttribute('data-plugin-skipped', names.join(' '));
     else this.root.removeAttribute('data-plugin-skipped');
+    if (typeof this._syncProfileBadge === 'function') this._syncProfileBadge();
   };
 
   /** Active and profile-skipped plugins, with the profiles each skipped plugin supports. */
@@ -1720,6 +1819,35 @@
     return { active: Object.keys(this.plugins), skipped: skipped, markup: this.markup };
   };
   AuroraDocs.prototype.getSkippedPlugins = function () { return this.pluginStatus().skipped; };
+
+
+  /**
+   * The document contract a host can show to a writer: profile, allowed link types, active and
+   * skipped plugins, and the save-metadata schema the reference endpoints understand.
+   */
+  AuroraDocs.prototype.profileInfo = function () {
+    var status = this.pluginStatus();
+    return {
+      markup: this.markup,
+      linkTypes: linkTypesFor(this.markup, this.options.markupLinkTypes),
+      activePlugins: status.active,
+      skippedPlugins: status.skipped,
+      metadataVersion: 1
+    };
+  };
+
+  /** Keeps the small status-bar profile button in step with the document contract. */
+  AuroraDocs.prototype._syncProfileBadge = function () {
+    if (!this.profileBtn) return;
+    var info = this.profileInfo();
+    var skipped = Object.keys(info.skippedPlugins).length;
+    var name = this.markup === 'plain' ? this.t('profilePlain') : this.markup === 'email' ? this.t('profileEmail') : this.t('profileHtml');
+    this.profileBtn.textContent = name + (skipped ? ' · ' + skipped : '');
+    this.profileBtn.title = this.t('profileBadgeTitle', { markup: name })
+      + (skipped ? ' ' + this.t('pluginsSkipped') + ': ' + skipped : '');
+    this.profileBtn.setAttribute('aria-label', this.profileBtn.title);
+    this.profileBtn.setAttribute('data-markup', this.markup);
+  };
 
   /* ---------- content ---------- */
 
@@ -2257,6 +2385,9 @@
     if (!this.editable || !this.root) return this;
     this.root.setAttribute('data-markup', next);
     this._applyEditingSurface();
+    // A plugin may exist only in some profiles (forms in HTML, for example). Initialize or unload
+    // it before the core commands are refreshed, so the new bar reflects the new profile.
+    this._syncPluginsForMarkup();
     // Re-registering the core commands is what brings a command the profile turned off back.
     if (typeof this._refreshCoreCommands === 'function') {
       this._refreshCoreCommands();
@@ -2886,7 +3017,14 @@
     this._pastePlain = false;
     var source = clipboardMarkup(plain ? '' : html);
     if (source.markup && source.markup !== this.markup) {
-      this.emit('markupclipboard', { from: source.markup, to: this.markup });
+      // Name what the conversion costs as well as the two profiles. The status slot is an
+      // aria-live output, so the same report is announced to a screen reader.
+      var clipboardChange = this._lossesIn(source.html, this.markup);
+      if (clipboardChange) {
+        clipboardChange.from = source.markup;
+        clipboardChange.to = this.markup;
+      }
+      this.emit('markupclipboard', { from: source.markup, to: this.markup, change: clipboardChange });
       this.notify(this.t('markupClipboard', { from: source.markup, to: this.markup }), 'info', 3500);
     }
     html = source.html;
@@ -3296,7 +3434,18 @@
       "td",
       "th",
       "colgroup",
-      "col"
+      "col",
+      "form",
+      "fieldset",
+      "legend",
+      "label",
+      "input",
+      "select",
+      "option",
+      "optgroup",
+      "textarea",
+      "button",
+      "datalist"
     ],
     "attrs": {
       "*": [
@@ -3375,6 +3524,89 @@
       ],
       "colgroup": [
         "span"
+      ],
+      "form": [
+        "action",
+        "method",
+        "target",
+        "enctype",
+        "autocomplete",
+        "novalidate",
+        "name",
+        "rel"
+      ],
+      "fieldset": [
+        "disabled",
+        "name"
+      ],
+      "legend": [],
+      "label": [
+        "for"
+      ],
+      "input": [
+        "type",
+        "name",
+        "value",
+        "placeholder",
+        "required",
+        "disabled",
+        "readonly",
+        "checked",
+        "min",
+        "max",
+        "step",
+        "pattern",
+        "autocomplete",
+        "minlength",
+        "maxlength",
+        "size",
+        "multiple",
+        "accept",
+        "list"
+      ],
+      "select": [
+        "name",
+        "required",
+        "disabled",
+        "multiple",
+        "size",
+        "autocomplete"
+      ],
+      "option": [
+        "value",
+        "selected",
+        "disabled",
+        "label"
+      ],
+      "optgroup": [
+        "label",
+        "disabled"
+      ],
+      "textarea": [
+        "name",
+        "rows",
+        "cols",
+        "placeholder",
+        "required",
+        "disabled",
+        "readonly",
+        "minlength",
+        "maxlength",
+        "autocomplete",
+        "wrap"
+      ],
+      "button": [
+        "type",
+        "name",
+        "value",
+        "disabled",
+        "formmethod",
+        "formtarget",
+        "formenctype",
+        "formnovalidate"
+      ],
+      "datalist": [
+        "id"
       ]
     },
     "styles": [
@@ -3408,14 +3640,15 @@
     "urlAttrs": [
       "href",
       "src",
-      "poster"
+      "poster",
+      "action"
     ],
     "schemes": {
       "href": "^(https?:|mailto:|tel:|sms:|#|/|\\.|[^:]*$)",
       "default": "^(https?:|mailto:|tel:|sms:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|bmp)|video/|audio/))",
       "img": "^(https?:|mailto:|tel:|sms:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|svg\\+xml|bmp)|video/|audio/))"
     },
-    "dropWithContent": "^(script|style|iframe|object|embed|noscript|template|frame|frameset|applet|form|input|button|select|textarea|svg|math|link|meta|base)$",
+    "dropWithContent": "^(script|style|iframe|object|embed|noscript|template|frame|frameset|applet|svg|math|link|meta|base)$",
     "dataAttrPattern": "^data-(mention|mention-id|figure-caption|note)$",
     "classPattern": "^[\\w-]{1,64}$",
     "classPrefixDeny": "aurora-",
@@ -3616,6 +3849,64 @@
     if (name === 'a' && el.getAttribute('target') && el.getAttribute('target') !== '_blank' && el.getAttribute('target') !== '_self') {
       el.removeAttribute('target');
     }
+    cleanFormAttributes(el, name);
+  }
+
+  // Form controls are allowed so the forms plugin can save a real form. The attributes that decide
+  // where data goes or what a control does are pinned to a short safe set; everything else is just
+  // text. Form controls never execute script, and a URL-valued action still goes through safeUrl().
+  var FORM_TAGS = { form: 1, fieldset: 1, legend: 1, label: 1, input: 1, select: 1, option: 1,
+    optgroup: 1, textarea: 1, button: 1, datalist: 1 };
+  var INPUT_TYPES = { text: 1, email: 1, search: 1, tel: 1, url: 1, number: 1, range: 1, date: 1,
+    time: 1, 'datetime-local': 1, month: 1, week: 1, color: 1, checkbox: 1, radio: 1, submit: 1,
+    reset: 1, button: 1 };
+  var FORM_ENCTYPES = { 'application/x-www-form-urlencoded': 1, 'multipart/form-data': 1, 'text/plain': 1 };
+  var FORM_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,63}$/;
+  function dropInvalid(el, attr, ok) { if (!ok) el.removeAttribute(attr); }
+  function cleanFormAttributes(el, name) {
+    if (!FORM_TAGS[name]) return;
+    if (name === 'form') {
+      var method = String(el.getAttribute('method') || '').toLowerCase();
+      if (method && method !== 'get' && method !== 'post') el.removeAttribute('method');
+      var target = el.getAttribute('target');
+      if (target && ['_self', '_blank', '_parent', '_top'].indexOf(target) < 0) el.removeAttribute('target');
+      var enctype = String(el.getAttribute('enctype') || '').toLowerCase();
+      if (enctype && !FORM_ENCTYPES[enctype]) el.removeAttribute('enctype');
+      if (el.getAttribute('target') === '_blank') el.setAttribute('rel', 'noopener noreferrer');
+    }
+    if (name === 'input') {
+      var type = String(el.getAttribute('type') || 'text').toLowerCase();
+      if (!INPUT_TYPES[type]) el.removeAttribute('type');
+      else if (type !== 'text') el.setAttribute('type', type);
+    }
+    if (name === 'button') {
+      var btype = String(el.getAttribute('type') || 'submit').toLowerCase();
+      if (btype !== 'submit' && btype !== 'reset' && btype !== 'button') el.removeAttribute('type');
+      var bmethod = String(el.getAttribute('formmethod') || '').toLowerCase();
+      if (bmethod && bmethod !== 'get' && bmethod !== 'post') el.removeAttribute('formmethod');
+      var btarget = el.getAttribute('formtarget');
+      if (btarget && ['_self', '_blank', '_parent', '_top'].indexOf(btarget) < 0) el.removeAttribute('formtarget');
+    }
+    if (name === 'input' || name === 'select' || name === 'textarea' || name === 'button') {
+      var fieldName = el.getAttribute('name');
+      if (fieldName !== null) dropInvalid(el, 'name', FORM_NAME.test(fieldName));
+    }
+    ['rows', 'cols', 'size', 'minlength', 'maxlength', 'span'].forEach(function (attr) {
+      if (!el.hasAttribute(attr)) return;
+      var n = Number(el.getAttribute(attr));
+      if (!isFinite(n) || n < 0 || n > 10000) el.removeAttribute(attr);
+      else el.setAttribute(attr, String(Math.floor(n)));
+    });
+    ['min', 'max', 'step'].forEach(function (attr) {
+      var v = el.getAttribute(attr);
+      if (v !== null && (v.length > 40 || /[\u0000-\u001F\u007F<>]/.test(v))) el.removeAttribute(attr);
+    });
+    var pattern = el.getAttribute('pattern');
+    if (pattern !== null && (pattern.length > 200 || /[\u0000-\u001F\u007F]/.test(pattern))) el.removeAttribute('pattern');
+    var list = el.getAttribute('list');
+    if (list !== null && !FORM_NAME.test(list)) el.removeAttribute('list');
+    var forId = el.getAttribute('for');
+    if (forId !== null && !FORM_NAME.test(forId)) el.removeAttribute('for');
   }
 
   /**
@@ -8590,6 +8881,35 @@
       api.foot.appendChild(cancel);
       api.foot.appendChild(ok);
       ok.focus();
+    });
+
+    // A writer-facing view of the document contract: why a link cannot be inserted, why a plugin
+    // is off, and which save-metadata version the reference endpoints will write.
+    this.registerModal('profile', function (api) {
+      var ed = this;
+      var info = ed.profileInfo ? ed.profileInfo() : { markup: ed.markup, linkTypes: [], activePlugins: [], skippedPlugins: {}, metadataVersion: 1 };
+      var labels = {
+        html: ed.t('profileHtml'), email: ed.t('profileEmail'), plain: ed.t('profilePlain')
+      };
+      function row(label, value) {
+        return make('div', { class: 'aurora-profile-row' }, [
+          make('span', { class: 'aurora-profile-key', text: label }),
+          make('span', { class: 'aurora-profile-value', text: value })
+        ]);
+      }
+      var skipped = Object.keys(info.skippedPlugins);
+      var body = make('div', { class: 'aurora-profile-dialog' }, [
+        row(ed.t('profileCurrent'), labels[info.markup] || info.markup),
+        row(ed.t('profileLinks'), info.linkTypes.length ? info.linkTypes.join(', ') : ed.t('profileNone')),
+        row(ed.t('profilePlugins'), info.activePlugins.length ? info.activePlugins.join(', ') : ed.t('profileNone')),
+        skipped.length ? row(ed.t('profileSkipped'), skipped.map(function (name) {
+          return name + ' (' + (info.skippedPlugins[name] || []).join(', ') + ')';
+        }).join(', ')) : null,
+        row(ed.t('profileMetadata'), String(info.metadataVersion)),
+        make('p', { class: 'aurora-hint', text: ed.t('profileHint') })
+      ]);
+      api.body.appendChild(body);
+      footButtons(api, ed.t('close'), api.close);
     });
 
     this.registerModal('filemanager', function (api, opts) {

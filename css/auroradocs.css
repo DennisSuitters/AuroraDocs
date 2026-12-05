@@ -718,12 +718,12 @@
 }
 .aurora-contextmenu button, .aurora-contextmenu .aurora-cm-item {
   display: flex; align-items: center; gap: 16px; width: 100%; padding: 6px 14px; border: 0; background: transparent;
-  color: inherit; font: inherit; text-align: left; cursor: pointer;
+  color: inherit; font: inherit; text-align: start; cursor: pointer;
 }
 /* The label takes the free space and the shortcut sits on the right, muted. */
 .aurora-contextmenu .aurora-cm-label { flex: 1 1 auto; min-width: 0; }
 .aurora-contextmenu .aurora-cm-kbd {
-  margin-left: auto; white-space: nowrap; font: 12px ui-monospace, Menlo, Consolas, monospace;
+  margin-inline-start: auto; white-space: nowrap; font: 12px ui-monospace, Menlo, Consolas, monospace;
   color: var(--aurora-muted, #5f6673); background: transparent; border: 0;
 }
 .aurora-contextmenu button:hover, .aurora-contextmenu button:focus-visible { background: var(--aurora-btn-hover); outline: none; }
@@ -749,8 +749,14 @@
 .aurora.aurora-theme-dark .aurora-limit.is-warning { color: #fcd34d; }
 .aurora.aurora-theme-dark .aurora-limit.is-full { color: #fca5a5; }
 .aurora.aurora-theme-dark { --aurora-dirty: #fcd34d; } /* light amber on the dark status bar */
-.aurora-contextmenu .aurora-cm-row { display: flex; gap: 6px; align-items: center; padding: 4px 14px; }
-.aurora-contextmenu .aurora-cm-row input, .aurora-contextmenu .aurora-cm-row select { font: inherit; padding: 2px 4px; width: 72px; background: var(--aurora-bg); color: var(--aurora-fg); border: 1px solid var(--aurora-border); border-radius: 3px; }
+.aurora-contextmenu .aurora-cm-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 4px 14px; }
+.aurora-contextmenu .aurora-cm-row .aurora-cm-row { flex: 1 1 100%; min-width: 0; padding: 0; }
+.aurora-contextmenu .aurora-cm-row input, .aurora-contextmenu .aurora-cm-row select { font: inherit; padding: 2px 4px; width: 72px; min-width: 0; background: var(--aurora-bg); color: var(--aurora-fg); border: 1px solid var(--aurora-border); border-radius: 3px; }
+@media (max-width: 640px) {
+  .aurora-contextmenu .aurora-cm-row .aurora-cm-row input, .aurora-contextmenu .aurora-cm-row .aurora-cm-row select { flex: 1 1 48px; width: auto; }
+  .aurora-contextmenu .aurora-cm-row .aurora-cm-row select:first-child { flex-grow: 2; flex-basis: 64px; }
+  .aurora-contextmenu .aurora-cm-row .aurora-cm-row button { flex: 0 0 auto; white-space: nowrap; }
+}
 
 /* ---------- Dialogs (native <dialog>, created and removed on demand) ---------- */
 .aurora-dialog, .aurora.aurora-theme-light {
@@ -1427,3 +1433,57 @@ code { overflow-wrap: anywhere; }
    its aurora- prefix is stripped by the sanitiser, so it never reaches saved HTML. */
 .aurora .aurora-editable img.aurora-img-broken { outline: 2px dashed #b91c1c; outline-offset: 2px; }
 
+
+/* Document profile badge and its explanation dialog. */
+.aurora-status .aurora-profile-badge {
+  margin-right: 6px; padding: 0 6px; border: 1px solid var(--aurora-border); border-radius: 999px;
+  background: transparent; color: var(--aurora-muted); font: 10.5px/1.8 system-ui, sans-serif;
+  cursor: pointer; vertical-align: middle;
+}
+.aurora-status .aurora-profile-badge:hover { color: var(--aurora-fg); border-color: var(--aurora-fg); }
+.aurora-profile-row { display: flex; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--aurora-border); font-size: 13px; }
+.aurora-profile-row:last-of-type { border-bottom: 0; }
+.aurora-profile-key { flex: 0 0 42%; color: var(--aurora-muted); }
+.aurora-profile-value { flex: 1 1 auto; overflow-wrap: anywhere; }
+.aurora-profile-dialog .aurora-hint { margin-top: 10px; }
+
+/* Forms plugin: the saved form needs a readable baseline even without page CSS. */
+/* Forms plugin builder and field editor. */
+.aurora-dialog [hidden] { display: none !important; }
+.ad-form-builder .ad-form-elements-title { margin: 18px 0 8px; font-size: 14px; }
+.ad-form-builder .ad-form-input, .ad-form-element-modal .ad-form-input { box-sizing: border-box; padding: 5px 7px; font: inherit; color: var(--aurora-fg); background: var(--aurora-bg); border: 1px solid var(--aurora-border); border-radius: 4px; }
+.ad-form-builder .aurora-hint, .ad-form-element-modal .aurora-hint { unicode-bidi: plaintext; }
+.ad-form-element-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; padding: 5px; margin-bottom: 6px; border: 1px solid var(--aurora-border); border-radius: 6px; background: var(--aurora-bg); }
+.ad-form-element-row.is-selected { outline: 2px solid var(--aurora-accent); outline-offset: -2px; }
+.ad-form-element-main { display: flex; align-items: baseline; gap: 8px; min-width: 0; width: 100%; padding: 6px 8px; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.ad-form-element-main:hover { background: var(--aurora-tb-bg); }
+.ad-form-element-type { flex: 0 0 auto; color: var(--aurora-muted); font-size: 12px; }
+.ad-form-element-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ad-form-row-actions { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+.ad-form-icon { display: inline-flex; align-items: center; justify-content: center; width: 30px; min-width: 30px; height: 30px; padding: 0; }
+.ad-form-add { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.ad-form-add .ad-form-input { flex: 1 1 auto; min-width: 0; width: auto; }
+.ad-form-add .aurora-btn { flex: 0 0 auto; }
+.ad-form-modal-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+@media (max-width: 560px) {
+  .ad-form-builder .aurora-field, .ad-form-element-modal .aurora-field { grid-template-columns: 1fr; gap: 3px; }
+  .ad-form-builder .ad-form-input, .ad-form-element-modal .ad-form-input { width: 100%; }
+  .ad-form-element-row { grid-template-columns: minmax(0, 1fr); }
+  .ad-form-row-actions { justify-content: flex-end; }
+  .ad-form-add { flex-wrap: wrap; }
+  .ad-form-add .ad-form-input { flex-basis: 100%; }
+}
+.aurora-editable .ad-form { border: 1px solid var(--aurora-border); border-radius: 8px; padding: 12px; margin: 8px 0; }
+.aurora-editable .ad-form-field { margin: 0 0 10px; }
+.aurora-editable .ad-form-field > label, .aurora-editable .ad-form-field > legend { display: block; font-weight: 600; margin-bottom: 3px; }
+.aurora-editable .ad-form-choice { display: block; font-weight: 400; margin: 2px 0; }
+.aurora-editable .ad-form input:not([type="checkbox"]):not([type="radio"]), .aurora-editable .ad-form select, .aurora-editable .ad-form textarea {
+  box-sizing: border-box; width: 100%; padding: 6px 8px; border: 1px solid var(--aurora-border); border-radius: 5px;
+  background: var(--aurora-bg); color: var(--aurora-fg); font: inherit;
+}
+.aurora-editable .ad-form textarea { resize: vertical; min-height: 72px; }
+.aurora-editable .ad-form-submit { font: inherit; padding: 6px 14px; border: 1px solid var(--aurora-accent); border-radius: 6px; background: var(--aurora-accent); color: #fff; cursor: pointer; }
+.aurora-editable .ad-form-block { margin: 10px 0; }
+
+[dir="rtl"] .aurora-profile-key, .aurora[dir="rtl"] .aurora-profile-key { text-align: right; }
+[dir="rtl"] .aurora-profile-row, .aurora[dir="rtl"] .aurora-profile-row { flex-direction: row-reverse; }

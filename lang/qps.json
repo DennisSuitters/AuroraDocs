@@ -291,5 +291,17 @@
   "draftDiscarded": "Dráft díscárdéd  ⟦pseudo⟧",
   "draftTooLarge": "Dráft nót sávéd: thé dócúmént ís lárgér thán thé dráft límít. Sávé yóúr wórk tó kéép ít.  ⟦pseudo⟧",
   "draftStorageFull": "Dráft nót sávéd: brówsér stórágé ís fúll. Sávé yóúr wórk tó kéép ít.  ⟦pseudo⟧",
-  "draftOtherTab": "Anóthér táb sávéd á dráft fór thís dócúmént. Sávíng héré wíll réplácé ít.  ⟦pseudo⟧"
+  "draftOtherTab": "Anóthér táb sávéd á dráft fór thís dócúmént. Sávíng héré wíll réplácé ít.  ⟦pseudo⟧",
+  "profileBadgeTitle": "Dócúмént prófílé: {markup}. Ópéń fór líńk typés áńd plúgíńs.  ⟦pseudo⟧",
+  "profileTitle": "Dócúмént prófílé",
+  "profileCurrent": "Cúrréńt prófílé  ⟦pseudo⟧",
+  "profileHtml": "HTML  ⟦pseudo⟧",
+  "profileEmail": "Éмáíl  ⟦pseudo⟧",
+  "profilePlain": "Pláíń téxt  ⟦pseudo⟧",
+  "profileLinks": "Állówéd líńk typés  ⟦pseudo⟧",
+  "profilePlugins": "Áctívé plúgíńs  ⟦pseudo⟧",
+  "profileSkipped": "Plúgíńs óff íń thís prófílé  ⟦pseudo⟧",
+  "profileMetadata": "Sávé métádátá vérsíóń  ⟦pseudo⟧",
+  "profileNone": "Nóńé  ⟦pseudo⟧",
+  "profileHint": "Swítchíńg prófílé máy cóńvért ór réмóvé fórмáttíńg.  ⟦pseudo⟧"
 }

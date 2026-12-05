@@ -12,7 +12,7 @@ Two reference endpoints ship with the project and are exercised on every test ru
 ```bash
 # The PHP demo refuses to run without this, so a copied folder is not an open write endpoint.
 AURORA_DEMO_ENABLED=1 php -S 127.0.0.1:8080
-node examples/save-endpoint/server.mjs   # 127.0.0.1:8090 by default
+node examples/save-endpoint/server.mjs   # 127.0.0.1:8099 by default
 ```
 
 Copy one, replace the write with your database or CMS, and keep the sanitising step. The flag is a
@@ -33,15 +33,24 @@ The editor sends `multipart/form-data`:
 
 Both reference endpoints accept the header or the field, reject any value other than `html`,
 `plain` or `email`, and write `<id>.markup` beside `<id>.html`. The reference endpoints also write
-`<id>.markup.json` as `{ "version": 1, "markup": "…", "saved": "…" }`; both files are written to a
-temporary name and renamed into place, so a crash cannot leave half a profile beside a complete
-document. That sidecar is the simplest form of the round trip: a page rendering the document can put
-`data-markup="<value>"` on the editor host and
-the profile comes back without the host repeating the option.
+`<id>.markup.json` as `{ "version": 1, "markup": "…", "saved": "…", "checksum": "sha256:…",
+"checksumAlgorithm": "sha256" }`; both files are written to a temporary name and renamed into place,
+so a crash cannot leave half a profile beside a complete document. The checksum is over the exact
+bytes of the saved HTML, so a later reader can tell whether the document and its metadata still
+describe the same save.
 
-A successful response is JSON with `ok: true` plus whatever the host wants to return
-(`bytes` and `saved` in the references). Non-2xx responses, or `ok: false`, make `save()` reject and
-leave the draft in place, so the writer does not lose work.
+Both references read a document back with `GET <endpoint>?id=<id>`, returning
+`{ ok, id, html, markup, markupVersion, saved, checksum, checksumValid, migrated }`. A sidecar written
+before checksums existed is migrated on that read: the profile comes from the legacy `<id>.markup`
+file, the checksum is added and written back, and `migrated` is `true`. A document whose bytes no
+longer match its sidecar answers `409` instead of serving content with misleading metadata. A `GET`
+with no `id` still answers `405`, so the save route is not a document browser. That sidecar is the
+simplest form of the round trip: a page rendering the document can put `data-markup="<value>"` on the
+editor host and the profile comes back without the host repeating the option.
+
+A successful save response is JSON with `ok: true` plus whatever the host wants to return
+(`bytes`, `saved` and `checksum` in the references). Non-2xx responses, or `ok: false`, make `save()`
+reject and leave the draft in place, so the writer does not lose work.
 
 ```js
 AuroraDocs.create('#editor', {

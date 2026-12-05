@@ -291,5 +291,17 @@
   "draftDiscarded": "Entwurf verworfen",
   "draftTooLarge": "Entwurf nicht gespeichert: Das Dokument ist größer als die Entwurfsgrenze. Speichern Sie Ihre Arbeit, um sie zu behalten.",
   "draftStorageFull": "Entwurf nicht gespeichert: Der Browserspeicher ist voll. Speichern Sie Ihre Arbeit, um sie zu behalten.",
-  "draftOtherTab": "Ein anderer Tab hat einen Entwurf für dieses Dokument gespeichert. Speichern hier ersetzt ihn."
+  "draftOtherTab": "Ein anderer Tab hat einen Entwurf für dieses Dokument gespeichert. Speichern hier ersetzt ihn.",
+  "profileBadgeTitle": "Dokumentprofil: {markup}. Öffnen für Linktypen und Plugins.",
+  "profileTitle": "Dokumentprofil",
+  "profileCurrent": "Aktuelles Profil",
+  "profileHtml": "HTML",
+  "profileEmail": "E-Mail",
+  "profilePlain": "Nur Text",
+  "profileLinks": "Erlaubte Linktypen",
+  "profilePlugins": "Aktive Plugins",
+  "profileSkipped": "Plugins in diesem Profil deaktiviert",
+  "profileMetadata": "Speicher-Metadatenversion",
+  "profileNone": "Keine",
+  "profileHint": "Ein Profilwechsel kann Formatierung umwandeln oder entfernen. Bei aktiviertem confirmMarkup fragt der Editor vor einem verlustbehafteten Wechsel."
 }

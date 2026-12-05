@@ -27,7 +27,7 @@ const cases = [
   { name: 'srcset duplicate descriptor', html: '<img src="/a.jpg" alt="a" srcset="/a.jpg 1x, /b.jpg 1x">', must: ['alt="a"'], mustNot: [/srcset=/i] },
   { name: 'picture with a source', html: '<picture><source srcset="/a.webp 1x" type="image/webp"><img src="/a.jpg" alt="a"></picture>', must: [/<picture>/, /<source /, /srcset=/], mustNot: [] },
   { name: 'figure caption', html: '<figure><img src="/a.jpg" alt="a"><figcaption>A caption</figcaption></figure>', must: [/<figure>/, /<figcaption>A caption<\/figcaption>/], mustNot: [] },
-  { name: 'form control in content', html: '<p>x<input name="csrf" value="y"></p>', must: ['x'], mustNot: [/<input/i] }
+  { name: 'form control in content', html: '<p>x<input name="csrf" value="y" onfocus="alert(1)"></p>', must: [/<input name="csrf" value="y">/], mustNot: [/onfocus/i] }
 ];
 
 const phpCode = `
