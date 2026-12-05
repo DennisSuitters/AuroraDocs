@@ -132,7 +132,12 @@
     init: function (ed, options) {
       var opts = Object.assign({
         room: 'default', url: null, name: 'Guest', client: id(), color: null,
-        debounce: 180, endpoint: null, token: null, saveDebounce: 1000, onStatus: null
+        debounce: 180, endpoint: null, token: null, saveDebounce: 1000, onStatus: null,
+        // A peer that switched profile while this client also switched can be resolved by the host.
+        // Return 'remote' to follow that peer (through requestMarkup, so a lossy switch still asks)
+        // or 'local' to keep this document's profile. The default keeps the local profile and reports
+        // the conflict, so a remote peer can never silently rewrite the document contract.
+        resolveMarkupConflict: null
       }, options || {});
       var tokenValue = typeof opts.token === 'function' ? opts.token({ room: opts.room }) : opts.token;
       opts.user = { id: opts.client, name: opts.name, color: opts.color || '#4f46e5' };
@@ -161,8 +166,20 @@
         if (!markupPeers[key]) {
           markupPeers[key] = true;
           markupPeers[String(msg.client) + '!blocked'] = true;
-          ed.emit('collab-markup', { client: msg.client, local: ed.markup, remote: msg.markup, blocked: true });
+          var detail = { client: msg.client, local: ed.markup, remote: msg.markup, blocked: true };
+          ed.emit('collab-markup', detail);
+          ed.emit('collab-markup-conflict', detail);
           ed.notify(ed.t('collabMarkupMismatch', { remote: msg.markup, local: ed.markup }), 'error', 5000);
+          // A host can decide which profile wins. The switch goes through requestMarkup(), so a
+          // switch that would lose formatting still asks or calls onMarkupChange first.
+          var choice = typeof opts.resolveMarkupConflict === 'function'
+            ? opts.resolveMarkupConflict.call(ed, detail, ed) : 'local';
+          if (choice === 'remote' && typeof ed.requestMarkup === 'function') {
+            ed.requestMarkup(msg.markup).then(function (ok) {
+              if (!ok) return;
+              transport.send({ type: 'markup', client: opts.client, markup: ed.markup });
+            });
+          }
         }
         return false;
       }

@@ -13,6 +13,7 @@
  * they drift. iframe is intentionally absent: only the browser editor's YouTube check may keep
  * an embed, and a server should not be the place that decides that.
  */
+import { linkTypesFor, typeOfHref, SAFE_HREF } from '../scripts/link-policy.mjs';
 
 export const ALLOWED_TAGS = [
   'p', 'br', 'span', 'div', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del', 'ins', 'sub', 'sup',
@@ -54,10 +55,17 @@ const STYLE_VALUE_DENY = /url\s*\(|expression\s*\(|javascript:|@import|\\/i;
 const TRANSFORM_OK = /^rotate\(\s*-?\d{1,3}(\.\d+)?deg\s*\)$/;
 const DATA_IMAGE_SVG = /^data:image\/(png|jpe?g|gif|webp|svg\+xml|bmp)/i;
 const DATA_MEDIA = /^data:(image\/(png|jpe?g|gif|webp|bmp)|video\/|audio\/)/i;
-const SAFE_URL = /^(https?:|mailto:|tel:|sms:|#|\/|\.|[^:]*$)/i;
+const SAFE_URL = SAFE_HREF;
 
 const MAX_DEPTH = 200;
 const MAX_LENGTH = 5 * 1024 * 1024;
+const MARKUP_MODES = ['html', 'plain', 'email'];
+
+/** The profile in a render call. Unknown or missing values keep the rich-HTML default. */
+export function normalizeMarkup(value) {
+  const v = value == null ? '' : String(value).trim().toLowerCase();
+  return MARKUP_MODES.includes(v) ? v : 'html';
+}
 
 function escapeText(value) {
   return String(value).replace(/[<>]/g, (c) => (c === '<' ? '&lt;' : '&gt;'));
@@ -120,7 +128,7 @@ function cleanClass(value) {
     .join(' ');
 }
 
-function cleanAttrs(tag, rawAttrs, issues) {
+function cleanAttrs(tag, rawAttrs, issues, opts = {}) {
   const allowed = ALLOWED_ATTRS['*'].concat(ALLOWED_ATTRS[tag] || []);
   const out = [];
   for (const [name, value] of rawAttrs) {
@@ -135,6 +143,13 @@ function cleanAttrs(tag, rawAttrs, issues) {
     if (URL_ATTRS.has(an) && !isSafeUrl(value, { allowSvg: an === 'src' && tag === 'img' })) {
       issues.push({ level: 'warning', message: 'dropped unsafe ' + an });
       continue;
+    }
+    if (an === 'href' && tag === 'a' && opts.markup) {
+      const type = typeOfHref(value);
+      if (type && !linkTypesFor(opts.markup).includes(type)) {
+        issues.push({ level: 'warning', message: 'dropped ' + type + ' link outside the ' + opts.markup + ' profile' });
+        continue;
+      }
     }
     if (an === 'srcset' && !isSafeSrcset(value)) {
       issues.push({ level: 'warning', message: 'dropped unsafe srcset' });
@@ -254,7 +269,7 @@ export function sanitize(html, opts = {}) {
       break;
     }
 
-    const attrs = cleanAttrs(tag.name, tag.attrs, issues);
+    const attrs = cleanAttrs(tag.name, tag.attrs, issues, opts);
     out += '<' + tag.name + attrs.map(([n, v]) => ' ' + n + '="' + escapeAttr(v) + '"').join('') + '>';
     // A void element never opens a level, whether or not the source wrote a trailing slash.
     if (!VOID.has(tag.name) && !tag.selfClosing) stack.push(tag.name);
@@ -275,18 +290,43 @@ export function toText(html) {
     .trim();
 }
 
+/** Removes the markup an email client drops, leaving inline styles and ordinary blocks. */
+export function emailMarkup(clean) {
+  return String(clean)
+    .replace(/<\/?picture\b[^>]*>/gi, '')
+    .replace(/<source\b[^>]*\/?>/gi, '')
+    .replace(/<(video|audio)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+    .replace(/<(video|audio)\b[^>]*\/?>/gi, '')
+    .replace(/\s(?:class|id|srcset|sizes|data-[\w-]+)="[^"]*"/gi, '')
+    .replace(/\s(?:class|id|srcset|sizes|data-[\w-]+)='[^']*'/gi, '')
+    .replace(/\s(?:class|id|srcset|sizes|data-[\w-]+)=[^\s>]+/gi, '');
+}
+
+/** The stored markup written in one profile, matching the browser's formatMarkup(). */
+export function formatMarkup(html, markup, opts = {}) {
+  const mode = normalizeMarkup(markup);
+  const clean = sanitize(html, Object.assign({}, opts, { markup: mode }));
+  if (mode === 'plain') {
+    return toText(clean).split(/\n/).map((line) => '<p>' + escapeText(line) + '</p>').join('');
+  }
+  return mode === 'email' ? emailMarkup(clean) : clean;
+}
+
 /**
  * Renders stored editor HTML for reading. `className` is the wrapper's class, `lang` sets the
- * language of the content, and `issues` reports what the sanitiser removed.
+ * language of the content, `markup` renders the saved profile ('html', 'plain' or 'email'), and
+ * `issues` reports what the sanitiser removed.
  */
 export function render(html, opts = {}) {
   const issues = [];
-  const clean = sanitize(html, Object.assign({}, opts, { issues }));
+  const markup = normalizeMarkup(opts.markup);
+  const clean = formatMarkup(html, markup, Object.assign({}, opts, { issues }));
   const lang = opts.lang ? ' lang="' + escapeAttr(opts.lang) + '"' : '';
   const dir = opts.dir ? ' dir="' + escapeAttr(opts.dir) + '"' : '';
   const cls = ['aurora-render'].concat(opts.className ? String(opts.className).split(/\s+/) : []).join(' ');
   return {
-    html: '<article class="' + escapeAttr(cls) + '"' + lang + dir + '>' + clean + '</article>',
+    html: '<article class="' + escapeAttr(cls) + '" data-markup="' + markup + '"' + lang + dir + '>' + clean + '</article>',
+    markup,
     issues
   };
 }

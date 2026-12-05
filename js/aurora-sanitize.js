@@ -173,6 +173,7 @@
       "poster"
     ],
     "schemes": {
+      "href": "^(https?:|mailto:|tel:|sms:|#|/|\\.|[^:]*$)",
       "default": "^(https?:|mailto:|tel:|sms:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|bmp)|video/|audio/))",
       "img": "^(https?:|mailto:|tel:|sms:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|svg\\+xml|bmp)|video/|audio/))"
     },

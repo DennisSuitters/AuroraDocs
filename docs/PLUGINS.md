@@ -134,6 +134,9 @@ AuroraDocs.registerPlugin({
 });
 ```
 
+A skipped plugin is listed by `editor.pluginStatus()` and `getSkippedPlugins()`, the editor root
+carries `data-plugin-skipped` with its name, and the About dialog names the profiles it supports.
+
 In `markup: 'plain'` that plugin is not initialised, so it cannot add a toolbar button, a toolbar
 layout or content the profile would strip. Omit `profiles` for a plugin that works everywhere. The
 editor keeps the skipped names in `editor._pluginSkipped`; the plugin stays registered, so a later
@@ -161,7 +164,7 @@ What the shipped plugins need in each profile:
 | `markdown`, `docx`, `office-paste`, `spreadsheet-paste` | Import and paste become text or tables and are flattened; export still works from the plain document. | Import is fine; export writes the email copy. |
 | `templates`, `blocks`, `snippets`, `example`, `class-menu`, `code-lang`, `cell-style`, `google-fonts`, `slash`, `link-suggest` | Commands insert rich markup, so they stay off; their content is flattened. | Classes and ids are stripped, so inline styles must carry the look. |
 | `footnotes`, `comments`, `revisions`, `track-changes`, `mention`, `math` | Content is lost (marks, anchors, widgets). | `id` anchors and classes are stripped: footnote back-links and resolved comments lose their targets. |
-| `collab` | Peers on another profile are reported, not applied. | Same rule: the mismatch is reported instead of flattening a peer's copy. |
+| `collab` | Peers on another profile are reported, not applied. | Same rule: the mismatch is reported instead of flattening a peer's copy. A host can set `resolveMarkupConflict(detail, editor)` to return `'remote'` and adopt the peer's profile through `requestMarkup()`; the default keeps the local profile. |
 | `map` | The saved tiles are pictures, so the map does not survive plain text. | The tile grid is many images; the credit link stays when the grid is stripped. |
 | `offline` | Its draft is the plain copy, as every draft is. | Its draft is the email copy. |
 

@@ -73,16 +73,22 @@ try {
       js: href('<a href="javascript:alert(1)">x</a>'),
       data: href('<a href="data:text/html,x">x</a>'),
       file: href('<a href="file:///etc/passwd">x</a>'),
-      tab: href('<a href="java\tscript:alert(1)">x</a>')
+      blob: href('<a href="blob:https://example.com/x">x</a>'),
+      credentials: href('<a href="https://user:pass@example.com/x">x</a>'),
+      tab: href('<a href="java\tscript:alert(1)">x</a>'),
+      newline: href('<a href="java\nscript:alert(1)">x</a>'),
+      entity: href('<a href="&#106;avascript:alert(1)">x</a>')
     };
   });
   check('the sanitiser keeps https, mailto, tel and sms',
     schemes.https && schemes.mailto && schemes.tel && schemes.sms,
     JSON.stringify(schemes));
   check('the sanitiser matches a scheme case-insensitively', schemes.upper === 'SMS:+15550100', String(schemes.upper));
-  check('the sanitiser drops javascript, data and file links',
-    schemes.js === null && schemes.data === null && schemes.file === null, JSON.stringify(schemes));
-  check('the sanitiser drops a tab-split javascript link', schemes.tab === null, String(schemes.tab));
+  check('the sanitiser drops javascript, data, file and blob links',
+    schemes.js === null && schemes.data === null && schemes.file === null && schemes.blob === null, JSON.stringify(schemes));
+  check('the sanitiser keeps credentials in an HTTPS URL for the browser to handle', schemes.credentials === 'https://user:pass@example.com/x', String(schemes.credentials));
+  check('the sanitiser drops tab-, newline- and entity-split javascript links',
+    schemes.tab === null && schemes.newline === null && schemes.entity === null, JSON.stringify(schemes));
 
   const modal = await p.evaluate(async () => {
     const ed = window.auroraEditors.top;
@@ -169,6 +175,56 @@ try {
     };
   });
   check('an invalid typed link is refused and the dialog stays open', rejected.open && rejected.links === 0, JSON.stringify(rejected));
+
+  const profiles = await p.evaluate(() => ({
+    email: AuroraDocs.linkTypesFor('email'),
+    plain: AuroraDocs.linkTypesFor('plain'),
+    telBlocked: AuroraDocs.normalizeLink('tel', '+15550100', 'email'),
+    telAllowed: AuroraDocs.normalizeLink('tel', '+15550100', 'html'),
+    detected: AuroraDocs.detectLink('writer@example.com'),
+    emailFormat: AuroraDocs.formatMarkup('<p><a href="sms:+15550100">Text me</a></p>', 'email')
+  }));
+  check('the email profile carries web and email links only', profiles.email.join(',') === 'web,email' && profiles.telBlocked === null && profiles.telAllowed === 'tel:+15550100', JSON.stringify(profiles));
+  check('the plain profile carries no links and detection finds an email', profiles.plain.length === 0 && profiles.detected && profiles.detected.type === 'email', JSON.stringify(profiles));
+  check('email formatting unwraps a link type the profile cannot carry', !/sms:/.test(profiles.emailFormat) && /Text me/.test(profiles.emailFormat), profiles.emailFormat);
+
+  const autolink = await p.evaluate(() => {
+    const ed = window.auroraEditors.top;
+    ed.setMarkup('html');
+    ed.setHTML('<p>example.com</p>');
+    const text = ed.editable.querySelector('p').firstChild;
+    const range = document.createRange();
+    range.setStart(text, text.nodeValue.length);
+    range.collapse(true);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    const made = ed._autolinkBeforeCaret();
+    const a = ed.editable.querySelector('a');
+    return made && a && a.getAttribute('href') === 'https://example.com' && a.textContent === 'example.com';
+  });
+  check('typing a bare web address autolinks it', autolink === true, String(autolink));
+
+  const dialogA11y = await p.evaluate(async () => {
+    const ed = window.auroraEditors.top;
+    if (ed.closeModals) ed.closeModals();
+    ed.setHTML('<p>Link text</p>');
+    const range = document.createRange();
+    range.selectNodeContents(ed.editable);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    await ed.openModal('link', {});
+    await new Promise((r) => setTimeout(r, 120));
+    const dlg = document.querySelector('.aurora-dialog[data-modal="link"]');
+    const url = dlg && dlg.querySelector('input[aria-label="URL"]');
+    const hint = dlg && dlg.querySelector('.aurora-link-hint');
+    const described = url && url.getAttribute('aria-describedby');
+    if (url) { url.value = 'http://example.com'; url.dispatchEvent(new Event('input', { bubbles: true })); }
+    const https = dlg && dlg.querySelector('input[type="checkbox"]');
+    return { described: described, hasHint: !!hint, httpsShown: !!(https && !https.closest('label')?.hidden), text: hint && hint.textContent };
+  });
+  check('the link dialog connects its hint and offers an HTTPS upgrade', dialogA11y.described && dialogA11y.hasHint && dialogA11y.httpsShown, JSON.stringify(dialogA11y));
 
   check('no page errors', errs.length === 0, errs.join(' | '));
 } finally {

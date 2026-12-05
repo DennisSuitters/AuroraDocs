@@ -80,7 +80,7 @@ const text = server.toText('<h1>Title</h1><p>One &amp; two</p><ul><li>Item</li><
 check('toText returns readable plain text', /Title\n+One & two/.test(text) && /Item/.test(text), JSON.stringify(text));
 
 const rendered = server.render('<p>Hello</p>', { lang: 'de', dir: 'rtl', className: 'prose' });
-check('render wraps the content with language and direction', /<article class="aurora-render prose" lang="de" dir="rtl">/.test(rendered.html), rendered.html);
+check('render wraps the content with language and direction', /<article class="aurora-render prose" data-markup="html" lang="de" dir="rtl">/.test(rendered.html), rendered.html);
 const reported = server.render('<p onclick="x">y</p>');
 check('render reports what it removed', reported.issues.length > 0, JSON.stringify(reported.issues));
 

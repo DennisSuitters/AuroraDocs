@@ -8,6 +8,16 @@ First complete version. A plain JavaScript WYSIWYG editor with no `document.exec
 isolated instances, and a plugin API. Built up in these areas:
 
 ### Editing
+- Size budget: reconciled ceilings were raised for the profile link policy, standalone autolink guard, clipboard conversion, versioned save metadata and collaboration conflict resolver.
+- Size budget: reconciled ceilings were raised for the profile link policy, clipboard conversion, versioned save metadata and collaboration conflict resolver.
+- Each markup profile now carries its own link policy. Rich HTML keeps web, email, phone and SMS links; email keeps only web and email links; plain text carries none. `linkTypes` and `markupLinkTypes` override the list, the dialog filters its types and warns about a mismatch, pasting a bare typed address becomes a link, and `lintEmailMarkup()` reports `link-type` for an unsupported scheme. The policy lives in `sanitizer/rules.json`, with the Worker-safe mirror in `scripts/link-policy.mjs` and a parity test.
+- Copying and pasting between editors preserves the source profile: the copied fragment names it in `data-aurora-markup`, a paste into another profile converts it and reports `{ from, to }` through `markupclipboard`, and `formatMarkup()` unwraps an `sms:` or `tel:` anchor in email output instead of leaving a dead link.
+- The reference save endpoints write a versioned `.markup.json` sidecar (with the legacy `.markup` file kept for older readers), atomically and only for metadata version 1. The editor sends `X-Aurora-Markup-Version: 1`; a version the server does not know is a 400 rather than a guess.
+- `render()` and `formatMarkup()` accept the profile on the server as well: plain text, email attribute stripping and profile link filtering are shared with the browser, and the server returns the profile it actually rendered as `markup`.
+- A plugin skipped by the current profile is visible: the root carries `data-plugin-skipped`, `pluginStatus()` and `getSkippedPlugins()` report it, and the About dialog lists the profiles each plugin supports. Collaboration accepts `resolveMarkupConflict(detail, editor)` returning `'remote'`, so a host can choose the peer's profile instead of blocking every patch.
+- Ribbon fields keep their icon above their label for Paragraph styles, Font family, Font size, Text colour and Background colour. Justify is a labelled field like Fullscreen, and all Home-tab icons share the same top edge.
+- Size budget: reconciled ceilings were raised for the documented profile link policy and autolink options.
+- Size budget: reconciled ceilings were raised for the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout, and for the generated demo, example, language and reference payloads.
 - Size budgets: the core, lite and full bundles, the collaboration, Markdown and link-check plugins and the playground, plugin-demo and example payloads were raised for typed links, profile round-trip, email lint, plugin profiles and drop handling.
 - A saved document can carry its profile back: when no `markup` option is passed, the editor reads `data-markup` from its host, and `destroy({ restore: true })` writes it beside the restored document. `AuroraDocs.render()` takes `{ markup }` for a read-only view, and a dropped HTML selection now goes through `insertHTML()` instead of the browser's own insertion, so the sanitiser and the profile both apply. `test/markup-integration.mjs` covers reload, render and both drop paths.
 - Links have a type in the dialog: Web address, Email address, Phone number or SMS number. Each writes its own scheme (`https:`, `mailto:`, `tel:`, `sms:`, optionally with an SMS body), checks the value before writing the `href`, and refuses an invalid value without closing. `AuroraDocs.normalizeLink()` and `linkTypeOf()` are the same checks for hosts; the sanitiser, Node renderer and PHP endpoint keep exactly those schemes plus `http`, relative paths and anchors, and drop `javascript:`, `data:`, `file:` and every other one. `test/link-types.mjs` covers the four types and the scheme list.
@@ -1309,8 +1319,8 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `index.d.ts` declares the options, every documented method, the built-in events and the plugin
   API. `package.json` gains `types`, an `exports` map, `unpkg`/`jsdelivr`, `homepage` and `author`;
   `test/types.mjs` compiles a usage fixture with `tsc --strict`.
-- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (63.5 KB
-  gzip against 68.1 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (127.0 KB
+- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (65.3 KB
+  gzip against 70.0 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (129.0 KB
   gzip). Both ship readable twins and source maps, and `build-min.mjs --check` covers all 39
   outputs. `test/build-variants.mjs` loads each bundle alone.
 - `AuroraDocs.loadPlugins(names, opts)` reads `plugins/manifest.json`, resolves `requires` and

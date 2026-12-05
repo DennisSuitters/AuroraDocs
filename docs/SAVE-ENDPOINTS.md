@@ -27,12 +27,16 @@ The editor sends `multipart/form-data`:
 |---|---|
 | `content` | The document HTML, already sanitised in the browser. |
 | `X-Aurora-Markup` header | Always sent by an AJAX save: `html`, `plain` or `email`. Validate it and store it beside the HTML so a later edit opens the same profile. |
+| `X-Aurora-Markup-Version` header | The sidecar schema version, currently `1`. Reject an unsupported value with 400 instead of guessing how a future sidecar should be read. |
 | `markup` | With `save.markupField: 'markup'`: the same profile as a form field, for a native form post or an endpoint that reads fields only. |
 | `id` | The editor's `id` option, or the container id. |
 
 Both reference endpoints accept the header or the field, reject any value other than `html`,
-`plain` or `email`, and write `<id>.markup` beside `<id>.html`. That sidecar is the simplest form of
-the round trip: a page rendering the document can put `data-markup="<value>"` on the editor host and
+`plain` or `email`, and write `<id>.markup` beside `<id>.html`. The reference endpoints also write
+`<id>.markup.json` as `{ "version": 1, "markup": "…", "saved": "…" }`; both files are written to a
+temporary name and renamed into place, so a crash cannot leave half a profile beside a complete
+document. That sidecar is the simplest form of the round trip: a page rendering the document can put
+`data-markup="<value>"` on the editor host and
 the profile comes back without the host repeating the option.
 
 A successful response is JSON with `ok: true` plus whatever the host wants to return

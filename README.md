@@ -147,10 +147,10 @@ instead of the `js/aurora-*.js` list above, then add the plugins you use. See [B
 
 Two more bundles cover the common cases:
 
-- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (440.9 KB, 127.0 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
+- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (447.9 KB, 129.0 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
   [builder.html](builder.html) shows the real size of each plugin and copies the script tags for
   just the set you choose.
-- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (229.0 KB, 63.5 KB gzip, against 68.1 KB for the full core). Tables already in the content still load, sanitise
+- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (235.5 KB, 65.3 KB gzip, against 70.0 KB for the full core). Tables already in the content still load, sanitise
   and save; the table button and dialog are simply absent.
 
 ### Loading plugins without script tags
@@ -389,6 +389,8 @@ Every option has a default. Pass only what you change.
 | `toolbarStyle` | `'icons'` | With `toolbarMenus`: `'icons'` shows each menu as an icon button; `'text'` shows the four menus as a text menu bar across the top of the toolbar. Each menu has its icon and an underlined letter: I (Insert), R (Review), V (View), M (More). With the bar focused, the letter opens its menu, and Left and Right move between menus. After the menus the bar keeps the text-level commands (history, paragraph type, font and size, inline formatting, colours, lists, indentation, alignment, quote, text direction) and the one-click Code view, Fullscreen, Find and Table of contents buttons. Ignored when `toolbarMenus` is off. |
 | `locked` | `false` | View only. The editing area cannot be edited, the toolbar is hidden and cannot be shown (not by hover, focus or the pin), and the context menu offers only **Print** and **Full screen**. Shortcuts that edit are refused. Print and full screen still work. Set at init, or change it with `setLocked()`. |
 | `markup` | `'html'` | The document language. `'html'` is the rich HTML editor; `'plain'` turns the formatting, insert, table, list, alignment, code-block and source-view commands off, and also any command that has not opted in with `plainSafe: true` (plugin commands included), and writes one paragraph per line of text; `'email'` keeps the rich editor but writes newsletter-safe markup (inline styles only, no classes, ids, `srcset`, `sizes` or `data-*`, no `<picture>`, video, audio or iframe — a removed player becomes a link to its URL, or its poster image linked there, with relative addresses made absolute). `features` can turn one command back on, `setMarkup()` switches at run time (cancellable through `confirmMarkup` or `onMarkupChange`), and `AuroraDocs.formatMarkup(html, mode)` converts stored HTML without an editor. |
+| `markupLinkTypes` | `null` | Link types each profile can carry. `null` uses the built-in policy (HTML `web`, `email`, `tel`, `sms`; email `web`, `email`; plain none); an object such as `{ email: ['web', 'email', 'tel'] }` is merged over it. |
+| `autolink` | `true` | Turn a pasted or typed URL, email address or phone number into a typed link. `false` keeps pasted text literal. |
 | `features` | `{}` | Turn toolbar commands on or off, for example `{ strike: false, video: false }`. All are on by default except `alignLeft`, `alignCenter` and `alignRight`: alignment is in the Justify dropdown, so those three are off. Turn them on with `{ alignLeft: true }` if you want separate buttons. |
 | `shortcuts` | `{ enabled: true, keys: {} }` | Keyboard shortcuts. Override a key with `keys: { bold: 'Mod+Alt+B' }`. |
 | `colors` | 16 swatches | Palette for the colour pickers. |
