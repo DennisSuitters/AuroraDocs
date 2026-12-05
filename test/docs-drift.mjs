@@ -10,6 +10,7 @@ import fs from 'fs';
 import path from 'path';
 import vm from 'node:vm';
 import { measureBuffer } from '../scripts/compressed-size.mjs';
+import { DOC_PAGES } from '../scripts/docs-pages.mjs';
 import { fileURLToPath } from 'url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -27,6 +28,7 @@ function check(name, pass, detail) {
 const README = read('README.md');
 const API = read('docs/API.md');
 const FILES = read('docs/FILES.md');
+const PLUGIN_REF = read('docs/PLUGIN-REFERENCE.md');
 const OPTIONS = read('docs/OPTIONS.md');
 const DTS = read('index.d.ts');
 
@@ -206,12 +208,12 @@ const pluginNames = new Set(shippedPlugins.map((p) => p.name));
 
 /* ---------- shipped plugin catalog ---------- */
 
-// The API reference carries the site's plugin index in Markdown. Keep it equal to the manifest and
-// make its example references real pages, or the primary documentation drifts from what ships.
-const catalogStart = API.indexOf('### Shipped plugins');
-const catalogEnd = API.indexOf('### Writing a plugin', catalogStart);
+// The plugin reference carries the site's plugin index in Markdown. Keep it equal to the manifest
+// and make its example references real pages, or the primary documentation drifts from what ships.
+const catalogStart = PLUGIN_REF.indexOf('### Shipped plugins');
+const catalogEnd = PLUGIN_REF.indexOf('### Writing a plugin', catalogStart);
 const catalogRows = catalogStart >= 0 && catalogEnd > catalogStart
-  ? API.slice(catalogStart, catalogEnd).split('\n').filter((line) => line.startsWith('| `')).map((line) => {
+  ? PLUGIN_REF.slice(catalogStart, catalogEnd).split('\n').filter((line) => line.startsWith('| `')).map((line) => {
     const cells = line.split('|').map((cell) => cell.trim());
     return {
       name: (cells[1].match(/`([^`]+)`/) || [])[1],
@@ -405,6 +407,26 @@ check('the demo options block names every option and nested field',
     : missingDemoInterfaces.length
       ? 'index.d.ts is missing ' + missingDemoInterfaces.join(', ')
       : 'index.html does not name: ' + missingFromDemo.join(', '));
+
+/* ---------- the generated-page table ---------- */
+
+// The page/source table in docs/DEVELOPING.md is the only place a contributor learns which Markdown
+// source a generated page comes from, so it has to name every page the manifest builds. Two pages
+// had been missing from it for a release before this check existed.
+const DEVELOPING = read('docs/DEVELOPING.md');
+const tableStart = DEVELOPING.indexOf('| Generated page | Source |');
+const tableEnd = DEVELOPING.indexOf('**Plugin folders.**', tableStart);
+const listedPages = new Set();
+if (tableStart >= 0 && tableEnd > tableStart) {
+  DEVELOPING.slice(tableStart, tableEnd).split('\n').filter((line) => line.startsWith('|')).forEach((line) => {
+    const first = line.split('|')[1] || '';
+    for (const m of first.matchAll(/`([^`]+)`/g)) listedPages.add(m[1]);
+  });
+}
+const missingPages = DOC_PAGES.map((page) => page.target).filter((target) => !listedPages.has(target));
+check('the generated-page table names every page in the manifest',
+  tableStart >= 0 && missingPages.length === 0,
+  tableStart < 0 ? 'the table is missing from docs/DEVELOPING.md' : 'docs/DEVELOPING.md does not name: ' + missingPages.join(', '));
 
 console.log(ok + '/' + total + ' documentation drift checks pass');
 process.exit(ok === total ? 0 : 1);

@@ -32,6 +32,9 @@ const API = read('docs/API.md');
 // The guide is part of the documentation too: a few editor methods (the theme name, the dialog
 // transitions) are documented there rather than in the API reference.
 const GUIDE = read('README.md');
+// The plugin reference is part of the documentation too: plugin methods such as `addFont()` are
+// described where the plugin that provides them is documented.
+const PLUGIN_REF = read('docs/PLUGIN-REFERENCE.md');
 
 /* ---------- the type's public surface ---------- */
 
@@ -96,17 +99,17 @@ for (const line of API.slice(eventsStart, commandsStart).split('\n')) {
 }
 
 /**
- * A method is described when it has a row in the public method tables, or when the reference or the
- * guide shows a call to it in backticks (`editor.themeName()`). A bare mention is not a description:
- * it does not say what the method does or what it returns.
+ * A method is described when it has a row in the public method tables, or when the reference, the
+ * plugin reference or the guide shows a call to it in backticks (`editor.themeName()`). A bare
+ * mention is not a description: it does not say what the method does or what it returns.
  */
 const described = (name) => tableMethods.has(name) ||
-  new RegExp('`[^`\\n]*\\b' + name + '\\s*\\([^`\\n]*`').test(API + '\n' + GUIDE);
+  new RegExp('`[^`\\n]*\\b' + name + '\\s*\\([^`\\n]*`').test(API + '\n' + PLUGIN_REF + '\n' + GUIDE);
 
 /* ---------- checks ---------- */
 
 const undescribed = [...typedMethods].filter((name) => !described(name)).sort();
-check('every method on AuroraEditor is described in docs/API.md or README.md', undescribed.length === 0,
+check('every method on AuroraEditor is described in the documentation', undescribed.length === 0,
   undescribed.map((name) => 'AuroraEditor declares "' + name + '()", but no method-table row or backticked call describes it').join('\n'));
 
 const missingFromTypes = [...tableMethods].filter((name) => !typedMethods.has(name)).sort();

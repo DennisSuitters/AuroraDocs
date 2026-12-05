@@ -19,12 +19,15 @@ unless it names a plugin; plugin files are optional and listed at the end.
 - Spell-check toggle and a language-aware editing surface.
 - Word and character count with a selection count.
 - Document outline, block outlines and a heading navigation panel.
+- Three markup profiles: rich HTML (the default), plain text with the formatting commands hidden, and
+  email HTML whose output is inline-styled and free of `<picture>`, video, audio and iframes, with
+  each removed player left as a link to its URL (or its poster image) so the clip stays reachable.
 - Read-only mode and a full view-only lock.
 - Source view using CodeMirror or a plain textarea fallback, with HTML/XML/JS/CSS/Markdown/Python/SQL/PHP modes.
 
 ## Links, media and blocks
 
-- Link dialog with quick links, edit, unlink, link suggestions and a link checker.
+- Link dialog with typed web, email, phone and SMS links, quick links, edit, unlink, link suggestions and a link checker.
 - Image insert, edit, replace, resize with locked proportions, rotation, alt-text prompts, decorative
   images and an image file manager.
 - Responsive images: `<picture>`, `<source>`, `srcset`, `sizes`, `loading` and `decoding`.
@@ -138,7 +141,7 @@ The ribbon adds large labelled buttons, group captions and contextual Table, Ima
 ## Plugins
 
 All 38 optional plugin files are listed with their dependencies and demonstrating examples in the
-[shipped plugin catalog](API.md#shipped-plugins). They cover:
+[shipped plugin catalog](PLUGIN-REFERENCE.md#shipped-plugins). They cover:
 
 `office-paste`, `spreadsheet-paste`, `class-menu`, `mention`, `templates`,
 `markdown` (with `markdown-core`), `toc`, `revisions`, `track-changes`, `comments`, `limit`,

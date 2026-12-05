@@ -31,11 +31,13 @@ const PAYLOADS = {
   keepMarkup: '<p>Hello <strong>world</strong></p>'
 };
 
-function post(port, id, html) {
+function post(port, id, html, markup) {
   const form = new FormData();
   form.append('content', html);
   form.append('id', id);
-  return fetch('http://127.0.0.1:' + port + '/filemanager/save.php', { method: 'POST', body: form });
+  return fetch('http://127.0.0.1:' + port + '/filemanager/save.php', {
+    method: 'POST', body: form, headers: markup ? { 'X-Aurora-Markup': markup } : {}
+  });
 }
 
 async function waitFor(fn, label) {
@@ -89,6 +91,13 @@ try {
   }
   const kept = fs.readFileSync(phpFile, 'utf8');
   check('php keeps ordinary markup', /<strong>world<\/strong>/.test(kept), kept.slice(0, 80));
+  check('php records the default markup profile', fs.readFileSync(path.join(ROOT, 'filemanager', 'saved', phpId + '.markup'), 'utf8').trim() === 'html');
+  const emailRes = await post(phpPort, phpId, '<p><strong>Letter</strong></p>', 'email');
+  const emailJson = await emailRes.json();
+  check('php records the profile sent in the header', emailJson.markup === 'email'
+    && fs.readFileSync(path.join(ROOT, 'filemanager', 'saved', phpId + '.markup'), 'utf8').trim() === 'email', JSON.stringify(emailJson));
+  const badRes = await post(phpPort, phpId, '<p>x</p>', 'markdown');
+  check('php rejects an unknown markup profile', badRes.status === 400, String(badRes.status));
   const get = await fetch('http://127.0.0.1:' + phpPort + '/filemanager/save.php');
   check('php refuses GET', get.status === 405, String(get.status));
 } catch (err) {
@@ -96,6 +105,7 @@ try {
 } finally {
   if (php) killed(php);
   try { fs.unlinkSync(phpFile); } catch (e) {}
+  try { fs.unlinkSync(path.join(ROOT, 'filemanager', 'saved', phpId + '.markup')); } catch (e) {}
 }
 
 // ---------- Node endpoint ----------
@@ -110,7 +120,7 @@ try {
   });
   await waitFor(() => fetch('http://127.0.0.1:' + nodePort + '/', { method: 'GET' }), 'node');
   for (const [name, html] of Object.entries(PAYLOADS)) {
-    const res = await fetch('http://127.0.0.1:' + nodePort + '/save', { method: 'POST', body: (() => {
+    const res = await fetch('http://127.0.0.1:' + nodePort + '/save', { method: 'POST', headers: { 'X-Aurora-Markup': 'email' }, body: (() => {
       const form = new FormData();
       form.append('content', html);
       form.append('id', nodeId);
@@ -121,6 +131,10 @@ try {
     assertClean('node ' + name + ' is sanitised', fs.readFileSync(nodeFile, 'utf8'));
   }
   check('node keeps ordinary markup', /<strong>world<\/strong>/.test(fs.readFileSync(nodeFile, 'utf8')));
+  check('node records the markup profile', fs.readFileSync(path.join(nodeDir, nodeId + '.markup'), 'utf8').trim() === 'email');
+  const badNode = await fetch('http://127.0.0.1:' + nodePort + '/save', { method: 'POST', headers: { 'X-Aurora-Markup': 'markdown' },
+    body: (() => { const form = new FormData(); form.append('content', '<p>x</p>'); form.append('id', nodeId); return form; })() });
+  check('node rejects an unknown markup profile', badNode.status === 400, String(badNode.status));
   const get = await fetch('http://127.0.0.1:' + nodePort + '/save');
   check('node refuses GET', get.status === 405, String(get.status));
 } catch (err) {

@@ -12,7 +12,9 @@ and the alt-text prompt are part of the core. They have no folder here, no manif
 [options reference](OPTIONS.md#text-and-image-tools).
 
 The catalog itself is `plugins.html`, rendered by `npm run docs` from
-[plugins/manifest.json](../plugins/manifest.json) — this page explains the rules behind it.
+[plugins/manifest.json](../plugins/manifest.json) — this page explains the rules behind it. What each
+shipped plugin does, its options and its API are in the
+[plugin reference](PLUGIN-REFERENCE.md), which is where a plugin's own section goes.
 
 ## The folder
 
@@ -104,6 +106,65 @@ icons and thumbnails get the same scan.
 The bundle builder lists a selected plugin's `content` folders under **Your bundle → Copy too**, because
 the default path is relative to the site root and a copied bundle without those files inserts nothing.
 
+## Markup profiles
+
+The `markup` option reaches plugins, and a plugin author has to decide what each command does in
+the two reduced profiles (`plain` and `email`).
+
+**Commands.** Plain text keeps only the core commands that opted in and plugin commands that set
+`plainSafe: true` in their definition:
+
+```js
+ed.addCommand({ name: 'word-count-report', plainSafe: true, run: function () { /* reads the text */ } });
+```
+
+A plugin command without the flag is turned off at registration, including one added after init by
+a lazy plugin or a host script. Use the flag only for commands that read, export or save text and
+never insert markup; a command that inserts a table, a picture, a note or a styled block is not
+plain-safe. `options.features` can still turn an individual command back on.
+
+**Plugin profiles.** A plugin that cannot work in a reduced profile declares it once, at
+registration:
+
+```js
+AuroraDocs.registerPlugin({
+  name: 'widgets',
+  profiles: ['html', 'email'],   // `markup` is accepted as an alias
+  init: function (editor) { /* ... */ }
+});
+```
+
+In `markup: 'plain'` that plugin is not initialised, so it cannot add a toolbar button, a toolbar
+layout or content the profile would strip. Omit `profiles` for a plugin that works everywhere. The
+editor keeps the skipped names in `editor._pluginSkipped`; the plugin stays registered, so a later
+`setMarkup()` switch does not load it retroactively — mount the editor in the profile it will use.
+
+**Toolbar.** A grouped menu whose members the profile turned off is not drawn, and a ribbon whose
+tabs all became empty falls back to the flat bar. A plugin's buttons follow that rule without any
+work from the plugin.
+
+**Content.** Everything a plugin inserts is serialised through the editor's profile. Email strips
+`class`, `id`, `data-*` (apart from the attributes the sanitiser allows), `srcset`, `sizes`,
+`<picture>`, players and most inline layout declarations, so a plugin that relies on its own
+classes or on `id` anchors has to style inline and keep a link target another way. Plain text
+reduces the document to words, so inserted tables, pictures, notes, revision marks and widgets do
+not survive it. Attributes that mark editor-only pictures, such as the map plugin's
+`data-aurora-no-resize` on its tiles and the image slots' `data-aurora-slot`, survive in rich HTML
+so the editor can tell a widget's picture from a writer's picture; image resize ignores any picture
+carrying `data-aurora-no-resize`.
+
+What the shipped plugins need in each profile:
+
+| Plugins | Plain | Email |
+| --- | --- | --- |
+| `theme-select`, `direction`, `link-check`, `toc`, `outline`, `seo`, `a11y-check`, `spellcheck`, `limit` | Read-only or settings commands; opt them in with `plainSafe` when they read the text. | Commands work; content is text. |
+| `markdown`, `docx`, `office-paste`, `spreadsheet-paste` | Import and paste become text or tables and are flattened; export still works from the plain document. | Import is fine; export writes the email copy. |
+| `templates`, `blocks`, `snippets`, `example`, `class-menu`, `code-lang`, `cell-style`, `google-fonts`, `slash`, `link-suggest` | Commands insert rich markup, so they stay off; their content is flattened. | Classes and ids are stripped, so inline styles must carry the look. |
+| `footnotes`, `comments`, `revisions`, `track-changes`, `mention`, `math` | Content is lost (marks, anchors, widgets). | `id` anchors and classes are stripped: footnote back-links and resolved comments lose their targets. |
+| `collab` | Peers on another profile are reported, not applied. | Same rule: the mismatch is reported instead of flattening a peer's copy. |
+| `map` | The saved tiles are pictures, so the map does not survive plain text. | The tile grid is many images; the credit link stays when the grid is stripped. |
+| `offline` | Its draft is the plain copy, as every draft is. | Its draft is the email copy. |
+
 ## The manifest
 
 [plugins/manifest.json](../plugins/manifest.json) has two lists, `modules` (base files a plugin may
@@ -116,7 +177,7 @@ depend on) and `plugins`, in load order.
 | `requires` | plugins | Names that must load first. The manifest order and the demo page follow it. |
 | `global` | modules | The global a base module defines. |
 | `description` | yes | One line for the catalog and the top of the plugin's page. |
-| `api` | yes | The heading id in the API reference, so the page links its section without a second map. |
+| `api` | yes | The heading id of the plugin's section in the plugin reference, so the page links it without a second map. |
 | `content` | when it reads files | A folder under `plugins/` with an `index.json` the plugin fetches. |
 | `note` | when the name misleads | A sentence shown under the page lead, for cases like `blocks` versus `snippets`. |
 
@@ -129,7 +190,10 @@ fails on a file with no entry, an entry with no file, a dependency that loads to
 1. Copy [../plugins/_template/plugin.js](../plugins/_template/plugin.js) to
    `plugins/my-feature/aurora-my-feature.js` and write the plugin.
 2. Add an entry to `plugins` in the manifest with `name`, `file: "my-feature/aurora-my-feature.js"`,
-   `requires`, `description` and `api`.
+   `requires`, `description` and `api`. Write the section the `api` field names in the
+   [plugin reference](PLUGIN-REFERENCE.md) (`### My feature` there), not in the API reference: the
+   build finds that heading and points the plugin's page at it, and a missing heading fails the
+   suite. Core sections stay in [the API reference](API.md).
 3. `npm run build` writes `aurora-my-feature.min.js` next to it.
 4. Give it demo content in [../scripts/plugin-demos.mjs](../scripts/plugin-demos.mjs) — the initial
    HTML, any `pluginOptions`, or a skip note when it needs a server. Without an entry it gets the

@@ -120,7 +120,7 @@ await docx.exportFile('report');
 
 The DOCX plugin adds the commands, the ribbon entries and the two methods. An import replaces the
 document and reports dropped parts through `importReport()`; an export downloads a real `.docx`
-package. See the [DOCX section](API.md#word-documents-printing-and-pdf) for the supported constructs.
+package. See the [DOCX section](PLUGIN-REFERENCE.md#word-documents-printing-and-pdf) for the supported constructs.
 
 ## Collaborate in one room
 
@@ -134,7 +134,7 @@ const editor = await AuroraDocs.create('#editor', {
 ```
 
 With no `url`, same-origin tabs use BroadcastChannel; pass a WebSocket URL for a relay. The
-[collaboration section](API.md#collaboration) covers snapshots, presence and the optional REST
+[collaboration section](PLUGIN-REFERENCE.md#collaboration) covers snapshots, presence and the optional REST
 endpoint.
 
 ## Render stored HTML on a server

@@ -142,16 +142,19 @@ the next editor fetches them again.
 
 ## Public methods
 
-These are the methods on an editor instance.
+These are the methods on an editor instance, grouped by what they act on:
+[Content](#content) · [Saving and state](#saving-and-state) · [Formatting](#formatting) ·
+[Tables](#tables) · [Text and image tools](#text-and-image-tools) ·
+[Modals and commands](#modals-and-commands) · [Lifecycle](#lifecycle).
 
 ### Content
 
 | Method | Returns | Description |
 | --- | --- | --- |
-| `getHTML(pretty?)` | string | The sanitised HTML. `pretty` adds line breaks. |
-| `setHTML(html)` |  | Replaces the content. The HTML is sanitised first. |
+| `getHTML(pretty?)` | string | The document in the editor's `markup` profile: sanitised rich HTML by default, text in `<p>` elements for `'plain'`, and inline-styled client-safe markup for `'email'`. `pretty` adds line breaks. |
+| `setHTML(html, options?)` |  | Replaces the content. The HTML is sanitised first and written in the current profile; content that profile would drop emits `markuploss` and shows a warning. `{ quiet: true }` skips the warning for an internal restore. |
 | `getText()` | string | The plain text. |
-| `insertHTML(html)` |  | Inserts HTML at the caret. The HTML is sanitised first. |
+| `insertHTML(html, options?)` |  | Inserts HTML at the caret. The HTML is sanitised first and written in the current profile; content it would drop emits `markuploss`. |
 | `insertNode(node)` |  | Inserts a DOM node at the caret. |
 | `insertText(text)` |  | Inserts plain text at the caret. |
 | `sanitize(html)` | string | Runs the sanitiser on a string without changing the editor. |
@@ -162,12 +165,12 @@ These are the methods on an editor instance.
 
 | Method | Returns | Description |
 | --- | --- | --- |
-| `save(options?)` | Promise | Saves the HTML: it POSTs `content` and `id` to `save.url` when set, else resolves with the HTML. With `save.submitBy: 'button'` it submits the enclosing form instead, after validation; `{ submitter }` carries an action button. See below. |
+| `save(options?)` | Promise | Saves the HTML: it POSTs `content`, `id` and, with `save.markupField`, the profile to `save.url` when set, else resolves with the HTML. With `save.submitBy: 'button'` it submits the enclosing form instead, after validation; `{ submitter }` carries an action button. See below. |
 | `isDirty()` | boolean | True when there are unsaved changes. |
 | `draft()` | object or null | The stored draft as `{ html, at }`, or `null`. See [Draft recovery](#draft-recovery). |
 | `saveDraft()` | boolean | Writes the draft now. `false` when drafts are off, the copy is over `maxBytes`, or storage refuses the write. |
 | `draftError()` | string or null | Why the last `saveDraft()` failed: `'too-large'`, `'quota'`, `'unavailable'`, or `null`. |
-| `restoreDraft()` | boolean | Replaces the content with the stored draft. `false` when there is none. |
+| `restoreDraft()` | boolean | Replaces the content with the stored draft. `false` when there is none, or when a restore that would drop formatting the current profile cannot keep was refused. With `confirmMarkup` it asks first; without it, it warns that the formatting and the stored rich draft are replaced by the converted copy. |
 | `discardDraft()` |  | Forgets the stored draft. |
 | `undo()` / `redo()` |  | Steps through history. |
 | `focus()` |  | Focuses the editing area. |
@@ -195,6 +198,9 @@ These are the methods on an editor instance.
   clicked inside the container is remembered automatically. Every submit path — the toolbar, a
   button kept in the container, Enter or a script — writes the current document into the field
   first.
+
+`save.markupField` writes the profile (`'html'`, `'plain'` or `'email'`) into a second hidden form
+  field, and the ajax save posts it beside the content, so a server can tell what it received.
 
 Form controls that live inside the editor's container — hidden fields such as a CSRF token, and
   buttons — are form state, not document content: they stay in the container through initialisation,
@@ -301,6 +307,7 @@ A demo of all the table commands and the column drag is in `examples/tables.html
 | `removeCommand(name)` | Removes a command. |
 | `hasCommand(name)` | True when a command is registered and enabled. |
 | `setFeature(name, enabled)` | Turns a feature on or off at run time. |
+| `setMarkup(mode)` | Switches the document language (`'html'`, `'plain'` or `'email'`), rebuilds the toolbar for it and rewrites the content in it. A switch to `'plain'` drops the formatting, but the switch is a history step, so `undo()` restores the previous profile and its content. Before rewriting, `onMarkupChange(change, editor)` receives what would be lost (null when nothing would be), including `autosave` and `drafts` flags for stored copies that will receive the converted document, and returning `false` cancels the switch; `confirmMarkup: true` asks with a confirm instead. An unguarded lossy switch warns when autosave or drafts are on. `confirmMarkup: 'dialog'` asks in the editor's own dialog; `requestMarkup(mode)` is the awaitable form and resolves true when applied. Unknown values fall back to `'html'`. |
 | `registerShortcut(combo, fn)` | Binds a keyboard shortcut, for example `'Mod+Shift+K'`. |
 | `getShortcuts()` | Lists the shortcuts in use. |
 | `addContextMenuHook(fn)` | Adds items to the right-click menu. `fn(target, editor)` returns an array of items. |
@@ -352,6 +359,7 @@ Dialogs, menus and popovers are mounted on `<body>` with fixed positioning, so a
 | Method | Description |
 | --- | --- |
 | `init()` | Builds the editor and returns a Promise that resolves with the editor. `AuroraDocs.create` calls it for you. |
+| `ready()` | Resolves once the editor is built, or at once when it already is. Use it for an editor `initOnVisible` has deferred before reading its `root` or setting content; it also settles for an editor destroyed before it was built. |
 | `destroy(options?)` | Removes the editor and returns the document HTML. `{ restore: true }` also writes it back into the container, keeping the form fields that live there. |
 | `unloadPlugin(name)` | Removes one plugin from this editor: its `destroy()` runs, the commands it added are deleted and its per-instance API is dropped. Returns `false` when it was not loaded. The script stays registered, so `loadPlugins()` can add it back. |
 | `unloadPlugins(names)` | Unloads several plugins and returns the names that were actually removed. |
@@ -394,6 +402,20 @@ editor.addCommand({
   group: 'insert',
   text: 'Today',
   shortcut: 'Mod+Shift+D',
+  run: function (ed) { ed.insertText(new Date().toISOString().slice(0, 10)); }
+});
+```
+
+In `markup: 'plain'` only commands that opt in with `plainSafe: true` run; every other command, including
+  one a plugin adds after init, is turned off. The file, history, find and view commands opt in, so a
+  plugin that inserts markup must leave the flag out (or the host must pass `features: { name: true }`
+  to turn it back on):
+
+```js
+editor.addCommand({
+  name: 'todayDate',
+  plainSafe: true,          // plain text can still insert the date
+  text: 'Today',
   run: function (ed) { ed.insertText(new Date().toISOString().slice(0, 10)); }
 });
 ```
@@ -623,191 +645,6 @@ The gear at the end of the tab strip opens **Customize ribbon**. A writer can ad
   by default). Type to filter by label or group; Up/Down move, Enter runs, Escape closes. It uses
   the same commands as the ribbon, so a plugin command is present without extra registration.
 
-## Word documents, printing and PDF
-
-`plugins/docx/aurora-docx.js` adds **Import .docx…**, **Export .docx** and **Print preview** to the
-  File menu. The reader handles headings, inline bold/italic/underline, hyperlinks, nested ordered
-  and unordered lists, tables and embedded images in a standard DOCX package. The writer produces a
-  valid OOXML package with the same features, and Print uses the browser's print dialog (choose
-  *Save as PDF*). The plugin is dependency-free; reading a compressed package needs
-  `DecompressionStream`, available in current Chrome, Edge, Firefox and Safari.
-
-```html
-<script src="plugins/docx/aurora-docx.js"></script>
-<script>
-const editor = await AuroraDocs.create('#editor', { plugins: ['docx'] });
-const file = await editor.getPlugin('docx').exportFile('letter');
-// or: await editor.getPlugin('docx').importFile(input.files[0]);
-</script>
-```
-
-| API | Meaning |
-| --- | --- |
-| `importBuffer(arrayBuffer)` | Replaces the document with the package's content. |
-| `importFile(file)` | Reads a `File` and imports it; resolves when finished. |
-| `exportBuffer({ gate })` | Resolves with a `Uint8Array` DOCX package. `gate` is `'off'` (default), `'warn'` or `'block'`; a blocking gate rejects when the accessibility report has an error. |
-| `exportFile(name, { gate })` | Downloads the current document as `<name>.docx`. |
-| `exportReport()` | The accessibility report for the current document: `{ issues, lang }`, each issue with `level`, `message` and the element it concerns. |
-| `importReport()` | Counts and dropped parts from the last import. |
-
-The import is sanitised like any other content and is one undoable change. The document is replaced,
-  so keep a copy or prompt the writer first; the menu item says so.
-
-Archives are treated as untrusted input. The reader rejects a package with more than 512 entries, an
-  entry over 32 MiB, more than 64 MiB expanded in total, a suspicious compression ratio, or a path
-  that is absolute or contains `..`. `importReport()` returns the counts from the last import
-  (`headings`, `paragraphs`, `lists`, `tables`, `images`) and `dropped` for parts a browser editor
-  does not represent, so a host can warn about lost content. Headers, footers, footnotes, endnotes,
-  comments, page breaks, list `type`/`start`, tracked changes (`ins`/`del`), image alt text and the
-  document language are kept:
-
-| DOCX part | In the editor |
-| --- | --- |
-| Header / footer | A `.docx-header` / `.docx-footer` block; exported back to `w:headerReference`/`w:footerReference` parts. |
-| Footnote / endnote | `sup.footnote-ref` pointing at a notes `div`, with `id` and `href` between them. |
-| Comment | `span.docx-comment` with the comment text in `title`. |
-| Page break | `hr.page-break`. `editor.insertPageBreak()` and the `pageBreak` command insert one. |
-| Tracked change | `ins`/`del` export as `w:ins`/`w:del` when tracked changes are on. |
-| Image description | `alt` exports as `descr`. |
-| Language | The document `lang`, and an inline `lang` on a run, export as `w:lang`. |
-
-A writer that only needs plain paragraphs and headings is unaffected; the extra parts are inert
-  `div`s and `span`s that the sanitiser allows.
-
-```js
-const docx = editor.getPlugin('docx');
-const report = docx.exportReport();          // { issues, lang }
-await docx.exportFile('letter', { gate: 'warn' }); // warns, still exports
-await docx.exportFile('letter', { gate: 'block' }); // rejects if an image has no alt text
-```
-
-`editor.printPreview()` opens the same paged document in a clean window with a **Print** button;
-  `editor.print({ preview: true })` does the same. Both hide the preview bar when the browser
-  prints.
-
-Page setup comes from the `print` option; `title` names the document in headers and PDF bookmarks:
-
-```js
-AuroraDocs.create('#editor', {
-  title: 'Quarterly review',
-  print: {
-    pageSize: 'A4',
-    margin: { top: '20mm', right: '15mm', bottom: '20mm', left: '15mm' },
-    header: 'Acme Ltd — {title}',
-    footer: 'Confidential',
-    pageNumbers: true
-  }
-});
-```
-
-| `print` option | Default | Meaning |
-| --- | --- | --- |
-| `pageSize` | browser default | Any CSS page size, for example `'A4'`, `'letter'` or `'210mm 297mm'`. |
-| `margin` | browser default | A CSS margin string, or `{ top, right, bottom, left }`. |
-| `header` | `null` | Running header. `{title}`, `{date}` and `{url}` are replaced. |
-| `footer` | `null` | Running footer, same tokens. |
-| `pageNumbers` | `false` | Prints `Page N of M` in the bottom margin box. |
-
-The generated document also gives headings `bookmark-level`, so a PDF has an outline, prints a
-  running header and footer on every page, keeps table headers with `thead`, and prints
-  `hr.page-break` as a page break.
-
-## Collaboration
-
-`plugins/collab/aurora-collab.js` is an optional adapter for two or more editors in one room. It
-  sends revision patches, presence names and caret offsets, and falls back to a snapshot when a
-  client cannot apply a patch. With no `url` it uses `BroadcastChannel`, which synchronises tabs of
-  the same origin without a server. With a `url` it uses a WebSocket relay.
-
-```js
-const editor = await AuroraDocs.create('#editor', {
-  plugins: ['collab'],
-  pluginOptions: {
-    collab: { room: 'draft-42', name: 'Ada', color: '#4f46e5' }
-  }
-});
-```
-
-The relay is deliberately small: every client sends JSON and the server broadcasts each message
-  unchanged to every other socket in the same room. No message is trusted to carry an identity; the
-  server should attach the authenticated user and ignore a client-supplied one. The adapter is not a
-  CRDT: simultaneous edits are reconciled by asking for the newest snapshot, and the editor reports
-  "Document changed elsewhere; synced to the latest version" rather than losing a change silently.
-  Store the authoritative document on the server as well; a snapshot is not durable storage.
-
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `room` | `'default'` | Room name. BroadcastChannel prefixes it; a relay uses it for membership. |
-| `url` | `null` | WebSocket relay. Omit for same-origin tabs. |
-| `name` | `'Guest'` | Presence label. |
-| `client` | random | Stable client id for this editor. |
-| `color` | `'#4f46e5'` | Caret and chip colour. |
-| `debounce` | `180` | Milliseconds between patch sends. |
-| `endpoint` | `null` | Optional REST snapshot URL. A GET with `?room=` loads `{ rev, html }`; a debounced POST stores the same shape. |
-| `token` | `null` | A bearer token or a function returning one. It is sent as `Authorization: Bearer …` and appended to the WebSocket URL as `token=`. |
-| `saveDebounce` | `1000` | Milliseconds between snapshot POSTs. |
-| `onStatus` | `null` | Called with `(connected, { room, client })` when the transport opens or closes, for a connection badge in the host UI. |
-
-With an `endpoint`, a reconnect also reloads the newest durable snapshot, so a client that was away
-  does not depend on another tab still being open. The endpoint must authenticate the request and
-  derive the room and user from the session; never trust the client-supplied `client` field.
-  `editor.getPlugin('collab')` returns `connected()`, `peers()`, `snapshot()` and `close()`.
-
-A snapshot POST that comes back `409 Conflict` is not resolved by discarding the writer's text. The
-  plugin keeps a journal of local splices, replays them onto the server copy, keeps the merged
-  result in the editor, and reports the server copy it replaced through `conflict()` and the
-  `collab-conflict` event (or the `onConflict` option):
-
-```js
-const collab = editor.getPlugin('collab');
-collab.onConflict = function (info) {
-  // info.server is the copy the server had; info.html is the merged local copy
-  console.warn('Merged a conflicting server copy', info);
-};
-collab.conflict();   // the last conflict, or null
-collab.resolve();    // accepts the merged copy as the new base
-collab.pending();    // queued local patches
-collab.rev();        // the revision the editor is working from
-```
-
-## Document outline and offline drafts
-
-`plugins/outline/aurora-outline.js` adds a live heading tree beside the editor and a **Document
-  outline** command on the View tab. Choose a heading to scroll to it and place the caret there. The
-  panel is optional: `plugins: ['outline']`, with
-  `pluginOptions.outline = { levels: '123', startOpen: true }`. `getPlugin('outline')` exposes
-  `open()`, `close()`, `toggle()`, `refresh()` and `headings()`.
-
-`plugins/offline/aurora-offline.js` keeps a durable copy in IndexedDB and, when `endpoint` is set,
-  queues a JSON POST for each edit. Failed POSTs stay marked pending and retry on the browser's
-  `online` event; the editor works normally with no server. On load, a differing copy offers
-  **Restore** or **Discard**. `getPlugin('offline')` exposes `save()`, `load()`, `clear()`,
-  `sync()`, `pending()` and `status()`.
-
-```js
-const editor = await AuroraDocs.create('#editor', {
-  plugins: ['outline', 'offline'],
-  pluginOptions: { offline: { endpoint: '/api/drafts/42' } }
-});
-```
-
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `endpoint` | `null` | URL that receives the draft as JSON. Without it the copy stays local. |
-| `key` | editor id | IndexedDB record name. |
-| `passphrase` | `null` | Encrypts the stored draft with AES-GCM (WebCrypto). The key is derived with PBKDF2 and never stored. |
-| `worker` | `null` | App-shell service worker URL; `registerWorker()` uses it. |
-
-With a `passphrase`, `locked()` is true until `unlock(passphrase)` succeeds; `encrypted()` reports
-  whether the stored copy is encrypted. A wrong passphrase rejects `unlock()` and leaves the draft
-  locked.
-
-A sync that comes back `409 Conflict` keeps the local copy and records the server copy rather than
-  overwriting the writer's work; `conflict()` describes it and `resolveSync('local' | 'server')`
-  picks which copy wins. `registerWorker({ url, scope })` registers the shipped service worker
-  (`sw/aurora-offline-sw.js`, copy it beside your page); without a `scope` it takes the worker's own
-  directory, so a page in a subfolder works without extra configuration.
-
 ## React adapter
 
 `adapters/react.js` is an optional ES module. It imports React and the ESM core, and adds no runtime
@@ -951,7 +788,11 @@ AuroraDocs.create('#editor', { imageResize: { enabled: true, minSize: 24, step: 
 Methods: `selectImage(img)` and `deselectImage()`; `focusImageHandle()` moves focus to the resize
   handle and returns `true`, or `false` when no image is selected; `rotateImage(img, deg)` sets the
   rotation (normalised to -180 to 180); `resizeImage(img, w)` sets the width and keeps the
-  proportions; `imageResizeEnabled()` and `setImageResizeEnabled(on)`.
+  proportions; `imageResizeEnabled()` and `setImageResizeEnabled(on)`. An image carrying
+  `data-aurora-no-resize` is part of a widget (the map plugin's tiles, or a host's chart or
+  signature picture): it is never selected, resized or rotated, and the attribute survives
+  `getHTML()` so the editor still knows it after a reload. Add it to any picture the editor should
+  leave at its own size.
 
 The new width and height are written to the image's attributes, and the rotation is saved as a
   `rotate()` transform with a `data-rotate` attribute, so both survive save and reload. The overlay
@@ -983,1041 +824,10 @@ Methods: `checkAltText()` returns the sources of the images that need text; `alt
 
 ## Plugins
 
-`index.d.ts` types the per-plugin API as well as the options: `editor.getPlugin('revisions')`
-  returns `AuroraRevisionsPluginApi`, `editor.getPlugin('toc')` returns `AuroraTocPluginApi`, and so
-  on, with `getPlugin(name: string): any` as the fallback for plugins you write yourself.
-
-### Shipped plugins
-
-Every optional file in `plugins/`, with the file that loads it and the examples that demonstrate it.
-  The table is checked against `plugins/manifest.json`.
-
-The Blocks picker is the `snippets` plugin, not the `blocks` plugin: its source is
-  `plugins/snippets/aurora-snippets.js` and the block library it reads is in
-  `plugins/blocks/content/`. `plugins/blocks/aurora-blocks.js` is the separate **Block outlines**
-  toggle and never reads that folder. Each plugin's page in `plugins.html` names the folder it
-  reads. Load the core first, then each dependency before the plugin; `AuroraDocs.loadPlugins()`
-  resolves that order for you. Sizes are shown in the bundle builder and in the optional site's
-  plugin pages.
-
-| Plugin | Source | Needs | Examples |
-| --- | --- | --- | --- |
-| `markdown-core` | `plugins/markdown-core/aurora-markdown-core.js` | — | `markdown-reference-de`, `new-features`, `new-plugins` |
-| `spreadsheet-paste` | `plugins/spreadsheet-paste/aurora-spreadsheet-paste.js` | — | `markdown-reference-de`, `office-paste`, `spreadsheet-map` |
-| `office-paste` | `plugins/office-paste/aurora-office-paste.js` | — | `markdown-reference-de`, `office-paste` |
-| `class-menu` | `plugins/class-menu/aurora-class-menu.js` | — | `markdown-reference-de` |
-| `mention` | `plugins/mention/aurora-mention.js` | — | `markdown-reference-de`, `new-features` |
-| `templates` | `plugins/templates/aurora-templates.js` | — | `markdown-reference-de`, `templates` |
-| `example` | `plugins/example/aurora-example-full.js` | — | `markdown-reference-de` |
-| `theme-select` | `plugins/theme-select/aurora-theme-select.js` | — | `markdown-reference-de`, `new-plugins` |
-| `code-lang` | `plugins/code-lang/aurora-code-lang.js` | — | `markdown-reference-de`, `new-plugins` |
-| `cell-style` | `plugins/cell-style/aurora-cell-style.js` | — | `markdown-reference-de`, `new-plugins` |
-| `toc` | `plugins/toc/aurora-toc.js` | — | `markdown-reference-de`, `new-plugins` |
-| `outline` | `plugins/outline/aurora-outline.js` | — | — |
-| `offline` | `plugins/offline/aurora-offline.js` | — | — |
-| `revisions` | `plugins/revisions/aurora-revisions.js` | — | `markdown-reference-de`, `new-plugins`, `revisions-server` |
-| `track-changes` | `plugins/track-changes/aurora-track-changes.js` | — | `markdown-reference-de`, `track-changes` |
-| `comments` | `plugins/comments/aurora-comments.js` | — | `markdown-reference-de`, `new-plugins` |
-| `limit` | `plugins/limit/aurora-limit.js` | — | `markdown-reference-de`, `new-plugins` |
-| `markdown` | `plugins/markdown/aurora-markdown.js` | `markdown-core` | `markdown-reference-de`, `new-plugins` |
-| `docx` | `plugins/docx/aurora-docx.js` | — | `docx` |
-| `collab` | `plugins/collab/aurora-collab.js` | — | `collab` |
-| `slash` | `plugins/slash/aurora-slash.js` | — | `markdown-reference-de`, `new-plugins` |
-| `spellcheck` | `plugins/spellcheck/aurora-spellcheck.js` | — | `markdown-reference-de`, `new-plugins` |
-| `blocks` | `plugins/blocks/aurora-blocks.js` | — | `markdown-reference-de`, `new-plugins` |
-| `snippets` | `plugins/snippets/aurora-snippets.js` | — | `blocks`, `markdown-reference-de` |
-| `map` | `plugins/map/aurora-map.js` | — | `markdown-reference-de`, `spreadsheet-map` |
-| `seo` | `plugins/seo/aurora-seo.js` | — | `markdown-reference-de`, `new-plugins`, `seo` |
-| `link-suggest` | `plugins/link-suggest/aurora-link-suggest.js` | — | `markdown-reference-de`, `new-features` |
-| `footnotes` | `plugins/footnotes/aurora-footnotes.js` | — | `markdown-reference-de`, `new-features` |
-| `math` | `plugins/math/aurora-math.js` | — | — |
-| `link-check` | `plugins/link-check/aurora-link-check.js` | — | `markdown-reference-de`, `new-features` |
-| `a11y-check` | `plugins/a11y-check/aurora-a11y-check.js` | — | `markdown-reference-de`, `new-features` |
-| `direction` | `plugins/direction/aurora-direction.js` | — | `markdown-reference-de`, `new-features` |
-| `google-fonts` | `plugins/google-fonts/aurora-google-fonts.js` | — | `google-fonts`, `markdown-reference-de` |
-
-The `example` plugin shows the plugin API; `plugins/_template/plugin.js` is the starting skeleton
-  described below. Every plugin also has a generated page with a live editor in the catalog
-  (`plugins.html`); the [plugin guide](PLUGINS.md) covers the folder layout, the manifest fields and
-  what the package ships. The catalog is also the reference for dependencies: `markdown` needs
-  `markdown-core` and `snippets` are demonstrated with `blocks`, and every other plugin loads after
-  the core alone.
-
-Plugins register with `AuroraDocs.registerPlugin(plugin)` before the editor is created, and are then
-  listed in `plugins`:
-
-```js
-AuroraDocs.registerPlugin({
-  name: 'hello',
-  init: function (editor, opts) {
-    editor.addCommand({ name: 'hello', label: 'Say hello', text: 'Hello', run: function (ed) { ed.insertText('Hello!'); } });
-  }
-});
-
-AuroraDocs.create('#editor', { plugins: ['hello'] });
-```
-
-`AuroraDocs.loadPlugins(names, opts)` loads plugin scripts for you. It reads `plugins/manifest.json`
-  (or `opts.manifest`), resolves each plugin's `requires`, and adds the scripts in manifest order,
-  once per URL. `opts.base` changes the plugin folder. It returns a promise of the names requested
-  and needs the page to be served over HTTP:
-
-```js
-await AuroraDocs.loadPlugins(['markdown', 'toc']);   // markdown-core loads first
-```
-
-To keep a heavy plugin out of the first paint, pass it in `lazyPlugins` or call
-  `editor.loadPlugins(['outline'])` after the editor is created. The method loads the scripts,
-  initialises them on that editor and re-renders the toolbar; `pluginsloaded` reports the names.
-  Loading a plugin the editor already has is a no-op, so a lazy load and a `plugins` entry for the
-  same name cannot initialise it twice.
-
-```js
-const editor = await AuroraDocs.create('#editor', { lazyPlugins: ['outline'] });
-// later, when a panel opens:
-await editor.loadPlugins(['outline']);
-```
-
-Every script is pinned to the SHA-256 in `plugins/registry.json` with Subresource Integrity, so a
-  swapped file is refused by the browser instead of run. The registry is fetched once per base URL;
-  `verify` controls what happens when it is missing or incomplete:
-
-```js
-await editor.loadPlugins(['markdown'], { verify: 'strict' });  // refuse an unpinned plugin
-await editor.loadPlugins(['markdown'], { verify: 'off' });     // no registry request at all
-await editor.loadPlugins(['markdown'], { registry: '/cdn/aurora/registry.json' });
-```
-
-The default (`'auto'`) warns and loads without a pin when the registry cannot be read. A page that
-  serves the plugins from another origin also needs that origin to allow CORS, because the browser
-  checks integrity on a cross-origin script.
-
-Plugin names that were camelCase before 1.0 still resolve: `loadPlugins(['codeLang'])` logs a
-  deprecation warning and loads `code-lang`. The map lives in `plugins/manifest.json` (`aliases`)
-  and is repeated in `plugins/registry.json`, so a CDN mirrors it without a second source.
-
-To remove a plugin at runtime, call `editor.unloadPlugin('outline')`. Its `destroy()` runs, the
-  commands it registered are deleted, its API is dropped and `pluginunloaded` fires; the script
-  stays loaded, so `editor.loadPlugins(['outline'])` initialises it again.
-
-### Class menu plugin
-
-`class-menu` adds entries to the context menu that set or clear a CSS class on the block under the
-  pointer. The list comes from the plugin's `classes` option, or from the editor's `classes` option
-  when the plugin is not given one, so a CMS passes the classes its stylesheet defines. Images,
-  links, media and table cells are left alone.
-
-```js
-new AuroraDocs('#editor', {
-  classes: ['lead', 'note', 'callout'],
-  plugins: ['class-menu']
-});
-```
-
-Methods: `classes()` returns the normalised `{ label, value }` list.
-
-### Example plugin
-
-`example` is the complete worked example the plugin guide refers to: a toolbar command, a dialog, a
-  settings panel, a context-menu entry, a paste handler and a small public API. It ships so the
-  guide can point at a real file that passes the same checks as every other plugin; a page does not
-  need it.
-
-```js
-pluginOptions: { example: { greeting: 'Hello from the example plugin' } }
-```
-
-Methods: `greet()` inserts the greeting, `blockCount()` returns the number of top-level blocks and
-  `version` is the plugin's own version string.
-
-### Writing a plugin
-
-`plugins/_template/plugin.js` is a working skeleton: it registers a plugin, adds a command and a
-  dialog, reads its options, exposes an API object and shows where to remove page-level listeners in
-  `destroy()`. Copy it to `plugins/my-feature/aurora-my-feature.js`, rename the plugin, and add the
-  entry to `plugins/manifest.json` with a `description` and an `api` anchor (the manifest check
-  fails until you do). The build only picks up `aurora-*.js`, so the skeleton is never minified or
-  shipped as a plugin. The [plugin guide](PLUGINS.md) covers the folder contract, the content
-  folders, the packaging subpaths and the checks that keep them honest; each plugin's generated page
-  links the API section for its own options.
-
-The [shipped plugin table](#shipped-plugins) names every plugin and the example that demonstrates
-  it. The larger ones are `office-paste` (Word, Google Docs and LibreOffice HTML), `templates`
-  (fill-in templates with `{{placeholder}}` fields), `markdown` (Markdown import/export with live
-  conversion), `revisions` (snapshot and restore), `docx` (Word import/export and print), `collab`
-  (real-time patches and presence) and `offline` (IndexedDB drafts and a sync queue).
-
-Language packs are ordinary JSON in `lang/`; `lang/qps.json` is a generated pseudo-locale that
-  expands every English string and accents its vowels. It is useful for checking truncation and RTL
-  layouts without a translation. `test/visual-rtl.mjs` renders it with `dir="rtl"` and asserts the
-  ribbon's layout (group, tab and button counts, wrapping, right-to-left order, and nothing
-  overflowing) together with a stored geometry baseline that is compared within a pixel tolerance.
-  It therefore passes on any platform, whatever fonts are installed; run it with `UPDATE_BASELINE=1`
-  after an intentional layout change.
-
-### Templates plugin
-
-The templates plugin adds a **Templates** button. It opens a picker of thumbnails. Choose a template
-  and the same dialog shows one field for each `{{placeholder}}` in it. Values are HTML-escaped, and
-  the filled template is inserted at the caret through the sanitiser.
-
-Templates are listed in `plugins/templates/content/index.json`:
-
-```json
-[
-  { "id": "invoice", "name": "Invoice", "thumb": "invoice.svg", "file": "invoice.html" }
-]
-```
-
-Paths are relative to the index. Placeholder names may contain letters, digits, `_`, `-` and `.`. An
-  empty field inserts an empty string. The templates load over HTTP, so serve the page rather than
-  opening it from disk.
-
-**Date pickers.** The name decides the field type. `{{date}}` shows a date picker and
-  `{{date_time}}` shows a date-and-time picker. Any other name is a text box. The picker is the
-  browser's own, so no date library is needed. An empty date inserts an empty string.
-
-**Date format.** Each date field has a format dropdown beside its picker. The default is the month
-  name, so 14 November 2026 is inserted as `14 November 2026`, and a date-and-time value as
-  `14 November 2026 09:30`. The other choices are day-first (`14/11/2026`, with the time as
-  `14/11/2026 09:30`) and ISO (`2026-11-14`, with the time as `2026-11-14 09:30`). The dropdown is
-  part of the shared field helper, so Templates and Blocks forms both offer it. The same rule
-  applies to snippet forms. The shipped `letter` template uses `{{date}}` and `meeting-notes` uses
-  `{{date_time}}`. Of the shipped blocks, only `footer` uses a date, as `{{date}}`; none uses
-  `{{date_time}}`, so the date-and-time picker appears in Templates. A block can use `{{date_time}}`
-  in the same way.
-
-The shipped `letterhead` template (listed as **Letter with logo**) also has an image slot,
-  `data-aurora-slot="logo"`, which the writer can click to choose a logo from the file manager. Its
-  starting logo is an inline SVG, so it shows before any file is chosen. Image slots work in
-  templates as well as snippets; see [Image slots](#image-slots).
-
-```js
-AuroraDocs.create('#editor', {
-  plugins: ['templates'],
-  pluginOptions: { templates: { index: 'plugins/templates/content/index.json' } }
-  // or pass templates: [...] inline, in the same shape as the index
-});
-```
-
-By default the filled template is inserted at the caret and the existing content stays. Set
-  `mode: 'replace'` to replace the whole document instead. The change is undoable, and the document
-  is marked dirty. Any other value throws an error when the editor starts.
-
-```js
-pluginOptions: { templates: { index: 'plugins/templates/content/index.json', mode: 'replace' } }   // 'insert' is the default
-```
-
-### Blocks plugin
-
-The `snippets` plugin adds a **Blocks** button. It opens a picker of reusable blocks for your site,
-  such as cards, footers, author boxes, advert areas and sliders. Each block is an icon in the
-  picker; choosing one inserts its HTML at the caret. The plugin is separate from the outline plugin
-  above, which only labels blocks already in the document.
-
-**Where the files live.** The picker's source is `plugins/snippets/aurora-snippets.js`; its block
-  library is `plugins/blocks/content/` (`index.json`, one HTML file and one icon per block). It is
-  not in the picker's own folder, and the `plugins/blocks/aurora-blocks.js` plugin beside that
-  library is **Block outlines**, which only draws outlines around content blocks and never reads
-  them. If you are looking for the cards, footers or sliders, they are in `plugins/blocks/content/`.
-
-**Where blocks come from.** The plugin reads `plugins/blocks/content/index.json` (set with `index`).
-  Each entry names one HTML file and one icon, both relative to the index's folder:
-
-```json
-[
-  { "id": "card", "name": "Card", "icon": "card.svg", "file": "card.html", "mode": "locked" },
-  { "id": "breadcrumb", "name": "Breadcrumb", "icon": "breadcrumb.svg", "file": "breadcrumb.html", "mode": "inline" }
-]
-```
-
-- `id` is a plain name (letters, digits, `-` and `_`). It is used as the block's marker in the
-  document.
-- `name` is the label shown under the icon.
-- `file` is the block's HTML. It is fetched when the block is picked.
-- `icon` is an optional image. Without it, the tile shows the name only.
-- `mode` decides how the block is inserted (see below). The default is `locked`.
-
-**Filling in blocks.** A block can contain placeholders written `{{name}}`, such as
-  `{{author_name}}` or `{{author_url}}`. Names may use letters, digits, `_`, `-` and `.`. When a
-  writer picks such a block, the dialog switches to a form with one field per unique name, in the
-  order the names first appear, the same way the templates plugin works. **Insert** fills every
-  placeholder and inserts the result. **Back** returns to the picker without inserting.
-
-**Shipped example blocks.** The demo ships eight blocks. Those with placeholders are `byline`
-  (`author_name`, `author_bio`, `author_url`), `footer` (`privacy_url`, `contact_url`), and
-  `hero-card` (`caption`, plus an image slot named `hero`). The footer's links are placeholders, not
-  fixed paths, so a writer sets their own addresses rather than sending readers to a page that does
-  not exist. `card`, `advert`, `author`, `breadcrumb`, and `slider` have no placeholders and insert
-  straight away.
-
-A block with no placeholders is inserted straight away, with no form. This is the one place the
-  behaviour differs from the templates plugin, which always shows its form, even when empty.
-
-Each value is escaped as text, so a value such as `<b>` appears as typed and cannot create markup. A
-  placeholder left without a value becomes empty. The block is inserted at the caret the writer had
-  before opening the dialog. If the caret is in the middle of a paragraph, the block is inserted
-  there and the text after the caret is kept.
-
-**Two modes, chosen per block.**
-
-- `locked` wraps the block in one unit that typing cannot split. The wrapper is not editable, but
-  its body is, so a writer can change the text inside a card or a slider. Deleting the unit removes
-  all of it. The wrapper is saved as `<div data-aurora-snippet="id">`, so the block can be found
-  again on the page.
-- `inline` inserts the block's markup as ordinary content, with no wrapper. Use it for blocks that
-  should read as normal text, such as a breadcrumb.
-
-**CMS tags.** The sanitiser removes tags it does not know and keeps their text. So a CMS tag such as
-  `<slider>` would lose its tag. The plugin allows these tags by default:
-
-`cover`, `slider`, `breadcrumb`, `item`, `items`, `print`, `pagenotes` and `author`.
-
-Each keeps only the attributes in the plugin's list (for example `class`, `id`, `title`,
-  `aria-label`, `href`, `src`, `alt` and common `data-*` settings such as `data-speed`). Event
-  handler attributes are never kept. To allow more tags or attributes, use the options below. The
-  sanitiser matches whole attribute names, so list each `data-*` name rather than a prefix.
-
-**Options.** Set them under `pluginOptions.snippets`:
-
-- `index`: the URL of the index (default `plugins/blocks/content/index.json`).
-- `blocks`: an array in the same shape as the index, used instead of fetching it.
-- `tags`: extra CMS tag names to allow, for example `['card', 'advert']`.
-- `attrs`: extra attributes for those tags, as `{ tag: ['attr', ...] }`.
-
-```js
-pluginOptions: {
-  snippets: {
-    index: 'plugins/blocks/content/index.json',
-    tags: ['card', 'advert'],
-    attrs: { card: ['data-variant'] }
-  }
-}
-```
-
-**Methods.** `editor.getPlugin('snippets')` returns:
-
-- `blocks()`: resolves to the list of blocks (`id`, `name`, `file`, `icon`, `mode`).
-- `insert(id)`: inserts a block by its id. Resolves to `true` on success.
-- `refresh()`: forgets the cached index and files, so the next use fetches them again.
-
-**Events.** Each insert emits `snippets:insert` with `{ id, mode }`.
-
-### Markdown plugin
-
-The `markdown` plugin converts Markdown to HTML and back. It is loaded after
-  `aurora-markdown-core.js`.
-
-**Live conversion.** When you press Enter at the end of a line that completes one of these, the
-  block converts at once:
-
-- a heading (`## Title`) becomes `<h2>` (one to six `#` give `<h1>` to `<h6>`);
-- a rule (`---`, `***` or `___`) becomes `<hr>`;
-- a pipe table: a header row, a separator row, and then a body row. Enter after the body row
-  converts the whole table. Alignment markers (`:---`, `---:`, `:---:`) set the column alignment;
-- a list: type an item with `-`, `*`, `+` or a number (`1.`), then press Enter. Enter on an item
-  with text starts the next item, with its bullet already in place. Press Enter on the **empty
-  bullet** (or on an empty line) to end the list, and the whole list converts. So a single item
-  converts after two Enters: one for the next bullet, one to finish. Indent an item by four spaces
-  to nest it;
-- a fenced code block: type the closing ` ```
-  ` line, and the block converts to `<pre>`. Text inside a code block is never converted;
-- a raw HTML line, only when `allowHtml` is on: a complete element such as
-  `<div class="note">Hi</div>` or a lone `<hr>`. The result still passes through the sanitiser.
-
-Enter in the middle of a line keeps its normal behaviour. Set `liveConvert: false` to turn live
-  conversion off.
-
-**Converted syntax.** The table below lists what the converter produces when a Markdown block is
-  converted, whether live or with `fromMarkdown()`.
-
-| Markdown | HTML |
-| --- | --- |
-| `# Title` to `###### Title` | `<h1>` to `<h6>` |
-| `**bold**` | `<strong>` |
-| `*italic*` | `<em>` |
-| `~~text~~` | `<del>` |
-| `--text--` | `<del>` (dashes must touch the text; `wait -- then` stays as typed) |
-| `_text_` | `<em>` |
-| `https://…` (typed bare) | `<a href>` |
-| `- [ ] item`, `- [x] item` | a task item with a box; ticked in the editor |
-| `Text[^1]` with `[^1]: note` | a numbered footnote and a notes list at the end |
-| `` `code` `` | `<code>` |
-| `[text](https://…)` | `<a href>` |
-| `![alt](https://…)` | `<img alt src>` |
-| `> quote` | `<blockquote>` |
-| `---`, `***`, `___` | `<hr>` |
-| `- item`, `* item`, `+ item` | `<ul><li>` |
-| `1. item` | `<ol><li>` |
-| Indented items (four spaces) | a nested `<ul>` or `<ol>` inside the item |
-| Pipe table with optional alignment | `<table>` with `text-align` on each cell |
-| Fenced code block with a language (` ```js `) | `<pre data-lang="js">` |
-
-Paragraphs are plain `<p>` elements. A pipe inside a table cell is escaped as `\|`. A backslash
-  escapes a Markdown character (`\*` shows a literal `*`).
-
-**Not converted, shown as text.**
-
-- Footnote definitions without a reference (`[^x]: note` with no `[^x]` in the text) are dropped,
-  and a reference with no definition stays as text.
-- Definition lists and bare URLs inside a code span stay as text.
-- HTML tags are escaped to text unless `allowHtml` is on.
-
-**Supported.**
-
-- Emphasis inside a link label converts: `[a *b* c](https://e.com)` gives an italic `b`.
-- A bare `https://` or `http://` address converts to a link when the block is converted (on import,
-  or with `fromMarkdown()`). It is not linked while you type; a trailing full stop stays outside the
-  link.
-- Task lists: `- [ ] item` and `- [x] item` in a bullet list become items with a box. The box can be
-  ticked in the editor. A task list converts when its list ends on an empty bullet, like other
-  lists.
-- Footnotes: `Text[^label]` with `[^label]: note` converts on import or with `fromMarkdown()`.
-  References are numbered by first use and listed at the end with back-links. Footnotes do not
-  convert while you type.
-- Bold, italic, strikethrough (`~~text~~` or `--text--`) and code convert as soon as the closing
-  marker is typed.
-- A blockquote's consecutive lines form one paragraph, as in standard Markdown.
-
-**Raw HTML.** Off by default: HTML typed as Markdown is shown as text. Set `allowHtml: true` to let
-  inline and block HTML through. Every converted result still goes through the editor's sanitizer,
-  so `<script>`, event-handler attributes and unsafe links are removed.
-
-```js
-AuroraDocs.create('#editor', {
-  plugins: ['markdown'],
-  pluginOptions: { markdown: { liveConvert: true, allowHtml: false } }
-});
-```
-
-Plugin methods: `toMarkdown()` returns the content as Markdown, `fromMarkdown(md)` returns HTML, and
-  `importMarkdown(md)` replaces the content.
-
-### Table of contents plugin
-
-The `toc` plugin adds a **Contents** button that lists the document's headings and scrolls to the
-  one you choose. It gives each heading an `id` the first time the list is opened.
-
-```js
-AuroraDocs.create('#editor', { plugins: ['toc'], pluginOptions: { toc: { minLevel: 1, maxLevel: 3, numbered: false } } });
-```
-
-Options: `minLevel` (default 1), `maxLevel` (default 3), `numbered` (default false). Methods on the
-  plugin API: `entries()` returns `[{ level, text, id, number }]`, and `refresh()` recomputes the
-  list.
-
-### Revisions plugin
-
-The `revisions` plugin keeps named snapshots of the document. Choose **Revisions** to save a
-  snapshot or restore an earlier one. Snapshots are kept in memory unless you pass a storage
-  adapter.
-
-```js
-pluginOptions: {
-  revisions: {
-    max: 20,                  // snapshots kept; the oldest is dropped first
-    autoSnapshotMs: 0,        // take one automatically every N ms when the document changed (0 = off)
-    docId: 'article-42',
-    storage: {                // optional: persist snapshots
-      load: function (docId) { return savedRevisions[docId] || []; },   // must return the list directly
-      save: function (docId, list) { savedRevisions[docId] = list; }    // called after each change
-    }
-  }
-}
-```
-
-The adapter is **synchronous**: `load` must return the list itself, not a promise. To keep snapshots
-  on a server, fetch them before you create the editor, keep them in a variable such as
-  `savedRevisions`, and send `save` to the server from the callback yourself.
-
-Methods: `snapshot(label)`, `list()` (returns `[{ id, label, at }]`), `restore(id)` and
-  `remove(id)`.
-
-#### Storing revisions in a database (PHP)
-
-Set `server` to keep revisions in a database through `revisions/index.php`.
-  `examples/revisions-server.html` shows the whole setup. The page names the content row it edits:
-  the row `id`, its `table` and its `column`. The plugin then loads that cell's revisions when the
-  editor starts, refreshes the list each time the panel opens, and sends saves, restores and deletes
-  to the server.
-
-```js
-AuroraDocs.create('#editor', {
-  initialContent: articleBodyFromServer,
-  plugins: ['revisions'],
-  pluginOptions: {
-    revisions: {
-      server: {
-        url: 'revisions/index.php',
-        id: 42,              // the row id in the content table
-        table: 'articles',   // must be listed in revisions/config.php
-        column: 'body',      // must be listed for that table in revisions/config.php
-        token: ''            // optional, sent as X-Revisions-Token when the endpoint needs one
-      }
-    }
-  }
-});
-```
-
-`server.headers` adds any other headers to each request. If `id`, `table` or `column` is missing,
-  the editor still starts and shows a notice naming what is missing; the revisions are then
-  unavailable.
-
-Each request is a `POST` (`multipart/form-data`) with these fields:
-
-| Field | Meaning |
-| --- | --- |
-| `id` | The content row's id. Digits only. |
-| `t` | The content table name. Must be in `tables` in `config.php`. |
-| `c` | The content column name. Must be listed for that table in `config.php`. |
-| `da` | `save`: the revision HTML. `get` and `remove`: the revision's id. `list`: empty. |
-| `a` | The action: `list`, `get`, `save` or `remove`. |
-
-Responses are JSON. Success is `{"ok": true, ...}`. Failure is `{"ok": false, "error": "..."}` with
-  an HTTP status of 400 (bad field, unknown table, column or action), 403 (wrong or missing token),
-  404 (content row or revision not found), 405 (not POST), 413 (content too large) or 500 (database
-  or config error).
-
-`list` and `save` return `revisions` (newest first, without the HTML). `save` also returns `id` and
-  `label`. `get` returns `da`, the sanitised HTML to restore. `remove` returns `removed`.
-
-The server generates each label from the save time (`YYYY-MM-DD HH:MM`, UTC).
-
-Server-side, the endpoint sanitises the HTML before it stores it (removes scripts, styles, embedded
-  objects, forms, event-handler attributes and unsafe `javascript:`, `vbscript:` and non-image
-  `data:` URLs). It keeps only the newest `max` revisions for each content cell, set in
-  `revisions/config.php`. The editor's `max` option is not sent to the server.
-
-**Setup**
-
-1. Copy `revisions/index.php` and `revisions/config.php` next to your editor page.
-2. In `config.php`, list each content table and its editable columns under `tables`. Only these can
-  be read or written. Example: `'articles' => ['body', 'summary']`.
-3. Set the database connection with `dsn`, `dbUser` and `dbPass`, or with the environment variables
-  `AURORA_DB_DSN`, `AURORA_DB_USER` and `AURORA_DB_PASS`. The default is a SQLite file next to the
-  script. Set `AURORA_REVISIONS_TOKEN` (or `token` in `config.php`) to require a token, then put the
-  same value in `server.token`.
-4. The revisions table (`aurora_revisions`, named by `revisionTable` in `config.php`) is created on
-  first use, using the MySQL or SQLite schema for your driver. It stores `id` (the revision's own
-  id), `rid` (the content row's id), `t`, `c`, `label`, `da` and `created_at`. Your content tables
-  must have an `id` column.
-5. Serve the page over HTTP. Opening the file directly from disk does not run PHP.
-
-The endpoint needs PHP 8.0 or later with the PDO extension and a driver for your database
-  (`pdo_mysql` or `pdo_sqlite`).
-
-### Comments plugin
-
-The `comments` plugin attaches a note to the selected text. The anchor is a `<span>` with an `id`
-  such as `aurora-c-1`, so it is kept by the sanitizer and survives `getHTML()` and `setHTML()`. The
-  note text is kept by the plugin, keyed by that `id`.
-
-Choosing **Add comment** opens a dialog with a labelled note field that fills the dialog width, the
-  same layout as the other dialog fields. The note is typed there, not in a browser prompt.
-
-```js
-pluginOptions: {
-  comments: {
-    author: 'Ana',                       // recorded on new comments
-    docId: 'article-42',
-    storage: null,                       // same synchronous adapter shape as revisions
-    onChange: function (list) { console.log(list.length + ' comments'); }
-  }
-}
-```
-
-Methods: `add(text)`, `list()`, `remove(id)`, `resolve(id)` and `count()`. Removing a comment
-  removes its anchor and keeps the text it marked.
-
-### Character limit plugin
-
-The `limit` plugin caps the document and shows the count against the limit. Input that would go over
-  the cap is refused, so the editor never holds more than the limit.
-
-```js
-pluginOptions: {
-  limit: {
-    mode: 'characters',                  // or 'words'
-    max: 4000,
-    warnAt: 0.9,                         // warn at 90% of the limit
-    onLimit: function (stats) { alert('Limit reached: ' + stats.max); }
-  }
-}
-```
-
-Methods: `count()`, `remaining()` and `max()`.
-
-### Spell-check plugin
-
-The `spellcheck` plugin adds a toolbar button that turns the browser's own spell checker on or off.
-  The choice is saved per editor and restored on load.
-
-```js
-pluginOptions: { spellcheck: { enabled: true, lang: 'en-GB', onChange: function (on) {} } }
-```
-
-Methods: `enabled()`, `setEnabled(on)` and `toggle()`.
-
-### Block outlines plugin
-
-The `blocks` plugin adds a toolbar toggle that shows each content block with a dotted outline, a
-  colour for its type, and a small tag in its top-left corner naming the type (for example
-  "Paragraph", "Heading 2" or "Table"). It is useful when you check how a page is structured.
-
-```js
-AuroraDocs.create('#editor', { plugins: ['blocks'], pluginOptions: { blocks: { enabled: false, onChange: function (on) {} } } });
-```
-
-Options: `enabled` (default `false`, so the outlines start hidden) and `onChange(on)`, called when
-  the outlines are shown or hidden.
-
-Methods on the plugin API, from `editor.getPlugin('blocks')`: `enabled()` returns whether the
-  outlines are shown, `setEnabled(on)` shows or hides them, and `toggle()` switches them.
-
-The outlines and tags are CSS only and use markers that are removed when the outlines are hidden.
-  They are never part of the saved HTML.
-
-### Spreadsheet paste plugin
-
-The `spreadsheet-paste` plugin turns a spreadsheet copied from Microsoft Excel, LibreOffice Calc,
-  Google Sheets or Apple Numbers into a real table when it is pasted into the editor. Rows, columns,
-  merged cells (`colspan` and `rowspan`), column widths and cell alignment are kept. Office styling
-  classes, cell-only attributes and inline sheet formatting are dropped, so the table matches the
-  rest of the document.
-
-It runs before the word-processor paste plugin, so a spreadsheet is never sent to the Word or Docs
-  options dialog. Content that is not a spreadsheet is left to the other paste plugins.
-
-```js
-AuroraDocs.create('#editor', { plugins: ['spreadsheet-paste'], pluginOptions: { 'spreadsheet-paste': { enabled: true, keepWidths: true, headerRow: true } } });
-```
-
-Options: `enabled` (default `true`; `false` leaves spreadsheet paste to the default handling),
-  `keepWidths` (default `true`, keep the column widths the sheet used) and `headerRow` (default
-  `true`, make the first row header cells when it looks like a heading row).
-
-Methods on the plugin API, from `editor.getPlugin('spreadsheet-paste')`: `enabled()` and
-  `setEnabled(on)`; `detect(html)` returns the source application name (`'Microsoft Excel'`,
-  `'LibreOffice Calc'`, `'Google Sheets'`, `'Apple Numbers'`) or `null`; `convert(html)` returns the
-  cleaned table HTML, or an empty string if the input is not a grid.
-
-Cell text is copied as text, never run as HTML, and the result passes through the editor's sanitiser
-  before it is inserted. Detection of Google Sheets and Apple Numbers is based on markers that have
-  not been checked against real clipboard data from those applications.
-
-### OpenStreetMap plugin
-
-The `map` plugin inserts a map at a chosen location. A toolbar button opens a dialog where the
-  writer finds a place by name, clicks the map, or types a latitude and longitude. Confirming
-  inserts a static map image at those coordinates, with the OpenStreetMap credit and a link to the
-  location on openstreetmap.org.
-
-```js
-AuroraDocs.create('#editor', { plugins: ['map'], pluginOptions: { map: { zoom: 14, width: 480, height: 300, searchDelay: 1000 } } });
-```
-
-Options: `zoom` (default `14`), `width` (default `480`) and `height` (default `300`) for the
-  inserted map in pixels, `tileUrl` and `searchUrl` (the OpenStreetMap tile and place-search
-  endpoints), `language` (an optional Accept-Language value for place names, for example `'de'`) and
-  `searchDelay` (default `1000`, the milliseconds between search requests).
-
-Methods on the plugin API, from `editor.getPlugin('map')`: `insertMap(lat, lon, opts)` inserts a map
-  without the dialog; `search(text)` resolves to a list of `{ name, lat, lon }` and is throttled;
-  `tileUrl(lat, lon, zoom)` returns the tile URL the map is built from; `mapUrl(lat, lon, zoom)`
-  returns the openstreetmap.org link for a position.
-
-Tiles come from `tile.openstreetmap.org` and place search from `nominatim.openstreetmap.org`. Both
-  are used under the OpenStreetMap Foundation's policies: searches are limited to one a second, and
-  the credit is always shown. The map is drawn from plain tile images with no map library, and the
-  inserted map is an ordinary image, so the saved content does not depend on the live tile server.
-  The page must be able to reach both hosts.
-
-### SEO check plugin
-
-The `seo` plugin adds an **SEO check** button. Pressing it checks the content against Google's
-  published guidance and marks each problem in place, with no dialog or popover:
-
-- A **busy overlay** with a spinner covers the editor while the check runs. Editing is locked for
-  that time (the editable is `contenteditable="false"` and `aria-busy="true"`), then restored. The
-  overlay stays up for at least 350 ms, so it is visible even for a fast check.
-- Each problem element gets a coloured **outline** and a light **background**. Red marks a problem
-  to fix (for example an image with no alt text, or an empty link). Amber marks a suggestion (for
-  example a vague link, a file name used as alt text, or a skipped heading level).
-- **Hovering** a marked element (or focusing it with the keyboard) shows its description in a small
-  tip beside it. The tip is placed at the element's edge, so it does not cover the text.
-- Pressing the button again removes all marks and tips.
-
-The marks are attributes that exist only in the live editor. `getHTML()` returns the content without
-  them, so a save never contains a mark.
-
-The checks are: a heading level that is skipped, a vague first heading, image alt text (missing, a
-  file name, or repeated keywords), link text (empty, or vague such as "click here"), content
-  length, and paragraph length. An H1 in the editor is flagged only when `warnH1` is on.
-
-```js
-AuroraDocs.create('#editor', {
-  plugins: ['seo'],
-  pluginOptions: { seo: { warnH1: true, minWords: 300 } }
-});
-```
-
-Options:
-
-- `warnH1` (default `false`): flag an H1 in the editor. Set it to `true` when your CMS adds the
-  page's H1 itself, so headings in the editor should start at H2. The editor never requires an H1.
-- `minWords` (default `300`): show a notice when the content is shorter. `0` turns it off.
-- `checks`: turn individual checks off, for example `{ headingOrder: false, links: false }`. The
-  names are `h1`, `headingOrder`, `headingText`, `images`, `links`, `length` and `readability`.
-- `onReport(report)`: called after each check with the report. A report has `errors` and `warnings`
-  (each an array of `{ level, message, el }`), plus `words` and `h1Count`.
-
-Methods on the plugin API, from `editor.getPlugin('seo')`:
-
-- `run()`: runs a check and returns a Promise that resolves to the report.
-- `clear()`: removes all marks and tips.
-- `visible()` and `setVisible(on)`: show or hide the marks without removing them.
-- `setOption(name, value)`: change an option at runtime.
-
-```js
-const seo = editor.getPlugin('seo');
-seo.run().then(function (report) { console.log(report.errors.length, 'to fix'); });
-```
-
-These checks follow Google's guidance on descriptive titles, alt text and link text. They are a
-  guide, not a ranking score: Google does not publish an SEO score, and a page can pass every check
-  and still rank poorly.
-
-### Google Fonts plugin
-
-The `google-fonts` plugin adds a **Google Fonts** toolbar button. It opens a dialog with a search
-  box and a category filter. Each family is shown in its own face. Choosing one loads its stylesheet
-  from `fonts.googleapis.com`, adds it to the font menu, and applies it to the selected text.
-
-```js
-plugins: ['google-fonts'],
-pluginOptions: { 'google-fonts': { weights: '400;700', italic: false, apply: true, preload: ['Roboto'] } }
-```
-
-Options: `catalogue` (a list of `{ name, category }` that replaces the built-in list), `weights`
-  (default `'400;700'`), `italic` (default `false`), `apply` (default `true`), and `preload`
-  (families added to the font menu at start-up, without opening the dialog).
-
-Methods on the plugin: `addFamily(name)` (adds a family from the list and loads it), `families()`
-  (the `[name, category]` pairs), and `urlFor(name)` (the stylesheet URL).
-
-The built-in list has 42 common families. Each name was checked against the Google Fonts CSS
-  endpoint. Categories are assigned by hand for filtering; they are not taken from Google.
-
-The page's Content-Security-Policy must allow `fonts.googleapis.com` (styles) and
-  `fonts.gstatic.com` (font files), or the fonts will not load.
-
-To add a font without the plugin, use the editor's `addFont()` method, or the `externalFonts`
-  option:
-
-```js
-editor.addFont({ name: 'Lobster', family: "'Lobster', cursive", href: 'https://fonts.googleapis.com/css2?family=Lobster&display=swap' });
-```
-
-### Theme selector plugin
-
-The `theme-select` plugin adds a control that switches the theme without reloading. Each theme sets
-  CSS custom properties on the editor root. Light, Dark and Sepia are built in.
-
-```js
-pluginOptions: {
-  'theme-select': {
-    current: 'sepia',
-    themes: [
-      { id: 'light', label: 'Light' },
-      { id: 'dark', label: 'Dark' },
-      { id: 'brand', label: 'Brand', vars: { '--aurora-bg': '#fff8e7', '--aurora-text': '#2b2118' } }
-    ],
-    onChange: function (id, theme) {}
-  }
-}
-```
-
-Methods: `themes()`, `current()` and `set(id)`.
-
-### Code-block language plugin
-
-When the caret is in a code block, the `code-lang` control sets its language. The language is stored
-  as `data-lang` and as a `language-<name>` class, which is the convention Prism and highlight.js
-  use, and the block shows the language name in a label.
-
-```js
-pluginOptions: {
-  'code-lang': {
-    languages: [{ id: 'js', label: 'JavaScript' }, { id: 'python', label: 'Python' }],
-    onChange: function (id) {}
-  }
-}
-```
-
-The default list covers common languages. Methods: `languages()`, `getLanguage()` and
-  `setLanguage(id)`.
-
-### Table cell styling plugin
-
-Select cells, then use the `cell-style` control to set background colour, border colour, border
-  width and text alignment. The styles are inline, so they survive copy and paste.
-
-```js
-pluginOptions: { 'cell-style': { colors: ['#ffffff', '#dbeafe', '#fef08a'], borders: [1, 2, 3], onChange: function (styles) {} } }
-```
-
-Methods: `apply(styles)` and `clear()`.
-
-### Slash commands plugin
-
-Type `/` at the start of a line, or after a space, to open a menu of block commands. Type to filter,
-  use the arrow keys to move, then press Enter or Tab to run the command. Escape closes the menu.
-  The `/` and the filter text are removed before the command runs, and the caret is placed in the
-  new block so typing continues there. Mid-word slashes such as `1/2` do not open the menu.
-
-The default commands are Paragraph, Heading 1–3, Bulleted list, Numbered list, Quote, Code block,
-  Divider and Table (3 × 3).
-
-```js
-pluginOptions: { slash: { trigger: '/', max: 10, commands: null } }
-```
-
-- `trigger`: the character that opens the menu. Default `'/'`.
-- `max`: how many items are shown at once. Default `10`.
-- `commands`: replaces the default list with your own. Each item is
-  `{ id, label, keywords?, run(ed) }`.
-
-Methods: `commands()` returns the `{ id, label }` list, `add(cmd)` appends a command, `remove(id)`
-  removes one, and `close()` hides the menu.
-
-```js
-var slash = editor.getPlugin('slash');
-slash.add({ id: 'note', label: 'Note', keywords: 'callout', run: function (ed) { ed.insertHTML('<blockquote>Note: </blockquote>'); } });
-slash.remove('hr');
-```
-
-### Link suggestions plugin
-
-The `link-suggest` plugin adds a **Find a page** search to the link dialog. Typing filters an index
-  of your pages, and picking one fills the address and, if the link text is empty, the title.
-
-```js
-AuroraDocs.create('#editor', {
-  plugins: ['link-suggest'],
-  pluginOptions: {
-    'link-suggest': {
-      pages: [{ title: 'Pricing', url: '/pricing' }, { title: 'Contact', url: '/contact' }],
-      // or: endpoint: 'api/pages.php'  (GET ?q=<text>, returns [{title, url}])
-      max: 8,
-      minChars: 1
-    }
-  }
-});
-```
-
-Only `http(s)` and site-relative addresses are accepted from the index. Entries with a `javascript:`
-  or `data:` address are dropped, so a bad index cannot insert a script link. Methods:
-  `setPages(list)` and `search(text)` (returns a Promise of matches).
-
-### Footnotes plugin
-
-The `footnotes` plugin adds a **Footnote** button. It asks for the note text and inserts a numbered
-  reference at the caret. The notes are listed at the end of the content in a section generated from
-  the references.
-
-The note text is stored on the reference itself, so the notes save, reload and export with the
-  content. Numbers follow document order: adding a note earlier in the text renumbers the later
-  ones. Each note has a link back to its reference.
-
-The saved markup uses standard elements (`sup`, `a`, `ol`, `li`) and the classes `footnote-ref` and
-  `footnotes`. Methods: `notes()` (returns `[{ n, text }]`), `insert(text)`, `renumber()`. Empty
-  notes are refused.
-
-### Equations plugin
-
-`plugins/math/aurora-math.js` adds **Equation** to the Insert tab. It renders a TeX subset as HTML,
-  not as MathML: each formula is a `span.math` with the TeX in `title`, so it survives the
-  sanitiser, keeps working when the page's CSS is missing, and copies as text. The same plugin
-  converts to Office Math (OMML) for the DOCX writer.
-
-```html
-<script src="plugins/math/aurora-math.js"></script>
-<script>
-const editor = await AuroraDocs.create('#editor', { plugins: ['math'] });
-console.log(AuroraDocs.math.toHTML('\\frac{a}{b} + x^2'));
-console.log(AuroraDocs.math.toOmml('x^2'));
-</script>
-```
-
-The supported subset is fractions, superscripts and subscripts, roots, sums and integrals, functions
-  (`\sin`, `\log`…), Greek letters, `\left`/`\right` delimiters, matrices and common relations. An
-  unsupported command is printed as plain text rather than dropped, so a formula never disappears
-  silently.
-
-| API | Meaning |
-| --- | --- |
-| `AuroraDocs.math.toHTML(tex)` | Sanitised HTML for a formula, with the TeX in `title`. |
-| `AuroraDocs.math.toOmml(tex)` | An OMML `<m:oMath>` fragment, used by the DOCX writer. |
-| `AuroraDocs.math.fromOmml(xml)` | TeX from an `<m:oMath>` fragment, used by the DOCX reader. |
-| `editor.getPlugin('math').insert(tex)` | Inserts a formula at the caret. |
-
-### Link checker plugin
-
-The `link-check` plugin adds a **Check links** button. It marks each problem link in place and keeps
-  the marks out of the saved HTML.
-
-It always checks, without any network request:
-
-- a link with no address (this includes `javascript:`, `vbscript:` and `data:` addresses, which the
-  sanitiser removes when content loads, so they arrive as empty links),
-- an address that is not `http(s)`, `mailto`, `tel`, a site path or an in-page anchor,
-- an in-page link (`#name`) whose target id is not in the content.
-
-With `checkRemote: true`, each `http(s)` link is also requested: a 404 or 410, or a failed request,
-  is reported as broken. Remote checks run only when you press the button or call
-  `run({ remote: true })`, one at a time, with a timeout and a cap (`maxRemote`, default 25). A
-  browser blocks most cross-site requests, so a link the site will not let the browser check is
-  reported as **unknown**, not broken. Opening a document never sends a request.
-
-Methods: `run(options)` and `clear()`. `run()` resolves to a report where `broken`, `unsafe` and
-  `unknown` are arrays of links, and `ok` is a **count** of the links that passed.
-
-### Accessibility checker plugin
-
-The `a11y-check` plugin adds an **Accessibility check** button. It marks problems a writer can fix,
-  with the same in-place marks the SEO check uses. Problems are either errors (red) or warnings
-  (amber):
-
-- an image with no alt text (error). A decorative image is exempt.
-- an empty heading (error),
-- a link with no text a screen reader can read (error),
-- a skipped heading level, such as H2 straight to H4 (warning),
-- a table with no header cells (warning),
-- text below `minFontPx` (default 12) in paragraphs and list items (warning).
-
-Each check can be turned off with `checks: { headingOrder: false }`, and `minFontPx: 0` turns the
-  font check off. The checks follow WCAG 2.2. This checker does **not** measure colour contrast:
-  that needs the rendered colours, so use a full audit (such as axe) for it.
-
-Methods: `run()`, `clear()`, and `setOption(name, value)`. `run()` resolves to a report where
-  `errors` and `warnings` are **arrays** of findings (use `.length` for a count).
-
-### Revision diff
-
-The revisions panel has a **Compare** button on each revision. It compares that revision with the
-  current content and shows a panel with the added words (underlined in green) and the removed words
-  (struck through in red), with the counts in the header.
-
-The comparison is word by word on the text. A change that is only formatting (bold, italic, a link's
-  address) does not appear, because the words are the same. Use the revision itself to see it. The
-  panel is built with text nodes only, so a revision's contents are never run as markup.
-
-Programmatic use: `editor.getPlugin('revisions').compare(aId, bId)`, where either id can be
-  `'current'`. It works in local mode and in server mode (it uses the same `get` request as
-  Restore). Each comparison is shown in the panel and resolves to `{ segments, added, removed }`.
-
-### Text direction plugin
-
-The `direction` plugin sets the direction of text for right-to-left languages (Arabic, Hebrew,
-  Persian, Urdu). It adds one **Text direction** dropdown to the toolbar. Its list holds **Left to
-  right**, **Right to left**, **Detect from text** (`auto`) and **Default direction**, which clears
-  the block's direction. The direction of the block at the caret is marked in the list.
-
-The dropdown writes a real `dir` attribute on the selected blocks, which browsers and screen readers
-  use. Right-to-left text then aligns to the right: the editor content aligns to its start edge. The
-  direction on each block is saved with the content.
-
-The direction of the whole document is kept in the editor's data store, under `dir`, and is not part
-  of the saved HTML. Save `editor.getData('dir')` with your document, and set it back on load with
-  `setDocumentDir()` or `setData('dir', 'rtl')`.
-
-Options: `defaultDir: null` (`'ltr'`, `'rtl'` or `'auto'`), `blockControls: true` (set `false` to
-  hide the block buttons). Methods: `setBlockDir(dir)` (`'ltr'`, `'rtl'`, `'auto'`, or `null` to
-  clear), `setDocumentDir(dir)`, `blockDir()`. An unknown direction value is refused.
-
-### Track changes plugin
-
-The `track-changes` plugin records edits so a reviewer can accept or reject them. It is **off by
-  default**: with it off, the editor behaves as before. Turn it on with the **Track changes** button
-  or `setEnabled(true)`. While it is on, typed text is kept as an insertion (`<ins>`), and deleted
-  text stays in the document as a deletion (`<del>`) instead of disappearing.
-
-The saved HTML keeps `<ins>` and `<del>` while tracking is on, because they are the record of the
-  changes. **Accept all** removes the deletions and keeps the insertions as plain text.
-
-Options: `enabled: false`, `author: ''`, `onChange: fn(on)` (called when tracking is switched on or
-  off). Methods: `enabled()`, `setEnabled(on)`, `toggle()`, `changes()` (the list of marked
-  changes), `accept(el)`, `reject(el)`, `acceptAll()`, `rejectAll()`, `next()`, `prev()` (move to
-  the next or previous change), and `clearEmptyMarks()`.
-
-Typing inside a deletion is recorded as an insertion after the deletion run, whether one character
-  or several. Consecutive deletions by the same author merge into one `<del>`. Pasting inside a
-  deletion is recorded the same way: the pasted text becomes one `<ins>` after the deletion run. A
-  paste outside a deletion is tracked as an ordinary insertion.
-
-### Server-backed mentions
-
-The `mention` plugin can search people on your server instead of a fixed list. Set `endpoint`:
-
-```js
-pluginOptions: { mention: { endpoint: 'api/people.php', minChars: 1 } }
-```
-
-As the person types after `@`, the plugin sends `GET endpoint?q=<text>` after a 200 ms pause. The
-  response must be a JSON array of `{ id, name }`. Each entry is checked: it needs a non-empty name
-  (up to 100 characters) and an id (up to 64 characters). Anything else is dropped, and a failed or
-  non-JSON reply shows an empty list. Names are shown as text, never as markup.
-
-An older reply never replaces a newer one. The server decides which people match; the plugin does
-  not filter a server reply again. Without `endpoint`, the plugin uses the `users` list as before.
-
-The server endpoint is yours to write and secure: check the caller's access, and filter by `q` on
-  the server.
-
-### Drag and drop and Office paste
-
-**Drag and drop.** Drop one or more image files onto the editor to insert them at the drop point.
-  Each image is embedded as a data URI, so it travels with the content. The `threshold` option below
-  does not apply to dropped images. Files that are not images are ignored, and a drop that contains
-  files never opens the file in the browser.
-
-**Office paste.** The `office-paste` plugin recognises HTML copied from Word, Google Docs and
-  LibreOffice. When you paste such content, a dialog asks what to keep before anything is inserted.
-  It keeps headings, lists, tables, inline styles (bold, italic, colour, size, alignment), links and
-  images, each of which you can untick. Plain text pastes and other HTML are not affected.
-
-**Paste as plain text.** Press Ctrl+Shift+V (Cmd+Shift+V on a Mac) to paste the clipboard as plain
-  text. The formatting, links and images are dropped, and the text keeps its line breaks. The
-  character limit still applies. An ordinary paste is unchanged, and the next paste after a plain
-  paste is ordinary again. Plugin paste hooks receive `ctx.plain` set to `true` for these pastes, so
-  a hook that works on HTML should return early when it is set. The options are:
-
-| Option | Default | Effect |
-| --- | --- | --- |
-| `headings`, `lists`, `tables`, `links` | `true` | Keep that structure. When off, the text stays and the structure is removed. |
-| `styles` | `true` | Keep inline bold, italic, colour, size and alignment. |
-| `images` | `true` | Import pictures. When off, they are removed. |
-| `imageMode` | `'data'` | `'data'` embeds each picture in the document. `'reference'` keeps its original URL or path. `'skip'` drops the pictures. |
-| `threshold` | `20000` | With `imageMode: 'data'`, pictures larger than this many bytes are kept as references instead of being embedded, so one large paste cannot bloat the document. Set `0` to embed every picture. |
-| `stripFonts` | `false` | Remove the font-family names that Office sets. |
-
-```js
-AuroraDocs.create('#editor', {
-  plugins: ['office-paste'],
-  pluginOptions: { 'office-paste': { imageMode: 'reference', stripFonts: true } }
-});
-```
-
-The example `examples/office-paste.html` shows both features, with a drop target and a working
-  Office paste.
-
-### Phones and small screens
-
-Below 640px the side toolbars become a wrapping row above the content, and the toolbar's icon
-  buttons hide their text labels; each button keeps its accessible name. The status bar stacks, with
-  the notice above the counts, both spanning the full width. The search bar spans the full width.
-  Dialogs fit the screen and scroll within it. On touch devices (`pointer: coarse`) buttons and
-  dialog controls are at least 40px tall.
+The plugin reference — every shipped plugin, its options and its API — has its own page:
+[Plugin reference](PLUGIN-REFERENCE.md). The sections that used to live here are listed below in the
+order they appear there, so a link to one of their anchors still lands on this page — each row
+carries that section's original anchor.
 
 ## File manager (AuroraFM)
 
@@ -2128,7 +938,6 @@ AuroraFM also works without the editor:
 The file layout, the bundle sizes and every size table have their own page:
 [Files and sizes](FILES.md).
 
-
 ## Size report, drift and the ratchet
 
 The size tools, their exit codes and how a ceiling changes are documented beside the tables they
@@ -2202,6 +1011,7 @@ A saved document often needs to be shown without an editor: a public article pag
 | `html` | The stored HTML. It is sanitised first; `null` renders an empty element. |
 | `options.className` | Added after `aurora-render`, for your own typography. |
 | `options.id` | Sets the rendered element's id. |
+| `options.markup` | Writes the stored HTML in `'html'`, `'plain'` or `'email'` and sets `data-markup` on the rendered element. Omit it for rich HTML. |
 | `options.sanitize` | The same overrides the editor's `sanitize` option takes (`addTags`, `removeTags`, `addAttrs`, `addStyles`). |
 
 It returns the element it made, so repeated renders can be cleared with `host.replaceChildren()`
@@ -2210,6 +1020,78 @@ It returns the element it made, so repeated renders can be cleared with `host.re
 
 `examples/render.html` renders a saved document, a hostile one, and the same content with
   `AuroraDocs.render` beside the editor that produced it.
+
+## Markup conversion without an editor
+
+A document saved as rich HTML can be rewritten in another profile without building an editor, for
+  example turning a stored post into newsletter HTML before sending it:
+
+```js
+var email = AuroraDocs.formatMarkup(savedHtml, 'email');
+var text = AuroraDocs.formatMarkup(savedHtml, 'plain');
+```
+
+The result is what `editor.getHTML()` would return in that profile: the input is sanitised first,
+  `'plain'` gives one `<p>` per line of text, and `'email'` gives inline-styled markup with a removed
+  player left as a link to its URL (a relative address is resolved against the current page). Any
+  other value, or no value, returns the sanitised rich HTML. Email output also makes relative picture
+  and link addresses absolute, because an inbox has no site origin.
+
+It uses the default sanitiser and a DOM, so call it in the browser after `js/aurora-sanitize.js` has
+  loaded; a host's `sanitize` option overrides are not applied. For a server, pass a DOM instead of
+  the browser one after loading the same scripts into it:
+
+```js
+const { JSDOM } = require('jsdom'); // or linkedom
+const dom = new JSDOM('');
+const email = AuroraDocs.formatMarkup(savedHtml, 'email', { document: dom.window.document });
+```
+
+### Checking email output
+
+`AuroraDocs.lintEmailMarkup(html, { document }?)` reads markup intended for the email profile and
+returns a list of `{ code, tag, detail }` issues instead of rewriting it. It reports classes, ids,
+`srcset`/`sizes`, players and embeds, `data-*` attributes, relative `href`/`src` values and inline
+declarations a mail client drops. An empty list means the markup passes the same contract the
+formatter enforces:
+
+```js
+var issues = AuroraDocs.lintEmailMarkup(AuroraDocs.formatMarkup(savedHtml, 'email'));
+// [] — no class, id, srcset, player, data attribute, relative address or dropped declaration.
+var bad = AuroraDocs.lintEmailMarkup('<p class="lead">Hi</p>');
+// [{ code: 'class', tag: 'p', detail: 'lead' }]
+```
+
+The check runs on the sanitised markup, so an unsafe attribute is already gone before it is counted.
+Pass `{ document }` to run it in Node or a test without a browser.
+
+## Typed links
+
+The link dialog asks for a **link type** as well as an address: **Web address**, **Email address**,
+**Phone number** or **SMS number**. The type decides the scheme written to the `href` and the check
+the value must pass. A web value without a scheme gets `https://`; a relative path, a `#anchor` and
+an existing `http(s)` address stay as they are. Email becomes `mailto:`, a phone number `tel:` and an
+SMS number `sms:` (optionally with `?body=`). A value that is not valid for the chosen type is
+refused and the dialog stays open instead of writing a half-valid link.
+
+| API | Result |
+|---|---|
+| `AuroraDocs.LINK_TYPES` | `['web', 'email', 'tel', 'sms']`. |
+| `AuroraDocs.linkTypeOf(href)` | The type of a stored link, for preselecting the dialog. |
+| `AuroraDocs.normalizeLink(type, value)` | A safe `href`, or `null` when the value is not one. |
+
+```js
+AuroraDocs.normalizeLink('web', 'example.com/page');      // 'https://example.com/page'
+AuroraDocs.normalizeLink('email', 'writer@example.com');  // 'mailto:writer@example.com'
+AuroraDocs.normalizeLink('tel', '+1 (555) 010-0100');     // 'tel:+1(555)010-0100'
+AuroraDocs.normalizeLink('sms', '+15550100?body=Hello');  // 'sms:+15550100?body=Hello'
+AuroraDocs.normalizeLink('web', 'javascript:alert(1)');   // null
+```
+
+The sanitiser keeps exactly these schemes on an `<a href>` — `http`, `https`, `mailto`, `tel` and
+`sms` — along with relative paths and anchors. It removes `javascript:`, `vbscript:`, `data:`,
+`file:`, `blob:` and every other scheme, including one split with tabs or control characters. The
+same list is used by the browser sanitiser, the Node renderer and `sanitizer/sanitize.php`.
 
 ## Translations
 

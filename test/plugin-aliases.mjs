@@ -44,8 +44,9 @@ if (block) {
 check('the loader fallback matches the manifest aliases', JSON.stringify(loaderAliases) === JSON.stringify(aliases),
   'loader: ' + JSON.stringify(loaderAliases));
 
-check('the API reference documents the alias behaviour',
-  /aliases/.test(read('docs/API.md')) && /loadPlugins\(\['codeLang'\]\)/.test(read('docs/API.md')));
+check('the plugin reference documents the alias behaviour',
+  /aliases/.test(read('docs/PLUGIN-REFERENCE.md'))
+    && /loadPlugins\(\['codeLang'\]\)/.test(read('docs/PLUGIN-REFERENCE.md')));
 check('the migration guide names the old plugin names',
   /themeSelect/.test(read('docs/MIGRATING.md')) && /google-fonts/.test(read('docs/MIGRATING.md')));
 

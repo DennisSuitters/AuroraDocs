@@ -51,6 +51,7 @@ server: the local Apache vhost (or any static file server) serves the repository
 | `features.html` | `docs/FEATURES.md` |
 | `options.html` | `docs/OPTIONS.md` |
 | `api.html` | `docs/API.md` |
+| `files.html` | `docs/FILES.md` |
 | `theming.html`, `shortcuts.html`, `troubleshooting.html` | `docs/THEMING.md`, `docs/SHORTCUTS.md`, `docs/TROUBLESHOOTING.md` |
 | `recipes.html` | `docs/RECIPES.md` |
 | `save.html`, `frameworks.html`, `compatibility.html`, `a11y.html`, `a11y-statement.html`, `migrating.html`, `translating.html` | the matching file in `docs/` |
@@ -58,6 +59,7 @@ server: the local Apache vhost (or any static file server) serves the repository
 | `changelog.html` | `CHANGELOG.md` |
 | `developing.html` | `docs/DEVELOPING.md` (this page) |
 | `plugins.html`, `plugins/<name>/index.html` | `plugins/manifest.json` and the files on disk |
+| `plugin-guide.html`, `plugin-reference.html` | `docs/PLUGINS.md`, `docs/PLUGIN-REFERENCE.md` |
 | `examples.html` | the curated example list in `index.html` |
 | `builder.html` | `scripts/build-builder.mjs` |
 | `search.html` | the search index collected while building the other pages |
@@ -82,9 +84,11 @@ target file, its Markdown source (when it has one), its page title and its navig
 navigation bar, the "On this page" table of contents, the previous/next links and the search index
 are all generated from that list, so the pages cannot disagree about what the set is.
 
-`docs/API.md` headings are the anchors plugin pages link to. `PLUGIN_API_ANCHORS` in the same module
-maps a plugin name to its API section; a plugin without a dedicated section points at the catalog
-itself, and `test/docs-site.mjs` resolves every link and anchor so a renamed heading fails the suite.
+A plugin page links the section its manifest entry names: `api` is a heading id in
+`docs/PLUGIN-REFERENCE.md`, while the core sections stay in `docs/API.md`. The build looks for the
+heading in both sources and records which page owns it, so the two files cannot disagree about
+where a section lives, and `test/docs-site.mjs` resolves every link and anchor so a renamed heading
+fails the suite.
 The build records the page set in `.docs-pages.json` and removes a page that has left the manifest,
 so an old page does not keep answering from the project root.
 

@@ -85,6 +85,7 @@
         "decoding",
         "data-decorative",
         "data-aurora-slot",
+        "data-aurora-no-resize",
         "data-rotate"
       ],
       "video": [
@@ -172,8 +173,8 @@
       "poster"
     ],
     "schemes": {
-      "default": "^(https?:|mailto:|tel:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|bmp)|video/|audio/))",
-      "img": "^(https?:|mailto:|tel:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|svg\\+xml|bmp)|video/|audio/))"
+      "default": "^(https?:|mailto:|tel:|sms:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|bmp)|video/|audio/))",
+      "img": "^(https?:|mailto:|tel:|sms:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|svg\\+xml|bmp)|video/|audio/))"
     },
     "dropWithContent": "^(script|style|iframe|object|embed|noscript|template|frame|frameset|applet|form|input|button|select|textarea|svg|math|link|meta|base)$",
     "dataAttrPattern": "^data-(mention|mention-id|figure-caption|note)$",
@@ -247,7 +248,7 @@
     if (/^(javascript|vbscript|livescript):/i.test(v)) return false;
     var scheme = allowSvgData ? SAFE_SCHEME_IMG : SAFE_SCHEME;
     if (/^data:/i.test(v)) return scheme.test(v);
-    return /^(https?:|mailto:|tel:|#|\/|\.|[^:]*$)/i.test(v) || scheme.test(v);
+    return /^(https?:|mailto:|tel:|sms:|#|\/|\.|[^:]*$)/i.test(v) || scheme.test(v);
   }
 
   // srcset is a comma-separated list of URLs with descriptors, so safeUrl cannot check it as one
@@ -378,10 +379,14 @@
     }
   }
 
-  /** Sanitises an HTML string. Reuses the instance config through options.sanitize. */
-  AuroraDocs.sanitize = function (html, custom) {
+  /**
+   * Sanitises an HTML string. Reuses the instance config through options.sanitize. Pass a DOM
+   * document as the third argument to run without a browser (Node with jsdom or linkedom).
+   */
+  AuroraDocs.sanitize = function (html, custom, doc) {
     var cfg = mergeAllowed(custom);
-    var tpl = document.createElement('template');
+    var d = doc || document;
+    var tpl = d.createElement('template');
     // The sink used to parse untrusted markup; under Trusted Types it needs the editor's policy.
     // The sanitiser also runs on its own (server tests, jsdom), where the helper may not exist.
     var markup = String(html == null ? '' : html);
@@ -390,7 +395,7 @@
     var frag = tpl.content;
     cleanNode(frag, cfg, cfg.tags, 0);
     // Editing area roots that are not blocks would break layout; keep the rest.
-    var wrap = document.createElement('div');
+    var wrap = d.createElement('div');
     wrap.appendChild(frag);
     return wrap.innerHTML;
   };

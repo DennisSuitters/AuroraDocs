@@ -63,6 +63,7 @@ const editor = await AuroraDocs.create('#editor', {
 
 | Option | Default | Description |
 | --- | --- | --- |
+| `markup` | `'html'` | The document language: `'html'`, `'plain'` or `'email'`. It hides the commands the profile cannot use and changes what `getHTML()`, `save()` and drafts write out; see [Markup profiles](#markup-profiles). Change at run time with `setMarkup()`. |
 | `features` | `{}` | Turn commands on or off, e.g. `{ strike: false, video: false }`. Alignment buttons are off by default because Justify covers them. |
 | `shortcuts` | `{ enabled: true, keys: {} }` | Keyboard shortcuts. `enabled: false` disables them; `keys: { bold: 'Mod+Alt+B' }` overrides individual keys. |
 | `colors` | 16 swatches | Colour palette used by the text and background colour pickers. |
@@ -77,8 +78,63 @@ const editor = await AuroraDocs.create('#editor', {
 | `iconPath` | `'icons/'` | Folder used to load SVG icons by command name. |
 | `history` | `100` | Number of undo steps kept. |
 | `warnUnsaved` | `false` | Warn before leaving the page with unsaved changes. |
+| `confirmMarkup` | `false` | Ask before a `setMarkup()` switch that would rewrite the document and discard formatting. `true` uses a native confirm; `'dialog'` uses the editor's own dialog, which makes `requestMarkup(mode)` the awaitable path; a function may return a boolean or a promise. |
+| `onMarkupChange` | `null` | `function(change, editor)` before that switch, with what would be lost (`from`, `to` and `formatting`, `media`, `attributes` counts); return `false` to cancel. |
 | `codeView` | see below | Source-view settings. |
 | `sanitize` | `{}` | Sanitiser allowlist overrides; see below. |
+
+### Markup profiles
+
+`markup` names the document language. It is not a viewer mode: it decides which commands the toolbar
+offers and what `getHTML()`, `save()` and the drafts write out.
+
+| Profile | Toolbar | Output |
+| --- | --- | --- |
+| `'html'` (default) | Every enabled command. | The sanitised rich HTML. |
+| `'plain'` | Formatting, insert, table, block-type, alignment, list, code-block and source-view commands are off, and so is every other command that is not on the plain keep list or a plugin command that opted in with `plainSafe: true` — including commands registered after init. Save, undo and redo, find and replace, print, read-only, fullscreen, the command palette, help and about stay. | Text only: one `<p>` per line and no inline markup. Markup handed to `setHTML()` or pasted is read for its words and its lines. The editing surface asks for `contenteditable="plaintext-only"` where the browser supports it. |
+| `'email'` | Video, audio and page-break commands are off; the rest stay, because a newsletter is written in the same editor. | Markup a client can render: inline `style` only (no `class`, `id`, `srcset`, `sizes` or `data-*`), `<picture>` reduced to its `<img>`, `video`, `audio` and iframes replaced by a link to what they played (a video's poster image when it has one, otherwise the URL, or the element's `title` as the link text; a relative address is resolved against the page), a `<figcaption>` turned into a styled `<p>`. |
+
+The exact lists, kept in step with `MARKUP_OFF` and `PLAIN_SAFE` by `test/docs-markup-lists.mjs`:
+
+- `'plain'` turns off: `bold`, `italic`, `underline`, `strike`, `sub`, `sup`, `blockType`, `font`, `fontSize`, `foreColor`, `backColor`, `clear`, `alignLeft`, `alignCenter`, `alignRight`, `justify`, `ul`, `ol`, `indent`, `outdent`, `table`, `image`, `link`, `video`, `audio`, `codeBlock`, `quote`, `hr`, `pageBreak`, `code`.
+- `'plain'` keeps: `save`, `undo`, `redo`, `search`, `print`, `readOnly`, `fullscreen`, `commandPalette`, `help`, `about`, `customizeToolbar`, `customizeRibbon`.
+- `'email'` turns off: `video`, `audio`, `pageBreak`.
+
+`options.features` is merged after the profile, so a host can turn one command back on
+(`markup: 'email', features: { video: true }`). The profile is readable and changeable at run time:
+`editor.markup`, `editor.setMarkup('plain')` and `AuroraDocs.MARKUP_MODES`. The editor root carries
+`data-markup="<profile>"` for host styling. A switch is recorded in history, so `undo()` restores the
+previous profile together with its formatting. Before rewriting, `setMarkup()` reports what it would
+discard: `onMarkupChange(change, editor)` receives the old and new profile with counts of the
+formatting, media, attributes and (for email) inline styling the new one drops (null when it drops
+nothing), and returning `false` cancels the switch. `setHTML()` and `insertHTML()` run the same count
+for host-supplied content: they emit `markuploss` with `{ source, change }` and show a warning instead
+of flattening silently. `confirmMarkup: true` asks with a native confirm and cancels on Cancel; `confirmMarkup: 'dialog'` uses
+the editor's own dialog instead, and `requestMarkup(mode)` returns a promise for that ask. A function
+may return a boolean or a promise. The report also has `autosave` and `drafts` flags: both write the
+converted document shortly after the switch, so a host can ask before the stored copy loses the
+formatting as well. A lossy switch that is allowed without either guard shows a warning when one of
+them is on. Restoring a draft the current profile cannot keep asks when `confirmMarkup` is set and
+warns otherwise, because the debounced draft write would replace the stored rich copy with the
+converted one. A draft now records the profile it was written in; `draft()` returns it as `markup`.
+Browsers without `contenteditable="plaintext-only"` (Firefox) are still held to plain text: formatting
+the engine injects through its own shortcuts is flattened on input with the caret kept. Switching to `'plain'` rewrites the document as text, and
+switching back does not restore the formatting. In source view the source is what gets rewritten, so
+edits typed there are carried over rather than replaced by the WYSIWYG copy behind it. The same rule
+reaches the toolbar layouts: a ribbon tab or a grouped menu with nothing left to run is not
+rendered, and a ribbon whose tabs are all empty falls back to the flat bar rather than an empty
+strip.
+
+A saved page can carry the profile on its host as `data-markup="plain"` (or `email`). When no
+`markup` option is passed, the editor reads it; an explicit option still wins, and
+`destroy({ restore: true })` writes the current profile back beside the restored document. This is
+what stops a stored newsletter reopening as rich HTML and regaining the formatting commands.
+
+`save()` names the profile in an `X-Aurora-Markup` request header even when `save.markupField` is
+not configured, so an endpoint can validate the content; the optional field remains for a native
+form post. A plugin can declare `profiles: ['html', 'email']` (or the `markup` alias) in its
+registration: in any other profile it is not initialised, instead of injecting markup the profile
+would have to strip.
 
 ### `codeView` object
 
@@ -113,6 +169,7 @@ const editor = await AuroraDocs.create('#editor', {
 | `url` | `null` | Endpoint for AJAX saves. `null` resolves `save()` with the HTML and posts nothing. |
 | `method` | `'POST'` | HTTP method used for the AJAX request. |
 | `field` | `'content'` | Form-data field name for the HTML, and the form field name in button mode. The editor prefers a field with this name when it finds a `<textarea>` target, and labels the generated hidden input. |
+| `markupField` | `null` | A second form field (hidden input in button mode, form-data entry in ajax mode) carrying `'html'`, `'plain'` or `'email'`, so the server knows which profile the content is in. |
 | `submitBy` | `'ajax'` | `'ajax'` posts to `url`; `'button'` writes the sanitised HTML into the form field and submits the enclosing `<form>` with `requestSubmit()`. Button mode validates the form, carries the clicked submitter, and writes the current document on every submit path (toolbar, native submit, Enter or script). No `url` and no autosave in this mode. |
 | `onSave` | `null` | `function(html, editor)` called after a successful save, in addition to the editor-level `onSave`. |
 

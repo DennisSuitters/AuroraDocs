@@ -181,6 +181,7 @@
   contextMenu: true,              // right-click menu; it lists only items for the clicked content
 
   // content and editing
+  markup: 'html',                 // 'html', 'plain' (text only, formatting commands hidden) or 'email' (newsletter-safe output)
   features: {},                   // switch items off, e.g. { strike: false, video: false }; all on by default
   shortcuts: {
     enabled: true,                // false disables keyboard shortcuts
@@ -207,6 +208,7 @@
   iconPath: 'icons/',             // folder used to load SVG icons by command name
   history: 100,                   // number of undo steps kept
   warnUnsaved: false,             // warn before leaving with unsaved changes
+  confirmMarkup: false,           // ask before a setMarkup() switch that discards formatting
 
   // code view and the sanitiser
   codeView: {
@@ -227,6 +229,7 @@
     url: null,                    // AJAX endpoint; null resolves save() with the HTML and posts nothing
     method: 'POST',               // HTTP method used for the AJAX request
     field: 'content',             // form-data field name, and the form field written in button mode
+    markupField: null,            // optional second field carrying 'html', 'plain' or 'email'
     submitBy: 'ajax',             // 'ajax' posts to url; 'button' writes field and submits the enclosing &lt;form&gt;
     onSave: null                  // function(html, editor) after a successful save
   },
@@ -278,7 +281,8 @@
   onChange: null,                 // function(editor) when the content changes
   onSave: null,                   // function(html, editor) on save, in addition to save.onSave
   onFocus: null,                  // function(editor) when the editing area gains focus
-  onBlur: null                    // function(editor) when the editing area loses focus
+  onBlur: null,                   // function(editor) when the editing area loses focus
+  onMarkupChange: null            // function(change, editor) before a setMarkup() rewrite; return false to cancel
 }).then(function (editor) {
   console.log(editor.getVersion());   // the editor is ready; call any method here
 });</code></pre>

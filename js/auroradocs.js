@@ -46,11 +46,19 @@
     foreColor: 'Text colour', backColor: 'Background colour', alignLeft: 'Align left',
     alignCenter: 'Align centre', alignRight: 'Align right', ul: 'Bullet list', ol: 'Numbered list',
     indent: 'Indent', outdent: 'Outdent', table: 'Insert table', image: 'Insert / edit image',
-    link: 'Insert / edit link', video: 'Insert / edit video', audio: 'Insert / edit audio',
+    link: 'Insert / edit link', linkType: 'Link type', linkTypeWeb: 'Web address', linkTypeEmail: 'Email address',
+    linkTypePhone: 'Phone number', linkTypeSms: 'SMS number', linkInvalid: 'Enter a valid {type}.',
+    video: 'Insert / edit video', audio: 'Insert / edit audio',
     code: 'Code view', save: 'Save', undo: 'Undo', redo: 'Redo', help: 'Keyboard shortcuts',
     about: 'About AuroraDocs', more: 'More…', customColor: 'Custom colour', moreColours: 'Pick a colour…',
     noFont: 'Default font', current: 'Current', saved: 'Saved', unsaved: 'Unsaved changes',
     saveFailed: 'Save failed', saveNoForm: 'No enclosing form to submit',
+    markupConfirm: 'Switching to plain text or email markup rewrites the document and cannot be undone. Continue?',
+    markupPersistWarn: 'Formatting was removed by the markup switch; autosave and saved drafts now hold the converted document.',
+    markupContentLossWarn: 'Content added through {source} lost formatting the current markup profile cannot keep.',
+    markupContinue: 'Continue',
+    draftMarkupWarn: 'This draft has formatting the current markup profile cannot keep; restoring it drops that formatting.',
+    draftMarkupConfirm: 'Restoring this draft will drop formatting the current markup profile cannot keep. Restore it anyway?',
     saveInvalid: 'The form has invalid fields', saveFieldClash: 'The save field is used by radio buttons',
     notInCodeView: 'This command is not available in code view.',
     toolbar: 'Editor toolbar', editorArea: 'Editor content', wordCount: 'Words: {words} · Characters: {chars}',
@@ -170,10 +178,11 @@
     minHeight: '200px',
     maxHeight: null,           // set to scroll the editing area, e.g. '60vh'
     initialContent: null,      // overrides the container's HTML
+    markup: 'html',             // 'html' (rich HTML), 'plain' (text only: formatting commands are off and the output is one <p> per line) or 'email' (newsletter HTML: inline styles only, no picture, video, audio or iframe; a removed player becomes a link to its URL, or its poster image linked there). Change at run time with setMarkup().
     sanitize: {},              // overrides for the sanitiser whitelist (see aurora-sanitize.js)
     codeView: { codeMirror: false, codeMirrorSrc: null, codeMirrorCss: null, mode: 'htmlmixed' },
     // submitBy: 'ajax' posts to url with fetch; 'button' fills field and submits the enclosing form instead.
-    save: { url: null, method: 'POST', field: 'content', submitBy: 'ajax', onSave: null },
+    save: { url: null, method: 'POST', field: 'content', markupField: null, submitBy: 'ajax', onSave: null },
     autosave: null,            // null: off. { interval: ms } saves changed content every interval
     print: null,               // null: browser defaults. { pageSize, margin, header, footer, pageNumbers, title } for print and print preview
     title: null,               // document title used by print headers/bookmarks; falls back to options.id
@@ -194,6 +203,8 @@
     history: 100,
     contextMenu: true,
     warnUnsaved: false,
+    confirmMarkup: false,      // ask before a setMarkup() switch that discards formatting
+    onMarkupChange: null,      // function(change, editor): return false to cancel the switch
     plugins: [],               // registered names or plugin objects
     pluginOptions: {},         // {mention: {users: [...]}}
     onReady: null, onChange: null, onSave: null, onFocus: null, onBlur: null
@@ -209,6 +220,269 @@
     sub: true, sup: true, hr: true, codeBlock: true, quote: true, justify: true,
     fullscreen: true, print: true, readOnly: true, emoji: true, search: true
   };
+
+  /* ---------- markup profiles ---------- */
+
+  // `markup` names the document language the editor works in. It is not a viewer mode: it decides
+  // which commands the toolbar offers and how getHTML() writes the document out.
+  //   'html'  rich HTML, the default and the editor's native format
+  //   'plain' plain text: formatting commands are off and the document is text in <p> elements
+  //   'email' HTML a newsletter can carry: inline styles only, nothing a client refuses to render
+  var MARKUP_MODES = ['html', 'plain', 'email'];
+
+  // A link is one of the HTML link kinds the dialog offers. The kind decides which scheme a written
+  // value gets and how it is checked before it reaches an <a href>; the sanitiser then allows only
+  // the schemes below, so a hand-written javascript: link never survives either path.
+  var LINK_TYPES = ['web', 'email', 'tel', 'sms'];
+
+  function cleanLinkValue(value) {
+    return String(value == null ? '' : value).replace(/[\u0000-\u001F\u007F]+/g, '').trim();
+  }
+
+  /** The scheme family of a stored href, for preselecting the link dialog's type. */
+  function linkTypeOf(href) {
+    var v = cleanLinkValue(href);
+    if (/^mailto:/i.test(v)) return 'email';
+    if (/^tel:/i.test(v)) return 'tel';
+    if (/^sms:/i.test(v)) return 'sms';
+    return 'web';
+  }
+
+  /**
+   * Turns what a writer typed into a safe href of `type`, or null when it cannot be one. A web
+   * value without a scheme gets https://; email, phone and SMS values accept their own scheme and
+   * lose it so the dialog can show the bare address or number. Every result is one the sanitiser
+   * keeps, so the dialog and a pasted document agree about what a link may be.
+   */
+  function normalizeLink(type, value) {
+    var kind = LINK_TYPES.indexOf(type) >= 0 ? type : 'web';
+    var v = cleanLinkValue(value);
+    if (!v) return null;
+    if (kind === 'email') {
+      v = v.replace(/^mailto:/i, '');
+      var at = v.indexOf('?');
+      var address = at < 0 ? v : v.slice(0, at);
+      var query = at < 0 ? '' : v.slice(at + 1);
+      if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(address)) return null;
+      if (query && /[\r\n]/.test(query)) return null;
+      return 'mailto:' + address + (query ? '?' + query : '');
+    }
+    if (kind === 'tel' || kind === 'sms') {
+      var prefix = kind === 'tel' ? /^tel:/i : /^sms:/i;
+      v = v.replace(prefix, '');
+      var q = v.indexOf('?');
+      var number = q < 0 ? v : v.slice(0, q);
+      var extra = q < 0 ? '' : v.slice(q + 1);
+      if (!/^[+()\d.\-\s]+$/.test(number)) return null;
+      if (number.replace(/\D/g, '').length < 3 || number.replace(/\D/g, '').length > 15) return null;
+      if (extra && (kind === 'tel' || !/^body=[^&\r\n]*$/i.test(extra))) return null;
+      return kind + ':' + number.replace(/\s+/g, '') + (extra ? '?' + extra : '');
+    }
+    if (/^(?:javascript|vbscript|data|file|blob):/i.test(v)) return null;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(v) && !/^https?:/i.test(v)) return null;
+    if (!/^https?:\/\//i.test(v) && !/^[\/#.?]/.test(v)) v = 'https://' + v;
+    return v;
+  }
+
+  /** Unknown or missing values are the default, so an upgrade cannot silently change a host. */
+  function normalizeMarkup(value) {
+    var v = value === null || value === undefined ? '' : String(value).trim().toLowerCase();
+    return MARKUP_MODES.indexOf(v) >= 0 ? v : 'html';
+  }
+
+  // Commands each profile turns off before the toolbar is built. options.features is merged after,
+  // so a host can turn one back on (`markup: 'email', features: { video: true }`).
+  var MARKUP_OFF = {
+    html: [],
+    plain: ['bold', 'italic', 'underline', 'strike', 'sub', 'sup', 'blockType', 'font', 'fontSize',
+      'foreColor', 'backColor', 'clear', 'alignLeft', 'alignCenter', 'alignRight', 'justify',
+      'ul', 'ol', 'indent', 'outdent', 'table', 'image', 'link', 'video', 'audio', 'codeBlock',
+      'quote', 'hr', 'pageBreak', 'code'],
+    email: ['video', 'audio', 'pageBreak']
+  };
+
+  // Commands plain text keeps: the file, history, find and view actions. A command registered later
+  // (a plugin's) opts in with its own `plainSafe: true`. docs/OPTIONS.md lists both, and
+  // test/docs-markup-lists.mjs keeps the documentation and these tables in step.
+  var PLAIN_SAFE = ['save', 'undo', 'redo', 'search', 'print', 'readOnly', 'fullscreen',
+    'commandPalette', 'help', 'about', 'customizeToolbar', 'customizeRibbon'];
+
+  function markupFeatures(mode) {
+    var out = {};
+    (MARKUP_OFF[mode] || []).forEach(function (name) { out[name] = false; });
+    return out;
+  }
+
+  // Block elements that separate lines in the plain-text document.
+  var PLAIN_BLOCK = /^(P|DIV|H[1-6]|UL|OL|LI|BLOCKQUOTE|PRE|TABLE|THEAD|TBODY|TFOOT|TR|TD|TH|FIGURE|FIGCAPTION|CAPTION|SECTION|ARTICLE|HEADER|FOOTER|ADDRESS|SUMMARY|DETAILS)$/;
+  var MARKUP_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;' };
+
+  function escapeMarkup(text) {
+    return String(text).replace(/[&<>]/g, function (c) { return MARKUP_ESCAPES[c]; });
+  }
+
+  /** The text of an HTML string, with a newline at every block boundary and every <br>. */
+  function plainTextFrom(html, doc) {
+    var tpl = (doc || document).createElement('template');
+    AuroraDocs.setHTML(tpl, String(html == null ? '' : html));
+    var out = '';
+    (function walk(node) {
+      for (var child = node.firstChild; child; child = child.nextSibling) {
+        if (child.nodeType === 3) { out += child.nodeValue; continue; }
+        if (child.nodeType !== 1) continue;
+        if (child.nodeName === 'BR') { out += '\n'; continue; }
+        var block = PLAIN_BLOCK.test(child.nodeName);
+        if (block) out += '\n';
+        walk(child);
+        if (block) out += '\n';
+      }
+    })(tpl.content);
+    return out;
+  }
+
+  /** Plain text as the document: one <p> per non-empty line, nothing else. */
+  function plainMarkup(html, doc) {
+    return plainTextFrom(html, doc).replace(/\u200B/g, '').split('\n').map(function (line) {
+      return line.replace(/[ \t\u00A0]+/g, ' ').trim();
+    }).filter(function (line) { return line; }).map(function (line) {
+      return '<p>' + escapeMarkup(line) + '</p>';
+    }).join('');
+  }
+
+  // Properties an email client keeps in a style attribute. Everything else is layout the editor
+  // uses while editing (transform, position, display, float) and would be dropped by the client.
+  var EMAIL_STYLES = ['color', 'background-color', 'font-family', 'font-size', 'font-weight',
+    'font-style', 'text-decoration', 'text-align', 'line-height', 'width', 'height', 'max-width',
+    'margin', 'margin-left', 'margin-right', 'margin-top', 'margin-bottom', 'padding',
+    'padding-left', 'padding-right', 'padding-top', 'padding-bottom', 'border', 'border-collapse',
+    'border-spacing', 'border-radius', 'vertical-align', 'white-space'];
+
+  function emailStyle(css) {
+    return String(css || '').split(';').map(function (decl) {
+      var at = decl.indexOf(':');
+      if (at < 0) return '';
+      var prop = decl.slice(0, at).trim().toLowerCase();
+      var value = decl.slice(at + 1).trim();
+      if (!value || EMAIL_STYLES.indexOf(prop) < 0) return '';
+      if (/var\s*\(/i.test(value)) return '';      // a custom property never resolves in an email
+      return prop + ': ' + value;
+    }).filter(Boolean).join('; ');
+  }
+
+  /**
+   * An address a newsletter can follow. A relative path would resolve against the inbox, not the
+   * site, so it is made absolute against the page the markup is written from.
+   */
+  function emailAbsolute(url, doc) {
+    var raw = String(url || '').trim();
+    if (!raw) return '';
+    try { return new URL(raw, (doc || document).baseURI || 'about:blank').href; }
+    catch (e) { return raw; }
+  }
+
+  /**
+   * What stands in for a player the email cannot carry: a link to the address it played, or its
+   * poster frame as an image inside that link. Null when the element has no address at all.
+   */
+  function emailEmbedFallback(el, doc) {
+    var d = doc || document;
+    var src = el.getAttribute('src') || el.getAttribute('data-src') || el.getAttribute('data');
+    if (!src) {
+      var source = el.querySelector('source[src]');
+      if (source) src = source.getAttribute('src');
+    }
+    src = emailAbsolute(src, d);
+    if (!src) return null;
+    var a = d.createElement('a');
+    a.setAttribute('href', src);
+    var label = el.getAttribute('title') || el.getAttribute('aria-label') || '';
+    var poster = el.nodeName === 'VIDEO' ? emailAbsolute(el.getAttribute('poster'), d) : '';
+    if (poster) {
+      var img = d.createElement('img');
+      img.setAttribute('src', poster);
+      img.setAttribute('alt', label);
+      img.setAttribute('style', 'max-width: 100%; border: 0;');
+      a.appendChild(img);
+    } else {
+      a.textContent = label || src;
+    }
+    return a;
+  }
+
+  /**
+   * HTML a newsletter can carry: no <picture>, <video>, <audio> or iframe, no classes or ids (an
+   * email client strips the stylesheet that would define them), and only the inline style
+   * properties that survive the common clients. Tables, links, images and text stay as they are.
+   * A removed player is replaced by a link to what it held, so the clip stays reachable.
+   */
+  function emailMarkup(html, doc) {
+    var d = doc || document;
+    var tpl = d.createElement('template');
+    AuroraDocs.setHTML(tpl, String(html == null ? '' : html));
+    // The fragment becomes a div: a DocumentFragment has no innerHTML to read back.
+    var content = d.createElement('div');
+    content.appendChild(tpl.content);
+    // A <picture> is a browser feature; the email keeps the <img> it falls back to.
+    Array.prototype.forEach.call(content.querySelectorAll('picture'), function (pic) {
+      var img = pic.querySelector('img');
+      if (img) pic.parentNode.replaceChild(img, pic);
+      else if (pic.parentNode) pic.parentNode.removeChild(pic);
+    });
+    Array.prototype.forEach.call(content.querySelectorAll('video, audio, iframe, object, embed'), function (el) {
+      if (!el.parentNode) return;               // already went with an outer element
+      var link = emailEmbedFallback(el, d);
+      if (link) el.parentNode.replaceChild(link, el);
+      else el.parentNode.removeChild(el);       // no address to point at
+    });
+    // An inbox has no site origin: a relative picture or link would resolve against the mail
+    // client, so both are made absolute against the page the markup is written from.
+    Array.prototype.forEach.call(content.querySelectorAll('a[href], img[src]'), function (el) {
+      var attr = el.nodeName === 'IMG' ? 'src' : 'href';
+      var value = el.getAttribute(attr) || '';
+      if (value && !/^(?:[a-z][a-z0-9+.-]*:|#)/i.test(value)) {
+        el.setAttribute(attr, emailAbsolute(value, d));
+      }
+    });
+    // A caption is styled by the editor's stylesheet, which an email has no access to.
+    Array.prototype.forEach.call(content.querySelectorAll('figcaption'), function (cap) {
+      var p = d.createElement('p');
+      p.setAttribute('style', 'margin: 4px 0 0; font-size: 13px; color: #555555;');
+      while (cap.firstChild) p.appendChild(cap.firstChild);
+      if (cap.parentNode) cap.parentNode.replaceChild(p, cap);
+    });
+    Array.prototype.forEach.call(content.querySelectorAll('*'), function (el) {
+      Array.prototype.slice.call(el.attributes).forEach(function (attr) {
+        var name = attr.name.toLowerCase();
+        if (name === 'style') {
+          var style = emailStyle(attr.value);
+          if (style) el.setAttribute('style', style); else el.removeAttribute('style');
+        } else if (name === 'srcset' || name === 'sizes' || name === 'loading' || name === 'decoding'
+          || name === 'class' || name === 'id' || name.indexOf('data-') === 0) {
+          el.removeAttribute(attr.name);
+        }
+      });
+      if (el.nodeName === 'IMG') {
+        // Outlook sizes an image from the attribute, not from the style alone.
+        var style = el.getAttribute('style') || '';
+        var w = /(?:^|;)\s*width\s*:\s*(\d+)px/i.exec(style);
+        var h = /(?:^|;)\s*height\s*:\s*(\d+)px/i.exec(style);
+        if (w && !el.getAttribute('width')) el.setAttribute('width', w[1]);
+        if (h && !el.getAttribute('height')) el.setAttribute('height', h[1]);
+      }
+    });
+    return content.innerHTML;
+  }
+
+  /** True where the browser enforces a text-only editing surface by itself. */
+  var plainTextOnly = null;
+  function supportsPlainTextOnly() {
+    if (plainTextOnly === null) {
+      var probe = document.createElement('div');
+      probe.setAttribute('contenteditable', 'plaintext-only');
+      plainTextOnly = probe.contentEditable === 'plaintext-only';
+    }
+    return plainTextOnly;
+  }
 
   /* ---------- small helpers ---------- */
 
@@ -305,14 +579,26 @@
       || (this._mountTextarea || this.container).getAttribute('data-draft-id')
       || this._hostId || hostPathKey(this._mountTextarea || this.container) || this.ns;
     this.version = VERSION;
+    var explicitMarkup = options && options.markup;
     this.options = merge(DEFAULT_OPTIONS, options || {});
+    // A saved document can carry its profile on the host. An explicit option still wins; without
+    // one, data-markup is what stops an email or plain document reopening as rich HTML.
+    if (!explicitMarkup) {
+      var hostMarkup = this._mountTextarea || this.container;
+      var savedMarkup = hostMarkup.getAttribute && hostMarkup.getAttribute('data-markup');
+      if (savedMarkup) this.options.markup = savedMarkup;
+    }
     this.options.id = this.options.id || this.ns;
-    this.features = merge(FEATURE_DEFAULTS, this.options.features);
+    this.options.markup = normalizeMarkup(this.options.markup);
+    this.markup = this.options.markup;
+    // The profile's defaults first, then the host's own features: an explicit flag still wins.
+    this.features = merge(merge(FEATURE_DEFAULTS, markupFeatures(this.markup)), this.options.features);
     this.commands = new Map();
     this.mode = 'wysiwyg';
     this.plugins = {};
     this._pluginApi = Object.create(null);
     this._pluginCommands = Object.create(null);
+    this._pluginSkipped = Object.create(null);
     this._listeners = Object.create(null);
     this._strings = {};
     this._icons = Object.create(null);
@@ -340,6 +626,83 @@
 
   AuroraDocs.VERSION = VERSION;
   AuroraDocs.DEFAULT_OPTIONS = DEFAULT_OPTIONS;
+  AuroraDocs.MARKUP_MODES = MARKUP_MODES.slice();
+  AuroraDocs.LINK_TYPES = LINK_TYPES.slice();
+  /** A safe href of `type` ('web', 'email', 'tel', 'sms'), or null when the value is not one. */
+  AuroraDocs.normalizeLink = normalizeLink;
+  /** The type a stored href belongs to, for preselecting the link dialog. */
+  AuroraDocs.linkTypeOf = linkTypeOf;
+
+  /**
+   * Writes stored HTML in one of the markup profiles without an editor: the same pipeline
+   * `getHTML()` uses. 'plain' returns one <p> per line of text, 'email' newsletter-safe markup
+   * (with relative media addresses resolved against the page), and anything else the sanitised
+   * rich HTML. Uses the default sanitiser, so a host's own `sanitize` overrides do not apply.
+   */
+  AuroraDocs.formatMarkup = function (html, markup, opts) {
+    if (typeof AuroraDocs.sanitize !== 'function') {
+      throw new Error('AuroraDocs.formatMarkup: load js/aurora-sanitize.js first');
+    }
+    var mode = normalizeMarkup(markup);
+    // Nodes and workers have no global document: a host can pass a DOM (jsdom, linkedom) instead.
+    var doc = (opts && opts.document) || null;
+    var clean = AuroraDocs.sanitize(html == null ? '' : String(html), null, doc);
+    if (mode === 'plain') return plainMarkup(clean, doc);
+    if (mode === 'email') return emailMarkup(clean, doc);
+    return clean;
+  };
+
+  /**
+   * Checks markup against the email profile's contract without rewriting it. Returns a list of
+   * `{ code, detail }` issues (empty when the markup is ready for a newsletter): classes and ids,
+   * responsive-picture attributes, players and embeds, data attributes, relative addresses and
+   * inline declarations a mail client drops. `opts.document` lets a Node host pass a DOM.
+   */
+  AuroraDocs.lintEmailMarkup = function (html, opts) {
+    if (typeof AuroraDocs.sanitize !== 'function') {
+      throw new Error('AuroraDocs.lintEmailMarkup: load js/aurora-sanitize.js first');
+    }
+    var doc = (opts && opts.document) || global.document;
+    if (!doc) throw new Error('AuroraDocs.lintEmailMarkup: pass { document } outside a browser');
+    var tpl = doc.createElement('template');
+    AuroraDocs.setHTML(tpl, AuroraDocs.sanitize(html == null ? '' : String(html), null, doc));
+    var issues = [];
+    var add = function (code, el, detail) {
+      issues.push({ code: code, tag: el.nodeName.toLowerCase(), detail: detail || '' });
+    };
+    Array.prototype.forEach.call(tpl.content.querySelectorAll('[class]'), function (el) {
+      add('class', el, el.getAttribute('class'));
+    });
+    Array.prototype.forEach.call(tpl.content.querySelectorAll('[id]'), function (el) { add('id', el); });
+    Array.prototype.forEach.call(tpl.content.querySelectorAll('[srcset],[sizes]'), function (el) {
+      add('responsive-picture', el);
+    });
+    Array.prototype.forEach.call(tpl.content.querySelectorAll('picture,video,audio,iframe,object,embed'), function (el) {
+      add('media', el);
+    });
+    Array.prototype.forEach.call(tpl.content.querySelectorAll('*'), function (el) {
+      Array.prototype.forEach.call(el.attributes, function (attr) {
+        if (/^data-/i.test(attr.name)) add('data-attribute', el, attr.name);
+      });
+      if (!el.hasAttribute('style')) return;
+      var raw = el.getAttribute('style') || '';
+      var declared = raw.split(';').filter(function (d) { return d.indexOf(':') > 0; }).length;
+      var kept = emailStyle(raw);
+      var keptCount = kept ? kept.split(';').length : 0;
+      if (keptCount < declared) add('style', el, raw);
+    });
+    var absolute = function (value) {
+      var v = cleanLinkValue(value);
+      return !v || /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(v);
+    };
+    Array.prototype.forEach.call(tpl.content.querySelectorAll('a[href]'), function (el) {
+      if (!absolute(el.getAttribute('href'))) add('relative-href', el, el.getAttribute('href'));
+    });
+    Array.prototype.forEach.call(tpl.content.querySelectorAll('img[src]'), function (el) {
+      if (!absolute(el.getAttribute('src'))) add('relative-src', el, el.getAttribute('src'));
+    });
+    return issues;
+  };
   AuroraDocs.ICON_NAMES = ICON_NAMES;
 
   /* ---------- themes ---------- */
@@ -660,7 +1023,11 @@
     el.className = 'aurora-render' + (o.className ? ' ' + o.className : '');
     if (o.id) el.id = o.id;
     el.setAttribute('data-aurora-render', '');
-    AuroraDocs.setHTML(el, AuroraDocs.sanitize(html == null ? '' : String(html), o.sanitize));
+    var mode = normalizeMarkup(o.markup);
+    el.setAttribute('data-markup', mode);
+    var clean = AuroraDocs.sanitize(html == null ? '' : String(html), o.sanitize);
+    // Format the already-sanitised HTML directly, so render()'s own sanitize overrides still apply.
+    AuroraDocs.setHTML(el, mode === 'plain' ? plainMarkup(clean) : mode === 'email' ? emailMarkup(clean) : clean);
     host.appendChild(el);
     return el;
   };
@@ -696,13 +1063,20 @@
       if (typeof self._initImageResize === 'function') self._initImageResize();
       if (typeof self._initImageSlots === 'function') self._initImageSlots();
       if (typeof self._initAltPrompt === 'function') self._initAltPrompt();
+      // The core and the extra commands register themselves directly, and plugins have just added
+      // theirs, so this is the one place that sees all of them before the bar is built.
+      self._applyPlainProfile();
       if (self.options.lazyPlugins && self.options.lazyPlugins.length) {
         self.loadPlugins(self.options.lazyPlugins).catch(function (err) {
           console.warn('AuroraDocs: lazy plugin load failed: ' + (err && err.message));
         });
       }
       // An explicit toolbar layout owns the bar, so grouped menus would hide its commands.
-      if (self.options.toolbarMenus && !self._ribbonOn() && !self._toolbarGroups()) self._groupToolbar();
+      // Grouping registers the menu commands and hides their members, so the bar has to be drawn
+      // again to show them. Without this an editor whose plugins add no commands grouped after its
+      // last render and showed no menus at all.
+      if (self.options.toolbarMenus && !self._ribbonOn() && !self._toolbarGroups()
+        && self._groupToolbar()) self._renderToolbar();
       // Plugins add commands during init, before _ready is set, so addCommand did not re-render
       // the toolbar. Render it once more so their buttons appear.
       if (commandsAfterPlugins !== commandsBeforePlugins) self._renderToolbar();
@@ -821,6 +1195,9 @@
       this.container.innerHTML = html;
       kept.forEach(function (el) { self.container.appendChild(el); });
       this.container.classList.remove('aurora-host');
+      // Leave the profile with the restored document, so mounting it again reads the same language
+      // instead of reopening an email or plain document as rich HTML.
+      this.container.setAttribute('data-markup', this.markup);
     }
     this._listeners = Object.create(null);
     this.commands.clear();
@@ -1006,7 +1383,8 @@
     this.root = make('div', {
       class: 'aurora aurora-tb-' + placement + ' aurora-theme-' + (o.theme === 'auto' ? AuroraDocs.pageTheme() : normalizeTheme(o.theme)),
       id: this.ns,
-      'data-aurora-instance': this.uid
+      'data-aurora-instance': this.uid,
+      'data-markup': this.markup
     });
     // A page with several editors needs to tell them apart: name this editor's group from the
     // option, or from the container's own aria-label / aria-labelledby.
@@ -1041,6 +1419,9 @@
       class: 'aurora-editable', contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true',
       'aria-label': this.t('editorArea'), 'data-placeholder': o.placeholder, spellcheck: 'true'
     });
+    // A plain-text profile asks the browser for a text-only surface and hides the formatting
+    // commands, so text stays text even where plaintext-only is not supported.
+    this._applyEditingSurface();
     this.sourceArea = make('textarea', {
       class: 'aurora-codeview', hidden: true, spellcheck: 'false', 'aria-label': this.t('code'), wrap: 'off'
     });
@@ -1176,6 +1557,14 @@
       this._dataTextarea.value = html;
     }
     this._saveField = found;
+    // A hidden field beside the content, so a native form post names the profile too.
+    if ((this.options.save || {}).markupField) {
+      var mf = this._saveMarkupField && this._saveMarkupField.isConnected
+        ? this._saveMarkupField : make('input', { type: 'hidden', name: this.options.save.markupField });
+      mf.value = this.markup;
+      if (!mf.isConnected) form.appendChild(mf);
+      this._saveMarkupField = mf;
+    }
     return found;
   };
 
@@ -1186,7 +1575,7 @@
     // browser has just put back, including when initialContent overrode it.
     if (this._dataTextarea) this._syncSaveField(this._initialHTML || '');
     this._imgCount = this.editable.querySelectorAll('img').length;
-    this._history = [this._contentHTML()];
+    this._history = [this._snapshot()];
     this._historyIndex = 0;
     this._savedHTML = this.getHTML();
     this._lastSubmitter = null;
@@ -1218,6 +1607,13 @@
       if (!plugin) { console.warn('AuroraDocs: unknown plugin "' + wanted + '"'); return; }
       var name = plugin.name;
       if (self.plugins[name]) return;
+      // A plugin may declare the profiles it works in. In any other profile it is not initialised,
+      // so a widget that needs rich HTML cannot inject classes or media into email output.
+      var profiles = plugin.profiles || plugin.markup;
+      if (Array.isArray(profiles) && profiles.indexOf(self.markup) < 0) {
+        self._pluginSkipped[name] = profiles.slice();
+        return;
+      }
       // A plugin ships en/de; another language uses its English defaults until the language
       // file translates the keys (which happens just below).
       var pluginStrings = plugin.strings && (plugin.strings[self.options.lang] || plugin.strings.en);
@@ -1242,7 +1638,7 @@
   /* ---------- content ---------- */
 
   AuroraDocs.prototype._setEditableHTML = function (html) {
-    var clean = this.sanitize(html || '');
+    var clean = this._markupOut(html || '');
     AuroraDocs.setHTML(this.editable, clean);
     this._normaliseRoot();
     if (typeof this._refreshColumnHandles === 'function') this._refreshColumnHandles();
@@ -1250,22 +1646,46 @@
 
   /** Returns sanitised HTML. Pass pretty=true to indent it for code view. */
   AuroraDocs.prototype.getHTML = function (pretty) {
-    if (this.mode === 'code') return this.sanitize(this._sourceGet());
+    if (this.mode === 'code') return this._markupOut(this._sourceGet());
     // Column-resize handles are editor chrome: strip them from a copy before saving.
     // The caret anchor that live inline conversion leaves after a converted element is editor chrome too.
-    var html = this.sanitize(this._contentHTML()).replace(/\u200B/g, '');
+    var html = this._markupOut(this._contentHTML().replace(/\u200B/g, ''));
     if (pretty) html = html.replace(/></g, '>\n<');
     return html;
   };
 
-  AuroraDocs.prototype.setHTML = function (html) {
+  AuroraDocs.prototype.setHTML = function (html, opts) {
+    if (!(opts && opts.quiet)) this._warnContentLoss(html, 'setHTML');
     this._pushHistory();
-    if (this.mode === 'code') this._sourceSet(this.sanitize(html));
+    if (this.mode === 'code') this._sourceSet(this._markupOut(html));
     else this._setEditableHTML(html);
     // Keep the picture count in step with replaced content, so the next edit still sweeps frames.
     this._imgCount = this.editable.querySelectorAll('img').length;
     this.afterEdit();
     return this;
+  };
+
+  /**
+   * The serialisation pipeline: sanitise, then write the document in the editor's markup profile.
+   * 'plain' reduces it to text in <p> elements, 'email' to markup a newsletter client can render.
+   */
+  AuroraDocs.prototype._markupOut = function (html) {
+    var clean = this.sanitize(html);
+    if (this.markup === 'plain') return plainMarkup(clean);
+    if (this.markup === 'email') return emailMarkup(clean);
+    return clean;
+  };
+
+  /**
+   * Puts the editing surface in the profile's shape: text-only for 'plain', the normal rich area
+   * for the rest. A locked or read-only editor keeps its non-editable surface.
+   */
+  AuroraDocs.prototype._applyEditingSurface = function () {
+    if (!this.editable) return;
+    var plain = this.markup === 'plain';
+    this.editable.classList.toggle('aurora-plain-text', plain);
+    if (this.editable.getAttribute('contenteditable') === 'false') return;
+    this.editable.setAttribute('contenteditable', plain && supportsPlainTextOnly() ? 'plaintext-only' : 'true');
   };
 
   AuroraDocs.prototype.getText = function () {
@@ -1363,8 +1783,17 @@
     if (cfg.url) {
       var body = new FormData();
       body.append(cfg.field || 'content', html);
+      // The server cannot tell plain or email HTML from rich HTML by looking at it: name the profile.
+      if (cfg.markupField) body.append(cfg.markupField, this.markup);
       body.append('id', this.options.id);
-      return fetch(cfg.url, { method: cfg.method || 'POST', body: body, credentials: 'same-origin' })
+      // Always name the profile in a header, even when the host has not configured a second field:
+      // an endpoint can then reject content that does not match, and older endpoints ignore it.
+      return fetch(cfg.url, {
+        method: cfg.method || 'POST',
+        body: body,
+        credentials: 'same-origin',
+        headers: { 'X-Aurora-Markup': this.markup }
+      })
         .then(function (r) {
           if (!r.ok) throw new Error('HTTP ' + r.status);
           return done();
@@ -1393,6 +1822,12 @@
     }
   };
 
+  /** A history entry: the content and the profile it was written in, so undoing a switch
+   *  restores the profile as well as the words. */
+  AuroraDocs.prototype._snapshot = function () {
+    return { html: this._contentHTML(), markup: this.markup };
+  };
+
   /** The editable's HTML without editor chrome (column-resize handles), as it is saved. */
   AuroraDocs.prototype._contentHTML = function () {
     var copy = this.editable.cloneNode(true);
@@ -1404,14 +1839,18 @@
 
   AuroraDocs.prototype._pushHistory = function () {
     if (this.mode !== 'wysiwyg') return;
-    var current = this._contentHTML();
-    if (this._history[this._historyIndex] === current) return;
+    var current = this._snapshot();
+    var top = this._history[this._historyIndex];
+    if (top && top.html === current.html && top.markup === current.markup) return;
     this._history.splice(this._historyIndex + 1);
     this._history.push(current);
     if (this._history.length > this.options.history) this._history.shift();
     this._historyIndex = this._history.length - 1;
   };
-  AuroraDocs.prototype._applySnapshot = function (html) {
+  AuroraDocs.prototype._applySnapshot = function (entry) {
+    // Entries from before this change were the HTML string alone.
+    var html = typeof entry === 'string' ? entry : entry.html;
+    if (entry && entry.markup && entry.markup !== this.markup) this._applyMarkupProfile(entry.markup);
     AuroraDocs.setHTML(this.editable, html);
     this._imgCount = this.editable.querySelectorAll('img').length;
     // Restored content has no handles yet: rebuild them for the restored tables.
@@ -1499,11 +1938,25 @@
   };
 
   /** Insert sanitised HTML at the caret (or into the source in code view). */
-  AuroraDocs.prototype.insertHTML = function (html) {
+  AuroraDocs.prototype.insertHTML = function (html, opts) {
+    if (!(opts && opts.quiet)) this._warnContentLoss(html, 'insertHTML');
     if (this.mode === 'code') { this._sourceReplaceSelection(html); this.afterEdit(); return; }
+    // A plain-text document takes text, not markup: the paste is read for its words and its lines.
+    if (this.markup === 'plain') { this._insertPlainText(plainTextFrom(html)); return; }
     var tpl = make('template');
-    AuroraDocs.setHTML(tpl, this.sanitize(html));
+    AuroraDocs.setHTML(tpl, this._markupOut(html));
     this.insertNode(tpl.content);
+  };
+
+  /** Inserts text as text: lines separated by <br>, never markup. */
+  AuroraDocs.prototype._insertPlainText = function (text) {
+    var lines = String(text == null ? '' : text).replace(/\r\n?/g, '\n').replace(/\u200B/g, '').split('\n');
+    var frag = document.createDocumentFragment();
+    lines.forEach(function (line, idx) {
+      if (idx) frag.appendChild(make('br'));
+      frag.appendChild(document.createTextNode(line));
+    });
+    this.insertNode(frag);
   };
 
   /** Insert a DOM node or DocumentFragment at the caret. Blocks go after the current block. */
@@ -1536,11 +1989,34 @@
     this.afterEdit();
   };
 
+  /**
+   * Whether a command survives `markup: 'plain'`. Plain text is a whitelist: a command stays only
+   * by declaring `plainSafe: true` (the file, history and view commands do), so a plugin that
+   * registers a markup-inserting button after init cannot put it back on the plain bar. An explicit
+   * `features` flag in the options still wins, as it does over the rest of the profile.
+   */
+  AuroraDocs.prototype._plainAllowed = function (cmd) {
+    if (this.markup !== 'plain') return true;
+    if (!cmd) return false;
+    return !!cmd.plainSafe || PLAIN_SAFE.indexOf(cmd.name) >= 0 || this.options.features[cmd.name] === true;
+  };
+
+  /** Turns off every registered command the plain profile did not keep. */
+  AuroraDocs.prototype._applyPlainProfile = function () {
+    var self = this;
+    if (this.markup !== 'plain') return;
+    this.commands.forEach(function (cmd) {
+      if (!self._plainAllowed(cmd)) self.features[cmd.name] = false;
+    });
+  };
+
   /** Adds a toolbar command, or a context menu hook, from a plugin. */
   AuroraDocs.prototype.addCommand = function (def) {
     if (!def || !def.name) throw new Error('addCommand needs a name');
     var cmd = Object.assign({ group: 'plugin', type: 'button' }, def);
     this.commands.set(cmd.name, cmd);
+    // A command registered after init (a lazy plugin, a host script) follows the profile too.
+    if (!this._plainAllowed(cmd)) this.features[cmd.name] = false;
     if (this._ready) this._renderToolbar();
     return cmd;
   };
@@ -1560,6 +2036,234 @@
     // render at the end of init already reflects the change.
     if (this._ready) this._renderToolbar();
     return this;
+  };
+
+  /**
+   * Switches the document language at run time: 'html', 'plain' or 'email'.
+   *
+   * The toolbar is rebuilt for the new profile and the document is rewritten in it: a switch to
+   * 'plain' drops the formatting, and switching back cannot bring it back. Options passed to
+   * create() still win, so an explicit `features` flag is kept across the switch.
+   */
+  /**
+   * What a switch to `next` would discard, or null when it discards nothing. Reported before the
+   * document is rewritten, so a guard can cancel the switch: plain text flattens formatting and
+   * blocks, email drops media and the class, id, srcset and sizes attributes.
+   */
+  /** The formatting, media and attributes `html` would lose if it were written as `next`, or null. */
+  AuroraDocs.prototype._lossesIn = function (html, next) {
+    var tpl = document.createElement('template');
+    AuroraDocs.setHTML(tpl, html || '');
+    var count = function (selector) { return tpl.content.querySelectorAll(selector).length; };
+    var change = { formatting: 0, media: 0, attributes: 0 };
+    if (next === 'plain') {
+      change.formatting = count('b,strong,i,em,u,s,strike,sub,sup,code,a,table,ul,ol,li,blockquote,pre,h1,h2,h3,h4,h5,h6,hr');
+      change.media = count('img,picture,video,audio,iframe,object,embed');
+    } else if (next === 'email') {
+      change.media = count('picture,video,audio,iframe,object,embed');
+      change.attributes = count('[class],[id],[srcset],[sizes]');
+      // Inline declarations an email client would drop: positioning, transforms, flex/grid and
+      // anything else outside the kept set. Counting them makes the report name styling loss.
+      var styling = 0;
+      Array.prototype.forEach.call(tpl.content.querySelectorAll('[style]'), function (el) {
+        var raw = el.getAttribute('style') || '';
+        var declared = raw.split(';').filter(function (d) { return d.indexOf(':') > 0; }).length;
+        var kept = emailStyle(raw);
+        var keptCount = kept ? kept.split(';').length : 0;
+        if (keptCount < declared) styling += declared - keptCount;
+      });
+      change.styling = styling;
+    }
+    return change.formatting || change.media || change.attributes || (change.styling || 0) ? change : null;
+  };
+
+  /**
+   * Reports content handed to setHTML()/insertHTML() that the current profile cannot keep. The
+   * 'markuploss' event carries { source, change } so a host can refuse the content itself.
+   */
+  /**
+   * Browsers without contenteditable="plaintext-only" (Firefox, for example) can still add
+   * formatting through their own shortcuts. When they do, flatten the edit at once and keep the
+   * caret where it was, so the plain profile is a property of the document on every engine.
+   */
+  AuroraDocs.prototype._enforcePlainMarkup = function () {
+    if (this.markup !== 'plain' || !this.editable || this._plainSweeping) return;
+    // A DOM query avoids serialising the whole document on every keystroke; only the flattening
+    // path below needs the HTML string.
+    if (!this.editable.querySelector('b,strong,i,em,u,s,strike,sub,sup,code,span,div,table,img,h1,h2,h3,h4,h5,h6,a,ul,ol,li,blockquote,pre')) return;
+    var sel = window.getSelection();
+    var offset = null, node, seen = 0;
+    if (sel && sel.rangeCount && this.editable.contains(sel.getRangeAt(0).startContainer)) {
+      var range = sel.getRangeAt(0);
+      var walker = document.createTreeWalker(this.editable, NodeFilter.SHOW_TEXT, null);
+      offset = 0;
+      while ((node = walker.nextNode())) {
+        if (node === range.startContainer) { offset = seen + range.startOffset; break; }
+        seen += node.nodeValue.length;
+      }
+      if (offset === null) offset = seen;
+    }
+    this._plainSweeping = true;
+    try {
+      AuroraDocs.setHTML(this.editable, plainMarkup(this._contentHTML()));
+      this._imgCount = 0;
+      this._normaliseRoot();
+      if (offset != null) {
+        var r = document.createRange(), acc = 0, placed = false;
+        var texts = document.createTreeWalker(this.editable, NodeFilter.SHOW_TEXT, null), t;
+        while ((t = texts.nextNode())) {
+          if (acc + t.nodeValue.length >= offset) { r.setStart(t, Math.max(0, offset - acc)); r.collapse(true); placed = true; break; }
+          acc += t.nodeValue.length;
+        }
+        if (!placed) { r.selectNodeContents(this.editable); r.collapse(false); }
+        sel.removeAllRanges();
+        sel.addRange(r);
+        this._savedRange = r.cloneRange();
+      }
+    } finally {
+      this._plainSweeping = false;
+    }
+  };
+
+  AuroraDocs.prototype._warnContentLoss = function (html, source) {
+    if (!this.editable || !html) return null;
+    var change = this._lossesIn(html, this.markup);
+    if (!change) return null;
+    change.from = this.markup;
+    change.to = this.markup;
+    change.autosave = !!this.options.autosave;
+    change.drafts = !!this.options.drafts;
+    this.emit('markuploss', { source: source, change: change });
+    // Every event carries the report; a repeated identical toast is throttled so a host that
+    // writes content in a loop does not bury the page in warnings.
+    var key = source + ':' + JSON.stringify(change);
+    var now = Date.now();
+    this._lossNotice = this._lossNotice || { key: '', at: 0 };
+    if (this._lossNotice.key !== key || now - this._lossNotice.at > 4000) {
+      this._lossNotice = { key: key, at: now };
+      this.notify(this.t('markupContentLossWarn', { source: source }), 'error', 8000);
+    }
+    return change;
+  };
+
+  AuroraDocs.prototype._markupLosses = function (next) {
+    if (next === this.markup || !this.editable) return null;
+    var source = this.mode === 'code' ? this._sourceGet() : this._contentHTML();
+    var change = this._lossesIn(source, next);
+    if (!change) return null;
+    change.from = this.markup;
+    change.to = next;
+    // Autosave and drafts write the converted document on the next tick, so a guard can tell the
+    // host which stored copies will lose the formatting too.
+    change.autosave = !!this.options.autosave;
+    change.drafts = !!this.options.drafts;
+    return change;
+  };
+
+  /** Sets the profile, its features and the UI around it, without touching the content. */
+  AuroraDocs.prototype._applyMarkupProfile = function (next) {
+    var previous = this.markup;
+    this.markup = next;
+    this.options.markup = next;
+    this.features = merge(merge(FEATURE_DEFAULTS, markupFeatures(next)), this.options.features);
+    // Plain text keeps only the commands that opted in, not just the core ones the profile lists.
+    this._applyPlainProfile();
+    if (!this.editable || !this.root) return this;
+    this.root.setAttribute('data-markup', next);
+    this._applyEditingSurface();
+    // Re-registering the core commands is what brings a command the profile turned off back.
+    if (typeof this._refreshCoreCommands === 'function') {
+      this._refreshCoreCommands();
+      // Re-registration gives a grouped command back its place on the bar. Grouping again hides the
+      // members the menus own, so switching profiles cannot leave Image or Table on the bar beside
+      // the Insert menu that also lists them.
+      if (this.options.toolbarMenus && !this._ribbonOn() && !this._toolbarGroups()
+        && this._groupToolbar()) this._renderToolbar();
+    }
+    if (previous && previous !== next) this.emit('markup', { from: previous, to: next });
+  };
+
+  /**
+   * Rewrites the content for `next` and records both sides in history, so the switch can be undone.
+   * `opts.quiet` skips the persistence warning (used once the caller has already warned).
+   */
+  AuroraDocs.prototype._commitMarkup = function (next, change, opts) {
+    if (next === this.markup) return this;
+    // Capture the document and the profile it is in before anything is rewritten: undo restores both.
+    this._pushHistory();
+    this._applyMarkupProfile(next);
+    if (!this.editable || !this.root) return this;
+    // In source view the source owns the document, including edits the WYSIWYG copy behind it has
+    // not seen. Rewriting the editable there would leave the visible HTML in the old profile and
+    // discard what was typed, so the source is rewritten and the hidden copy is brought into step.
+    var rewritten = this.mode === 'code' ? this._markupOut(this._sourceGet()) : this._markupOut(this._contentHTML());
+    if (this.mode === 'code') {
+      this._sourceSet(rewritten);
+      this._setEditableHTML(rewritten);
+      this._imgCount = this.editable.querySelectorAll('img').length;
+    } else {
+      AuroraDocs.setHTML(this.editable, rewritten);
+      this._normaliseRoot();
+      if (typeof this._refreshColumnHandles === 'function') this._refreshColumnHandles();
+    }
+    this._pushHistory();
+    this.afterEdit();
+    // An unguarded switch that autosave or a draft will write out leaves the writer with no report
+    // at all, so say once that the stored copies now hold the converted document.
+    if (change && !(opts && opts.quiet) && !(change.guarded)
+      && (change.autosave || change.drafts)) {
+      this.notify(this.t('markupPersistWarn'), 'error', 8000);
+    }
+    return this;
+  };
+
+  AuroraDocs.prototype.setMarkup = function (mode) {
+    var next = normalizeMarkup(mode);
+    if (next === this.markup) return this;
+    var change = this._markupLosses(next);
+    // A switch that would discard formatting asks first when the host opted in, and a callback that
+    // returns false cancels it. Both run before anything is rewritten, so cancelling changes nothing.
+    // With confirmMarkup: 'dialog' the editor's own dialog is async; requestMarkup() owns that path.
+    if (change && this.options.confirmMarkup === 'dialog') {
+      if (typeof this.requestMarkup === 'function') this.requestMarkup(next);
+      return this;
+    }
+    if (change && this.options.confirmMarkup && typeof window.confirm === 'function'
+      && !window.confirm(this.t('markupConfirm'))) return this;
+    if (change && typeof this.options.onMarkupChange === 'function'
+      && this.options.onMarkupChange.call(this, change, this) === false) return this;
+    if (change) change.guarded = !!(this.options.confirmMarkup
+      || typeof this.options.onMarkupChange === 'function');
+    return this._commitMarkup(next, change);
+  };
+
+  /**
+   * The awaitable form of setMarkup(): with confirmMarkup: 'dialog' it asks in the editor's own
+   * dialog; a function value may return a promise. Resolves true when the switch was applied.
+   */
+  AuroraDocs.prototype.requestMarkup = function (mode) {
+    var self = this;
+    var next = normalizeMarkup(mode);
+    if (next === this.markup) return Promise.resolve(true);
+    var change = this._markupLosses(next);
+    if (!change) { this._commitMarkup(next, null); return Promise.resolve(true); }
+    var ask = this.options.confirmMarkup;
+    var decided;
+    if (typeof ask === 'function') decided = ask.call(this, change, this);
+    else if (ask === 'dialog' && typeof this.openModal === 'function' && this.getModalBuilder('markupconfirm')) {
+      decided = new Promise(function (resolve) {
+        self.openModal('markupconfirm', { message: self.t('markupConfirm'), onClose: function (result) { resolve(result === true); } });
+      });
+    } else if (typeof window.confirm === 'function') decided = window.confirm(this.t('markupConfirm'));
+    else decided = true;
+    return Promise.resolve(decided).then(function (ok) {
+      if (ok === false) return false;
+      if (typeof self.options.onMarkupChange === 'function'
+        && self.options.onMarkupChange.call(self, change, self) === false) return false;
+      change.guarded = true;
+      self._commitMarkup(next, change);
+      return true;
+    });
   };
 
   AuroraDocs.prototype.registerShortcut = function (combo, fn) {
@@ -1645,12 +2349,18 @@
     var ed = this.editable;
     this._imgCount = ed.querySelectorAll('img').length;
 
-    ed.addEventListener('input', function () {
+    ed.addEventListener('input', function (e) {
       clearTimeout(self._dirtyTimer);
       self._dirtyTimer = setTimeout(function () { self._pushHistory(); }, 400);
       // Deleting a picture (Backspace, cut, undo) leaves its frame behind. Sweeping only when the
       // number of pictures changed keeps an ordinary keystroke from rewriting every figure.
       if (self.editable.querySelectorAll('img').length !== self._imgCount) self._sweepFigures();
+      // Plain typing does not need a DOM scan: only an input that formats, pastes or drops can
+      // introduce markup, and an event without an inputType (a script dispatching one) is checked
+      // as before. This keeps the plain hot path free of per-keystroke serialisation.
+      if (self.markup === 'plain' && (!e || !e.inputType || /^format|^insertFrom(?:Paste|Drop|Composition)/i.test(e.inputType))) {
+        self._enforcePlainMarkup();
+      }
       self.afterEdit();
     });
     // A picture whose source cannot load gets a dashed outline, so a dead image is visible while
@@ -1986,6 +2696,11 @@
     }
     var html = cd.getData('text/html');
     var text = cd.getData('text/plain');
+    // A plain-text document takes no markup, and no pasted picture either.
+    if (this.markup === 'plain') {
+      html = '';
+      if (images.length) { e.preventDefault(); return; }
+    }
     var plain = !!this._pastePlain;
     this._pastePlain = false;
     var ctx = { html: plain ? '' : html, text: text, event: e, handled: false, plain: plain };
@@ -1995,7 +2710,9 @@
     }
     e.preventDefault();
     if (ctx.html) {
-      this.insertHTML(ctx.html);
+      // A paste is a user conversion, not a host API call: the profile's own paste handling is
+      // the report, so this does not add a second warning on every rich paste.
+      this.insertHTML(ctx.html, { quiet: true });
     } else if (text) {
       var lines = text.replace(/\r\n?/g, '\n').split('\n');
       var frag = document.createDocumentFragment();
@@ -2013,6 +2730,7 @@
 
   /** Inserts image files at the caret; past a few megabytes they go to the file manager instead. */
   AuroraDocs.prototype._insertImageFiles = function (files) {
+    if (this.markup === 'plain') return;      // a plain-text document holds no pictures
     var self = this;
     Array.prototype.forEach.call(files, function (file) {
       if (!/^image\//.test(file.type)) return;
@@ -2037,8 +2755,33 @@
 
   AuroraDocs.prototype._onDrop = function (e) {
     var files = e.dataTransfer && e.dataTransfer.files;
-    if (!files || !files.length) return;
+    if (!files || !files.length) {
+      // A dragged selection carries HTML, not a file. Inserting it natively would skip the
+      // sanitiser and the markup profile, so take it through insertHTML() at the drop point.
+      var types = e.dataTransfer && e.dataTransfer.types;
+      if (!types || Array.prototype.indexOf.call(types, 'text/html') < 0) return;
+      if (this._locked) { e.preventDefault(); return; }
+      e.preventDefault();
+      var dropped = e.dataTransfer.getData('text/html');
+      if (!dropped) return;
+      var range = null;
+      if (typeof document.caretRangeFromPoint === 'function') {
+        range = document.caretRangeFromPoint(e.clientX, e.clientY);
+      } else if (typeof document.caretPositionFromPoint === 'function') {
+        var pos = document.caretPositionFromPoint(e.clientX, e.clientY);
+        if (pos) { range = document.createRange(); range.setStart(pos.offsetNode, pos.offset); range.collapse(true); }
+      }
+      if (range && this.editable.contains(range.startContainer)) {
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        this._savedRange = range.cloneRange();
+      }
+      this.insertHTML(dropped);
+      return;
+    }
     if (this._locked) { e.preventDefault(); return; }   // a locked editor takes no drops
+    if (this.markup === 'plain') { e.preventDefault(); return; }   // nor does a text-only document
     e.preventDefault();
     this._insertImageFiles(files);
   };

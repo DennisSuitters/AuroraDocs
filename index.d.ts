@@ -6,6 +6,16 @@ export type AuroraTheme = 'light' | 'dark' | 'hc' | 'custom' | 'auto';
 export type AuroraPlacement = 'top' | 'bottom' | 'left' | 'right';
 export type AuroraToolbarStyle = 'icons' | 'text';
 export type AuroraMode = 'wysiwyg' | 'code';
+/** The document language: `'html'` (default), `'plain'` text or client-safe `'email'` HTML. */
+export type AuroraMarkup = 'html' | 'plain' | 'email';
+export type AuroraLinkType = 'web' | 'email' | 'tel' | 'sms';
+
+/** One problem `lintEmailMarkup()` found in markup intended for the email profile. */
+export interface AuroraEmailIssue {
+  code: 'class' | 'id' | 'responsive-picture' | 'media' | 'data-attribute' | 'style' | 'relative-href' | 'relative-src' | string;
+  tag: string;
+  detail: string;
+}
 
 export type AuroraDialogTransition =
   | 'fade-zoom' | 'fade' | 'zoom' | 'slide-up' | 'slide-down'
@@ -24,6 +34,8 @@ export interface AuroraSaveOptions {
   url?: string | null;
   method?: string;
   field?: string;
+  /** A second form field carrying the markup profile (`'html'`, `'plain'` or `'email'`). */
+  markupField?: string | null;
   /** `'ajax'` (the default) posts to `url`; `'button'` writes `field` and submits the enclosing form. */
   submitBy?: 'ajax' | 'button';
   onSave?: ((html: string, editor: AuroraDocs) => void) | null;
@@ -83,6 +95,29 @@ export interface AuroraCallbacks {
   onSave?: ((html: string, editor: AuroraDocs) => void) | null;
   onFocus?: ((editor: AuroraDocs) => void) | null;
   onBlur?: ((editor: AuroraDocs) => void) | null;
+  /**
+   * Called before `setMarkup()` rewrites the document, with what the new profile would discard.
+   * Return `false` to cancel the switch. `change` is null when nothing would be lost.
+   */
+  onMarkupChange?: ((change: AuroraMarkupChange | null, editor: AuroraDocs) => boolean | void) | null;
+}
+
+/** What a `setMarkup()` switch would discard. Counts are 0 for a profile that keeps that content. */
+export interface AuroraMarkupChange {
+  from: AuroraMarkup;
+  to: AuroraMarkup;
+  /** Inline formatting, links, lists, tables and headings that plain text flattens. */
+  formatting: number;
+  /** Images, pictures, video, audio and embeds the profile does not keep as media. */
+  media: number;
+  /** `class`, `id`, `srcset` and `sizes` attributes the email profile strips. */
+  attributes: number;
+  /** Inline style declarations an email client would drop. Only set for the email profile. */
+  styling?: number;
+  /** Autosave is on and will write the converted document after the switch. */
+  autosave: boolean;
+  /** Drafts are on and will keep the converted document instead of the formatting. */
+  drafts: boolean;
 }
 
 export interface AuroraStorage<T> {
@@ -257,6 +292,14 @@ export interface AuroraDocsOptions extends AuroraCallbacks {
   toolbarMenus?: boolean;
   toolbarStyle?: AuroraToolbarStyle;
   locked?: boolean;
+  /**
+   * The document language. `'plain'` turns the formatting, insert and code-view commands off and
+   * writes one paragraph per line; `'email'` writes inline-styled markup a newsletter client can
+   * render (no classes, ids, picture, video, audio or iframe; a removed player becomes a link to
+   * its URL, or its poster image linked there, with a relative address resolved against the page).
+   * Default `'html'`.
+   */
+  markup?: AuroraMarkup;
   features?: Record<string, boolean>;
   shortcuts?: AuroraShortcutOptions;
   colors?: string[];
@@ -287,6 +330,13 @@ export interface AuroraDocsOptions extends AuroraCallbacks {
   history?: number;
   contextMenu?: boolean;
   warnUnsaved?: boolean;
+  /**
+   * Ask before a `setMarkup()` switch that would discard formatting. `true` uses a native
+   * `window.confirm()`; `'dialog'` uses the editor's own dialog and makes `requestMarkup()` the
+   * awaitable path. A function may return a boolean or a promise (use `requestMarkup()` for a
+   * promise). Defaults to false.
+   */
+  confirmMarkup?: boolean | 'dialog' | ((change: AuroraMarkupChange, editor: AuroraDocs) => boolean | Promise<boolean>);
   plugins?: Array<string | AuroraPlugin>;
   /** Plugin scripts to load after the editor is running (for features not needed on first paint). */
   lazyPlugins?: string[];
@@ -353,6 +403,11 @@ export interface AuroraCommand {
   shortcut?: string;
   hidden?: boolean;
   handlesCode?: boolean;
+  /**
+   * Keep this command available in `markup: 'plain'`. Plain text runs only commands that opt in
+   * this way, so a plugin command that inserts markup stays off unless it says otherwise.
+   */
+  plainSafe?: boolean;
   /** Put a plugin command on this ribbon tab instead of Home. */
   ribbonTab?: string;
   /** Override the caption group on the ribbon. */
@@ -747,9 +802,10 @@ export interface AuroraEditor {
   getVersion(): string;
 
   getHTML(pretty?: boolean): string;
-  setHTML(html: string): this;
+  /** Replaces the content. `quiet` skips the content-loss warning (for an internal restore). */
+  setHTML(html: string, options?: { quiet?: boolean }): this;
   getText(): string;
-  insertHTML(html: string): void;
+  insertHTML(html: string, options?: { quiet?: boolean }): void;
   insertNode(node: Node): void;
   insertText(text: string): void;
   sanitize(html: string): string;
@@ -760,11 +816,12 @@ export interface AuroraEditor {
   save(options?: { submitter?: HTMLElement | null }): Promise<string | void>;
   isDirty(): boolean;
 
-  draft(): { html: string; at: number } | null;
+  draft(): { html: string; at: number; markup: AuroraMarkup | null } | null;
   saveDraft(): boolean;
   /** Why the last saveDraft() failed, or null. */
   draftError(): 'too-large' | 'quota' | 'unavailable' | null;
-  restoreDraft(): boolean;
+  /** `quiet` skips the profile-mismatch ask on a second pass after `requestMarkup()`. */
+  restoreDraft(options?: { quiet?: boolean }): boolean;
   discardDraft(): void;
   undo(): void;
   redo(): void;
@@ -894,6 +951,13 @@ export interface AuroraEditor {
   removeCommand(name: string): void;
   hasCommand(name: string): boolean;
   setFeature(name: string, enabled: boolean): void;
+  /**
+   * Switches the document language, rewriting the content; `onMarkupChange` and `confirmMarkup` can
+   * guard it. The switch is a history step, so undo() restores the profile as well as the content.
+   */
+  setMarkup(mode: AuroraMarkup): this;
+  /** The awaitable form: asks in the editor's dialog with `confirmMarkup: 'dialog'`. Resolves true when applied. */
+  requestMarkup(mode: AuroraMarkup): Promise<boolean>;
   registerShortcut(combo: string, fn: (editor: AuroraDocs) => void): void;
   getShortcuts(): Array<{ name: string; label: string; keys: string }>;
   addContextMenuHook(fn: (target: Node, editor: AuroraDocs) => AuroraContextMenuItem[]): void;
@@ -949,6 +1013,10 @@ export interface AuroraPlugin {
   displayName?: string;
   strings?: Record<string, Record<string, string>>;
   init(this: AuroraPlugin, editor: AuroraDocs, options: any): any;
+  /** Profiles this plugin can work in. Omit to load in every profile. */
+  profiles?: AuroraMarkup[];
+  /** Alias of `profiles`, for plugins that already call the setting `markup`. */
+  markup?: AuroraMarkup[];
   destroy?(this: AuroraPlugin): void;
 }
 
@@ -990,16 +1058,30 @@ export interface AuroraDocsStatic {
   /** Forget loaded language files (and their once-per-URL warnings) so the next editor fetches again. */
   clearLanguageCache(): void;
   /** Renders sanitised HTML for reading, without the editor. Returns the element it made. */
-  render(target: string | HTMLElement, html: string, options?: { className?: string; id?: string; sanitize?: AuroraSanitizeOverrides }): HTMLElement;
+  render(target: string | HTMLElement, html: string, options?: { className?: string; id?: string; markup?: AuroraMarkup; sanitize?: AuroraSanitizeOverrides }): HTMLElement;
   registerPlugin(plugin: AuroraPlugin): AuroraPlugin;
   getPlugin(name: string): AuroraPlugin | null;
   loadPlugins(names: string | string[], opts?: { base?: string; manifest?: string; registry?: string; verify?: 'auto' | 'strict' | 'off' | false }): Promise<string[]>;
   sanitize(html: string, overrides?: AuroraSanitizeOverrides): string;
+  /**
+   * Converts stored HTML to a markup profile without creating an editor: `'plain'` returns text in
+   * paragraphs, `'email'` newsletter-safe markup, and anything else the sanitised rich HTML.
+   */
+  /** `options.document` runs the conversion against another DOM, for Node with jsdom or linkedom. */
+  formatMarkup(html: string, markup?: AuroraMarkup, options?: { document?: Document }): string;
+  /** A safe href of `type`, or null when the value is not one; accepts a bare address or the scheme. */
+  normalizeLink(type: AuroraLinkType, value: string): string | null;
+  /** The type of a stored href, for preselecting the link dialog. */
+  linkTypeOf(href: string): AuroraLinkType;
+  /** Problems in markup intended for the email profile; empty when it is ready for a newsletter. */
+  lintEmailMarkup(html: string, options?: { document?: Document }): AuroraEmailIssue[];
   pageTheme(): 'light' | 'dark' | 'hc';
   normaliseCombo(combo: string): string;
   eventCombo(event: KeyboardEvent): string | null;
   isMac: boolean;
   VERSION: string;
+  MARKUP_MODES: AuroraMarkup[];
+  LINK_TYPES: AuroraLinkType[];
   DEFAULT_STRINGS: Record<string, string>;
   ICON_NAMES: string[];
   /** A TrustedHTML value under Trusted Types, or the same string without the API. */

@@ -195,8 +195,8 @@ The table of contents and the outline cache their headings. After replacing the 
 `setHTML()` or importing content, call `editor.getPlugin('toc').refresh()` (or the outline plugin's
 `refresh()`) before opening the list. The TOC plugin
 assigns heading `id`s the first time the list is opened, so links to `#heading` only exist after it
-has run at least once. See the [TOC plugin](API.md#table-of-contents-plugin) and the
-[outline plugin](API.md#document-outline-and-offline-drafts).
+has run at least once. See the [TOC plugin](PLUGIN-REFERENCE.md#table-of-contents-plugin) and the
+[outline plugin](PLUGIN-REFERENCE.md#document-outline-and-offline-drafts).
 
 ## Edits are lost on reload or navigation
 

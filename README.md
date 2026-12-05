@@ -27,7 +27,7 @@ reference is in [docs/API.md](docs/API.md).
 - Tables with row and column edits, merged cells, header row, caption, scope, column resizing saved in
   `<colgroup>`, and table cell styling.
 - Pictures with resize, rotation, alt-text prompts, responsive `<picture>`/`srcset`, image slots and
-  link suggestions; links, video, audio, maps, footnotes, math and emoji.
+  link suggestions; web, email, phone and SMS links; video, audio, maps, footnotes, math and emoji.
 - Mentions, slash commands, reusable blocks, templates with fields and image slots, and Markdown
   import/export with live conversion.
 - Word `.docx` import and export, print and page-aware print preview/PDF.
@@ -64,13 +64,13 @@ reference is in [docs/API.md](docs/API.md).
 The options table below lists every top-level option. The [complete options reference](docs/OPTIONS.md)
 adds every nested field and default; the [features page](docs/FEATURES.md) is the full rundown. The
 [API reference](docs/API.md) lists every method, event, command and plugin; the
-[shipped plugin catalog](docs/API.md#shipped-plugins) names every plugin file and its examples.
+[shipped plugin catalog](docs/PLUGIN-REFERENCE.md#shipped-plugins) names every plugin file and its examples.
 
 More: [framework integration](docs/FRAMEWORKS.md) (React, Vue, Svelte, SSR),
 [saving and serving](docs/SAVE-ENDPOINTS.md) (the server contract and a security checklist),
 [the complete feature rundown](docs/FEATURES.md), [every option](docs/OPTIONS.md),
 [accessibility testing](docs/A11Y-TESTING.md) (what the suite covers and the manual script),
-[the shipped plugin catalog](docs/API.md#shipped-plugins), [the manifest](plugins/manifest.json) and
+[the shipped plugin catalog](docs/PLUGIN-REFERENCE.md#shipped-plugins), [the manifest](plugins/manifest.json) and
 [build a bundle](builder.html).
 
 ## Quick start
@@ -126,16 +126,31 @@ the first of them. Each editor is still independent — its own options object, 
 page that needs every instance initialises the elements one call at a time, or builds each with
 `new AuroraDocs(element, options).init()`.
 
+A page that cannot run a mount call — one rendered by a CMS or a template — can mark its
+containers instead. `adapters/auto.js` mounts every `[data-aurora-docs]` element when the document
+is parsed, with per-host options from `data-aurora-options` as JSON:
+
+```html
+<div data-aurora-docs data-aurora-options='{"theme":"dark"}' data-draft-id="report">
+  <p>Editable on load.</p>
+</div>
+<script src="js/auroradocs.js"></script>
+<script src="adapters/auto.js"></script>
+```
+
+`AuroraAuto.init(root)` and `AuroraAuto.ready` are for markup that arrives later. A
+`data-draft-id` names the host's draft, so reordering the containers does not strand it.
+
 Prefer one file? The built distribution in `dist/` is the same core as a single script:
 `auroradocs.min.js` (or the readable `auroradocs.js`) plus `auroradocs.min.css`. Load those
 instead of the `js/aurora-*.js` list above, then add the plugins you use. See [Build](#build).
 
 Two more bundles cover the common cases:
 
-- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (420.1 KB, 121.3 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
+- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (440.9 KB, 127.0 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
   [builder.html](builder.html) shows the real size of each plugin and copies the script tags for
   just the set you choose.
-- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (209.8 KB, 58.2 KB gzip, against 62.8 KB for the full core). Tables already in the content still load, sanitise
+- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (229.0 KB, 63.5 KB gzip, against 68.1 KB for the full core). Tables already in the content still load, sanitise
   and save; the table button and dialog are simply absent.
 
 ### Loading plugins without script tags
@@ -181,7 +196,7 @@ The package ships TypeScript declarations (`index.d.ts`) for the options, every 
 method, the built-in events and the plugin API. `npm run typecheck` compiles a fixture that
 uses them.
 
-Load the plugins you use after the core. See [Plugins](docs/API.md#plugins).
+Load the plugins you use after the core. See [Plugins](docs/PLUGIN-REFERENCE.md#plugins).
 
 ### Quick options
 
@@ -305,7 +320,7 @@ hidden, code blocks and tables are kept off page breaks, and links print as unde
 **Print → Save as PDF** in the browser gives a clean copy of the page you are reading. The
 documentation is HTML rather than a combined handbook, so a whole-set PDF means printing the pages
 you need or the pages in reading order; the editor's own print and DOCX export are separate from
-this ([Word and PDF](docs/API.md#word-documents-printing-and-pdf)).
+this ([Word and PDF](docs/PLUGIN-REFERENCE.md#word-documents-printing-and-pdf)).
 
 ## Examples
 
@@ -373,6 +388,7 @@ Every option has a default. Pass only what you change.
 | `toolbarOverflow` | `'auto'` | Fold trailing flat-bar commands into a **More** menu when the bar would wrap too far on a narrow editor. `'wrap'` keeps every button on wrapped rows. |
 | `toolbarStyle` | `'icons'` | With `toolbarMenus`: `'icons'` shows each menu as an icon button; `'text'` shows the four menus as a text menu bar across the top of the toolbar. Each menu has its icon and an underlined letter: I (Insert), R (Review), V (View), M (More). With the bar focused, the letter opens its menu, and Left and Right move between menus. After the menus the bar keeps the text-level commands (history, paragraph type, font and size, inline formatting, colours, lists, indentation, alignment, quote, text direction) and the one-click Code view, Fullscreen, Find and Table of contents buttons. Ignored when `toolbarMenus` is off. |
 | `locked` | `false` | View only. The editing area cannot be edited, the toolbar is hidden and cannot be shown (not by hover, focus or the pin), and the context menu offers only **Print** and **Full screen**. Shortcuts that edit are refused. Print and full screen still work. Set at init, or change it with `setLocked()`. |
+| `markup` | `'html'` | The document language. `'html'` is the rich HTML editor; `'plain'` turns the formatting, insert, table, list, alignment, code-block and source-view commands off, and also any command that has not opted in with `plainSafe: true` (plugin commands included), and writes one paragraph per line of text; `'email'` keeps the rich editor but writes newsletter-safe markup (inline styles only, no classes, ids, `srcset`, `sizes` or `data-*`, no `<picture>`, video, audio or iframe — a removed player becomes a link to its URL, or its poster image linked there, with relative addresses made absolute). `features` can turn one command back on, `setMarkup()` switches at run time (cancellable through `confirmMarkup` or `onMarkupChange`), and `AuroraDocs.formatMarkup(html, mode)` converts stored HTML without an editor. |
 | `features` | `{}` | Turn toolbar commands on or off, for example `{ strike: false, video: false }`. All are on by default except `alignLeft`, `alignCenter` and `alignRight`: alignment is in the Justify dropdown, so those three are off. Turn them on with `{ alignLeft: true }` if you want separate buttons. |
 | `shortcuts` | `{ enabled: true, keys: {} }` | Keyboard shortcuts. Override a key with `keys: { bold: 'Mod+Alt+B' }`. |
 | `colors` | 16 swatches | Palette for the colour pickers. |
@@ -399,6 +415,8 @@ Every option has a default. Pass only what you change.
 | `autosave` | `null` | `null` is off. `true` or `{ interval }` saves changed content every `interval` ms (default `30000`) through `save()`, so it needs `save.url`; ignored in button mode. A failed save is retried with a growing delay, up to five minutes. |
 | `drafts` | `null` | `null` is off. `true` or `{ storage, key, interval, restore, maxBytes }` keeps unsaved content locally. `storage`: `'local'` (default) or `'session'`; `key`: storage key; `interval`: debounce in ms (default `800`); `restore`: `'prompt'` (default), `'auto'` or `false`; `maxBytes`: largest draft (default 2 MB). A successful save clears it. [Full draft options](docs/OPTIONS.md#drafts-object). |
 | `warnUnsaved` | `false` | Warn before leaving the page with unsaved changes. |
+| `confirmMarkup` | `false` | Ask before a `setMarkup()` switch that discards formatting: `true` for a native confirm, `'dialog'` for the editor's own dialog (use `requestMarkup()`). |
+| `onMarkupChange` | `null` | `function(change, editor)` before that switch, with what would be lost; return `false` to cancel. |
 | `print` | `null` | Page setup for `print()` and `printPreview()`: `{ pageSize, margin, header, footer, pageNumbers }`. `margin` is a CSS string or `{ top, right, bottom, left }`; `header` and `footer` replace `{title}`, `{date}` and `{url}`. |
 | `title` | `null` | Document title for print headers and PDF bookmarks; falls back to `id`. |
 | `dialog` | `{ engine: 'auto', openTransition: 'fade-zoom', closeTransition: 'fade-zoom', duration: 180 }` | Dialog engine and animations. `engine`: `'auto'` runs dialogs in AuroraBox when it is loaded and in the native `<dialog>` otherwise; `'aurorabox'` and `'native'` force one. Transitions: `fade-zoom`, `fade`, `zoom`, `slide-up`, `slide-down`, `slide-left`, `slide-right`, `flip`, `drop`, `none`; an unknown name falls back to `fade-zoom`. `duration` is in milliseconds. |
@@ -604,7 +622,7 @@ The full reference is in [docs/API.md](docs/API.md):
 - [Public methods](docs/API.md#public-methods) — content, saving, formatting, tables, modals, lifecycle
 - [Keyboard shortcuts](docs/SHORTCUTS.md), [theming](docs/THEMING.md) and [troubleshooting](docs/TROUBLESHOOTING.md)
 - [Events](docs/API.md#events) and [Commands](docs/API.md#commands), with [grouped menus](docs/API.md#grouped-menus)
-- [Plugins](docs/API.md#plugins) — every shipped plugin, its options and its API
+- [Plugins](docs/PLUGIN-REFERENCE.md#plugins) — every shipped plugin, its options and its API
 - [File manager (AuroraFM)](docs/API.md#file-manager-aurorafm)
 - [Files and sizes](docs/FILES.md), [Security](docs/API.md#security), [Browser support](docs/API.md#browser-support)
 - [Compatibility](docs/COMPATIBILITY.md) and the [accessibility statement](docs/A11Y-STATEMENT.md)

@@ -75,7 +75,7 @@ function aurora_sanitize_url(string $value, bool $allowSvgData = false): bool
     if (preg_match('/^data:/i', $v)) {
         return (bool)preg_match('~' . $scheme . '~i', $v);
     }
-    return (bool)preg_match('~^(https?:|mailto:|tel:|#|/|\.|[^:]*$)~i', $v)
+    return (bool)preg_match('~^(https?:|mailto:|tel:|sms:|#|/|\.|[^:]*$)~i', $v)
         || (bool)preg_match('~' . $scheme . '~i', $v);
 }
 

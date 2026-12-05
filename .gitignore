@@ -27,6 +27,7 @@ revisions/*.sqlite-journal
 /files.html
 /plugins.html
 /plugin-guide.html
+/plugin-reference.html
 /examples.html
 /save.html
 /frameworks.html

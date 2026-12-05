@@ -17,6 +17,8 @@ const check = (name, pass, detail) => {
 const cases = [
   { name: 'script and event handlers', html: '<p onclick="x()">ok<script>alert(1)</script></p>', must: ['ok'], mustNot: [/<script/i, /onclick/i] },
   { name: 'javascript URL', html: '<a href="javascript:alert(1)">x</a>', must: ['x'], mustNot: [/javascript:/i, /href=/i] },
+  { name: 'typed links', html: '<a href="mailto:a@b.example">m</a><a href="tel:+15550100">t</a><a href="sms:+15550100?body=Hi">s</a>', must: [/mailto:/, /tel:/, /sms:/], mustNot: [] },
+  { name: 'file URL', html: '<a href="file:///etc/passwd">x</a>', must: ['x'], mustNot: [/file:/i, /href=/i] },
   { name: 'data URL image', html: '<img src="data:image/png;base64,iVBORw0KGgo=" alt="ok">', must: ['alt="ok"', /src="data:image\/png/], mustNot: [] },
   { name: 'unsafe style', html: '<p style="color:red;background:url(javascript:x)">t</p>', must: [/color:\s*red/, '>t<'], mustNot: [/url\s*\(/i] },
   { name: 'safe srcset', html: '<img src="/a.jpg" alt="a" srcset="/a-1x.jpg 1x, https://cdn.example/a-2x.jpg 2x">', must: [/srcset="\/a-1x\.jpg 1x/], mustNot: [] },

@@ -8,6 +8,30 @@ First complete version. A plain JavaScript WYSIWYG editor with no `document.exec
 isolated instances, and a plugin API. Built up in these areas:
 
 ### Editing
+- Size budgets: the core, lite and full bundles, the collaboration, Markdown and link-check plugins and the playground, plugin-demo and example payloads were raised for typed links, profile round-trip, email lint, plugin profiles and drop handling.
+- A saved document can carry its profile back: when no `markup` option is passed, the editor reads `data-markup` from its host, and `destroy({ restore: true })` writes it beside the restored document. `AuroraDocs.render()` takes `{ markup }` for a read-only view, and a dropped HTML selection now goes through `insertHTML()` instead of the browser's own insertion, so the sanitiser and the profile both apply. `test/markup-integration.mjs` covers reload, render and both drop paths.
+- Links have a type in the dialog: Web address, Email address, Phone number or SMS number. Each writes its own scheme (`https:`, `mailto:`, `tel:`, `sms:`, optionally with an SMS body), checks the value before writing the `href`, and refuses an invalid value without closing. `AuroraDocs.normalizeLink()` and `linkTypeOf()` are the same checks for hosts; the sanitiser, Node renderer and PHP endpoint keep exactly those schemes plus `http`, relative paths and anchors, and drop `javascript:`, `data:`, `file:` and every other one. `test/link-types.mjs` covers the four types and the scheme list.
+- Email output can be checked without rewriting it: `AuroraDocs.lintEmailMarkup(html)` reports classes, ids, responsive-picture attributes, players, data attributes, relative addresses and declarations a client drops. The reference save endpoints now validate the `X-Aurora-Markup` header (or the `markup` field), reject an unknown value with 400 and write `<id>.markup` beside the HTML, so a page can put `data-markup` on the host when it renders the document.
+- A plugin can declare the profiles it works in (`profiles: ['html', 'email']`, or the `markup` alias). It is not initialised in another profile, so it cannot inject classes or media the profile would strip. Plain-text enforcement now runs only for a formatting, paste or drop input instead of scanning the document on every keystroke (a script-dispatched input without an `inputType` is still checked), and a repeated identical content-loss warning is throttled while every `markuploss` event still fires.
+- Markdown export follows the current profile (`ed.getHTML()` first), and its `markdown:export` event carries `markup`, so an email or plain document exports what `save()` would have stored rather than the live rich DOM.
+- Collaboration reports a profile switch at once. A peer that switches to the room's profile resumes without a re-handshake, and the `collab-markup` event carries `blocked: true` for a mismatch and `blocked: false` for the recovery.
+- A `setMarkup()` switch is a history step: `undo()` restores the previous profile along with the formatting it had, and `redo()` applies the switch again. `onMarkupChange` reports inline styling the email profile drops as `styling`, and `setHTML()` / `insertHTML()` run the same count for host content — they emit `markuploss` with `{ source, change }` and warn instead of flattening silently. `confirmMarkup: 'dialog'` asks in the editor's own dialog, and `requestMarkup(mode)` is the awaitable form for a host that needs to wait.
+- Drafts record the profile they were written in (`draft().markup`), and `save.markupField` posts it beside the content, so a server and a later restore both know what they have. `setHTML()` accepts `{ quiet: true }` for an internal restore that already asked.
+- Collaboration peers exchange their markup profile with every message. A patch or snapshot from another profile is not applied — that would flatten it — and the mismatch is reported through `collab-markup` and a notification instead.
+- The map plugin's tiles carry `data-aurora-no-resize`, which the sanitiser keeps and image resize ignores: clicking a map no longer shows resize or rotate handles, and `resizeImage()` / `rotateImage()` refuse a marked picture. `test/image-no-resize.mjs` covers the plugin and a marked picture.
+- Plain text is enforced on browsers without `contenteditable="plaintext-only"`: formatting an engine injects through its own shortcuts is flattened on input with the caret kept, and `test/cross-browser.mjs` checks it on every engine.
+- Email output now makes relative picture and link addresses absolute as well as player fallbacks, and `test/email-markup.mjs` checks the output contract: no classes, ids, responsive-picture attributes, players or layout declarations, plus image dimensions as attributes. `formatMarkup()` takes `{ document }` so a Node host can pass jsdom or linkedom instead of the browser DOM.
+- `docs/PLUGINS.md` documents `plainSafe` and a markup-profile matrix naming every shipped plugin, and `test/plugins-markup.mjs` keeps the matrix complete. `test/i18n-preflight.mjs` fails fast when a default string is missing from `en.json`, `_template.json` or `qps.json`, and reports the dead-key count.
+- Autosave and drafts are covered by the same guard: the `onMarkupChange` report names whether autosave or drafts will receive the converted document, an unguarded lossy switch with either enabled warns that the stored copies now hold it, and `restoreDraft()` asks (`confirmMarkup`) or warns before a restore that would flatten the stored rich draft with the current profile. `test/markup-modes.mjs` checks a cancelled switch writes neither, an allowed one writes the converted copy, and a refused restore leaves both the document and the stored draft untouched.
+- `setMarkup()` no longer destroys formatting silently: before a switch that would discard it, `onMarkupChange(change, editor)` receives the old and new profile with counts of the formatting, media and attributes that would be lost (null when nothing would be), and returning `false` cancels the switch; `confirmMarkup: true` asks with a confirm whose text is a language string. Both run before anything is rewritten, and `test/markup-modes.mjs` checks the cancel, the allowed switch, the no-loss case and the confirm.
+- `test/docs-markup-lists.mjs` compares the plain and email command lists in the options page with `MARKUP_OFF` and `PLAIN_SAFE`, so adding a command to a profile cannot leave the documentation behind. It runs in `npm run check` and the full suite.
+- `AuroraDocs.formatMarkup(html, mode)` writes stored HTML in a markup profile without creating an editor — the pipeline `getHTML()` uses, so a saved document can become newsletter HTML or plain text before it is sent. It sanitises first, resolves relative media addresses in email mode against the page, and returns the rich HTML for an unknown mode. The API reference has a section for it and `test/markup-modes.mjs` checks it.
+- `markup: 'plain'` now reaches plugin and extra commands: plain text runs only commands that declare `plainSafe: true` (save, undo and redo, find, print, read-only, fullscreen, the command palette, help and about do), and a command registered after init — a lazy plugin, a host script — is turned off at registration unless it opts in. Emoji no longer stays on the plain bar, and an explicit `features` entry still turns any command back on. `test/markup-modes.mjs` covers it with a synthetic plugin and a command added after init.
+- Email markup no longer deletes a clip without trace: `<video>`, `<audio>`, `<iframe>`, `<object>` and `<embed>` are replaced by a plain link to the address they played (a `<video>` with a `poster` keeps that frame as an image inside the link), labelled with the element's `title` or `aria-label` when it has one. The link and the poster image carry an absolute address, resolved against the page, so a relative `src` still works in an inbox. An embed with no address still goes.
+- A document-language option, `markup`: `'html'` (the default), `'plain'` or `'email'`. Plain text turns the formatting, insert, table, list, alignment, code-block and source-view commands off, asks the browser for `contenteditable="plaintext-only"` where it exists, and writes one `<p>` per line; markup handed to `setHTML()` or pasted is read for its words and its lines, and pasted or dropped pictures are refused. Email keeps the rich editor but writes newsletter-safe markup: inline `style` properties only, no classes, ids, `srcset`, `sizes` or `data-*`, `<picture>` reduced to its `<img>`, a `<figcaption>` turned into a styled `<p>`, and video, audio and iframes replaced by a link to what they played. `options.features` can turn a single command back on, `setMarkup()` switches at run time and rewrites the content, `AuroraDocs.MARKUP_MODES` lists the values, and the editor root carries `data-markup` for host styling.
+- Switching `markup` from source view rewrites the source the reader is editing, not the hidden WYSIWYG copy behind it: edits typed in code view are carried into the new profile instead of being replaced by older content, the source no longer keeps markup the profile would strip, and a switch back to the rich editor starts from the rewritten source. `test/markup-modes.mjs` covers the switch from both views.
+- A `markup` profile now reaches the toolbar layouts: a ribbon tab with no enabled command is left out (it already was), a grouped menu whose members the profile turned off is not rendered, and a ribbon whose tabs are all empty — plain text with the default ribbon, or a custom ribbon made only of formatting commands — falls back to the flat bar so save, undo and redo stay reachable instead of an empty strip. A profile switch back re-applies the grouping, so a menu's members do not reappear beside the menu that lists them. Grouped menus also appear in the default icon toolbar, which used to hide their commands without drawing a button to reach them — `markup: 'email'` with `toolbarMenus: true` now keeps Table, Image and Link inside Insert. They render at last on an editor whose plugins add no commands, too: the grouping used to run after the bar's final render, so `toolbarMenus` showed no menus at all without a plugin to trigger a redraw. `test/markup-modes.mjs` covers the ribbon and grouped-menu layouts for both profiles.
+- The optional plugins' sections moved off the API reference: Word documents and PDF, collaboration, and the document outline with offline drafts now live on the plugin reference, with their old `api.html` bookmarks kept as index rows that link to the section's new home. The index rows carry each section's opening sentence when the manifest has no description for it, and a bookmarked row is highlighted on arrival. The generated-page table in `docs/DEVELOPING.md` now names every page in the manifest, and `test/docs-drift.mjs` fails when one is missing.
 - The image dialog edits a `<picture>`'s `<source>` rows (srcset, media condition, type). Adding a source wraps the picture in a `<picture>`; removing every source unwraps it. `srcset` descriptors must be a positive number with `w` or `x` and each may appear once; more than 12 candidates drops the attribute, in the browser, the Node server and the PHP endpoint alike.
 - Pasting a screenshot or an image copied from the file system inserts a picture (with the file name as alt), using the same 4 MB guard as a drop.
 - A `<textarea>` can be the editor target, a field inside it or beside it in the same form, or the form itself can be the target: the editor then takes the textarea's place and leaves the rest of the form intact. The field named by `save.field` wins; a form with only one other textarea uses that one and keeps it in step on save: the editor starts from its `value`, hides the textarea and keeps it in the form, so native submits — in any save mode — post the edited document. `form.reset()`, `destroy()` and `initialContent` keep the field in step. The packed tarball ceiling moves to 2120 KB.
@@ -43,8 +67,10 @@ authenticated REST snapshots and reconnect status callbacks.
 - The Files page is navigable rather than one heading over 42 KB of tables: the size report now emits sections for bundle sizes, ceilings and caps, reference configurations, page and asset payloads, where the bytes come from, plugins and size history, so the page has an on-this-page list and an anchor per table. The size-tool documentation — exit codes, the ratchet, what a raise records — moved there from the API reference, which keeps a pointer to it.
 - A size raise recorded from 2026-12-04 needs a reason of at least four words. The check is that the reason appears in `CHANGELOG.md`, and `"the"` appears in every changelog, so a truncated reason used to pass; the four page ceilings recorded on that date carried it and now say what happened: raised in the bulk raise for createAll(), id-less draft keys and the Files page split; the reason text was lost.
 - Size budget: this batch moved ceilings and one cap for what it added — the core artifacts for `ready() and the single-pass created list`, `index.d.ts` to 36.6 KB for `the ready() method in the type declarations`, `files.html` for `the per-table sections and the ratchet documentation`, `changelog.html` for `the entries this batch adds to the changelog and the room for the line each raise records`, and `search.html` for `the new sections in the documentation`. The example-page payload cap moves to 212 KB brotli, because the German Markdown reference crossed 211 KB with the core's growth.
+- Size budget: `README.md` and the `docs.html` page it renders grew for `the quick-start auto-mount path and the ready() method row`; `ready()` is now in the API reference's public method table, and the README quick start shows the `[data-aurora-docs]` markup that `adapters/auto.js` mounts.
 - A container with no id keys its draft by its `data-draft-id` or its position in the page instead of the instance counter, so a class of editors keeps its unsaved copies when they are created in a different order after a reload.
 - The API reference no longer carries the file layout or the size tables: the file layout and every size table moved off the API reference onto their own page (`files.html`, from `docs/FILES.md`), which takes a quarter off the largest documentation page and gives the size report one place to write.
+- The plugin reference has its own page as well: the shipped plugin catalog, every plugin's options and API, and the notes for plugin authors moved off the API reference onto `plugin-reference.html` (from `docs/PLUGIN-REFERENCE.md`). The API reference keeps `## Plugins` with one row per moved section, each carrying that section's old anchor, so `api.html#templates-plugin` and the other bookmarks still resolve, and every plugin page links whichever of the two pages now owns its section.
 - `create()` takes a different options object per element: an array by position or a function `(element, index)`. Option arrays are copied per instance, so a page cannot mutate one editor's list through another. `initOnVisible: true` defers the editors after the first until they scroll into view.
 - The editor controls above moved four caps: `index.d.ts` to 36.3 KB, the source maps to 2850 KB, a plugin demo page to 108 KB on the wire and the largest example page to 211 KB brotli. The shared example shell also gains a rule that suppresses the host tooltip inside the 46px collapsed side panel, where it was clipped into a stray strip; its cap moves to 3.4 KB. The playground now defers every script and boots on `DOMContentLoaded`, so none of the core it loads blocks first paint; its parser-blocking budget is zero.
 - Every editor can be named for assistive technology: `label` becomes the editor group's accessible name, falling back to the container's `aria-label` or `aria-labelledby`, so a page with several toolbars can tell them apart.
@@ -197,6 +223,325 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `docs/MIGRATING.md` and `examples/web-component.html`.
 
 ### Build and tests
+- Size budget: `changelog.html` htmlKB ceiling raised to 224 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `files.html` htmlKB ceiling raised to 92 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `common` brotli ceiling raised to 94.2 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `common` gzip ceiling raised to 109.7 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `core` brotli ceiling raised to 68.5 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `core` gzip ceiling raised to 80.9 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `plugin-reference.html` htmlKB ceiling raised to 93.6 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `search.html` htmlKB ceiling raised to 133.7 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `changelog.html` htmlKB ceiling raised to 216.6 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `options.html` htmlKB ceiling raised to 40.6 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `docs/PLUGIN-REFERENCE.md` raw ceiling raised to 65.3 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `playground.html` brotli ceiling raised to 126.7 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `playground.html` gzip ceiling raised to 147 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.full.js` brotli9 ceiling raised to 196.3 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.full.js` raw ceiling raised to 848.3 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.full.js` brotli ceiling raised to 179.6 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.full.js` gzip ceiling raised to 226.8 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.lite.js` brotli9 ceiling raised to 103.6 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.lite.js` raw ceiling raised to 434.3 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.lite.js` brotli ceiling raised to 95 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.lite.js` gzip ceiling raised to 116.6 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.esm.js` brotli9 ceiling raised to 110.5 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.esm.js` raw ceiling raised to 467.7 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.esm.js` brotli ceiling raised to 101.2 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.esm.js` gzip ceiling raised to 124.4 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.js` brotli9 ceiling raised to 110.5 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.js` raw ceiling raised to 467.8 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.js` brotli ceiling raised to 101.2 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.js` gzip ceiling raised to 124.4 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.full.min.js` brotli9 ceiling raised to 112.7 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.full.min.js` raw ceiling raised to 439.3 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.full.min.js` brotli ceiling raised to 105 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.full.min.js` gzip ceiling raised to 127.6 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.lite.min.js` brotli9 ceiling raised to 57.1 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.lite.min.js` raw ceiling raised to 225.6 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.lite.min.js` brotli ceiling raised to 52.8 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.lite.min.js` gzip ceiling raised to 63.3 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.min.js` brotli9 ceiling raised to 61.4 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.min.js` raw ceiling raised to 243.5 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.min.js` brotli ceiling raised to 56.3 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `dist/auroradocs.min.js` gzip ceiling raised to 68.4 KB (guarding content entry points, history, drafts and collaboration for markup profiles).
+- Size budget: `changelog.html` htmlKB ceiling raised to 214.5 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `files.html` htmlKB ceiling raised to 88.7 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `common` brotli ceiling raised to 93.1 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `common` gzip ceiling raised to 108.4 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `core` brotli ceiling raised to 67.4 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `core` gzip ceiling raised to 79.6 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `options.html` htmlKB ceiling raised to 39.4 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `playground.html` brotli ceiling raised to 125.7 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `playground.html` gzip ceiling raised to 145.6 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `dist/auroradocs.full.js` brotli9 ceiling raised to 193.4 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `dist/auroradocs.full.js` raw ceiling raised to 835.9 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `dist/auroradocs.full.js` brotli ceiling raised to 176.9 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `dist/auroradocs.full.js` gzip ceiling raised to 223.3 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `dist/auroradocs.lite.js` brotli9 ceiling raised to 101.1 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `dist/auroradocs.lite.js` raw ceiling raised to 423.7 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `dist/auroradocs.lite.js` brotli ceiling raised to 92.7 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `dist/auroradocs.lite.js` gzip ceiling raised to 113.6 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `dist/auroradocs.esm.js` brotli9 ceiling raised to 108 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `dist/auroradocs.esm.js` raw ceiling raised to 457.1 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `dist/auroradocs.esm.js` brotli ceiling raised to 98.9 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `dist/auroradocs.esm.js` gzip ceiling raised to 121.4 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `dist/auroradocs.js` brotli9 ceiling raised to 108 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `dist/auroradocs.js` raw ceiling raised to 457.2 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `dist/auroradocs.js` brotli ceiling raised to 98.9 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `dist/auroradocs.js` gzip ceiling raised to 121.4 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `dist/auroradocs.full.min.js` brotli9 ceiling raised to 111.3 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `dist/auroradocs.full.min.js` raw ceiling raised to 433.6 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `dist/auroradocs.full.min.js` brotli ceiling raised to 103.7 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `dist/auroradocs.full.min.js` gzip ceiling raised to 126.1 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `dist/auroradocs.lite.min.js` raw ceiling raised to 220.8 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `dist/auroradocs.lite.min.js` gzip ceiling raised to 62 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `dist/auroradocs.min.js` brotli9 ceiling raised to 60.2 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `dist/auroradocs.min.js` raw ceiling raised to 238.6 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `dist/auroradocs.min.js` brotli ceiling raised to 55.3 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `dist/auroradocs.min.js` gzip ceiling raised to 67.1 KB (guarding autosave and draft restores after a markup switch).
+- Size budget: `index.html` raw ceiling raised to 25.9 KB (the markup switch guard options).
+- Size budget: `changelog.html` htmlKB ceiling raised to 208.7 KB (the markup switch guard).
+- Size budget: `files.html` htmlKB ceiling raised to 86.1 KB (the markup switch guard).
+- Size budget: `common` brotli ceiling raised to 92.9 KB (the markup switch guard).
+- Size budget: `common` gzip ceiling raised to 108.1 KB (the markup switch guard).
+- Size budget: `core` brotli ceiling raised to 67.2 KB (the markup switch guard).
+- Size budget: `core` gzip ceiling raised to 79.3 KB (the markup switch guard).
+- Size budget: `options.html` htmlKB ceiling raised to 38.9 KB (the markup switch guard).
+- Size budget: `docs.html` htmlKB ceiling raised to 68.6 KB (the markup switch guard).
+- Size budget: `README.md` raw ceiling raised to 48.7 KB (the markup switch guard).
+- Size budget: `playground.html` brotli ceiling raised to 125.4 KB (the markup switch guard).
+- Size budget: `playground.html` gzip ceiling raised to 145.4 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.full.js` brotli9 ceiling raised to 192.8 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.full.js` raw ceiling raised to 833.8 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.full.js` brotli ceiling raised to 176.4 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.full.js` gzip ceiling raised to 222.6 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.lite.js` brotli9 ceiling raised to 100.6 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.lite.js` raw ceiling raised to 421.7 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.lite.js` brotli ceiling raised to 92.2 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.lite.js` gzip ceiling raised to 113 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.esm.js` brotli9 ceiling raised to 107.5 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.esm.js` raw ceiling raised to 455.1 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.esm.js` brotli ceiling raised to 98.4 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.esm.js` gzip ceiling raised to 120.7 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.js` brotli9 ceiling raised to 107.5 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.js` raw ceiling raised to 455.1 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.js` brotli ceiling raised to 98.4 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.js` gzip ceiling raised to 120.7 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.full.min.js` brotli9 ceiling raised to 111.1 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.full.min.js` raw ceiling raised to 432.7 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.full.min.js` brotli ceiling raised to 103.4 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.full.min.js` gzip ceiling raised to 125.8 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.lite.min.js` brotli9 ceiling raised to 55.7 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.lite.min.js` raw ceiling raised to 219.9 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.lite.min.js` brotli ceiling raised to 51.6 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.lite.min.js` gzip ceiling raised to 61.7 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.min.js` brotli9 ceiling raised to 59.9 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.min.js` raw ceiling raised to 237.7 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.min.js` brotli ceiling raised to 55 KB (the markup switch guard).
+- Size budget: `dist/auroradocs.min.js` gzip ceiling raised to 66.8 KB (the markup switch guard).
+- Size budget: `changelog.html` htmlKB ceiling raised to 204 KB (the documented markup command lists).
+- Size budget: `options.html` htmlKB ceiling raised to 37.9 KB (the documented markup command lists).
+- Size budget: `dist/auroradocs.full.js` brotli9 ceiling raised to 192.2 KB (the documented markup command lists).
+- Size budget: `dist/auroradocs.full.js` raw ceiling raised to 831.8 KB (the documented markup command lists).
+- Size budget: `dist/auroradocs.lite.js` brotli9 ceiling raised to 100 KB (the documented markup command lists).
+- Size budget: `dist/auroradocs.lite.js` raw ceiling raised to 419.6 KB (the documented markup command lists).
+- Size budget: `dist/auroradocs.esm.js` brotli9 ceiling raised to 106.9 KB (the documented markup command lists).
+- Size budget: `dist/auroradocs.esm.js` raw ceiling raised to 453 KB (the documented markup command lists).
+- Size budget: `dist/auroradocs.esm.js` brotli ceiling raised to 97.9 KB (the documented markup command lists).
+- Size budget: `dist/auroradocs.js` raw ceiling raised to 453.1 KB (the documented markup command lists).
+- Size budget: `dist/auroradocs.js` brotli ceiling raised to 97.9 KB (the documented markup command lists).
+- Size budget: `changelog.html` htmlKB ceiling raised to 202.1 KB (the editor-free markup serialiser).
+- Size budget: `files.html` htmlKB ceiling raised to 83.4 KB (the editor-free markup serialiser).
+- Size budget: `common` brotli ceiling raised to 92.6 KB (the editor-free markup serialiser).
+- Size budget: `common` gzip ceiling raised to 107.7 KB (the editor-free markup serialiser).
+- Size budget: `core` brotli ceiling raised to 66.9 KB (the editor-free markup serialiser).
+- Size budget: `core` gzip ceiling raised to 79 KB (the editor-free markup serialiser).
+- Size budget: `search.html` htmlKB ceiling raised to 133.4 KB (the editor-free markup serialiser).
+- Size budget: `playground.html` brotli ceiling raised to 125.1 KB (the editor-free markup serialiser).
+- Size budget: `playground.html` gzip ceiling raised to 145 KB (the editor-free markup serialiser).
+- Size budget: `dist/auroradocs.full.js` raw ceiling raised to 831.5 KB (the editor-free markup serialiser).
+- Size budget: `dist/auroradocs.full.js` brotli ceiling raised to 175.9 KB (the editor-free markup serialiser).
+- Size budget: `dist/auroradocs.full.js` gzip ceiling raised to 221.9 KB (the editor-free markup serialiser).
+- Size budget: `dist/auroradocs.lite.js` raw ceiling raised to 419.3 KB (the editor-free markup serialiser).
+- Size budget: `dist/auroradocs.lite.js` brotli ceiling raised to 91.6 KB (the editor-free markup serialiser).
+- Size budget: `dist/auroradocs.lite.js` gzip ceiling raised to 112.2 KB (the editor-free markup serialiser).
+- Size budget: `dist/auroradocs.esm.js` raw ceiling raised to 452.8 KB (the editor-free markup serialiser).
+- Size budget: `dist/auroradocs.esm.js` gzip ceiling raised to 120 KB (the editor-free markup serialiser).
+- Size budget: `dist/auroradocs.js` raw ceiling raised to 452.8 KB (the editor-free markup serialiser).
+- Size budget: `dist/auroradocs.js` gzip ceiling raised to 119.9 KB (the editor-free markup serialiser).
+- Size budget: `dist/auroradocs.full.min.js` raw ceiling raised to 431.6 KB (the editor-free markup serialiser).
+- Size budget: `dist/auroradocs.full.min.js` gzip ceiling raised to 125.5 KB (the editor-free markup serialiser).
+- Size budget: `dist/auroradocs.min.js` brotli9 ceiling raised to 59.6 KB (the editor-free markup serialiser).
+- Size budget: `dist/auroradocs.min.js` brotli ceiling raised to 54.7 KB (the editor-free markup serialiser).
+- Size budget: `dist/auroradocs.min.js` gzip ceiling raised to 66.4 KB (the editor-free markup serialiser).
+- Size budget: `changelog.html` htmlKB ceiling raised to 198.8 KB (the plain profile command opt-in).
+- Size budget: `files.html` htmlKB ceiling raised to 81.7 KB (the plain profile command opt-in).
+- Size budget: `options.html` htmlKB ceiling raised to 36.7 KB (the plain profile command opt-in).
+- Size budget: `docs.html` htmlKB ceiling raised to 68.1 KB (the plain profile command opt-in).
+- Size budget: `README.md` raw ceiling raised to 48.3 KB (the plain profile command opt-in).
+- Size budget: `dist/auroradocs.full.js` brotli9 ceiling raised to 192 KB (the plain profile command opt-in).
+- Size budget: `dist/auroradocs.full.js` raw ceiling raised to 830.7 KB (the plain profile command opt-in).
+- Size budget: `dist/auroradocs.full.js` brotli ceiling raised to 175.6 KB (the plain profile command opt-in).
+- Size budget: `dist/auroradocs.full.js` gzip ceiling raised to 221.6 KB (the plain profile command opt-in).
+- Size budget: `dist/auroradocs.lite.js` brotli9 ceiling raised to 99.8 KB (the plain profile command opt-in).
+- Size budget: `dist/auroradocs.lite.js` raw ceiling raised to 418.5 KB (the plain profile command opt-in).
+- Size budget: `dist/auroradocs.lite.js` brotli ceiling raised to 91.4 KB (the plain profile command opt-in).
+- Size budget: `dist/auroradocs.lite.js` gzip ceiling raised to 112 KB (the plain profile command opt-in).
+- Size budget: `dist/auroradocs.esm.js` brotli9 ceiling raised to 106.6 KB (the plain profile command opt-in).
+- Size budget: `dist/auroradocs.esm.js` raw ceiling raised to 451.9 KB (the plain profile command opt-in).
+- Size budget: `dist/auroradocs.esm.js` brotli ceiling raised to 97.7 KB (the plain profile command opt-in).
+- Size budget: `dist/auroradocs.esm.js` gzip ceiling raised to 119.7 KB (the plain profile command opt-in).
+- Size budget: `dist/auroradocs.js` brotli9 ceiling raised to 106.7 KB (the plain profile command opt-in).
+- Size budget: `dist/auroradocs.js` raw ceiling raised to 452 KB (the plain profile command opt-in).
+- Size budget: `dist/auroradocs.js` brotli ceiling raised to 97.7 KB (the plain profile command opt-in).
+- Size budget: `dist/auroradocs.js` gzip ceiling raised to 119.7 KB (the plain profile command opt-in).
+- Size budget: `dist/auroradocs.full.min.js` brotli9 ceiling raised to 110.7 KB (the plain profile command opt-in).
+- Size budget: `dist/auroradocs.full.min.js` raw ceiling raised to 431.4 KB (the plain profile command opt-in).
+- Size budget: `dist/auroradocs.lite.min.js` raw ceiling raised to 218.6 KB (the plain profile command opt-in).
+- Size budget: `dist/auroradocs.lite.min.js` brotli ceiling raised to 51.2 KB (the plain profile command opt-in).
+- Size budget: `dist/auroradocs.lite.min.js` gzip ceiling raised to 61.2 KB (the plain profile command opt-in).
+- Size budget: `dist/auroradocs.min.js` raw ceiling raised to 236.5 KB (the plain profile command opt-in).
+- Size budget: `changelog.html` htmlKB ceiling raised to 194.9 KB (the absolute email fallback addresses).
+- Size budget: `dist/auroradocs.full.js` raw ceiling raised to 829.1 KB (the absolute email fallback addresses).
+- Size budget: `dist/auroradocs.lite.js` raw ceiling raised to 416.9 KB (the absolute email fallback addresses).
+- Size budget: `dist/auroradocs.esm.js` raw ceiling raised to 450.3 KB (the absolute email fallback addresses).
+- Size budget: `dist/auroradocs.js` raw ceiling raised to 450.4 KB (the absolute email fallback addresses).
+- Size budget: `dist/auroradocs.full.min.js` brotli ceiling raised to 103 KB (the absolute email fallback addresses).
+- Size budget: `files.html` htmlKB ceiling raised to 79.9 KB (the email embed fallback links).
+- Size budget: `changelog.html` htmlKB ceiling raised to 193.9 KB (the email embed fallback links).
+- Size budget: `common` brotli ceiling raised to 92.4 KB (the email embed fallback links).
+- Size budget: `common` gzip ceiling raised to 107.5 KB (the email embed fallback links).
+- Size budget: `core` brotli ceiling raised to 66.6 KB (the email embed fallback links).
+- Size budget: `core` gzip ceiling raised to 78.7 KB (the email embed fallback links).
+- Size budget: `playground.html` brotli ceiling raised to 124.9 KB (the email embed fallback links).
+- Size budget: `playground.html` gzip ceiling raised to 144.7 KB (the email embed fallback links).
+- Size budget: `dist/auroradocs.full.js` brotli9 ceiling raised to 191.5 KB (the email embed fallback links).
+- Size budget: `dist/auroradocs.full.js` raw ceiling raised to 828.7 KB (the email embed fallback links).
+- Size budget: `dist/auroradocs.full.js` brotli ceiling raised to 175.2 KB (the email embed fallback links).
+- Size budget: `dist/auroradocs.full.js` gzip ceiling raised to 221.1 KB (the email embed fallback links).
+- Size budget: `dist/auroradocs.lite.js` brotli9 ceiling raised to 99.3 KB (the email embed fallback links).
+- Size budget: `dist/auroradocs.lite.js` raw ceiling raised to 416.6 KB (the email embed fallback links).
+- Size budget: `dist/auroradocs.lite.js` brotli ceiling raised to 91 KB (the email embed fallback links).
+- Size budget: `dist/auroradocs.lite.js` gzip ceiling raised to 111.4 KB (the email embed fallback links).
+- Size budget: `dist/auroradocs.esm.js` brotli9 ceiling raised to 106.2 KB (the email embed fallback links).
+- Size budget: `dist/auroradocs.esm.js` raw ceiling raised to 450 KB (the email embed fallback links).
+- Size budget: `dist/auroradocs.esm.js` brotli ceiling raised to 97.2 KB (the email embed fallback links).
+- Size budget: `dist/auroradocs.esm.js` gzip ceiling raised to 119.2 KB (the email embed fallback links).
+- Size budget: `dist/auroradocs.js` brotli9 ceiling raised to 106.2 KB (the email embed fallback links).
+- Size budget: `dist/auroradocs.js` raw ceiling raised to 450 KB (the email embed fallback links).
+- Size budget: `dist/auroradocs.js` brotli ceiling raised to 97.2 KB (the email embed fallback links).
+- Size budget: `dist/auroradocs.js` gzip ceiling raised to 119.2 KB (the email embed fallback links).
+- Size budget: `dist/auroradocs.full.min.js` raw ceiling raised to 430.8 KB (the email embed fallback links).
+- Size budget: `dist/auroradocs.full.min.js` gzip ceiling raised to 125.2 KB (the email embed fallback links).
+- Size budget: `dist/auroradocs.lite.min.js` brotli9 ceiling raised to 55.2 KB (the email embed fallback links).
+- Size budget: `dist/auroradocs.lite.min.js` raw ceiling raised to 218 KB (the email embed fallback links).
+- Size budget: `dist/auroradocs.lite.min.js` gzip ceiling raised to 61 KB (the email embed fallback links).
+- Size budget: `dist/auroradocs.min.js` brotli9 ceiling raised to 59.4 KB (the email embed fallback links).
+- Size budget: `dist/auroradocs.min.js` raw ceiling raised to 235.8 KB (the email embed fallback links).
+- Size budget: `dist/auroradocs.min.js` brotli ceiling raised to 54.5 KB (the email embed fallback links).
+- Size budget: `dist/auroradocs.min.js` gzip ceiling raised to 66.1 KB (the email embed fallback links).
+- Size budget: `changelog.html` htmlKB ceiling raised to 189.7 KB (the icon toolbar menu and profile notes).
+- Size budget: `playground.html` gzip ceiling raised to 144.5 KB (the icon toolbar menus and profile layout rules).
+- Size budget: `dist/auroradocs.full.js` raw ceiling raised to 827.3 KB (the icon toolbar menus and profile layout rules).
+- Size budget: `dist/auroradocs.lite.js` raw ceiling raised to 415.1 KB (the icon toolbar menus and profile layout rules).
+- Size budget: `dist/auroradocs.esm.js` raw ceiling raised to 448.6 KB (the icon toolbar menus and profile layout rules).
+- Size budget: `dist/auroradocs.js` raw ceiling raised to 448.6 KB (the icon toolbar menus and profile layout rules).
+- Size budget: `dist/auroradocs.full.min.js` brotli9 ceiling raised to 110.4 KB (the icon toolbar menus and profile layout rules).
+- Size budget: `dist/auroradocs.full.min.js` raw ceiling raised to 430.1 KB (the icon toolbar menus and profile layout rules).
+- Size budget: `dist/auroradocs.lite.min.js` raw ceiling raised to 217.3 KB (the icon toolbar menus and profile layout rules).
+- Size budget: `dist/auroradocs.min.js` raw ceiling raised to 235.2 KB (the icon toolbar menus and profile layout rules).
+- Size budget: `files.html` htmlKB ceiling raised to 77.2 KB (the ribbon and grouped-menu entries this batch adds).
+- Size budget: `changelog.html` htmlKB ceiling raised to 188 KB (the ribbon and grouped-menu entries this batch adds).
+- Size budget: `changelog.html` htmlKB ceiling raised to 184.2 KB (the ribbon and grouped-menu profile rules).
+- Size budget: `options.html` htmlKB ceiling raised to 36.4 KB (the ribbon and grouped-menu profile rules).
+- Size budget: `dist/auroradocs.full.js` brotli9 ceiling raised to 191.1 KB (the ribbon and grouped-menu profile rules).
+- Size budget: `dist/auroradocs.full.js` raw ceiling raised to 826.7 KB (the ribbon and grouped-menu profile rules).
+- Size budget: `dist/auroradocs.full.js` brotli ceiling raised to 174.8 KB (the ribbon and grouped-menu profile rules).
+- Size budget: `dist/auroradocs.full.js` gzip ceiling raised to 220.5 KB (the ribbon and grouped-menu profile rules).
+- Size budget: `dist/auroradocs.lite.js` brotli9 ceiling raised to 98.9 KB (the ribbon and grouped-menu profile rules).
+- Size budget: `dist/auroradocs.lite.js` raw ceiling raised to 414.6 KB (the ribbon and grouped-menu profile rules).
+- Size budget: `dist/auroradocs.lite.js` brotli ceiling raised to 90.6 KB (the ribbon and grouped-menu profile rules).
+- Size budget: `dist/auroradocs.lite.js` gzip ceiling raised to 110.9 KB (the ribbon and grouped-menu profile rules).
+- Size budget: `dist/auroradocs.esm.js` brotli9 ceiling raised to 105.7 KB (the ribbon and grouped-menu profile rules).
+- Size budget: `dist/auroradocs.esm.js` raw ceiling raised to 448 KB (the ribbon and grouped-menu profile rules).
+- Size budget: `dist/auroradocs.esm.js` brotli ceiling raised to 96.8 KB (the ribbon and grouped-menu profile rules).
+- Size budget: `dist/auroradocs.esm.js` gzip ceiling raised to 118.6 KB (the ribbon and grouped-menu profile rules).
+- Size budget: `dist/auroradocs.js` brotli9 ceiling raised to 105.7 KB (the ribbon and grouped-menu profile rules).
+- Size budget: `dist/auroradocs.js` raw ceiling raised to 448.1 KB (the ribbon and grouped-menu profile rules).
+- Size budget: `dist/auroradocs.js` brotli ceiling raised to 96.8 KB (the ribbon and grouped-menu profile rules).
+- Size budget: `dist/auroradocs.js` gzip ceiling raised to 118.6 KB (the ribbon and grouped-menu profile rules).
+- Size budget: `dist/auroradocs.full.min.js` raw ceiling raised to 429.9 KB (the ribbon and grouped-menu profile rules).
+- Size budget: `dist/auroradocs.lite.min.js` raw ceiling raised to 217.1 KB (the ribbon and grouped-menu profile rules).
+- Size budget: `dist/auroradocs.lite.min.js` brotli ceiling raised to 50.9 KB (the ribbon and grouped-menu profile rules).
+- Size budget: `dist/auroradocs.lite.min.js` gzip ceiling raised to 60.8 KB (the ribbon and grouped-menu profile rules).
+- Size budget: `dist/auroradocs.min.js` raw ceiling raised to 235 KB (the ribbon and grouped-menu profile rules).
+- Size budget: `dist/auroradocs.min.js` gzip ceiling raised to 65.9 KB (the ribbon and grouped-menu profile rules).
+- Size budget: `changelog.html` htmlKB ceiling raised to 183.5 KB (the entries this batch records for the source-view fix).
+- Size budget: `dist/auroradocs.full.js` raw ceiling raised to 824.7 KB (the source-view markup switch).
+- Size budget: `dist/auroradocs.lite.js` raw ceiling raised to 412.6 KB (the source-view markup switch).
+- Size budget: `dist/auroradocs.esm.js` raw ceiling raised to 446 KB (the source-view markup switch).
+- Size budget: `dist/auroradocs.js` raw ceiling raised to 446.1 KB (the source-view markup switch).
+- Size budget: `files.html` htmlKB ceiling raised to 75.1 KB (the size tables the markup profiles add).
+- Size budget: `changelog.html` htmlKB ceiling raised to 182.9 KB (the entries this batch records for the markup profiles).
+- Size budget: `common` brotli ceiling raised to 92.1 KB (the markup profiles in the common bundle).
+- Size budget: `common` gzip ceiling raised to 107.1 KB (the markup profiles in the common bundle).
+- Size budget: `core` brotli ceiling raised to 66.4 KB (the markup profiles in the core bundle).
+- Size budget: `core` gzip ceiling raised to 78.3 KB (the markup profiles in the core bundle).
+- Size budget: `changelog.html` htmlKB ceiling raised to 179.5 KB (the markup profiles and the moved plugin sections).
+- Size budget: `playground.html` brotli ceiling raised to 124.7 KB (the markup profiles and the moved plugin sections).
+- Size budget: `playground.html` gzip ceiling raised to 144.3 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.full.min.js` brotli9 ceiling raised to 110.2 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.full.min.js` raw ceiling raised to 429.3 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.full.min.js` brotli ceiling raised to 102.7 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.full.min.js` gzip ceiling raised to 124.8 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.lite.min.js` brotli9 ceiling raised to 54.8 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.lite.min.js` raw ceiling raised to 216.5 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.lite.min.js` brotli ceiling raised to 50.7 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.lite.min.js` gzip ceiling raised to 60.6 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.min.js` brotli9 ceiling raised to 59.1 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.min.js` raw ceiling raised to 234.4 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.min.js` brotli ceiling raised to 54.3 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.min.js` gzip ceiling raised to 65.7 KB (the markup profiles and the moved plugin sections).
+- Size budget: the `index.d.ts` cap moves to 37 KB for `the markup profiles in the type declarations`, and two page caps move with the core's growth: each plugin demo page to 12.3 KB and the largest example page to 214 KB brotli, because `markup` adds bytes to the script every one of those pages loads.
+- Size budget: `plugin-reference.html` htmlKB ceiling raised to 93 KB (the markup profiles and the moved plugin sections).
+- Size budget: `search.html` htmlKB ceiling raised to 133.1 KB (the markup profiles and the moved plugin sections).
+- Size budget: `developing.html` htmlKB ceiling raised to 31.9 KB (the markup profiles and the moved plugin sections).
+- Size budget: `changelog.html` htmlKB ceiling raised to 177.3 KB (the markup profiles and the moved plugin sections).
+- Size budget: `translating.html` htmlKB ceiling raised to 10.9 KB (the markup profiles and the moved plugin sections).
+- Size budget: `migrating.html` htmlKB ceiling raised to 19 KB (the markup profiles and the moved plugin sections).
+- Size budget: `options.html` htmlKB ceiling raised to 36 KB (the markup profiles and the moved plugin sections).
+- Size budget: `features.html` htmlKB ceiling raised to 18.9 KB (the markup profiles and the moved plugin sections).
+- Size budget: `a11y-statement.html` htmlKB ceiling raised to 14.9 KB (the markup profiles and the moved plugin sections).
+- Size budget: `a11y.html` htmlKB ceiling raised to 13.5 KB (the markup profiles and the moved plugin sections).
+- Size budget: `troubleshooting.html` htmlKB ceiling raised to 27.1 KB (the markup profiles and the moved plugin sections).
+- Size budget: `frameworks.html` htmlKB ceiling raised to 14.2 KB (the markup profiles and the moved plugin sections).
+- Size budget: `plugins.html` htmlKB ceiling raised to 21.4 KB (the markup profiles and the moved plugin sections).
+- Size budget: `examples.html` htmlKB ceiling raised to 15.9 KB (the markup profiles and the moved plugin sections).
+- Size budget: `recipes.html` htmlKB ceiling raised to 16.3 KB (the markup profiles and the moved plugin sections).
+- Size budget: `shortcuts.html` htmlKB ceiling raised to 17.2 KB (the markup profiles and the moved plugin sections).
+- Size budget: `theming.html` htmlKB ceiling raised to 23.9 KB (the markup profiles and the moved plugin sections).
+- Size budget: `docs.html` htmlKB ceiling raised to 67.8 KB (the markup profiles and the moved plugin sections).
+- Size budget: `docs/PLUGIN-REFERENCE.md` raw ceiling raised to 64.8 KB (the markup profiles and the moved plugin sections).
+- Size budget: `README.md` raw ceiling raised to 48.1 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.full.js` brotli9 ceiling raised to 190.4 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.full.js` raw ceiling raised to 824.2 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.full.js` brotli ceiling raised to 174.2 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.full.js` gzip ceiling raised to 219.6 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.lite.js` brotli9 ceiling raised to 98.1 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.lite.js` raw ceiling raised to 412 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.lite.js` brotli ceiling raised to 89.9 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.lite.js` gzip ceiling raised to 109.9 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.esm.js` brotli9 ceiling raised to 105 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.esm.js` raw ceiling raised to 445.5 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.esm.js` brotli ceiling raised to 96.2 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.esm.js` gzip ceiling raised to 117.7 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.js` brotli9 ceiling raised to 105 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.js` raw ceiling raised to 445.5 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.js` brotli ceiling raised to 96.1 KB (the markup profiles and the moved plugin sections).
+- Size budget: `dist/auroradocs.js` gzip ceiling raised to 117.7 KB (the markup profiles and the moved plugin sections).
+- Size budget: `developing.html` htmlKB ceiling raised to 31.5 KB (the generated-pages table names the plugin reference and Files pages).
+- Size budget: `docs.html` htmlKB ceiling raised to 67.4 KB (the quick-start auto-mount path and the ready() method row).
+- Size budget: `README.md` raw ceiling raised to 47.5 KB (the quick-start auto-mount path and the ready() method row).
 - Size budget: `changelog.html` htmlKB ceiling raised to 174 KB (the entries this batch adds to the changelog and the room for the line each raise records).
 - Size budget: `files.html` htmlKB ceiling raised to 72.4 KB (the per-table sections and the ratchet documentation).
 - Size budget: `changelog.html` htmlKB ceiling raised to 167.9 KB (the entries this batch adds to the changelog).
@@ -964,8 +1309,8 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `index.d.ts` declares the options, every documented method, the built-in events and the plugin
   API. `package.json` gains `types`, an `exports` map, `unpkg`/`jsdelivr`, `homepage` and `author`;
   `test/types.mjs` compiles a usage fixture with `tsc --strict`.
-- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (58.2 KB
-  gzip against 62.8 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (121.3 KB
+- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (63.5 KB
+  gzip against 68.1 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (127.0 KB
   gzip). Both ship readable twins and source maps, and `build-min.mjs --check` covers all 39
   outputs. `test/build-variants.mjs` loads each bundle alone.
 - `AuroraDocs.loadPlugins(names, opts)` reads `plugins/manifest.json`, resolves `requires` and
