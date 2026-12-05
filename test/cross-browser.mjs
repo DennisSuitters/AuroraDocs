@@ -156,6 +156,35 @@ try {
       out.railPanel = !!document.querySelector('.aurora-side-panel');
     }
 
+    // Plain text is enforced by the editor, not only by contenteditable="plaintext-only" (which
+    // Firefox lacks): an engine that injects formatting is flattened with the caret kept.
+    const plainHost = host('xb-plain');
+    const plainEd = await AuroraDocs.create(plainHost, Object.assign({ markup: 'plain' }, base));
+    plainEd.editable.focus();
+    plainEd.insertHTML('<p><strong>Rich</strong> text</p>', { quiet: true });
+    out.plainInsert = plainEd.getHTML();
+    plainEd.editable.innerHTML = '<p><strong>Other</strong> words</p>';
+    plainEd.editable.dispatchEvent(new Event('input', { bubbles: true }));
+    out.plainInput = plainEd.getHTML();
+
+    // The flattening keeps the caret: put it two characters into "words" and read the absolute
+    // text offset after the sweep. This is the part engines restore differently.
+    plainEd.editable.innerHTML = '<p>Other <strong>words</strong> tail</p>';
+    const caretNode = plainEd.editable.querySelector('strong').firstChild;
+    const caretRange = document.createRange();
+    caretRange.setStart(caretNode, 2);
+    caretRange.collapse(true);
+    const caretSel = window.getSelection();
+    caretSel.removeAllRanges();
+    caretSel.addRange(caretRange);
+    plainEd.editable.dispatchEvent(new Event('input', { bubbles: true }));
+    const afterCaret = window.getSelection().getRangeAt(0);
+    const beforeCaret = document.createRange();
+    beforeCaret.selectNodeContents(plainEd.editable);
+    beforeCaret.setEnd(afterCaret.startContainer, afterCaret.startOffset);
+    out.plainCaret = beforeCaret.toString().length;
+    out.plainFlat = plainEd.getHTML();
+
     const draftHost = host('xb-draft');
     const draftEd = await AuroraDocs.create(draftHost, Object.assign({
       drafts: { storage: 'session', key: 'xb-draft', interval: 80, restore: false }
@@ -210,6 +239,10 @@ try {
   });
   check('the text menu bar builds its four menus', ui.menus === 4 && ui.menuExpanded.every((v) => v === 'false'), JSON.stringify({ menus: ui.menus, expanded: ui.menuExpanded }));
   check('the collapsed side toolbar opens its panel', ui.rail && ui.railExpanded === 'true' && ui.railPanel, JSON.stringify({ rail: ui.rail, expanded: ui.railExpanded, panel: ui.railPanel }));
+  check('plain text rejects inserted markup on every engine', ui.plainInsert === '<p>Rich text</p>', String(ui.plainInsert));
+  check('plain text flattens formatting the browser injects', ui.plainInput === '<p>Other words</p>', String(ui.plainInput));
+  check('plain text keeps the caret where it was after flattening', ui.plainCaret === 8 && ui.plainFlat === '<p>Other words tail</p>',
+    JSON.stringify({ offset: ui.plainCaret, html: ui.plainFlat }));
   check('a draft is written to storage', ui.draftStored && ui.draftApi, JSON.stringify({ stored: ui.draftStored, api: ui.draftApi }));
   check('every toolbar button reports its state with aria-disabled', ui.everyButtonHasState && ui.boldDisabled === 'false', JSON.stringify({ all: ui.everyButtonHasState, bold: ui.boldDisabled }));
   check('the status slot is a polite live region', ui.live === 'polite', String(ui.live));

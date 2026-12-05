@@ -69,12 +69,18 @@ const server = http.createServer(async (req, res) => {
 
   const html = String(form.get('content') ?? '');
   const id = String(form.get('id') ?? 'default').replace(/[^A-Za-z0-9_-]/g, '') || 'default';
+  // The editor always names its profile in X-Aurora-Markup; a form post can send it as a field.
+  const markup = String(req.headers['x-aurora-markup'] || form.get('markup') || 'html').trim().toLowerCase();
+  if (!['html', 'plain', 'email'].includes(markup)) {
+    return send(res, 400, { ok: false, error: 'Unknown markup profile' });
+  }
   const clean = sanitize(html);
 
   fs.mkdirSync(OUT, { recursive: true });
   const file = path.join(OUT, id + '.html');
   fs.writeFileSync(file, clean, 'utf8');
-  send(res, 200, { ok: true, id, bytes: Buffer.byteLength(clean), saved: new Date().toISOString() });
+  fs.writeFileSync(path.join(OUT, id + '.markup'), markup + '\n', 'utf8');
+  send(res, 200, { ok: true, id, markup, bytes: Buffer.byteLength(clean), saved: new Date().toISOString() });
 });
 
 server.listen(PORT, '127.0.0.1', () => {

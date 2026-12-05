@@ -114,7 +114,7 @@
 
   /** Ribbon mode: a tabbed Office-style bar. It needs a horizontal toolbar, so side placements keep the flat bar. */
   P._ribbonOn = function () {
-    return !!this.options.ribbon && this.options.placement === 'top';
+    return !!this.options.ribbon && this.options.placement === 'top' && !this._ribbonEmpty;
   };
 
   /** true or a layout object; callers always see an object. */
@@ -270,11 +270,11 @@
   };
 
   /** Renders the tab strip, Quick Access, the overflow controls and every panel. */
-  P._renderRibbon = function () {
+  P._renderRibbon = function (tabs) {
     var self = this;
     var cfg = this._ribbonConfig();
     if (this._ribbonMinimized === undefined) this._ribbonMinimized = !!cfg.minimized;
-    var tabs = this._ribbonTabs();
+    tabs = tabs || this._ribbonTabs();
     if (!tabs.length) return;
     var active = this._ribbonTab;
     if (!tabs.some(function (t) { return t.id === active; })) active = tabs[0].id;
@@ -802,6 +802,17 @@
     });
     var listed = {};
     groups.forEach(function (g) { g.names.forEach(function (n) { listed[n] = true; }); });
+    // With icons the grouped menus are not drawn as a text menubar, so the bar has to carry them
+    // itself; a text toolbar renders them in its own row and they are left out here.
+    if (this.options.toolbarStyle !== 'text') {
+      var menus = [];
+      this.commands.forEach(function (cmd) {
+        if (cmd.group !== 'menus' || cmd.hidden || self.features[cmd.name] === false || !self._menuHasItems(cmd)) return;
+        menus.push(cmd.name);
+        listed[cmd.name] = true;
+      });
+      if (menus.length) groups.unshift({ id: 'menus', names: menus });
+    }
     var extras = [];
     var find = function (name) {
       for (var i = 0; i < groups.length; i++) if (groups[i].names.indexOf(name) >= 0) return groups[i];
@@ -1068,7 +1079,17 @@
     if (!this.toolbar) return;
     this._hideKeyTips();
     var self = this;
+    // A markup profile can leave every ribbon tab empty (plain text turns the formatting commands
+    // off). A ribbon with no tabs is chrome around nothing, so the surviving commands fall back to
+    // the flat bar; `_ribbonEmpty` makes the checks below agree that this render is not a ribbon.
+    this._ribbonEmpty = false;
     var ribbon = this._ribbonOn();
+    var ribbonTabs = ribbon ? this._ribbonTabs() : null;
+    if (ribbon && (!ribbonTabs || !ribbonTabs.length)) {
+      this._ribbonEmpty = true;
+      ribbon = false;
+      ribbonTabs = null;
+    }
     this.toolbar.textContent = '';
     this.toolbar.classList.toggle('aurora-ribbon', ribbon);
     this._flatGroups = null;
@@ -1080,7 +1101,7 @@
     var textMenus = !ribbon && this.options.toolbarMenus && this.options.toolbarStyle === 'text' ? make('div', { class: 'aurora-menubar', role: 'group', 'aria-label': this.t('menus') || 'Menus' }) : null;
     var textMenuCount = 0;
     if (ribbon) {
-      this._renderRibbon();
+      this._renderRibbon(ribbonTabs);
     } else {
       var groups = this._toolbarGroups();
       if (groups) {
@@ -1128,6 +1149,8 @@
         if (textMenus) {
           this.commands.forEach(function (cmd) {
             if (cmd.group !== 'menus' || cmd.hidden || self.features[cmd.name] === false) return;
+            // A menu whose members the profile turned off would open onto nothing: leave it out.
+            if (!self._menuHasItems(cmd)) return;
             var mb = self._buildControl(cmd);
             if (mb) { textMenus.appendChild(mb); textMenuCount++; }
           });
@@ -1700,6 +1723,8 @@
     return {
       name: def.name, group: def.group || 'more', type: 'popover', label: def.label, icon: def.icon || null,
       handlesCode: !!def.handlesCode, accessKey: def.accessKey || null,
+      // Kept on the command so the bar can tell a menu with something to open from an empty one.
+      members: members.slice(),
       popover: function (ed) {
         var items = [];
         members.forEach(function (memberName) {
@@ -1756,11 +1781,26 @@
       if (!g || listed[cmd.name] || cmd.contextual || cmd.hidden || self.features[cmd.name] === false) return;
       g.members.push(cmd.name);
     });
+    var registered = 0;
     groups.forEach(function (g) {
       var present = g.members.filter(function (m) { return self.commands.has(m); });
       if (!present.length) return;
       self.addCommand(self.commandMenu({ name: g.name, label: g.name, icon: g.icon, accessKey: g.accessKey, group: 'menus', handlesCode: !!g.handlesCode, members: present }));
       present.forEach(function (m) { var cmd = self.commands.get(m); if (cmd) cmd.hidden = true; });
+      registered++;
+    });
+    return registered;
+  };
+
+  /**
+   * True when a menu has at least one member the editor would run now. A grouped menu is built
+   * once, so a profile switch afterwards can disable every member of one; the button then leads to
+   * an empty panel and is not worth the space.
+   */
+  P._menuHasItems = function (cmd) {
+    var self = this;
+    return (cmd.members || []).some(function (name) {
+      return self.commands.has(name) && self.features[name] !== false;
     });
   };
 

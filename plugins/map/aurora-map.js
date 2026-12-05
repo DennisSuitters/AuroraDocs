@@ -133,6 +133,8 @@
             img.style.left = (tx * 256 - left) + 'px';
             img.style.top = (ty * 256 - top) + 'px';
             img.className = 'osm-map-tile';
+            // A tile is part of the map widget, not a picture the writer can resize or rotate.
+            img.setAttribute('data-aurora-no-resize', '');
             frame.appendChild(img);
           }
         }

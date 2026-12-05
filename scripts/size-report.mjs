@@ -404,6 +404,7 @@ function staleSite(budget = budgets()) {
       'docs.html': 'README.md',
       'api.html': 'docs/API.md',
       'files.html': 'docs/FILES.md',
+      'plugin-reference.html': 'docs/PLUGIN-REFERENCE.md',
       'changelog.html': 'CHANGELOG.md',
       'security.html': 'SECURITY-NOTES.md',
       'developing.html': 'docs/DEVELOPING.md'

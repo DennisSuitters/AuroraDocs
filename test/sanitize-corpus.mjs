@@ -81,7 +81,7 @@ const CASES = [
   // attributes and links
   { name: 'class names with the aurora- prefix are dropped', html: '<div class="ok aurora-secret">x</div>', present: [/class="ok"/], absent: [/aurora-secret/] },
   { name: 'target=_blank gains rel', html: '<a href="https://example.com" target="_blank">x</a>', present: [/rel="noopener noreferrer"/] },
-  { name: 'mailto and tel URLs are kept', html: '<a href="mailto:a@b.example">m</a><a href="tel:+123">t</a>', present: [/mailto:/, /tel:/] },
+  { name: 'mailto, tel and SMS URLs are kept', html: '<a href="mailto:a@b.example">m</a><a href="tel:+123">t</a><a href="sms:+123?body=Hi">s</a>', present: [/mailto:/, /tel:/, /sms:/] },
   { name: 'https image and alt are kept', html: '<img src="https://example.com/a.png" alt="a">', present: [/src="https:\/\/example.com\/a.png"/, /alt="a"/] },
   { name: 'unknown wrappers keep their text', html: '<blink>kept text</blink>', absent: [/<blink/i], present: [/kept text/] },
   { name: 'allowed structure survives', html: '<h1>T</h1><ul><li>a</li></ul><table><tr><td>c</td></tr></table>', present: [/<h1>T<\/h1>/, /<ul>/, /<td>c<\/td>/] },

@@ -123,15 +123,22 @@ check('the guide links the migration page', /href="migrating\.html"/.test(docs))
 const api = read('api.html');
 check('the API reference includes the draft methods', /Draft recovery/.test(api) && /saveDraft/.test(api));
 
-// A plugin page sends readers to one API heading for its options. An anchor that resolves but lands
-// on a section that never mentions the plugin is a dead end the link check cannot see.
-const apiHeadings = [...api.matchAll(/<h[23] id="([^"]+)">([\s\S]*?)<\/h[23]>/g)];
-const apiSections = {};
-apiHeadings.forEach((m, i) => {
-  const start = m.index + m[0].length;
-  const end = i + 1 < apiHeadings.length ? apiHeadings[i + 1].index : api.length;
-  apiSections[m[1]] = api.slice(start, end).toLowerCase();
-});
+// A plugin page sends readers to one heading for its options. An anchor that resolves but lands on
+// a section that never mentions the plugin is a dead end the link check cannot see. The plugin
+// sections live on the plugin reference page; the API reference keeps an index row per moved
+// section, so both pages are read for the section text.
+const sectionMap = (html) => {
+  const headings = [...html.matchAll(/<h[23] id="([^"]+)">([\s\S]*?)<\/h[23]>/g)];
+  const map = {};
+  headings.forEach((m, i) => {
+    const start = m.index + m[0].length;
+    const end = i + 1 < headings.length ? headings[i + 1].index : html.length;
+    map[m[1]] = html.slice(start, end).toLowerCase();
+  });
+  return map;
+};
+const pluginReference = read('plugin-reference.html');
+const apiSections = { ...sectionMap(pluginReference), ...sectionMap(api) };
 const vagueAnchors = shipped.filter((e) => e.api && e.api !== 'plugins').filter((e) => {
   const section = apiSections[e.api] || '';
   return !section || (!section.includes(e.name.toLowerCase()) && !section.includes('pluginoptions'));
@@ -189,8 +196,8 @@ const markdownPage = read(pluginPage('markdown'));
 check('a plugin page names its dependency and loads it first',
   new RegExp('href="\\.\\./\\.\\./' + pluginPage('markdown-core').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"').test(markdownPage) &&
   /aurora-markdown-core\.min\.js[\s\S]*aurora-markdown\.min\.js/.test(markdownPage));
-check('a plugin page links the API section for its own options',
-  /href="\.\.\/\.\.\/api\.html#markdown-plugin"/.test(markdownPage));
+check('a plugin page links the section for its own options',
+  /href="\.\.\/\.\.\/plugin-reference\.html#markdown-plugin"/.test(markdownPage));
 check('a plugin page has an addressable demo section', /id="try-it"/.test(markdownPage));
 check('the by-name pages mount through the loader', ['toc', 'snippets', 'outline']
   .every((name) => /data-load="by-name"/.test(read(pluginPage(name)))),
@@ -439,6 +446,12 @@ await p.goto(BASE + '/search.html?q=submitBy', { waitUntil: 'load' });
 const optionRank = await p.$$eval('#search-results a', (links) => links.map((a) => a.getAttribute('href')));
 check('search ranks the options page first for an exact option name',
   Boolean(optionRank[0] && optionRank[0].startsWith('options.html')), optionRank.slice(0, 4).join(', '));
+const optionKeyword = await p.evaluate(() => {
+  const data = JSON.parse(document.getElementById('search-data').textContent);
+  const entry = data.find((e) => e.a === 'save-object');
+  return entry ? entry.k.split(/\s+/).includes('submitBy') : false;
+});
+check('an option table name stays an exact keyword in the original budget', optionKeyword);
 await p.fill('#q', 'ribbon');
 await p.press('#q', 'Escape');
 check('Escape clears the search field and the query',

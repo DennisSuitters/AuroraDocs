@@ -185,6 +185,9 @@ export function documentPage({ title, body, nav, toc = '', prevNext = '', meta =
   .table-wrap { overflow-x: auto; }
   table { border-collapse: collapse; font-size: 14px; margin: 1rem 0; width: 100%; }
   th, td { border: 1px solid var(--line); padding: .35rem .55rem; text-align: left; vertical-align: top; }
+  /* An index row can be a bookmark target: a moved section's old anchor lands on it, so say which row. */
+  tbody tr[id] { scroll-margin-top: 5rem; }
+  tbody tr[id]:target > td { background: rgba(79, 70, 229, .14); }
   img { max-width: 100%; height: auto; }
   .lead { color: var(--muted); }
   .toc { border: 1px solid var(--line); border-radius: 10px; padding: .75rem 1rem; margin: 1.25rem 0 2rem; font-size: 14px; }

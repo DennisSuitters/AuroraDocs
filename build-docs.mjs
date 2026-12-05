@@ -161,9 +161,15 @@ function withToc(body) {
 const SEARCH = [];
 // The prose excerpt is short, so option and command names are indexed separately from <code> tokens.
 // Otherwise a search for `submitBy` would miss the table row that documents it.
+// A table's first column names the thing it documents, so those rows are indexed before the rest of
+// the code tokens. Document order alone let a growing table push a later option name out of the
+// budget, which made an exact option search rank a page that merely mentioned it above the table.
 const keywords = (html, limit = 80) => {
-  const words = [...new Set(
-    [...html.matchAll(/<code>([\s\S]*?)<\/code>/g)].map((m) => stripTags(m[1])).filter(Boolean))];
+  const rowNames = [...html.matchAll(/<tr[^>]*>\s*<t[dh][^>]*>\s*<code>([\s\S]*?)<\/code>/g)]
+    .map((m) => stripTags(m[1])).filter(Boolean);
+  const codeTerms = [...html.matchAll(/<code>([\s\S]*?)<\/code>/g)]
+    .map((m) => stripTags(m[1])).filter(Boolean);
+  const words = [...new Set([...rowNames, ...codeTerms])];
   // Keep whole tokens: a hard slice would cut the last option name in half and make it unfindable.
   const kept = [];
   let length = 0;
@@ -222,11 +228,86 @@ function writePage(target, { title, body, toc = true, source = '', from = '', he
   written.push(target);
 }
 
+/* ---------- plugins ---------- */
+
+// Read once: the Markdown loop expands api.html's plugin index from these entries, and the catalog
+// below reuses them.
+const manifest = JSON.parse(readFileSync(join(ROOT, 'plugins/manifest.json'), 'utf8'));
+const moduleNames = new Set((manifest.modules || []).map((e) => e.name));
+const pluginEntries = (manifest.modules || []).concat(manifest.plugins || []);
+
+// The plugin sections moved off the API reference, so this is the page that owns their anchors. The
+// set comes from the Markdown source rather than a second list, so a section cannot be documented
+// in a file nothing links to.
+const PLUGIN_REFERENCE = 'plugin-reference.html';
+const referenceSource = existsSync(join(ROOT, 'docs/PLUGIN-REFERENCE.md'))
+  ? readFileSync(join(ROOT, 'docs/PLUGIN-REFERENCE.md'), 'utf8') : '';
+/**
+ * The first sentence of the text after a heading, as one plain line. The index row for a section the
+ * manifest does not describe (the guide, the small-screen notes) needs words of its own, and the
+ * section's own opening sentence is the only description that cannot fall behind it.
+ */
+function leadSentence(markdown) {
+  const para = String(markdown || '').replace(/^\s+/, '').split(/\n\s*\n/)[0] || '';
+  if (!para || /^(```|\||<)/.test(para) || /^#{1,6}\s/.test(para)) return '';
+  const text = para
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const first = /^(.+?[.!?])(?:\s|$)/.exec(text);
+  const sentence = first ? first[1] : text;
+  return sentence.length > 160 ? sentence.slice(0, 157).replace(/[,;:\s]+$/, '') + '…' : sentence;
+}
+
+const referenceHeadings = [...referenceSource.matchAll(/^(#{2,3})\s+(.+)$/gm)]
+  .map((m) => ({
+    anchor: slugify(m[2]), text: m[2].trim(),
+    lead: leadSentence(referenceSource.slice(m.index + m[0].length))
+  }))
+  .filter((h) => h.anchor !== 'plugins');
+const referenceAnchors = new Set(referenceHeadings.map((h) => h.anchor));
+// The manifest describes the plugin sections; the other moved sections (the catalog, the guide,
+// the small-screen notes) only need their heading.
+const anchorDescriptions = new Map();
+for (const e of pluginEntries) {
+  if (e.api && e.description && !anchorDescriptions.has(e.api)) anchorDescriptions.set(e.api, e.description);
+}
+
+/**
+ * api.html keeps one row per moved plugin section, carrying its old anchor id, so a bookmarked
+ * `api.html#templates-plugin` lands on the row that links to the section's new home.
+ */
+function pluginIndex(html) {
+  // The index goes after the stub's lead paragraph: Markdown escapes HTML comments, so the source
+  // carries no marker for it to find.
+  const heading = html.indexOf('<h2 id="plugins">');
+  if (heading < 0) return html;
+  const lead = html.indexOf('</p>', heading);
+  const at = lead >= 0 ? lead + '</p>'.length : html.indexOf('</h2>', heading) + '</h2>'.length;
+  const seen = new Set();
+  const rows = [];
+  for (const h of referenceHeadings) {
+    if (seen.has(h.anchor)) continue;
+    seen.add(h.anchor);
+    const description = anchorDescriptions.get(h.anchor) || h.lead || '';
+    rows.push('<tr id="' + escapeHtml(h.anchor) + '"><td><a href="' + PLUGIN_REFERENCE + '#' + escapeHtml(h.anchor)
+      + '">' + escapeHtml(h.text) + '</a></td><td>' + escapeHtml(description || '—') + '</td></tr>');
+  }
+  const table = rows.length
+    ? '<div class="table-wrap"><table><caption>Plugin reference</caption><thead><tr><th>Section</th>'
+      + '<th>What it covers</th></tr></thead><tbody>' + rows.join('\n') + '</tbody></table></div>'
+    : '<p>No plugin section has moved off this page.</p>';
+  return html.slice(0, at) + '\n' + table + html.slice(at);
+}
+
 /* ---------- the Markdown pages ---------- */
 
-// Filled from the rendered API page below, so the plugin pages point at the anchors that page
-// actually has (duplicate headings get a numeric suffix during rendering).
+// Filled from the rendered API and plugin reference pages below, so the plugin pages point at the
+// anchors the page that owns them actually has (duplicate headings get a suffix while rendering).
 let apiSections = [];
+let referenceSections = [];
 
 for (const page of DOC_PAGES) {
   if (!page.source) continue;
@@ -270,20 +351,16 @@ for (const page of DOC_PAGES) {
     writePage(page.target, { title: page.title, body });
     continue;
   }
-  const body = '<h1>' + escapeHtml(heading) + '</h1>\n' +
+  const rendered = '<h1>' + escapeHtml(heading) + '</h1>\n' +
     renderMarkdown(markdown, { link: (href) => siteLink(href, page.source), anchor });
+  const body = page.target === 'api.html' ? pluginIndex(rendered) : rendered;
   if (page.target === 'api.html') apiSections = headingsIn(body);
+  if (page.target === PLUGIN_REFERENCE) referenceSections = headingsIn(body);
   indexPage(page.target, page.title, body);
   writePage(page.target, { title: page.title, body });
 }
 
 /* ---------- the examples gallery ---------- */
-
-// The plugin list is needed here (the gallery links the plugin pages an example loads) as well as
-// for the catalog below, so it is read once, before either.
-const manifest = JSON.parse(readFileSync(join(ROOT, 'plugins/manifest.json'), 'utf8'));
-const moduleNames = new Set((manifest.modules || []).map((e) => e.name));
-const pluginEntries = (manifest.modules || []).concat(manifest.plugins || []);
 
 // The list in index.html is the curated one (docs-drift fails if an example page is missing from
 // it), so the gallery is generated from it rather than kept as a third hand-written list.
@@ -344,7 +421,7 @@ const loadedBy = (entry) => {
     .map((source) => source.target);
 };
 const apiHeading = (id) => {
-  const section = apiSections.find((h) => h.id === id);
+  const section = apiSections.find((h) => h.id === id) || referenceSections.find((h) => h.id === id);
   return section ? section.text : '';
 };
 
@@ -494,8 +571,11 @@ for (const e of pluginEntries) {
     const dep = pluginEntries.find((p) => p.name === r);
     return dep ? '<a href="../../' + pluginPage(r) + '"><code>' + escapeHtml(r) + '</code></a>' : '<code>' + escapeHtml(r) + '</code>';
   });
-  // The anchor comes from the manifest, so a new plugin's page links its section without a second map.
+  // The anchor comes from the manifest, so a new plugin's page links its section without a second
+  // map; which page owns it comes from where that section was written.
   const apiAnchor = e.api || 'plugins';
+  const apiPage = referenceAnchors.has(apiAnchor) ? PLUGIN_REFERENCE : 'api.html';
+  const apiPageName = apiPage === PLUGIN_REFERENCE ? 'plugin reference' : 'API reference';
   const apiText = apiHeading(apiAnchor);
   // Entries that read files from another folder say so in the table and in a sentence under the lead.
   const contentDir = e.content ? join(ROOT, 'plugins', e.content) : null;
@@ -560,8 +640,8 @@ for (const e of pluginEntries) {
     '<tr><th scope="row">Minified</th><td><a href="../../plugins/' + escapeHtml(min) + '"><code>plugins/' + escapeHtml(min) + '</code></a> · ' + kb(statSync(join(ROOT, 'plugins', min)).size) + '</td></tr>' +
     contentRow +
     '<tr><th scope="row">Needs</th><td>' + (deps.length ? deps.join(', ') : 'only the core') + '</td></tr>' +
-    '<tr><th scope="row">Options</th><td><a href="../../api.html#' + escapeHtml(apiAnchor) + '">' +
-      (apiText ? 'In the API reference, under ' + escapeHtml(apiText) : 'In the API reference') + '</a>.</td></tr>' +
+    '<tr><th scope="row">Options</th><td><a href="../../' + apiPage + '#' + escapeHtml(apiAnchor) + '">' +
+      (apiText ? 'In the ' + apiPageName + ', under ' + escapeHtml(apiText) : 'In the ' + apiPageName) + '</a>.</td></tr>' +
     '<tr><th scope="row">Guide</th><td><a href="../../plugins.html">The plugin catalog</a> · ' +
       '<a href="../../plugin-guide.html">folders, manifest and packaging</a></td></tr>' +
     '</tbody></table></div>' +

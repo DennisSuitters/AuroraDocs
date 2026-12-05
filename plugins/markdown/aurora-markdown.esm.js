@@ -367,10 +367,17 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       if (cfg.liveConvert) { enableLiveConvert(ed, { allowHtml: cfg.allowHtml }); enableInlineLive(ed); }
       enableTaskToggle(ed);
 
+      // Export the document as the current profile writes it, not the live DOM: email loses its
+      // classes and players, plain is text, and both match what save() would have stored.
+      function profileRoot() {
+        var probe = document.createElement('div');
+        AuroraDocs.setHTML(probe, ed.getHTML());
+        return probe;
+      }
       function exportMd() {
-        var md = toMarkdown(ed.editable);
+        var md = toMarkdown(profileRoot());
         if (typeof cfg.onExport === 'function') cfg.onExport.call(ed, md);
-        ed.emit('markdown:export', { markdown: md });
+        ed.emit('markdown:export', { markdown: md, markup: ed.markup });
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(md).then(function () { ed.notify(ed.t('mdExported'), 'info'); }, function () {});
         }
@@ -427,7 +434,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       });
 
       return {
-        toMarkdown: function () { return toMarkdown(ed.editable); },
+        toMarkdown: function () { return toMarkdown(profileRoot()); },
         fromMarkdown: fromMarkdown,
         importMarkdown: importMd
       };

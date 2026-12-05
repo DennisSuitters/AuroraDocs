@@ -38,6 +38,14 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $html = (string)($_POST['content'] ?? '');
 $id = preg_replace('/[^A-Za-z0-9_\-]/', '', (string)($_POST['id'] ?? 'default'));
 if ($id === '') $id = 'default';
+// The editor always names its profile in X-Aurora-Markup; a native form post can send the
+// optional markup field. Reject an unknown value instead of storing content under a false type.
+$markup = strtolower(trim((string)($_SERVER['HTTP_X_AURORA_MARKUP'] ?? ($_POST['markup'] ?? 'html'))));
+if (!in_array($markup, ['html', 'plain', 'email'], true)) {
+    http_response_code(400);
+    echo json_encode(['ok' => false, 'error' => 'Unknown markup profile']);
+    exit;
+}
 if (strlen($html) > 2 * 1024 * 1024) {
     http_response_code(413);
     echo json_encode(['ok' => false, 'error' => 'Content too large']);
@@ -56,4 +64,5 @@ if ($ok === false) {
     echo json_encode(['ok' => false, 'error' => 'Could not write']);
     exit;
 }
-echo json_encode(['ok' => true, 'id' => $id, 'bytes' => $ok, 'saved' => date('c')]);
+@file_put_contents($dir . '/' . $id . '.markup', $markup . "\n");
+echo json_encode(['ok' => true, 'id' => $id, 'markup' => $markup, 'bytes' => $ok, 'saved' => date('c')]);

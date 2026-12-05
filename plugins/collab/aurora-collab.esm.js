@@ -10,11 +10,15 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  * BroadcastChannel for same-origin tabs when no URL is given. The server contract is deliberately
  * small: every message is JSON; broadcast it unchanged to every other socket in the same room.
  *
- *   { type: 'hello', room, client, user }
+ *   { type: 'hello', room, client, user, markup }
  *   { type: 'presence', client, user, offset }
- *   { type: 'patch', client, baseRev, rev, start, remove, insert }
+ *   { type: 'patch', client, baseRev, rev, start, remove, insert, markup }
  *   { type: 'request', client }
- *   { type: 'snapshot', client, rev, html }
+ *   { type: 'snapshot', client, rev, html, markup }
+ *
+ * `markup` is the editor's profile ('html', 'plain' or 'email'). A patch or snapshot from a peer
+ * in another profile is not applied, because converting it here would flatten it silently; the
+ * mismatch is reported through the 'collab-markup' event and a notification instead.
  *
  * Patches are one splice against the previous revision. A client that cannot apply a patch asks
  * for a snapshot; the newest snapshot wins. This is intentionally a small adapter, not a CRDT:
@@ -27,8 +31,12 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
   'use strict';
 
   var strings = {
-    en: { collabSynced: 'Document synced', collabConflict: 'Document changed elsewhere; your changes were kept on top', collabPeers: 'People editing', collabOffline: 'Offline; changes will sync when the connection returns' },
-    de: { collabSynced: 'Dokument abgeglichen', collabConflict: 'Dokument wurde anderswo geändert; Ihre Änderungen wurden darübergelegt', collabPeers: 'Personen bearbeiten', collabOffline: 'Offline; Änderungen werden bei Verbindung abgeglichen' }
+    en: { collabSynced: 'Document synced', collabConflict: 'Document changed elsewhere; your changes were kept on top', collabPeers: 'People editing',       collabOffline: 'Offline; changes will sync when the connection returns',
+      collabMarkupMismatch: 'Another editor is using {remote} markup while this one is {local}; its changes were not applied.',
+      collabMarkupMatch: 'Both editors use {markup} markup again; changes are applied.' },
+    de: { collabSynced: 'Dokument abgeglichen', collabConflict: 'Dokument wurde anderswo geändert; Ihre Änderungen wurden darübergelegt', collabPeers: 'Personen bearbeiten', collabOffline: 'Offline; Änderungen werden bei Verbindung abgeglichen',
+      collabMarkupMismatch: 'Ein anderes Fenster verwendet {remote}-Markup, dieses {local}; seine Änderungen wurden nicht übernommen.',
+      collabMarkupMatch: 'Beide Fenster verwenden wieder {markup}-Markup; Änderungen werden übernommen.' }
   };
 
   function id() {
@@ -140,6 +148,30 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       // newer snapshot instead of being dropped, which is what stops a resync losing an edit.
       var journal = [];
       var conflictOpen = false;
+      // Peers can be in different markup profiles. Applying their HTML here would run it through
+      // this editor's profile and flatten it, so mismatched peers are reported and not applied.
+      var markupPeers = {};
+      function sameMarkup(msg) {
+        if (!msg.markup || msg.markup === ed.markup) {
+          // A peer that switched back (or whose host reloaded with the same profile) can be applied
+          // again; say so once instead of leaving the room looking permanently blocked.
+          var blockedKey = String(msg.client) + '!blocked';
+          if (markupPeers[blockedKey]) {
+            delete markupPeers[blockedKey];
+            ed.emit('collab-markup', { client: msg.client, local: ed.markup, remote: msg.markup, blocked: false });
+            ed.notify(ed.t('collabMarkupMatch', { markup: ed.markup }), 'ok', 3000);
+          }
+          return true;
+        }
+        var key = String(msg.client) + ':' + String(msg.markup);
+        if (!markupPeers[key]) {
+          markupPeers[key] = true;
+          markupPeers[String(msg.client) + '!blocked'] = true;
+          ed.emit('collab-markup', { client: msg.client, local: ed.markup, remote: msg.markup, blocked: true });
+          ed.notify(ed.t('collabMarkupMismatch', { remote: msg.markup, local: ed.markup }), 'error', 5000);
+        }
+        return false;
+      }
       var layer = document.createElement('div');
       layer.className = 'aurora-collab-layer';
       layer.setAttribute('aria-hidden', 'true');
@@ -188,8 +220,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         status.hidden = !list.length;
       }
 
-      function applyRemote(html, selection) {
+      function applyRemote(html, selection, meta) {
         if (html === lastHtml) return;
+        if (meta && !sameMarkup(meta)) return;
         suppress = true;
         var focus = document.activeElement === ed.editable;
         var offset = focus ? caretOffset() : null;
@@ -255,14 +288,14 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           if (typeof data.rev !== 'number' || data.rev < rev) return;
           var merged = mergeInto(data.html, data.rev);
           var hadLocal = merged !== data.html;
-          applyRemote(merged);
+          applyRemote(merged, null, { client: 'server', markup: data.markup });
           rev = data.rev;
           journal = [];
           if (hadLocal) {
             var change = diff(data.html, merged);
             var next = rev + 1;
-            transport.send({ type: 'patch', client: opts.client, baseRev: rev, rev: next, start: change.start, remove: change.remove, insert: change.insert });
-            journal.push({ rev: next, start: change.start, remove: change.remove, insert: change.insert });
+            transport.send({ type: 'patch', client: opts.client, baseRev: rev, rev: next, start: change.start, remove: change.remove, insert: change.insert, markup: ed.markup });
+            journal.push({ rev: next, start: change.start, remove: change.remove, insert: change.insert, markup: ed.markup });
             lastHtml = merged;
             rev = next;
             noteConflict('local', data.html);
@@ -272,7 +305,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       function postSnapshot(url, baseRev, html, nextRev) {
         return fetch(url, {
           method: 'POST', credentials: 'same-origin', headers: headers(),
-          body: JSON.stringify({ room: opts.room, rev: nextRev, baseRev: baseRev, html: html, client: opts.client })
+          body: JSON.stringify({ room: opts.room, rev: nextRev, baseRev: baseRev, html: html, markup: ed.markup, client: opts.client })
         });
       }
       function persistSnapshot() {
@@ -297,9 +330,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
               var next = serverRev + (merged === data.html ? 0 : 1);
               rev = next;
               lastHtml = merged;
-              applyRemote(merged);
+              applyRemote(merged, null, { client: 'server', markup: data.markup });
               if (merged !== data.html) {
-                journal.push({ rev: next, start: change.start, remove: change.remove, insert: change.insert });
+                journal.push({ rev: next, start: change.start, remove: change.remove, insert: change.insert, markup: ed.markup });
                 noteConflict('local', data.html);
               }
               return postSnapshot(url, serverRev, merged, next);
@@ -313,8 +346,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         if (html === lastHtml) return;
         var change = diff(lastHtml, html);
         var next = rev + 1;
-        transport.send({ type: 'patch', client: opts.client, baseRev: rev, rev: next, start: change.start, remove: change.remove, insert: change.insert });
-        journal.push({ rev: next, start: change.start, remove: change.remove, insert: change.insert });
+        transport.send({ type: 'patch', client: opts.client, baseRev: rev, rev: next, start: change.start, remove: change.remove, insert: change.insert, markup: ed.markup });
+        journal.push({ rev: next, start: change.start, remove: change.remove, insert: change.insert, markup: ed.markup });
         rev = next;
         lastHtml = html;
         persistSnapshot();
@@ -326,7 +359,11 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           transport.send({ type: 'presence', client: opts.client, user: opts.user, offset: caretOffset() });
           // A brand-new blank peer must not overwrite an established document. A peer with
           // changes offers its snapshot; a peer that joins later asks for one when it edits.
-          if (rev > 0) transport.send({ type: 'snapshot', client: opts.client, rev: rev, html: lastHtml });
+          if (rev > 0) transport.send({ type: 'snapshot', client: opts.client, rev: rev, html: lastHtml, markup: ed.markup });
+        } else if (msg.type === 'markup') {
+          // A profile switch is announced at once, before the next patch, so a peer can show the
+          // mismatch (or the recovery) without waiting for an edit that would be ignored.
+          sameMarkup(msg);
         } else if (msg.type === 'presence') {
           peers[msg.client] = { user: msg.user || { name: 'Guest', color: '#4f46e5' }, offset: msg.offset };
           renderPresence();
@@ -338,23 +375,23 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             return;
           }
           var html = lastHtml.slice(0, msg.start) + msg.insert + lastHtml.slice(msg.start + msg.remove);
-          applyRemote(html);
+          applyRemote(html, null, { client: msg.client, markup: msg.markup });
           rev = msg.rev;
           persistSnapshot();
         } else if (msg.type === 'request') {
-          transport.send({ type: 'snapshot', client: opts.client, rev: rev, html: lastHtml });
+          transport.send({ type: 'snapshot', client: opts.client, rev: rev, html: lastHtml, markup: ed.markup });
         } else if (msg.type === 'snapshot') {
           if (msg.rev < rev) return;
           var merged = mergeInto(msg.html, msg.rev);
           var kept = merged !== msg.html;
-          if (merged !== lastHtml) applyRemote(merged);
+          if (merged !== lastHtml) applyRemote(merged, null, { client: msg.client, markup: msg.markup });
           journal = [];
           rev = msg.rev;
           if (kept) {
             var change = diff(msg.html, merged);
             var next = rev + 1;
-            transport.send({ type: 'patch', client: opts.client, baseRev: rev, rev: next, start: change.start, remove: change.remove, insert: change.insert });
-            journal.push({ rev: next, start: change.start, remove: change.remove, insert: change.insert });
+            transport.send({ type: 'patch', client: opts.client, baseRev: rev, rev: next, start: change.start, remove: change.remove, insert: change.insert, markup: ed.markup });
+            journal.push({ rev: next, start: change.start, remove: change.remove, insert: change.insert, markup: ed.markup });
             lastHtml = merged;
             rev = next;
             noteConflict('local', msg.html);
@@ -369,7 +406,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         connected = on;
         if (!on && rev > 0) ed.notify(ed.t('collabOffline'), 'error', 2600);
         if (on) {
-          transport.send({ type: 'hello', room: opts.room, client: opts.client, user: opts.user });
+          transport.send({ type: 'hello', room: opts.room, client: opts.client, user: opts.user, markup: ed.markup });
           transport.send({ type: 'presence', client: opts.client, user: opts.user, offset: caretOffset() });
           transport.send({ type: 'request', client: opts.client });
           loadSnapshot();
@@ -389,12 +426,19 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         }, 80);
       };
       var onScroll = function () { renderPresence(); };
+      var onMarkup = function () {
+        // The local profile is part of the room's contract. Tell peers now; patches carry the
+        // profile too, so an older peer still gets the mismatch. The blocked flags stay, so a
+        // switch back to a peer's profile can report the recovery instead of staying silent.
+        transport.send({ type: 'markup', markup: ed.markup });
+      };
       ed.on('change', onChange);
+      ed.on('markup', onMarkup);
       ed.editable.addEventListener('keyup', onSelection);
       ed.editable.addEventListener('mouseup', onSelection);
       ed.editable.addEventListener('scroll', onScroll);
       window.addEventListener('resize', onScroll);
-      transport.send({ type: 'hello', room: opts.room, client: opts.client, user: opts.user });
+      transport.send({ type: 'hello', room: opts.room, client: opts.client, user: opts.user, markup: ed.markup });
       ed.on('destroy', function () {
         clearTimeout(timer);
         clearTimeout(persistTimer);
@@ -408,7 +452,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       return {
         connected: function () { return connected; },
         peers: function () { return Object.keys(peers).map(function (k) { return peers[k]; }); },
-        snapshot: function () { return { rev: rev, html: lastHtml }; },
+        snapshot: function () { return { rev: rev, html: lastHtml, markup: ed.markup }; },
         rev: function () { return rev; },
         pending: function () { return journal.length; },
         conflict: function () { return conflictOpen; },

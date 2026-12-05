@@ -430,7 +430,7 @@
       if (!raw) return null;
       var data = JSON.parse(raw);
       if (!data || typeof data.html !== 'string' || typeof data.at !== 'number') return null;
-      return { html: data.html, at: data.at };
+      return { html: data.html, at: data.at, markup: typeof data.markup === 'string' ? data.markup : null };
     } catch (e) {
       return null;
     }
@@ -446,7 +446,9 @@
     if (!cfg) return false;   // drafts are off: not a failure, so draftError() stays null
     var store = this._draftStore();
     if (!store) { this._draftError = 'unavailable'; return false; }
-    var payload = JSON.stringify({ html: this.getHTML(), at: Date.now(), version: AuroraDocs.VERSION });
+    // The profile is part of the copy: restoring it later can tell a draft written as rich HTML
+    // from one written in the profile the editor is in now, instead of guessing from the content.
+    var payload = JSON.stringify({ html: this.getHTML(), at: Date.now(), markup: this.markup, version: AuroraDocs.VERSION });
     // Measured in characters rather than bytes: the limit is a guard against filling the origin's
     // storage, and this is the cheapest conservative approximation available synchronously.
     if (payload.length > cfg.maxBytes) {
@@ -489,11 +491,33 @@
     this._draftNotice = null;
   };
 
-  /** Applies the stored draft. Returns false when there is none. The content is sanitised again. */
-  P.restoreDraft = function () {
+  /**
+   * Applies the stored draft. Returns false when there is none, or when the restore was refused.
+   * The content is sanitised again and written in the current profile.
+   */
+  P.restoreDraft = function (opts) {
     var d = this.draft();
     if (!d) return false;
-    this.setHTML(d.html);
+    var quiet = !!(opts && opts.quiet);
+    // A draft can be richer than the profile the editor is in now (the host changed `markup`
+    // between sessions, or the draft predates a switch). Writing it converts the copy, and the
+    // debounced save then replaces the stored draft with the converted one, so ask first or say
+    // what the restore drops instead of flattening the draft silently.
+    if (!quiet && this._lossesIn(d.html, this.markup)) {
+      if (this.options.confirmMarkup === 'dialog' && typeof this.requestMarkup === 'function') {
+        // The switch dialog is the place to ask: it names both profiles and can switch back.
+        this.requestMarkup(d.markup || 'html').then(function (ok) {
+          if (ok) this.restoreDraft({ quiet: true });
+        }.bind(this));
+        return true;
+      }
+      if (this.options.confirmMarkup) {
+        if (typeof window.confirm === 'function' && !window.confirm(this.t('draftMarkupConfirm'))) return false;
+      } else {
+        this.notify(this.t('draftMarkupWarn'), 'error', 10000);
+      }
+    }
+    this.setHTML(d.html, { quiet: true });
     this._dismissDraftNotice();
     this.notify(this.t('draftRestored'), 'ok');
     return true;

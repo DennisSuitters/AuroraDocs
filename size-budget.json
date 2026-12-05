@@ -4,7 +4,7 @@
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 64.6,
+        "ceiling": 70.1,
         "floor": 1.5,
         "history": [
           {
@@ -77,11 +77,59 @@
             "ceiling": 64.6,
             "measured": 62.31,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 65.7,
+            "measured": 64.04,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 65.9,
+            "measured": 64.21,
+            "reason": "the ribbon and grouped-menu profile rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 66.1,
+            "measured": 64.43,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 66.4,
+            "measured": 64.72,
+            "reason": "the editor-free markup serialiser"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 66.8,
+            "measured": 65.08,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 67.1,
+            "measured": 65.36,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 68.4,
+            "measured": 66.67,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 70.1,
+            "measured": 68.13,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 53.5,
+        "ceiling": 57.8,
         "floor": 0.2,
         "history": [
           {
@@ -154,11 +202,53 @@
             "ceiling": 53.5,
             "measured": 52.49,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 54.3,
+            "measured": 53.86,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 54.5,
+            "measured": 54.12,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 54.7,
+            "measured": 54.34,
+            "reason": "the editor-free markup serialiser"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 55,
+            "measured": 54.64,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 55.3,
+            "measured": 54.87,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 56.3,
+            "measured": 55.92,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 57.8,
+            "measured": 57.11,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       },
       "raw": {
-        "ceiling": 229.9,
+        "ceiling": 248.9,
         "floor": 2,
         "history": [
           {
@@ -267,11 +357,65 @@
             "ceiling": 229.9,
             "measured": 227.01,
             "reason": "ready() and the single-pass created list"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 234.4,
+            "measured": 232.18,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 235,
+            "measured": 232.79,
+            "reason": "the ribbon and grouped-menu profile rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 235.2,
+            "measured": 233.02,
+            "reason": "the icon toolbar menus and profile layout rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 235.8,
+            "measured": 233.64,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 236.5,
+            "measured": 234.26,
+            "reason": "the plain profile command opt-in"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 237.7,
+            "measured": 235.55,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 238.6,
+            "measured": 236.44,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 243.5,
+            "measured": 241.29,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 248.9,
+            "measured": 246.43,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 58.3,
+        "ceiling": 62.9,
         "floor": 1,
         "history": [
           {
@@ -338,6 +482,48 @@
             "ceiling": 58.3,
             "measured": 56.48,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 59.1,
+            "measured": 57.9,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 59.4,
+            "measured": 58.2,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 59.6,
+            "measured": 58.41,
+            "reason": "the editor-free markup serialiser"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 59.9,
+            "measured": 58.74,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 60.2,
+            "measured": 58.98,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 61.4,
+            "measured": 60.17,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 62.9,
+            "measured": 61.45,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       }
@@ -345,7 +531,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 59.5,
+        "ceiling": 65,
         "floor": 1,
         "history": [
           {
@@ -406,11 +592,59 @@
             "ceiling": 59.5,
             "measured": 57.73,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 60.6,
+            "measured": 59.44,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 60.8,
+            "measured": 59.62,
+            "reason": "the ribbon and grouped-menu profile rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 61,
+            "measured": 59.84,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 61.2,
+            "measured": 60,
+            "reason": "the plain profile command opt-in"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 61.7,
+            "measured": 60.49,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 62,
+            "measured": 60.77,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 63.3,
+            "measured": 62.09,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 65,
+            "measured": 63.53,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 50,
+        "ceiling": 54.3,
         "floor": 0.5,
         "history": [
           {
@@ -465,11 +699,47 @@
             "ceiling": 50,
             "measured": 48.75,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 50.7,
+            "measured": 50.03,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 50.9,
+            "measured": 50.22,
+            "reason": "the ribbon and grouped-menu profile rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 51.2,
+            "measured": 50.46,
+            "reason": "the plain profile command opt-in"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 51.6,
+            "measured": 50.87,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 52.8,
+            "measured": 52.14,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 54.3,
+            "measured": 53.31,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       },
       "raw": {
-        "ceiling": 212,
+        "ceiling": 231,
         "floor": 1.5,
         "history": [
           {
@@ -572,11 +842,65 @@
             "ceiling": 212,
             "measured": 209.62,
             "reason": "ready() and the single-pass created list"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 216.5,
+            "measured": 214.79,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 217.1,
+            "measured": 215.4,
+            "reason": "the ribbon and grouped-menu profile rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 217.3,
+            "measured": 215.63,
+            "reason": "the icon toolbar menus and profile layout rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 218,
+            "measured": 216.25,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 218.6,
+            "measured": 216.87,
+            "reason": "the plain profile command opt-in"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 219.9,
+            "measured": 218.16,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 220.8,
+            "measured": 219.06,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 225.6,
+            "measured": 223.9,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 231,
+            "measured": 229.04,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 54,
+        "ceiling": 58.65,
         "floor": 0.75,
         "history": [
           {
@@ -637,6 +961,36 @@
             "ceiling": 54,
             "measured": 52.42,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 54.8,
+            "measured": 53.83,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 55.2,
+            "measured": 54.17,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 55.7,
+            "measured": 54.7,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 57.1,
+            "measured": 56.11,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 58.65,
+            "measured": 57.39,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       }
@@ -644,7 +998,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 123.6,
+        "ceiling": 129.5,
         "floor": 2,
         "history": [
           {
@@ -699,11 +1053,53 @@
             "ceiling": 123.6,
             "measured": 120.81,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 124.8,
+            "measured": 122.56,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 125.2,
+            "measured": 122.96,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 125.5,
+            "measured": 123.26,
+            "reason": "the editor-free markup serialiser"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 125.8,
+            "measured": 123.6,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 126.1,
+            "measured": 123.89,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 127.6,
+            "measured": 125.43,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 129.5,
+            "measured": 127.03,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 102.1,
+        "ceiling": 106.6,
         "floor": 2,
         "history": [
           {
@@ -758,11 +1154,47 @@
             "ceiling": 102.1,
             "measured": 99.27,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 102.7,
+            "measured": 100.49,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 103,
+            "measured": 100.82,
+            "reason": "the absolute email fallback addresses"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 103.4,
+            "measured": 101.24,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 103.7,
+            "measured": 101.49,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 105,
+            "measured": 102.76,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 106.6,
+            "measured": 104.08,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       },
       "raw": {
-        "ceiling": 424.8,
+        "ceiling": 445.4,
         "floor": 4,
         "history": [
           {
@@ -865,11 +1297,71 @@
             "ceiling": 424.8,
             "measured": 419.94,
             "reason": "ready() and the single-pass created list"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 429.3,
+            "measured": 425.11,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 429.9,
+            "measured": 425.72,
+            "reason": "the ribbon and grouped-menu profile rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 430.1,
+            "measured": 425.95,
+            "reason": "the icon toolbar menus and profile layout rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 430.8,
+            "measured": 426.57,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 431.4,
+            "measured": 427.19,
+            "reason": "the plain profile command opt-in"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 431.6,
+            "measured": 427.42,
+            "reason": "the editor-free markup serialiser"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 432.7,
+            "measured": 428.48,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 433.6,
+            "measured": 429.38,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 439.3,
+            "measured": 435.14,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 445.4,
+            "measured": 440.9,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 109.2,
+        "ceiling": 114.4,
         "floor": 2,
         "history": [
           {
@@ -912,6 +1404,48 @@
             "ceiling": 109.2,
             "measured": 106.98,
             "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 110.2,
+            "measured": 108.02,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 110.4,
+            "measured": 108.21,
+            "reason": "the icon toolbar menus and profile layout rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 110.7,
+            "measured": 108.46,
+            "reason": "the plain profile command opt-in"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 111.1,
+            "measured": 108.87,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 111.3,
+            "measured": 109.13,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 112.7,
+            "measured": 110.51,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 114.4,
+            "measured": 111.93,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       }
@@ -1044,7 +1578,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 115,
+        "ceiling": 127.6,
         "floor": 1,
         "history": [
           {
@@ -1141,11 +1675,65 @@
             "ceiling": 115,
             "measured": 113.08,
             "reason": "ready() and the single-pass created list"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 117.7,
+            "measured": 116.5,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 118.6,
+            "measured": 117.39,
+            "reason": "the ribbon and grouped-menu profile rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 119.2,
+            "measured": 117.98,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 119.7,
+            "measured": 118.55,
+            "reason": "the plain profile command opt-in"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 119.9,
+            "measured": 118.75,
+            "reason": "the editor-free markup serialiser"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 120.7,
+            "measured": 119.52,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 121.4,
+            "measured": 120.2,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 124.4,
+            "measured": 123.15,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 127.6,
+            "measured": 126.06,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 94.3,
+        "ceiling": 103.9,
         "floor": 1,
         "history": [
           {
@@ -1230,11 +1818,65 @@
             "ceiling": 94.3,
             "measured": 92.45,
             "reason": "ready() and the single-pass created list"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 96.1,
+            "measured": 94.92,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 96.8,
+            "measured": 95.59,
+            "reason": "the ribbon and grouped-menu profile rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 97.2,
+            "measured": 96.04,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 97.7,
+            "measured": 96.52,
+            "reason": "the plain profile command opt-in"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 97.9,
+            "measured": 96.73,
+            "reason": "the documented markup command lists"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 98.4,
+            "measured": 97.2,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 98.9,
+            "measured": 97.73,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 101.2,
+            "measured": 100,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 103.9,
+            "measured": 102.38,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       },
       "raw": {
-        "ceiling": 434.3,
+        "ceiling": 479.2,
         "floor": 2,
         "history": [
           {
@@ -1367,11 +2009,89 @@
             "ceiling": 434.3,
             "measured": 431.41,
             "reason": "ready() and the single-pass created list"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 445.5,
+            "measured": 443.32,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 446.1,
+            "measured": 443.86,
+            "reason": "the source-view markup switch"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 448.1,
+            "measured": 445.86,
+            "reason": "the ribbon and grouped-menu profile rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 448.6,
+            "measured": 446.42,
+            "reason": "the icon toolbar menus and profile layout rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 450,
+            "measured": 447.83,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 450.4,
+            "measured": 448.19,
+            "reason": "the absolute email fallback addresses"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 452,
+            "measured": 449.8,
+            "reason": "the plain profile command opt-in"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 452.8,
+            "measured": 450.61,
+            "reason": "the editor-free markup serialiser"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 453.1,
+            "measured": 450.87,
+            "reason": "the documented markup command lists"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 455.1,
+            "measured": 452.93,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 457.2,
+            "measured": 454.98,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 467.8,
+            "measured": 465.57,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 479.2,
+            "measured": 476.7,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 102.9,
+        "ceiling": 113.3,
         "floor": 1,
         "history": [
           {
@@ -1468,6 +2188,54 @@
             "ceiling": 102.9,
             "measured": 100.97,
             "reason": "ready() and the single-pass created list"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 105,
+            "measured": 103.77,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 105.7,
+            "measured": 104.5,
+            "reason": "the ribbon and grouped-menu profile rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 106.2,
+            "measured": 104.98,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 106.7,
+            "measured": 105.47,
+            "reason": "the plain profile command opt-in"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 107.5,
+            "measured": 106.26,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 108,
+            "measured": 106.78,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 110.5,
+            "measured": 109.26,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 113.3,
+            "measured": 111.84,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       }
@@ -1475,7 +2243,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 115,
+        "ceiling": 127.6,
         "floor": 1,
         "history": [
           {
@@ -1566,11 +2334,65 @@
             "ceiling": 115,
             "measured": 113.08,
             "reason": "ready() and the single-pass created list"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 117.7,
+            "measured": 116.51,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 118.6,
+            "measured": 117.4,
+            "reason": "the ribbon and grouped-menu profile rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 119.2,
+            "measured": 117.98,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 119.7,
+            "measured": 118.55,
+            "reason": "the plain profile command opt-in"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 120,
+            "measured": 118.75,
+            "reason": "the editor-free markup serialiser"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 120.7,
+            "measured": 119.53,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 121.4,
+            "measured": 120.19,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 124.4,
+            "measured": 123.15,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 127.6,
+            "measured": 126.06,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 94.3,
+        "ceiling": 103.9,
         "floor": 1,
         "history": [
           {
@@ -1649,11 +2471,65 @@
             "ceiling": 94.3,
             "measured": 92.42,
             "reason": "ready() and the single-pass created list"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 96.2,
+            "measured": 94.98,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 96.8,
+            "measured": 95.6,
+            "reason": "the ribbon and grouped-menu profile rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 97.2,
+            "measured": 96.03,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 97.7,
+            "measured": 96.55,
+            "reason": "the plain profile command opt-in"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 97.9,
+            "measured": 96.75,
+            "reason": "the documented markup command lists"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 98.4,
+            "measured": 97.2,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 98.9,
+            "measured": 97.73,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 101.2,
+            "measured": 100.02,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 103.9,
+            "measured": 102.4,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       },
       "raw": {
-        "ceiling": 434.3,
+        "ceiling": 479.1,
         "floor": 2,
         "history": [
           {
@@ -1798,11 +2674,89 @@
             "ceiling": 434.3,
             "measured": 431.36,
             "reason": "ready() and the single-pass created list"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 445.5,
+            "measured": 443.27,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 446,
+            "measured": 443.81,
+            "reason": "the source-view markup switch"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 448,
+            "measured": 445.81,
+            "reason": "the ribbon and grouped-menu profile rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 448.6,
+            "measured": 446.37,
+            "reason": "the icon toolbar menus and profile layout rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 450,
+            "measured": 447.78,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 450.3,
+            "measured": 448.14,
+            "reason": "the absolute email fallback addresses"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 451.9,
+            "measured": 449.75,
+            "reason": "the plain profile command opt-in"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 452.8,
+            "measured": 450.56,
+            "reason": "the editor-free markup serialiser"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 453,
+            "measured": 450.82,
+            "reason": "the documented markup command lists"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 455.1,
+            "measured": 452.88,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 457.1,
+            "measured": 454.92,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 467.7,
+            "measured": 465.52,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 479.1,
+            "measured": 476.64,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 102.9,
+        "ceiling": 113.3,
         "floor": 1,
         "history": [
           {
@@ -1893,6 +2847,60 @@
             "ceiling": 102.9,
             "measured": 100.98,
             "reason": "ready() and the single-pass created list"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 105,
+            "measured": 103.78,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 105.7,
+            "measured": 104.51,
+            "reason": "the ribbon and grouped-menu profile rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 106.2,
+            "measured": 104.99,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 106.6,
+            "measured": 105.41,
+            "reason": "the plain profile command opt-in"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 106.9,
+            "measured": 105.66,
+            "reason": "the documented markup command lists"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 107.5,
+            "measured": 106.26,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 108,
+            "measured": 106.81,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 110.5,
+            "measured": 109.27,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 113.3,
+            "measured": 111.82,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       }
@@ -1900,7 +2908,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 107.2,
+        "ceiling": 119.8,
         "floor": 1,
         "history": [
           {
@@ -1991,11 +2999,65 @@
             "ceiling": 107.2,
             "measured": 105.28,
             "reason": "ready() and the single-pass created list"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 109.9,
+            "measured": 108.73,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 110.9,
+            "measured": 109.67,
+            "reason": "the ribbon and grouped-menu profile rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 111.4,
+            "measured": 110.24,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 112,
+            "measured": 110.81,
+            "reason": "the plain profile command opt-in"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 112.2,
+            "measured": 111.01,
+            "reason": "the editor-free markup serialiser"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 113,
+            "measured": 111.76,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 113.6,
+            "measured": 112.43,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 116.6,
+            "measured": 115.4,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 119.8,
+            "measured": 118.28,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 88.1,
+        "ceiling": 97.7,
         "floor": 1,
         "history": [
           {
@@ -2080,11 +3142,65 @@
             "ceiling": 88.1,
             "measured": 86.24,
             "reason": "ready() and the single-pass created list"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 89.9,
+            "measured": 88.66,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 90.6,
+            "measured": 89.36,
+            "reason": "the ribbon and grouped-menu profile rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 91,
+            "measured": 89.78,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 91.4,
+            "measured": 90.25,
+            "reason": "the plain profile command opt-in"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 91.6,
+            "measured": 90.42,
+            "reason": "the editor-free markup serialiser"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 92.2,
+            "measured": 91.03,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 92.7,
+            "measured": 91.48,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 95,
+            "measured": 93.8,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 97.7,
+            "measured": 96.17,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       },
       "raw": {
-        "ceiling": 400.7,
+        "ceiling": 445.7,
         "floor": 2,
         "history": [
           {
@@ -2235,11 +3351,89 @@
             "ceiling": 400.7,
             "measured": 397.93,
             "reason": "ready() and the single-pass created list"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 412,
+            "measured": 409.84,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 412.6,
+            "measured": 410.39,
+            "reason": "the source-view markup switch"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 414.6,
+            "measured": 412.39,
+            "reason": "the ribbon and grouped-menu profile rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 415.1,
+            "measured": 412.94,
+            "reason": "the icon toolbar menus and profile layout rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 416.6,
+            "measured": 414.36,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 416.9,
+            "measured": 414.71,
+            "reason": "the absolute email fallback addresses"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 418.5,
+            "measured": 416.32,
+            "reason": "the plain profile command opt-in"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 419.3,
+            "measured": 417.13,
+            "reason": "the editor-free markup serialiser"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 419.6,
+            "measured": 417.4,
+            "reason": "the documented markup command lists"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 421.7,
+            "measured": 419.45,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 423.7,
+            "measured": 421.5,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 434.3,
+            "measured": 432.1,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 445.7,
+            "measured": 443.22,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 96,
+        "ceiling": 106.5,
         "floor": 1,
         "history": [
           {
@@ -2336,6 +3530,60 @@
             "ceiling": 96,
             "measured": 94.09,
             "reason": "ready() and the single-pass created list"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 98.1,
+            "measured": 96.92,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 98.9,
+            "measured": 97.66,
+            "reason": "the ribbon and grouped-menu profile rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 99.3,
+            "measured": 98.11,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 99.8,
+            "measured": 98.6,
+            "reason": "the plain profile command opt-in"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 100,
+            "measured": 98.84,
+            "reason": "the documented markup command lists"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 100.6,
+            "measured": 99.38,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 101.1,
+            "measured": 99.94,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 103.6,
+            "measured": 102.4,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 106.5,
+            "measured": 104.96,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       }
@@ -2343,7 +3591,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 216.9,
+        "ceiling": 230.5,
         "floor": 2,
         "history": [
           {
@@ -2422,11 +3670,65 @@
             "ceiling": 216.9,
             "measured": 213.95,
             "reason": "ready() and the single-pass created list"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 219.6,
+            "measured": 217.4,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 220.5,
+            "measured": 218.29,
+            "reason": "the ribbon and grouped-menu profile rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 221.1,
+            "measured": 218.88,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 221.6,
+            "measured": 219.45,
+            "reason": "the plain profile command opt-in"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 221.9,
+            "measured": 219.65,
+            "reason": "the editor-free markup serialiser"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 222.6,
+            "measured": 220.42,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 223.3,
+            "measured": 221.08,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 226.8,
+            "measured": 224.61,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 230.5,
+            "measured": 228.03,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 172.4,
+        "ceiling": 182.5,
         "floor": 2,
         "history": [
           {
@@ -2517,11 +3819,65 @@
             "ceiling": 172.4,
             "measured": 169.49,
             "reason": "ready() and the single-pass created list"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 174.2,
+            "measured": 171.96,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 174.8,
+            "measured": 172.62,
+            "reason": "the ribbon and grouped-menu profile rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 175.2,
+            "measured": 172.99,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 175.6,
+            "measured": 173.39,
+            "reason": "the plain profile command opt-in"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 175.9,
+            "measured": 173.68,
+            "reason": "the editor-free markup serialiser"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 176.4,
+            "measured": 174.18,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 176.9,
+            "measured": 174.68,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 179.6,
+            "measured": 177.35,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 182.5,
+            "measured": 180.04,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       },
       "raw": {
-        "ceiling": 813,
+        "ceiling": 861.6,
         "floor": 4,
         "history": [
           {
@@ -2666,11 +4022,89 @@
             "ceiling": 813,
             "measured": 808.09,
             "reason": "ready() and the single-pass created list"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 824.2,
+            "measured": 820,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 824.7,
+            "measured": 820.55,
+            "reason": "the source-view markup switch"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 826.7,
+            "measured": 822.54,
+            "reason": "the ribbon and grouped-menu profile rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 827.3,
+            "measured": 823.1,
+            "reason": "the icon toolbar menus and profile layout rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 828.7,
+            "measured": 824.52,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 829.1,
+            "measured": 824.87,
+            "reason": "the absolute email fallback addresses"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 830.7,
+            "measured": 826.48,
+            "reason": "the plain profile command opt-in"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 831.5,
+            "measured": 827.29,
+            "reason": "the editor-free markup serialiser"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 831.8,
+            "measured": 827.55,
+            "reason": "the documented markup command lists"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 833.8,
+            "measured": 829.61,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 835.9,
+            "measured": 831.66,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 848.3,
+            "measured": 844.14,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 861.6,
+            "measured": 857.13,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 188.4,
+        "ceiling": 199.5,
         "floor": 2,
         "history": [
           {
@@ -2743,6 +4177,60 @@
             "ceiling": 188.4,
             "measured": 185.46,
             "reason": "ready() and the single-pass created list"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 190.4,
+            "measured": 188.16,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 191.1,
+            "measured": 188.88,
+            "reason": "the ribbon and grouped-menu profile rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 191.5,
+            "measured": 189.32,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 192,
+            "measured": 189.76,
+            "reason": "the plain profile command opt-in"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 192.2,
+            "measured": 190.02,
+            "reason": "the documented markup command lists"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 192.8,
+            "measured": 190.6,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 193.4,
+            "measured": 191.15,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 196.3,
+            "measured": 194.08,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 199.5,
+            "measured": 196.98,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       }
@@ -2751,7 +4239,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 143.2,
+        "ceiling": 148.8,
         "floor": 2,
         "history": [
           {
@@ -2782,11 +4270,59 @@
             "ceiling": 143.2,
             "measured": 140.39,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 144.3,
+            "measured": 142.12,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 144.5,
+            "measured": 142.33,
+            "reason": "the icon toolbar menus and profile layout rules"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 144.7,
+            "measured": 142.51,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 145,
+            "measured": 142.8,
+            "reason": "the editor-free markup serialiser"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 145.4,
+            "measured": 143.16,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 145.6,
+            "measured": 143.44,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 147,
+            "measured": 144.76,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 148.8,
+            "measured": 146.26,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 123.9,
+        "ceiling": 128.2,
         "floor": 2,
         "history": [
           {
@@ -2817,6 +4353,48 @@
             "ceiling": 123.9,
             "measured": 121.08,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 124.7,
+            "measured": 122.46,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 124.9,
+            "measured": 122.71,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 125.1,
+            "measured": 122.93,
+            "reason": "the editor-free markup serialiser"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 125.4,
+            "measured": 123.23,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 125.7,
+            "measured": 123.46,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 126.7,
+            "measured": 124.52,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 128.2,
+            "measured": 125.75,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       }
@@ -2829,7 +4407,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 77.1,
+        "ceiling": 82.7,
         "floor": 1.5,
         "history": [
           {
@@ -2884,11 +4462,53 @@
             "ceiling": 77.1,
             "measured": 74.85,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 78.3,
+            "measured": 76.58,
+            "reason": "the markup profiles in the core bundle"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 78.7,
+            "measured": 76.97,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 79,
+            "measured": 77.25,
+            "reason": "the editor-free markup serialiser"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 79.3,
+            "measured": 77.62,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 79.6,
+            "measured": 77.9,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 80.9,
+            "measured": 79.2,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 82.7,
+            "measured": 80.7,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 65.6,
+        "ceiling": 69.9,
         "floor": 1.5,
         "history": [
           {
@@ -2937,11 +4557,53 @@
             "ceiling": 65.6,
             "measured": 63.32,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 66.4,
+            "measured": 64.7,
+            "reason": "the markup profiles in the core bundle"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 66.6,
+            "measured": 64.95,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 66.9,
+            "measured": 65.17,
+            "reason": "the editor-free markup serialiser"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 67.2,
+            "measured": 65.47,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 67.4,
+            "measured": 65.7,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 68.5,
+            "measured": 66.75,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 69.9,
+            "measured": 67.9,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       },
       "maxFiles": 2,
-      "maxWireKB": 78
+      "maxWireKB": 82
     },
     "common": {
       "files": [
@@ -2956,7 +4618,7 @@
         "plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
-        "ceiling": 105.9,
+        "ceiling": 111.5,
         "floor": 2,
         "history": [
           {
@@ -3005,11 +4667,53 @@
             "ceiling": 105.9,
             "measured": 103.13,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 107.1,
+            "measured": 104.86,
+            "reason": "the markup profiles in the common bundle"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 107.5,
+            "measured": 105.26,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 107.7,
+            "measured": 105.54,
+            "reason": "the editor-free markup serialiser"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 108.1,
+            "measured": 105.91,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 108.4,
+            "measured": 106.18,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 109.7,
+            "measured": 107.49,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 111.5,
+            "measured": 109,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 91.4,
+        "ceiling": 95.7,
         "floor": 2,
         "history": [
           {
@@ -3052,11 +4756,53 @@
             "ceiling": 91.4,
             "measured": 88.55,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 92.1,
+            "measured": 89.93,
+            "reason": "the markup profiles in the common bundle"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 92.4,
+            "measured": 90.18,
+            "reason": "the email embed fallback links"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 92.6,
+            "measured": 90.4,
+            "reason": "the editor-free markup serialiser"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 92.9,
+            "measured": 90.7,
+            "reason": "the markup switch guard"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 93.1,
+            "measured": 90.94,
+            "reason": "guarding autosave and draft restores after a markup switch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 94.2,
+            "measured": 91.98,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 95.7,
+            "measured": 93.2,
+            "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
           }
         ]
       },
       "maxFiles": 10,
-      "maxWireKB": 110
+      "maxWireKB": 115
     }
   },
   "site": {
@@ -3064,16 +4810,16 @@
     "maxFiles": 320,
     "pluginPages": {
       "$comment": "The 38 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered.",
-      "maxPageKB": 12,
+      "maxPageKB": 12.3,
       "maxTotalKB": 425,
       "maxFiles": 6,
-      "wireKB": 108
+      "wireKB": 110
     },
     "pages": {
       "docs.html": {
         "$comment": "The guide reproduces the README and the generated size block, so it grows when the documentation does: 60 KB for the history's version and commit columns, 61 for the ratchet rule and CI changes, 62 for the two-probe weekly run, the documentation-only job and the timing trend. It was raised to 63 once for the ratchet's coverage, the parallel suite and the flake trend and brought back to 62 by compressing those paragraphs: the budget is a page weight, not a place to put the prose that did not fit.",
         "htmlKB": {
-          "ceiling": 66,
+          "ceiling": 68.6,
           "floor": 0.5,
           "history": [
             {
@@ -3123,13 +4869,37 @@
               "ceiling": 66,
               "measured": 65.33,
               "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 67.4,
+              "measured": 66.18,
+              "reason": "the quick-start auto-mount path and the ready() method row"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 67.8,
+              "measured": 67.13,
+              "reason": "the markup profiles and the moved plugin sections"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 68.1,
+              "measured": 67.35,
+              "reason": "the plain profile command opt-in"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 68.6,
+              "measured": 67.86,
+              "reason": "the markup switch guard"
             }
           ]
         }
       },
       "api.html": {
         "htmlKB": {
-          "ceiling": 170.2,
+          "ceiling": 107.9,
           "floor": 0.5,
           "history": [
             {
@@ -3335,13 +5105,19 @@
               "ceiling": 170.2,
               "measured": 169.49,
               "reason": "the image slots sample now carries the page it mounts, which the live-sample check runs"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 107.9,
+              "measured": 107.37,
+              "reason": "the plugin sections moved to their own page, which the index links"
             }
           ]
         }
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 72.4,
+          "ceiling": 94.9,
           "floor": 0.5,
           "history": [
             {
@@ -3367,13 +5143,67 @@
               "ceiling": 72.4,
               "measured": 71.18,
               "reason": "the per-table sections and the ratchet documentation"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 75.1,
+              "measured": 74.4,
+              "reason": "the size tables the markup profiles add"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 77.2,
+              "measured": 76.22,
+              "reason": "the ribbon and grouped-menu entries this batch adds"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 79.9,
+              "measured": 78.58,
+              "reason": "the email embed fallback links"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 81.7,
+              "measured": 80.27,
+              "reason": "the plain profile command opt-in"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 83.4,
+              "measured": 81.98,
+              "reason": "the editor-free markup serialiser"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 86.1,
+              "measured": 84.65,
+              "reason": "the markup switch guard"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 88.7,
+              "measured": 87.37,
+              "reason": "guarding autosave and draft restores after a markup switch"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 92,
+              "measured": 90.68,
+              "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 94.9,
+              "measured": 93.95,
+              "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
             }
           ]
         }
       },
       "theming.html": {
         "htmlKB": {
-          "ceiling": 23.6,
+          "ceiling": 23.9,
           "floor": 0.3,
           "history": [
             {
@@ -3393,13 +5223,19 @@
               "ceiling": 23.6,
               "measured": 23.13,
               "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 23.9,
+              "measured": 23.4,
+              "reason": "the markup profiles and the moved plugin sections"
             }
           ]
         }
       },
       "shortcuts.html": {
         "htmlKB": {
-          "ceiling": 16.7,
+          "ceiling": 17.2,
           "floor": 0.3,
           "history": [
             {
@@ -3413,13 +5249,25 @@
               "ceiling": 16.7,
               "measured": 16.4,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 16.8,
+              "measured": 16.44,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 17.2,
+              "measured": 16.66,
+              "reason": "the markup profiles and the moved plugin sections"
             }
           ]
         }
       },
       "recipes.html": {
         "htmlKB": {
-          "ceiling": 16,
+          "ceiling": 16.3,
           "floor": 0.5,
           "history": [
             {
@@ -3439,13 +5287,19 @@
               "ceiling": 16,
               "measured": 15.31,
               "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 16.3,
+              "measured": 15.6,
+              "reason": "the markup profiles and the moved plugin sections"
             }
           ]
         }
       },
       "examples.html": {
         "htmlKB": {
-          "ceiling": 15.6,
+          "ceiling": 15.9,
           "floor": 0.2,
           "history": [
             {
@@ -3477,13 +5331,19 @@
               "ceiling": 15.6,
               "measured": 15.25,
               "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 15.9,
+              "measured": 15.52,
+              "reason": "the markup profiles and the moved plugin sections"
             }
           ]
         }
       },
       "plugins.html": {
         "htmlKB": {
-          "ceiling": 21.1,
+          "ceiling": 21.4,
           "floor": 0.2,
           "history": [
             {
@@ -3533,13 +5393,19 @@
               "ceiling": 21.1,
               "measured": 20.72,
               "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 21.4,
+              "measured": 20.98,
+              "reason": "the markup profiles and the moved plugin sections"
             }
           ]
         }
       },
       "frameworks.html": {
         "htmlKB": {
-          "ceiling": 13.7,
+          "ceiling": 14.2,
           "floor": 0.2,
           "history": [
             {
@@ -3559,6 +5425,18 @@
               "ceiling": 13.7,
               "measured": 13.5,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 13.8,
+              "measured": 13.54,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 14.2,
+              "measured": 13.75,
+              "reason": "the markup profiles and the moved plugin sections"
             }
           ]
         }
@@ -3597,7 +5475,7 @@
       },
       "troubleshooting.html": {
         "htmlKB": {
-          "ceiling": 26.8,
+          "ceiling": 27.1,
           "floor": 0.3,
           "history": [
             {
@@ -3617,13 +5495,19 @@
               "ceiling": 26.8,
               "measured": 26.31,
               "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 27.1,
+              "measured": 26.59,
+              "reason": "the markup profiles and the moved plugin sections"
             }
           ]
         }
       },
       "save.html": {
         "htmlKB": {
-          "ceiling": 14.4,
+          "ceiling": 15.6,
           "floor": 0.2,
           "history": [
             {
@@ -3643,13 +5527,19 @@
               "ceiling": 14.4,
               "measured": 13.21,
               "reason": "raised in the bulk raise for createAll(), id-less draft keys and the Files page split; the reason text was lost"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 15.6,
+              "measured": 14.36,
+              "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
             }
           ]
         }
       },
       "a11y.html": {
         "htmlKB": {
-          "ceiling": 13.1,
+          "ceiling": 13.5,
           "floor": 0.2,
           "history": [
             {
@@ -3675,13 +5565,19 @@
               "ceiling": 13.1,
               "measured": 12.9,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 13.5,
+              "measured": 13.11,
+              "reason": "the markup profiles and the moved plugin sections"
             }
           ]
         }
       },
       "a11y-statement.html": {
         "htmlKB": {
-          "ceiling": 14.5,
+          "ceiling": 14.9,
           "floor": 0.3,
           "history": [
             {
@@ -3695,13 +5591,25 @@
               "ceiling": 14.5,
               "measured": 14.2,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 14.6,
+              "measured": 14.22,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 14.9,
+              "measured": 14.44,
+              "reason": "the markup profiles and the moved plugin sections"
             }
           ]
         }
       },
       "builder.html": {
         "htmlKB": {
-          "ceiling": 18.4,
+          "ceiling": 18.5,
           "floor": 0.2,
           "history": [
             {
@@ -3727,6 +5635,12 @@
               "ceiling": 18.4,
               "measured": 18.2,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 18.5,
+              "measured": 18.25,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
             }
           ]
         },
@@ -3735,7 +5649,7 @@
       },
       "features.html": {
         "htmlKB": {
-          "ceiling": 18.2,
+          "ceiling": 18.9,
           "floor": 0.5,
           "history": [
             {
@@ -3755,13 +5669,25 @@
               "ceiling": 18.2,
               "measured": 17.7,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 18.3,
+              "measured": 17.74,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 18.9,
+              "measured": 18.17,
+              "reason": "the markup profiles and the moved plugin sections"
             }
           ]
         }
       },
       "options.html": {
         "htmlKB": {
-          "ceiling": 33.2,
+          "ceiling": 42.3,
           "floor": 0.5,
           "history": [
             {
@@ -3793,13 +5719,61 @@
               "ceiling": 33.2,
               "measured": 32.51,
               "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 36,
+              "measured": 35.31,
+              "reason": "the markup profiles and the moved plugin sections"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 36.4,
+              "measured": 35.65,
+              "reason": "the ribbon and grouped-menu profile rules"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 36.7,
+              "measured": 36.01,
+              "reason": "the plain profile command opt-in"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 37.9,
+              "measured": 37.23,
+              "reason": "the documented markup command lists"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 38.9,
+              "measured": 38.22,
+              "reason": "the markup switch guard"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 39.4,
+              "measured": 38.71,
+              "reason": "guarding autosave and draft restores after a markup switch"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 40.6,
+              "measured": 39.92,
+              "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 42.3,
+              "measured": 40.8,
+              "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
             }
           ]
         }
       },
       "migrating.html": {
         "htmlKB": {
-          "ceiling": 18.5,
+          "ceiling": 19,
           "floor": 0.5,
           "history": [
             {
@@ -3831,13 +5805,25 @@
               "ceiling": 18.5,
               "measured": 18,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 18.6,
+              "measured": 18.05,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 19,
+              "measured": 18.26,
+              "reason": "the markup profiles and the moved plugin sections"
             }
           ]
         }
       },
       "translating.html": {
         "htmlKB": {
-          "ceiling": 10.6,
+          "ceiling": 10.9,
           "floor": 0.5,
           "history": [
             {
@@ -3857,13 +5843,19 @@
               "ceiling": 10.6,
               "measured": 9.91,
               "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 10.9,
+              "measured": 10.17,
+              "reason": "the markup profiles and the moved plugin sections"
             }
           ]
         }
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 174,
+          "ceiling": 227.4,
           "floor": 0.5,
           "history": [
             {
@@ -4057,6 +6049,108 @@
               "ceiling": 174,
               "measured": 170,
               "reason": "the entries this batch adds to the changelog and the room for the line each raise records"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 177.3,
+              "measured": 177.94,
+              "reason": "the markup profiles and the moved plugin sections"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 179.5,
+              "measured": 180.78,
+              "reason": "the markup profiles and the moved plugin sections"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 182.9,
+              "measured": 181.36,
+              "reason": "the entries this batch records for the markup profiles"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 183.5,
+              "measured": 182.51,
+              "reason": "the entries this batch records for the source-view fix"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 184.2,
+              "measured": 186.52,
+              "reason": "the ribbon and grouped-menu profile rules"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 188,
+              "measured": 186.64,
+              "reason": "the ribbon and grouped-menu entries this batch adds"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 189.7,
+              "measured": 188.37,
+              "reason": "the icon toolbar menu and profile notes"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 193.9,
+              "measured": 192.67,
+              "reason": "the email embed fallback links"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 194.9,
+              "measured": 193.66,
+              "reason": "the absolute email fallback addresses"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 198.8,
+              "measured": 197.51,
+              "reason": "the plain profile command opt-in"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 202.1,
+              "measured": 200.82,
+              "reason": "the editor-free markup serialiser"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 204,
+              "measured": 202.47,
+              "reason": "the documented markup command lists"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 208.7,
+              "measured": 207.38,
+              "reason": "the markup switch guard"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 214.5,
+              "measured": 213.14,
+              "reason": "guarding autosave and draft restores after a markup switch"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 216.6,
+              "measured": 221.43,
+              "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 224,
+              "measured": 222.72,
+              "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 227.4,
+              "measured": 225.9,
+              "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
             }
           ]
         }
@@ -4089,7 +6183,7 @@
       },
       "developing.html": {
         "htmlKB": {
-          "ceiling": 31.2,
+          "ceiling": 31.9,
           "floor": 0.5,
           "history": [
             {
@@ -4115,13 +6209,25 @@
               "ceiling": 31.2,
               "measured": 30.7,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 31.5,
+              "measured": 30.89,
+              "reason": "the generated-pages table names the plugin reference and Files pages"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 31.9,
+              "measured": 31.21,
+              "reason": "the markup profiles and the moved plugin sections"
             }
           ]
         }
       },
       "search.html": {
         "htmlKB": {
-          "ceiling": 131.8,
+          "ceiling": 135.1,
           "floor": 0.5,
           "history": [
             {
@@ -4177,12 +6283,68 @@
               "ceiling": 131.8,
               "measured": 130.43,
               "reason": "the new sections in the documentation"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 132.2,
+              "measured": 131.64,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 133.1,
+              "measured": 132.37,
+              "reason": "the markup profiles and the moved plugin sections"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 133.4,
+              "measured": 132.7,
+              "reason": "the editor-free markup serialiser"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 133.7,
+              "measured": 133.03,
+              "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 135.1,
+              "measured": 133.6,
+              "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+            }
+          ]
+        }
+      },
+      "plugin-reference.html": {
+        "htmlKB": {
+          "ceiling": 93.6,
+          "floor": 0.5,
+          "history": [
+            {
+              "date": "2026-12-04",
+              "ceiling": 78.5,
+              "measured": 77.97,
+              "reason": "the plugin reference now has its own page, which the API reference links section by section"
+            },
+            {
+              "date": "2026-12-04",
+              "ceiling": 93,
+              "measured": 92.34,
+              "reason": "the markup profiles and the moved plugin sections"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 93.6,
+              "measured": 92.93,
+              "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
             }
           ]
         }
       }
     },
-    "exampleMaxKB": 212,
+    "exampleMaxKB": 223,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,
@@ -4191,7 +6353,7 @@
   },
   "assets": {
     "lang": {
-      "maxKB": 44,
+      "maxKB": 45,
       "maxFileKB": 16
     },
     "vendor": {
@@ -4214,7 +6376,7 @@
   "sources": {
     "README.md": {
       "raw": {
-        "ceiling": 46.9,
+        "ceiling": 48.7,
         "floor": 1.5,
         "history": [
           {
@@ -4252,13 +6414,37 @@
             "ceiling": 46.9,
             "measured": 45.23,
             "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 47.5,
+            "measured": 45.87,
+            "reason": "the quick-start auto-mount path and the ready() method row"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 48.1,
+            "measured": 46.41,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 48.3,
+            "measured": 46.62,
+            "reason": "the plain profile command opt-in"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 48.7,
+            "measured": 46.96,
+            "reason": "the markup switch guard"
           }
         ]
       }
     },
     "docs/API.md": {
       "raw": {
-        "ceiling": 163.8,
+        "ceiling": 73.4,
         "floor": 1.5,
         "history": [
           {
@@ -4458,13 +6644,19 @@
             "ceiling": 163.8,
             "measured": 161.39,
             "reason": "the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 73.4,
+            "measured": 71.88,
+            "reason": "the plugin sections moved to their own page, which the index links"
           }
         ]
       }
     },
     "index.html": {
       "raw": {
-        "ceiling": 25,
+        "ceiling": 25.9,
         "floor": 0.5,
         "history": [
           {
@@ -4508,6 +6700,38 @@
             "ceiling": 25,
             "measured": 24.28,
             "reason": "createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 25.9,
+            "measured": 24.61,
+            "reason": "the markup switch guard options"
+          }
+        ]
+      }
+    },
+    "docs/PLUGIN-REFERENCE.md": {
+      "raw": {
+        "ceiling": 65.3,
+        "floor": 1.5,
+        "history": [
+          {
+            "date": "2026-12-04",
+            "ceiling": 54.2,
+            "measured": 52.63,
+            "reason": "the plugin sections moved off the API reference onto their own page"
+          },
+          {
+            "date": "2026-12-04",
+            "ceiling": 64.8,
+            "measured": 63.05,
+            "reason": "the markup profiles and the moved plugin sections"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 65.3,
+            "measured": 63.6,
+            "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
           }
         ]
       }
@@ -4566,7 +6790,7 @@
   },
   "types": {
     "$comment": "index.d.ts, the declarations a TypeScript user downloads. One cap rather than a ceiling and a floor, because the file is too small for a floor to be a meaningful part of it; scripts/file-caps.mjs measures both this and `styles`.",
-    "maxKB": 36.6
+    "maxKB": 42.5
   },
   "styles": {
     "$comment": "The example pages' shared chrome. A reader downloads these with every demo, so they are capped like the shipped stylesheet instead of growing a rule at a time unbudgeted. Raw bytes, one cap per file.",

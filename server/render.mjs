@@ -24,7 +24,7 @@ export const ALLOWED_TAGS = [
 export const ALLOWED_ATTRS = {
   '*': ['class', 'style', 'id', 'title', 'dir', 'lang'],
   a: ['href', 'target', 'rel'],
-  img: ['src', 'srcset', 'sizes', 'alt', 'width', 'height', 'loading', 'decoding', 'data-decorative', 'data-aurora-slot', 'data-rotate'],
+  img: ['src', 'srcset', 'sizes', 'alt', 'width', 'height', 'loading', 'decoding', 'data-decorative', 'data-aurora-slot', 'data-aurora-no-resize', 'data-rotate'],
   video: ['src', 'poster', 'controls', 'autoplay', 'loop', 'muted', 'preload', 'width', 'height', 'playsinline'],
   audio: ['src', 'controls', 'autoplay', 'loop', 'muted', 'preload'],
   source: ['src', 'srcset', 'sizes', 'type', 'media'],
@@ -54,7 +54,7 @@ const STYLE_VALUE_DENY = /url\s*\(|expression\s*\(|javascript:|@import|\\/i;
 const TRANSFORM_OK = /^rotate\(\s*-?\d{1,3}(\.\d+)?deg\s*\)$/;
 const DATA_IMAGE_SVG = /^data:image\/(png|jpe?g|gif|webp|svg\+xml|bmp)/i;
 const DATA_MEDIA = /^data:(image\/(png|jpe?g|gif|webp|bmp)|video\/|audio\/)/i;
-const SAFE_URL = /^(https?:|mailto:|tel:|#|\/|\.|[^:]*$)/i;
+const SAFE_URL = /^(https?:|mailto:|tel:|sms:|#|\/|\.|[^:]*$)/i;
 
 const MAX_DEPTH = 200;
 const MAX_LENGTH = 5 * 1024 * 1024;

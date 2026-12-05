@@ -74,7 +74,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       var target = decodeURIComponent(href.slice(1));
       return target && ids.indexOf(target) < 0 ? 'anchor' : null;
     }
-    if (/^(https?:\/\/|mailto:|tel:|\/(?!\/)|\.\.?\/)/i.test(href)) return null;
+    if (/^(https?:\/\/|mailto:|tel:|sms:|\/(?!\/)|\.\.?\/)/i.test(href)) return null;
     return 'malformed';
   }
 

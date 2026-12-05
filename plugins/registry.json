@@ -389,13 +389,13 @@
       "contentFiles": [],
       "source": {
         "name": "markdown/aurora-markdown.js",
-        "bytes": 23058,
-        "sha256": "298b5a35f8f128e7de7a92a763c6e3c146027b444c8a3587ae93f60f643acede"
+        "bytes": 23430,
+        "sha256": "1577ad4ae66893a8f85fdece6a5572c01909a8150e57da39db829f2638fbd33c"
       },
       "min": {
         "name": "markdown/aurora-markdown.min.js",
-        "bytes": 12052,
-        "sha256": "07e5a6fca40c41e1c59a030e87abb76bdc18c8742820266475bf60ce19edf483"
+        "bytes": 12137,
+        "sha256": "eab5ddba5e39fb28da08bfbb73bb6f4d2ed9851fa3e2007ee520ae91a55f78fb"
       }
     },
     {
@@ -427,13 +427,13 @@
       "contentFiles": [],
       "source": {
         "name": "collab/aurora-collab.js",
-        "bytes": 19740,
-        "sha256": "7e4d4eff414752e80dd14582852fdb9c25cedf5187d1e479d20c24046704b34f"
+        "bytes": 23047,
+        "sha256": "f042116aa07fe0c8133b4ec40948cfb693eed952e94be96f8471c9eaa588f16f"
       },
       "min": {
         "name": "collab/aurora-collab.min.js",
-        "bytes": 9081,
-        "sha256": "be3f6cd79d2e3be1640ce9b5c577e65b0950dc026be8f7be6a655f727a36f592"
+        "bytes": 10517,
+        "sha256": "d075e561a64afef57d0e184b073469ef11dc50fe23048502b199b29eefbe8a97"
       }
     },
     {
@@ -603,13 +603,13 @@
       "contentFiles": [],
       "source": {
         "name": "map/aurora-map.js",
-        "bytes": 21870,
-        "sha256": "2c87953c58b351602b8c947afd36e10155014a5b4844bffae0c291eca4c1e120"
+        "bytes": 22025,
+        "sha256": "78605adbae98b7d2b45477f35c934dde546853d142be725737a35326ae8ac426"
       },
       "min": {
         "name": "map/aurora-map.min.js",
-        "bytes": 11229,
-        "sha256": "29e41e87c87495c46d257ab952b22844dc3566925985d597d608838be3f16834"
+        "bytes": 11272,
+        "sha256": "cfe23715db701c45724b3fece86d574cb4f8de673bb031de674cae56495e865c"
       }
     },
     {
@@ -698,13 +698,13 @@
       "contentFiles": [],
       "source": {
         "name": "link-check/aurora-link-check.js",
-        "bytes": 8687,
-        "sha256": "a04045b81f9bced233d9f41fedddb2180a608fad981cd3a3e9ce69e67ae79e63"
+        "bytes": 8692,
+        "sha256": "7ec7d53e1e91c1de5239b9d0bf4f82b5bececd47269346a6fb65048ba39104c4"
       },
       "min": {
         "name": "link-check/aurora-link-check.min.js",
-        "bytes": 3932,
-        "sha256": "e886d4818e04e66392f9ea7f2b5dc202d596138255244ba061c2cbef02858ce6"
+        "bytes": 3937,
+        "sha256": "7652a82c0784eaec62b9a3b54154d2ae414626a9e64c69c7053a301d3a6b704d"
       }
     },
     {

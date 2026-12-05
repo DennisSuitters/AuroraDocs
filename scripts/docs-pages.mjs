@@ -14,6 +14,7 @@ export const DOC_PAGES = [
   { target: 'recipes.html', source: 'docs/RECIPES.md', title: 'Recipes', label: 'Recipes' },
   { target: 'plugins.html', title: 'Plugins', label: 'Plugins' },
   { target: 'plugin-guide.html', source: 'docs/PLUGINS.md', title: 'Plugin guide', label: 'Plugin guide' },
+  { target: 'plugin-reference.html', source: 'docs/PLUGIN-REFERENCE.md', title: 'Plugin reference', label: 'Plugin reference' },
   { target: 'examples.html', title: 'Examples', label: 'Examples' },
   { target: 'builder.html', title: 'Build a bundle', label: 'Build' },
   { target: 'save.html', source: 'docs/SAVE-ENDPOINTS.md', title: 'Saving and serving', label: 'Saving' },

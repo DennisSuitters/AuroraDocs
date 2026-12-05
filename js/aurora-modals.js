@@ -470,7 +470,28 @@
       var target = opts.target && opts.target.nodeName === 'A' ? opts.target : null;
       var selText = target ? target.textContent : (ed._currentRange() ? ed._currentRange().toString() : '');
       var text = input('text', selText, { 'aria-label': t('text') });
-      var url = input('url', target ? target.getAttribute('href') : '', { 'aria-label': t('url'), placeholder: 'https://' });
+      var hrefNow = target ? target.getAttribute('href') || '' : '';
+      var url = input('url', hrefNow, { 'aria-label': t('url'), placeholder: 'https://' });
+      var types = AuroraDocs.LINK_TYPES || ['web', 'email', 'tel', 'sms'];
+      var typeNames = { web: 'linkTypeWeb', email: 'linkTypeEmail', tel: 'linkTypePhone', sms: 'linkTypeSms' };
+      var typeSel = make('select', { 'aria-label': t('linkType') }, types.map(function (kind) {
+        return make('option', { value: kind, text: t(typeNames[kind]) });
+      }));
+      var bare = function (kind, value) {
+        var v = String(value == null ? '' : value).trim();
+        if (kind === 'email') return v.replace(/^mailto:/i, '');
+        if (kind === 'tel') return v.replace(/^tel:/i, '');
+        if (kind === 'sms') return v.replace(/^sms:/i, '');
+        return v;
+      };
+      var syncPlaceholder = function () {
+        var kind = typeSel.value;
+        url.setAttribute('placeholder', kind === 'email' ? 'name@example.com'
+          : kind === 'tel' || kind === 'sms' ? '+1 555 0100' : 'https://');
+      };
+      typeSel.value = AuroraDocs.linkTypeOf ? AuroraDocs.linkTypeOf(hrefNow) : 'web';
+      url.value = bare(typeSel.value, hrefNow);
+      syncPlaceholder();
       var title = input('text', target ? target.getAttribute('title') : '', { 'aria-label': t('title') });
       var targetSel = make('select', { 'aria-label': t('target') }, [
         make('option', { value: '_self', text: t('sameWindow') }),
@@ -482,21 +503,36 @@
       saved.forEach(function (l, i) { pick.appendChild(make('option', { value: String(i), text: l.label || l.url })); });
       pick.addEventListener('change', function () {
         var l = saved[+pick.value];
-        if (l) { url.value = l.url; if (!text.value && l.label) text.value = l.label; }
+        if (l) {
+          typeSel.value = AuroraDocs.linkTypeOf ? AuroraDocs.linkTypeOf(l.url) : 'web';
+          url.value = bare(typeSel.value, l.url);
+          syncPlaceholder();
+          if (!text.value && l.label) text.value = l.label;
+        }
+      });
+      typeSel.addEventListener('change', function () {
+        url.value = bare(typeSel.value, url.value);
+        syncPlaceholder();
       });
       api.body.appendChild(field(t('text'), text));
+      api.body.appendChild(field(t('linkType'), typeSel));
       api.body.appendChild(field(t('url'), url));
       if (saved.length) api.body.appendChild(field(t('selectLink'), pick));
       api.body.appendChild(field(t('title'), title));
       api.body.appendChild(field(t('target'), targetSel));
       footButtons(api, target ? t('update') : t('insert'), function () {
-        var href = url.value.trim();
-        if (!href) { api.editor.notify(t('url') + ' is required', 'error'); return; }
-        if (!/^(https?:|mailto:|tel:|\/|#|\.)/i.test(href)) href = 'https://' + href;
+        var kind = typeSel.value;
+        var href = AuroraDocs.normalizeLink ? AuroraDocs.normalizeLink(kind, url.value) : null;
+        if (!href) {
+          var label = t(typeNames[kind] || 'linkTypeWeb');
+          api.editor.notify(t('linkInvalid').replace('{type}', label), 'error');
+          url.focus();
+          return;
+        }
         var a = target || make('a');
         a.setAttribute('href', href);
         if (text.value.trim() && (!target || target.textContent !== text.value)) a.textContent = text.value;
-        if (!a.textContent) a.textContent = href;
+        if (!a.textContent) a.textContent = kind === 'web' ? href : bare(kind, href);
         setOrRemove(a, 'title', title.value);
         if (targetSel.value === '_blank') { a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener noreferrer'); }
         else { a.removeAttribute('target'); a.removeAttribute('rel'); }
@@ -563,6 +599,21 @@
       ]);
       api.body.appendChild(body);
       footButtons(api, ed.t('close'), api.close);
+    });
+
+    // The editor's own confirmation for a lossy markup switch, so the ask is themed, translated and
+    // async-capable instead of a native window.confirm(). `requestMarkup()` waits for onClose.
+    this.registerModal('markupconfirm', function (api, opts) {
+      var ed = this;
+      api.body.appendChild(make('p', { text: (opts && opts.message) || ed.t('markupConfirm') }));
+      function answer(value) { api.setResult(value); api.close(); }
+      var cancel = make('button', { type: 'button', class: 'aurora-secondary', text: ed.t('cancel') });
+      cancel.addEventListener('click', function () { answer(false); });
+      var ok = make('button', { type: 'button', class: 'aurora-primary', text: ed.t('markupContinue') });
+      ok.addEventListener('click', function () { answer(true); });
+      api.foot.appendChild(cancel);
+      api.foot.appendChild(ok);
+      ok.focus();
     });
 
     this.registerModal('filemanager', function (api, opts) {

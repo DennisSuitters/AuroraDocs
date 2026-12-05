@@ -230,6 +230,10 @@ run markdown-inline-tasks  node markdown-inline-tasks.mjs
 run markdown-reference-states  node markdown-reference-states.mjs
 run nested-lists-footer  node nested-lists-footer.mjs
 run markdown-reference-tablet  node markdown-reference-tablet.mjs
+run markup-modes       node markup-modes.mjs
+run email-markup        node email-markup.mjs
+run image-no-resize     node image-no-resize.mjs
+run markup-integration  node markup-integration.mjs
 run search-bar-layout  node search-bar-layout.mjs
 run table-regress        node table-regress.mjs
 run dialog-labels        node dialog-labels.mjs
@@ -242,6 +246,7 @@ run footnotes            node footnotes.mjs
 run sanitiser            node san-check.mjs
 run sanitizer-parity     node sanitizer-parity.mjs
 run link-check           node link-check.mjs
+run link-types           node link-types.mjs
 run a11y-check           node a11y-check.mjs
 run rev-diff             node rev-diff.mjs
 run direction            node direction.mjs
@@ -312,6 +317,7 @@ run touch                node touch.mjs
 run types                node types.mjs
 run docs-structure       node docs-structure.mjs
 run docs-drift           node docs-drift.mjs
+run docs-markup-lists    node docs-markup-lists.mjs
 run docs-tokens          node docs-tokens.mjs
 run docs-shortcuts       node docs-shortcuts.mjs
 run docs-coverage        node docs-coverage.mjs
@@ -324,6 +330,7 @@ run option-tables        node ../scripts/option-tables.mjs
 run_alone site-freshness  node site-freshness.mjs
 run docs-site            node docs-site.mjs
 run drafts               node drafts.mjs
+run collab-markup        node collab-markup.mjs
 run render               node render.mjs
 run ribbon               node ribbon.mjs
 run ribbon-advanced      node ribbon-advanced.mjs
@@ -343,7 +350,9 @@ run server-render        node server-render.mjs
 run print-page           node print-page.mjs
 run web-component        node web-component.mjs
 run trusted-types        node trusted-types.mjs
+run i18n-preflight       node i18n-preflight.mjs
 run i18n-coverage        node i18n-coverage.mjs
+run plugins-markup       node plugins-markup.mjs
 run plugin-contract      node plugin-contract.mjs
 run_slow docx-corpus     node docx-corpus.mjs
 run_slow perf-large      node perf-large.mjs

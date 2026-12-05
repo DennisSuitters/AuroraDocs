@@ -10,6 +10,10 @@
  * rotate() transform with a data-rotate attribute, so both survive save and reload. The overlay
  * and handles are editor UI (data-aurora-ui) and are never saved.
  *
+ * An image with data-aurora-no-resize is not selectable and cannot be resized or rotated, even by
+ * the public methods: plugins use it for pictures that are part of a larger widget, such as the
+ * tiles of the map plugin's static map.
+ *
  * Option:
  *   imageResize: { enabled: true, minSize: 24, step: 15 }
  *
@@ -145,6 +149,7 @@
 
     function select(img) {
       if (!on || !img || img.tagName !== 'IMG') return;
+      if (noResize(img)) { deselect(); return; }
       if (!overlay) build();
       current = img;
       overlay.hidden = false;
@@ -204,6 +209,8 @@
 
     // Public methods accept only an <img>; anything else returns null instead of throwing.
     function isImage(img) { return !!img && img.nodeName === 'IMG'; }
+    /** Pictures that belong to a widget (a map's tiles, for example) opt out of the overlay. */
+    function noResize(img) { return isImage(img) && img.hasAttribute('data-aurora-no-resize'); }
 
     /** Sets the width (height follows the picture's proportions). Returns the new size. */
     function resize(img, w) {
@@ -263,11 +270,11 @@
       select: select,
       deselect: deselect,
       rotate: function (img, deg) {
-        if (!isImage(img)) return null;
+        if (!isImage(img) || noResize(img)) return null;
         var a = applyRotation(img, deg); if (current === img) position(); return a;
       },
       resize: function (img, w) {
-        if (!isImage(img)) return null;
+        if (!isImage(img) || noResize(img)) return null;
         var s = resize(img, w); if (current === img) position(); return s;
       }
     };
@@ -275,6 +282,10 @@
 
   /** Selects an image and shows the resize/rotate overlay over it. */
   P.selectImage = function (img) {
+    if (this._imageResize && img && img.hasAttribute && img.hasAttribute('data-aurora-no-resize')) {
+      this._imageResize.deselect();
+      return this;
+    }
     if (this._imageResize) this._imageResize.select(img);
     return this;
   };

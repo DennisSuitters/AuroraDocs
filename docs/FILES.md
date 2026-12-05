@@ -19,6 +19,7 @@ table the size report writes. The editor’s methods, events, commands and plugi
 | `sanitizer/` | The sanitiser policy (`rules.json`, generated into `rules.php`) and `sanitize.php`, the reference server-side sanitiser. |
 | `docs/API.md` | The API reference. The guide is `README.md`. |
 | `docs/FILES.md` | This page: the file layout and every size table. |
+| `docs/PLUGIN-REFERENCE.md` | Every shipped plugin's options, methods and behaviour, and how to write one. |
 | `docs/DEVELOPING.md` | The developer guide: build, tests, how the documentation pages are generated, and the size-budget tools. |
 | `docs/MIGRATING.md` | What changed for 1.0: Trusted Types, print setup, DOCX parts, conflicts, offline encryption, the math plugin, server rendering and the web component. |
 | `adapters/element.js` | The `<aurora-docs>` custom element, with its types in `element.d.ts`. |
@@ -37,7 +38,7 @@ table the size report writes. The editor’s methods, events, commands and plugi
 | `examples/` | Example pages, one per feature: every page ends with the options it sets and the functions it calls. The README's [Examples](../README.md#examples) table lists them all; `npm run docs` renders the same list at `examples.html` in the project root. |
 | `SECURITY-NOTES.md` | Known gaps and production cautions. Read it before going live. |
 | `playground.html` | A local demo: all 33 plugins, no backend. Open it with `npm run serve`; it is not part of the documentation pages. |
-| Generated pages | `npm run docs` writes the documentation HTML into the project root: the guide (`docs.html`), the features and options pages, the API reference (`api.html`), the examples gallery (`examples.html`), the plugin catalog (`plugins.html` plus one page per plugin), `builder.html`, `changelog.html`, `security.html`, `developing.html`, `search.html` and the framework, saving, accessibility, migrating and translating pages. They reference the project's own files and share one navigation, an "On this page" list and previous/next links; `search.html` filters an inline index of every heading. Not tracked in git and never published. |
+| Generated pages | `npm run docs` writes the documentation HTML into the project root: the guide (`docs.html`), the features and options pages, the API reference (`api.html`), the examples gallery (`examples.html`), the plugin catalog (`plugins.html` plus one page per plugin), the plugin reference (`plugin-reference.html`), `builder.html`, `changelog.html`, `security.html`, `developing.html`, `search.html` and the framework, saving, accessibility, migrating and translating pages. They reference the project's own files and share one navigation, an "On this page" list and previous/next links; `search.html` filters an inline index of every heading. Not tracked in git and never published. |
 
 <!-- size-report:start -->
 ### Bundle sizes
@@ -48,29 +49,29 @@ or in the CHANGELOG is stale. Minified, before compression:
 
 | File | Size |
 | --- | --- |
-| `dist/auroradocs.min.js` | 227.2 KB (62.8 KB gzip, 52.9 KB brotli) |
-| `dist/auroradocs.lite.min.js` | 209.8 KB (58.2 KB gzip, 49.1 KB brotli) |
-| `dist/auroradocs.full.min.js` | 420.1 KB (121.3 KB gzip, 99.7 KB brotli) |
+| `dist/auroradocs.min.js` | 246.4 KB (68.1 KB gzip, 57.1 KB brotli) |
+| `dist/auroradocs.lite.min.js` | 229.0 KB (63.5 KB gzip, 53.4 KB brotli) |
+| `dist/auroradocs.full.min.js` | 440.9 KB (127.0 KB gzip, 104.0 KB brotli) |
 | `dist/auroradocs.min.css` | 76.4 KB (12.5 KB gzip, 10.8 KB brotli) |
-| `dist/auroradocs.js` | 432.1 KB (113.3 KB gzip, 92.7 KB brotli) |
-| `dist/auroradocs.esm.js` | 432.1 KB (113.3 KB gzip, 92.7 KB brotli) |
-| `dist/auroradocs.lite.js` | 398.7 KB (105.5 KB gzip, 86.4 KB brotli) |
-| `dist/auroradocs.full.js` | 808.8 KB (214.2 KB gzip, 169.7 KB brotli) |
-| all 33 plugin files | 375.0 KB (193.2 KB minified) |
+| `dist/auroradocs.js` | 476.8 KB (126.1 KB gzip, 102.4 KB brotli) |
+| `dist/auroradocs.esm.js` | 476.7 KB (126.1 KB gzip, 102.4 KB brotli) |
+| `dist/auroradocs.lite.js` | 443.3 KB (118.3 KB gzip, 96.2 KB brotli) |
+| `dist/auroradocs.full.js` | 857.2 KB (228.0 KB gzip, 180.2 KB brotli) |
+| all 33 plugin files | 378.8 KB (194.7 KB minified) |
 
 **Lower-effort encodings.** Quality 11 is the like-for-like baseline; a host that does not spend
 maximum effort serves more. `gzip -6` and brotli quality 9 are what those users download:
 
 | File | gzip 6 | brotli q9 |
 | --- | --- | --- |
-| `dist/auroradocs.min.js` | 63.0 KB | 56.9 KB |
-| `dist/auroradocs.lite.min.js` | 58.4 KB | 52.8 KB |
-| `dist/auroradocs.full.min.js` | 121.7 KB | 107.1 KB |
+| `dist/auroradocs.min.js` | 68.4 KB | 61.4 KB |
+| `dist/auroradocs.lite.min.js` | 63.8 KB | 57.4 KB |
+| `dist/auroradocs.full.min.js` | 127.5 KB | 111.9 KB |
 | `dist/auroradocs.min.css` | 12.6 KB | 11.6 KB |
-| `dist/auroradocs.js` | 113.8 KB | 101.2 KB |
-| `dist/auroradocs.esm.js` | 113.8 KB | 101.2 KB |
-| `dist/auroradocs.lite.js` | 105.9 KB | 94.3 KB |
-| `dist/auroradocs.full.js` | 215.1 KB | 185.7 KB |
+| `dist/auroradocs.js` | 126.6 KB | 111.8 KB |
+| `dist/auroradocs.esm.js` | 126.6 KB | 111.9 KB |
+| `dist/auroradocs.lite.js` | 118.7 KB | 105.0 KB |
+| `dist/auroradocs.full.js` | 228.9 KB | 197.0 KB |
 
 ### Ceilings and caps
 
@@ -84,44 +85,44 @@ the same file.
 
 | File | Metric | Ceiling | Floor | Headroom | Since |
 | --- | --- | --- | --- | --- | --- |
-| `dist/auroradocs.min.js` | gzip | 64.6 KB | 1.5 KB | 0.3 KB | 2026-12-03 |
-| `dist/auroradocs.min.js` | brotli | 53.5 KB | 0.2 KB | 0.4 KB | 2026-12-03 |
-| `dist/auroradocs.min.js` | raw | 229.9 KB | 2 KB | 0.7 KB | 2026-12-04 |
-| `dist/auroradocs.min.js` | brotli9 | 58.3 KB | 1 KB | 0.4 KB | 2026-12-03 |
-| `dist/auroradocs.lite.min.js` | gzip | 59.5 KB | 1 KB | 0.3 KB | 2026-12-03 |
-| `dist/auroradocs.lite.min.js` | brotli | 50.0 KB | 0.5 KB | 0.4 KB | 2026-12-03 |
-| `dist/auroradocs.lite.min.js` | raw | 212.0 KB | 1.5 KB | 0.7 KB | 2026-12-04 |
-| `dist/auroradocs.lite.min.js` | brotli9 | 54.0 KB | 0.75 KB | 0.4 KB | 2026-12-03 |
-| `dist/auroradocs.full.min.js` | gzip | 123.6 KB | 2 KB | 0.3 KB | 2026-12-03 |
-| `dist/auroradocs.full.min.js` | brotli | 102.1 KB | 2 KB | 0.4 KB | 2026-12-03 |
-| `dist/auroradocs.full.min.js` | raw | 424.8 KB | 4 KB | 0.7 KB | 2026-12-04 |
-| `dist/auroradocs.full.min.js` | brotli9 | 109.2 KB | 2 KB | 0.1 KB | 2026-12-04 |
+| `dist/auroradocs.min.js` | gzip | 70.1 KB | 1.5 KB | 0.5 KB | 2026-12-05 |
+| `dist/auroradocs.min.js` | brotli | 57.8 KB | 0.2 KB | 0.5 KB | 2026-12-05 |
+| `dist/auroradocs.min.js` | raw | 248.9 KB | 2 KB | 0.5 KB | 2026-12-05 |
+| `dist/auroradocs.min.js` | brotli9 | 62.9 KB | 1 KB | 0.5 KB | 2026-12-05 |
+| `dist/auroradocs.lite.min.js` | gzip | 65.0 KB | 1 KB | 0.5 KB | 2026-12-05 |
+| `dist/auroradocs.lite.min.js` | brotli | 54.3 KB | 0.5 KB | 0.4 KB | 2026-12-05 |
+| `dist/auroradocs.lite.min.js` | raw | 231.0 KB | 1.5 KB | 0.5 KB | 2026-12-05 |
+| `dist/auroradocs.lite.min.js` | brotli9 | 58.6 KB | 0.75 KB | 0.5 KB | 2026-12-05 |
+| `dist/auroradocs.full.min.js` | gzip | 129.5 KB | 2 KB | 0.5 KB | 2026-12-05 |
+| `dist/auroradocs.full.min.js` | brotli | 106.6 KB | 2 KB | 0.6 KB | 2026-12-05 |
+| `dist/auroradocs.full.min.js` | raw | 445.4 KB | 4 KB | 0.5 KB | 2026-12-05 |
+| `dist/auroradocs.full.min.js` | brotli9 | 114.4 KB | 2 KB | 0.5 KB | 2026-12-05 |
 | `dist/auroradocs.min.css` | gzip | 13.2 KB | 0.5 KB | 0.2 KB | 2026-12-02 |
 | `dist/auroradocs.min.css` | brotli | 11.4 KB | 0.5 KB | 0.1 KB | 2026-12-03 |
 | `dist/auroradocs.min.css` | raw | 77.5 KB | 1 KB | 0.1 KB | 2026-12-03 |
 | `dist/auroradocs.min.css` | brotli9 | 12.0 KB | 0.4 KB | 0.0 KB | 2026-12-03 |
-| `dist/auroradocs.js` | gzip | 115.0 KB | 1 KB | 0.7 KB | 2026-12-04 |
-| `dist/auroradocs.js` | brotli | 94.3 KB | 1 KB | 0.6 KB | 2026-12-04 |
-| `dist/auroradocs.js` | raw | 434.3 KB | 2 KB | 0.2 KB | 2026-12-04 |
-| `dist/auroradocs.js` | brotli9 | 102.9 KB | 1 KB | 0.7 KB | 2026-12-04 |
-| `dist/auroradocs.esm.js` | gzip | 115.0 KB | 1 KB | 0.7 KB | 2026-12-04 |
-| `dist/auroradocs.esm.js` | brotli | 94.3 KB | 1 KB | 0.6 KB | 2026-12-04 |
-| `dist/auroradocs.esm.js` | raw | 434.3 KB | 2 KB | 0.2 KB | 2026-12-04 |
-| `dist/auroradocs.esm.js` | brotli9 | 102.9 KB | 1 KB | 0.7 KB | 2026-12-04 |
-| `dist/auroradocs.lite.js` | gzip | 107.2 KB | 1 KB | 0.7 KB | 2026-12-04 |
-| `dist/auroradocs.lite.js` | brotli | 88.1 KB | 1 KB | 0.7 KB | 2026-12-04 |
-| `dist/auroradocs.lite.js` | raw | 400.7 KB | 2 KB | 0.0 KB | 2026-12-04 |
-| `dist/auroradocs.lite.js` | brotli9 | 96.0 KB | 1 KB | 0.7 KB | 2026-12-04 |
-| `dist/auroradocs.full.js` | gzip | 216.9 KB | 2 KB | 0.7 KB | 2026-12-04 |
-| `dist/auroradocs.full.js` | brotli | 172.4 KB | 2 KB | 0.7 KB | 2026-12-04 |
-| `dist/auroradocs.full.js` | raw | 813.0 KB | 4 KB | 0.2 KB | 2026-12-04 |
-| `dist/auroradocs.full.js` | brotli9 | 188.4 KB | 2 KB | 0.7 KB | 2026-12-04 |
-| `playground.html` | gzip | 143.2 KB | 2 KB | 0.4 KB | 2026-12-03 |
-| `playground.html` | brotli | 123.9 KB | 2 KB | 0.4 KB | 2026-12-03 |
-| `core` | gzip | 77.1 KB | 1.5 KB | 0.3 KB | 2026-12-03 |
-| `core` | brotli | 65.6 KB | 1.5 KB | 0.3 KB | 2026-12-03 |
-| `common` | gzip | 105.9 KB | 2 KB | 0.3 KB | 2026-12-03 |
-| `common` | brotli | 91.4 KB | 2 KB | 0.4 KB | 2026-12-03 |
+| `dist/auroradocs.js` | gzip | 127.6 KB | 1 KB | 0.5 KB | 2026-12-05 |
+| `dist/auroradocs.js` | brotli | 103.9 KB | 1 KB | 0.5 KB | 2026-12-05 |
+| `dist/auroradocs.js` | raw | 479.2 KB | 2 KB | 0.4 KB | 2026-12-05 |
+| `dist/auroradocs.js` | brotli9 | 113.3 KB | 1 KB | 0.5 KB | 2026-12-05 |
+| `dist/auroradocs.esm.js` | gzip | 127.6 KB | 1 KB | 0.5 KB | 2026-12-05 |
+| `dist/auroradocs.esm.js` | brotli | 103.9 KB | 1 KB | 0.5 KB | 2026-12-05 |
+| `dist/auroradocs.esm.js` | raw | 479.1 KB | 2 KB | 0.4 KB | 2026-12-05 |
+| `dist/auroradocs.esm.js` | brotli9 | 113.3 KB | 1 KB | 0.4 KB | 2026-12-05 |
+| `dist/auroradocs.lite.js` | gzip | 119.8 KB | 1 KB | 0.5 KB | 2026-12-05 |
+| `dist/auroradocs.lite.js` | brotli | 97.7 KB | 1 KB | 0.5 KB | 2026-12-05 |
+| `dist/auroradocs.lite.js` | raw | 445.7 KB | 2 KB | 0.4 KB | 2026-12-05 |
+| `dist/auroradocs.lite.js` | brotli9 | 106.5 KB | 1 KB | 0.5 KB | 2026-12-05 |
+| `dist/auroradocs.full.js` | gzip | 230.5 KB | 2 KB | 0.5 KB | 2026-12-05 |
+| `dist/auroradocs.full.js` | brotli | 182.5 KB | 2 KB | 0.3 KB | 2026-12-05 |
+| `dist/auroradocs.full.js` | raw | 861.6 KB | 4 KB | 0.4 KB | 2026-12-05 |
+| `dist/auroradocs.full.js` | brotli9 | 199.5 KB | 2 KB | 0.5 KB | 2026-12-05 |
+| `playground.html` | gzip | 148.8 KB | 2 KB | 0.5 KB | 2026-12-05 |
+| `playground.html` | brotli | 128.2 KB | 2 KB | 0.5 KB | 2026-12-05 |
+| `core` | gzip | 82.7 KB | 1.5 KB | 0.5 KB | 2026-12-05 |
+| `core` | brotli | 69.9 KB | 1.5 KB | 0.5 KB | 2026-12-05 |
+| `common` | gzip | 111.5 KB | 2 KB | 0.5 KB | 2026-12-05 |
+| `common` | brotli | 95.7 KB | 2 KB | 0.5 KB | 2026-12-05 |
 
 Ceilings raised since the budgets were introduced:
 
@@ -136,6 +137,14 @@ Ceilings raised since the budgets were introduced:
 | `dist/auroradocs.min.js` | gzip | 65.5 KB | 67.1 KB | 2026-12-03 | create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file |
 | `dist/auroradocs.min.js` | gzip | 63.7 KB | 64.7 KB | 2026-12-03 | reuse warning and panel tooltip add source bytes; the terser switch pays for them and leaves 1 KB of room |
 | `dist/auroradocs.min.js` | gzip | 63.7 KB | 64.6 KB | 2026-12-03 | the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor |
+| `dist/auroradocs.min.js` | gzip | 64.6 KB | 65.7 KB | 2026-12-04 | the markup profiles and the moved plugin sections |
+| `dist/auroradocs.min.js` | gzip | 65.7 KB | 65.9 KB | 2026-12-04 | the ribbon and grouped-menu profile rules |
+| `dist/auroradocs.min.js` | gzip | 65.9 KB | 66.1 KB | 2026-12-04 | the email embed fallback links |
+| `dist/auroradocs.min.js` | gzip | 66.1 KB | 66.4 KB | 2026-12-04 | the editor-free markup serialiser |
+| `dist/auroradocs.min.js` | gzip | 66.4 KB | 66.8 KB | 2026-12-04 | the markup switch guard |
+| `dist/auroradocs.min.js` | gzip | 66.8 KB | 67.1 KB | 2026-12-04 | guarding autosave and draft restores after a markup switch |
+| `dist/auroradocs.min.js` | gzip | 67.1 KB | 68.4 KB | 2026-12-05 | guarding content entry points, history, drafts and collaboration for markup profiles |
+| `dist/auroradocs.min.js` | gzip | 68.4 KB | 70.1 KB | 2026-12-05 | typed links, profile round-trip, email lint, plugin profiles and drop handling |
 | `dist/auroradocs.min.js` | brotli | 43 KB | 43.5 KB | 2026-12-01 | the save.submitBy form-submit branch is new code in the core bundle |
 | `dist/auroradocs.min.js` | brotli | 43.5 KB | 44.5 KB | 2026-12-01 | image dialog rewrite, figure/caption ownership and caret handling |
 | `dist/auroradocs.min.js` | brotli | 44.5 KB | 46 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
@@ -145,6 +154,13 @@ Ceilings raised since the budgets were introduced:
 | `dist/auroradocs.min.js` | brotli | 54.5 KB | 55.4 KB | 2026-12-03 | AuroraDocs.create() initialises every element its target names |
 | `dist/auroradocs.min.js` | brotli | 52.6 KB | 53.6 KB | 2026-12-03 | reuse warning and panel tooltip add source bytes; the terser switch pays for them and leaves 1 KB of room |
 | `dist/auroradocs.min.js` | brotli | 52.6 KB | 53.5 KB | 2026-12-03 | the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor |
+| `dist/auroradocs.min.js` | brotli | 53.5 KB | 54.3 KB | 2026-12-04 | the markup profiles and the moved plugin sections |
+| `dist/auroradocs.min.js` | brotli | 54.3 KB | 54.5 KB | 2026-12-04 | the email embed fallback links |
+| `dist/auroradocs.min.js` | brotli | 54.5 KB | 54.7 KB | 2026-12-04 | the editor-free markup serialiser |
+| `dist/auroradocs.min.js` | brotli | 54.7 KB | 55 KB | 2026-12-04 | the markup switch guard |
+| `dist/auroradocs.min.js` | brotli | 55 KB | 55.3 KB | 2026-12-04 | guarding autosave and draft restores after a markup switch |
+| `dist/auroradocs.min.js` | brotli | 55.3 KB | 56.3 KB | 2026-12-05 | guarding content entry points, history, drafts and collaboration for markup profiles |
+| `dist/auroradocs.min.js` | brotli | 56.3 KB | 57.8 KB | 2026-12-05 | typed links, profile round-trip, email lint, plugin profiles and drop handling |
 | `dist/auroradocs.lite.min.js` | gzip | 47 KB | 48 KB | 2026-12-01 | image dialog rewrite, figure/caption ownership and caret handling |
 | `dist/auroradocs.lite.min.js` | gzip | 48 KB | 50 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
 | `dist/auroradocs.lite.min.js` | gzip | 50 KB | 51 KB | 2026-12-02 | declarative toolbar order and groups |
@@ -153,6 +169,14 @@ Ceilings raised since the budgets were introduced:
 | `dist/auroradocs.lite.min.js` | gzip | 59.9 KB | 60.8 KB | 2026-12-03 | AuroraDocs.create() initialises every element its target names |
 | `dist/auroradocs.lite.min.js` | gzip | 60.8 KB | 61.8 KB | 2026-12-03 | create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file |
 | `dist/auroradocs.lite.min.js` | gzip | 58.7 KB | 59.5 KB | 2026-12-03 | the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor |
+| `dist/auroradocs.lite.min.js` | gzip | 59.5 KB | 60.6 KB | 2026-12-04 | the markup profiles and the moved plugin sections |
+| `dist/auroradocs.lite.min.js` | gzip | 60.6 KB | 60.8 KB | 2026-12-04 | the ribbon and grouped-menu profile rules |
+| `dist/auroradocs.lite.min.js` | gzip | 60.8 KB | 61 KB | 2026-12-04 | the email embed fallback links |
+| `dist/auroradocs.lite.min.js` | gzip | 61 KB | 61.2 KB | 2026-12-04 | the plain profile command opt-in |
+| `dist/auroradocs.lite.min.js` | gzip | 61.2 KB | 61.7 KB | 2026-12-04 | the markup switch guard |
+| `dist/auroradocs.lite.min.js` | gzip | 61.7 KB | 62 KB | 2026-12-04 | guarding autosave and draft restores after a markup switch |
+| `dist/auroradocs.lite.min.js` | gzip | 62 KB | 63.3 KB | 2026-12-05 | guarding content entry points, history, drafts and collaboration for markup profiles |
+| `dist/auroradocs.lite.min.js` | gzip | 63.3 KB | 65 KB | 2026-12-05 | typed links, profile round-trip, email lint, plugin profiles and drop handling |
 | `dist/auroradocs.lite.min.js` | brotli | 40.5 KB | 41 KB | 2026-12-01 | image dialog rewrite, figure/caption ownership and caret handling |
 | `dist/auroradocs.lite.min.js` | brotli | 41 KB | 43 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
 | `dist/auroradocs.lite.min.js` | brotli | 43 KB | 46 KB | 2026-12-02 | flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools |
@@ -160,6 +184,12 @@ Ceilings raised since the budgets were introduced:
 | `dist/auroradocs.lite.min.js` | brotli | 50.7 KB | 51 KB | 2026-12-03 | five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core |
 | `dist/auroradocs.lite.min.js` | brotli | 51 KB | 52.5 KB | 2026-12-03 | create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file |
 | `dist/auroradocs.lite.min.js` | brotli | 49.2 KB | 50 KB | 2026-12-03 | the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor |
+| `dist/auroradocs.lite.min.js` | brotli | 50 KB | 50.7 KB | 2026-12-04 | the markup profiles and the moved plugin sections |
+| `dist/auroradocs.lite.min.js` | brotli | 50.7 KB | 50.9 KB | 2026-12-04 | the ribbon and grouped-menu profile rules |
+| `dist/auroradocs.lite.min.js` | brotli | 50.9 KB | 51.2 KB | 2026-12-04 | the plain profile command opt-in |
+| `dist/auroradocs.lite.min.js` | brotli | 51.2 KB | 51.6 KB | 2026-12-04 | the markup switch guard |
+| `dist/auroradocs.lite.min.js` | brotli | 51.6 KB | 52.8 KB | 2026-12-05 | guarding content entry points, history, drafts and collaboration for markup profiles |
+| `dist/auroradocs.lite.min.js` | brotli | 52.8 KB | 54.3 KB | 2026-12-05 | typed links, profile round-trip, email lint, plugin profiles and drop handling |
 | `dist/auroradocs.full.min.js` | gzip | 122 KB | 123 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
 | `dist/auroradocs.full.min.js` | gzip | 123 KB | 124 KB | 2026-12-02 | mount on a form target beside its data textarea |
 | `dist/auroradocs.full.min.js` | gzip | 124 KB | 127.4 KB | 2026-12-02 | flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools |
@@ -167,6 +197,13 @@ Ceilings raised since the budgets were introduced:
 | `dist/auroradocs.full.min.js` | gzip | 127.6 KB | 127.9 KB | 2026-12-03 | five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core |
 | `dist/auroradocs.full.min.js` | gzip | 127.9 KB | 129.5 KB | 2026-12-03 | create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file |
 | `dist/auroradocs.full.min.js` | gzip | 122.7 KB | 123.6 KB | 2026-12-03 | the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor |
+| `dist/auroradocs.full.min.js` | gzip | 123.6 KB | 124.8 KB | 2026-12-04 | the markup profiles and the moved plugin sections |
+| `dist/auroradocs.full.min.js` | gzip | 124.8 KB | 125.2 KB | 2026-12-04 | the email embed fallback links |
+| `dist/auroradocs.full.min.js` | gzip | 125.2 KB | 125.5 KB | 2026-12-04 | the editor-free markup serialiser |
+| `dist/auroradocs.full.min.js` | gzip | 125.5 KB | 125.8 KB | 2026-12-04 | the markup switch guard |
+| `dist/auroradocs.full.min.js` | gzip | 125.8 KB | 126.1 KB | 2026-12-04 | guarding autosave and draft restores after a markup switch |
+| `dist/auroradocs.full.min.js` | gzip | 126.1 KB | 127.6 KB | 2026-12-05 | guarding content entry points, history, drafts and collaboration for markup profiles |
+| `dist/auroradocs.full.min.js` | gzip | 127.6 KB | 129.5 KB | 2026-12-05 | typed links, profile round-trip, email lint, plugin profiles and drop handling |
 | `dist/auroradocs.full.min.js` | brotli | 102 KB | 103 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
 | `dist/auroradocs.full.min.js` | brotli | 103 KB | 103.3 KB | 2026-12-02 | the built-in toolbar now declares its group order |
 | `dist/auroradocs.full.min.js` | brotli | 103.3 KB | 106.4 KB | 2026-12-02 | flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools |
@@ -174,6 +211,12 @@ Ceilings raised since the budgets were introduced:
 | `dist/auroradocs.full.min.js` | brotli | 106.5 KB | 106.8 KB | 2026-12-03 | five tools (search, word count, image resize, image slots, alt prompt) moved from plugins into the core |
 | `dist/auroradocs.full.min.js` | brotli | 106.8 KB | 108.4 KB | 2026-12-03 | create() can reuse, defer and address editors, with per-element options, rollback, a named group and one warning per language file |
 | `dist/auroradocs.full.min.js` | brotli | 101.1 KB | 102.1 KB | 2026-12-03 | the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor |
+| `dist/auroradocs.full.min.js` | brotli | 102.1 KB | 102.7 KB | 2026-12-04 | the markup profiles and the moved plugin sections |
+| `dist/auroradocs.full.min.js` | brotli | 102.7 KB | 103 KB | 2026-12-04 | the absolute email fallback addresses |
+| `dist/auroradocs.full.min.js` | brotli | 103 KB | 103.4 KB | 2026-12-04 | the markup switch guard |
+| `dist/auroradocs.full.min.js` | brotli | 103.4 KB | 103.7 KB | 2026-12-04 | guarding autosave and draft restores after a markup switch |
+| `dist/auroradocs.full.min.js` | brotli | 103.7 KB | 105 KB | 2026-12-05 | guarding content entry points, history, drafts and collaboration for markup profiles |
+| `dist/auroradocs.full.min.js` | brotli | 105 KB | 106.6 KB | 2026-12-05 | typed links, profile round-trip, email lint, plugin profiles and drop handling |
 | `dist/auroradocs.min.css` | gzip | 12 KB | 12.5 KB | 2026-12-01 | host-isolation layer for CMS embedding, including image resize chrome |
 | `dist/auroradocs.min.css` | gzip | 12.5 KB | 13.2 KB | 2026-12-02 | flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools |
 | `dist/auroradocs.min.css` | brotli | 10.5 KB | 11 KB | 2026-12-01 | host-isolation layer for CMS embedding, including image resize chrome |
@@ -192,6 +235,15 @@ Ceilings raised since the budgets were introduced:
 | `dist/auroradocs.js` | gzip | 112.2 KB | 113.1 KB | 2026-12-03 | the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor |
 | `dist/auroradocs.js` | gzip | 113.1 KB | 113.9 KB | 2026-12-04 | createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page |
 | `dist/auroradocs.js` | gzip | 113.9 KB | 115 KB | 2026-12-04 | ready() and the single-pass created list |
+| `dist/auroradocs.js` | gzip | 115 KB | 117.7 KB | 2026-12-04 | the markup profiles and the moved plugin sections |
+| `dist/auroradocs.js` | gzip | 117.7 KB | 118.6 KB | 2026-12-04 | the ribbon and grouped-menu profile rules |
+| `dist/auroradocs.js` | gzip | 118.6 KB | 119.2 KB | 2026-12-04 | the email embed fallback links |
+| `dist/auroradocs.js` | gzip | 119.2 KB | 119.7 KB | 2026-12-04 | the plain profile command opt-in |
+| `dist/auroradocs.js` | gzip | 119.7 KB | 119.9 KB | 2026-12-04 | the editor-free markup serialiser |
+| `dist/auroradocs.js` | gzip | 119.9 KB | 120.7 KB | 2026-12-04 | the markup switch guard |
+| `dist/auroradocs.js` | gzip | 120.7 KB | 121.4 KB | 2026-12-04 | guarding autosave and draft restores after a markup switch |
+| `dist/auroradocs.js` | gzip | 121.4 KB | 124.4 KB | 2026-12-05 | guarding content entry points, history, drafts and collaboration for markup profiles |
+| `dist/auroradocs.js` | gzip | 124.4 KB | 127.6 KB | 2026-12-05 | typed links, profile round-trip, email lint, plugin profiles and drop handling |
 | `dist/auroradocs.js` | brotli | 71 KB | 73 KB | 2026-12-01 | image dialog rewrite, figure/caption ownership and caret handling |
 | `dist/auroradocs.js` | brotli | 73 KB | 76 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
 | `dist/auroradocs.js` | brotli | 76 KB | 77 KB | 2026-12-02 | form textareas beside the editor seed and sync the document |
@@ -204,6 +256,15 @@ Ceilings raised since the budgets were introduced:
 | `dist/auroradocs.js` | brotli | 91.9 KB | 92.9 KB | 2026-12-03 | the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor |
 | `dist/auroradocs.js` | brotli | 92.9 KB | 93.3 KB | 2026-12-04 | createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page |
 | `dist/auroradocs.js` | brotli | 93.3 KB | 94.3 KB | 2026-12-04 | ready() and the single-pass created list |
+| `dist/auroradocs.js` | brotli | 94.3 KB | 96.1 KB | 2026-12-04 | the markup profiles and the moved plugin sections |
+| `dist/auroradocs.js` | brotli | 96.1 KB | 96.8 KB | 2026-12-04 | the ribbon and grouped-menu profile rules |
+| `dist/auroradocs.js` | brotli | 96.8 KB | 97.2 KB | 2026-12-04 | the email embed fallback links |
+| `dist/auroradocs.js` | brotli | 97.2 KB | 97.7 KB | 2026-12-04 | the plain profile command opt-in |
+| `dist/auroradocs.js` | brotli | 97.7 KB | 97.9 KB | 2026-12-04 | the documented markup command lists |
+| `dist/auroradocs.js` | brotli | 97.9 KB | 98.4 KB | 2026-12-04 | the markup switch guard |
+| `dist/auroradocs.js` | brotli | 98.4 KB | 98.9 KB | 2026-12-04 | guarding autosave and draft restores after a markup switch |
+| `dist/auroradocs.js` | brotli | 98.9 KB | 101.2 KB | 2026-12-05 | guarding content entry points, history, drafts and collaboration for markup profiles |
+| `dist/auroradocs.js` | brotli | 101.2 KB | 103.9 KB | 2026-12-05 | typed links, profile round-trip, email lint, plugin profiles and drop handling |
 | `dist/auroradocs.esm.js` | gzip | 86 KB | 88.5 KB | 2026-12-01 | image dialog rewrite, figure/caption ownership and caret handling |
 | `dist/auroradocs.esm.js` | gzip | 88.5 KB | 92 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
 | `dist/auroradocs.esm.js` | gzip | 92 KB | 93 KB | 2026-12-02 | the textarea mount and wrapped data field |
@@ -217,6 +278,15 @@ Ceilings raised since the budgets were introduced:
 | `dist/auroradocs.esm.js` | gzip | 112.2 KB | 113.1 KB | 2026-12-03 | the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor |
 | `dist/auroradocs.esm.js` | gzip | 113.1 KB | 113.9 KB | 2026-12-04 | createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page |
 | `dist/auroradocs.esm.js` | gzip | 113.9 KB | 115 KB | 2026-12-04 | ready() and the single-pass created list |
+| `dist/auroradocs.esm.js` | gzip | 115 KB | 117.7 KB | 2026-12-04 | the markup profiles and the moved plugin sections |
+| `dist/auroradocs.esm.js` | gzip | 117.7 KB | 118.6 KB | 2026-12-04 | the ribbon and grouped-menu profile rules |
+| `dist/auroradocs.esm.js` | gzip | 118.6 KB | 119.2 KB | 2026-12-04 | the email embed fallback links |
+| `dist/auroradocs.esm.js` | gzip | 119.2 KB | 119.7 KB | 2026-12-04 | the plain profile command opt-in |
+| `dist/auroradocs.esm.js` | gzip | 119.7 KB | 120 KB | 2026-12-04 | the editor-free markup serialiser |
+| `dist/auroradocs.esm.js` | gzip | 120 KB | 120.7 KB | 2026-12-04 | the markup switch guard |
+| `dist/auroradocs.esm.js` | gzip | 120.7 KB | 121.4 KB | 2026-12-04 | guarding autosave and draft restores after a markup switch |
+| `dist/auroradocs.esm.js` | gzip | 121.4 KB | 124.4 KB | 2026-12-05 | guarding content entry points, history, drafts and collaboration for markup profiles |
+| `dist/auroradocs.esm.js` | gzip | 124.4 KB | 127.6 KB | 2026-12-05 | typed links, profile round-trip, email lint, plugin profiles and drop handling |
 | `dist/auroradocs.esm.js` | brotli | 71 KB | 73 KB | 2026-12-01 | image dialog rewrite, figure/caption ownership and caret handling |
 | `dist/auroradocs.esm.js` | brotli | 73 KB | 76 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
 | `dist/auroradocs.esm.js` | brotli | 76 KB | 77 KB | 2026-12-02 | form textareas beside the editor seed and sync the document |
@@ -228,6 +298,15 @@ Ceilings raised since the budgets were introduced:
 | `dist/auroradocs.esm.js` | brotli | 91.9 KB | 92.8 KB | 2026-12-03 | the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor |
 | `dist/auroradocs.esm.js` | brotli | 92.8 KB | 93.3 KB | 2026-12-04 | createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page |
 | `dist/auroradocs.esm.js` | brotli | 93.3 KB | 94.3 KB | 2026-12-04 | ready() and the single-pass created list |
+| `dist/auroradocs.esm.js` | brotli | 94.3 KB | 96.2 KB | 2026-12-04 | the markup profiles and the moved plugin sections |
+| `dist/auroradocs.esm.js` | brotli | 96.2 KB | 96.8 KB | 2026-12-04 | the ribbon and grouped-menu profile rules |
+| `dist/auroradocs.esm.js` | brotli | 96.8 KB | 97.2 KB | 2026-12-04 | the email embed fallback links |
+| `dist/auroradocs.esm.js` | brotli | 97.2 KB | 97.7 KB | 2026-12-04 | the plain profile command opt-in |
+| `dist/auroradocs.esm.js` | brotli | 97.7 KB | 97.9 KB | 2026-12-04 | the documented markup command lists |
+| `dist/auroradocs.esm.js` | brotli | 97.9 KB | 98.4 KB | 2026-12-04 | the markup switch guard |
+| `dist/auroradocs.esm.js` | brotli | 98.4 KB | 98.9 KB | 2026-12-04 | guarding autosave and draft restores after a markup switch |
+| `dist/auroradocs.esm.js` | brotli | 98.9 KB | 101.2 KB | 2026-12-05 | guarding content entry points, history, drafts and collaboration for markup profiles |
+| `dist/auroradocs.esm.js` | brotli | 101.2 KB | 103.9 KB | 2026-12-05 | typed links, profile round-trip, email lint, plugin profiles and drop handling |
 | `dist/auroradocs.lite.js` | gzip | 79 KB | 80 KB | 2026-12-01 | image dialog rewrite, figure/caption ownership and caret handling |
 | `dist/auroradocs.lite.js` | gzip | 80 KB | 81 KB | 2026-12-01 | paragraph-safe figure wrapping in the image dialog |
 | `dist/auroradocs.lite.js` | gzip | 81 KB | 84 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
@@ -241,6 +320,15 @@ Ceilings raised since the budgets were introduced:
 | `dist/auroradocs.lite.js` | gzip | 104.4 KB | 105.4 KB | 2026-12-03 | the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor |
 | `dist/auroradocs.lite.js` | gzip | 105.4 KB | 106.1 KB | 2026-12-04 | createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page |
 | `dist/auroradocs.lite.js` | gzip | 106.1 KB | 107.2 KB | 2026-12-04 | ready() and the single-pass created list |
+| `dist/auroradocs.lite.js` | gzip | 107.2 KB | 109.9 KB | 2026-12-04 | the markup profiles and the moved plugin sections |
+| `dist/auroradocs.lite.js` | gzip | 109.9 KB | 110.9 KB | 2026-12-04 | the ribbon and grouped-menu profile rules |
+| `dist/auroradocs.lite.js` | gzip | 110.9 KB | 111.4 KB | 2026-12-04 | the email embed fallback links |
+| `dist/auroradocs.lite.js` | gzip | 111.4 KB | 112 KB | 2026-12-04 | the plain profile command opt-in |
+| `dist/auroradocs.lite.js` | gzip | 112 KB | 112.2 KB | 2026-12-04 | the editor-free markup serialiser |
+| `dist/auroradocs.lite.js` | gzip | 112.2 KB | 113 KB | 2026-12-04 | the markup switch guard |
+| `dist/auroradocs.lite.js` | gzip | 113 KB | 113.6 KB | 2026-12-04 | guarding autosave and draft restores after a markup switch |
+| `dist/auroradocs.lite.js` | gzip | 113.6 KB | 116.6 KB | 2026-12-05 | guarding content entry points, history, drafts and collaboration for markup profiles |
+| `dist/auroradocs.lite.js` | gzip | 116.6 KB | 119.8 KB | 2026-12-05 | typed links, profile round-trip, email lint, plugin profiles and drop handling |
 | `dist/auroradocs.lite.js` | brotli | 66 KB | 66.5 KB | 2026-12-01 | image dialog rewrite, figure/caption ownership and caret handling |
 | `dist/auroradocs.lite.js` | brotli | 66.5 KB | 67 KB | 2026-12-02 | form controls in the editor container survive button-mode init |
 | `dist/auroradocs.lite.js` | brotli | 67 KB | 70 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
@@ -253,6 +341,15 @@ Ceilings raised since the budgets were introduced:
 | `dist/auroradocs.lite.js` | brotli | 85.7 KB | 86.6 KB | 2026-12-03 | the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor |
 | `dist/auroradocs.lite.js` | brotli | 86.6 KB | 87.1 KB | 2026-12-04 | createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page |
 | `dist/auroradocs.lite.js` | brotli | 87.1 KB | 88.1 KB | 2026-12-04 | ready() and the single-pass created list |
+| `dist/auroradocs.lite.js` | brotli | 88.1 KB | 89.9 KB | 2026-12-04 | the markup profiles and the moved plugin sections |
+| `dist/auroradocs.lite.js` | brotli | 89.9 KB | 90.6 KB | 2026-12-04 | the ribbon and grouped-menu profile rules |
+| `dist/auroradocs.lite.js` | brotli | 90.6 KB | 91 KB | 2026-12-04 | the email embed fallback links |
+| `dist/auroradocs.lite.js` | brotli | 91 KB | 91.4 KB | 2026-12-04 | the plain profile command opt-in |
+| `dist/auroradocs.lite.js` | brotli | 91.4 KB | 91.6 KB | 2026-12-04 | the editor-free markup serialiser |
+| `dist/auroradocs.lite.js` | brotli | 91.6 KB | 92.2 KB | 2026-12-04 | the markup switch guard |
+| `dist/auroradocs.lite.js` | brotli | 92.2 KB | 92.7 KB | 2026-12-04 | guarding autosave and draft restores after a markup switch |
+| `dist/auroradocs.lite.js` | brotli | 92.7 KB | 95 KB | 2026-12-05 | guarding content entry points, history, drafts and collaboration for markup profiles |
+| `dist/auroradocs.lite.js` | brotli | 95 KB | 97.7 KB | 2026-12-05 | typed links, profile round-trip, email lint, plugin profiles and drop handling |
 | `dist/auroradocs.full.js` | gzip | 200 KB | 203 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
 | `dist/auroradocs.full.js` | gzip | 203 KB | 204 KB | 2026-12-02 | textarea targets are mounted beside the hidden form field |
 | `dist/auroradocs.full.js` | gzip | 204 KB | 205 KB | 2026-12-02 | mount on a form target beside its data textarea |
@@ -264,6 +361,15 @@ Ceilings raised since the budgets were introduced:
 | `dist/auroradocs.full.js` | gzip | 214.1 KB | 215 KB | 2026-12-03 | the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor |
 | `dist/auroradocs.full.js` | gzip | 215 KB | 215.7 KB | 2026-12-04 | createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page |
 | `dist/auroradocs.full.js` | gzip | 215.7 KB | 216.9 KB | 2026-12-04 | ready() and the single-pass created list |
+| `dist/auroradocs.full.js` | gzip | 216.9 KB | 219.6 KB | 2026-12-04 | the markup profiles and the moved plugin sections |
+| `dist/auroradocs.full.js` | gzip | 219.6 KB | 220.5 KB | 2026-12-04 | the ribbon and grouped-menu profile rules |
+| `dist/auroradocs.full.js` | gzip | 220.5 KB | 221.1 KB | 2026-12-04 | the email embed fallback links |
+| `dist/auroradocs.full.js` | gzip | 221.1 KB | 221.6 KB | 2026-12-04 | the plain profile command opt-in |
+| `dist/auroradocs.full.js` | gzip | 221.6 KB | 221.9 KB | 2026-12-04 | the editor-free markup serialiser |
+| `dist/auroradocs.full.js` | gzip | 221.9 KB | 222.6 KB | 2026-12-04 | the markup switch guard |
+| `dist/auroradocs.full.js` | gzip | 222.6 KB | 223.3 KB | 2026-12-04 | guarding autosave and draft restores after a markup switch |
+| `dist/auroradocs.full.js` | gzip | 223.3 KB | 226.8 KB | 2026-12-05 | guarding content entry points, history, drafts and collaboration for markup profiles |
+| `dist/auroradocs.full.js` | gzip | 226.8 KB | 230.5 KB | 2026-12-05 | typed links, profile round-trip, email lint, plugin profiles and drop handling |
 | `dist/auroradocs.full.js` | brotli | 158 KB | 159 KB | 2026-12-02 | form controls in the editor container survive button-mode init |
 | `dist/auroradocs.full.js` | brotli | 159 KB | 161 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
 | `dist/auroradocs.full.js` | brotli | 161 KB | 162 KB | 2026-12-02 | textarea targets are mounted beside the hidden form field |
@@ -277,12 +383,36 @@ Ceilings raised since the budgets were introduced:
 | `dist/auroradocs.full.js` | brotli | 170 KB | 170.9 KB | 2026-12-03 | the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor |
 | `dist/auroradocs.full.js` | brotli | 170.9 KB | 171.3 KB | 2026-12-04 | createAll(), the first-match warning, id-less draft keys and the size tables' move to their own page |
 | `dist/auroradocs.full.js` | brotli | 171.3 KB | 172.4 KB | 2026-12-04 | ready() and the single-pass created list |
+| `dist/auroradocs.full.js` | brotli | 172.4 KB | 174.2 KB | 2026-12-04 | the markup profiles and the moved plugin sections |
+| `dist/auroradocs.full.js` | brotli | 174.2 KB | 174.8 KB | 2026-12-04 | the ribbon and grouped-menu profile rules |
+| `dist/auroradocs.full.js` | brotli | 174.8 KB | 175.2 KB | 2026-12-04 | the email embed fallback links |
+| `dist/auroradocs.full.js` | brotli | 175.2 KB | 175.6 KB | 2026-12-04 | the plain profile command opt-in |
+| `dist/auroradocs.full.js` | brotli | 175.6 KB | 175.9 KB | 2026-12-04 | the editor-free markup serialiser |
+| `dist/auroradocs.full.js` | brotli | 175.9 KB | 176.4 KB | 2026-12-04 | the markup switch guard |
+| `dist/auroradocs.full.js` | brotli | 176.4 KB | 176.9 KB | 2026-12-04 | guarding autosave and draft restores after a markup switch |
+| `dist/auroradocs.full.js` | brotli | 176.9 KB | 179.6 KB | 2026-12-05 | guarding content entry points, history, drafts and collaboration for markup profiles |
+| `dist/auroradocs.full.js` | brotli | 179.6 KB | 182.5 KB | 2026-12-05 | typed links, profile round-trip, email lint, plugin profiles and drop handling |
 | `playground.html` | gzip | 142 KB | 143 KB | 2026-12-02 | mount on a form target beside its data textarea |
 | `playground.html` | gzip | 143 KB | 146.9 KB | 2026-12-02 | flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools |
 | `playground.html` | gzip | 142.3 KB | 143.2 KB | 2026-12-03 | the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor |
+| `playground.html` | gzip | 143.2 KB | 144.3 KB | 2026-12-04 | the markup profiles and the moved plugin sections |
+| `playground.html` | gzip | 144.3 KB | 144.5 KB | 2026-12-04 | the icon toolbar menus and profile layout rules |
+| `playground.html` | gzip | 144.5 KB | 144.7 KB | 2026-12-04 | the email embed fallback links |
+| `playground.html` | gzip | 144.7 KB | 145 KB | 2026-12-04 | the editor-free markup serialiser |
+| `playground.html` | gzip | 145 KB | 145.4 KB | 2026-12-04 | the markup switch guard |
+| `playground.html` | gzip | 145.4 KB | 145.6 KB | 2026-12-04 | guarding autosave and draft restores after a markup switch |
+| `playground.html` | gzip | 145.6 KB | 147 KB | 2026-12-05 | guarding content entry points, history, drafts and collaboration for markup profiles |
+| `playground.html` | gzip | 147 KB | 148.8 KB | 2026-12-05 | typed links, profile round-trip, email lint, plugin profiles and drop handling |
 | `playground.html` | brotli | 124 KB | 125 KB | 2026-12-02 | textarea field detection beside and under another name |
 | `playground.html` | brotli | 125 KB | 128.1 KB | 2026-12-02 | flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools |
 | `playground.html` | brotli | 123 KB | 123.9 KB | 2026-12-03 | the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor |
+| `playground.html` | brotli | 123.9 KB | 124.7 KB | 2026-12-04 | the markup profiles and the moved plugin sections |
+| `playground.html` | brotli | 124.7 KB | 124.9 KB | 2026-12-04 | the email embed fallback links |
+| `playground.html` | brotli | 124.9 KB | 125.1 KB | 2026-12-04 | the editor-free markup serialiser |
+| `playground.html` | brotli | 125.1 KB | 125.4 KB | 2026-12-04 | the markup switch guard |
+| `playground.html` | brotli | 125.4 KB | 125.7 KB | 2026-12-04 | guarding autosave and draft restores after a markup switch |
+| `playground.html` | brotli | 125.7 KB | 126.7 KB | 2026-12-05 | guarding content entry points, history, drafts and collaboration for markup profiles |
+| `playground.html` | brotli | 126.7 KB | 128.2 KB | 2026-12-05 | typed links, profile round-trip, email lint, plugin profiles and drop handling |
 
 #### File caps
 
@@ -293,7 +423,7 @@ is the whole limit.
 
 | File | Used | Cap | Free |
 | --- | --- | --- | --- |
-| `index.d.ts` | 36.4 KB | 36.6 KB | 0.2 KB |
+| `index.d.ts` | 41.0 KB | 42.5 KB | 1.5 KB |
 | `examples/options.css` | 1.0 KB | 1.5 KB | 0.5 KB |
 | `examples/shell.css` | 3.3 KB | 3.4 KB | 0.1 KB |
 
@@ -304,8 +434,8 @@ full bundle. These named sets are budgeted so the common choice cannot drift unn
 
 | Configuration | Files | gzip | brotli |
 | --- | --- | --- | --- |
-| `core` | 2 | 75.3 KB (0.3 KB free) | 63.8 KB (0.3 KB free) |
-| `common` | 9 | 103.6 KB (0.3 KB free) | 89.0 KB (0.4 KB free) |
+| `core` | 2 | 80.7 KB (0.5 KB free) | 67.9 KB (0.5 KB free) |
+| `common` | 9 | 109.0 KB (0.5 KB free) | 93.2 KB (0.5 KB free) |
 
 ### Page payloads
 
@@ -315,7 +445,7 @@ loads the core, the stylesheet, every plugin and AuroraBox.
 
 | Page | Files | gzip | brotli |
 | --- | --- | --- | --- |
-| `playground.html` | 32 | 140.8 KB (143.2 KB ceiling) | 121.5 KB (123.9 KB ceiling) |
+| `playground.html` | 32 | 146.3 KB (148.8 KB ceiling) | 125.7 KB (128.2 KB ceiling) |
 
 ### Asset payloads
 
@@ -323,7 +453,7 @@ These folders ship and load at run time without being scripts:
 
 | Folder | Files | Size | Cap |
 | --- | --- | --- | --- |
-| `lang/` | 4 | 41.1 KB | 44 KB |
+| `lang/` | 4 | 44.9 KB | 45 KB |
 | `plugins/blocks/content/` | 16 | 5.7 KB | 10 KB |
 | `plugins/templates/content/` | 9 | 3.6 KB | 8 KB |
 | `vendor/` | 8 | 861.0 KB | 900 KB |
@@ -339,12 +469,12 @@ add up exactly, but it ranks them honestly:
 
 | Source file | Compressed cost | Share of the core |
 | --- | --- | --- |
-| `js/aurora-ui.js` | 15.7 KB | 28% |
-| `js/auroradocs.js` | 13.4 KB | 24% |
-| `js/aurora-modals.js` | 5.4 KB | 10% |
-| `js/aurora-extras.js` | 3.7 KB | 7% |
-| `js/aurora-tables.js` | 3.2 KB | 6% |
-| `js/aurora-format.js` | 2.5 KB | 4% |
+| `js/auroradocs.js` | 17.1 KB | 28% |
+| `js/aurora-ui.js` | 15.7 KB | 26% |
+| `js/aurora-modals.js` | 5.7 KB | 9% |
+| `js/aurora-extras.js` | 3.7 KB | 6% |
+| `js/aurora-tables.js` | 3.2 KB | 5% |
+| `js/aurora-format.js` | 2.4 KB | 4% |
 
 #### Where the stylesheet's bytes go
 
@@ -373,7 +503,7 @@ does the set over 230 KB minified or 75 KB brotli.
 | `cell-style/aurora-cell-style.js` | 6.3 KB | 3.6 KB | 1.3 KB | 1.1 KB |
 | `class-menu/aurora-class-menu.js` | 2.3 KB | 1.2 KB | 0.6 KB | 0.5 KB |
 | `code-lang/aurora-code-lang.js` | 5.2 KB | 2.7 KB | 1.1 KB | 1.0 KB |
-| `collab/aurora-collab.js` | 19.3 KB | 8.9 KB | 3.3 KB | 3.0 KB |
+| `collab/aurora-collab.js` | 22.5 KB | 10.3 KB | 3.7 KB | 3.3 KB |
 | `comments/aurora-comments.js` | 7.9 KB | 4.2 KB | 1.6 KB | 1.4 KB |
 | `direction/aurora-direction.js` | 4.7 KB | 1.7 KB | 0.8 KB | 0.7 KB |
 | `docx/aurora-docx.js` | 55.9 KB | 34.6 KB | 10.9 KB | 9.7 KB |
@@ -383,9 +513,9 @@ does the set over 230 KB minified or 75 KB brotli.
 | `limit/aurora-limit.js` | 4.9 KB | 2.1 KB | 1.0 KB | 0.9 KB |
 | `link-check/aurora-link-check.js` | 8.5 KB | 3.8 KB | 1.6 KB | 1.4 KB |
 | `link-suggest/aurora-link-suggest.js` | 7.1 KB | 3.5 KB | 1.5 KB | 1.3 KB |
-| `map/aurora-map.js` | 21.4 KB | 11.0 KB | 4.0 KB | 3.5 KB |
+| `map/aurora-map.js` | 21.5 KB | 11.0 KB | 4.0 KB | 3.5 KB |
 | `markdown-core/aurora-markdown-core.js` | 19.1 KB | 8.8 KB | 3.5 KB | 3.2 KB |
-| `markdown/aurora-markdown.js` | 22.5 KB | 11.8 KB | 4.3 KB | 3.9 KB |
+| `markdown/aurora-markdown.js` | 22.9 KB | 11.9 KB | 4.4 KB | 3.9 KB |
 | `math/aurora-math.js` | 14.2 KB | 7.7 KB | 3.1 KB | 2.7 KB |
 | `mention/aurora-mention.js` | 8.0 KB | 3.9 KB | 1.7 KB | 1.5 KB |
 | `office-paste/aurora-office-paste.js` | 13.6 KB | 8.2 KB | 3.0 KB | 2.7 KB |
@@ -409,10 +539,10 @@ The plugin set sorted by what it costs to fetch, rather than by source:
 | Plugin | brotli | gzip |
 | --- | --- | --- |
 | `docx/aurora-docx.js` | 9.7 KB | 10.9 KB |
-| `markdown/aurora-markdown.js` | 3.9 KB | 4.3 KB |
+| `markdown/aurora-markdown.js` | 3.9 KB | 4.4 KB |
 | `map/aurora-map.js` | 3.5 KB | 4.0 KB |
+| `collab/aurora-collab.js` | 3.3 KB | 3.7 KB |
 | `markdown-core/aurora-markdown-core.js` | 3.2 KB | 3.5 KB |
-| `collab/aurora-collab.js` | 3.0 KB | 3.3 KB |
 | `seo/aurora-seo.js` | 2.8 KB | 3.1 KB |
 
 Inside the full bundle a plugin costs something different: `npm run cost -- --plugins` drops one
@@ -427,14 +557,14 @@ version and commit that produced it, and the tarball it packed.
 
 | Date | Version | Node | Core brotli | Lite brotli | Full brotli | CSS brotli | Playground brotli | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-03 | 1.0.0 | 22.23.5 | 52.4 KB | 48.6 KB | 99.0 KB | 10.8 KB | 121.0 KB | — |
-| 2026-12-03 | 1.0.0 | 22.23.5 | 52.5 KB | 48.7 KB | 99.3 KB | 10.8 KB | 121.1 KB | — |
-| 2026-12-04 | 1.0.0 | 22.23.5 | 52.5 KB | 48.8 KB | 99.1 KB | 10.8 KB | 121.1 KB | — |
-| 2026-12-04 | 1.0.0 | 22.23.5 | 52.5 KB | 48.7 KB | 99.1 KB | 10.8 KB | 121.1 KB | — |
-| 2026-12-04 | 1.0.0 | 22.23.5 | 52.8 KB | 49.1 KB | 99.5 KB | 10.8 KB | 121.3 KB | — |
-| 2026-12-04 | 1.0.0 | 22.23.5 | 52.9 KB | 49.1 KB | 99.6 KB | 10.8 KB | 121.4 KB | — |
-| 2026-12-04 | 1.0.0 | 22.23.5 | 52.9 KB | 49.1 KB | 99.6 KB | 10.8 KB | 121.5 KB | — |
-| 2026-12-04 | 1.0.0 | 22.23.5 | 52.9 KB | 49.1 KB | 99.7 KB | 10.8 KB | 121.5 KB | — |
+| 2026-12-04 | 1.0.0 | 22.23.5 | 54.2 KB | 50.4 KB | 100.8 KB | 10.8 KB | 122.8 KB | — |
+| 2026-12-04 | 1.0.0 | 22.23.5 | 54.3 KB | 50.5 KB | 100.9 KB | 10.8 KB | 122.8 KB | — |
+| 2026-12-04 | 1.0.0 | 22.23.5 | 54.3 KB | 50.5 KB | 101.0 KB | 10.8 KB | 122.9 KB | — |
+| 2026-12-04 | 1.0.0 | 22.23.5 | 54.3 KB | 50.6 KB | 101.0 KB | 10.8 KB | 122.9 KB | — |
+| 2026-12-04 | 1.0.0 | 22.23.5 | 54.6 KB | 50.9 KB | 101.2 KB | 10.8 KB | 123.2 KB | — |
+| 2026-12-04 | 1.0.0 | 22.23.5 | 54.9 KB | 51.1 KB | 101.5 KB | 10.8 KB | 123.5 KB | — |
+| 2026-12-05 | 1.0.0 | 22.23.5 | 55.9 KB | 52.1 KB | 102.8 KB | 10.8 KB | 124.5 KB | — |
+| 2026-12-05 | 1.0.0 | 22.23.5 | 57.1 KB | 53.4 KB | 104.0 KB | 10.8 KB | 125.7 KB | — |
 
 `npm run sizes:check` also compares `size-baseline.json`, a committed snapshot of these numbers
 taken in the recorded environment (Node 22.23.5, zlib 1.3.1-e00f703, linux-x64, esbuild 0.25.0 --minify), so a different zlib build

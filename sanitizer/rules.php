@@ -77,6 +77,7 @@ return array(
             "decoding",
             "data-decorative",
             "data-aurora-slot",
+            "data-aurora-no-resize",
             "data-rotate",
         ),
         "video" => array(
@@ -164,8 +165,8 @@ return array(
         "poster",
     ),
     "schemes" => array(
-        "default" => "^(https?:|mailto:|tel:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|bmp)|video/|audio/))",
-        "img" => "^(https?:|mailto:|tel:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|svg\\+xml|bmp)|video/|audio/))",
+        "default" => "^(https?:|mailto:|tel:|sms:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|bmp)|video/|audio/))",
+        "img" => "^(https?:|mailto:|tel:|sms:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|svg\\+xml|bmp)|video/|audio/))",
     ),
     "dropWithContent" => "^(script|style|iframe|object|embed|noscript|template|frame|frameset|applet|form|input|button|select|textarea|svg|math|link|meta|base)$",
     "dataAttrPattern" => "^data-(mention|mention-id|figure-caption|note)$",
