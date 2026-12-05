@@ -78,7 +78,8 @@
         "id",
         "title",
         "dir",
-        "lang"
+        "lang",
+        "aria-describedby"
       ],
       "a": [
         "href",
@@ -273,7 +274,7 @@
       "img": "^(https?:|mailto:|tel:|sms:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|svg\\+xml|bmp)|video/|audio/))"
     },
     "dropWithContent": "^(script|style|iframe|object|embed|noscript|template|frame|frameset|applet|svg|math|link|meta|base)$",
-    "dataAttrPattern": "^data-(mention|mention-id|figure-caption|note)$",
+    "dataAttrPattern": "^data-(mention|mention-id|figure-caption|note|ad-show-if)$",
     "classPattern": "^[\\w-]{1,64}$",
     "classPrefixDeny": "aurora-",
     "styleValueDeny": "url\\s*\\(|expression\\s*\\(|javascript:|@import|\\\\",
@@ -446,6 +447,12 @@
     Array.prototype.slice.call(el.attributes).forEach(function (attr) {
       var an = attr.name.toLowerCase();
       if (an.indexOf('on') === 0 || allowed.indexOf(an) < 0 && !DATA_ATTR.test(an)) {
+        el.removeAttribute(attr.name);
+        return;
+      }
+      // The conditional selector decides behaviour later, so pin it to a field name and value.
+      if (an === 'data-ad-show-if' &&
+          !/^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,63}=[^\u0000-\u001F\u007F<>]{0,160}$/.test(attr.value)) {
         el.removeAttribute(attr.name);
         return;
       }

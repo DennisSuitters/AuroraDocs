@@ -774,13 +774,13 @@
       "contentFiles": [],
       "source": {
         "name": "forms/aurora-forms.js",
-        "bytes": 38001,
-        "sha256": "17856e358a5778affcc54ca18447a219051e84731fad7b7f15998cb3f1933336"
+        "bytes": 71782,
+        "sha256": "3971c70cd0dd5129a94913b82c932df470eeaf9fd3cdd1c1cdb6428dc985095b"
       },
       "min": {
         "name": "forms/aurora-forms.min.js",
-        "bytes": 22500,
-        "sha256": "a1f13b3615823a024281a064b0b10859186c09468595def47cfef6d26b8495ad"
+        "bytes": 42116,
+        "sha256": "7464717eabf510174ca28d1e804c03f00e86347bd407ae11fc8603ced4fca42f"
       }
     }
   ]

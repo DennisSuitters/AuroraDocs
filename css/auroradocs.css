@@ -1465,6 +1465,31 @@ code { overflow-wrap: anywhere; }
 .ad-form-add .ad-form-input { flex: 1 1 auto; min-width: 0; width: auto; }
 .ad-form-add .aurora-btn { flex: 0 0 auto; }
 .ad-form-modal-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.ad-form-template { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; }
+.ad-form-template .ad-form-input { flex: 1 1 140px; min-width: 0; }
+.ad-form-draft { margin-bottom: 12px; }
+.ad-form-draft-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.ad-form-trust { margin: 2px 0 12px; padding: 8px 10px; border: 1px solid var(--aurora-border); border-inline-start: 3px solid var(--aurora-muted); border-radius: 5px; }
+.ad-form-trust.is-external { border-inline-start-color: #b45309; background: rgba(180, 83, 9, 0.08); }
+.ad-form-trust-title { font-weight: 600; font-size: 12.5px; }
+.ad-form-trust .aurora-field-check { margin-top: 6px; }
+.ad-form-grid2, .ad-form-grid3 { display: grid; gap: 6px; width: 100%; }
+.ad-form-grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ad-form-grid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ad-form-grid2 .ad-form-input, .ad-form-grid3 .ad-form-input { width: 100%; min-width: 0; max-width: 100%; }
+.ad-form-builder .ad-form-input, .ad-form-element-modal .ad-form-input { min-width: 0; max-width: 100%; }
+.ad-form-element-main { flex-wrap: wrap; }
+.ad-form-element-condition { flex: 1 1 100%; color: var(--aurora-muted); font-size: 11.5px; unicode-bidi: plaintext; }
+.aurora-editable .ad-form-help { margin-top: 3px; color: var(--aurora-muted); font-size: 12px; unicode-bidi: plaintext; }
+.aurora-editable .ad-form-field[hidden] { display: none !important; }
+.aurora-editable .ad-form [aria-invalid="true"] { border-color: #b91c1c; }
+.aurora-editable .ad-form[dir="rtl"] { text-align: right; }
+@media (pointer: coarse) {
+  .ad-form-icon { width: 44px; min-width: 44px; height: 44px; }
+  .ad-form-element-main { min-height: 44px; }
+  .ad-form-builder .ad-form-input, .ad-form-element-modal .ad-form-input { min-height: 44px; font-size: 16px; }
+  .ad-form-modal-foot .aurora-btn, .ad-form-modal-foot .aurora-primary { min-height: 44px; }
+}
 @media (max-width: 560px) {
   .ad-form-builder .aurora-field, .ad-form-element-modal .aurora-field { grid-template-columns: 1fr; gap: 3px; }
   .ad-form-builder .ad-form-input, .ad-form-element-modal .ad-form-input { width: 100%; }
@@ -1472,6 +1497,11 @@ code { overflow-wrap: anywhere; }
   .ad-form-row-actions { justify-content: flex-end; }
   .ad-form-add { flex-wrap: wrap; }
   .ad-form-add .ad-form-input { flex-basis: 100%; }
+  .ad-form-grid2, .ad-form-grid3 { grid-template-columns: minmax(0, 1fr); }
+  .ad-form-template { align-items: stretch; }
+  .ad-form-template label { flex-basis: 100%; }
+  .ad-form-modal-foot { position: sticky; bottom: 0; padding: 8px 0 max(8px, env(safe-area-inset-bottom)); background: var(--aurora-bg); }
+  .ad-form-modal-foot .aurora-btn, .ad-form-modal-foot .aurora-primary { flex: 1 1 auto; min-height: 42px; }
 }
 .aurora-editable .ad-form { border: 1px solid var(--aurora-border); border-radius: 8px; padding: 12px; margin: 8px 0; }
 .aurora-editable .ad-form-field { margin: 0 0 10px; }

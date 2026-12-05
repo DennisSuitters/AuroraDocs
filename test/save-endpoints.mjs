@@ -31,11 +31,11 @@ const PAYLOADS = {
   keepMarkup: '<p>Hello <strong>world</strong></p>'
 };
 
-function post(port, id, html, markup, version) {
+function post(port, id, html, markup, version, extra) {
   const form = new FormData();
   form.append('content', html);
   form.append('id', id);
-  const headers = {};
+  const headers = Object.assign({}, extra || {});
   if (markup) headers['X-Aurora-Markup'] = markup;
   if (version) headers['X-Aurora-Markup-Version'] = version;
   return fetch('http://127.0.0.1:' + port + '/filemanager/save.php', { method: 'POST', body: form, headers });
@@ -51,6 +51,11 @@ async function waitFor(fn, label) {
 function killed(child) {
   try { child.kill(); } catch (e) {}
 }
+
+// A body large enough that the check and the write are visibly separate events: without a
+// per-document lock the second request can read the old checksum while the first is still
+// sanitising this payload.
+const racePayload = (label) => '<p>' + label + '</p><p>filler</p>'.repeat(2000);
 
 function assertClean(name, html) {
   // Look for a real attribute or scheme, not the substring: the browser sanitiser turns
@@ -82,7 +87,11 @@ const phpPort = await freePort();
 const phpId = 'adt' + process.pid;
 const phpFile = path.join(ROOT, 'filemanager', 'saved', phpId + '.html');
 try {
-  php = spawn('php', ['-S', '127.0.0.1:' + phpPort], { cwd: ROOT, stdio: 'ignore', env: { ...process.env, AURORA_DEMO_ENABLED: '1' } });
+  // Several workers so the concurrent-save check exercises the same race a real deployment has;
+  // the endpoint serialises the check and write with flock, not with the server's threading.
+  php = spawn('php', ['-S', '127.0.0.1:' + phpPort], {
+    cwd: ROOT, stdio: 'ignore', env: { ...process.env, AURORA_DEMO_ENABLED: '1', PHP_CLI_SERVER_WORKERS: '4' }
+  });
   await waitFor(() => fetch('http://127.0.0.1:' + phpPort + '/filemanager/save.php'), 'php');
     for (const [name, html] of Object.entries(PAYLOADS)) {
     const res = await post(phpPort, phpId, html);
@@ -126,13 +135,37 @@ try {
     && fs.readFileSync(path.join(ROOT, 'filemanager', 'saved', phpId + '.markup'), 'utf8').trim() === 'email', JSON.stringify(emailJson));
   const badRes = await post(phpPort, phpId, '<p>x</p>', 'markdown');
   check('php rejects an unknown markup profile', badRes.status === 400, String(badRes.status));
+  const currentRead = await fetch('http://127.0.0.1:' + phpPort + '/filemanager/save.php?id=' + phpId);
+  const currentJson = await currentRead.json();
+  check('php returns the checksum as an ETag', currentRead.headers.get('etag') === '"' + currentJson.checksum + '"',
+    String(currentRead.headers.get('etag')));
+  const stale = await post(phpPort, phpId, '<p>stale</p>', 'html', null, { 'If-Match': '"sha256:deadbeef"' });
+  const staleJson = await stale.json();
+  check('php refuses a stale If-Match', stale.status === 412 && staleJson.error === 'conflict'
+    && staleJson.current === currentJson.checksum, JSON.stringify(staleJson).slice(0, 160));
+  check('php leaves the document untouched after a conflict',
+    fs.readFileSync(phpFile, 'utf8') === currentJson.html);
+  const matching = await post(phpPort, phpId, '<p>matching</p>', 'html', null, { 'If-Match': currentJson.checksum });
+  const matchingJson = await matching.json();
+  check('php accepts a matching If-Match and returns the new ETag', matching.status === 200
+    && matching.headers.get('etag') === '"' + matchingJson.checksum + '"', String(matching.status));
+  const phpRace = await Promise.all([
+    post(phpPort, phpId, racePayload('race one'), 'html', null, { 'If-Match': matchingJson.checksum }),
+    post(phpPort, phpId, racePayload('race two'), 'html', null, { 'If-Match': matchingJson.checksum })
+  ]);
+  const phpStatuses = phpRace.map((r) => r.status).sort((a, b) => a - b);
+  check('php serialises two saves carrying the same If-Match',
+    phpStatuses[0] === 200 && phpStatuses[1] === 412, phpStatuses.join(', '));
+  const phpWinner = phpRace[0].status === 200 ? 'race one' : 'race two';
+  check('php keeps the save that won the race',
+    new RegExp(phpWinner).test(fs.readFileSync(phpFile, 'utf8')), phpWinner);
   const get = await fetch('http://127.0.0.1:' + phpPort + '/filemanager/save.php');
   check('php refuses GET', get.status === 405, String(get.status));
 } catch (err) {
   check('php endpoint runs', false, String(err.message || err));
 } finally {
   if (php) killed(php);
-  for (const suffix of ['.html', '.markup', '.markup.json']) {
+  for (const suffix of ['.html', '.markup', '.markup.json', '.lock']) {
     for (const base of [phpId, phpId + 't', phpId + 'l']) {
       try { fs.unlinkSync(path.join(ROOT, 'filemanager', 'saved', base + suffix)); } catch (e) {}
     }
@@ -189,6 +222,30 @@ try {
   const badNode = await fetch('http://127.0.0.1:' + nodePort + '/save', { method: 'POST', headers: { 'X-Aurora-Markup': 'markdown' },
     body: (() => { const form = new FormData(); form.append('content', '<p>x</p>'); form.append('id', nodeId); return form; })() });
   check('node rejects an unknown markup profile', badNode.status === 400, String(badNode.status));
+  const nodeCurrentRead = await fetch('http://127.0.0.1:' + nodePort + '/save?id=' + nodeId);
+  const nodeCurrentJson = await nodeCurrentRead.json();
+  check('node returns the checksum as an ETag', nodeCurrentRead.headers.get('etag') === '"' + nodeCurrentJson.checksum + '"',
+    String(nodeCurrentRead.headers.get('etag')));
+  const nodeSave = (html, headers) => fetch('http://127.0.0.1:' + nodePort + '/save', { method: 'POST', headers: Object.assign({ 'X-Aurora-Markup': 'html' }, headers || {}),
+    body: (() => { const form = new FormData(); form.append('content', html); form.append('id', nodeId); return form; })() });
+  const nodeStale = await nodeSave('<p>stale</p>', { 'If-Match': '"sha256:deadbeef"' });
+  const nodeStaleJson = await nodeStale.json();
+  check('node refuses a stale If-Match', nodeStale.status === 412 && nodeStaleJson.error === 'conflict'
+    && nodeStaleJson.current === nodeCurrentJson.checksum, JSON.stringify(nodeStaleJson).slice(0, 160));
+  const nodeMatching = await nodeSave('<p>matching</p>', { 'If-Match': nodeCurrentJson.checksum });
+  const nodeMatchingJson = await nodeMatching.json();
+  check('node accepts a matching If-Match and returns the new ETag', nodeMatching.status === 200
+    && nodeMatching.headers.get('etag') === '"' + nodeMatchingJson.checksum + '"', String(nodeMatching.status));
+  const nodeRace = await Promise.all([
+    nodeSave(racePayload('race one'), { 'If-Match': nodeMatchingJson.checksum }),
+    nodeSave(racePayload('race two'), { 'If-Match': nodeMatchingJson.checksum })
+  ]);
+  const nodeStatuses = nodeRace.map((r) => r.status).sort((a, b) => a - b);
+  check('node serialises two saves carrying the same If-Match',
+    nodeStatuses[0] === 200 && nodeStatuses[1] === 412, nodeStatuses.join(', '));
+  const nodeWinner = nodeRace[0].status === 200 ? 'race one' : 'race two';
+  check('node keeps the save that won the race',
+    new RegExp(nodeWinner).test(fs.readFileSync(nodeFile, 'utf8')), nodeWinner);
   const get = await fetch('http://127.0.0.1:' + nodePort + '/save');
   check('node refuses GET', get.status === 405, String(get.status));
 } catch (err) {
