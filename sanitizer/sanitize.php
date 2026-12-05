@@ -170,6 +170,12 @@ function aurora_sanitize_attributes(DOMElement $el, string $tag, array $policy):
             $el->removeAttribute($rawName);
             continue;
         }
+        // The conditional selector decides behaviour later, so pin it to a field name and value.
+        if ($name === 'data-ad-show-if'
+            && !preg_match('~^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,63}=[^\x00-\x1F\x7F<>]{0,160}$~', $value)) {
+            $el->removeAttribute($rawName);
+            continue;
+        }
         if ($name === 'style') {
             $clean = aurora_sanitize_style($value, $policy['styles']);
             if ($clean !== '') {

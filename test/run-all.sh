@@ -247,6 +247,7 @@ run sanitiser            node san-check.mjs
 run sanitizer-parity     node sanitizer-parity.mjs
 run profile-parity       node profile-parity.mjs
 run forms                 node forms.mjs
+run forms-layout          node forms-layout.mjs
 run link-check           node link-check.mjs
 run link-check-policy    node link-check-policy.mjs
 run link-types           node link-types.mjs

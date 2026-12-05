@@ -1094,7 +1094,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 140.2,
+        "ceiling": 149.2,
         "floor": 2,
         "history": [
           {
@@ -1203,11 +1203,17 @@
             "ceiling": 140.2,
             "measured": 137.3,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 149.2,
+            "measured": 146.3,
+            "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
           }
         ]
       },
       "brotli": {
-        "ceiling": 115,
+        "ceiling": 122.3,
         "floor": 2,
         "history": [
           {
@@ -1310,11 +1316,17 @@
             "ceiling": 115,
             "measured": 112.1,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 122.3,
+            "measured": 119.4,
+            "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
           }
         ]
       },
       "raw": {
-        "ceiling": 483.4,
+        "ceiling": 513.1,
         "floor": 4,
         "history": [
           {
@@ -1489,11 +1501,17 @@
             "ceiling": 483.4,
             "measured": 478.5,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 513.1,
+            "measured": 508.2,
+            "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 123.7,
+        "ceiling": 131.7,
         "floor": 2,
         "history": [
           {
@@ -1590,6 +1608,12 @@
             "ceiling": 123.7,
             "measured": 120.8,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 131.7,
+            "measured": 128.8,
+            "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
           }
         ]
       }
@@ -1597,7 +1621,7 @@
     "dist/auroradocs.min.css": {
       "maxBrotliRatio": 0.22,
       "gzip": {
-        "ceiling": 14.1,
+        "ceiling": 15.1,
         "floor": 0.5,
         "history": [
           {
@@ -1622,6 +1646,12 @@
             "ceiling": 14.1,
             "measured": 12.7,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 15.1,
+            "measured": 13.7,
+            "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
           }
         ]
       },
@@ -1661,7 +1691,7 @@
         ]
       },
       "raw": {
-        "ceiling": 83.5,
+        "ceiling": 85.6,
         "floor": 1,
         "history": [
           {
@@ -1716,6 +1746,12 @@
             "ceiling": 83.5,
             "measured": 81.6,
             "reason": "the forms builder and narrow-screen context-menu layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 85.6,
+            "measured": 83.7,
+            "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
           }
         ]
       },
@@ -2080,7 +2116,7 @@
         ]
       },
       "raw": {
-        "ceiling": 505.2,
+        "ceiling": 506.9,
         "floor": 2,
         "history": [
           {
@@ -2309,6 +2345,12 @@
             "ceiling": 505.2,
             "measured": 502.3,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 506.9,
+            "measured": 504,
+            "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
           }
         ]
       },
@@ -2787,7 +2829,7 @@
         ]
       },
       "raw": {
-        "ceiling": 505.2,
+        "ceiling": 506.8,
         "floor": 2,
         "history": [
           {
@@ -3028,6 +3070,12 @@
             "ceiling": 505.2,
             "measured": 502.3,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 506.8,
+            "measured": 503.9,
+            "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
           }
         ]
       },
@@ -3512,7 +3560,7 @@
         ]
       },
       "raw": {
-        "ceiling": 471.8,
+        "ceiling": 473.4,
         "floor": 2,
         "history": [
           {
@@ -3759,6 +3807,12 @@
             "ceiling": 471.8,
             "measured": 468.9,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 473.4,
+            "measured": 470.5,
+            "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
           }
         ]
       },
@@ -3933,7 +3987,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 246.9,
+        "ceiling": 257.9,
         "floor": 2,
         "history": [
           {
@@ -4078,11 +4132,17 @@
             "ceiling": 246.9,
             "measured": 244,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 257.9,
+            "measured": 255,
+            "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
           }
         ]
       },
       "brotli": {
-        "ceiling": 195.3,
+        "ceiling": 204.1,
         "floor": 2,
         "history": [
           {
@@ -4239,11 +4299,17 @@
             "ceiling": 195.3,
             "measured": 192.4,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 204.1,
+            "measured": 201.2,
+            "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
           }
         ]
       },
       "raw": {
-        "ceiling": 930.9,
+        "ceiling": 977.7,
         "floor": 4,
         "history": [
           {
@@ -4490,11 +4556,23 @@
             "ceiling": 930.9,
             "measured": 926,
             "reason": "the forms plugin lifecycle listener and the final plugin build"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 976.7,
+            "measured": 971.8,
+            "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 977.7,
+            "measured": 972.8,
+            "reason": "the conditional-field load and insert-above fixes in the forms plugin"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 213.6,
+        "ceiling": 223.3,
         "floor": 2,
         "history": [
           {
@@ -4633,6 +4711,12 @@
             "ceiling": 213.6,
             "measured": 210.7,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 223.3,
+            "measured": 220.4,
+            "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
           }
         ]
       }
@@ -5283,11 +5367,11 @@
     "maxMB": 4,
     "maxFiles": 320,
     "pluginPages": {
-      "$comment": "The 34 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered.",
+      "$comment": "The 34 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 125 KB for the forms builder, validation, templates, drafts and RTL follow-up batch, whose demo page now carries the largest plugin.",
       "maxPageKB": 12.3,
       "maxTotalKB": 425,
       "maxFiles": 6,
-      "wireKB": 115
+      "wireKB": 125
     },
     "pages": {
       "docs.html": {
@@ -5597,7 +5681,7 @@
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 103.6,
+          "ceiling": 104.7,
           "floor": 0.5,
           "history": [
             {
@@ -5689,6 +5773,12 @@
               "ceiling": 103.6,
               "measured": 102.2,
               "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 104.7,
+              "measured": 103.3,
+              "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
             }
           ]
         }
@@ -6005,7 +6095,7 @@
       },
       "save.html": {
         "htmlKB": {
-          "ceiling": 16.9,
+          "ceiling": 18.3,
           "floor": 0.2,
           "history": [
             {
@@ -6037,6 +6127,12 @@
               "ceiling": 16.9,
               "measured": 15.8,
               "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 18.3,
+              "measured": 17.2,
+              "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
             }
           ]
         }
@@ -6371,7 +6467,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 233,
+          "ceiling": 236.3,
           "floor": 0.5,
           "history": [
             {
@@ -6685,6 +6781,18 @@
               "ceiling": 233,
               "measured": 232,
               "reason": "the forms plugin, sanitizer, profile and save-metadata entries in this batch"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 235.3,
+              "measured": 233.9,
+              "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 236.3,
+              "measured": 234.9,
+              "reason": "the conditional-field load and insert-above fixes in the forms plugin"
             }
           ]
         }
@@ -6859,7 +6967,7 @@
       },
       "plugin-reference.html": {
         "htmlKB": {
-          "ceiling": 97.3,
+          "ceiling": 101.6,
           "floor": 0.5,
           "history": [
             {
@@ -6885,6 +6993,12 @@
               "ceiling": 97.3,
               "measured": 95.9,
               "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 101.6,
+              "measured": 100.2,
+              "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
             }
           ]
         }
@@ -7264,7 +7378,7 @@
     },
     "docs/PLUGIN-REFERENCE.md": {
       "raw": {
-        "ceiling": 68.3,
+        "ceiling": 71.9,
         "floor": 1.5,
         "history": [
           {
@@ -7290,17 +7404,24 @@
             "ceiling": 68.3,
             "measured": 65.9,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 71.9,
+            "measured": 69.5,
+            "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
           }
         ]
       }
     }
   },
   "plugins": {
-    "maxEachKB": 40,
+    "$comment": "The forms plugin carries a builder, an element editor, validation, conditional fields and draft storage, at 41.1 KB minified and 10.9 KB brotli. The ceilings leave room for one focused follow-up without letting the trimmed batch keep its old slack.",
+    "maxEachKB": 46,
     "growthKB": 2,
     "maxEachBrotliKB": 12,
-    "totalMinifiedKB": 230,
-    "totalBrotliKB": 75
+    "totalMinifiedKB": 244,
+    "totalBrotliKB": 79
   },
   "pack": {
     "maxPackedKB": 2450,

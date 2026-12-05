@@ -8,6 +8,14 @@ First complete version. A plain JavaScript WYSIWYG editor with no `document.exec
 isolated instances, and a plugin API. Built up in these areas:
 
 ### Editing
+- Size budget: reconciled ceilings were raised for the conditional-field load and insert-above fixes in the forms plugin.
+- Size budget: reconciled ceilings were raised for the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch.
+- The forms plugin gained its submission path: `submit` chooses whether a submit is blocked (the default), handed to the page through a `formsubmit` event carrying the values and destination, or left to the page natively, and `serialize()`/`submit()` expose the same payload to a host.
+- Form fields now carry help text, a default value, an autofill hint, range limits, a validation pattern, textarea rows and a conditional value. A field can be conditional on another field's value (`data-ad-show-if`), and hidden fields are skipped by validation and left out of the payload. `validate()` marks invalid controls, focuses the first problem and announces a translated summary.
+- Conditional fields are applied when a saved document loads and after its content is replaced, so a reader sees only the fields their controlling values select. Hidden conditional controls are no longer marked disabled, which used to survive in the saved HTML and leave a field permanently disabled once its condition matched. A form inserted above an existing one is found by comparing the form list before and after the insert, so the builder configures the form it actually added, not the old form that ended up last.
+- The builder names the host an action posts to; a cross-origin destination needs an explicit trust confirmation, and strict privacy refuses other origins, sensitive field names and default autofill. Password and file inputs remain unavailable. New forms can start from contact, sign-up or survey templates, an unfinished new form is offered back as a draft, and a form can set its own LTR or RTL direction. The plugin ships English and German strings, and the forms layout check covers 320 px, dark mode and right-to-left geometry.
+- The reference save endpoints take an `If-Match` precondition against the stored checksum and return it in `ETag`, answering `412` with the current checksum instead of overwriting a newer save. The check and the write are serialised per document (a Node queue and a PHP `flock` on `<id>.lock`), so two requests carrying the same precondition cannot both pass; `test/save-endpoints.mjs` starts several PHP workers and expects one `200` and one `412`.
+- Size budget: the forms plugin's submission, validation, field model, templates, drafts and right-to-left additions make it the largest plugin at 41.1 KB minified and 10.9 KB brotli. After trimming redundant modes, locales and field options, the per-plugin ceilings were lowered to 46 KB minified / 12 KB brotli and the plugin-set totals to 244 KB / 79 KB.
 - Size budget: reconciled ceilings were raised for the forms builder and narrow-screen context-menu layout.
 - Size budget: reconciled ceilings were raised for the forms plugin lifecycle listener and the final plugin build.
 - Size budget: the changelog page ceiling was raised again for the forms plugin, sanitizer, profile and save-metadata entries in this batch.
@@ -1335,8 +1343,8 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `index.d.ts` declares the options, every documented method, the built-in events and the plugin
   API. `package.json` gains `types`, an `exports` map, `unpkg`/`jsdelivr`, `homepage` and `author`;
   `test/types.mjs` compiles a usage fixture with `tsc --strict`.
-- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (67.5 KB
-  gzip against 72.1 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (137.5 KB
+- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (67.6 KB
+  gzip against 72.2 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (143.3 KB
   gzip). Both ship readable twins and source maps, and `build-min.mjs --check` covers all 39
   outputs. `test/build-variants.mjs` loads each bundle alone.
 - `AuroraDocs.loadPlugins(names, opts)` reads `plugins/manifest.json`, resolves `requires` and

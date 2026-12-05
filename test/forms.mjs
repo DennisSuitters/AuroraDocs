@@ -15,13 +15,17 @@ const check = (name, pass, detail) => {
 
 const pageFile = path.join(ROOT, '_forms-test.html');
 fs.writeFileSync(pageFile, `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>forms</title>
-<link rel="stylesheet" href="/dist/auroradocs.min.css"></head><body><div id="host"></div>
+<link rel="stylesheet" href="/dist/auroradocs.min.css"></head><body><div id="host"></div><div id="seed"></div>
 <script src="/dist/auroradocs.min.js"></script>
 <script src="/plugins/forms/aurora-forms.js"></script>
 <script>
 window.ready = AuroraDocs.create('#host', { id: 'forms-test', iconPath: '/icons/', langPath: '/lang/',
   plugins: ['forms'], initialContent: '<p>Before the form.</p>' }).then(function (ed) {
   window.ed = ed; window.forms = ed.getPlugin('forms'); return true;
+});
+window.seedReady = AuroraDocs.create('#seed', { id: 'forms-seed', iconPath: '/icons/', langPath: '/lang/',
+  plugins: ['forms'], initialContent: '<div class="ad-form-block"><form class="ad-form" method="post" target="_self"><div class="ad-form-field"><label for="seed_source">Source</label><select id="seed_source" name="source"><option value="Search">Search</option><option value="Other">Other</option></select></div><div class="ad-form-field" data-ad-show-if="source=Other"><label for="seed_other">Other source</label><input id="seed_other" name="other" type="text"></div><div class="ad-form-actions"><button type="submit" class="ad-form-submit" name="submit">Send</button></div></form></div>' }).then(function (ed) {
+  window.seedEd = ed; window.seedPlugin = ed.getPlugin('forms'); return true;
 });
 </script></body></html>`);
 
@@ -36,7 +40,26 @@ const rowCount = () => p.locator('.aurora-dialog[data-modal="forms"] [data-forms
 
 try {
   await p.goto(BASE + '/_forms-test.html', { waitUntil: 'load' });
-  await p.waitForFunction(() => window.forms && window.ed, null, { timeout: 15000 });
+  await p.waitForFunction(() => window.forms && window.ed && window.seedEd && window.seedPlugin, null, { timeout: 15000 });
+
+  // A saved document's conditional fields must be applied on load, without touching a control.
+  const seeded = await p.evaluate(() => {
+    const form = window.seedEd.editable.querySelector('form.ad-form');
+    const wrapper = form.querySelector('[data-ad-show-if]');
+    const control = form.querySelector('[name="other"]');
+    const html = window.seedEd.getHTML();
+    const before = { hidden: wrapper.hidden, disabled: control.disabled };
+    const select = form.querySelector('[name="source"]');
+    select.value = 'Other';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    return { html, before, after: { hidden: wrapper.hidden, disabled: control.disabled } };
+  });
+  check('a saved conditional field is hidden when the editor loads',
+    seeded.before.hidden === true && seeded.before.disabled === false, JSON.stringify(seeded.before));
+  check('a saved conditional field is not stored hidden or disabled',
+    !/\shidden[\s=>]/.test(seeded.html) && !/\sdisabled[\s=>]/.test(seeded.html), seeded.html.slice(0, 240));
+  check('the loaded condition reacts to its controlling field',
+    seeded.after.hidden === false && seeded.after.disabled === false, JSON.stringify(seeded.after));
 
   // Open the builder from the command, and check the default shape.
   await p.evaluate(() => window.ed.exec('forms'));
@@ -58,6 +81,13 @@ try {
   await field('target').selectOption('_blank');
   await field('form-name').fill('signup');
   await field('submit-label').fill('Join now');
+  check('a cross-origin action names its destination',
+    await p.locator('.ad-form-trust').isVisible()
+      && /example\.com/.test(await p.locator('.ad-form-trust').textContent()));
+  await p.locator('[data-forms-action="insert-form"]').click();
+  check('an unconfirmed cross-origin form is not inserted',
+    await p.evaluate(() => window.forms.forms().length) === 0 && await error.isVisible());
+  await p.locator('[data-forms-field="trust"]').check();
   await p.locator('[data-forms-action="insert-form"]').click();
   await dialog('forms').waitFor({ state: 'detached', timeout: 5000 });
 
@@ -107,6 +137,140 @@ try {
   check('readForm round-trips the form settings and elements',
     read && read.action === '/submit' && read.name === 'survey' && read.elements.length === 4
       && read.elements[0].options.join(',') === 'One,Two', JSON.stringify(read));
+
+  // The extended field model: help, default value, limits, pattern and a form direction.
+  const extended = await p.evaluate(() => {
+    const form = window.forms.insertForm({
+      action: '/join', method: 'post', target: '_self', name: 'extended', submitLabel: 'Go',
+      dir: 'rtl', privacy: 'standard',
+      elements: [
+        { type: 'text', label: 'Full name', name: 'full_name', help: 'As on your ID', required: true,
+          autocomplete: 'name', pattern: '[A-Za-z ]+' },
+        { type: 'number', label: 'Age', name: 'age', min: '18', max: '120', step: '1' },
+        { type: 'textarea', label: 'Bio', name: 'bio', rows: 6, value: 'Hello' }
+      ]
+    });
+    const input = form && form.querySelector('input[name="full_name"]');
+    const help = form && form.querySelector('.ad-form-help');
+    return {
+      exists: !!form,
+      dir: form && form.getAttribute('dir'),
+      help: help && help.textContent,
+      described: input && input.getAttribute('aria-describedby') === help.id,
+      autocomplete: input && input.getAttribute('autocomplete'),
+      pattern: input && input.getAttribute('pattern'),
+      min: form && form.querySelector('input[name="age"]').getAttribute('min'),
+      rows: form && form.querySelector('textarea[name="bio"]').getAttribute('rows'),
+      value: form && form.querySelector('textarea[name="bio"]').value,
+      read: form && window.forms.readForm(form)
+    };
+  });
+  check('help text, autofill and limits reach the saved markup',
+    extended.exists && extended.help === 'As on your ID' && extended.described === true
+      && extended.autocomplete === 'name' && extended.pattern === '[A-Za-z ]+'
+      && extended.min === '18' && extended.rows === '6' && extended.value === 'Hello', JSON.stringify(extended));
+  check('the form direction and field settings round-trip',
+    extended.dir === 'rtl' && extended.read.dir === 'rtl' && extended.read.elements[0].help === 'As on your ID'
+      && extended.read.elements[1].max === '120' && extended.read.elements[2].rows === '6', JSON.stringify(extended.read));
+
+  // Conditional fields follow another control.
+  const conditional = await p.evaluate(() => {
+    const form = window.forms.insertForm({
+      action: '/survey', elements: [
+        { type: 'select', label: 'Source', name: 'source', options: ['Search', 'Other'] },
+        { type: 'text', label: 'Other source', name: 'other', showIf: 'source', showIfValue: 'Other' },
+        { type: 'submit', label: 'Send', name: 'submit' }
+      ]
+    });
+    const wrapper = form.querySelector('[data-ad-show-if]');
+    const control = form.querySelector('[name="other"]');
+    const before = { hidden: wrapper.hidden };
+    const beforeValues = window.forms.serialize(form).values;
+    form.querySelector('[name="source"]').value = 'Other';
+    form.querySelector('[name="source"]').dispatchEvent(new Event('change', { bubbles: true }));
+    const after = { hidden: wrapper.hidden, disabled: control.disabled };
+    return { attr: wrapper.getAttribute('data-ad-show-if'), before, after, beforeValues };
+  });
+  check('a conditional field is hidden until its value matches',
+    conditional.attr === 'source=Other' && conditional.before.hidden === true
+      && conditional.after.hidden === false && conditional.after.disabled === false,
+    JSON.stringify(conditional));
+  check('a hidden conditional field is left out of the payload',
+    !('other' in conditional.beforeValues) && conditional.beforeValues.source === 'Search',
+    JSON.stringify(conditional.beforeValues));
+
+  // Accessible validation, serialisation and the submit event.
+  const pipeline = await p.evaluate(() => {
+    const form = window.forms.insertForm({
+      action: '/send', elements: [
+        { type: 'text', label: 'Name', name: 'name', required: true, value: 'Ada' },
+        { type: 'email', label: 'Email', name: 'email', required: true, value: 'not-an-email' },
+        { type: 'submit', label: 'Send', name: 'submit' }
+      ]
+    });
+    const invalid = window.forms.validate(form, { focus: false, summary: false });
+    const email = form.querySelector('[name="email"]');
+    const aria = email.getAttribute('aria-invalid');
+    email.value = 'ada@example.com';
+    const valid = window.forms.validate(form, { focus: false, summary: false });
+    let payload = null;
+    const listener = function (p) { payload = p; };
+    window.ed.on('formsubmit', listener);
+    const submitted = window.forms.submit(form);
+    window.ed.off('formsubmit', listener);
+    return {
+      invalid: invalid.valid, message: invalid.errors[0] && invalid.errors[0].message,
+      aria: aria, valid: valid.valid, ok: submitted.ok,
+      values: payload && payload.values, action: payload && payload.action
+    };
+  });
+  check('validation refuses a bad email and marks the control',
+    pipeline.invalid === false && /valid email/i.test(pipeline.message || '') && pipeline.aria === 'true',
+    JSON.stringify(pipeline));
+  check('validation passes once the value is fixed', pipeline.valid === true && pipeline.ok === true, JSON.stringify(pipeline));
+  check('submit() emits the destination and values',
+    pipeline.action === '/send' && pipeline.values.name === 'Ada' && pipeline.values.email === 'ada@example.com',
+    JSON.stringify(pipeline.values));
+
+  // Strict privacy refuses another origin and sensitive field names.
+  const privacy = await p.evaluate(() => {
+    const count = window.forms.forms().length;
+    const external = window.forms.insertForm({
+      action: 'https://elsewhere.example/post', privacy: 'strict',
+      elements: [{ type: 'text', label: 'Name', name: 'name' }, { type: 'submit', label: 'Send', name: 'submit' }]
+    });
+    const sensitive = window.forms.insertForm({
+      privacy: 'strict',
+      elements: [{ type: 'text', label: 'Card number', name: 'card_number' }, { type: 'submit', label: 'Send', name: 'submit' }]
+    });
+    const local = window.forms.insertForm({
+      action: '/local', privacy: 'strict',
+      elements: [{ type: 'email', label: 'Email', name: 'email', autocomplete: 'email' }, { type: 'submit', label: 'Send', name: 'submit' }]
+    });
+    return {
+      count: count, after: window.forms.forms().length, external: !!external, sensitive: !!sensitive,
+      local: !!local,
+      auto: local && local.querySelector('[name="email"]').getAttribute('autocomplete')
+    };
+  });
+  check('strict privacy refuses another origin and sensitive names',
+    privacy.external === false && privacy.sensitive === false && privacy.after === privacy.count + 1,
+    JSON.stringify(privacy));
+  check('strict privacy keeps a local form and defaults autofill',
+    privacy.local === true && privacy.auto === 'email', JSON.stringify(privacy));
+
+  // The shared sanitiser keeps the conditional selector but drops an unsafe one.
+  const sanitized = await p.evaluate(() => ({
+    html: window.ed.getHTML(),
+    bad: AuroraDocs.sanitize('<form data-ad-show-if="a<b"><input name="x"></form>'),
+    secret: AuroraDocs.sanitize('<form><input type="password" name="pw"><input type="file" name="upload"></form>')
+  }));
+  check('saved HTML keeps conditional fields',
+    /data-ad-show-if="source=Other"/.test(sanitized.html), sanitized.html.slice(0, 300));
+  check('the sanitiser drops a malformed conditional selector',
+    !/data-ad-show-if/.test(sanitized.bad), sanitized.bad);
+  check('the sanitiser refuses password and file inputs',
+    !/type="(password|file)"/.test(sanitized.secret), sanitized.secret);
 
   // Right-click the first input: the context menu offers form and element editing.
   const formSelector = '.aurora-editable form.ad-form';
@@ -169,6 +333,64 @@ try {
     return event.defaultPrevented;
   });
   check('submitting a form in the editor is prevented', prevented === true);
+
+  // Inserting above an existing form must return the new form, not the old one now in last place.
+  const above = await p.evaluate(() => {
+    const ed = window.ed;
+    const paragraph = ed.editable.querySelector('p');
+    const range = document.createRange();
+    range.setStart(paragraph.firstChild || paragraph, 0);
+    range.collapse(true);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    ed.editable.focus();
+    const before = window.forms.forms();
+    const oldAction = before[0].getAttribute('action');
+    const inserted = window.forms.insertForm({
+      action: '/above', method: 'post', name: 'above', submitLabel: 'Send',
+      elements: [{ type: 'text', label: 'Top', name: 'top' }, { type: 'submit', label: 'Send', name: 'submit' }]
+    });
+    const after = window.forms.forms();
+    return {
+      before: before.length, after: after.length,
+      returned: inserted && inserted.getAttribute('action'),
+      returnedIsFirst: inserted === after[0],
+      first: after[0] && after[0].getAttribute('action'),
+      oldStillSecond: after[1] === before[0],
+      oldAction: oldAction, oldActionAfter: before[0].getAttribute('action')
+    };
+  });
+  check('a form inserted above an existing one is identified as the new form',
+    above.after === above.before + 1 && above.returned === '/above' && above.returnedIsFirst === true
+      && above.first === '/above', JSON.stringify(above));
+  check('the existing form below keeps its settings',
+    above.oldStillSecond === true && above.oldAction === above.oldActionAfter, JSON.stringify(above));
+
+  // A new form keeps an unsaved draft, and the survey template fills the builder.
+  await p.evaluate(() => window.ed.exec('forms'));
+  await dialog('forms').waitFor({ state: 'visible', timeout: 5000 });
+  await field('template').selectOption('survey');
+  await p.locator('[data-forms-action="apply-template"]').click();
+  check('the survey template fills the builder', await rowCount() === 5, await rowCount());
+  await p.locator('.aurora-dialog[data-modal="forms"] .ad-form-modal-foot .aurora-btn').click();
+  await dialog('forms').waitFor({ state: 'detached', timeout: 5000 });
+
+  await p.evaluate(() => window.ed.exec('forms'));
+  await dialog('forms').waitFor({ state: 'visible', timeout: 5000 });
+  check('an unsaved new form offers its draft back', await p.locator('.ad-form-draft').isVisible());
+  await p.locator('[data-forms-action="restore-draft"]').click();
+  check('restoring the draft restores its fields', await rowCount() === 5, await rowCount());
+  await p.locator('.aurora-dialog[data-modal="forms"] .ad-form-modal-foot .aurora-btn').click();
+  await dialog('forms').waitFor({ state: 'detached', timeout: 5000 });
+
+  await p.evaluate(() => window.ed.exec('forms'));
+  await dialog('forms').waitFor({ state: 'visible', timeout: 5000 });
+  await p.locator('[data-forms-action="discard-draft"]').click();
+  check('discarding the draft removes it from storage',
+    await p.evaluate(() => !localStorage.getItem('aurora-forms-draft:forms-test')));
+  await p.locator('.aurora-dialog[data-modal="forms"] .ad-form-modal-foot .aurora-btn').click();
+  await dialog('forms').waitFor({ state: 'detached', timeout: 5000 });
 
   const saved = await p.evaluate(() => window.ed.getHTML());
   check('saved HTML keeps the form and its controls',

@@ -24,7 +24,7 @@ export const ALLOWED_TAGS = [
 ];
 
 export const ALLOWED_ATTRS = {
-  '*': ['class', 'style', 'id', 'title', 'dir', 'lang'],
+  '*': ['class', 'style', 'id', 'title', 'dir', 'lang', 'aria-describedby'],
   a: ['href', 'target', 'rel'],
   img: ['src', 'srcset', 'sizes', 'alt', 'width', 'height', 'loading', 'decoding', 'data-decorative', 'data-aurora-slot', 'data-aurora-no-resize', 'data-rotate'],
   video: ['src', 'poster', 'controls', 'autoplay', 'loop', 'muted', 'preload', 'width', 'height', 'playsinline'],
@@ -61,7 +61,7 @@ const DROP_WITH_CONTENT = new Set(['script', 'style', 'iframe', 'object', 'embed
   'frame', 'frameset', 'applet', 'svg', 'math', 'link', 'meta', 'base']);
 const URL_ATTRS = new Set(['href', 'src', 'poster', 'action']);
 const STYLE_SET = new Set(ALLOWED_STYLES);
-const DATA_ATTR = /^data-(mention|mention-id|figure-caption|note)$/;
+const DATA_ATTR = /^data-(mention|mention-id|figure-caption|note|ad-show-if)$/;
 const CLASS_PATTERN = /^[\w-]{1,64}$/;
 const STYLE_VALUE_DENY = /url\s*\(|expression\s*\(|javascript:|@import|\\/i;
 const TRANSFORM_OK = /^rotate\(\s*-?\d{1,3}(\.\d+)?deg\s*\)$/;
@@ -151,6 +151,11 @@ function cleanAttrs(tag, rawAttrs, issues, opts = {}) {
     const an = name.toLowerCase();
     if (an.indexOf('on') === 0) { issues.push({ level: 'warning', message: 'dropped event handler ' + an }); continue; }
     if (!allowed.includes(an) && !DATA_ATTR.test(an)) continue;
+    if (an === 'data-ad-show-if'
+      && !/^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,63}=[^\u0000-\u001F\u007F<>]{0,160}$/.test(value)) {
+      issues.push({ level: 'warning', message: 'dropped invalid ' + an });
+      continue;
+    }
     if (an === 'style') {
       const st = cleanStyle(value);
       if (st) out.push(['style', st]);

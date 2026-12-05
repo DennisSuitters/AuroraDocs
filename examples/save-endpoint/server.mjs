@@ -36,9 +36,35 @@ for (const file of ['js/auroradocs.js', 'js/aurora-sanitize.js']) {
 const sanitize = (html) => dom.window.AuroraDocs.sanitize(html);
 const checksum = (text) => 'sha256:' + crypto.createHash('sha256').update(text, 'utf8').digest('hex');
 
-function send(res, status, body) {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
+function send(res, status, body, headers) {
+  res.writeHead(status, Object.assign({
+    'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff'
+  }, headers || {}));
   res.end(JSON.stringify(body));
+}
+
+// If-Match preconditions, so two writers cannot silently replace each other.
+function precondition(value) {
+  const v = String(value || '').trim();
+  return v ? v.replace(/^W\//i, '').replace(/^"|"$/g, '') : '';
+}
+function storedChecksum(id) {
+  const file = path.join(OUT, id + '.html');
+  return fs.existsSync(file) ? checksum(fs.readFileSync(file, 'utf8')) : null;
+}
+
+// Serialise the precondition check and the write per document. Two requests carrying the same
+// If-Match must not both read the old checksum and then both write; the second has to see the
+// first save and answer 412. The handler's filesystem work is synchronous today, but the queue
+// makes the ordering a property of the endpoint rather than of that accident.
+const documentQueues = new Map();
+function withDocumentLock(id, task) {
+  const previous = documentQueues.get(id) || Promise.resolve();
+  const run = previous.then(task);
+  const tail = run.catch(() => {});
+  documentQueues.set(id, tail);
+  tail.then(() => { if (documentQueues.get(id) === tail) documentQueues.delete(id); });
+  return run;
 }
 
 // Read a saved document back with its sidecar. A save written before checksums existed is
@@ -80,7 +106,9 @@ const server = http.createServer(async (req, res) => {
     const id = String(requestUrl.searchParams.get('id') || '').replace(/[^A-Za-z0-9_-]/g, '');
     if (!id) return send(res, 405, { ok: false, error: 'Use POST, or GET with an id' });
     const saved = readSaved(id);
-    return saved ? send(res, saved.ok ? 200 : 409, saved) : send(res, 404, { ok: false, error: 'Not found' });
+    return saved
+      ? send(res, saved.ok ? 200 : 409, saved, saved.checksum ? { ETag: '"' + saved.checksum + '"' } : undefined)
+      : send(res, 404, { ok: false, error: 'Not found' });
   }
   if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'Use POST' });
   let body;
@@ -120,22 +148,33 @@ const server = http.createServer(async (req, res) => {
   if (!['html', 'plain', 'email'].includes(markup)) {
     return send(res, 400, { ok: false, error: 'Unknown markup profile' });
   }
-  const clean = sanitize(html);
-  const digest = checksum(clean);
+  return withDocumentLock(id, () => {
+    fs.mkdirSync(OUT, { recursive: true });
+    const current = storedChecksum(id);
+    const expected = precondition(req.headers['if-match'] || form.get('expectedChecksum'));
+    const conflict = () => send(res, 412, {
+      ok: false, id, error: 'conflict', current
+    }, current ? { ETag: '"' + current + '"' } : undefined);
+    if (expected && expected !== current) return conflict();
 
-  fs.mkdirSync(OUT, { recursive: true });
-  const saved = new Date().toISOString();
-  const writeAtomic = (name, text) => {
-    const target = path.join(OUT, name);
-    const tmp = target + '.' + process.pid + '.' + Math.random().toString(36).slice(2) + '.tmp';
-    fs.writeFileSync(tmp, text, 'utf8');
-    fs.renameSync(tmp, target);
-  };
-  writeAtomic(id + '.html', clean);
-  writeAtomic(id + '.markup.json', JSON.stringify({ version: 1, markup, saved, checksum: digest, checksumAlgorithm: 'sha256' }) + '\n');
-  // The plain sidecar stays for endpoints and scripts written against the first save contract.
-  writeAtomic(id + '.markup', markup + '\n');
-  send(res, 200, { ok: true, id, markup, markupVersion: 1, bytes: Buffer.byteLength(clean), saved, checksum: digest });
+    const clean = sanitize(html);
+    const digest = checksum(clean);
+    const saved = new Date().toISOString();
+    const writeAtomic = (name, text) => {
+      const target = path.join(OUT, name);
+      const tmp = target + '.' + process.pid + '.' + Math.random().toString(36).slice(2) + '.tmp';
+      fs.writeFileSync(tmp, text, 'utf8');
+      fs.renameSync(tmp, target);
+    };
+    writeAtomic(id + '.html', clean);
+    writeAtomic(id + '.markup.json', JSON.stringify({ version: 1, markup, saved, checksum: digest, checksumAlgorithm: 'sha256' }) + '\n');
+    // The plain sidecar stays for endpoints and scripts written against the first save contract.
+    writeAtomic(id + '.markup', markup + '\n');
+    send(res, 200, { ok: true, id, markup, markupVersion: 1, bytes: Buffer.byteLength(clean), saved, checksum: digest },
+      { ETag: '"' + digest + '"' });
+  }).catch(() => {
+    if (!res.headersSent) send(res, 500, { ok: false, error: 'Could not save' });
+  });
 });
 
 server.listen(PORT, '127.0.0.1', () => {

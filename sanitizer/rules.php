@@ -71,6 +71,7 @@ return array(
             "title",
             "dir",
             "lang",
+            "aria-describedby",
         ),
         "a" => array(
             "href",
@@ -265,7 +266,7 @@ return array(
         "img" => "^(https?:|mailto:|tel:|sms:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|svg\\+xml|bmp)|video/|audio/))",
     ),
     "dropWithContent" => "^(script|style|iframe|object|embed|noscript|template|frame|frameset|applet|svg|math|link|meta|base)$",
-    "dataAttrPattern" => "^data-(mention|mention-id|figure-caption|note)$",
+    "dataAttrPattern" => "^data-(mention|mention-id|figure-caption|note|ad-show-if)$",
     "classPattern" => "^[\\w-]{1,64}$",
     "classPrefixDeny" => "aurora-",
     "styleValueDeny" => "url\\s*\\(|expression\\s*\\(|javascript:|@import|\\\\",

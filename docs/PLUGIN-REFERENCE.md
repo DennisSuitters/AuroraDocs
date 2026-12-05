@@ -641,21 +641,63 @@ Cell text is copied as text, never run as HTML, and the result passes through th
 ### Forms plugin
 
 The `forms` plugin builds an accessible HTML form without leaving the editor. Its toolbar button
-  opens a builder modal for the form as a whole: `action` URL, `method` (`POST` or `GET`) and
-  `target` (`_self` or `_blank`), then the fields. Each field has a type, a label,
-  a name, a required flag and type-specific settings such as placeholder, options for a select or
-  radio group, and rows for a textarea.
+  opens a builder modal for the form as a whole: `action` URL, `method` (`POST` or `GET`),
+  `target` (`_self` or `_blank`), text direction, privacy mode, an optional name and the submit
+  label, then the fields. Each field has a type, a label, a name, a required flag, help text, a
+  default value, an autofill hint and type-specific settings: placeholder, options for a select or
+  radio group, rows for a textarea, minimum, maximum and step for a number or date, and a pattern
+  for text fields.
 
 The builder inserts `<form class="ad-form">` with the fields wrapped in
   `<div class="ad-form-field">`, so a site stylesheet can target it. Labels are real `<label>`
-  elements tied to their control, and a group of radios or checkboxes uses a `<fieldset>` and
-  `<legend>`. The saved form is ordinary markup; a site still needs its own server endpoint for the
-  `action`, and the editor never submits the document through a form.
+  elements tied to their control, help text is linked with `aria-describedby`, and a group of
+  radios or checkboxes uses a `<fieldset>` and `<legend>`. The saved form is ordinary markup; a site
+  still needs its own server endpoint for the `action`.
 
-Right-click a field inside the editor for quick edits: **Edit field**, **Duplicate**, **Move up**,
-  **Move down** and **Remove**. The same actions are available from the builder. The form itself
-  opens in the builder from its context menu too. The plugin only runs in HTML markup; email output
-  strips form controls, so the profile deactivates it.
+**Conditional fields.** A field can show only while another field has a given value. The builder
+  records that as `data-ad-show-if="field=value"` on the field wrapper, and the plugin shows or
+  hides the field as the reader types. The same conditions are applied when a saved document loads
+  and after content is replaced, so a reader never sees every field until touching a control.
+  Hidden fields are not serialised and are skipped by validation. The `survey` template uses this
+  for its "Other" answer.
+
+**Validation.** `validate(form)` checks every visible control with the browser's constraint
+  validation, writes the plugin's own translated messages, marks the control `aria-invalid`, focuses
+  the first problem and announces the summary through the editor's live status output. A submit
+  inside the editor is cancelled by default and runs that validation, so a required-field pass never
+  navigates away from an unsaved document.
+
+**Submission.** `submit` decides what a submit does while editing:
+
+| Value | Behaviour |
+| --- | --- |
+| `'block'` (default) | Cancel the submit and validate. The writer saves and opens the published page to send it. |
+| `'event'` | Cancel the submit, validate, then emit `formsubmit` on the editor with the destination and values. |
+
+`serialize(form)` returns `{ action, method, target, dir, values }`, where repeated
+  names become arrays and disabled or unchecked controls are left out. `submit(form)` validates,
+  then emits `formsubmit` with that payload and returns `{ ok, payload }` (or `{ ok: false, errors }`).
+
+**Trust and privacy.** The builder names the host an action sends data to. A cross-origin action
+  shows a warning and needs the **I trust this destination** confirmation before the form is
+  inserted, so a pasted address cannot quietly receive a reader's answers. `privacy: 'strict'`
+  refuses cross-origin actions (unless `allowExternal` is set), refuses field names that suggest
+  credentials, payment or identity numbers, and defaults autofill to `off`. Password and file
+  inputs are never offered, and the sanitiser drops both types.
+
+**Templates and drafts.** A new form starts blank, contact, sign-up or survey. While a
+  new form is being built, closing the builder keeps the unfinished shape on this device; the next
+  builder shows **Restore draft** and **Discard**. Nothing is stored for an existing form, and a
+  successful insert clears the draft.
+
+**Direction.** A form can inherit the page's direction or set `dir="ltr"` or `dir="rtl"` itself.
+  Labels, help text and option rows are bidi-safe, so a right-to-left form reads correctly inside a
+  left-to-right page (and the reverse). The plugin ships English and German strings.
+
+Right-click a field inside the editor for quick edits: **Edit field**, **Duplicate**, **Add element
+  after** and **Remove**. The same actions are available from the builder. The form itself opens in
+  the builder from its context menu too. The plugin only runs in HTML markup; email output strips
+  form controls, so the profile deactivates it.
 
 ```js
 AuroraDocs.create('#editor', {
@@ -664,22 +706,33 @@ AuroraDocs.create('#editor', {
     forms: {
       defaultAction: '/contact',
       // null allows every type; list the ones the endpoint accepts to narrow the builder.
-      allowedTypes: ['text', 'email', 'textarea', 'select', 'checkbox']
+      allowedTypes: ['text', 'email', 'textarea', 'select', 'checkbox'],
+      submit: 'event',        // or 'block' (default)
+      privacy: 'strict',      // refuses other origins and sensitive field names
+      allowExternal: false,
+      drafts: true,
+      templates: true
     }
   }
 });
+editor.on('formsubmit', function (payload) {
+  // payload.values, payload.action, payload.method, payload.target, payload.dir
+});
 ```
 
-Options: `defaultAction` (default `''`, prefilled in the builder) and `allowedTypes` (default
-  `null`, which allows `text`, `email`, `url`, `tel`, `number`, `password`, `search`, `date`,
-  `textarea`, `select`, `radio`, `checkbox` and `submit`).
+Options: `defaultAction` (default `''`, prefilled in the builder), `allowedTypes` (default `null`,
+  which allows `text`, `email`, `url`, `tel`, `number`, `date`, `textarea`, `select`, `radio`,
+  `checkbox` and `submit`), `submit` (default `'block'`), `privacy` (default `'standard'`),
+  `allowExternal` (default `false`), `drafts` and `templates` (both default `true`).
 
 Methods on the plugin API, from `editor.getPlugin('forms')`: `openBuilder(form)` opens the builder,
   with an existing form to edit or empty for a new one; `insertForm(config)` inserts a form and
   returns its element; `editForm(form)` opens the element editor; `elementAt(node)` returns the form
-  field containing a node; `readForm(form)` returns the form's configuration; and `forms()` lists
-  the forms in the document. A submit event inside the editor is cancelled, so a required-field
-  validation pass never navigates away from an unsaved document.
+  field containing a node; `readForm(form)` returns the form's configuration; `forms()` lists the
+  forms in the document; `actionInfo(url)` reports where an action sends data (`empty`, `internal`,
+  `external` or `invalid`, with its host and origin); `validate(form, { focus, summary })` returns
+  `{ valid, errors }`; `serialize(form)` returns the values a submit would send; `submit(form)`
+  validates and emits `formsubmit`; and `applyConditions(form)` re-runs the conditional fields.
 
 ### OpenStreetMap plugin
 

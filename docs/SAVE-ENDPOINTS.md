@@ -52,6 +52,29 @@ A successful save response is JSON with `ok: true` plus whatever the host wants 
 (`bytes`, `saved` and `checksum` in the references). Non-2xx responses, or `ok: false`, make `save()`
 reject and leave the draft in place, so the writer does not lose work.
 
+## Concurrent saves
+
+Both references accept HTTP preconditions, so two tabs or two writers cannot silently replace each
+other's work. The checksum of the stored HTML is the version token: `GET` returns it in the `ETag`
+header and in `checksum`, and a save can send it back.
+
+| Request | Meaning |
+| --- | --- |
+| `If-Match: "sha256:…"` | Save only if the stored HTML still has that checksum. |
+| `expectedChecksum` form field | The same value for a native form post that cannot set headers. |
+
+A failed precondition answers `412` with `{ ok: false, id, error: 'conflict', current }`, where
+  `current` is the checksum now on the server (`null` when nothing is stored). The stored HTML
+  and its sidecar are left untouched. A save response carries the new checksum in `ETag`, so the
+  next write can use it without another read.
+
+Both references serialise the precondition check and the write per document. The Node endpoint
+  queues saves for the same id, and the PHP endpoint holds an exclusive `flock` on `<id>.lock` from
+  the check through the last sidecar write. Two requests carrying the same `If-Match` therefore
+  cannot both pass: the second waits, sees the first save's checksum and answers `412`. The
+  concurrent-request check starts the PHP endpoint with several workers and asserts one `200` and
+  one `412`, so the guard is exercised by more than a single-threaded server.
+
 ```js
 AuroraDocs.create('#editor', {
   id: 'handbook',
