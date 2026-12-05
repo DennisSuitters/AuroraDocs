@@ -47,7 +47,7 @@ const CASES = [
   { name: 'youtube embed keeps no srcdoc', html: '<iframe src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ" srcdoc="<script>x</script>"></iframe>', absent: [/srcdoc/i], present: [/youtube-nocookie/] },
   { name: 'svg element is removed with its content', html: '<svg onload="alert(1)"><circle/></svg><p>after</p>', absent: [/<svg/i, /onload/i, /<circle/i], present: [/<p>after<\/p>/] },
   { name: 'template content is removed', html: '<template><script>alert(1)</script></template><p>x</p>', absent: [/<template/i, /<script/i] },
-  { name: 'form controls are removed', html: '<form action="/x"><input value="1"><button>b</button></form>', absent: [/<form/i, /<input/i, /<button/i] },
+  { name: 'form controls stay while handlers go', html: '<form action="/x"><input value="1" onfocus="alert(1)"><button>b</button></form>', absent: [/onfocus/i], present: [/<form/, /<input/, /<button/] },
   { name: 'html comments are removed', html: '<!--<script>alert(1)</script>--><p>x</p>', absent: [/<!--/, /<script/i] },
 
   // event handlers, in every spelling the audit found
@@ -102,7 +102,7 @@ function structural(html) {
   for (const el of body.querySelectorAll('*')) {
     for (const a of el.attributes) if (/^on/i.test(a.name)) bad.push(el.nodeName + '@' + a.name);
   }
-  if (body.querySelector('script,style,object,embed,noscript,form,input,button,textarea,select,svg,math,link,meta,base')) bad.push('forbidden element');
+  if (body.querySelector('script,style,object,embed,noscript,svg,math,link,meta,base')) bad.push('forbidden element');
   for (const el of body.querySelectorAll('[href],[src],[poster]')) {
     const v = (el.getAttribute('href') || el.getAttribute('src') || el.getAttribute('poster') || '')
       .replace(/[\s\u0000-\u001F]/g, '').toLowerCase();

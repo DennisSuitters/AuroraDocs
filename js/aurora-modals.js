@@ -671,6 +671,35 @@
       ok.focus();
     });
 
+    // A writer-facing view of the document contract: why a link cannot be inserted, why a plugin
+    // is off, and which save-metadata version the reference endpoints will write.
+    this.registerModal('profile', function (api) {
+      var ed = this;
+      var info = ed.profileInfo ? ed.profileInfo() : { markup: ed.markup, linkTypes: [], activePlugins: [], skippedPlugins: {}, metadataVersion: 1 };
+      var labels = {
+        html: ed.t('profileHtml'), email: ed.t('profileEmail'), plain: ed.t('profilePlain')
+      };
+      function row(label, value) {
+        return make('div', { class: 'aurora-profile-row' }, [
+          make('span', { class: 'aurora-profile-key', text: label }),
+          make('span', { class: 'aurora-profile-value', text: value })
+        ]);
+      }
+      var skipped = Object.keys(info.skippedPlugins);
+      var body = make('div', { class: 'aurora-profile-dialog' }, [
+        row(ed.t('profileCurrent'), labels[info.markup] || info.markup),
+        row(ed.t('profileLinks'), info.linkTypes.length ? info.linkTypes.join(', ') : ed.t('profileNone')),
+        row(ed.t('profilePlugins'), info.activePlugins.length ? info.activePlugins.join(', ') : ed.t('profileNone')),
+        skipped.length ? row(ed.t('profileSkipped'), skipped.map(function (name) {
+          return name + ' (' + (info.skippedPlugins[name] || []).join(', ') + ')';
+        }).join(', ')) : null,
+        row(ed.t('profileMetadata'), String(info.metadataVersion)),
+        make('p', { class: 'aurora-hint', text: ed.t('profileHint') })
+      ]);
+      api.body.appendChild(body);
+      footButtons(api, ed.t('close'), api.close);
+    });
+
     this.registerModal('filemanager', function (api, opts) {
       // AuroraFM (vendor/fm.min.js) is mounted into the dialog body. Used by
       // openFileManager when the dialog must stack above an AuroraBox session.

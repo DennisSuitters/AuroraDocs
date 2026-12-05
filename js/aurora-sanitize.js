@@ -58,7 +58,18 @@
       "td",
       "th",
       "colgroup",
-      "col"
+      "col",
+      "form",
+      "fieldset",
+      "legend",
+      "label",
+      "input",
+      "select",
+      "option",
+      "optgroup",
+      "textarea",
+      "button",
+      "datalist"
     ],
     "attrs": {
       "*": [
@@ -137,6 +148,89 @@
       ],
       "colgroup": [
         "span"
+      ],
+      "form": [
+        "action",
+        "method",
+        "target",
+        "enctype",
+        "autocomplete",
+        "novalidate",
+        "name",
+        "rel"
+      ],
+      "fieldset": [
+        "disabled",
+        "name"
+      ],
+      "legend": [],
+      "label": [
+        "for"
+      ],
+      "input": [
+        "type",
+        "name",
+        "value",
+        "placeholder",
+        "required",
+        "disabled",
+        "readonly",
+        "checked",
+        "min",
+        "max",
+        "step",
+        "pattern",
+        "autocomplete",
+        "minlength",
+        "maxlength",
+        "size",
+        "multiple",
+        "accept",
+        "list"
+      ],
+      "select": [
+        "name",
+        "required",
+        "disabled",
+        "multiple",
+        "size",
+        "autocomplete"
+      ],
+      "option": [
+        "value",
+        "selected",
+        "disabled",
+        "label"
+      ],
+      "optgroup": [
+        "label",
+        "disabled"
+      ],
+      "textarea": [
+        "name",
+        "rows",
+        "cols",
+        "placeholder",
+        "required",
+        "disabled",
+        "readonly",
+        "minlength",
+        "maxlength",
+        "autocomplete",
+        "wrap"
+      ],
+      "button": [
+        "type",
+        "name",
+        "value",
+        "disabled",
+        "formmethod",
+        "formtarget",
+        "formenctype",
+        "formnovalidate"
+      ],
+      "datalist": [
+        "id"
       ]
     },
     "styles": [
@@ -170,14 +264,15 @@
     "urlAttrs": [
       "href",
       "src",
-      "poster"
+      "poster",
+      "action"
     ],
     "schemes": {
       "href": "^(https?:|mailto:|tel:|sms:|#|/|\\.|[^:]*$)",
       "default": "^(https?:|mailto:|tel:|sms:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|bmp)|video/|audio/))",
       "img": "^(https?:|mailto:|tel:|sms:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|svg\\+xml|bmp)|video/|audio/))"
     },
-    "dropWithContent": "^(script|style|iframe|object|embed|noscript|template|frame|frameset|applet|form|input|button|select|textarea|svg|math|link|meta|base)$",
+    "dropWithContent": "^(script|style|iframe|object|embed|noscript|template|frame|frameset|applet|svg|math|link|meta|base)$",
     "dataAttrPattern": "^data-(mention|mention-id|figure-caption|note)$",
     "classPattern": "^[\\w-]{1,64}$",
     "classPrefixDeny": "aurora-",
@@ -378,6 +473,64 @@
     if (name === 'a' && el.getAttribute('target') && el.getAttribute('target') !== '_blank' && el.getAttribute('target') !== '_self') {
       el.removeAttribute('target');
     }
+    cleanFormAttributes(el, name);
+  }
+
+  // Form controls are allowed so the forms plugin can save a real form. The attributes that decide
+  // where data goes or what a control does are pinned to a short safe set; everything else is just
+  // text. Form controls never execute script, and a URL-valued action still goes through safeUrl().
+  var FORM_TAGS = { form: 1, fieldset: 1, legend: 1, label: 1, input: 1, select: 1, option: 1,
+    optgroup: 1, textarea: 1, button: 1, datalist: 1 };
+  var INPUT_TYPES = { text: 1, email: 1, search: 1, tel: 1, url: 1, number: 1, range: 1, date: 1,
+    time: 1, 'datetime-local': 1, month: 1, week: 1, color: 1, checkbox: 1, radio: 1, submit: 1,
+    reset: 1, button: 1 };
+  var FORM_ENCTYPES = { 'application/x-www-form-urlencoded': 1, 'multipart/form-data': 1, 'text/plain': 1 };
+  var FORM_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,63}$/;
+  function dropInvalid(el, attr, ok) { if (!ok) el.removeAttribute(attr); }
+  function cleanFormAttributes(el, name) {
+    if (!FORM_TAGS[name]) return;
+    if (name === 'form') {
+      var method = String(el.getAttribute('method') || '').toLowerCase();
+      if (method && method !== 'get' && method !== 'post') el.removeAttribute('method');
+      var target = el.getAttribute('target');
+      if (target && ['_self', '_blank', '_parent', '_top'].indexOf(target) < 0) el.removeAttribute('target');
+      var enctype = String(el.getAttribute('enctype') || '').toLowerCase();
+      if (enctype && !FORM_ENCTYPES[enctype]) el.removeAttribute('enctype');
+      if (el.getAttribute('target') === '_blank') el.setAttribute('rel', 'noopener noreferrer');
+    }
+    if (name === 'input') {
+      var type = String(el.getAttribute('type') || 'text').toLowerCase();
+      if (!INPUT_TYPES[type]) el.removeAttribute('type');
+      else if (type !== 'text') el.setAttribute('type', type);
+    }
+    if (name === 'button') {
+      var btype = String(el.getAttribute('type') || 'submit').toLowerCase();
+      if (btype !== 'submit' && btype !== 'reset' && btype !== 'button') el.removeAttribute('type');
+      var bmethod = String(el.getAttribute('formmethod') || '').toLowerCase();
+      if (bmethod && bmethod !== 'get' && bmethod !== 'post') el.removeAttribute('formmethod');
+      var btarget = el.getAttribute('formtarget');
+      if (btarget && ['_self', '_blank', '_parent', '_top'].indexOf(btarget) < 0) el.removeAttribute('formtarget');
+    }
+    if (name === 'input' || name === 'select' || name === 'textarea' || name === 'button') {
+      var fieldName = el.getAttribute('name');
+      if (fieldName !== null) dropInvalid(el, 'name', FORM_NAME.test(fieldName));
+    }
+    ['rows', 'cols', 'size', 'minlength', 'maxlength', 'span'].forEach(function (attr) {
+      if (!el.hasAttribute(attr)) return;
+      var n = Number(el.getAttribute(attr));
+      if (!isFinite(n) || n < 0 || n > 10000) el.removeAttribute(attr);
+      else el.setAttribute(attr, String(Math.floor(n)));
+    });
+    ['min', 'max', 'step'].forEach(function (attr) {
+      var v = el.getAttribute(attr);
+      if (v !== null && (v.length > 40 || /[\u0000-\u001F\u007F<>]/.test(v))) el.removeAttribute(attr);
+    });
+    var pattern = el.getAttribute('pattern');
+    if (pattern !== null && (pattern.length > 200 || /[\u0000-\u001F\u007F]/.test(pattern))) el.removeAttribute('pattern');
+    var list = el.getAttribute('list');
+    if (list !== null && !FORM_NAME.test(list)) el.removeAttribute('list');
+    var forId = el.getAttribute('for');
+    if (forId !== null && !FORM_NAME.test(forId)) el.removeAttribute('for');
   }
 
   /**

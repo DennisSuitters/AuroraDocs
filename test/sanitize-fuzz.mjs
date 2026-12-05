@@ -58,7 +58,7 @@ function structural(body) {
   for (const el of body.querySelectorAll('*')) {
     for (const attr of el.attributes) if (/^on/i.test(attr.name)) bad.push(el.nodeName + '@' + attr.name);
   }
-  if (body.querySelector('script,style,object,embed,noscript,form,input,button,svg,math,link,meta,base')) bad.push('forbidden element');
+  if (body.querySelector('script,style,object,embed,noscript,svg,math,link,meta,base')) bad.push('forbidden element');
   for (const el of body.querySelectorAll('[href],[src],[poster]')) {
     const v = (el.getAttribute('href') || el.getAttribute('src') || el.getAttribute('poster') || '')
       .replace(/[\s\u0000-\u001F]/g, '').toLowerCase();

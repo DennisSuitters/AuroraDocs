@@ -14,6 +14,7 @@
  * `sanitizer/sanitize.php` instead; both read the same policy.
  */
 import http from 'node:http';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,13 +34,54 @@ for (const file of ['js/auroradocs.js', 'js/aurora-sanitize.js']) {
   dom.window.eval(fs.readFileSync(path.join(ROOT, file), 'utf8'));
 }
 const sanitize = (html) => dom.window.AuroraDocs.sanitize(html);
+const checksum = (text) => 'sha256:' + crypto.createHash('sha256').update(text, 'utf8').digest('hex');
 
 function send(res, status, body) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
   res.end(JSON.stringify(body));
 }
 
+// Read a saved document back with its sidecar. A save written before checksums existed is
+// upgraded on read: the profile comes from the legacy `.markup` file, and the sidecar gains a
+// checksum so the next reader can tell whether the HTML and its metadata still match.
+function readSaved(id) {
+  const htmlFile = path.join(OUT, id + '.html');
+  if (!fs.existsSync(htmlFile)) return null;
+  const html = fs.readFileSync(htmlFile, 'utf8');
+  let meta = null;
+  let migrated = false;
+  try {
+    meta = JSON.parse(fs.readFileSync(path.join(OUT, id + '.markup.json'), 'utf8'));
+  } catch (err) {
+    const legacy = path.join(OUT, id + '.markup');
+    const markup = fs.existsSync(legacy) ? fs.readFileSync(legacy, 'utf8').trim() : 'html';
+    meta = { version: 1, markup: ['html', 'plain', 'email'].includes(markup) ? markup : 'html', saved: null };
+    migrated = true;
+  }
+  const actual = checksum(html);
+  if (meta.checksum && meta.checksum !== actual) {
+    return { ok: false, id, error: 'Saved HTML does not match its metadata checksum' };
+  }
+  if (!meta.checksum) {
+    meta.checksum = actual;
+    meta.checksumAlgorithm = 'sha256';
+    migrated = true;
+    const target = path.join(OUT, id + '.markup.json');
+    const tmp = target + '.' + process.pid + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(meta) + '\n', 'utf8');
+    fs.renameSync(tmp, target);
+  }
+  return { ok: true, id, html, markup: meta.markup, markupVersion: meta.version || 1, saved: meta.saved, checksum: actual, checksumValid: true, migrated };
+}
+
 const server = http.createServer(async (req, res) => {
+  const requestUrl = new URL(req.url || '/', 'http://localhost');
+  if (req.method === 'GET' && requestUrl.pathname === '/save') {
+    const id = String(requestUrl.searchParams.get('id') || '').replace(/[^A-Za-z0-9_-]/g, '');
+    if (!id) return send(res, 405, { ok: false, error: 'Use POST, or GET with an id' });
+    const saved = readSaved(id);
+    return saved ? send(res, saved.ok ? 200 : 409, saved) : send(res, 404, { ok: false, error: 'Not found' });
+  }
   if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'Use POST' });
   let body;
   try {
@@ -79,6 +121,7 @@ const server = http.createServer(async (req, res) => {
     return send(res, 400, { ok: false, error: 'Unknown markup profile' });
   }
   const clean = sanitize(html);
+  const digest = checksum(clean);
 
   fs.mkdirSync(OUT, { recursive: true });
   const saved = new Date().toISOString();
@@ -89,10 +132,10 @@ const server = http.createServer(async (req, res) => {
     fs.renameSync(tmp, target);
   };
   writeAtomic(id + '.html', clean);
-  writeAtomic(id + '.markup.json', JSON.stringify({ version: 1, markup, saved }) + '\n');
+  writeAtomic(id + '.markup.json', JSON.stringify({ version: 1, markup, saved, checksum: digest, checksumAlgorithm: 'sha256' }) + '\n');
   // The plain sidecar stays for endpoints and scripts written against the first save contract.
   writeAtomic(id + '.markup', markup + '\n');
-  send(res, 200, { ok: true, id, markup, markupVersion: 1, bytes: Buffer.byteLength(clean), saved });
+  send(res, 200, { ok: true, id, markup, markupVersion: 1, bytes: Buffer.byteLength(clean), saved, checksum: digest });
 });
 
 server.listen(PORT, '127.0.0.1', () => {

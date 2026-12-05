@@ -493,6 +493,9 @@ export interface AuroraEventMap {
   mention: AuroraUser;
   pluginsloaded: { names: string[] };
   pluginunloaded: { name: string };
+  'plugin-active': { name: string; api?: any };
+  'plugin-inactive': { name: string };
+  markupclipboard: { from: AuroraMarkup; to: AuroraMarkup; change: AuroraMarkupChange | null };
   destroy: AuroraDocs;
   [name: string]: any;
 }
@@ -853,6 +856,7 @@ export interface AuroraEditor {
   linkTypes(): AuroraLinkType[];
   /** Active plugins, plus the plugins this profile skipped and the profiles each supports. */
   pluginStatus(): { active: string[]; skipped: Record<string, AuroraMarkup[]>; markup: AuroraMarkup };
+  profileInfo(): { markup: AuroraMarkup; linkTypes: string[]; activePlugins: string[]; skippedPlugins: Record<string, AuroraMarkup[]>; metadataVersion: number };
   getSkippedPlugins(): Record<string, AuroraMarkup[]>;
   /** The editor's post-edit hook; public so plugins can trigger the same bookkeeping. */
   afterEdit(): void;

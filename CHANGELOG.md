@@ -8,6 +8,22 @@ First complete version. A plain JavaScript WYSIWYG editor with no `document.exec
 isolated instances, and a plugin API. Built up in these areas:
 
 ### Editing
+- Size budget: reconciled ceilings were raised for the forms builder and narrow-screen context-menu layout.
+- Size budget: reconciled ceilings were raised for the forms plugin lifecycle listener and the final plugin build.
+- Size budget: the changelog page ceiling was raised again for the forms plugin, sanitizer, profile and save-metadata entries in this batch.
+- A new `forms` plugin builds an accessible HTML form in the editor. Its toolbar dialog sets the form's action URL, method and target, then adds, edits, reorders, duplicates and removes fields with type-specific settings. Right-clicking a field offers edit, duplicate, move and remove actions. The plugin runs only in HTML: email output strips forms and their controls, so a newsletter cannot post one.
+- The sanitiser keeps safe form markup in every engine (browser, Node and PHP), including `form`, `label`, `fieldset`, `input`, `select`, `textarea` and `button`, with validated action URLs, methods, targets, types and names. Handler attributes and unsafe schemes are still removed, and the editor's own container fields are kept out of the editable content so a form never posts a duplicate.
+- The status bar carries a profile badge, and `profileInfo()` reports the profile, allowed link types, active and skipped plugins and the save-metadata version. It opens a dialog explaining why a plugin is off; the same badge is updated when a profile switch activates or deactivates a plugin.
+- The reference save endpoints now checksum the saved HTML in the sidecar (`sha256:`), return the document and metadata through `GET ?id=`, migrate a legacy `.markup` sidecar on read and answer `409` when the HTML no longer matches its checksum.
+- A cross-profile paste report carries the conversion counts (`formatting`, `media`, `attributes`, `styling`) as well as the two profiles, and the report is announced through the live status output.
+- A bare host is no longer autolinked when it looks like prose: a capitalised suffix, an empty or malformed label, or an invalid host is left as text, while an explicit `http(s)://` or `www.` address still links. The autolink stays one undo step.
+- Revision history uses the shared sanitiser instead of a second regex pass, so a saved revision keeps labelled form controls and still loses scripts, handlers and unsafe URLs.
+- Test hygiene: the busy-overlay screenshot is written to a temporary directory and removed, and the tracked copy was deleted; the full suite is 243 checks.
+- Size budget: the changelog page ceiling was raised for the forms, save-metadata and test-hygiene entries in this batch.
+- Size budget: the `index.d.ts` cap was raised for the profile, paste-report and plugin lifecycle event declarations.
+- Size budget: the language, reference-configuration wire and per-change plugin growth ceilings were raised for the forms plugin, its strings and the larger core payload.
+- Size budget: the plugin demo wire ceiling and the example-page ceiling were raised for the extra plugin page and the enlarged editor payload.
+- Size budget: reconciled ceilings were raised for the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation.
 - Size budget: reconciled ceilings were raised for the profile link policy, standalone autolink guard, clipboard conversion, versioned save metadata and collaboration conflict resolver.
 - Size budget: reconciled ceilings were raised for the profile link policy, clipboard conversion, versioned save metadata and collaboration conflict resolver.
 - Each markup profile now carries its own link policy. Rich HTML keeps web, email, phone and SMS links; email keeps only web and email links; plain text carries none. `linkTypes` and `markupLinkTypes` override the list, the dialog filters its types and warns about a mismatch, pasting a bare typed address becomes a link, and `lintEmailMarkup()` reports `link-type` for an unsupported scheme. The policy lives in `sanitizer/rules.json`, with the Worker-safe mirror in `scripts/link-policy.mjs` and a parity test.
@@ -1319,8 +1335,8 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `index.d.ts` declares the options, every documented method, the built-in events and the plugin
   API. `package.json` gains `types`, an `exports` map, `unpkg`/`jsdelivr`, `homepage` and `author`;
   `test/types.mjs` compiles a usage fixture with `tsc --strict`.
-- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (65.3 KB
-  gzip against 70.0 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (129.0 KB
+- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (67.5 KB
+  gzip against 72.1 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (137.5 KB
   gzip). Both ship readable twins and source maps, and `build-min.mjs --check` covers all 39
   outputs. `test/build-variants.mjs` loads each bundle alone.
 - `AuroraDocs.loadPlugins(names, opts)` reads `plugins/manifest.json`, resolves `requires` and

@@ -1,4 +1,7 @@
 import { chromium } from 'playwright-core';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 const BASE = process.env.AD_BASE || 'http://127.0.0.1:8765';
 const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/chromium', args: ['--no-sandbox'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
@@ -15,8 +18,12 @@ const during = await p.evaluate(() => ({
   busyAttr: document.querySelector('#editor-top .aurora-editable').getAttribute('aria-busy')
 }));
 console.log('DURING:', JSON.stringify(during));
-await p.screenshot({ path: 'seo-busy.png' });
+const shotDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-busy-'));
+const shot = path.join(shotDir, 'seo-busy.png');
+await p.screenshot({ path: shot });
+console.log('SHOT:', shot);
 await p.waitForSelector('#editor-top .aurora-seo-busy', { state: 'detached', timeout: 3000 });
 const after = await p.evaluate(() => ({ contenteditable: document.querySelector('#editor-top .aurora-editable').getAttribute('contenteditable'), busyAttr: document.querySelector('#editor-top .aurora-editable').getAttribute('aria-busy') }));
 console.log('AFTER:', JSON.stringify(after));
 await b.close();
+fs.rmSync(shotDir, { recursive: true, force: true });

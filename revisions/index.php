@@ -19,6 +19,8 @@
  */
 declare(strict_types=1);
 
+require_once __DIR__ . '/../sanitizer/sanitize.php';
+
 // A demo endpoint with no session, ownership or CSRF check (see SECURITY-NOTES.md): it refuses to
 // run unless the operator opts in, so deploying the folder does not publish an open history API.
 // Enable it for a local demo with: AURORA_DEMO_ENABLED=1 php -S 127.0.0.1:8080
@@ -43,14 +45,13 @@ function rv_ok(array $data): void {
     exit;
 }
 
-/** Removes script, style, embedded objects, event handlers and unsafe URLs. */
+/**
+ * Revisions share the project's allowlist sanitiser rather than a second regex pass, so a form
+ * saved by the forms plugin keeps its labelled controls and still loses scripts, handlers and
+ * unsafe URLs. The shared policy also keeps a revision identical to the document it came from.
+ */
 function rv_sanitise(string $html): string {
-    $clean = $html;
-    $clean = preg_replace('#<(script|style|iframe|object|embed|form|input|button|svg|math|link|meta|base)\b[^>]*>.*?</\1\s*>#is', '', $clean) ?? '';
-    $clean = preg_replace('#<(script|style|iframe|object|embed|form|input|button|svg|math|link|meta|base)\b[^>]*/?>#is', '', $clean) ?? '';
-    $clean = preg_replace('/\son[a-z]+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $clean) ?? '';
-    $clean = preg_replace('/(href|src|poster)\s*=\s*(["\'])\s*(?:javascript|vbscript|data:(?!image\/|video\/|audio\/))[^"\']*\2/i', '$1=$2#$2', $clean) ?? '';
-    return $clean;
+    return aurora_sanitize_html($html);
 }
 
 function rv_ident(string $name): bool {

@@ -166,6 +166,7 @@ What the shipped plugins need in each profile:
 | `footnotes`, `comments`, `revisions`, `track-changes`, `mention`, `math` | Content is lost (marks, anchors, widgets). | `id` anchors and classes are stripped: footnote back-links and resolved comments lose their targets. |
 | `collab` | Peers on another profile are reported, not applied. | Same rule: the mismatch is reported instead of flattening a peer's copy. A host can set `resolveMarkupConflict(detail, editor)` to return `'remote'` and adopt the peer's profile through `requestMarkup()`; the default keeps the local profile. |
 | `map` | The saved tiles are pictures, so the map does not survive plain text. | The tile grid is many images; the credit link stays when the grid is stripped. |
+| `forms` | Stays off: a form is markup, so it is flattened with the rest. | Stays off: email output strips form controls and their labels, so a newsletter cannot post. |
 | `offline` | Its draft is the plain copy, as every draft is. | Its draft is the email copy. |
 
 ## The manifest

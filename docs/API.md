@@ -156,6 +156,7 @@ These are the methods on an editor instance, grouped by what they act on:
 | `getText()` | string | The plain text. |
 | `linkTypes()` | string[] | The link types the current profile can carry, including a `markupLinkTypes` override. |
 | `pluginStatus()` | object | `{ active, skipped, markup }`; each skipped plugin names the profiles it supports. |
+| `profileInfo()` | object | `{ markup, linkTypes, activePlugins, skippedPlugins, metadataVersion }`; the document contract behind the status-bar profile badge. |
 | `getSkippedPlugins()` | object | Just the profile-skipped plugin map. |
 | `insertHTML(html, options?)` |  | Inserts HTML at the caret. The HTML is sanitised first and written in the current profile; content it would drop emits `markuploss`. |
 | `insertNode(node)` |  | Inserts a DOM node at the caret. |
@@ -298,7 +299,7 @@ A demo of all the table commands and the column drag is in `examples/tables.html
 
 | Method | Description |
 | --- | --- |
-| `openModal(type, opts?)` | Opens a dialog. Built-in types: `image`, `link`, `video`, `audio`, `table`, `help`, `about`, `filemanager`. |
+| `openModal(type, opts?)` | Opens a dialog. Built-in types: `image`, `link`, `video`, `audio`, `table`, `help`, `about`, `profile`, `filemanager`. |
 | `closeModals()` | Closes every open dialog. |
 | `fileUploadButton(mode, onDone)` | Opens the file picker and posts the chosen file to the server (`action=upload`, AuroraFM's field contract). `onDone(url, asset)` runs with the uploaded file's URL. |
 | `openFileManager(opts)` | Opens the file manager picker (AuroraFM). `opts`: `{ mode: 'any'\|'image'\|'video'\|'audio', onPick(url, asset), onCancel() }`. `onPick` is called once per selected asset with its full-size URL and the AuroraFM asset object; `onCancel` runs when the picker is dismissed. |
@@ -392,6 +393,8 @@ Subscribe with `editor.on(name, fn)` and remove with `editor.off(name, fn)`. Lis
 | `wordcount` | counts object | The built-in word count updates: `{ words, characters, selectedWords }`. |
 | `mention` | user object | A mention is inserted. |
 | `pluginsloaded` | `{ names }` | `loadPlugins()` initialised plugins that were not already loaded. |
+| `plugin-active` / `plugin-inactive` | `{ name, api? }` | A plugin was activated or deactivated for the current markup profile. |
+| `markupclipboard` | `{ from, to, change }` | A paste crossed markup profiles; `change` is the loss report from `onMarkupChange`, or `null`. |
 | `pluginunloaded` | `{ name }` | `unloadPlugin()` removed a plugin. |
 | `destroy` | editor | The editor is being destroyed, before its plugins and modals are removed. |
 
@@ -1086,6 +1089,7 @@ refused and the dialog stays open instead of writing a half-valid link.
 | `AuroraDocs.detectLink(text)` | A typed link found in one plain-text token, or `null`. |
 | `editor.linkTypes()` | The current profile's types, including `markupLinkTypes`. |
 | `editor.pluginStatus()` | `{ active, skipped, markup }`; skipped plugins keep the profiles they support. |
+| `editor.profileInfo()` | The profile, allowed link types, active and skipped plugins, and save-metadata version. |
 
 The link dialog also reviews the value before writing it: a normalised address is shown, an
 `http://` address offers **Use HTTPS**, and text that looks like a different address from the

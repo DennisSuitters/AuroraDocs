@@ -92,6 +92,8 @@
     "./plugins/direction/esm": "./plugins/direction/aurora-direction.esm.js",
     "./plugins/google-fonts": "./plugins/google-fonts/aurora-google-fonts.min.js",
     "./plugins/google-fonts/esm": "./plugins/google-fonts/aurora-google-fonts.esm.js",
+    "./plugins/forms": "./plugins/forms/aurora-forms.min.js",
+    "./plugins/forms/esm": "./plugins/forms/aurora-forms.esm.js",
     "./adapters/react.js": "./adapters/react.js",
     "./adapters/react": "./adapters/react.js",
     "./adapters/element.js": "./adapters/element.js",

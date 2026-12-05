@@ -28,7 +28,8 @@ export const SAFE_HREF = new RegExp(SAFE_HREF_SOURCE, 'i');
 
 /** The link types a markup profile allows. An unknown profile gets the rich-HTML set. */
 export function linkTypesFor(markup) {
-  return (MARKUP_LINK_TYPES[String(markup || 'html')] || MARKUP_LINK_TYPES.html).slice();
+  const list = MARKUP_LINK_TYPES[String(markup || 'html')] || MARKUP_LINK_TYPES.html;
+  return [...new Set(list.filter((type) => LINK_TYPES.includes(type)))];
 }
 
 /** The scheme family of a stored href, or null when it is not one of the typed links. */

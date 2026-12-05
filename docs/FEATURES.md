@@ -140,14 +140,14 @@ The ribbon adds large labelled buttons, group captions and contextual Table, Ima
 
 ## Plugins
 
-All 38 optional plugin files are listed with their dependencies and demonstrating examples in the
+All 34 optional plugin files are listed with their dependencies and demonstrating examples in the
 [shipped plugin catalog](PLUGIN-REFERENCE.md#shipped-plugins). They cover:
 
 `office-paste`, `spreadsheet-paste`, `class-menu`, `mention`, `templates`,
 `markdown` (with `markdown-core`), `toc`, `revisions`, `track-changes`, `comments`, `limit`,
 `spellcheck`, `theme-select`, `code-lang`, `cell-style`, `slash`, `docx`, `collab`, `outline`, `offline`,
 `blocks`, `snippets`, `map`, `seo`, `link-suggest`,
-`footnotes`, `math`, `link-check`, `a11y-check`, `direction`, `google-fonts` and `example`.
+`footnotes`, `math`, `link-check`, `a11y-check`, `direction`, `google-fonts`, `forms` and `example`.
 
 ## Options
 

@@ -176,6 +176,10 @@ export const DEMOS = {
     html: '<h2>CSS classes</h2><p>Select this paragraph and assign a class. The menu lists the ' +
       'classes your stylesheet defines.</p>',
   },
+  forms: {
+    html: '<h2>Forms</h2><p>Use the <strong>Forms</strong> button to build a form: choose its action, ' +
+      'method and target, then add fields. Right-click a field to edit, duplicate or remove it.</p>',
+  },
 };
 
 /**

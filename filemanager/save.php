@@ -29,9 +29,55 @@ require __DIR__ . '/../sanitizer/sanitize.php';
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 
+// Read a saved document back with its sidecar. A save written before checksums existed is
+// upgraded on read from the legacy `.markup` file, and the sidecar gains a checksum.
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['id'])) {
+    $readId = preg_replace('/[^A-Za-z0-9_\-]/', '', (string)$_GET['id']);
+    if ($readId === '') {
+        http_response_code(400);
+        echo json_encode(['ok' => false, 'error' => 'Missing id']);
+        exit;
+    }
+    $readDir = __DIR__ . '/saved';
+    $htmlFile = $readDir . '/' . $readId . '.html';
+    if (!is_file($htmlFile)) {
+        http_response_code(404);
+        echo json_encode(['ok' => false, 'error' => 'Not found']);
+        exit;
+    }
+    $savedHtml = (string)file_get_contents($htmlFile);
+    $metaFile = $readDir . '/' . $readId . '.markup.json';
+    $meta = is_file($metaFile) ? json_decode((string)file_get_contents($metaFile), true) : null;
+    $migrated = false;
+    if (!is_array($meta)) {
+        $legacyFile = $readDir . '/' . $readId . '.markup';
+        $legacyMarkup = is_file($legacyFile) ? strtolower(trim((string)file_get_contents($legacyFile))) : 'html';
+        $meta = ['version' => 1, 'markup' => in_array($legacyMarkup, ['html', 'plain', 'email'], true) ? $legacyMarkup : 'html', 'saved' => null];
+        $migrated = true;
+    }
+    $actual = 'sha256:' . hash('sha256', $savedHtml);
+    if (isset($meta['checksum']) && $meta['checksum'] !== $actual) {
+        http_response_code(409);
+        echo json_encode(['ok' => false, 'id' => $readId, 'error' => 'Saved HTML does not match its metadata checksum']);
+        exit;
+    }
+    if (!isset($meta['checksum'])) {
+        $meta['checksum'] = $actual;
+        $meta['checksumAlgorithm'] = 'sha256';
+        $migrated = true;
+        $tmpMeta = $metaFile . '.' . bin2hex(random_bytes(6)) . '.tmp';
+        if (@file_put_contents($tmpMeta, json_encode($meta, JSON_UNESCAPED_SLASHES) . "\n") !== false) @rename($tmpMeta, $metaFile);
+    }
+    echo json_encode([
+        'ok' => true, 'id' => $readId, 'html' => $savedHtml, 'markup' => $meta['markup'],
+        'markupVersion' => (int)($meta['version'] ?? 1), 'saved' => $meta['saved'] ?? null,
+        'checksum' => $actual, 'checksumValid' => true, 'migrated' => $migrated
+    ]);
+    exit;
+}
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
-    echo json_encode(['ok' => false, 'error' => 'Use POST']);
+    echo json_encode(['ok' => false, 'error' => 'Use POST, or GET with an id']);
     exit;
 }
 
@@ -60,6 +106,7 @@ if (strlen($html) > 2 * 1024 * 1024) {
 
 // Server-side sanitising: the browser's copy never protects a direct POST.
 $clean = aurora_sanitize_html($html);
+$checksum = 'sha256:' . hash('sha256', $clean);
 
 $dir = __DIR__ . '/saved';
 if (!is_dir($dir)) @mkdir($dir, 0775, true);
@@ -70,7 +117,7 @@ if ($ok === false) {
     echo json_encode(['ok' => false, 'error' => 'Could not write']);
     exit;
 }
-$meta = json_encode(['version' => 1, 'markup' => $markup, 'saved' => date('c')], JSON_UNESCAPED_SLASHES) . "\n";
+$meta = json_encode(['version' => 1, 'markup' => $markup, 'saved' => date('c'), 'checksum' => $checksum, 'checksumAlgorithm' => 'sha256'], JSON_UNESCAPED_SLASHES) . "\n";
 $tmp = $dir . '/' . $id . '.markup.' . bin2hex(random_bytes(6)) . '.tmp';
 if (@file_put_contents($tmp, $meta) === false || !@rename($tmp, $dir . '/' . $id . '.markup.json')) {
     @unlink($tmp);
@@ -81,4 +128,4 @@ if (@file_put_contents($tmp, $meta) === false || !@rename($tmp, $dir . '/' . $id
 // The plain sidecar stays for endpoints and scripts written against the first save contract.
 $legacy = $dir . '/' . $id . '.markup.' . bin2hex(random_bytes(6)) . '.tmp';
 if (@file_put_contents($legacy, $markup . "\n") !== false) @rename($legacy, $dir . '/' . $id . '.markup');
-echo json_encode(['ok' => true, 'id' => $id, 'markup' => $markup, 'markupVersion' => 1, 'bytes' => $ok, 'saved' => date('c')]);
+echo json_encode(['ok' => true, 'id' => $id, 'markup' => $markup, 'markupVersion' => 1, 'bytes' => $ok, 'saved' => date('c'), 'checksum' => $checksum]);

@@ -114,6 +114,7 @@
     "pluginStatus",
     "print",
     "printPreview",
+    "profileInfo",
     "ready",
     "redo",
     "refreshWordCount",

@@ -65,6 +65,7 @@ The Blocks picker is the `snippets` plugin, not the `blocks` plugin: its source 
 | `math` | `plugins/math/aurora-math.js` | — | — |
 | `link-check` | `plugins/link-check/aurora-link-check.js` | — | `markdown-reference-de`, `new-features` |
 | `a11y-check` | `plugins/a11y-check/aurora-a11y-check.js` | — | `markdown-reference-de`, `new-features` |
+| `forms` | `plugins/forms/aurora-forms.js` | — | — |
 | `direction` | `plugins/direction/aurora-direction.js` | — | `markdown-reference-de`, `new-features` |
 | `google-fonts` | `plugins/google-fonts/aurora-google-fonts.js` | — | `google-fonts`, `markdown-reference-de` |
 
@@ -636,6 +637,49 @@ Methods on the plugin API, from `editor.getPlugin('spreadsheet-paste')`: `enable
 Cell text is copied as text, never run as HTML, and the result passes through the editor's sanitiser
   before it is inserted. Detection of Google Sheets and Apple Numbers is based on markers that have
   not been checked against real clipboard data from those applications.
+
+### Forms plugin
+
+The `forms` plugin builds an accessible HTML form without leaving the editor. Its toolbar button
+  opens a builder modal for the form as a whole: `action` URL, `method` (`POST` or `GET`) and
+  `target` (`_self` or `_blank`), then the fields. Each field has a type, a label,
+  a name, a required flag and type-specific settings such as placeholder, options for a select or
+  radio group, and rows for a textarea.
+
+The builder inserts `<form class="ad-form">` with the fields wrapped in
+  `<div class="ad-form-field">`, so a site stylesheet can target it. Labels are real `<label>`
+  elements tied to their control, and a group of radios or checkboxes uses a `<fieldset>` and
+  `<legend>`. The saved form is ordinary markup; a site still needs its own server endpoint for the
+  `action`, and the editor never submits the document through a form.
+
+Right-click a field inside the editor for quick edits: **Edit field**, **Duplicate**, **Move up**,
+  **Move down** and **Remove**. The same actions are available from the builder. The form itself
+  opens in the builder from its context menu too. The plugin only runs in HTML markup; email output
+  strips form controls, so the profile deactivates it.
+
+```js
+AuroraDocs.create('#editor', {
+  plugins: ['forms'],
+  pluginOptions: {
+    forms: {
+      defaultAction: '/contact',
+      // null allows every type; list the ones the endpoint accepts to narrow the builder.
+      allowedTypes: ['text', 'email', 'textarea', 'select', 'checkbox']
+    }
+  }
+});
+```
+
+Options: `defaultAction` (default `''`, prefilled in the builder) and `allowedTypes` (default
+  `null`, which allows `text`, `email`, `url`, `tel`, `number`, `password`, `search`, `date`,
+  `textarea`, `select`, `radio`, `checkbox` and `submit`).
+
+Methods on the plugin API, from `editor.getPlugin('forms')`: `openBuilder(form)` opens the builder,
+  with an existing form to edit or empty for a new one; `insertForm(config)` inserts a form and
+  returns its element; `editForm(form)` opens the element editor; `elementAt(node)` returns the form
+  field containing a node; `readForm(form)` returns the form's configuration; and `forms()` lists
+  the forms in the document. A submit event inside the editor is cancelled, so a required-field
+  validation pass never navigates away from an unsaved document.
 
 ### OpenStreetMap plugin
 

@@ -4,7 +4,7 @@
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 72.3,
+        "ceiling": 74.5,
         "floor": 1.5,
         "history": [
           {
@@ -131,11 +131,17 @@
             "ceiling": 72.3,
             "measured": 69.9,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 74.5,
+            "measured": 72.1,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 59.6,
+        "ceiling": 61.3,
         "floor": 0.2,
         "history": [
           {
@@ -256,11 +262,17 @@
             "ceiling": 59.6,
             "measured": 58.5,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 61.3,
+            "measured": 60.2,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       },
       "raw": {
-        "ceiling": 255.5,
+        "ceiling": 262.9,
         "floor": 2,
         "history": [
           {
@@ -429,11 +441,17 @@
             "ceiling": 255.5,
             "measured": 252.6,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 262.9,
+            "measured": 260,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 64.8,
+        "ceiling": 66.6,
         "floor": 1,
         "history": [
           {
@@ -548,6 +566,12 @@
             "ceiling": 64.8,
             "measured": 62.9,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 66.6,
+            "measured": 64.7,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       }
@@ -555,7 +579,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 67.2,
+        "ceiling": 69.3,
         "floor": 1,
         "history": [
           {
@@ -670,11 +694,17 @@
             "ceiling": 67.2,
             "measured": 65.3,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 69.3,
+            "measured": 67.4,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 56.2,
+        "ceiling": 57.8,
         "floor": 0.5,
         "history": [
           {
@@ -771,11 +801,17 @@
             "ceiling": 56.2,
             "measured": 54.8,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 57.8,
+            "measured": 56.4,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       },
       "raw": {
-        "ceiling": 237.6,
+        "ceiling": 245,
         "floor": 1.5,
         "history": [
           {
@@ -938,11 +974,17 @@
             "ceiling": 237.6,
             "measured": 235.2,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 245,
+            "measured": 242.6,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 60.55,
+        "ceiling": 62.35,
         "floor": 0.75,
         "history": [
           {
@@ -1039,6 +1081,12 @@
             "ceiling": 60.55,
             "measured": 58.9,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 62.35,
+            "measured": 60.7,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       }
@@ -1046,7 +1094,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 131.8,
+        "ceiling": 140.2,
         "floor": 2,
         "history": [
           {
@@ -1149,11 +1197,17 @@
             "ceiling": 131.8,
             "measured": 128.9,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 140.2,
+            "measured": 137.3,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 108.5,
+        "ceiling": 115,
         "floor": 2,
         "history": [
           {
@@ -1250,11 +1304,17 @@
             "ceiling": 108.5,
             "measured": 105.6,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 115,
+            "measured": 112.1,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       },
       "raw": {
-        "ceiling": 452.5,
+        "ceiling": 483.4,
         "floor": 4,
         "history": [
           {
@@ -1423,11 +1483,17 @@
             "ceiling": 452.5,
             "measured": 447.6,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 483.4,
+            "measured": 478.5,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 116.4,
+        "ceiling": 123.7,
         "floor": 2,
         "history": [
           {
@@ -1518,6 +1584,12 @@
             "ceiling": 116.4,
             "measured": 113.5,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 123.7,
+            "measured": 120.8,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       }
@@ -1589,7 +1661,7 @@
         ]
       },
       "raw": {
-        "ceiling": 79.9,
+        "ceiling": 83.5,
         "floor": 1,
         "history": [
           {
@@ -1632,6 +1704,18 @@
             "ceiling": 79.9,
             "measured": 78,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 81.4,
+            "measured": 79.5,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 83.5,
+            "measured": 81.6,
+            "reason": "the forms builder and narrow-screen context-menu layout"
           }
         ]
       },
@@ -1674,7 +1758,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 131.1,
+        "ceiling": 134.4,
         "floor": 1,
         "history": [
           {
@@ -1831,11 +1915,17 @@
             "ceiling": 131.1,
             "measured": 129.2,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 134.4,
+            "measured": 132.5,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 106.8,
+        "ceiling": 109.5,
         "floor": 1,
         "history": [
           {
@@ -1980,11 +2070,17 @@
             "ceiling": 106.8,
             "measured": 104.9,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 109.5,
+            "measured": 107.6,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       },
       "raw": {
-        "ceiling": 492.7,
+        "ceiling": 505.2,
         "floor": 2,
         "history": [
           {
@@ -2207,11 +2303,17 @@
             "ceiling": 492.7,
             "measured": 489.8,
             "reason": "the profile link policy, standalone autolink guard, clipboard conversion, versioned save metadata and collaboration conflict resolver"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 505.2,
+            "measured": 502.3,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 116.4,
+        "ceiling": 119.4,
         "floor": 1,
         "history": [
           {
@@ -2362,6 +2464,12 @@
             "ceiling": 116.4,
             "measured": 114.5,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 119.4,
+            "measured": 117.5,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       }
@@ -2369,7 +2477,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 131.1,
+        "ceiling": 134.4,
         "floor": 1,
         "history": [
           {
@@ -2520,11 +2628,17 @@
             "ceiling": 131.1,
             "measured": 129.2,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 134.4,
+            "measured": 132.5,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 106.7,
+        "ceiling": 109.4,
         "floor": 1,
         "history": [
           {
@@ -2663,11 +2777,17 @@
             "ceiling": 106.7,
             "measured": 104.8,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 109.4,
+            "measured": 107.5,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       },
       "raw": {
-        "ceiling": 492.7,
+        "ceiling": 505.2,
         "floor": 2,
         "history": [
           {
@@ -2902,11 +3022,17 @@
             "ceiling": 492.7,
             "measured": 489.8,
             "reason": "the profile link policy, standalone autolink guard, clipboard conversion, versioned save metadata and collaboration conflict resolver"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 505.2,
+            "measured": 502.3,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 116.4,
+        "ceiling": 119.4,
         "floor": 1,
         "history": [
           {
@@ -3057,6 +3183,12 @@
             "ceiling": 116.4,
             "measured": 114.5,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 119.4,
+            "measured": 117.5,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       }
@@ -3064,7 +3196,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 123.3,
+        "ceiling": 126.7,
         "floor": 1,
         "history": [
           {
@@ -3215,11 +3347,17 @@
             "ceiling": 123.3,
             "measured": 121.4,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 126.7,
+            "measured": 124.8,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 100.4,
+        "ceiling": 103.2,
         "floor": 1,
         "history": [
           {
@@ -3364,11 +3502,17 @@
             "ceiling": 100.4,
             "measured": 98.5,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 103.2,
+            "measured": 101.3,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       },
       "raw": {
-        "ceiling": 459.2,
+        "ceiling": 471.8,
         "floor": 2,
         "history": [
           {
@@ -3609,11 +3753,17 @@
             "ceiling": 459.2,
             "measured": 456.3,
             "reason": "the profile link policy, standalone autolink guard, clipboard conversion, versioned save metadata and collaboration conflict resolver"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 471.8,
+            "measured": 468.9,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 109.5,
+        "ceiling": 112.4,
         "floor": 1,
         "history": [
           {
@@ -3770,6 +3920,12 @@
             "ceiling": 109.5,
             "measured": 107.6,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 112.4,
+            "measured": 110.5,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       }
@@ -3777,7 +3933,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 234.4,
+        "ceiling": 246.9,
         "floor": 2,
         "history": [
           {
@@ -3916,11 +4072,17 @@
             "ceiling": 234.4,
             "measured": 231.5,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 246.9,
+            "measured": 244,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 185.7,
+        "ceiling": 195.3,
         "floor": 2,
         "history": [
           {
@@ -4071,11 +4233,17 @@
             "ceiling": 185.7,
             "measured": 182.8,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 195.3,
+            "measured": 192.4,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       },
       "raw": {
-        "ceiling": 876.8,
+        "ceiling": 930.9,
         "floor": 4,
         "history": [
           {
@@ -4310,11 +4478,23 @@
             "ceiling": 876.8,
             "measured": 871.9,
             "reason": "the profile link policy, standalone autolink guard, clipboard conversion, versioned save metadata and collaboration conflict resolver"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 930,
+            "measured": 925.1,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 930.9,
+            "measured": 926,
+            "reason": "the forms plugin lifecycle listener and the final plugin build"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 202.9,
+        "ceiling": 213.6,
         "floor": 2,
         "history": [
           {
@@ -4447,6 +4627,12 @@
             "ceiling": 202.9,
             "measured": 200,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 213.6,
+            "measured": 210.7,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       }
@@ -4455,7 +4641,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 151.2,
+        "ceiling": 153.9,
         "floor": 2,
         "history": [
           {
@@ -4540,11 +4726,17 @@
             "ceiling": 151.2,
             "measured": 148.3,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 153.9,
+            "measured": 151,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 130.3,
+        "ceiling": 132.5,
         "floor": 2,
         "history": [
           {
@@ -4623,6 +4815,12 @@
             "ceiling": 130.3,
             "measured": 127.4,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 132.5,
+            "measured": 129.6,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       }
@@ -4635,7 +4833,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 85,
+        "ceiling": 87.5,
         "floor": 1.5,
         "history": [
           {
@@ -4738,11 +4936,17 @@
             "ceiling": 85,
             "measured": 82.6,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 87.5,
+            "measured": 85.1,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 71.9,
+        "ceiling": 73.8,
         "floor": 1.5,
         "history": [
           {
@@ -4839,11 +5043,17 @@
             "ceiling": 71.9,
             "measured": 69.5,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 73.8,
+            "measured": 71.4,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       },
       "maxFiles": 2,
-      "maxWireKB": 85
+      "maxWireKB": 87
     },
     "common": {
       "files": [
@@ -4858,7 +5068,7 @@
         "plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
-        "ceiling": 113.8,
+        "ceiling": 116.3,
         "floor": 2,
         "history": [
           {
@@ -4955,11 +5165,17 @@
             "ceiling": 113.8,
             "measured": 110.9,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 116.3,
+            "measured": 113.4,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 97.7,
+        "ceiling": 99.6,
         "floor": 2,
         "history": [
           {
@@ -5050,22 +5266,28 @@
             "ceiling": 97.7,
             "measured": 94.8,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 99.6,
+            "measured": 96.7,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       },
       "maxFiles": 10,
-      "maxWireKB": 115
+      "maxWireKB": 117
     }
   },
   "site": {
     "maxMB": 4,
     "maxFiles": 320,
     "pluginPages": {
-      "$comment": "The 38 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered.",
+      "$comment": "The 34 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered.",
       "maxPageKB": 12.3,
       "maxTotalKB": 425,
       "maxFiles": 6,
-      "wireKB": 112
+      "wireKB": 115
     },
     "pages": {
       "docs.html": {
@@ -5375,7 +5597,7 @@
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 99.8,
+          "ceiling": 103.6,
           "floor": 0.5,
           "history": [
             {
@@ -5461,6 +5683,12 @@
               "ceiling": 99.8,
               "measured": 98.4,
               "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 103.6,
+              "measured": 102.2,
+              "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
             }
           ]
         }
@@ -5607,7 +5835,7 @@
       },
       "plugins.html": {
         "htmlKB": {
-          "ceiling": 21.4,
+          "ceiling": 22.3,
           "floor": 0.2,
           "history": [
             {
@@ -5663,6 +5891,12 @@
               "ceiling": 21.4,
               "measured": 20.98,
               "reason": "the markup profiles and the moved plugin sections"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 22.3,
+              "measured": 21.2,
+              "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
             }
           ]
         }
@@ -5771,7 +6005,7 @@
       },
       "save.html": {
         "htmlKB": {
-          "ceiling": 15.6,
+          "ceiling": 16.9,
           "floor": 0.2,
           "history": [
             {
@@ -5797,6 +6031,12 @@
               "ceiling": 15.6,
               "measured": 14.36,
               "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 16.9,
+              "measured": 15.8,
+              "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
             }
           ]
         }
@@ -5873,7 +6113,7 @@
       },
       "builder.html": {
         "htmlKB": {
-          "ceiling": 18.5,
+          "ceiling": 19.5,
           "floor": 0.2,
           "history": [
             {
@@ -5905,6 +6145,12 @@
               "ceiling": 18.5,
               "measured": 18.25,
               "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 19.5,
+              "measured": 18.4,
+              "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
             }
           ]
         },
@@ -6125,7 +6371,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 229.9,
+          "ceiling": 233,
           "floor": 0.5,
           "history": [
             {
@@ -6427,6 +6673,18 @@
               "ceiling": 229.9,
               "measured": 228.5,
               "reason": "the profile link policy, clipboard conversion, versioned save metadata and collaboration conflict resolver"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 231,
+              "measured": 229.5,
+              "reason": "the forms, save-metadata and test-hygiene entries in this batch"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 233,
+              "measured": 232,
+              "reason": "the forms plugin, sanitizer, profile and save-metadata entries in this batch"
             }
           ]
         }
@@ -6503,7 +6761,7 @@
       },
       "search.html": {
         "htmlKB": {
-          "ceiling": 135.1,
+          "ceiling": 136.3,
           "floor": 0.5,
           "history": [
             {
@@ -6589,13 +6847,19 @@
               "ceiling": 135.1,
               "measured": 133.6,
               "reason": "typed links, profile round-trip, email lint, plugin profiles and drop handling"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 136.3,
+              "measured": 134.9,
+              "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
             }
           ]
         }
       },
       "plugin-reference.html": {
         "htmlKB": {
-          "ceiling": 93.6,
+          "ceiling": 97.3,
           "floor": 0.5,
           "history": [
             {
@@ -6615,12 +6879,18 @@
               "ceiling": 93.6,
               "measured": 92.93,
               "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 97.3,
+              "measured": 95.9,
+              "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
             }
           ]
         }
       }
     },
-    "exampleMaxKB": 226,
+    "exampleMaxKB": 230,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,
@@ -6629,7 +6899,7 @@
   },
   "assets": {
     "lang": {
-      "maxKB": 48,
+      "maxKB": 50,
       "maxFileKB": 16
     },
     "vendor": {
@@ -6994,7 +7264,7 @@
     },
     "docs/PLUGIN-REFERENCE.md": {
       "raw": {
-        "ceiling": 65.3,
+        "ceiling": 68.3,
         "floor": 1.5,
         "history": [
           {
@@ -7014,6 +7284,12 @@
             "ceiling": 65.3,
             "measured": 63.6,
             "reason": "guarding content entry points, history, drafts and collaboration for markup profiles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 68.3,
+            "measured": 65.9,
+            "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
           }
         ]
       }
@@ -7033,7 +7309,7 @@
     "maxFiles": 320
   },
   "history": {
-    "maxGrowthBrotliBytes": 6144
+    "maxGrowthBrotliBytes": 8192
   },
   "ratchet": {
     "$comment": "A ceiling is lowered by `npm run sizes:ratchet` to the measured size plus its floor, so a ratchet never eats the room a change is allowed. It covers every section with a ceiling (artifacts, pages, reference configurations) and only acts when that would lower a ceiling by at least minSlackKB: a percentage of the artifact cannot work, because a ratchet leaves exactly one floor of room. One run lowers at most maxPerRun ceilings, so a wide drift is worked off over a few weeks instead of arriving as one unreviewable pull request. There is deliberately no separate per-pull-request growth number: the ceiling minus its floor is that number, and a second one either duplicated it or, being larger, made the ceiling the real limit.",
@@ -7072,7 +7348,7 @@
   },
   "types": {
     "$comment": "index.d.ts, the declarations a TypeScript user downloads. One cap rather than a ceiling and a floor, because the file is too small for a floor to be a meaningful part of it; scripts/file-caps.mjs measures both this and `styles`.",
-    "maxKB": 42.5
+    "maxKB": 43
   },
   "styles": {
     "$comment": "The example pages' shared chrome. A reader downloads these with every demo, so they are capped like the shipped stylesheet instead of growing a rule at a time unbudgeted. Raw bytes, one cap per file.",
