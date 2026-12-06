@@ -8,12 +8,20 @@ First complete version. A plain JavaScript WYSIWYG editor with no `document.exec
 isolated instances, and a plugin API. Built up in these areas:
 
 ### Editing
+- Size budget: reconciled ceilings were raised for the four icon transport options documented in the demo options block.
+- Size budget: reconciled ceilings were raised for the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface.
 - Size budget: reconciled ceilings were raised for the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs.
 - Every icon is now demand-loaded, not just the 14 table actions: each control marks the icon it could not draw, only that set is fetched, and the affected controls are filled in place instead of rebuilding the toolbar. Concurrent calls for one file share a single request, a failed fetch is retried after a short cooldown instead of being remembered as missing, hovering Insert table prefetches the table action set, and the three icons that shipped with an 18 px root now follow the 24 px, `aria-hidden`, `currentColor` contract. Start-up drops the icons for commands the current bar does not draw.
+- The whole icon set now travels in one request: the generated `icons/sprite.svg` holds every icon as a `<symbol>`, a name the sprite does not carry falls back to its own file, and `iconSprite: false` keeps one file per icon.
+- A default `iconPath` now resolves against the folder the editor script was loaded from, so a page that imports `dist/auroradocs.min.js` from a CDN or `node_modules` finds `icons/`; an explicitly passed path stays page-relative.
+- Loading `icons/inline.js` after the editor sets `AuroraDocs.inlineIcons` and removes icon requests entirely, which covers `file://` pages and policies that block the fetches.
+- `ready` waits at most `iconPreloadMs` (2 s) for the first bar's icons and patches them in when they arrive, and a control drawn before its icon reserves the icon's box, so the toolbar and the ribbon fold keep their layout.
+- While the page is idle, up to `iconPrefetchMax` icons for commands the current bar does not draw are warmed, skipping connections that report `saveData` or 2g.
+- `refreshIcons()` retries icons that failed and picks up `options.icons` changed after init; `iconsfailed` reports the names, and the toolbar falls back to text labels instead of empty boxes.
 - Size budget: reconciled ceilings were raised for the lazy table icon loading entry.
 - Size budget: reconciled ceilings were raised for lazy contextual table icon loading with its ribbon and caret-bar checks.
 - Every contextual Table ribbon action now has its own icon instead of sharing the generic table grid: insert row above/below, insert column left/right, delete row/column, merge right/down/selection, split, header row, caption, scope and delete table.
-- The 14 contextual table action icons load the first time a table command is drawn, so a full editor that never enters a table makes 14 fewer startup requests. The Table ribbon and the caret table bar redraw with their icons once a table is active, and the lite build, which has no table editor, still loads none of them.
+- The 14 contextual table action icons load the first time a table command is drawn, so a full editor that never enters a table makes no table-icon requests of its own. The Table ribbon and the caret table bar redraw with their icons once a table is active, and the lite build, which has no table editor, still loads none of them.
 - Size budget: reconciled ceilings were raised for save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles.
 - Size budget: reconciled ceilings were raised for the published forms runtime, its API reference and the save response guard.
 - Size budget: reconciled ceilings were raised for the published forms runtime, optimistic save preconditions and their documentation.
@@ -274,6 +282,7 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `docs/MIGRATING.md` and `examples/web-component.html`.
 
 ### Build and tests
+- `node scripts/build-icons.mjs` generates `icons/sprite.svg`, `icons/names.json` and `icons/inline.js`, `npm run check` fails when they are stale, `dist-hashes.json` covers the icon files, and the offline service worker precaches the sprite.
 - Size budget: `files.html` htmlKB ceiling raised to 109.6 KB (table action icons for the contextual Table ribbon).
 - Size budget: `dist/auroradocs.full.min.js` brotli9 ceiling raised to 135 KB (table action icons for the contextual Table ribbon).
 - Size budget: `dist/auroradocs.full.min.js` gzip ceiling raised to 153.6 KB (table action icons for the contextual Table ribbon).
@@ -1371,8 +1380,8 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `index.d.ts` declares the options, every documented method, the built-in events and the plugin
   API. `package.json` gains `types`, an `exports` map, `unpkg`/`jsdelivr`, `homepage` and `author`;
   `test/types.mjs` compiles a usage fixture with `tsc --strict`.
-- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (71.4 KB
-  gzip against 76.1 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (151.8 KB
+- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (72.9 KB
+  gzip against 77.6 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (153.2 KB
   gzip). Both ship readable twins and source maps, and `build-min.mjs --check` covers all 39
   outputs. `test/build-variants.mjs` loads each bundle alone.
 - `AuroraDocs.loadPlugins(names, opts)` reads `plugins/manifest.json`, resolves `requires` and

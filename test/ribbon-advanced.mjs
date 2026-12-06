@@ -15,6 +15,7 @@ const check = (name, pass, detail) => {
 };
 
 const pageFile = path.join(ROOT, '_ribbon-advanced-test.html');
+const prefetchFile = path.join(ROOT, '_ribbon-prefetch-test.html');
 const require = createRequire(import.meta.url);
 const axe = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 fs.writeFileSync(pageFile, `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ribbon advanced</title>
@@ -32,13 +33,15 @@ fs.writeFileSync(pageFile, `<!doctype html><html lang="en"><head><meta charset="
 <script src="/js/aurora-commands.js"></script>
 <script src="/js/aurora-extras.js"></script>
 <script>
+// iconSprite: false keeps these editors on one file per icon, which is what the per-file request
+// assertions below count; the sprite transport has its own coverage elsewhere.
 window.ready = Promise.all([
-  AuroraDocs.create('#host', { ribbon: true, id: 'advanced', iconPath: '/icons/', langPath: '/lang/', initialContent: '<p>Hello world</p>' }),
+  AuroraDocs.create('#host', { ribbon: true, id: 'advanced', iconSprite: false, iconPath: '/icons/', langPath: '/lang/', initialContent: '<p>Hello world</p>' }),
   AuroraDocs.create('#custom', { ribbon: { tabs: [
       { id: 'home', label: 'Home', members: ['bold', 'italic'] },
       { id: 'tools', label: 'Tools', members: ['table', 'link'] }
-    ], quickAccess: ['save'], minimized: true }, id: 'custom-layout', iconPath: '/icons/', langPath: '/lang/' }),
-  AuroraDocs.create('#persisted', { ribbon: true, id: 'persisted-ui', persistUI: true, iconPath: '/icons/', langPath: '/lang/' })
+    ], quickAccess: ['save'], minimized: true }, id: 'custom-layout', iconSprite: false, iconPath: '/icons/', langPath: '/lang/' }),
+  AuroraDocs.create('#persisted', { ribbon: true, id: 'persisted-ui', persistUI: true, iconSprite: false, iconPath: '/icons/', langPath: '/lang/' })
 ]).then(function (eds) { window.ed = eds[0]; window.custom = eds[1]; window.persist = eds[2]; return true; });
 </script></body></html>`);
 
@@ -122,7 +125,7 @@ try {
 
   const restored = await p.evaluate(async () => {
     const host = document.createElement('div'); host.id = 'restored'; document.body.appendChild(host);
-    const ed = await AuroraDocs.create(host, { ribbon: true, id: 'persisted-ui', persistUI: true, iconPath: '/icons/', langPath: '/lang/' });
+    const ed = await AuroraDocs.create(host, { ribbon: true, id: 'persisted-ui', persistUI: true, iconSprite: false, iconPath: '/icons/', langPath: '/lang/' });
     return { tab: ed._ribbonTab, minimized: ed._ribbonMinimized, pinned: ed._tbPinned, dark: ed.root.classList.contains('aurora-theme-dark') };
   });
   check('a new editor restores the stored UI state', restored.tab === 'insert' && restored.minimized && restored.pinned && restored.dark, JSON.stringify(restored));
@@ -370,10 +373,59 @@ try {
   });
   check('the advanced ribbon has no axe violations', violations.length === 0, violations.join(','));
 
+  // Idle prefetch spends requests on icons nobody has asked for, so a metered connection has to
+  // turn it off while an ordinary one still warms the commands the bar does not draw.
+  fs.writeFileSync(prefetchFile, `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ribbon prefetch</title>
+<link rel="stylesheet" href="/css/auroradocs.css"></head><body>
+<div id="host"></div>
+<script src="/js/auroradocs.js"></script>
+<script src="/js/aurora-format.js"></script>
+<script src="/js/aurora-sanitize.js"></script>
+<script src="/js/aurora-tables.js"></script>
+<script src="/js/aurora-col-resize.js"></script>
+<script src="/js/aurora-ui.js"></script>
+<script src="/js/aurorabox.min.js"></script>
+<script src="/js/aurora-modals.js"></script>
+<script src="/js/aurora-commands.js"></script>
+<script src="/js/aurora-extras.js"></script>
+<script>
+window.ready = AuroraDocs.create('#host', { ribbon: true, iconSprite: false, iconPath: '/icons/', langPath: '/lang/', iconPrefetchMax: 8 })
+  .then(function (ed) { window.ed = ed; return ed; });
+</script></body></html>`);
+
+  const prefetchRun = async (metered) => {
+    const page = await b.newPage({ viewport: { width: 1100, height: 800 } });
+    const seen = [];
+    page.on('request', (r) => { if (/\/icons\/[^/]+\.svg$/.test(r.url())) seen.push(r.url()); });
+    if (metered) {
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'connection', {
+          configurable: true,
+          value: { saveData: true, effectiveType: '4g' }
+        });
+      });
+    }
+    await page.goto(BASE + '/_ribbon-prefetch-test.html', { waitUntil: 'load' });
+    await page.waitForFunction(() => window.ready, null, { timeout: 15000 });
+    await page.evaluate(() => window.ready);
+    const atReady = seen.length;
+    await page.waitForTimeout(800);
+    const afterReady = seen.slice(atReady);
+    await page.close();
+    return afterReady;
+  };
+  const meteredPrefetch = await prefetchRun(true);
+  check('a metered connection suppresses idle icon prefetch', meteredPrefetch.length === 0,
+    meteredPrefetch.slice(0, 5).join(', '));
+  const unmeteredPrefetch = await prefetchRun(false);
+  check('an ordinary connection warms icons outside the drawn bar', unmeteredPrefetch.length > 0,
+    JSON.stringify(unmeteredPrefetch.slice(0, 3)));
+
   check('no page errors', errs.length === 0, errs.join('; '));
 } finally {
   await b.close();
   fs.unlinkSync(pageFile);
+  if (fs.existsSync(prefetchFile)) fs.unlinkSync(prefetchFile);
 }
 
 console.log(`${ok}/${total} advanced ribbon checks pass`);

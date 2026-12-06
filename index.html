@@ -208,6 +208,10 @@
   links: [],                      // [{ label, url }] offered in the link dialog
   icons: {},                      // override icons by name, e.g. { bold: 'my/bold.svg' }, or an inline SVG string
   iconPath: 'icons/',             // folder used to load SVG icons by command name
+  iconSprite: null,               // null: one sprite.svg request; false: a file per icon; or a URL
+  iconPreloadMs: 2000,            // ready() waits at most this long for the first bar's icons
+  iconPrefetch: true,             // warm icons outside the current bar when the page is idle
+  iconPrefetchMax: 24,            // how many of those to warm
   history: 100,                   // number of undo steps kept
   warnUnsaved: false,             // warn before leaving with unsaved changes
   confirmMarkup: false,           // ask before a setMarkup() switch that discards formatting

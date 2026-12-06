@@ -184,6 +184,196 @@ try {
   check('a failed icon is retried instead of being cached forever',
     iconLoading.bad === false && iconLoading.cachedBad === false && iconLoading.good === true && iconLoading.loaded, iconLoading);
 
+  // The transports a host can pick: an inline options.icons entry beats the generated sprite, a
+  // sprite that is missing falls back to one file per icon, and neither leaves a control blank.
+  const precedence = await page.evaluate(async () => {
+    const host = document.createElement('div'); host.id = 'icon-precedence'; document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, {
+      iconPrefetch: false,
+      icons: { bold: '<svg data-probe="1" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16"/></svg>' }
+    });
+    const btn = ed.toolbar.querySelector('[data-cmd="bold"]');
+    const out = { probe: !!btn.querySelector('svg[data-probe]'), pending: btn.hasAttribute('data-icon-name') };
+    ed.destroy();
+    return out;
+  });
+  check('an inline options.icons entry beats the icon sprite', precedence.probe && !precedence.pending, precedence);
+
+  // A bar whose icons all arrived must not be left in the fallback state that shows text labels.
+  const healthy = await page.evaluate(async () => {
+    const host = document.createElement('div'); host.id = 'icon-healthy'; document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, { iconPrefetch: false });
+    await new Promise((r) => setTimeout(r, 300));
+    const out = {
+      failed: ed.toolbar.classList.contains('aurora-icons-failed'),
+      pending: ed.toolbar.querySelectorAll('[data-icon-name]').length,
+      icons: ed.toolbar.querySelectorAll('[data-cmd] svg').length
+    };
+    ed.destroy();
+    return out;
+  });
+  check('a bar whose icons all arrived is not marked as having failed icons',
+    !healthy.failed && healthy.pending === 0 && healthy.icons > 10, healthy);
+
+  // icons/inline.js is the no-request transport: with the map loaded, an editor draws its bar
+  // without asking for the sprite or a single file.
+  const inlinePage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const inlineRequests = [];
+  // The sprite is blocked outright: the editor drawn from the map has nothing to fall back on, so
+  // its icons can only have come from inline.js.
+  await inlinePage.route('**/icons/sprite.svg', (route) => route.abort());
+  inlinePage.on('request', (r) => inlineRequests.push(r.url()));
+  inlinePage.on('pageerror', (e) => errors.push('inline: ' + e.message));
+  try {
+    // A same-origin page with no editor on it, replaced by an empty document: its icon requests
+    // are the only ones in the window.
+    await inlinePage.goto(`${BASE}/docs.html`, { waitUntil: 'load' });
+    await inlinePage.setContent('<!doctype html><html lang="en"><body></body></html>');
+    await inlinePage.addScriptTag({ url: `${BASE}/dist/auroradocs.min.js` });
+    const before = inlineRequests.length;
+    await inlinePage.addScriptTag({ url: `${BASE}/icons/inline.js` });
+    const inline = await inlinePage.evaluate(async () => {
+      const host = document.createElement('div'); host.id = 'icon-inline'; host.style.cssText = 'position:absolute;left:-9999px;top:0;width:900px';
+      document.body.appendChild(host);
+      const ed = await AuroraDocs.create(host, { iconPreloadMs: 0, iconPrefetch: false });
+      const bar = ed.toolbar;
+      const out = {
+        mapped: !!AuroraDocs.inlineIcons,
+        buttons: bar.querySelectorAll('[data-cmd]').length,
+        icons: bar.querySelectorAll('[data-cmd] svg').length,
+        pending: bar.querySelectorAll('[data-icon-name]').length
+      };
+      ed.destroy();
+      return out;
+    });
+    const iconRequests = inlineRequests.slice(before)
+      .filter((u) => /\/icons\/[^/]+\.svg$/.test(u) && !/sprite\.svg$/.test(u));
+    check('the inline icon map draws the bar without an icon request',
+      inline.mapped && inline.buttons > 10 && inline.icons === inline.buttons
+        && inline.pending === 0 && iconRequests.length === 0, { inline, iconRequests });
+  } finally {
+    await inlinePage.close();
+  }
+
+  const missingSprite = await page.evaluate(async () => {
+    const host = document.createElement('div'); host.id = 'icon-no-sprite'; document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, {
+      iconSprite: '/icons/__missing-sprite__.svg', iconPreloadMs: 3000, iconPrefetch: false
+    });
+    const bar = ed.toolbar;
+    const buttons = [...bar.querySelectorAll('[data-cmd]')];
+    const out = {
+      buttons: buttons.length,
+      icons: buttons.filter((b) => !!b.querySelector('svg')).length,
+      pending: bar.querySelectorAll('[data-icon-name]').length,
+      failed: bar.classList.contains('aurora-icons-failed')
+    };
+    ed.destroy();
+    return out;
+  });
+  check('a missing sprite falls back to one file per icon',
+    missingSprite.buttons > 10 && missingSprite.icons === missingSprite.buttons
+      && missingSprite.pending === 0 && !missingSprite.failed, missingSprite);
+
+  // An icon that failed is retried by refreshIcons(), which is also the public way to pick up an
+  // options.icons entry changed after init.
+  const recovered = await page.evaluate(async () => {
+    const host = document.createElement('div'); host.id = 'icon-recover'; document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, {
+      iconSprite: false, iconPrefetch: false, iconPreloadMs: 500,
+      icons: { bold: '/icons/__missing-probe__.svg' }
+    });
+    const btn = () => ed.toolbar.querySelector('[data-cmd="bold"]');
+    const before = {
+      pending: btn().hasAttribute('data-icon-name'),
+      failed: ed.toolbar.classList.contains('aurora-icons-failed')
+    };
+    ed.options.icons.bold = '<svg data-probe="recovered" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16"/></svg>';
+    const refreshed = await ed.refreshIcons();
+    const out = {
+      before,
+      refreshed,
+      probe: !!btn().querySelector('svg[data-probe="recovered"]'),
+      pending: btn().hasAttribute('data-icon-name'),
+      failed: ed.toolbar.classList.contains('aurora-icons-failed')
+    };
+    ed.destroy();
+    return out;
+  });
+  check('refreshIcons() retries an icon that failed and clears the fallback state',
+    recovered.before.pending && recovered.before.failed && recovered.probe
+      && !recovered.pending && !recovered.failed, recovered);
+
+  // Timing work needs its own routes: a delayed sprite proves the reserved box holds the layout,
+  // and a sprite that never answers proves artwork cannot hold create().
+  const transport = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  transport.on('pageerror', (e) => errors.push('transport: ' + e.message));
+  const spriteRoute = (probe) => (url) => url.pathname === '/icons/sprite.svg' && url.searchParams.get('probe') === probe;
+  await transport.route(spriteRoute('slow'), async (route) => {
+    await new Promise((r) => setTimeout(r, 600));
+    await route.continue();
+  });
+  await transport.route(spriteRoute('hang'), async (route) => {
+    await new Promise((r) => setTimeout(r, 5000));
+    await route.abort().catch(() => {});
+  });
+  try {
+    await transport.goto(`${BASE}/index.html`, { waitUntil: 'load' });
+    await transport.waitForFunction(() => window.auroraEditors && window.auroraEditors.top, null, { timeout: 15000 });
+
+    const geometry = await transport.evaluate(async () => {
+      const host = document.createElement('div'); host.id = 'geo-host'; host.style.width = '960px'; document.body.appendChild(host);
+      const ed = await AuroraDocs.create(host, {
+        iconSprite: '/icons/sprite.svg?probe=slow', iconPreloadMs: 0, iconPrefetch: false
+      });
+      // table-caption is in the sprite but not on the flat bar, so this control is drawn while its
+      // icon is still pending: exactly the state the reserved box exists for.
+      ed.addCommand({ name: 'zzPending', label: 'Pending probe', icon: 'table-caption', toolbarGroup: 'view', toolbarOrder: 99, run() {} });
+      const measure = () => {
+        const btn = ed.toolbar.querySelector('[data-cmd="zzPending"]');
+        const text = btn && btn.querySelector('.aurora-pending-text');
+        return {
+          pending: !!btn && btn.hasAttribute('data-icon-name'),
+          placeholder: !!btn && !!btn.querySelector('.aurora-icon-pending'),
+          textPosition: text ? getComputedStyle(text).position : 'gone',
+          width: btn ? Math.round(btn.getBoundingClientRect().width * 10) / 10 : -1,
+          barWidth: Math.round(ed.toolbar.scrollWidth),
+          barHeight: Math.round(ed.toolbar.offsetHeight),
+          icon: !!btn && !!btn.querySelector('svg')
+        };
+      };
+      const before = measure();
+      for (let i = 0; i < 200 && !measure().icon; i++) await new Promise((r) => setTimeout(r, 20));
+      return { before, after: measure() };
+    });
+    check('a pending control reserves its icon box and keeps its label out of the way',
+      geometry.before.pending && geometry.before.placeholder
+        && geometry.before.textPosition === 'absolute' && !geometry.before.icon, geometry.before);
+    check('a late icon changes neither the control nor the bar geometry',
+      geometry.after.icon && Math.abs(geometry.after.width - geometry.before.width) <= 1
+        && Math.abs(geometry.after.barWidth - geometry.before.barWidth) <= 1
+        && Math.abs(geometry.after.barHeight - geometry.before.barHeight) <= 1, geometry);
+
+    const timeout = await transport.evaluate(async () => {
+      const host = document.createElement('div'); host.id = 'hang-host'; document.body.appendChild(host);
+      const started = performance.now();
+      const ed = await AuroraDocs.create(host, {
+        iconSprite: '/icons/sprite.svg?probe=hang', iconPreloadMs: 400, iconPrefetch: false
+      });
+      const out = {
+        elapsed: Math.round(performance.now() - started),
+        ready: ed._ready,
+        buttons: ed.toolbar.querySelectorAll('[data-cmd]').length
+      };
+      ed.destroy();
+      return out;
+    });
+    check('a sprite that never answers does not hold create()',
+      timeout.ready && timeout.buttons > 10 && timeout.elapsed < 4000, timeout);
+  } finally {
+    await transport.close();
+  }
+
   const linkBar = await page.evaluate(async () => {
     const ed = window.auroraEditors.top;
     ed.setHTML('<p><a href="https://example.com">Example</a></p>');

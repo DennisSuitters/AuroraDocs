@@ -7,10 +7,11 @@ rest of the documentation; it is about the repository, not about using the edito
 
 ```bash
 npm install         # dev tools only: esbuild, jsdom, playwright-core, axe-core
-npm run build       # rebuilds dist/, the minified plugin twins and the generated sanitiser policy (see [Build](../README.md#build))
+npm run build       # rebuilds dist/, the minified plugin twins, the sanitiser policy and the generated icon sprite (see [Build](../README.md#build))
 npm run build:check # rebuilds and fails if any committed build output was stale: dist/, plugins/<name>/*.min.js or sanitizer/rules.php
 npm run build:twice # builds twice; a difference fails (the byte baseline assumes a reproducible build)
 npm run build:hashes # records dist-hashes.json; the check catches a rebuild on another toolchain
+node scripts/build-icons.mjs # icons/sprite.svg, icons/names.json and icons/inline.js from icons/*.svg
 npm test            # checks. Needs Chromium (set CHROME=/path/to/chromium if it is not /usr/bin/chromium)
 ```
 
