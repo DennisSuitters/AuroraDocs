@@ -8,6 +8,8 @@ First complete version. A plain JavaScript WYSIWYG editor with no `document.exec
 isolated instances, and a plugin API. Built up in these areas:
 
 ### Editing
+- The link dialog's saved-link picker is repeatable and profile-aware: a pick rests on its placeholder, so the same entry can be applied again, and an entry whose link type the document profile cannot carry is disabled instead of posing as usable and then failing the hint.
+- Editing a link now lets a saved pick replace the anchor's own text, while a selection in the document is left alone; an entry may carry `title` and `target`, and one without them leaves the dialog's own values in place. The URL field also selects the entry it spells, so the picker shows state rather than only the last pick.
 - Size budget: reconciled ceilings were raised for the four icon transport options documented in the demo options block.
 - Size budget: reconciled ceilings were raised for the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface.
 - Size budget: reconciled ceilings were raised for the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs.
@@ -282,6 +284,15 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `docs/MIGRATING.md` and `examples/web-component.html`.
 
 ### Build and tests
+- Size budget: `changelog.html` htmlKB ceiling raised to 247.8 KB (the saved-link picker rules and the plugin icons in the sprite).
+- Size budget: `dist/auroradocs.lite.js` raw ceiling raised to 515.4 KB (the saved-link picker rules and the plugin icons in the sprite).
+- Size budget: `changelog.html` htmlKB ceiling raised to 246.2 KB (the saved-link picker rules and the plugin icons in the sprite).
+- Size budget: `dist/auroradocs.full.js` raw ceiling raised to 1034.4 KB (the saved-link picker rules and the plugin icons in the sprite).
+- Size budget: `dist/auroradocs.lite.js` raw ceiling raised to 515.3 KB (the saved-link picker rules and the plugin icons in the sprite).
+- Size budget: `dist/auroradocs.esm.js` raw ceiling raised to 549.9 KB (the saved-link picker rules and the plugin icons in the sprite).
+- Size budget: `dist/auroradocs.js` raw ceiling raised to 549.9 KB (the saved-link picker rules and the plugin icons in the sprite).
+- The icon sprite and the inline map now carry every file in `icons/`, not only the names the editor lists, so a plugin icon such as `code-lang` no longer costs a second request at start-up.
+- The tarball ceiling is derived: packed bytes must stay within the unpacked cap and within `maxPackedRatio` of their unpacked size, instead of a hand-set `maxPackedKB`.
 - `node scripts/build-icons.mjs` generates `icons/sprite.svg`, `icons/names.json` and `icons/inline.js`, `npm run check` fails when they are stale, `dist-hashes.json` covers the icon files, and the offline service worker precaches the sprite.
 - Size budget: `files.html` htmlKB ceiling raised to 109.6 KB (table action icons for the contextual Table ribbon).
 - Size budget: `dist/auroradocs.full.min.js` brotli9 ceiling raised to 135 KB (table action icons for the contextual Table ribbon).
@@ -1380,8 +1391,8 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `index.d.ts` declares the options, every documented method, the built-in events and the plugin
   API. `package.json` gains `types`, an `exports` map, `unpkg`/`jsdelivr`, `homepage` and `author`;
   `test/types.mjs` compiles a usage fixture with `tsc --strict`.
-- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (72.9 KB
-  gzip against 77.6 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (153.2 KB
+- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (73.1 KB
+  gzip against 77.8 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (153.4 KB
   gzip). Both ship readable twins and source maps, and `build-min.mjs --check` covers all 39
   outputs. `test/build-variants.mjs` loads each bundle alone.
 - `AuroraDocs.loadPlugins(names, opts)` reads `plugins/manifest.json`, resolves `requires` and

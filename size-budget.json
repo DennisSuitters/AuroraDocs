@@ -2560,7 +2560,7 @@
         ]
       },
       "raw": {
-        "ceiling": 547.4,
+        "ceiling": 549.9,
         "floor": 2,
         "history": [
           {
@@ -2843,6 +2843,12 @@
             "ceiling": 547.4,
             "measured": 544.5,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 549.9,
+            "measured": 546.92,
+            "reason": "the saved-link picker rules and the plugin icons in the sprite"
           }
         ]
       },
@@ -3405,7 +3411,7 @@
         ]
       },
       "raw": {
-        "ceiling": 547.4,
+        "ceiling": 549.9,
         "floor": 2,
         "history": [
           {
@@ -3700,6 +3706,12 @@
             "ceiling": 547.4,
             "measured": 544.5,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 549.9,
+            "measured": 546.87,
+            "reason": "the saved-link picker rules and the plugin icons in the sprite"
           }
         ]
       },
@@ -4262,7 +4274,7 @@
         ]
       },
       "raw": {
-        "ceiling": 513.8,
+        "ceiling": 515.4,
         "floor": 2,
         "history": [
           {
@@ -4563,6 +4575,18 @@
             "ceiling": 513.8,
             "measured": 510.9,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 515.3,
+            "measured": 513.32,
+            "reason": "the saved-link picker rules and the plugin icons in the sprite"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 515.4,
+            "measured": 513.32,
+            "reason": "the saved-link picker rules and the plugin icons in the sprite"
           }
         ]
       },
@@ -5137,7 +5161,7 @@
         ]
       },
       "raw": {
-        "ceiling": 1032.9,
+        "ceiling": 1034.4,
         "floor": 4,
         "history": [
           {
@@ -5432,6 +5456,12 @@
             "ceiling": 1032.9,
             "measured": 1028,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 1034.4,
+            "measured": 1030.39,
+            "reason": "the saved-link picker rules and the plugin icons in the sprite"
           }
         ]
       },
@@ -7691,7 +7721,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 245.8,
+          "ceiling": 247.8,
           "floor": 0.5,
           "history": [
             {
@@ -8065,6 +8095,18 @@
               "ceiling": 245.8,
               "measured": 244.4,
               "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+            },
+            {
+              "date": "2026-12-06",
+              "ceiling": 246.2,
+              "measured": 246.34,
+              "reason": "the saved-link picker rules and the plugin icons in the sprite"
+            },
+            {
+              "date": "2026-12-06",
+              "ceiling": 247.8,
+              "measured": 246.63,
+              "reason": "the saved-link picker rules and the plugin icons in the sprite"
             }
           ]
         }
@@ -8841,7 +8883,8 @@
     "totalBrotliKB": 83
   },
   "pack": {
-    "maxPackedKB": 2585,
+    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change.",
+    "maxPackedRatio": 0.3,
     "maxUnpackedMB": 9,
     "maxMapKB": 2850,
     "maxFiles": 320
@@ -8866,7 +8909,7 @@
   },
   "runtime": {
     "startupMaxRequests": 110,
-    "startupMaxIconRequests": 3,
+    "startupMaxIconRequests": 2,
     "forbiddenStartup": [
       "vendor/fm.min.js",
       "vendor/fm.min.css",

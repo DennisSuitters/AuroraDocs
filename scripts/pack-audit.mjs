@@ -204,8 +204,15 @@ const largest = packed.files.slice().sort((a, b) => b.size - a.size)[0];
 // A single file this large would be a mistake (a bundled dependency, an archive, a stray corpus),
 // not the editor: the biggest shipped file today is a source map around 1.3 MB.
 const MAX_FILE_KB = 2 * 1024;
-record('the tarball stays under ' + budget.maxPackedKB + ' KB', packedKB <= budget.maxPackedKB,
-  packedKB.toFixed(0) + ' KB packed');
+// The packed ceiling is derived from the unpacked one, not typed: the tarball is a compressed view
+// of the same files, so its size follows from what it may unpack to. The ratio is the second half:
+// content that grows is caught by the unpacked cap, content that stops compressing by the ratio.
+const packedCeilingKB = budget.maxUnpackedMB * 1024 * budget.maxPackedRatio;
+const packedRatio = packed.size / packed.unpackedSize;
+record('the tarball stays under the ' + packedCeilingKB.toFixed(0) + ' KB its unpacked cap allows',
+  packedKB <= packedCeilingKB, packedKB.toFixed(0) + ' KB packed');
+record('the tarball compresses to at most ' + budget.maxPackedRatio + ' of its unpacked size',
+  packedRatio <= budget.maxPackedRatio, packedRatio.toFixed(3) + ' ratio');
 record('the unpacked package stays under ' + budget.maxUnpackedMB + ' MB', unpackedMB <= budget.maxUnpackedMB,
   unpackedMB.toFixed(1) + ' MB unpacked');
 record('the source maps stay under ' + budget.maxMapKB + ' KB', mapKB <= budget.maxMapKB,

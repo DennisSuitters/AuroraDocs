@@ -333,7 +333,11 @@ export interface AuroraDocsOptions extends AuroraCallbacks {
   fontUnits?: string[];
   blockTypes?: string[];
   classes?: string[];
-  links?: Array<{ label: string; url: string }>;
+  /**
+   * Quick links offered in the link dialog. A pick fills the type, URL and label, and the entry's
+   * `title` and `target` when it has them; an entry whose type the profile forbids is disabled.
+   */
+  links?: Array<{ label: string; url: string; title?: string; target?: '_self' | '_blank' }>;
   /** Link types each profile can carry. Defaults: HTML all four, email web and email, plain none. */
   markupLinkTypes?: AuroraLinkPolicy | null;
   /** Turn a pasted or typed URL, email address or phone number into a typed link. Default true. */

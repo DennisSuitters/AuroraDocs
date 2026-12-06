@@ -203,6 +203,155 @@ try {
     savedLinks.placeholder.url === 'https://blog.example/' && savedLinks.placeholder.text === 'My own words',
     JSON.stringify(savedLinks.placeholder));
 
+  // What a saved entry may carry, that a pick is repeatable, and that the picker shows state: an
+  // entry's own title and target, a title the writer's document already has, the same pick twice,
+  // and the URL field selecting its entry when it is typed.
+  const pickerRules = await p.evaluate(async () => {
+    const host = document.createElement('div');
+    host.style.cssText = 'position:absolute;left:-9999px;top:0;width:600px';
+    document.body.appendChild(host);
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const ed = await AuroraDocs.create(host, { links: [
+      { label: 'Docs', url: 'https://docs.example/', title: 'Read the docs', target: '_blank' },
+      { label: 'Blog', url: 'https://blog.example/' },
+      { label: 'Write in', url: 'mailto:hi@example.com' },
+      { label: 'Text us', url: 'sms:+15550100' }
+    ] });
+    const ui = async () => {
+      await ed.openModal('link', {});
+      await wait(120);
+      const dlg = document.querySelector('.aurora-dialog[data-modal="link"]');
+      const selects = [...dlg.querySelectorAll('select')];
+      return {
+        picker: selects.find((s) => s.options[0] && s.options[0].value === ''),
+        title: dlg.querySelector('input[aria-label="Title"]'),
+        target: selects.find((s) => [...s.options].some((o) => o.value === '_blank')),
+        text: dlg.querySelector('input[aria-label="Text"]'),
+        url: dlg.querySelector('input[aria-label="URL"]')
+      };
+    };
+    const choose = (d, value) => {
+      d.picker.value = value;
+      d.picker.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const out = {};
+    ed.setHTML('<p>hello</p>');
+    ed.focus();
+    let d = await ui();
+    choose(d, '0');
+    out.docs = { text: d.text.value, url: d.url.value, title: d.title.value, target: d.target.value, picker: d.picker.value };
+    choose(d, '1');
+    out.blog = { title: d.title.value, target: d.target.value, picker: d.picker.value };
+    d.text.value = 'My own words';
+    d.text.dispatchEvent(new Event('input', { bubbles: true }));
+    choose(d, '1');
+    choose(d, '1');
+    out.repeat = { text: d.text.value, url: d.url.value, picker: d.picker.value };
+    d.url.value = 'https://blog.example/';
+    d.url.dispatchEvent(new Event('input', { bubbles: true }));
+    out.typedMatch = d.picker.value;
+    d.url.value = 'https://elsewhere.example/';
+    d.url.dispatchEvent(new Event('input', { bubbles: true }));
+    out.typedOther = d.picker.value;
+    ed.closeModals();
+
+    // Editing a link: the anchor's own text is what the pick replaces. A selection in the document
+    // is the writer's text already, so a pick leaves it alone.
+    ed.setHTML('<p><a href="https://old.example/">Old label</a></p>');
+    const anchor = ed.editable.querySelector('a');
+    await ed.openModal('link', { target: anchor });
+    await wait(120);
+    const editDlg = document.querySelector('.aurora-dialog[data-modal="link"]');
+    const editSelects = [...editDlg.querySelectorAll('select')];
+    const editPicker = editSelects.find((s) => s.options[0] && s.options[0].value === '');
+    editPicker.value = '1';
+    editPicker.dispatchEvent(new Event('change', { bubbles: true }));
+    out.edit = {
+      text: editDlg.querySelector('input[aria-label="Text"]').value,
+      url: editDlg.querySelector('input[aria-label="URL"]').value
+    };
+    ed.closeModals();
+
+    ed.setHTML('<p>Pick this up</p>');
+    const range = document.createRange();
+    range.selectNodeContents(ed.editable.querySelector('p'));
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    await ed.openModal('link', {});
+    await wait(120);
+    const selDlg = document.querySelector('.aurora-dialog[data-modal="link"]');
+    const selSelects = [...selDlg.querySelectorAll('select')];
+    const selPicker = selSelects.find((s) => s.options[0] && s.options[0].value === '');
+    selPicker.value = '1';
+    selPicker.dispatchEvent(new Event('change', { bubbles: true }));
+    out.selection = {
+      text: selDlg.querySelector('input[aria-label="Text"]').value,
+      url: selDlg.querySelector('input[aria-label="URL"]').value
+    };
+    ed.closeModals();
+    ed.destroy();
+    host.remove();
+    return out;
+  });
+  check('a saved link applies its own title and window target',
+    pickerRules.docs.title === 'Read the docs' && pickerRules.docs.target === '_blank'
+      && pickerRules.docs.text === 'Docs', JSON.stringify(pickerRules.docs));
+  check('an entry without a title or target leaves the dialog values alone',
+    pickerRules.blog.title === 'Read the docs' && pickerRules.blog.target === '_blank',
+    JSON.stringify(pickerRules.blog));
+  check('the same saved link can be picked twice and the picker rests on its placeholder',
+    pickerRules.docs.picker === '' && pickerRules.repeat.picker === ''
+      && pickerRules.repeat.text === 'My own words' && pickerRules.repeat.url === 'https://blog.example/',
+    JSON.stringify({ docs: pickerRules.docs.picker, repeat: pickerRules.repeat }));
+  check('the picker selects the entry the URL field spells, and clears when it does not',
+    pickerRules.typedMatch === '1' && pickerRules.typedOther === '',
+    JSON.stringify({ typedMatch: pickerRules.typedMatch, typedOther: pickerRules.typedOther }));
+  check('picking a saved link while editing replaces the anchor text',
+    pickerRules.edit.text === 'Blog' && pickerRules.edit.url === 'https://blog.example/',
+    JSON.stringify(pickerRules.edit));
+  check('picking a saved link leaves selected document text alone',
+    pickerRules.selection.text === 'Pick this up' && pickerRules.selection.url === 'https://blog.example/',
+    JSON.stringify(pickerRules.selection));
+
+  // A profile that cannot carry a link type disables that type, so a saved link of it must be
+  // disabled too instead of posing as usable and then failing the hint.
+  const savedProfile = await p.evaluate(async () => {
+    const host = document.createElement('div');
+    host.style.cssText = 'position:absolute;left:-9999px;top:0;width:600px';
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, { markup: 'email', links: [
+      { label: 'Docs', url: 'https://docs.example/' },
+      { label: 'Text us', url: 'sms:+15550100' }
+    ] });
+    ed.setHTML('<p>mail</p>');
+    ed.focus();
+    await ed.openModal('link', {});
+    await new Promise((r) => setTimeout(r, 120));
+    const dlg = document.querySelector('.aurora-dialog[data-modal="link"]');
+    const picker = [...dlg.querySelectorAll('select')].find((s) => s.options[0] && s.options[0].value === '');
+    const type = dlg.querySelector('select[aria-label="Link type"]');
+    const sms = [...picker.options].find((o) => o.text === 'Text us');
+    const out = {
+      disabled: !!(sms && sms.disabled),
+      types: [...type.options].filter((o) => o.disabled).map((o) => o.value)
+    };
+    picker.value = sms ? sms.value : '1';
+    picker.dispatchEvent(new Event('change', { bubbles: true }));
+    out.url = dlg.querySelector('input[aria-label="URL"]').value;
+    out.kind = type.value;
+    out.hint = dlg.querySelector('.aurora-link-hint').textContent;
+    ed.closeModals();
+    ed.destroy();
+    host.remove();
+    return out;
+  });
+  check('a saved link of a type the profile forbids is disabled and applies nothing',
+    savedProfile.disabled && savedProfile.url === '' && savedProfile.kind === 'web' && !savedProfile.hint,
+    JSON.stringify(savedProfile));
+  check('the email profile still disables the phone and SMS types',
+    savedProfile.types.join(',') === 'tel,sms', JSON.stringify(savedProfile.types));
+
   const rejected = await p.evaluate(async () => {
     const ed = window.auroraEditors.top;
     ed.setHTML('<p>No link</p>');

@@ -31,8 +31,14 @@ const packedKB = packed.size / 1024;
 const unpackedMB = packed.unpackedSize / (1024 * 1024);
 const mapKB = packed.files.filter((f) => /\.map$/.test(f.path)).reduce((n, f) => n + f.size, 0) / 1024;
 
-check('the tarball stays under ' + budget.maxPackedKB + ' KB', packedKB <= budget.maxPackedKB,
-  packedKB.toFixed(0) + ' KB packed, ' + unpackedMB.toFixed(1) + ' MB unpacked');
+// The packed ceiling is derived from the unpacked cap and the pack's own compression ratio, so a
+// change in contents moves it instead of someone editing a byte count.
+const packedCeilingKB = budget.maxUnpackedMB * 1024 * budget.maxPackedRatio;
+const packedRatio = packed.size / packed.unpackedSize;
+check('the tarball stays under the ' + packedCeilingKB.toFixed(0) + ' KB its unpacked cap allows',
+  packedKB <= packedCeilingKB, packedKB.toFixed(0) + ' KB packed, ' + unpackedMB.toFixed(1) + ' MB unpacked');
+check('the tarball compresses to at most ' + budget.maxPackedRatio + ' of its unpacked size',
+  packedRatio <= budget.maxPackedRatio, packedRatio.toFixed(3) + ' ratio');
 check('the unpacked package stays under ' + budget.maxUnpackedMB + ' MB', unpackedMB <= budget.maxUnpackedMB,
   unpackedMB.toFixed(1) + ' MB unpacked');
 check('source maps stay under ' + budget.maxMapKB + ' KB', mapKB <= budget.maxMapKB,

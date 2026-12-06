@@ -1,6 +1,7 @@
 {
   "generated": "scripts/build-icons.mjs",
-  "icons": 84,
+  "icons": 99,
+  "named": 84,
   "table": 14,
   "sprite": "icons/sprite.svg",
   "names": [
@@ -88,5 +89,22 @@
     "track",
     "theme-select",
     "forms"
+  ],
+  "extra": [
+    "block",
+    "code-lang",
+    "fm-delete",
+    "fm-folder",
+    "fm-grid",
+    "fm-insert",
+    "fm-list",
+    "fm-next",
+    "fm-open",
+    "fm-prev",
+    "fm-reference",
+    "fm-refresh",
+    "fm-rename",
+    "fm-up",
+    "fm-upload"
   ]
 }

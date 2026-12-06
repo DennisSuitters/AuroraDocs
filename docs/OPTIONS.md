@@ -75,7 +75,7 @@ const editor = await AuroraDocs.create('#editor', {
 | `fontUnits` | `['px', 'pt', 'em', 'rem', '%']` | Units offered beside a custom font size. |
 | `blockTypes` | `['p', 'h1', 'h2', 'h3', 'blockquote', 'pre']` | Paragraph styles offered by the block-type menu. |
 | `classes` | `[]` | Classes offered by the class-menu plugin. |
-| `links` | `[]` | `[{ label, url }]` quick links shown in the link dialog. |
+| `links` | `[]` | `[{ label, url, title?, target? }]` quick links shown in the link dialog. A pick fills the type, URL and label, and the entry's `title`/`target` when it has them; an entry whose link type the document profile cannot carry is disabled. |
 | `icons` | `{}` | Override an icon by name with SVG markup or a URL. |
 | `iconPath` | `'icons/'` | Folder used to load SVG icons by command name. At its default it resolves against the editor script's own folder; an explicit path is page-relative. |
 | `iconSprite` | `null` | `null` loads `<iconPath>/sprite.svg`, the generated sheet with every icon as a `<symbol>`; `false` loads one file per icon; a URL points at another sprite. |

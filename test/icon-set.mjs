@@ -21,6 +21,9 @@ const normalise = (markup) => markup.replace(/\s+/g, ' ').trim();
 // manifest and proves it still matches the editor instead of parsing source on every run.
 const manifest = JSON.parse(fs.readFileSync(path.join(ICONS, 'names.json'), 'utf8'));
 const iconNames = manifest.names;
+// Plugin commands draw an icon named after the command, so the sprite carries every file in icons/.
+const extraIcons = manifest.extra || [];
+const allIcons = iconNames.concat(extraIcons);
 const tableIcons = iconNames.filter((name) => name.indexOf('table-') === 0);
 const files = fs.readdirSync(ICONS).filter((f) => f.endsWith('.svg') && f !== 'sprite.svg').sort();
 
@@ -32,7 +35,12 @@ const sourceNames = [...core.slice(start, end).matchAll(/'([^']+)'/g)].map((m) =
 check('the generated name manifest matches the editor source',
   start > 0 && JSON.stringify(iconNames) === JSON.stringify(sourceNames),
   JSON.stringify(iconNames.filter((n) => !sourceNames.includes(n))));
-check('the icon list is not empty and is generated', iconNames.length > 80 && manifest.icons === iconNames.length, iconNames.length + ' names');
+check('the icon list is not empty and is generated',
+  iconNames.length > 80 && manifest.named === iconNames.length && manifest.icons === allIcons.length,
+  iconNames.length + ' names, ' + extraIcons.length + ' plugin icons');
+check('every plugin icon is a file beside the named set',
+  extraIcons.length > 0 && extraIcons.every((name) => !iconNames.includes(name) && fs.existsSync(path.join(ICONS, name + '.svg'))),
+  extraIcons.join(', '));
 check('every icon the editor can draw has a file',
   iconNames.every((name) => fs.existsSync(path.join(ICONS, name + '.svg'))),
   iconNames.filter((name) => !fs.existsSync(path.join(ICONS, name + '.svg'))).join(', '));
@@ -72,10 +80,13 @@ const spriteText = fs.readFileSync(path.join(ICONS, 'sprite.svg'), 'utf8');
 const symbols = new Map([...spriteText.matchAll(/<symbol id="ad-([^"]+)" viewBox="([^"]+)">([\s\S]*?)<\/symbol>/g)]
   .map((m) => [m[1], { viewBox: m[2], body: normalise(m[3]) }]));
 check('the sprite carries one symbol per icon and nothing else',
-  symbols.size === iconNames.length && iconNames.every((name) => symbols.has(name)),
-  JSON.stringify({ symbols: symbols.size, missing: iconNames.filter((n) => !symbols.has(n)), extra: [...symbols.keys()].filter((n) => !iconNames.includes(n)) }));
+  symbols.size === allIcons.length && allIcons.every((name) => symbols.has(name)),
+  JSON.stringify({ symbols: symbols.size, missing: allIcons.filter((n) => !symbols.has(n)), extra: [...symbols.keys()].filter((n) => !allIcons.includes(n)) }));
+check('every icon file ships in the sprite',
+  files.length === allIcons.length && files.every((file) => symbols.has(file.slice(0, -4))),
+  JSON.stringify({ files: files.length, symbols: symbols.size }));
 if (symbols.size) {
-  const drifted = iconNames.filter((name) => {
+  const drifted = allIcons.filter((name) => {
     const symbol = symbols.get(name);
     const file = iconBody(name);
     if (!symbol) return false;
@@ -108,9 +119,9 @@ try {
   if (inline) {
     const inlineNames = inline.map((entry) => entry.name);
     check('the inline map covers every icon with SVG markup',
-      iconNames.every((name) => inlineNames.includes(name)) && inline.every((entry) => /^<svg[\s>]/.test(entry.markup) && /<\/svg>$/.test(entry.markup)),
-      JSON.stringify(iconNames.filter((n) => !inlineNames.includes(n))));
-    const inlineDrift = inline.filter((entry) => iconNames.includes(entry.name)
+      allIcons.every((name) => inlineNames.includes(name)) && inline.every((entry) => /^<svg[\s>]/.test(entry.markup) && /<\/svg>$/.test(entry.markup)),
+      JSON.stringify(allIcons.filter((n) => !inlineNames.includes(n))));
+    const inlineDrift = inline.filter((entry) => allIcons.includes(entry.name)
       && normalise(entry.markup.slice(entry.markup.indexOf('>') + 1).replace(/<\/svg>$/, '')) !== iconBody(entry.name).body);
     check('every inline icon draws exactly its icon file', inlineDrift.length === 0, inlineDrift.map((e) => e.name).join(', '));
   }
