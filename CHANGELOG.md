@@ -8,8 +8,11 @@ First complete version. A plain JavaScript WYSIWYG editor with no `document.exec
 isolated instances, and a plugin API. Built up in these areas:
 
 ### Editing
+- Size budget: reconciled ceilings were raised for the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes.
 - The link dialog's saved-link picker is repeatable and profile-aware: a pick rests on its placeholder, so the same entry can be applied again, and an entry whose link type the document profile cannot carry is disabled instead of posing as usable and then failing the hint.
 - Editing a link now lets a saved pick replace the anchor's own text, while a selection in the document is left alone; an entry may carry `title` and `target`, and one without them leaves the dialog's own values in place. The URL field also selects the entry it spells, so the picker shows state rather than only the last pick.
+- The saved-link picker sits at the top of the dialog, where choosing an entry fills the fields below it, and lists the entries the document profile cannot carry under one "Not available in this document" heading instead of leaving them as unmarked greyed rows.
+- A successful pick says what it applied through the dialog's live region, instead of changing the type, URL and text fields silently.
 - Size budget: reconciled ceilings were raised for the four icon transport options documented in the demo options block.
 - Size budget: reconciled ceilings were raised for the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface.
 - Size budget: reconciled ceilings were raised for the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs.
@@ -284,6 +287,9 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `docs/MIGRATING.md` and `examples/web-component.html`.
 
 ### Build and tests
+- `npm run sizes:raise` builds the generated page it is raising, before and after the changelog line it writes, so a page ceiling is no longer refused for the staleness the raise creates.
+- The icon transports are capped where they ship: `icons/sprite.svg` and `icons/inline.js` each hold a `maxKB`, so the plugin icons the sprite now carries cannot grow it unchecked. `build-icons` reports the named and plugin counts it writes, and `docs/DEVELOPING.md` describes what `icons/names.json` carries.
+- The pack budget's compression ratio may sit at most `maxRatioSlack` above the measured ratio, so the derived tarball ceiling cannot drift from the tree it describes.
 - Size budget: `changelog.html` htmlKB ceiling raised to 247.8 KB (the saved-link picker rules and the plugin icons in the sprite).
 - Size budget: `dist/auroradocs.lite.js` raw ceiling raised to 515.4 KB (the saved-link picker rules and the plugin icons in the sprite).
 - Size budget: `changelog.html` htmlKB ceiling raised to 246.2 KB (the saved-link picker rules and the plugin icons in the sprite).

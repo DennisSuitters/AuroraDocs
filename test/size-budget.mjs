@@ -30,7 +30,7 @@ const sizes = artifactSizes();
 // defaults), so a misspelt key would silently disable a gate. Unknown keys are an error instead.
 const KNOWN_TOP = ['artifacts', 'pages', 'configs', 'sources', 'site', 'assets', 'plugins', 'pack', 'history',
   'ratchet', 'perf', 'requestOverheadBytes', 'duplicates', 'runtime', 'renderBlocking',
-  'output', 'types', 'styles', 'time', 'sw'];
+  'output', 'types', 'styles', 'icons', 'time', 'sw'];
 const unknownTop = Object.keys(budget).filter((key) => !key.startsWith('$') && !KNOWN_TOP.includes(key));
 check('every top-level budget key is one the tooling reads', unknownTop.length === 0, unknownTop.join(', '));
 
@@ -50,6 +50,7 @@ const SECTION_KEYS = {
   configs: ['files', 'gzip', 'brotli', 'maxFiles', 'maxWireKB'],
   sources: ['raw'],
   styles: ['maxKB'],
+  icons: ['maxKB'],
 };
 const METRIC_KEYS = ['ceiling', 'floor', 'history', '$comment'];
 const unknownRules = [];

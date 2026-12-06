@@ -8,7 +8,8 @@
   ];
   var LINKS = [
     { label: 'Example home', url: 'https://example.com/' },
-    { label: 'MDN contenteditable', url: 'https://developer.mozilla.org/docs/Web/HTML/Global_attributes/contenteditable' }
+    { label: 'MDN contenteditable', url: 'https://developer.mozilla.org/docs/Web/HTML/Global_attributes/contenteditable',
+      title: 'MDN: the contenteditable attribute', target: '_blank' }
   ];
   var CLASSES = [
     { label: 'Callout', value: 'callout' }, { label: 'Warning', value: 'warning' }, { label: 'Muted', value: 'muted' }

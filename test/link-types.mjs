@@ -238,8 +238,12 @@ try {
     ed.setHTML('<p>hello</p>');
     ed.focus();
     let d = await ui();
+    out.order = [...d.picker.closest('.aurora-dialog').querySelectorAll('label')].map((l) => l.textContent.trim());
     choose(d, '0');
-    out.docs = { text: d.text.value, url: d.url.value, title: d.title.value, target: d.target.value, picker: d.picker.value };
+    out.docs = {
+      text: d.text.value, url: d.url.value, title: d.title.value, target: d.target.value, picker: d.picker.value,
+      hint: d.picker.closest('.aurora-dialog').querySelector('.aurora-link-hint').textContent
+    };
     choose(d, '1');
     out.blog = { title: d.title.value, target: d.target.value, picker: d.picker.value };
     d.text.value = 'My own words';
@@ -294,6 +298,11 @@ try {
     host.remove();
     return out;
   });
+  check('the picker is the dialog field that comes first, before the fields it fills',
+    pickerRules.order[0] === 'Choose a link' && pickerRules.order.indexOf('Text') > 0,
+    JSON.stringify(pickerRules.order));
+  check('a pick announces the entry it applied through the dialog live region',
+    pickerRules.docs.hint === 'Docs — https://docs.example/', JSON.stringify(pickerRules.docs.hint));
   check('a saved link applies its own title and window target',
     pickerRules.docs.title === 'Read the docs' && pickerRules.docs.target === '_blank'
       && pickerRules.docs.text === 'Docs', JSON.stringify(pickerRules.docs));
@@ -332,9 +341,13 @@ try {
     const picker = [...dlg.querySelectorAll('select')].find((s) => s.options[0] && s.options[0].value === '');
     const type = dlg.querySelector('select[aria-label="Link type"]');
     const sms = [...picker.options].find((o) => o.text === 'Text us');
+    const group = picker.querySelector('optgroup');
     const out = {
       disabled: !!(sms && sms.disabled),
-      types: [...type.options].filter((o) => o.disabled).map((o) => o.value)
+      types: [...type.options].filter((o) => o.disabled).map((o) => o.value),
+      group: group ? group.label : '',
+      grouped: !!(group && sms && group.contains(sms)),
+      available: [...picker.options].filter((o) => !o.disabled && o.value !== '').map((o) => o.text)
     };
     picker.value = sms ? sms.value : '1';
     picker.dispatchEvent(new Event('change', { bubbles: true }));
@@ -349,6 +362,9 @@ try {
   check('a saved link of a type the profile forbids is disabled and applies nothing',
     savedProfile.disabled && savedProfile.url === '' && savedProfile.kind === 'web' && !savedProfile.hint,
     JSON.stringify(savedProfile));
+  check('a forbidden entry is grouped under a heading that says why it is missing',
+    savedProfile.group === 'Not available in this document' && savedProfile.grouped
+      && savedProfile.available.join(',') === 'Docs', JSON.stringify(savedProfile));
   check('the email profile still disables the phone and SMS types',
     savedProfile.types.join(',') === 'tel,sms', JSON.stringify(savedProfile.types));
 

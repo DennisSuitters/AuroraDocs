@@ -208,6 +208,7 @@
     normal: 'Normal', italicStyle: 'Italic', oblique: 'Oblique', weight: 'Weight', size: 'Size',
     paragraph: 'Paragraph', heading1: 'Heading 1', heading2: 'Heading 2', heading3: 'Heading 3',
     quote: 'Quote', preformatted: 'Preformatted', selectLink: 'Choose a link',
+    unavailableLinks: 'Not available in this document',
     specialChars: 'Special characters',
     emoji: 'Emoji',
     justifyAlign: 'Justify',
@@ -10338,11 +10339,15 @@
         var kind = AuroraDocs.linkTypeOf ? AuroraDocs.linkTypeOf(l.url) : 'web';
         return allowed.indexOf(kind) < 0 ? null : kind;
       };
+      // An entry this profile cannot carry is disabled and grouped under one heading: a greyed row on
+      // its own reads as a mistake rather than a rule, and says nothing about why it is missing.
+      var blocked = make('optgroup', { label: t('unavailableLinks') });
       saved.forEach(function (l, i) {
         var option = make('option', { value: String(i), text: l.label || l.url });
-        if (!savedType(l)) option.disabled = true;
-        pick.appendChild(option);
+        if (savedType(l)) pick.appendChild(option);
+        else { option.disabled = true; blocked.appendChild(option); }
       });
+      if (blocked.children.length) pick.appendChild(blocked);
       // The label the picker itself wrote, so the next pick replaces it while text the writer typed
       // is left alone. The empty value is the placeholder, not saved[0]. Editing a link starts from
       // the anchor's own text, because there the writer is choosing a saved link and its label is
@@ -10378,6 +10383,9 @@
         // to its placeholder: the URL field is the state, the picker is an action.
         pick.value = '';
         updateHint();
+        // The pick just changed three fields at once, so it says what it applied: the hint is the
+        // dialog's live region and would otherwise stay silent on success.
+        if (!hint.textContent) hint.textContent = l.label ? l.label + ' — ' + url.value : url.value;
       });
       typeSel.addEventListener('change', function () {
         url.value = bare(typeSel.value, url.value);
@@ -10422,12 +10430,14 @@
         if (useHttps.input.checked && /^http:\/\//i.test(url.value.trim())) url.value = url.value.trim().replace(/^http:/i, 'https:');
         updateHint();
       });
+      // The picker comes first: it is the shortcut that fills the fields below it, and it returns to
+      // its placeholder afterwards, so the dialog reads "choose a link, then adjust it".
+      if (saved.length) api.body.appendChild(field(t('selectLink'), pick));
       api.body.appendChild(field(t('text'), text));
       api.body.appendChild(field(t('linkType'), typeSel));
       api.body.appendChild(field(t('url'), url));
       api.body.appendChild(hint);
       api.body.appendChild(useHttps.el);
-      if (saved.length) api.body.appendChild(field(t('selectLink'), pick));
       api.body.appendChild(field(t('title'), title));
       api.body.appendChild(field(t('target'), targetSel));
       updateHint();

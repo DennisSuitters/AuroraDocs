@@ -39,6 +39,13 @@ check('the tarball stays under the ' + packedCeilingKB.toFixed(0) + ' KB its unp
   packedKB <= packedCeilingKB, packedKB.toFixed(0) + ' KB packed, ' + unpackedMB.toFixed(1) + ' MB unpacked');
 check('the tarball compresses to at most ' + budget.maxPackedRatio + ' of its unpacked size',
   packedRatio <= budget.maxPackedRatio, packedRatio.toFixed(3) + ' ratio');
+// The derived ceiling is only as tight as the ratio it is made of. A ratio left far above what the
+// tree compresses to is storage for future prose, not a limit, so it may only be this much looser.
+const ratioSlack = budget.maxPackedRatio - packedRatio;
+check('the compression limit sits at most ' + budget.maxRatioSlack + ' above the measured ratio',
+  ratioSlack <= budget.maxRatioSlack,
+  packedRatio.toFixed(3) + ' measured, ' + ratioSlack.toFixed(3) + ' of slack'
+  + (ratioSlack > budget.maxRatioSlack ? ' — lower maxPackedRatio to the measured ratio plus a margin' : ''));
 check('the unpacked package stays under ' + budget.maxUnpackedMB + ' MB', unpackedMB <= budget.maxUnpackedMB,
   unpackedMB.toFixed(1) + ' MB unpacked');
 check('source maps stay under ' + budget.maxMapKB + ' KB', mapKB <= budget.maxMapKB,

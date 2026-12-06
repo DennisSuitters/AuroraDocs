@@ -213,6 +213,11 @@ record('the tarball stays under the ' + packedCeilingKB.toFixed(0) + ' KB its un
   packedKB <= packedCeilingKB, packedKB.toFixed(0) + ' KB packed');
 record('the tarball compresses to at most ' + budget.maxPackedRatio + ' of its unpacked size',
   packedRatio <= budget.maxPackedRatio, packedRatio.toFixed(3) + ' ratio');
+// The derived ceiling is only as tight as its ratio: one left far above the measurement is storage
+// for future prose, so it may sit at most `maxRatioSlack` above what the tree compresses to.
+record('the compression limit sits at most ' + budget.maxRatioSlack + ' above the measured ratio',
+  budget.maxPackedRatio - packedRatio <= budget.maxRatioSlack,
+  (budget.maxPackedRatio - packedRatio).toFixed(3) + ' of slack');
 record('the unpacked package stays under ' + budget.maxUnpackedMB + ' MB', unpackedMB <= budget.maxUnpackedMB,
   unpackedMB.toFixed(1) + ' MB unpacked');
 record('the source maps stay under ' + budget.maxMapKB + ' KB', mapKB <= budget.maxMapKB,

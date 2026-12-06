@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { CAP_SECTIONS } from './file-caps.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BUDGET = path.join(ROOT, 'size-budget.json');
@@ -37,7 +38,14 @@ function check() {
 }
 
 function ruleFor(budget, file, metric) {
-  if (metric === 'cap') return budget.types || null;
+  if (metric === 'cap') {
+    if (file === 'index.d.ts') return budget.types || null;
+    for (const section of CAP_SECTIONS) {
+      const rule = budget?.[section]?.[file];
+      if (rule) return rule;
+    }
+    return null;
+  }
   const name = file.replace(/^(?:config|source):\s*/, '');
   const places = [
     budget.artifacts && budget.artifacts[file],
