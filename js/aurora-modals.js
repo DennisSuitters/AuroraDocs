@@ -509,14 +509,21 @@
       var saved = (ed.options.links || []);
       var pick = make('select', { 'aria-label': t('chooseLink') }, [make('option', { value: '', text: t('chooseLink') })]);
       saved.forEach(function (l, i) { pick.appendChild(make('option', { value: String(i), text: l.label || l.url })); });
+      // The label the picker itself wrote, so the next pick replaces it while text the writer typed
+      // is left alone. The empty value is the placeholder, not saved[0].
+      var pickedText = '';
       pick.addEventListener('change', function () {
-        var l = saved[+pick.value];
-        if (l) {
-          typeSel.value = AuroraDocs.linkTypeOf ? AuroraDocs.linkTypeOf(l.url) : 'web';
-          url.value = bare(typeSel.value, l.url);
-          syncPlaceholder();
-          if (!text.value && l.label) text.value = l.label;
+        var index = pick.value === '' ? -1 : Number(pick.value);
+        var l = index >= 0 ? saved[index] : null;
+        if (!l) { pickedText = ''; return; }
+        typeSel.value = AuroraDocs.linkTypeOf ? AuroraDocs.linkTypeOf(l.url) : 'web';
+        url.value = bare(typeSel.value, l.url);
+        syncPlaceholder();
+        if (l.label && (!text.value.trim() || text.value === pickedText)) {
+          text.value = l.label;
+          pickedText = l.label;
         }
+        updateHint();
       });
       typeSel.addEventListener('change', function () {
         url.value = bare(typeSel.value, url.value);
@@ -553,7 +560,8 @@
           hint.className = 'aurora-link-hint aurora-link-hint-warn';
         }
       };
-      text.addEventListener('input', updateHint);
+      // Typed text is the writer's from then on: a later pick must not overwrite it.
+      text.addEventListener('input', function () { pickedText = ''; updateHint(); });
       url.addEventListener('input', updateHint);
       useHttps.input.addEventListener('change', function () {
         if (useHttps.input.checked && /^http:\/\//i.test(url.value.trim())) url.value = url.value.trim().replace(/^http:/i, 'https:');
