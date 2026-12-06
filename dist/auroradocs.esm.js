@@ -10332,27 +10332,58 @@
       targetSel.value = target && target.getAttribute('target') === '_blank' ? '_blank' : '_self';
       var saved = (ed.options.links || []);
       var pick = make('select', { 'aria-label': t('chooseLink') }, [make('option', { value: '', text: t('chooseLink') })]);
-      saved.forEach(function (l, i) { pick.appendChild(make('option', { value: String(i), text: l.label || l.url })); });
+      // The entry's type, or null when this profile cannot carry it. A saved SMS link is no more
+      // usable in an email document than the SMS option is, so neither is offered.
+      var savedType = function (l) {
+        var kind = AuroraDocs.linkTypeOf ? AuroraDocs.linkTypeOf(l.url) : 'web';
+        return allowed.indexOf(kind) < 0 ? null : kind;
+      };
+      saved.forEach(function (l, i) {
+        var option = make('option', { value: String(i), text: l.label || l.url });
+        if (!savedType(l)) option.disabled = true;
+        pick.appendChild(option);
+      });
       // The label the picker itself wrote, so the next pick replaces it while text the writer typed
-      // is left alone. The empty value is the placeholder, not saved[0].
-      var pickedText = '';
+      // is left alone. The empty value is the placeholder, not saved[0]. Editing a link starts from
+      // the anchor's own text, because there the writer is choosing a saved link and its label is
+      // the better one; a selection in the document is text they already chose and stays.
+      var pickedText = target ? selText : '';
+      /** Selects the entry the URL field spells, so the picker shows state and not only the last pick. */
+      var syncPick = function () {
+        var value = url.value.trim();
+        var match = '';
+        for (var i = 0; i < saved.length; i++) {
+          var kind = savedType(saved[i]);
+          if (kind && kind === typeSel.value && bare(kind, saved[i].url) === value) { match = String(i); break; }
+        }
+        pick.value = match;
+      };
       pick.addEventListener('change', function () {
         var index = pick.value === '' ? -1 : Number(pick.value);
         var l = index >= 0 ? saved[index] : null;
-        if (!l) { pickedText = ''; return; }
-        typeSel.value = AuroraDocs.linkTypeOf ? AuroraDocs.linkTypeOf(l.url) : 'web';
-        url.value = bare(typeSel.value, l.url);
+        var kind = l ? savedType(l) : null;
+        if (!l || !kind) { pick.value = ''; return; }
+        typeSel.value = kind;
+        url.value = bare(kind, l.url);
         syncPlaceholder();
         if (l.label && (!text.value.trim() || text.value === pickedText)) {
           text.value = l.label;
           pickedText = l.label;
         }
+        // An entry may carry the dialog's other fields; one that does not leaves the writer's own
+        // value in place, so picking a link never silently clears a title or window target.
+        if (l.title) title.value = l.title;
+        if (l.target === '_blank' || l.target === '_self') targetSel.value = l.target;
+        // A <select> reports no change when the same entry is chosen twice, so the picker goes back
+        // to its placeholder: the URL field is the state, the picker is an action.
+        pick.value = '';
         updateHint();
       });
       typeSel.addEventListener('change', function () {
         url.value = bare(typeSel.value, url.value);
         syncPlaceholder();
         url.focus();
+        syncPick();
         updateHint();
       });
       var updateHint = function () {
@@ -10386,7 +10417,7 @@
       };
       // Typed text is the writer's from then on: a later pick must not overwrite it.
       text.addEventListener('input', function () { pickedText = ''; updateHint(); });
-      url.addEventListener('input', updateHint);
+      url.addEventListener('input', function () { syncPick(); updateHint(); });
       useHttps.input.addEventListener('change', function () {
         if (useHttps.input.checked && /^http:\/\//i.test(url.value.trim())) url.value = url.value.trim().replace(/^http:/i, 'https:');
         updateHint();

@@ -10,6 +10,10 @@
  *   icons/names.json   the name list, so tests and hosts stop parsing the editor's source
  *   icons/inline.js    AuroraDocs.inlineIcons, for file:// pages and hosts that ship no icons folder
  *
+ * Every SVG in icons/ ships, not only the names ICON_NAMES lists: a plugin command draws the icon
+ * named after itself (code-lang), so a tool that only walked ICON_NAMES left it out of the sprite
+ * and cost every page an extra request. Extras are listed under `extra` in names.json.
+ *
  * The per-file SVGs stay the source of truth and stay usable: the loader falls back to them when the
  * sprite is missing, disabled or older than the set. Artwork changes are a rebuild, like js/.
  *
@@ -51,8 +55,16 @@ function readIcon(name) {
   return { viewBox, body };
 }
 
-function render(names) {
-  const icons = names.map((name) => ({ name, ...readIcon(name) }));
+/** Artwork the editor does not name itself (plugin commands): every other SVG in icons/. */
+function readExtraNames(names) {
+  const known = new Set(names.map((name) => name + '.svg').concat(GENERATED));
+  return fs.readdirSync(ICONS).filter((file) => file.endsWith('.svg') && !known.has(file))
+    .map((file) => file.slice(0, -'.svg'.length)).sort();
+}
+
+function render(names, extras) {
+  const all = names.concat(extras);
+  const icons = all.map((name) => ({ name, ...readIcon(name) }));
   const sprite = '<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="display:none">\n'
     + icons.map((icon) => '  <symbol id="ad-' + icon.name + '" viewBox="' + icon.viewBox + '">'
       + icon.body + '</symbol>').join('\n')
@@ -61,9 +73,11 @@ function render(names) {
   const manifest = JSON.stringify({
     generated: 'scripts/build-icons.mjs',
     icons: icons.length,
+    named: names.length,
     table: names.filter((name) => name.indexOf('table-') === 0).length,
     sprite: 'icons/sprite.svg',
-    names
+    names,
+    extra: extras
   }, null, 2) + '\n';
 
   // The inline map is the same markup the loader would have fetched, so an editor with no icon
@@ -92,7 +106,8 @@ function render(names) {
 
 function main() {
   const check = process.argv.includes('--check');
-  const files = render(readIconNames());
+  const names = readIconNames();
+  const files = render(names, readExtraNames(names));
   const stale = [];
   for (const [name, body] of Object.entries(files)) {
     const file = path.join(ICONS, name);
@@ -106,7 +121,6 @@ function main() {
     console.error('Rebuild them with `node scripts/build-icons.mjs`.');
     process.exit(1);
   }
-  const names = readIconNames();
   console.log(check
     ? 'build-icons: ' + GENERATED.length + ' generated files match ' + names.length + ' icons'
     : 'build-icons: wrote ' + GENERATED.join(', ') + ' for ' + names.length + ' icons');
