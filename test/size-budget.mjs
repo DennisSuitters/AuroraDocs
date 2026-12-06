@@ -49,8 +49,8 @@ const SECTION_KEYS = {
   pages: ['gzip', 'brotli', 'maxFiles', 'wireKB', 'htmlKB', 'maxBrotliRatio'],
   configs: ['files', 'gzip', 'brotli', 'maxFiles', 'maxWireKB'],
   sources: ['raw'],
-  styles: ['maxKB'],
-  icons: ['maxKB'],
+  styles: ['maxKB', 'history'],
+  icons: ['maxKB', 'history'],
 };
 const METRIC_KEYS = ['ceiling', 'floor', 'history', '$comment'];
 const unknownRules = [];
@@ -189,6 +189,19 @@ for (const cap of caps) {
 }
 check('every capped file exists', caps.every((cap) => Number.isFinite(cap.measuredKB)),
   caps.filter((cap) => !Number.isFinite(cap.measuredKB)).map((cap) => cap.file).join(', ') || caps.length + ' files');
+// The caps are the only limit on files too small for a ceiling and a floor. The loop above iterates
+// whatever the budget declares, so deleting a section would quietly remove its cap and still pass:
+// name the transports the distribution relies on, and prove every declared cap is measured.
+const REQUIRED_CAPS = ['index.d.ts', 'examples/options.css', 'examples/shell.css', 'icons/sprite.svg', 'icons/inline.js'];
+const capNames = new Set(caps.map((cap) => cap.file));
+check('the declaration, stylesheet and icon transports are still capped',
+  REQUIRED_CAPS.every((file) => capNames.has(file)),
+  REQUIRED_CAPS.filter((file) => !capNames.has(file)).join(', ') || REQUIRED_CAPS.length + ' files');
+const declaredCaps = ['styles', 'icons']
+  .flatMap((section) => Object.keys(budget[section] || {}).filter((key) => !key.startsWith('$')));
+check('every declared style and icon cap is measured',
+  declaredCaps.every((file) => capNames.has(file)),
+  declaredCaps.filter((file) => !capNames.has(file)).join(', ') || declaredCaps.length + ' files');
 
 const plugins = pluginSizes();
 const largest = [...plugins].sort((a, b) => b.minified - a.minified)[0];

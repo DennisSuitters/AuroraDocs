@@ -90,7 +90,9 @@ function writeChangelog() {
   const marker = changelogLine();
   if (text.includes(marker)) return;
   const lines = text.split('\n');
-  const at = lines.indexOf('### Editing');
+  // The same section `sizes:raise` writes into: a budget move is build tooling, not an edit to the
+  // editor, and the two tools must not disagree about where its record belongs.
+  const at = lines.indexOf('### Build and tests');
   lines.splice(at >= 0 ? at + 1 : 1, 0, marker);
   text = lines.join('\n');
   fs.writeFileSync(CHANGELOG, text);
@@ -132,6 +134,12 @@ for (let round = 0; round < maxRounds; round++) {
     }
     if (item.metric === 'cap') {
       rule.maxKB = Math.ceil((item.measured + 1) * 10) / 10;
+      // Caps carry the same audit as a ceiling: the move and the reason that explains it. Without
+      // this the check could not tell a deliberate cap from a hand edit.
+      if (!Array.isArray(rule.history)) rule.history = [];
+      rule.history.push({
+        date: new Date().toISOString().slice(0, 10), maxKB: rule.maxKB, measured: item.measured, reason,
+      });
     } else {
       const ceiling = Math.round((item.measured + item.floor + 0.9) * 100) / 100;
       if (!(ceiling > item.measured + item.floor)) continue;

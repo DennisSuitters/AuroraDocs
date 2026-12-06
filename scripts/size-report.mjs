@@ -9,9 +9,9 @@
  *                                           say what would change, and write nothing
  *   node scripts/size-report.mjs --check    fail if documentation, budgets or baseline are stale
  *   node scripts/size-report.mjs --ratchet  lower a ceiling to measured size + its floor
- *   node scripts/size-report.mjs --raise <file> <gzip|brotli> <ceilingKB> <reason>
- *                                           raise a ceiling deliberately; the reason is recorded
- *                                           in the budget history, the docs and CHANGELOG.md
+ *   node scripts/size-report.mjs --raise <file> <gzip|brotli|raw|maxKB> <ceilingKB> <reason>
+ *                                           raise a ceiling (or a cap) deliberately; the reason is
+ *                                           recorded in the budget history, the docs and CHANGELOG.md
  *
  * Everything is measured through scripts/compressed-size.mjs, so the report, the budget check and
  * the documentation check cannot use different compression settings. `--write` owns four places:
@@ -22,7 +22,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import {
-  ROOT, ARTIFACTS, ENVIRONMENT, ENVIRONMENT_KEYS, artifactSizes, assetSizes, describe, kb, pagePayload, pluginSizes, setPayload,
+  ROOT, ARTIFACTS, ENVIRONMENT, ENVIRONMENT_KEYS, artifactSizes, assetSizes, describe, kb, measure, pagePayload, pluginSizes, setPayload,
 } from './compressed-size.mjs';
 import { leaveOneOut } from './core-cost.mjs';
 import { cssCosts } from './css-cost.mjs';
@@ -34,7 +34,8 @@ import {
 import { lowerProblem, raiseProblem, reasonProblem, relaxState } from './raise-rule.mjs';
 import { measureSitePages } from './site-measure.mjs';
 import { pluginGrowthProblems } from './plugin-growth.mjs';
-import { fileCapProblems, fileCaps } from './file-caps.mjs';
+import { CAP_SECTIONS, fileCapProblems, fileCaps } from './file-caps.mjs';
+import { DOC_PAGES } from './docs-pages.mjs';
 import { annotateError, fileIn } from './gh-annotate.mjs';
 
 const START = '<!-- size-report:start -->';
@@ -133,11 +134,15 @@ function budgetProblems(budget, changelog) {
   }
   // The other direction: a CHANGELOG line that announces a raise the budget no longer records is
   // the residue of a hand edit or a revert, and both files are read as the record.
-  const announced = [...changelog.matchAll(/^- Size budget: `([^`]+)` (\S+) ceiling raised to ([\d.]+) KB/gm)];
+  const announced = [...changelog.matchAll(/^- Size budget: `([^`]+)` (\S+) (?:ceiling|cap) raised to ([\d.]+) KB/gm)];
   const ceilings = budgetCeilings(budget);
   for (const [, name, kind, kbText] of announced) {
-    const known = ceilings.some((entry) => entry.name === name && entry.kind === kind
-      && entry.rule.history.some((row) => row.ceiling === Number(kbText)));
+    const rule = kind === 'maxKB'
+      ? capRule(budget, name)?.rule
+      : ceilings.find((entry) => entry.name === name && entry.kind === kind)?.rule;
+    const known = rule && (kind === 'maxKB'
+      ? rule.maxKB === Number(kbText) || (rule.history || []).some((row) => row.maxKB === Number(kbText))
+      : (rule.history || []).some((row) => row.ceiling === Number(kbText)));
     if (!known) {
       problems.push('CHANGELOG.md announces raising ' + name + ' ' + kind + ' to ' + kbText
         + ' KB, which size-budget.json does not record');
@@ -398,19 +403,13 @@ function docsBlock(snap, historyText) {
  */
 function stalePages(budget = budgets()) {
   const pages = Object.keys(budget.site?.pages || {});
-  // Which sources each generated page is rendered from. The builder has its own generator, which
-  // `npm run check` validates with `--check`.
+  // Which sources each generated page is rendered from. This asks the page set the build itself
+  // renders from rather than a second list here: a hand-kept map covered seven pages, so a
+  // ceiling on any of the other Markdown pages could be moved from HTML older than its source.
+  // The builder has its own generator, which `npm run check` validates with `--check`.
   const sourcesOf = (page) => {
     if (page.endsWith('builder.html')) return ['scripts/build-builder.mjs'];
-    const source = {
-      'docs.html': 'README.md',
-      'api.html': 'docs/API.md',
-      'files.html': 'docs/FILES.md',
-      'plugin-reference.html': 'docs/PLUGIN-REFERENCE.md',
-      'changelog.html': 'CHANGELOG.md',
-      'security.html': 'SECURITY-NOTES.md',
-      'developing.html': 'docs/DEVELOPING.md'
-    }[page];
+    const source = DOC_PAGES.find((entry) => entry.target === page)?.source;
     return source ? [source, 'build-docs.mjs'] : ['build-docs.mjs'];
   };
   const stale = [];
@@ -444,24 +443,38 @@ function staleSite(budget = budgets()) {
  * Everything a ceiling is compared with. `buildSite` is set only by the modes that assert a
  * measurement; a read-only command must not rewrite the tree to answer a question.
  */
-function snapshot({ buildSite = false } = {}) {
+function snapshot({ buildSite = false, only = null } = {}) {
   const budget = budgets();
-  const sizes = artifactSizes();
-  const plugins = pluginSizes();
+  // `only` is one ceiling a guard is about to compare with: the same sections, measured the same
+  // way, but without the leave-one-out build and the compression of every other page. A raise used
+  // to run the whole report to read one number.
+  const want = (section) => !only || only.section === section;
+  const sizes = want('artifacts') ? (only ? { [only.name]: measure(only.name) } : artifactSizes()) : {};
+  // Plugin sizes compress every plugin twice and no ceiling is measured from them.
+  const plugins = only ? [] : pluginSizes();
   const pages = {};
-  for (const file of Object.keys(budget.pages || {})) pages[file] = pagePayload(file);
+  for (const file of Object.keys(budget.pages || {})) {
+    if (want('pages') && (!only || file === only.name)) pages[file] = pagePayload(file);
+  }
   const configs = {};
-  for (const [name, rule] of Object.entries(budget.configs || {})) configs[name] = setPayload(rule.files);
+  for (const [name, rule] of Object.entries(budget.configs || {})) {
+    if (want('configs') && (!only || name === only.name)) configs[name] = setPayload(rule.files);
+  }
   const sources = {};
   for (const file of Object.keys(budget.sources || {})) {
+    if (!want('sources') || (only && file !== only.name)) continue;
     sources[file] = { raw: fs.existsSync(path.join(ROOT, file)) ? fs.statSync(path.join(ROOT, file)).size : 0 };
   }
   // Pages are measured in bytes, like every other ceiling. Only `buildSite` rebuilds the generated
   // documentation; everywhere else the files are measured as they are and `staleSite()` decides
   // whether that is allowed to count.
-  const site = measureSitePages(budget, { build: buildSite });
-  const core = leaveOneOut();
-  return { budget, sizes, plugins, pages, configs, sources, site, assets: assetSizes(), core, css: cssCosts() };
+  const site = want('site') ? measureSitePages(budget, { build: buildSite }) : {};
+  return {
+    budget, sizes, plugins, pages, configs, sources, site,
+    assets: only ? null : assetSizes(),
+    core: only ? null : leaveOneOut(),
+    css: only ? null : cssCosts(),
+  };
 }
 
 /** README has exactly two size sentences; both are prose, so replace the numbers in place. */
@@ -631,6 +644,7 @@ function compareProblems(snap) {
   for (const p of growthProblems(snap)) add('budget', p);
   // The caps that are one number: the declarations and the example pages' shared stylesheets.
   for (const p of fileCapProblems(snap.budget, ROOT)) add('budget', p);
+  for (const p of capProblems(snap.budget, changelogText)) add('budget', p);
   // The one gate: every ceiling in every section — artifacts, pages, configurations, documentation
   // sources and generated site pages — is compared with `ceiling - floor` here, not only in the
   // fast unit test.
@@ -832,7 +846,56 @@ function namedCeiling(target, metric, usage) {
 
 /** The measured size of a named ceiling, in KB, for the guards that compare against it. */
 function measuredKBOf(entry) {
-  return measuredBytes(entry, snapshot()) / 1024;
+  return measuredBytes(entry, snapshot({ only: entry })) / 1024;
+}
+
+/** The budget rule for a `maxKB` cap, from the one place the caps are declared. */
+function capRule(budget, file) {
+  if (file === 'index.d.ts' && typeof budget.types?.maxKB === 'number') {
+    return { section: 'types', name: file, kind: 'maxKB', rule: budget.types };
+  }
+  for (const section of CAP_SECTIONS) {
+    const rule = budget[section]?.[file];
+    if (rule && typeof rule.maxKB === 'number') return { section, name: file, kind: 'maxKB', rule };
+  }
+  return null;
+}
+
+/** Every cap that carries a history row, with the label its messages use. */
+function capRules(budget) {
+  const rules = [];
+  if (typeof budget.types?.maxKB === 'number') rules.push({ rule: budget.types, label: 'index.d.ts' });
+  for (const section of CAP_SECTIONS) {
+    for (const [file, rule] of Object.entries(budget[section] || {})) {
+      if (file.startsWith('$') || !rule || typeof rule.maxKB !== 'number') continue;
+      rules.push({ rule, label: file });
+    }
+  }
+  return rules;
+}
+
+/** The cap histories the check reads: a cap move records its reason like a ceiling does. */
+function capProblems(budget, changelog) {
+  const problems = [];
+  for (const { rule, label } of capRules(budget)) {
+    const history = Array.isArray(rule.history) ? rule.history : [];
+    for (const [i, row] of history.entries()) {
+      if (!row.date || !row.reason) {
+        problems.push(label + ': a cap history entry needs a date and a reason');
+      }
+      if (i === history.length - 1 && row.maxKB !== rule.maxKB) {
+        problems.push(label + ': the last cap history entry (' + row.maxKB
+          + ' KB) does not match the ' + rule.maxKB + ' KB cap; run the raise tool rather than editing the budget');
+      }
+      const badReason = reasonProblem(row);
+      if (badReason) problems.push(label + ': ' + badReason + ' (the cap raise to ' + row.maxKB + ' KB)');
+      if (row.reason && !changelog.toLowerCase().includes(String(row.reason).toLowerCase())) {
+        problems.push(label + ': the cap raise to ' + row.maxKB
+          + ' KB needs its reason in CHANGELOG.md: "' + row.reason + '"');
+      }
+    }
+  }
+  return problems;
 }
 
 /** Record a deliberate move with the measurement behind it. */
@@ -853,9 +916,65 @@ function buildDocs() {
   }
 }
 
+/**
+ * Raise a `maxKB` cap deliberately. The caps have no floor and no measured page behind them, so the
+ * room rule is the same one the ceilings use with a floor of zero; the move and its reason are
+ * recorded in the cap's own history so the check can audit it.
+ */
+function raiseCap(target, ceilingText, reason) {
+  const budget = budgets();
+  const entry = capRule(budget, target);
+  if (!entry) {
+    console.error('size-report: ' + target + ' is not a capped file; the caps are index.d.ts and the\n'
+      + '  files in the `styles` and `icons` sections of size-budget.json.');
+    process.exit(2);
+  }
+  const { rule } = entry;
+  const ceiling = Number(ceilingText);
+  if (!Number.isFinite(ceiling) || ceiling <= rule.maxKB) {
+    console.error('size-report: the new cap must be a number above the current ' + rule.maxKB + ' KB');
+    process.exit(2);
+  }
+  if (reasonProblem({ date: today(), reason })) {
+    console.error('size-report: ' + reasonProblem({ date: today(), reason }));
+    process.exit(2);
+  }
+  const measured = fileCaps(budget, ROOT).find((cap) => cap.file === target);
+  const measuredKB = measured ? measured.measuredKB : Infinity;
+  if (!Number.isFinite(measuredKB)) {
+    console.error('size-report: ' + target + ' does not exist, so its cap cannot be measured');
+    process.exit(2);
+  }
+  const problem = raiseProblem({
+    ceiling, measuredKB, floor: 0, force: args.includes('--force'),
+  });
+  if (problem) {
+    console.error('size-report: ' + problem);
+    process.exit(2);
+  }
+  const line = '- Size budget: `' + target + '` maxKB cap raised to ' + ceiling + ' KB (' + reason + ').';
+  const previous = read('CHANGELOG.md');
+  if (!previous.includes(line)) {
+    const marker = '### Build and tests\n';
+    const at = previous.indexOf(marker);
+    write('CHANGELOG.md', at < 0
+      ? previous.trimEnd() + '\n' + line + '\n'
+      : previous.slice(0, at + marker.length) + line + '\n' + previous.slice(at + marker.length));
+  }
+  rule.maxKB = ceiling;
+  if (!Array.isArray(rule.history)) rule.history = [];
+  rule.history.push({ date: today(), maxKB: ceiling, measured: Number(measuredKB.toFixed(2)), reason });
+  writeJSON(BUDGET_FILE, budget);
+  console.log('raised ' + target + ' maxKB cap to ' + ceiling + ' KB');
+  console.log('recorded in size-budget.json and CHANGELOG.md');
+  console.log('next: npm run sizes:write');
+  process.exit(0);
+}
+
 function raise() {
   const [target, metric, ceilingText, ...reasonWords] = args.slice(raiseAt + 1).filter((arg) => arg !== '--force');
   const reason = reasonWords.join(' ').trim();
+  if (metric === 'maxKB') return raiseCap(target, ceilingText, reason);
   // Every raise writes a line into CHANGELOG.md, and changelog.html is rendered from it. Rebuild
   // that page first, so staleness the raise is about to create cannot make the guard refuse the
   // raise itself; build it again after the line, so the ceiling is measured against the page that
@@ -866,8 +985,9 @@ function raise() {
     .some((entry) => entry.page === 'changelog.html' && entry.newer.includes('CHANGELOG.md'));
   if (pageRaise && changelogStale()) buildDocs();
   const { budget, entry: ceilingEntry } = namedCeiling(target, metric,
-    'usage: npm run sizes:raise -- <file> <gzip|brotli|raw> <ceilingKB> <reason> [--force]\n'
-    + '  <file> is a key from size-budget.json (artifacts, pages, configs or sources).');
+    'usage: npm run sizes:raise -- <file> <gzip|brotli|raw|maxKB> <ceilingKB> <reason> [--force]\n'
+    + '  <file> is a key from size-budget.json (artifacts, pages, configs, sources or site), or a\n'
+    + '  capped file with <maxKB> (index.d.ts and the `styles` and `icons` sections).');
   const { rule } = ceilingEntry;
   const ceiling = Number(ceilingText);
   if (!Number.isFinite(ceiling) || ceiling <= rule.ceiling) {

@@ -16,6 +16,7 @@ const check = (name, pass, detail) => {
 
 const pageFile = path.join(ROOT, '_ribbon-advanced-test.html');
 const prefetchFile = path.join(ROOT, '_ribbon-prefetch-test.html');
+const spritePageFile = path.join(ROOT, '_ribbon-prefetch-sprite-test.html');
 const require = createRequire(import.meta.url);
 const axe = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 fs.writeFileSync(pageFile, `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ribbon advanced</title>
@@ -380,9 +381,10 @@ try {
   });
   check('the advanced ribbon has no axe violations', violations.length === 0, violations.join(','));
 
-  // Idle prefetch spends requests on icons nobody has asked for, so a metered connection has to
-  // turn it off while an ordinary one still warms the commands the bar does not draw.
-  fs.writeFileSync(prefetchFile, `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ribbon prefetch</title>
+  // Idle prefetch spends requests on icons nobody has asked for, so it waits for the user's first
+  // contact with the editor, a metered connection turns it off, one prefetch never exceeds
+  // `iconPrefetchMax`, and the default sprite transport does not fall back to one file per icon.
+  const prefetchPage = (options) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ribbon prefetch</title>
 <link rel="stylesheet" href="/css/auroradocs.css"></head><body>
 <div id="host"></div>
 <script src="/js/auroradocs.js"></script>
@@ -396,14 +398,21 @@ try {
 <script src="/js/aurora-commands.js"></script>
 <script src="/js/aurora-extras.js"></script>
 <script>
-window.ready = AuroraDocs.create('#host', { ribbon: true, iconSprite: false, iconPath: '/icons/', langPath: '/lang/', iconPrefetchMax: 8 })
+window.ready = AuroraDocs.create('#host', { ribbon: true, iconPath: '/icons/', langPath: '/lang/', ${options} })
   .then(function (ed) { window.ed = ed; return ed; });
-</script></body></html>`);
+</script></body></html>`;
+  const inlineFile = '_ribbon-prefetch-test.html';
+  fs.writeFileSync(prefetchFile, prefetchPage('iconSprite: false, iconPrefetchMax: 8'));
+  fs.writeFileSync(spritePageFile, prefetchPage('iconPrefetchMax: 8'));
 
-  const prefetchRun = async (metered) => {
+  const prefetchRun = async (metered, file) => {
     const page = await b.newPage({ viewport: { width: 1100, height: 800 } });
-    const seen = [];
-    page.on('request', (r) => { if (/\/icons\/[^/]+\.svg$/.test(r.url())) seen.push(r.url()); });
+    const icons = [], sprites = [];
+    page.on('request', (r) => {
+      const url = r.url();
+      if (/\/icons\/sprite\.svg$/.test(url)) sprites.push(url);
+      else if (/\/icons\/[^/]+\.svg$/.test(url)) icons.push(url);
+    });
     if (metered) {
       await page.addInitScript(() => {
         Object.defineProperty(navigator, 'connection', {
@@ -412,27 +421,43 @@ window.ready = AuroraDocs.create('#host', { ribbon: true, iconSprite: false, ico
         });
       });
     }
-    await page.goto(BASE + '/_ribbon-prefetch-test.html', { waitUntil: 'load' });
+    await page.goto(BASE + '/' + file, { waitUntil: 'load' });
     await page.waitForFunction(() => window.ready, null, { timeout: 15000 });
     await page.evaluate(() => window.ready);
-    const atReady = seen.length;
-    await page.waitForTimeout(800);
-    const afterReady = seen.slice(atReady);
+    const atReady = icons.length;
+    // Nothing warms on its own: an idle callback fires straight after ready, so this window is
+    // what used to be full of requests.
+    await page.waitForTimeout(900);
+    const beforeInteraction = icons.length - atReady;
+    await page.mouse.click(300, 300);
+    await page.waitForTimeout(1200);
+    const afterInteraction = icons.slice(atReady);
     await page.close();
-    return afterReady;
+    return { beforeInteraction, afterInteraction: [...new Set(afterInteraction)], sprites: sprites.length };
   };
-  const meteredPrefetch = await prefetchRun(true);
-  check('a metered connection suppresses idle icon prefetch', meteredPrefetch.length === 0,
-    meteredPrefetch.slice(0, 5).join(', '));
-  const unmeteredPrefetch = await prefetchRun(false);
-  check('an ordinary connection warms icons outside the drawn bar', unmeteredPrefetch.length > 0,
-    JSON.stringify(unmeteredPrefetch.slice(0, 3)));
+  const meteredPrefetch = await prefetchRun(true, inlineFile);
+  check('a metered connection suppresses idle icon prefetch',
+    meteredPrefetch.beforeInteraction === 0 && meteredPrefetch.afterInteraction.length === 0,
+    JSON.stringify(meteredPrefetch.afterInteraction.slice(0, 5)));
+  const unmeteredPrefetch = await prefetchRun(false, inlineFile);
+  check('no icon is prefetched before the user interacts with the editor',
+    unmeteredPrefetch.beforeInteraction === 0, String(unmeteredPrefetch.beforeInteraction));
+  check('the first interaction warms icons outside the drawn bar',
+    unmeteredPrefetch.afterInteraction.length > 0, JSON.stringify(unmeteredPrefetch.afterInteraction.slice(0, 3)));
+  check('one prefetch stays within iconPrefetchMax', unmeteredPrefetch.afterInteraction.length <= 8,
+    unmeteredPrefetch.afterInteraction.length + ' icons');
+  const spritePrefetch = await prefetchRun(false, '_ribbon-prefetch-sprite-test.html');
+  check('the sprite transport answers prefetch without one request per icon',
+    spritePrefetch.sprites > 0 && spritePrefetch.afterInteraction.length === 0,
+    spritePrefetch.sprites + ' sprite requests, ' + spritePrefetch.afterInteraction.length + ' icon files');
 
   check('no page errors', errs.length === 0, errs.join('; '));
 } finally {
   await b.close();
   fs.unlinkSync(pageFile);
-  if (fs.existsSync(prefetchFile)) fs.unlinkSync(prefetchFile);
+  for (const file of [prefetchFile, spritePageFile]) {
+    if (fs.existsSync(file)) fs.unlinkSync(file);
+  }
 }
 
 console.log(`${ok}/${total} advanced ribbon checks pass`);

@@ -80,7 +80,7 @@ const editor = await AuroraDocs.create('#editor', {
 | `iconPath` | `'icons/'` | Folder used to load SVG icons by command name. At its default it resolves against the editor script's own folder; an explicit path is page-relative. |
 | `iconSprite` | `null` | `null` loads `<iconPath>/sprite.svg`, the generated sheet with every icon as a `<symbol>`; `false` loads one file per icon; a URL points at another sprite. |
 | `iconPreloadMs` | `2000` | `ready` waits at most this long for the first bar's icons, then fills them in as they arrive. `0` never waits. |
-| `iconPrefetch` | `true` | Warm the icons of commands the current bar does not draw, when the page is idle. Skipped when the connection reports `saveData` or 2g. |
+| `iconPrefetch` | `true` | Warm the icons of commands the current bar does not draw, after the user first interacts with the editor and the page is idle. Skipped when the connection reports `saveData` or 2g. |
 | `iconPrefetchMax` | `24` | Most icons one idle prefetch requests. |
 | `history` | `100` | Number of undo steps kept. |
 | `warnUnsaved` | `false` | Warn before leaving the page with unsaved changes. |
@@ -136,8 +136,11 @@ and fills them in when they arrive, so a slow or unreachable icon never delays t
 control drawn before its icon reserves the icon's box, so the bar and the ribbon fold do not move when
 the artwork lands.
 
-When the page is idle, `iconPrefetch` warms up to `iconPrefetchMax` icons (24) for commands the current
-bar does not draw, skipping a connection that reports `saveData` or 2g.
+Once the user has first interacted with the editor, `iconPrefetch` warms up to `iconPrefetchMax` icons
+(24) for commands the current bar does not draw when the page is idle, skipping a connection that
+reports `saveData` or 2g. Prefetching waits for that first contact because an idle callback runs
+almost immediately after `ready`: warming artwork for commands nobody has reached for yet spends a
+reader's data on icons they may never see.
 
 A marked set that cannot be fetched emits `iconsfailed` with `{ names }` and the toolbar adds
 `.aurora-icons-failed`, which shows the controls' text labels rather than empty boxes. `refreshIcons()`
