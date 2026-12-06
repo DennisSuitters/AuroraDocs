@@ -17,6 +17,82 @@
   var iconMisses = Object.create(null);
   var ICON_RETRY_MS = 30000;
 
+  /**
+   * Where the editor's own files came from. A default iconPath resolves against this, not the page:
+   * dist/ and icons/ ship side by side, so a page that loads the editor from a CDN or node_modules
+   * still finds its artwork. An explicit iconPath stays page-relative, as documented.
+   */
+  var SCRIPT_ROOT = null;
+  function scriptRoot() {
+    if (SCRIPT_ROOT !== null) return SCRIPT_ROOT;
+    var base = '';
+    if (typeof document !== 'undefined') {
+      var el = document.currentScript;
+      if (!el || !el.src) {
+        // A module script has no currentScript, so look for the editor's own tag instead.
+        var scripts = document.getElementsByTagName('script');
+        for (var i = scripts.length - 1; i >= 0; i--) {
+          if (/\/auroradocs[^/]*\.js(?:\?|#|$)/i.test(scripts[i].src || '')) { el = scripts[i]; break; }
+        }
+      }
+      if (el && el.src) {
+        // dist/ and js/ hold the editor; icons/ sits one level up, beside them.
+        base = el.src.replace(/[?#].*$/, '').replace(/\/(?:dist|js)\/[^/]*$/, '/').replace(/\/[^/]*$/, '/');
+      }
+    }
+    SCRIPT_ROOT = base;
+    return base;
+  }
+
+  // Icons/sprite.svg is one transport for the whole set: fetched once, parsed into name -> markup.
+  var spriteSymbols = Object.create(null);   // url -> { name: '<svg …>' } on success
+  var spriteFetches = Object.create(null);   // url -> Promise while a request is in flight
+  var spriteMisses = Object.create(null);    // url -> time of the last failure
+
+  function parseSprite(text) {
+    var out = Object.create(null);
+    if (typeof DOMParser === 'undefined' || !text) return out;
+    // Through the editor's HTML policy: parsing a plain string here is a Trusted Types violation,
+    // and the sprite arrives from the network like any other HTML-ish input.
+    var doc = new DOMParser().parseFromString(AuroraDocs.html(text), 'image/svg+xml');
+    if (!doc || doc.getElementsByTagName('parsererror').length) return out;
+    var symbols = doc.getElementsByTagName('symbol');
+    for (var i = 0; i < symbols.length; i++) {
+      var id = (symbols[i].getAttribute('id') || '').replace(/^ad-/, '');
+      if (!id) continue;
+      var viewBox = symbols[i].getAttribute('viewBox') || '0 0 24 24';
+      out[id] = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + viewBox + '" aria-hidden="true">'
+        + symbols[i].innerHTML + '</svg>';
+    }
+    return out;
+  }
+
+  /** One request per sprite, shared by every editor and every icon that wants it. */
+  function loadSprite(url) {
+    if (spriteSymbols[url] !== undefined) return Promise.resolve(spriteSymbols[url]);
+    if (spriteFetches[url]) return spriteFetches[url];
+    if (spriteMisses[url] && Date.now() - spriteMisses[url] < ICON_RETRY_MS) return Promise.resolve(null);
+    var job = fetch(url).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.text();
+    }).then(function (text) {
+      var symbols = parseSprite(text);
+      if (!Object.keys(symbols).length) throw new Error('no symbols');
+      spriteSymbols[url] = symbols;
+      delete spriteMisses[url];
+      return symbols;
+    }).catch(function () {
+      // A failed sprite is retried after the cooldown; until then the per-file path serves icons.
+      spriteMisses[url] = Date.now();
+      return null;
+    }).then(function (result) {
+      delete spriteFetches[url];
+      return result;
+    });
+    spriteFetches[url] = job;
+    return job;
+  }
+
   // Icons are external SVG files (icons/<name>.svg). Override any of them with
   // options.icons = { bold: 'my/bold.svg' } or options.icons = { bold: '<svg ...>' }.
   var ICON_NAMES = [
@@ -195,6 +271,14 @@
     autolink: true,             // turn a pasted or typed URL, email address or phone number into a typed link
     icons: {},
     iconPath: 'icons/',
+    // The generated sprite is one request for the whole set; false asks for one file per icon, and a
+    // URL points somewhere else. A sprite missing icons falls back to their own files.
+    iconSprite: null,
+    // ready() waits at most this long for the first bar's icons, then fills them in when they land.
+    iconPreloadMs: 2000,
+    // Warm the icons of commands the current bar does not draw, when the page is idle.
+    iconPrefetch: true,
+    iconPrefetchMax: 24,
     placeholder: '',
     label: null,               // accessible name for this editor's group; defaults to the container's aria-label/aria-labelledby
     initOnVisible: false,      // create(): build this editor when it first scrolls into view instead of immediately
@@ -737,6 +821,9 @@
 
   AuroraDocs.VERSION = VERSION;
   AuroraDocs.DEFAULT_OPTIONS = DEFAULT_OPTIONS;
+  // icons/inline.js, if the page loaded one: it may have assigned this after loading (the map is
+  // self-registering) or queued it on the global before the core (adopted here).
+  AuroraDocs.inlineIcons = (global && global.__auroraInlineIcons) || AuroraDocs.inlineIcons || null;
   AuroraDocs.MARKUP_MODES = MARKUP_MODES.slice();
   AuroraDocs.LINK_TYPES = LINK_TYPES.slice();
   /** A safe href of `type` ('web', 'email', 'tel', 'sms'), or null when the value is not one. */
@@ -1204,13 +1291,20 @@
         // Plugins add commands during init, before _ready is set, so addCommand did not re-render
         // the toolbar. Render it once more so their buttons appear.
         if (commandsAfterPlugins !== commandsBeforePlugins) self._renderToolbar();
-        // The last render can have marked icons from plugin commands; wait for them before ready.
-        return self._hydrateIcons([self.toolbar, self._contextBar, self._selectionBar]).then(function () {
+        // The last render can have marked icons from plugin commands. Wait for them briefly, then
+        // hand the editor over: a slow icon must not delay the first edit.
+        return self._withIconDeadline(
+          self._hydrateIcons([self.toolbar, self._contextBar, self._selectionBar])
+        ).then(function () {
           if (self._destroyed) return self;
           self._ready = true;
           if (self.options.locked) self.setLocked(true);   // a locked editor starts locked, before onReady
           self.emit('ready', self);
           if (typeof self.options.onReady === 'function') self.options.onReady.call(self, self);
+          // A slow or timed-out load still fills the bar in when it lands, and the icons a bar does
+          // not draw yet are warmed when the page is idle.
+          self._hydrateIcons([self.toolbar, self._contextBar, self._selectionBar]).catch(function () {});
+          if (typeof self._prefetchIconsIdle === 'function') self._prefetchIconsIdle();
           return self;
         });
       });
@@ -1285,6 +1379,7 @@
     // The resize listener is on window and the notice/history timers outlive the root element,
     // so both have to be released here or a destroyed editor keeps running in the page.
     if (this._resizeHandler) { window.removeEventListener('resize', this._resizeHandler); this._resizeHandler = null; }
+    if (this._iconRecovery) { this._iconRecovery(); this._iconRecovery = null; }
     if (this._ribbonResizeObs) { this._ribbonResizeObs.disconnect(); this._ribbonResizeObs = null; }
     if (this._ribbonLayoutFrame) { cancelAnimationFrame(this._ribbonLayoutFrame); this._ribbonLayoutFrame = null; }
     clearTimeout(this._notifyTimer);
@@ -1435,15 +1530,51 @@
     }));
   };
 
+  /** The URL one icon file is fetched from. */
+  AuroraDocs.prototype._iconUrl = function (name) {
+    var folder = this.options.iconPath || 'icons/';
+    // The shipped default follows the editor's own folder. An explicit path is the host's, and
+    // stays page-relative so moving the editor does not move the host's artwork.
+    if (folder === DEFAULT_OPTIONS.iconPath) folder = scriptRoot() + folder;
+    return folder + name + '.svg';
+  };
+
+  /** Where the sprite lives, or null when one-file-per-icon was asked for. */
+  AuroraDocs.prototype._spriteUrl = function () {
+    var sprite = this.options.iconSprite;
+    if (sprite === false) return null;
+    if (typeof sprite === 'string' && sprite) return sprite;
+    return this._iconUrl('sprite');
+  };
+
   /**
-   * Fetches one icon into _icons and resolves true when it is available. Concurrent calls for the
-   * same file share one request, and a failure is not cached: the next demand after the cooldown
-   * tries again. `force` skips that cooldown for an explicit retry.
+   * Fetches one icon into _icons and resolves true when it is available. The transports in order are
+   * options.icons, the inline map, the sprite, then the icon's own file; a failure is not cached, so
+   * the next demand after the cooldown tries again. `force` skips that cooldown for an explicit retry.
    */
   AuroraDocs.prototype._loadIcon = function (name, force) {
     var self = this;
-    var src = this.options.icons[name] || (this.options.iconPath + name + '.svg');
-    if (/^\s*<svg/i.test(src)) { this._icons[name] = src; return Promise.resolve(true); }
+    var override = this.options.icons && this.options.icons[name];
+    if (override && /^\s*<svg/i.test(override)) { this._icons[name] = override; return Promise.resolve(true); }
+    // A host-supplied URL beats every built-in transport.
+    if (override) return this._fetchIconFile(name, override, force);
+    var inline = AuroraDocs.inlineIcons;
+    if (inline && inline[name]) { this._icons[name] = inline[name]; return Promise.resolve(true); }
+    var sprite = this._spriteUrl();
+    if (!sprite) return this._fetchIconFile(name, this._iconUrl(name), force);
+    return loadSprite(sprite).then(function (symbols) {
+      if (symbols && symbols[name]) { self._icons[name] = symbols[name]; return true; }
+      // An older sprite, a gap in it, or a failed fetch: the file is still the truth.
+      return self._fetchIconFile(name, self._iconUrl(name), force);
+    });
+  };
+
+  /**
+   * One file per icon. Concurrent calls for the same file share one request, and a failure is
+   * remembered only until the cooldown ends, so a later render can try the file again.
+   */
+  AuroraDocs.prototype._fetchIconFile = function (name, src, force) {
+    var self = this;
     if (iconCache[src] !== undefined) { this._icons[name] = iconCache[src]; return Promise.resolve(true); }
     if (iconFetches[src]) {
       return iconFetches[src].then(function (ok) {
@@ -1464,8 +1595,6 @@
       self._icons[name] = text;
       return true;
     }).catch(function () {
-      // A failed fetch is remembered only until the cooldown ends: the control keeps its text
-      // label, and a later render can try the file again.
       iconMisses[src] = Date.now();
       self._icons[name] = null;
       return false;
@@ -1507,7 +1636,27 @@
    */
   AuroraDocs.prototype._preloadToolbarIcons = function () {
     if (typeof this._toolbarIconNames !== 'function') return Promise.resolve(false);
-    return this._ensureIcons(this._toolbarIconNames());
+    return this._withIconDeadline(this._ensureIcons(this._toolbarIconNames()));
+  };
+
+  /**
+   * Resolves with the promise's value, or false once `ms` passes. Artwork is not a precondition for
+   * editing: a stalled icon request must not hold ready() (or onReady) hostage.
+   */
+  AuroraDocs.prototype._withIconDeadline = function (promise, ms) {
+    var limit = typeof ms === 'number' ? ms : this.options.iconPreloadMs;
+    if (!limit || limit <= 0) return promise;
+    return new Promise(function (resolve) {
+      var settled = false;
+      var finish = function (value) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(value);
+      };
+      var timer = setTimeout(function () { if (!settled) { settled = true; resolve(false); } }, limit);
+      promise.then(finish, function () { finish(false); });
+    });
   };
 
   /**

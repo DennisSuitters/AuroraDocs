@@ -27,9 +27,14 @@ const paths = requests.map((u) => new URL(u).pathname);
 const startup = [...paths];
 check('startup stays inside its request budget', startup.length <= budget.startupMaxRequests,
   startup.length + ' of ' + budget.startupMaxRequests);
-// Icons are demand-loaded: start-up fetches only the files the drawn controls need, and never the
+// Icons are demand-loaded through the generated sprite: start-up fetches that one file, falls back
+// to a file only for an icon the sprite does not carry (a plugin's own icon), and never touches the
 // contextual table set.
 const startupIcons = startup.filter((u) => /\/icons\/[^/]+\.svg$/.test(u));
+const spriteFetches = startupIcons.filter((u) => /\/icons\/sprite\.svg$/.test(u));
+const iconFiles = startupIcons.filter((u) => !/\/icons\/sprite\.svg$/.test(u));
+check('startup fetches the icon sprite at most once', spriteFetches.length <= 1, spriteFetches.join(', '));
+check('startup falls back to at most two icon files', iconFiles.length <= 2, iconFiles.join(', '));
 check('startup fetches no contextual table icon', startupIcons.every((u) => !/\/icons\/table-[a-z-]+\.svg$/.test(u)),
   startupIcons.filter((u) => /\/table-/.test(u)).join(', '));
 check('startup fetches only the icons a drawn control needs', startupIcons.length <= budget.startupMaxIconRequests,

@@ -4,7 +4,7 @@
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 78.5,
+        "ceiling": 79.9,
         "floor": 1.5,
         "history": [
           {
@@ -155,11 +155,17 @@
             "ceiling": 78.5,
             "measured": 76.1,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 79.9,
+            "measured": 77.5,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "brotli": {
-        "ceiling": 64.5,
+        "ceiling": 65.6,
         "floor": 0.2,
         "history": [
           {
@@ -310,11 +316,17 @@
             "ceiling": 64.5,
             "measured": 63.4,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 65.6,
+            "measured": 64.5,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "raw": {
-        "ceiling": 277.3,
+        "ceiling": 282.2,
         "floor": 2,
         "history": [
           {
@@ -525,11 +537,17 @@
             "ceiling": 277.3,
             "measured": 274.4,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 282.2,
+            "measured": 279.3,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 70,
+        "ceiling": 71.2,
         "floor": 1,
         "history": [
           {
@@ -668,6 +686,12 @@
             "ceiling": 70,
             "measured": 68.1,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 71.2,
+            "measured": 69.3,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       }
@@ -675,7 +699,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 73.3,
+        "ceiling": 74.8,
         "floor": 1,
         "history": [
           {
@@ -814,11 +838,17 @@
             "ceiling": 73.3,
             "measured": 71.4,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 74.8,
+            "measured": 72.9,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "brotli": {
-        "ceiling": 61,
+        "ceiling": 62.1,
         "floor": 0.5,
         "history": [
           {
@@ -939,11 +969,17 @@
             "ceiling": 61,
             "measured": 59.6,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 62.1,
+            "measured": 60.7,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "raw": {
-        "ceiling": 259.3,
+        "ceiling": 264.2,
         "floor": 1.5,
         "history": [
           {
@@ -1148,11 +1184,17 @@
             "ceiling": 259.3,
             "measured": 256.9,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 264.2,
+            "measured": 261.8,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 65.65,
+        "ceiling": 66.85,
         "floor": 0.75,
         "history": [
           {
@@ -1273,6 +1315,12 @@
             "ceiling": 65.65,
             "measured": 64,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 66.85,
+            "measured": 65.2,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       }
@@ -1280,7 +1328,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 154.6,
+        "ceiling": 156.1,
         "floor": 2,
         "history": [
           {
@@ -1425,11 +1473,17 @@
             "ceiling": 154.6,
             "measured": 151.7,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 156.1,
+            "measured": 153.2,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "brotli": {
-        "ceiling": 126.4,
+        "ceiling": 127.4,
         "floor": 2,
         "history": [
           {
@@ -1556,11 +1610,17 @@
             "ceiling": 126.4,
             "measured": 123.5,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 127.4,
+            "measured": 124.5,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "raw": {
-        "ceiling": 531.9,
+        "ceiling": 536.9,
         "floor": 4,
         "history": [
           {
@@ -1771,11 +1831,17 @@
             "ceiling": 531.9,
             "measured": 527,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 536.9,
+            "measured": 532,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 135,
+        "ceiling": 137.1,
         "floor": 2,
         "history": [
           {
@@ -1902,6 +1968,12 @@
             "ceiling": 135,
             "measured": 131.96,
             "reason": "table action icons for the contextual Table ribbon"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 137.1,
+            "measured": 134.2,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       }
@@ -1909,7 +1981,7 @@
     "dist/auroradocs.min.css": {
       "maxBrotliRatio": 0.22,
       "gzip": {
-        "ceiling": 14.2,
+        "ceiling": 15.2,
         "floor": 0.5,
         "history": [
           {
@@ -1946,11 +2018,17 @@
             "ceiling": 14.2,
             "measured": 13.7,
             "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 15.2,
+            "measured": 13.8,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "brotli": {
-        "ceiling": 12.4,
+        "ceiling": 13.3,
         "floor": 0.5,
         "history": [
           {
@@ -1981,11 +2059,17 @@
             "ceiling": 12.4,
             "measured": 11,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 13.3,
+            "measured": 11.9,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "raw": {
-        "ceiling": 84.7,
+        "ceiling": 86.3,
         "floor": 1,
         "history": [
           {
@@ -2052,11 +2136,17 @@
             "ceiling": 84.7,
             "measured": 83.7,
             "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 86.3,
+            "measured": 84.4,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 13.1,
+        "ceiling": 14,
         "floor": 0.4,
         "history": [
           {
@@ -2087,6 +2177,12 @@
             "ceiling": 13.1,
             "measured": 11.8,
             "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 14,
+            "measured": 12.7,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       }
@@ -2094,7 +2190,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 142.8,
+        "ceiling": 146.4,
         "floor": 1,
         "history": [
           {
@@ -2275,11 +2371,17 @@
             "ceiling": 142.8,
             "measured": 140.9,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 146.4,
+            "measured": 144.5,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "brotli": {
-        "ceiling": 115.8,
+        "ceiling": 118.5,
         "floor": 1,
         "history": [
           {
@@ -2448,11 +2550,17 @@
             "ceiling": 115.8,
             "measured": 113.9,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 118.5,
+            "measured": 116.6,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "raw": {
-        "ceiling": 535.5,
+        "ceiling": 547.4,
         "floor": 2,
         "history": [
           {
@@ -2729,11 +2837,17 @@
             "ceiling": 535.5,
             "measured": 532.6,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 547.4,
+            "measured": 544.5,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 126.4,
+        "ceiling": 129.3,
         "floor": 1,
         "history": [
           {
@@ -2914,6 +3028,12 @@
             "ceiling": 126.4,
             "measured": 124.5,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 129.3,
+            "measured": 127.4,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       }
@@ -2921,7 +3041,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 142.8,
+        "ceiling": 146.4,
         "floor": 1,
         "history": [
           {
@@ -3096,11 +3216,17 @@
             "ceiling": 142.8,
             "measured": 140.9,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 146.4,
+            "measured": 144.5,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "brotli": {
-        "ceiling": 115.8,
+        "ceiling": 118.6,
         "floor": 1,
         "history": [
           {
@@ -3269,11 +3395,17 @@
             "ceiling": 115.8,
             "measured": 113.9,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 118.6,
+            "measured": 116.7,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "raw": {
-        "ceiling": 535.5,
+        "ceiling": 547.4,
         "floor": 2,
         "history": [
           {
@@ -3562,11 +3694,17 @@
             "ceiling": 535.5,
             "measured": 532.6,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 547.4,
+            "measured": 544.5,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 126.3,
+        "ceiling": 129.4,
         "floor": 1,
         "history": [
           {
@@ -3747,6 +3885,12 @@
             "ceiling": 126.3,
             "measured": 124.4,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 129.4,
+            "measured": 127.5,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       }
@@ -3754,7 +3898,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 135,
+        "ceiling": 138.5,
         "floor": 1,
         "history": [
           {
@@ -3929,11 +4073,17 @@
             "ceiling": 135,
             "measured": 133.1,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 138.5,
+            "measured": 136.6,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "brotli": {
-        "ceiling": 109.5,
+        "ceiling": 112.3,
         "floor": 1,
         "history": [
           {
@@ -4102,11 +4252,17 @@
             "ceiling": 109.5,
             "measured": 107.6,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 112.3,
+            "measured": 110.4,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "raw": {
-        "ceiling": 501.9,
+        "ceiling": 513.8,
         "floor": 2,
         "history": [
           {
@@ -4401,11 +4557,17 @@
             "ceiling": 501.9,
             "measured": 499,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 513.8,
+            "measured": 510.9,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 119.4,
+        "ceiling": 122.5,
         "floor": 1,
         "history": [
           {
@@ -4586,6 +4748,12 @@
             "ceiling": 119.4,
             "measured": 117.5,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 122.5,
+            "measured": 120.6,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       }
@@ -4593,7 +4761,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 269.8,
+        "ceiling": 273.4,
         "floor": 2,
         "history": [
           {
@@ -4762,11 +4930,17 @@
             "ceiling": 269.8,
             "measured": 266.9,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 273.4,
+            "measured": 270.5,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "brotli": {
-        "ceiling": 212.7,
+        "ceiling": 215.5,
         "floor": 2,
         "history": [
           {
@@ -4953,11 +5127,17 @@
             "ceiling": 212.7,
             "measured": 209.8,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 215.5,
+            "measured": 212.6,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "raw": {
-        "ceiling": 1021,
+        "ceiling": 1032.9,
         "floor": 4,
         "history": [
           {
@@ -5246,11 +5426,17 @@
             "ceiling": 1021,
             "measured": 1016.1,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 1032.9,
+            "measured": 1028,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 232.9,
+        "ceiling": 237.7,
         "floor": 2,
         "history": [
           {
@@ -5419,6 +5605,12 @@
             "ceiling": 232.9,
             "measured": 230,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 237.7,
+            "measured": 234.8,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       }
@@ -5427,7 +5619,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 158.6,
+        "ceiling": 160.2,
         "floor": 2,
         "history": [
           {
@@ -5542,11 +5734,17 @@
             "ceiling": 158.6,
             "measured": 155.7,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 160.2,
+            "measured": 157.3,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "brotli": {
-        "ceiling": 136.2,
+        "ceiling": 137.5,
         "floor": 2,
         "history": [
           {
@@ -5649,6 +5847,12 @@
             "ceiling": 136.2,
             "measured": 133.3,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 137.5,
+            "measured": 134.6,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       }
@@ -5661,7 +5865,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 92.2,
+        "ceiling": 93.7,
         "floor": 1.5,
         "history": [
           {
@@ -5794,11 +5998,17 @@
             "ceiling": 92.2,
             "measured": 89.8,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 93.7,
+            "measured": 91.3,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "brotli": {
-        "ceiling": 77.5,
+        "ceiling": 78.8,
         "floor": 1.5,
         "history": [
           {
@@ -5919,11 +6129,17 @@
             "ceiling": 77.5,
             "measured": 75.1,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 78.8,
+            "measured": 76.4,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "maxFiles": 2,
-      "maxWireKB": 91
+      "maxWireKB": 93
     },
     "common": {
       "files": [
@@ -5938,7 +6154,7 @@
         "plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
-        "ceiling": 121,
+        "ceiling": 122.6,
         "floor": 2,
         "history": [
           {
@@ -6065,11 +6281,17 @@
             "ceiling": 121,
             "measured": 118.1,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 122.6,
+            "measured": 119.7,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "brotli": {
-        "ceiling": 103.3,
+        "ceiling": 104.6,
         "floor": 2,
         "history": [
           {
@@ -6184,11 +6406,17 @@
             "ceiling": 103.3,
             "measured": 100.4,
             "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 104.6,
+            "measured": 101.7,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       },
       "maxFiles": 10,
-      "maxWireKB": 121
+      "maxWireKB": 123
     }
   },
   "site": {
@@ -6199,13 +6427,13 @@
       "maxPageKB": 12.3,
       "maxTotalKB": 425,
       "maxFiles": 6,
-      "wireKB": 128
+      "wireKB": 131
     },
     "pages": {
       "docs.html": {
         "$comment": "The guide reproduces the README and the generated size block, so it grows when the documentation does: 60 KB for the history's version and commit columns, 61 for the ratchet rule and CI changes, 62 for the two-probe weekly run, the documentation-only job and the timing trend. It was raised to 63 once for the ratchet's coverage, the parallel suite and the flake trend and brought back to 62 by compressing those paragraphs: the budget is a page weight, not a place to put the prose that did not fit.",
         "htmlKB": {
-          "ceiling": 69.1,
+          "ceiling": 70.4,
           "floor": 0.5,
           "history": [
             {
@@ -6291,13 +6519,19 @@
               "ceiling": 69.1,
               "measured": 68.6,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-06",
+              "ceiling": 70.4,
+              "measured": 69,
+              "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
             }
           ]
         }
       },
       "api.html": {
         "htmlKB": {
-          "ceiling": 111.7,
+          "ceiling": 113.2,
           "floor": 0.5,
           "history": [
             {
@@ -6521,13 +6755,19 @@
               "ceiling": 111.7,
               "measured": 110.3,
               "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+            },
+            {
+              "date": "2026-12-06",
+              "ceiling": 113.2,
+              "measured": 111.8,
+              "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
             }
           ]
         }
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 114.1,
+          "ceiling": 118.5,
           "floor": 0.5,
           "history": [
             {
@@ -6667,6 +6907,12 @@
               "ceiling": 114.1,
               "measured": 112.7,
               "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+            },
+            {
+              "date": "2026-12-06",
+              "ceiling": 118.5,
+              "measured": 117.1,
+              "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
             }
           ]
         }
@@ -6975,7 +7221,7 @@
       },
       "troubleshooting.html": {
         "htmlKB": {
-          "ceiling": 27.1,
+          "ceiling": 29.6,
           "floor": 0.3,
           "history": [
             {
@@ -7001,6 +7247,12 @@
               "ceiling": 27.1,
               "measured": 26.59,
               "reason": "the markup profiles and the moved plugin sections"
+            },
+            {
+              "date": "2026-12-06",
+              "ceiling": 29.6,
+              "measured": 28.4,
+              "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
             }
           ]
         }
@@ -7193,7 +7445,7 @@
           ]
         },
         "maxFiles": 3,
-        "wireKB": 14
+        "wireKB": 15
       },
       "features.html": {
         "htmlKB": {
@@ -7235,7 +7487,7 @@
       },
       "options.html": {
         "htmlKB": {
-          "ceiling": 47.5,
+          "ceiling": 51.5,
           "floor": 0.5,
           "history": [
             {
@@ -7345,6 +7597,12 @@
               "ceiling": 47.5,
               "measured": 46.1,
               "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
+            },
+            {
+              "date": "2026-12-06",
+              "ceiling": 51.5,
+              "measured": 50.1,
+              "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
             }
           ]
         }
@@ -7433,7 +7691,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 243.3,
+          "ceiling": 245.8,
           "floor": 0.5,
           "history": [
             {
@@ -7801,6 +8059,12 @@
               "ceiling": 243.3,
               "measured": 241.9,
               "reason": "the lazy table icon loading entry"
+            },
+            {
+              "date": "2026-12-06",
+              "ceiling": 245.8,
+              "measured": 244.4,
+              "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
             }
           ]
         }
@@ -7895,7 +8159,7 @@
       },
       "search.html": {
         "htmlKB": {
-          "ceiling": 137.4,
+          "ceiling": 138.8,
           "floor": 0.5,
           "history": [
             {
@@ -8005,6 +8269,12 @@
               "ceiling": 137.4,
               "measured": 136,
               "reason": "the published forms runtime, its API reference and the save response guard"
+            },
+            {
+              "date": "2026-12-06",
+              "ceiling": 138.8,
+              "measured": 137.4,
+              "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
             }
           ]
         }
@@ -8072,8 +8342,8 @@
         }
       }
     },
-    "$comment": "Example pages load the whole editor. The heaviest (markdown-reference-de.html) measured 235.7 KB brotli after icons became demand-loaded, so the shared example ceiling moved to 237 KB.",
-    "exampleMaxKB": 237,
+    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 238.9 KB brotli with the sprite and the inline icon map shipped, so the shared example ceiling moved to 240 KB.",
+    "exampleMaxKB": 240,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,
@@ -8105,7 +8375,7 @@
   "sources": {
     "README.md": {
       "raw": {
-        "ceiling": 49,
+        "ceiling": 50.2,
         "floor": 1.5,
         "history": [
           {
@@ -8179,13 +8449,19 @@
             "ceiling": 49,
             "measured": 47.5,
             "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 50.2,
+            "measured": 47.8,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       }
     },
     "docs/API.md": {
       "raw": {
-        "ceiling": 76.2,
+        "ceiling": 77.4,
         "floor": 1.5,
         "history": [
           {
@@ -8409,13 +8685,19 @@
             "ceiling": 76.2,
             "measured": 73.8,
             "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 77.4,
+            "measured": 75,
+            "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
           }
         ]
       }
     },
     "index.html": {
       "raw": {
-        "ceiling": 26.5,
+        "ceiling": 27.4,
         "floor": 0.5,
         "history": [
           {
@@ -8477,6 +8759,12 @@
             "ceiling": 26.5,
             "measured": 25.1,
             "reason": "the published forms runtime, its API reference and the save response guard"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 27.4,
+            "measured": 26,
+            "reason": "the four icon transport options documented in the demo options block"
           }
         ]
       }
@@ -8553,7 +8841,7 @@
     "totalBrotliKB": 83
   },
   "pack": {
-    "maxPackedKB": 2550,
+    "maxPackedKB": 2585,
     "maxUnpackedMB": 9,
     "maxMapKB": 2850,
     "maxFiles": 320
@@ -8578,7 +8866,7 @@
   },
   "runtime": {
     "startupMaxRequests": 110,
-    "startupMaxIconRequests": 74,
+    "startupMaxIconRequests": 3,
     "forbiddenStartup": [
       "vendor/fm.min.js",
       "vendor/fm.min.css",
@@ -8599,7 +8887,7 @@
   },
   "types": {
     "$comment": "index.d.ts, the declarations a TypeScript user downloads. One cap rather than a ceiling and a floor, because the file is too small for a floor to be a meaningful part of it; scripts/file-caps.mjs measures both this and `styles`.",
-    "maxKB": 44.8
+    "maxKB": 46.1
   },
   "styles": {
     "$comment": "The example pages' shared chrome. A reader downloads these with every demo, so they are capped like the shipped stylesheet instead of growing a rule at a time unbudgeted. Raw bytes, one cap per file.",

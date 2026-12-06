@@ -383,7 +383,8 @@ Dialogs, menus and popovers are mounted on `<body>` with fixed positioning, so a
 | Method | Description |
 | --- | --- |
 | `init()` | Builds the editor and returns a Promise that resolves with the editor. `AuroraDocs.create` calls it for you. |
-| `ready()` | Resolves once the editor is built, or at once when it already is. Use it for an editor `initOnVisible` has deferred before reading its `root` or setting content; it also settles for an editor destroyed before it was built. |
+| `ready()` | Resolves once the editor is built, or at once when it already is. Use it for an editor `initOnVisible` has deferred before reading its `root` or setting content; it also settles for an editor destroyed before it was built. Icons are not a precondition: `ready()` waits at most `iconPreloadMs` for them. |
+| `refreshIcons()` | Retries the icons that failed, and picks up `options.icons` entries changed after init. Resolves `true` when a control was filled in. The same retry runs by itself when the browser comes back online or the tab becomes visible. |
 | `destroy(options?)` | Removes the editor and returns the document HTML. `{ restore: true }` also writes it back into the container, keeping the form fields that live there. |
 | `unloadPlugin(name)` | Removes one plugin from this editor: its `destroy()` runs, the commands it added are deleted and its per-instance API is dropped. Returns `false` when it was not loaded. The script stays registered, so `loadPlugins()` can add it back. |
 | `unloadPlugins(names)` | Unloads several plugins and returns the names that were actually removed. |
@@ -417,6 +418,7 @@ Subscribe with `editor.on(name, fn)` and remove with `editor.off(name, fn)`. Lis
 | `wordcount` | counts object | The built-in word count updates: `{ words, characters, selectedWords }`. |
 | `mention` | user object | A mention is inserted. |
 | `pluginsloaded` | `{ names }` | `loadPlugins()` initialised plugins that were not already loaded. |
+| `iconsfailed` | `{ names }` | A set of icons could not be fetched. The bar adds `.aurora-icons-failed` and shows its text labels instead of empty icon boxes; `refreshIcons()` retries. |
 | `plugin-active` / `plugin-inactive` | `{ name, api? }` | A plugin was activated or deactivated for the current markup profile. |
 | `markupclipboard` | `{ from, to, change }` | A paste crossed markup profiles; `change` is the loss report from `onMarkupChange`, or `null`. |
 | `pluginunloaded` | `{ name }` | `unloadPlugin()` removed a plugin. |

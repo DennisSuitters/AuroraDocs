@@ -77,7 +77,11 @@ const editor = await AuroraDocs.create('#editor', {
 | `classes` | `[]` | Classes offered by the class-menu plugin. |
 | `links` | `[]` | `[{ label, url }]` quick links shown in the link dialog. |
 | `icons` | `{}` | Override an icon by name with SVG markup or a URL. |
-| `iconPath` | `'icons/'` | Folder used to load SVG icons by command name. |
+| `iconPath` | `'icons/'` | Folder used to load SVG icons by command name. At its default it resolves against the editor script's own folder; an explicit path is page-relative. |
+| `iconSprite` | `null` | `null` loads `<iconPath>/sprite.svg`, the generated sheet with every icon as a `<symbol>`; `false` loads one file per icon; a URL points at another sprite. |
+| `iconPreloadMs` | `2000` | `ready` waits at most this long for the first bar's icons, then fills them in as they arrive. `0` never waits. |
+| `iconPrefetch` | `true` | Warm the icons of commands the current bar does not draw, when the page is idle. Skipped when the connection reports `saveData` or 2g. |
+| `iconPrefetchMax` | `24` | Most icons one idle prefetch requests. |
 | `history` | `100` | Number of undo steps kept. |
 | `warnUnsaved` | `false` | Warn before leaving the page with unsaved changes. |
 | `confirmMarkup` | `false` | Ask before a `setMarkup()` switch that would rewrite the document and discard formatting. `true` uses a native confirm; `'dialog'` uses the editor's own dialog, which makes `requestMarkup(mode)` the awaitable path; a function may return a boolean or a promise. |
@@ -87,18 +91,65 @@ const editor = await AuroraDocs.create('#editor', {
 
 ### Icons
 
-An icon is an SVG file named after its command in `iconPath` (`icons/bold.svg` for `bold`), unless
-`icons` overrides that name with SVG markup or a URL. The editor fetches an icon the first time a
-control that draws it is built, so start-up requests only the icons the current bar shows: a flat
-toolbar does not fetch icons for commands a plugin has not added, a ribbon fetches the icons of its
-panels, and the 14 contextual table actions wait until the caret enters a table (hovering **Insert
-table** preloads them).
+An icon is named after its command (`bold`, `table-row-above`). `icons` overrides one with SVG markup
+or a URL; the rest come from the generated sprite (one request for the whole set) or from one SVG file
+per command with `iconSprite: false`. An icon is fetched the first time a control that draws it is
+built, so start-up requests only what the current bar shows: a flat toolbar does not fetch icons for
+commands a plugin has not added, a ribbon fetches the icons of its panels, and the 14 contextual table
+actions wait until the caret enters a table (hovering **Insert table** preloads them).
 
-A file that cannot be fetched is not remembered as missing: the control keeps its text label and a
-later point in the same page load may retry it. Supplying the markup yourself with
-`icons: { bold: '<svg …>' }` skips the request, which is also how an editor keeps its icons when the
-page is opened from `file://`. Every shipped icon uses a 24 px viewBox with `currentColor`, so it
-follows the toolbar's text colour in the light, dark and high-contrast themes.
+Every shipped icon uses a 24 px viewBox with `currentColor`, so it follows the toolbar's text colour
+in the light, dark and high-contrast themes.
+
+### Serving icons
+
+The resolution order for one icon is `icons[name]`, then `AuroraDocs.inlineIcons`, then the sprite,
+then `iconPath + name + '.svg'`. Each step is a fallback, so a name the sprite does not carry (a plugin
+icon newer than the sheet) still arrives from its own file.
+
+`iconPath` defaults to `'icons/'`, and at that default it resolves against the folder the editor
+script was loaded from with the `dist/` or `js/` segment removed: importing
+`https://cdn.example/dist/auroradocs.min.js` reads `https://cdn.example/icons/sprite.svg`, and a page
+in a sub-folder still finds the package's artwork. An explicitly passed `iconPath` is used as written,
+relative to the page, so a host that copied the folder elsewhere keeps its own path.
+
+`iconSprite` picks the transport: `null` (the default) loads `<iconPath>/sprite.svg`, `false` loads one
+file per icon, and a URL points at another sprite. With the sprite a default editor makes one icon
+request at start-up instead of one per button.
+
+`icons/inline.js` is generated beside the icons and sets `AuroraDocs.inlineIcons` (or queues the map on
+`window.__auroraInlineIcons` when it loads before the core). Loading it after the editor script removes
+icon requests entirely, which is the answer for a `file://` page, a bundler that ships only `dist/`, and
+a policy that blocks the fetches:
+
+```html
+<script src="dist/auroradocs.min.js"></script>
+<script src="icons/inline.js"></script>
+```
+
+Icons are runtime files, so serve `icons/` with a long-lived `Cache-Control` and rely on
+`dist-hashes.json` to see artwork changes; the offline service worker precaches `icons/sprite.svg`, so
+a first visit with no network still draws a bar.
+
+`ready` waits at most `iconPreloadMs` (2000 ms) for the first bar's icons, then hands the editor over
+and fills them in when they arrive, so a slow or unreachable icon never delays the first edit. A
+control drawn before its icon reserves the icon's box, so the bar and the ribbon fold do not move when
+the artwork lands.
+
+When the page is idle, `iconPrefetch` warms up to `iconPrefetchMax` icons (24) for commands the current
+bar does not draw, skipping a connection that reports `saveData` or 2g.
+
+A marked set that cannot be fetched emits `iconsfailed` with `{ names }` and the toolbar adds
+`.aurora-icons-failed`, which shows the controls' text labels rather than empty boxes. `refreshIcons()`
+retries them, and so does regaining the network (`online`) or returning to the tab; it is also the call
+that picks up `options.icons` entries changed after init.
+
+Icons are fetched with `fetch()`, so a Content-Security-Policy needs `connect-src 'self'` for the
+sprite and its files — `img-src` does not cover them. The inline map needs neither.
+
+`node scripts/build-icons.mjs` regenerates `icons/sprite.svg`, `icons/names.json` and `icons/inline.js`
+after artwork changes; `npm run check` fails when they are out of date, and `dist-hashes.json` covers
+the icon files, so a changed picture is a reviewed diff like any other.
 
 ### Markup profiles
 

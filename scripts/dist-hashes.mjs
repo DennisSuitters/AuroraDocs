@@ -56,6 +56,10 @@ function generatedPages(root) {
 /** `sha256` per file, relative to `root`, for the built output and the generated pages. */
 export function hashTree(root) {
   const files = filesUnder(path.join(root, 'dist'));
+  // Artwork is runtime input, so it is versioned with the code: a changed icon file has to be a
+  // visible diff, not a stale cached picture behind a pinned URL.
+  const iconDir = path.join(root, 'icons');
+  if (fs.existsSync(iconDir)) files.push(...filesUnder(iconDir));
   // index.html, playground.html and the example pages are sources, not build output.
   files.push(...generatedPages(root));
   return Object.fromEntries(files

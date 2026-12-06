@@ -339,7 +339,27 @@ export interface AuroraDocsOptions extends AuroraCallbacks {
   /** Turn a pasted or typed URL, email address or phone number into a typed link. Default true. */
   autolink?: boolean;
   icons?: Record<string, string>;
+  /**
+   * Folder the icon files are fetched from. The shipped default `'icons/'` is resolved against the
+   * editor's own script (so a CDN or node_modules import still finds it); an explicit path stays
+   * page-relative.
+   */
   iconPath?: string;
+  /**
+   * Where the icon set comes from. `null` (default) loads `<iconPath>/sprite.svg` — one request for
+   * the whole set; `false` loads one file per icon; a string points at another sprite. A name the
+   * sprite does not carry falls back to its own file.
+   */
+  iconSprite?: string | false | null;
+  /**
+   * `ready()` waits at most this long (ms) for the first bar's icons, then fills them in when they
+   * arrive. Default 2000; 0 waits indefinitely.
+   */
+  iconPreloadMs?: number;
+  /** Warm the icons of commands the current bar does not draw, when the page is idle. Default true. */
+  iconPrefetch?: boolean;
+  /** How many of those icons to warm. Default 24. */
+  iconPrefetchMax?: number;
   placeholder?: string;
   /**
    * Accessible name for this editor's group, so a page with several editors can tell them apart.
@@ -519,6 +539,8 @@ export interface AuroraEventMap {
   wordcount: string;
   mention: AuroraUser;
   pluginsloaded: { names: string[] };
+  /** Icons could not be fetched: the toolbar shows its text labels instead of empty boxes. */
+  iconsfailed: { names: string[] };
   pluginunloaded: { name: string };
   'plugin-active': { name: string; api?: any };
   'plugin-inactive': { name: string };
@@ -832,6 +854,11 @@ export interface AuroraEditor {
    * editor already built (or destroyed before it was built) resolves at once.
    */
   ready(): Promise<this>;
+  /**
+   * Retries icons that failed, and picks up icons changed in `options.icons` after init. Resolves
+   * true when a control was filled in.
+   */
+  refreshIcons(): Promise<boolean>;
   /** Removes the editor and returns its HTML. `restore` writes it back into the container. */
   destroy(options?: { restore?: boolean }): string | null;
   getVersion(): string;

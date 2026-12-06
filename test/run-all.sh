@@ -287,6 +287,7 @@ run toolbar-autohide     node autohide.mjs
 run date-format          node date-format.mjs
 run toolbar-icons        node toolbar-audit.mjs
 run icon-set             node icon-set.mjs
+run icon-build           node ../scripts/build-icons.mjs --check
 run toolbar-groups       node toolbar-groups.mjs
 run toolbar-advanced     node toolbar-advanced.mjs
 run youtube-iframe-rule  node iframe-rule.mjs

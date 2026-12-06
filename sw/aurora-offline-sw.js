@@ -11,13 +11,16 @@
  */
 'use strict';
 
-var VERSION = 'auroradocs-offline-v1';
-var SHELL = ['./'];
+var VERSION = 'auroradocs-offline-v2';
+// The sprite is the whole icon set in one file, so precaching it makes the toolbar work on the
+// first offline visit instead of only after every icon happened to be fetched once.
+var SHELL = ['./', './icons/sprite.svg'];
 
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(VERSION).then(function (cache) {
-      // Warm the shell entries that exist; a missing one must not fail the install.
+      // Warm the shell entries that exist; a missing one (an older copy without the sprite) must
+      // not fail the install.
       return Promise.all(SHELL.map(function (url) { return cache.add(url).catch(function () {}); }));
     }).then(function () { return self.skipWaiting(); })
   );

@@ -374,7 +374,8 @@
       var btn = make('button', {
         type: 'button', class: 'aurora-btn aurora-qat-btn' + (icon ? ' has-icon' : ''), 'data-cmd': name,
         'aria-label': label, 'data-tooltip': label, title: label
-      }, icon ? [icon] : [make('span', { class: 'aurora-qat-text', text: label })]);
+      }, icon ? [icon] : [make('span', { class: 'aurora-icon aurora-icon-pending', 'aria-hidden': 'true' }),
+        make('span', { class: 'aurora-qat-text', text: label })]);
       if (!icon) btn.setAttribute('data-icon-name', iconKey(cmd.icon || name));
       btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
       btn.addEventListener('click', function () { self._runCommand(cmd, btn); });
@@ -1239,7 +1240,11 @@
     var iconKeyName = iconKey(iconName);
     var content = [];
     if (icon) content.push(icon);
-    if (cmd.text || !icon) content.push(make('span', { class: 'aurora-btn-text', text: cmd.text ? this.t(cmd.text) : label }));
+    // A control drawn before its icon arrives reserves the icon's box, so the bar keeps its layout
+    // when the artwork lands instead of reflowing under the pointer.
+    else content.push(make('span', { class: 'aurora-icon aurora-icon-pending', 'aria-hidden': 'true' }));
+    if (cmd.text) content.push(make('span', { class: 'aurora-btn-text', text: this.t(cmd.text) }));
+    else if (!icon) content.push(make('span', { class: 'aurora-btn-text aurora-pending-text', text: label }));
 
     if (cmd.type === 'button' || !cmd.type) {
       // Ribbon buttons are large: icon above a short label, as in Office 2007.
@@ -1317,9 +1322,8 @@
     return names;
   };
 
-  /** Loads the icons marked on controls in `roots`, then fills them in. Never rebuilds the bar. */
-  P._hydrateIcons = function (roots, force) {
-    var self = this;
+  /** The icon names still marked on controls under `roots`, in document order. */
+  P._markedIconNames = function (roots) {
     var names = [];
     var add = function (node) {
       var name = node.getAttribute && node.getAttribute('data-icon-name');
@@ -1330,13 +1334,55 @@
       add(root);
       if (root.querySelectorAll) Array.prototype.slice.call(root.querySelectorAll('[data-icon-name]')).forEach(add);
     });
-    if (!names.length) return Promise.resolve(false);
-    return this._ensureIcons(names, force).then(function (loaded) {
-      if (!loaded || self._destroyed) return false;
-      var patched = self._patchIconNodes(roots);
-      if (patched) self._afterIconPatch();
+    return names;
+  };
+
+  /**
+   * A set that failed is reported once per attempt and switches the bar back to its text labels, so
+   * a control is never left as an empty box. A later success clears that state.
+   */
+  P._announceIconFailure = function (names) {
+    if (!names || !names.length) return;
+    if (this.toolbar) this.toolbar.classList.add('aurora-icons-failed');
+    this.emit('iconsfailed', { names: names.slice(), editor: this });
+  };
+
+  /** Fills the marked controls under `roots` in place; true when anything was patched. */
+  P._fillIcons = function (roots) {
+    var patched = this._patchIconNodes(roots);
+    if (patched) this._afterIconPatch();
+    return patched;
+  };
+
+  /** Loads the icons marked on controls in `roots`, then fills them in. Never rebuilds the bar. */
+  P._hydrateIcons = function (roots, force) {
+    var self = this;
+    var names = this._markedIconNames(roots);
+    if (!names.length) {
+      if (this.toolbar) this.toolbar.classList.remove('aurora-icons-failed');
+      return Promise.resolve(false);
+    }
+    // A name another control already loaded is filled in now; only what is still missing costs a
+    // request. "Nothing to fetch" is not a failure, which is why the fetch result is not the test.
+    var missing = names.filter(function (name) { return !self._icons[name]; });
+    if (!missing.length) return Promise.resolve(this._fillIcons(roots));
+    return this._ensureIcons(missing, force).then(function () {
+      if (self._destroyed) return false;
+      var patched = self._fillIcons(roots);
+      var left = self._markedIconNames(roots);
+      if (left.length) self._announceIconFailure(left);
+      else if (self.toolbar) self.toolbar.classList.remove('aurora-icons-failed');
       return patched;
     });
+  };
+
+  /**
+   * Retries the icons that failed, and picks up icons the host changed in options.icons after init.
+   * This is the public path to the same fill-in-place machinery the loader uses.
+   */
+  P.refreshIcons = function () {
+    if (this._destroyed) return Promise.resolve(false);
+    return this._hydrateIcons([this.toolbar, this._contextBar, this._selectionBar], true);
   };
 
   /**
@@ -1364,9 +1410,15 @@
       }
       var icon = self._iconNode(name);
       if (!icon) return false;
-      node.insertBefore(icon, node.firstChild);
+      // Swap the reserved box rather than inserting beside it, so the control keeps its width.
+      var placeholder = node.querySelector('.aurora-icon-pending');
+      if (placeholder && placeholder.parentNode) placeholder.parentNode.replaceChild(icon, placeholder);
+      else node.insertBefore(icon, node.firstChild);
       node.classList.add('has-icon');
       node.removeAttribute('data-icon-name');
+      // The text was this control's fallback (a rebuilt button already carries the right label).
+      var pendingText = node.querySelector('.aurora-pending-text');
+      if (pendingText && pendingText.parentNode) pendingText.parentNode.removeChild(pendingText);
       if (node.classList.contains('aurora-qat-btn')) {
         var text = node.querySelector('.aurora-qat-text');
         if (text) text.parentNode.removeChild(text);
@@ -1393,6 +1445,48 @@
     this._initRoving();
     if (this._ribbonOn()) this._layoutRibbonPanels(true);
     if (this._contextBar && this._refreshContextBar) this._refreshContextBar();
+  };
+
+  /** A regained network or a returning tab retries what failed; nothing else would. */
+  P._setupIconRecovery = function () {
+    if (this._iconRecovery) return;
+    var self = this;
+    var retry = function () {
+      if (self._destroyed || !self.toolbar) return;
+      if (self.toolbar.querySelector('[data-icon-name]')) self.refreshIcons();
+    };
+    var onVisible = function () { if (document.visibilityState === 'visible') retry(); };
+    window.addEventListener('online', retry);
+    document.addEventListener('visibilitychange', onVisible);
+    this._iconRecovery = function () {
+      window.removeEventListener('online', retry);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  };
+
+  /**
+   * Warms the icons of commands the current bar does not draw, when the page is idle. Skipped on a
+   * metered or slow connection: prefetching artwork nobody asked for is the wrong place to spend a
+   * phone's data.
+   */
+  P._prefetchIconsIdle = function () {
+    var self = this;
+    if (this.options.iconPrefetch === false) return;
+    if (typeof this._ensureIcons !== 'function') return;
+    var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (conn && (conn.saveData || /(^|-)(slow-)?2g$/.test(conn.effectiveType || ''))) return;
+    var limit = typeof this.options.iconPrefetchMax === 'number' ? this.options.iconPrefetchMax : 24;
+    var names = [];
+    this.commands.forEach(function (cmd) {
+      if (names.length >= limit || !cmd) return;
+      if (self.features[cmd.name] === false) return;
+      var key = iconKey(cmd.icon || cmd.name);
+      if (!self._icons[key] && names.indexOf(key) < 0) names.push(key);
+    });
+    if (!names.length) return;
+    var run = function () { if (!self._destroyed) self._ensureIcons(names); };
+    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(run, { timeout: 2000 });
+    else setTimeout(run, 600);
   };
 
   /** The theme class for a panel on <body>, outside the editor root, which no longer inherits it. */
@@ -2807,6 +2901,7 @@
     _origBind2.call(this);
     this._setupSelectionToolbar();
     this._setupContextTools();
+    this._setupIconRecovery();
   };
   AuroraDocs.loadCodeMirror = loadCodeMirror;
 })(window.AuroraDocs);

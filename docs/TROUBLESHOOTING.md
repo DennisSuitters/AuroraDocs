@@ -55,11 +55,31 @@ is scoped to `.aurora`, but a page-wide rule such as `button { … }` can still 
 stylesheet re-asserts its own form controls at the end, so load it after your site CSS. See
 [embedding in a host page](API.md#security) for the isolation layer.
 
-Icons are fetched from `iconPath` (default `icons/`), one SVG per command, when a control that uses
-the icon is first drawn, and a missing icon is not an error: the button falls back to its text label.
-That is why a wrong `iconPath` or a `file://` page shows a toolbar of words. Set `iconPath` to the
-folder you copied, or pass `icons: { bold: '<svg …>' }` to inline them. Custom icons are described
-on the [options page](OPTIONS.md#icons).
+Icons are fetched from `iconPath` when a control that uses one is first drawn, and a missing icon is
+not an error: the button falls back to its text label. That is why a wrong `iconPath` shows a toolbar
+of words; see [the toolbar shows text instead of icons](#the-toolbar-shows-text-instead-of-icons).
+
+## The toolbar shows text instead of icons
+
+**Usually because** the icon files are not where the editor looks, a policy blocks the fetch, or the
+page has no network yet.
+
+The editor resolves an icon as `icons[name]`, then `AuroraDocs.inlineIcons`, then
+`<iconPath>/sprite.svg`, then `<iconPath>/<name>.svg`. At its default, `iconPath` follows the folder
+the editor script was loaded from (with `dist/` or `js/` removed), so a CDN or `node_modules` import
+finds the package's own `icons/`; an explicit `iconPath` is page-relative, and that is the one to check
+when the folder lives somewhere else. Watch the network panel for `icons/sprite.svg`: a 404 means the
+path, a request that never leaves the page means the policy.
+
+Icons are fetched with `fetch()`, so a Content-Security-Policy needs `connect-src 'self'` for the
+sprite and for any per-icon file; `img-src` does not apply.
+
+A set that cannot be fetched emits `iconsfailed` with `{ names }` and switches the toolbar to the
+buttons' text labels (`.aurora-icons-failed`) instead of empty boxes. `refreshIcons()` retries it, and
+so do the `online` event and returning to the tab. To skip the requests altogether — the usual fix for
+a `file://` page, a bundler that ships only `dist/`, or a policy you cannot change — load the generated
+map after the editor script: `<script src="icons/inline.js"></script>`. `iconSprite: false` asks for one
+file per icon, which is easier to reason about behind a CDN that rewrites paths.
 
 ## A dialog does not open, or opens unstyled
 

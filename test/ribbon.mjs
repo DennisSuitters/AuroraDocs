@@ -155,10 +155,12 @@ try {
   // Icons must keep the same 24px size and top edge, even when a label wraps to two lines.
   const iconGeom = await p.evaluate(() => {
     document.querySelector('#host [role="tab"]').click(); // measurements need the Home panel visible
+    // A control waiting for its icon reserves a hidden placeholder, which is not artwork to measure;
+    // and buttons the overflow flyout hides have no geometry to compare.
     const buttons = Array.from(document.querySelectorAll('#host [data-ribbon-panel="home"] .aurora-ribbon-big'))
-      .filter((b) => b.querySelector('.aurora-icon'));
+      .filter((b) => b.offsetParent !== null && b.querySelector('.aurora-icon:not(.aurora-icon-pending)'));
     return buttons.map((b) => {
-      const icon = b.querySelector('.aurora-icon').getBoundingClientRect();
+      const icon = b.querySelector('.aurora-icon:not(.aurora-icon-pending)').getBoundingClientRect();
       const btn = b.getBoundingClientRect();
       return {
         cmd: b.dataset.cmd, offset: Math.round((icon.top - btn.top) * 10) / 10,

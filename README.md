@@ -105,7 +105,8 @@ Serve the folder over HTTP. Opening `index.html` straight from disk stops PHP an
 <script src="js/aurora-commands.js"></script>
 <script src="js/aurora-extras.js"></script>
 <script>
-  // create() returns a Promise. It resolves with the editor once the language and icon files have loaded.
+  // create() returns a Promise. It resolves with the editor once the language files have loaded and the
+  // first bar's icons have been requested (waiting at most iconPreloadMs for them).
   AuroraDocs.create('#editor', {
     theme: 'light',
     placement: 'top',
@@ -147,10 +148,10 @@ instead of the `js/aurora-*.js` list above, then add the plugins you use. See [B
 
 Two more bundles cover the common cases:
 
-- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (527.2 KB, 151.8 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
+- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (532.1 KB, 153.2 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
   [builder.html](builder.html) shows the real size of each plugin and copies the script tags for
   just the set you choose.
-- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (257.0 KB, 71.4 KB gzip, against 76.1 KB for the full core). Tables already in the content still load, sanitise
+- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (261.9 KB, 72.9 KB gzip, against 77.6 KB for the full core). Tables already in the content still load, sanitise
   and save; the table button and dialog are simply absent.
 
 ### Loading plugins without script tags
@@ -402,7 +403,11 @@ Every option has a default. Pass only what you change.
 | `classes` | `[]` | Classes for the class plugin's context menu. |
 | `links` | `[]` | `[{ label, url }]` shown in the link dialog. |
 | `icons` | `{}` | Override icons by name. |
-| `iconPath` | `'icons/'` | Folder of SVG icons. |
+| `iconPath` | `'icons/'` | Folder of SVG icons; at its default it follows the editor script's own folder, so a CDN or `node_modules` import finds the package's `icons/`. |
+| `iconSprite` | `null` | `null` loads the generated `sprite.svg`, one request for the whole set; `false` loads one file per icon. |
+| `iconPreloadMs` | `2000` | `ready()` waits at most this long for the first bar's icons, then fills them in when they arrive. |
+| `iconPrefetch` | `true` | Warm the icons of commands the current bar does not draw, when the page is idle. |
+| `iconPrefetchMax` | `24` | How many of those icons to warm. |
 | `placeholder` | `''` | Text shown in an empty editor. |
 | `label` | `null` | Accessible name for this editor's group; defaults to the container's `aria-label` or `aria-labelledby`. |
 | `initOnVisible` | `false` | `create()` only: build this editor when it first scrolls into view. The first editor in a call is always built now. |

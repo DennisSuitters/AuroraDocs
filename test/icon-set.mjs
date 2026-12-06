@@ -1,7 +1,8 @@
 // The icon set is artwork, so it needs the same contract checks as code: every icon the editor can
-// name has a file, every file has the dimensions and colour contract the toolbar relies on, and the
-// 14 contextual table actions stay visually distinct at toolbar size. The last check rasterises
-// each table icon and compares pixels, which is what "hard to tell apart" actually means.
+// name has a file, every file has the dimensions and colour contract the toolbar relies on, the
+// generated sprite and inline map carry exactly that artwork, and no two icons are the same picture
+// at toolbar size. The raster checks are what "draws something" and "hard to tell apart" actually
+// mean: a valid, empty <path d=""> passes every structural check and fails these.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,22 +13,36 @@ const ICONS = path.join(ROOT, 'icons');
 let ok = 0, total = 0;
 const check = (name, pass, detail) => {
   total++; if (pass) ok++;
-  console.log((pass ? 'PASS ' : 'FAIL ') + name + (detail && !pass ? '  ' + String(detail).slice(0, 300) : ''));
+  console.log((pass ? 'PASS ' : 'FAIL ') + name + (detail && !pass ? '  ' + String(detail).slice(0, 400) : ''));
 };
+const normalise = (markup) => markup.replace(/\s+/g, ' ').trim();
 
-// ICON_NAMES is the editor's own list: the contract is that every name in it resolves to a file.
+// The name list is generated from ICON_NAMES (scripts/build-icons.mjs), so this test reads the
+// manifest and proves it still matches the editor instead of parsing source on every run.
+const manifest = JSON.parse(fs.readFileSync(path.join(ICONS, 'names.json'), 'utf8'));
+const iconNames = manifest.names;
+const tableIcons = iconNames.filter((name) => name.indexOf('table-') === 0);
+const files = fs.readdirSync(ICONS).filter((f) => f.endsWith('.svg') && f !== 'sprite.svg').sort();
+
 const core = fs.readFileSync(path.join(ROOT, 'js', 'auroradocs.js'), 'utf8');
 const start = core.indexOf('var ICON_NAMES = [');
 const end = core.indexOf('];', start);
-const iconNames = [...core.slice(start, end).matchAll(/'([^']+)'/g)].map((m) => m[1]);
-const tableIcons = iconNames.filter((name) => name.indexOf('table-') === 0);
-const files = fs.readdirSync(ICONS).filter((f) => f.endsWith('.svg')).sort();
+const sourceNames = [...core.slice(start, end).matchAll(/'([^']+)'/g)].map((m) => m[1]);
 
-check('the icon list is read from the editor source', iconNames.length > 80, iconNames.length + ' names');
+check('the generated name manifest matches the editor source',
+  start > 0 && JSON.stringify(iconNames) === JSON.stringify(sourceNames),
+  JSON.stringify(iconNames.filter((n) => !sourceNames.includes(n))));
+check('the icon list is not empty and is generated', iconNames.length > 80 && manifest.icons === iconNames.length, iconNames.length + ' names');
 check('every icon the editor can draw has a file',
   iconNames.every((name) => fs.existsSync(path.join(ICONS, name + '.svg'))),
   iconNames.filter((name) => !fs.existsSync(path.join(ICONS, name + '.svg'))).join(', '));
-check('the table actions are the documented 14', tableIcons.length === 14, tableIcons.join(', '));
+check('the table actions are the documented 14', tableIcons.length === 14 && manifest.table === 14, tableIcons.join(', '));
+
+const iconBody = (name) => {
+  const text = fs.readFileSync(path.join(ICONS, name + '.svg'), 'utf8');
+  const open = text.slice(0, text.indexOf('>') + 1);
+  return { text, open, body: normalise(text.slice(text.indexOf('>') + 1, text.lastIndexOf('</svg>'))) };
+};
 
 const problems = [];
 const fingerprints = new Map();
@@ -44,46 +59,116 @@ for (const file of files) {
   if (!/xmlns="http:\/\/www\.w3\.org\/2000\/svg"/.test(root)) problems.push(where + 'missing SVG namespace');
   if (/<script\b/i.test(text) || /\son[a-z]+\s*=/i.test(root + text.slice(root.length))) problems.push(where + 'contains script or an event handler');
   // Two icons drawn from the same geometry are the same picture, whatever their file names say.
-  const body = text.slice(text.indexOf('>') + 1).replace(/\s+/g, ' ').trim();
-  if (fingerprints.has(body)) problems.push(where + 'duplicates ' + fingerprints.get(body));
+  const body = normalise(text.slice(text.indexOf('>') + 1, text.lastIndexOf('</svg>')));
+  if (!body) problems.push(where + 'draws nothing');
+  else if (fingerprints.has(body)) problems.push(where + 'duplicates ' + fingerprints.get(body));
   else fingerprints.set(body, file);
 }
 check('every icon file follows the 24 px, currentColor, script-free contract', problems.length === 0, problems.join(' | '));
+
+// The transports: the sprite must be the same artwork, the inline map the same again. A sprite
+// built from stale files ships the wrong toolbar while every per-file check still passes.
+const spriteText = fs.readFileSync(path.join(ICONS, 'sprite.svg'), 'utf8');
+const symbols = new Map([...spriteText.matchAll(/<symbol id="ad-([^"]+)" viewBox="([^"]+)">([\s\S]*?)<\/symbol>/g)]
+  .map((m) => [m[1], { viewBox: m[2], body: normalise(m[3]) }]));
+check('the sprite carries one symbol per icon and nothing else',
+  symbols.size === iconNames.length && iconNames.every((name) => symbols.has(name)),
+  JSON.stringify({ symbols: symbols.size, missing: iconNames.filter((n) => !symbols.has(n)), extra: [...symbols.keys()].filter((n) => !iconNames.includes(n)) }));
+if (symbols.size) {
+  const drifted = iconNames.filter((name) => {
+    const symbol = symbols.get(name);
+    const file = iconBody(name);
+    if (!symbol) return false;
+    const fileViewBox = (file.open.match(/viewBox="([^"]+)"/) || [])[1];
+    return symbol.body !== file.body || symbol.viewBox !== fileViewBox;
+  });
+  check('every sprite symbol draws exactly its icon file', drifted.length === 0,
+    drifted.map((name) => name + ': sprite is stale').join(', '));
+}
+
+// The offline app shell precaches the sprite, so the first visit with no network still draws a bar.
+const offlineSw = fs.readFileSync(path.join(ROOT, 'sw', 'aurora-offline-sw.js'), 'utf8');
+check('the offline service worker precaches the icon sprite',
+  /SHELL\s*=\s*\[[^\]]*icons\/sprite\.svg/.test(offlineSw));
 
 const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/chromium', args: ['--no-sandbox'] });
 try {
   const p = await b.newPage();
   await p.setContent('<!doctype html><html lang="en"><body></body></html>');
-  const svgs = tableIcons.map((name) => fs.readFileSync(path.join(ICONS, name + '.svg'), 'utf8'));
-  const rendered = await p.evaluate(async (sources) => {
+
+  // icons/inline.js is what a host with no icons folder (file://, a strict CSP, a bundler shipping
+  // only dist/) relies on, so it has to carry the same set.
+  await p.evaluate(() => { window.AuroraDocs = {}; });
+  await p.addScriptTag({ path: path.join(ICONS, 'inline.js') });
+  const inline = await p.evaluate(() => {
+    const map = window.AuroraDocs && window.AuroraDocs.inlineIcons;
+    return map ? Object.keys(map).map((name) => ({ name, markup: map[name] })) : null;
+  });
+  check('the inline map is self-registering on AuroraDocs', !!inline, inline === null ? 'AuroraDocs.inlineIcons missing' : '');
+  if (inline) {
+    const inlineNames = inline.map((entry) => entry.name);
+    check('the inline map covers every icon with SVG markup',
+      iconNames.every((name) => inlineNames.includes(name)) && inline.every((entry) => /^<svg[\s>]/.test(entry.markup) && /<\/svg>$/.test(entry.markup)),
+      JSON.stringify(iconNames.filter((n) => !inlineNames.includes(n))));
+    const inlineDrift = inline.filter((entry) => iconNames.includes(entry.name)
+      && normalise(entry.markup.slice(entry.markup.indexOf('>') + 1).replace(/<\/svg>$/, '')) !== iconBody(entry.name).body);
+    check('every inline icon draws exactly its icon file', inlineDrift.length === 0, inlineDrift.map((e) => e.name).join(', '));
+  }
+
+  const sources = iconNames.map((name) => fs.readFileSync(path.join(ICONS, name + '.svg'), 'utf8'));
+  const rendered = await p.evaluate(async ({ sources: list, sizes }) => {
     const out = [];
-    for (const source of sources) {
-      // currentColor has no meaning in a standalone image; paint it black so the geometry is what
-      // is compared.
-      const img = new Image();
-      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(source.replace(/currentColor/g, '#000'));
-      await img.decode();
-      const canvas = document.createElement('canvas');
-      canvas.width = 96; canvas.height = 96;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, 96, 96);
-      const data = ctx.getImageData(0, 0, 96, 96).data;
-      let hash = 2166136261, ink = 0;
-      for (let i = 0; i < data.length; i += 4) {
-        if (data[i + 3] > 8) ink++;
-        hash ^= data[i] | (data[i + 1] << 8) | (data[i + 2] << 16) | (data[i + 3] << 24);
-        hash = Math.imul(hash, 16777619);
+    for (const source of list) {
+      const paints = source.replace(/currentColor/g, '#000');
+      const entry = { ink: {}, shape: '' };
+      for (const size of sizes) {
+        const img = new Image();
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(paints);
+        await img.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = size; canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, size, size);
+        const data = ctx.getImageData(0, 0, size, size).data;
+        // The artwork is painted black, so every byte that differs between two icons is coverage:
+        // the alpha channel is the picture. A signature of it (rather than a hash) makes a
+        // comparison that does not lean on a mixing function to distinguish shapes.
+        let ink = 0;
+        const alpha = [];
+        for (let i = 3; i < data.length; i += 4) {
+          if (data[i] > 8) ink++;
+          alpha.push(String.fromCharCode(48 + (data[i] >> 5)));
+        }
+        entry.ink[size] = ink;
+        // Distinctness is judged at toolbar size, where a reader has to tell two actions apart.
+        if (size === 24) entry.shape = alpha.join('');
       }
-      out.push({ hash: (hash >>> 0).toString(16), ink });
+      out.push(entry);
     }
     return out;
-  }, svgs);
+  }, { sources, sizes: [16, 24, 32] });
 
-  check('every table icon draws ink at toolbar size', rendered.every((r) => r.ink > 120),
-    JSON.stringify(tableIcons.map((n, i) => n + ':' + (rendered[i] && rendered[i].ink))));
-  const hashes = new Set(rendered.map((r) => r.hash));
-  check('all 14 table icons render as different pictures', rendered.length === 14 && hashes.size === 14,
-    tableIcons.map((n, i) => n + '=' + (rendered[i] && rendered[i].hash)).join(', '));
+  const tableHashesDetail = (indexes) => indexes.map((i) => iconNames[i] + ':' + rendered[i].ink[24]).join(', ');
+  const blank = iconNames.map((name, i) => ({ name, ...rendered[i].ink }))
+    .filter((entry) => !(entry[16] > 0 && entry[24] > 0 && entry[32] > 0));
+  check('every icon draws ink at 16, 24 and 32 px', blank.length === 0, JSON.stringify(blank));
+
+  const tableIndexes = tableIcons.map((name) => iconNames.indexOf(name));
+  check('every table icon draws a full toolbar-sized picture',
+    tableIndexes.every((i) => rendered[i] && rendered[i].ink[24] > 120),
+    JSON.stringify(tableIcons.map((name, i) => name + ':' + (rendered[tableIndexes[i]] && rendered[tableIndexes[i]].ink[24]))));
+  const tableShapes = new Set(tableIndexes.map((i) => rendered[i] && rendered[i].shape));
+  check('all 14 table icons render as different pictures', tableShapes.size === 14, tableHashesDetail(tableIndexes));
+
+  const byShape = new Map();
+  iconNames.forEach((name, i) => {
+    const shape = rendered[i].shape;
+    if (byShape.has(shape)) byShape.set(shape, byShape.get(shape).concat(name));
+    else byShape.set(shape, [name]);
+  });
+  const collisions = [...byShape.values()].filter((names) => names.length > 1);
+  check('no two icons in the set render as the same picture at toolbar size',
+    collisions.length === 0, collisions.map((names) => names.join(' = ')).join(' | '));
 } finally {
   await b.close();
 }

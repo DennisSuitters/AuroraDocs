@@ -433,6 +433,25 @@
 .aurora-btn .aurora-icon { width: var(--aurora-icon-size); height: var(--aurora-icon-size); display: inline-block; }
 .aurora-btn .aurora-icon svg { width: 100%; height: 100%; fill: currentColor; stroke: currentColor; }
 .aurora-btn-text { white-space: nowrap; }
+/* A control drawn before its icon arrives reserves the icon's box, so the bar keeps its layout (and
+   its ribbon fold) when the artwork lands. The text label stays in the DOM for assistive technology
+   and for the failure fallback below, but it takes no space while an icon is expected. */
+.aurora-btn .aurora-icon,
+.aurora-menubtn .aurora-icon,
+.aurora-qat-btn .aurora-icon { flex: 0 0 auto; }
+.aurora-icon-pending { visibility: hidden; }
+.aurora-toolbar:not(.aurora-ribbon) .aurora-btn[data-icon-name] .aurora-pending-text,
+.aurora-qat-btn[data-icon-name] .aurora-qat-text {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+/* Icons cannot be fetched at all (first visit offline, a CSP that blocks connect-src, no icons
+   folder): show the labels rather than an empty box. */
+.aurora-toolbar.aurora-icons-failed .aurora-icon-pending { display: none; }
+.aurora-toolbar.aurora-icons-failed .aurora-btn[data-icon-name] .aurora-pending-text,
+.aurora-toolbar.aurora-icons-failed .aurora-qat-btn[data-icon-name] .aurora-qat-text {
+  position: static; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none;
+}
 /* Save button: solid primary blue while there are unsaved changes, normal toolbar look once saved */
 .aurora-btn.aurora-save-dirty {
   background: var(--aurora-save-primary, #2563eb); color: #fff; border-color: var(--aurora-save-primary, #2563eb);
