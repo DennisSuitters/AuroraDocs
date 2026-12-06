@@ -151,6 +151,58 @@ try {
   });
   check('a typed link with no selected text shows the bare address', bareText && bareText.text === 'writer@example.com' && bareText.href === 'mailto:writer@example.com', JSON.stringify(bareText));
 
+  // The saved-link picker fills both fields on every pick, not only the first: the second pick used
+  // to leave the text from the first one behind. Text the writer typed is never overwritten, and
+  // the placeholder option is not an entry.
+  const savedLinks = await p.evaluate(async () => {
+    const host = document.createElement('div');
+    host.style.cssText = 'position:absolute;left:-9999px;top:0;width:600px';
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, { links: [
+      { label: 'Docs', url: 'https://docs.example/' },
+      { label: 'Blog', url: 'https://blog.example/' },
+      { label: 'Write in', url: 'mailto:hi@example.com' }
+    ] });
+    ed.setHTML('<p>hello</p>');
+    ed.focus();
+    await ed.openModal('link', {});
+    await new Promise((r) => setTimeout(r, 120));
+    const dlg = document.querySelector('.aurora-dialog[data-modal="link"]');
+    const selects = [...dlg.querySelectorAll('select')];
+    const picker = selects.find((s) => s.options[0] && s.options[0].value === '');
+    const type = selects.find((s) => s.getAttribute('aria-label') === 'Link type') || selects[0];
+    const text = dlg.querySelector('input[aria-label="Text"]');
+    const url = dlg.querySelector('input[aria-label="URL"]');
+    const choose = (value) => {
+      picker.value = value;
+      picker.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const state = () => ({ text: text.value, url: url.value, kind: type.value });
+    const out = {};
+    choose('1'); out.one = state();
+    choose('2'); out.two = state();
+    choose('0'); out.three = state();
+    text.value = 'My own words';
+    text.dispatchEvent(new Event('input', { bubbles: true }));
+    choose('1'); out.typed = state();
+    choose(''); out.placeholder = state();
+    ed.closeModals();
+    ed.destroy();
+    host.remove();
+    return out;
+  });
+  check('a saved link fills the text and URL on every pick',
+    savedLinks.one.text === 'Blog' && savedLinks.two.text === 'Write in'
+      && savedLinks.two.url === 'hi@example.com' && savedLinks.two.kind === 'email'
+      && savedLinks.three.text === 'Docs' && savedLinks.three.url === 'https://docs.example/',
+    JSON.stringify(savedLinks));
+  check('a saved link does not overwrite text the writer typed',
+    savedLinks.typed.text === 'My own words' && savedLinks.typed.url === 'https://blog.example/',
+    JSON.stringify(savedLinks.typed));
+  check('the picker placeholder applies no link',
+    savedLinks.placeholder.url === 'https://blog.example/' && savedLinks.placeholder.text === 'My own words',
+    JSON.stringify(savedLinks.placeholder));
+
   const rejected = await p.evaluate(async () => {
     const ed = window.auroraEditors.top;
     ed.setHTML('<p>No link</p>');
