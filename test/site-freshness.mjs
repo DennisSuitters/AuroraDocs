@@ -4,6 +4,9 @@
 // raise itself writes into CHANGELOG.md, which stales changelog.html and would otherwise make a
 // changelog raise refuse itself. That path, and the rollback a refused raise performs, run in a
 // throwaway copy: the real CHANGELOG.md and pages never move.
+//
+// The page is themed from its Markdown source, not only from build-docs.mjs: that is the mapping
+// the old hand-written list missed for most pages, and this is the check that notices it.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = path.join(ROOT, 'scripts', 'size-report.mjs');
-const PAGE = path.join(ROOT, 'docs.html');
+const PAGE = path.join(ROOT, 'theming.html');
 let ok = 0, total = 0;
 const check = (name, pass, detail) => {
   total++; if (pass) ok++;
@@ -22,7 +25,7 @@ const run = (args, env = {}) => spawnSync(process.execPath, [SCRIPT, ...args], {
   cwd: ROOT, encoding: 'utf8', env: { ...process.env, ...env },
 });
 
-// A page older than its sources, as if README.md had been edited since the last build.
+// A page older than its sources, as if docs/THEMING.md had been edited since the last build.
 const OLD = new Date('2001-01-01T00:00:00Z');
 const ageSite = () => fs.utimesSync(PAGE, OLD, OLD);
 const siteAge = () => fs.statSync(PAGE).mtimeMs;
@@ -41,7 +44,7 @@ check('--explain still works on a stale page', explain.status === 0, 'exit ' + e
 
 const report = run([]);
 check('the report says the pages are stale rather than rebuilding them',
-  /is older than/.test(report.stdout) && siteAge() === before,
+  /theming\.html is older than .*docs\/THEMING\.md/.test(report.stdout) && siteAge() === before,
   'exit ' + report.status + ' ' + report.stdout.split('\n').slice(0, 2).join(' | '));
 
 const checkRun = run(['--check']);
@@ -49,6 +52,7 @@ check('--check rebuilds stale pages before judging them', siteAge() > before,
   'mtime still ' + new Date(siteAge()).toISOString());
 check('--check passes once the pages are fresh', checkRun.status === 0,
   'exit ' + checkRun.status + ' ' + checkRun.stderr.split('\n').slice(0, 4).join(' | '));
+
 
 // Moving a site ceiling from a stale page is refused, and nothing is written: the budget under test
 // is a temporary copy.

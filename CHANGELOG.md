@@ -8,7 +8,7 @@ First complete version. A plain JavaScript WYSIWYG editor with no `document.exec
 isolated instances, and a plugin API. Built up in these areas:
 
 ### Editing
-- Size budget: reconciled ceilings were raised for the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes.
+- Idle icon prefetch now waits for the user's first interaction with the editor: an idle callback runs almost immediately after `ready`, so it used to warm up to 24 icons for commands nobody had reached for, on every editor a page created. A metered connection still turns it off, one warm-up stays within `iconPrefetchMax`, and the sprite transport answers it without a request per icon.
 - The link dialog's saved-link picker is repeatable and profile-aware: a pick rests on its placeholder, so the same entry can be applied again, and an entry whose link type the document profile cannot carry is disabled instead of posing as usable and then failing the hint.
 - Editing a link now lets a saved pick replace the anchor's own text, while a selection in the document is left alone; an entry may carry `title` and `target`, and one without them leaves the dialog's own values in place. The URL field also selects the entry it spells, so the picker shows state rather than only the last pick.
 - The saved-link picker sits at the top of the dialog, where choosing an entry fills the fields below it, and lists the entries the document profile cannot carry under one "Not available in this document" heading instead of leaving them as unmarked greyed rows.
@@ -287,6 +287,11 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `docs/MIGRATING.md` and `examples/web-component.html`.
 
 ### Build and tests
+- Size budget: reconciled ceilings were raised for the prefetch gate waits for the first interaction and the size tooling grows.
+- Size budget: reconciled ceilings were raised for the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes.
+- `npm run sizes:raise` measures only the ceiling it is moving instead of running the whole report, so a raise no longer builds the leave-one-out core and recompresses every page to read one number. It also accepts `maxKB` for `index.d.ts`, the example stylesheets and both icon transports, and those caps now keep the same reason-bearing history as a ceiling, so `sizes:reconcile` and the raise tool are audited alike.
+- Each generated page is compared with the Markdown `DOC_PAGES` renders it from, so every Markdown-backed page is checked against its own source rather than the seven a hand-written map remembered; the map is gone.
+- The full suite fails a check that uses 90% of its own timeout and names one that crosses 60%, so a check creeping toward a timeout is raised deliberately. A new `reconcile-caps` check runs `sizes:reconcile` against doctored caps and proves an icon overage raises the icon's own cap instead of `index.d.ts`'s.
 - `npm run sizes:raise` builds the generated page it is raising, before and after the changelog line it writes, so a page ceiling is no longer refused for the staleness the raise creates.
 - The icon transports are capped where they ship: `icons/sprite.svg` and `icons/inline.js` each hold a `maxKB`, so the plugin icons the sprite now carries cannot grow it unchecked. `build-icons` reports the named and plugin counts it writes, and `docs/DEVELOPING.md` describes what `icons/names.json` carries.
 - The pack budget's compression ratio may sit at most `maxRatioSlack` above the measured ratio, so the derived tarball ceiling cannot drift from the tree it describes.
@@ -1397,8 +1402,8 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `index.d.ts` declares the options, every documented method, the built-in events and the plugin
   API. `package.json` gains `types`, an `exports` map, `unpkg`/`jsdelivr`, `homepage` and `author`;
   `test/types.mjs` compiles a usage fixture with `tsc --strict`.
-- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (73.1 KB
-  gzip against 77.8 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (153.4 KB
+- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (73.2 KB
+  gzip against 77.9 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (153.5 KB
   gzip). Both ship readable twins and source maps, and `build-min.mjs --check` covers all 39
   outputs. `test/build-variants.mjs` loads each bundle alone.
 - `AuroraDocs.loadPlugins(names, opts)` reads `plugins/manifest.json`, resolves `requires` and

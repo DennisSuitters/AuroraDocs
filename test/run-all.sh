@@ -155,7 +155,9 @@ execute() {
   local name="$1" limit="$2" started status=0; shift 2
   started=$(now_ms)
   timeout "$limit" "$@" > ".out-$name.log" 2>&1 || status=$?
-  echo "$(( $(now_ms) - started )) $name" >> "$TIMINGS"
+  # The limit is recorded beside the duration: a check that finishes just inside its timeout is one
+  # slow machine away from a red run, and only the limit says whether that is close.
+  echo "$(( $(now_ms) - started )) $name $limit" >> "$TIMINGS"
   if [ "$status" -eq 0 ]; then
     echo "PASS  $name"; echo "pass $name" >> "$RESULTS"
   else
@@ -255,6 +257,7 @@ run link-check-policy    node link-check-policy.mjs
 run link-types           node link-types.mjs
 run link-policy          node link-policy.mjs
 run size-reconcile       node size-reconcile.mjs
+run reconcile-caps       node reconcile-caps.mjs
 run a11y-check           node a11y-check.mjs
 run rev-diff             node rev-diff.mjs
 run direction            node direction.mjs
@@ -478,6 +481,22 @@ elif node -e 'const b = require(process.argv[1]); process.exit(Number(process.ar
   echo "PASS  suite-duration"; echo "pass suite-duration" >> "$RESULTS"
 else
   echo "FAIL  suite-duration  ${elapsed}s over the budget"; echo "fail suite-duration" >> "$RESULTS"
+fi
+
+# The total budget alone cannot see one check creeping toward its own timeout. Warn from 60% of the
+# limit and fail at 90%: by then the machine speed decides the outcome, and the limit needs raising
+# deliberately rather than the check becoming an intermittent timeout.
+if [ -s "$TIMINGS" ]; then
+  while read -r ms name limit; do
+    case "$ms$limit" in *[!0-9]*) continue ;; esac
+    [ -n "$limit" ] || continue
+    if [ "$ms" -ge $(( limit * 900 )) ]; then
+      echo "FAIL  check-duration  $name used $(( ms / 1000 ))s of its ${limit}s limit"
+      echo "fail check-duration-$name" >> "$RESULTS"
+    elif [ "$ms" -ge $(( limit * 600 )) ]; then
+      echo "note: $name used $(( ms / 1000 ))s of its ${limit}s limit"
+    fi
+  done < "$TIMINGS"
 fi
 
 # Per-check outcomes, kept for `scripts/run-history.mjs`: a check that fails one run in three is a

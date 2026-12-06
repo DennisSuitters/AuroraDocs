@@ -8377,9 +8377,11 @@
   };
 
   /**
-   * Warms the icons of commands the current bar does not draw, when the page is idle. Skipped on a
-   * metered or slow connection: prefetching artwork nobody asked for is the wrong place to spend a
-   * phone's data.
+   * Warms the icons of commands the current bar does not draw, once the user has touched this
+   * editor and the page is idle. The first contact is the signal that its hidden commands may be
+   * wanted: an idle callback fires almost immediately after `ready`, so prefetching before that
+   * spent requests on artwork nobody had asked for, and every editor on a page did it at once.
+   * Skipped on a metered or slow connection for the same reason.
    */
   P._prefetchIconsIdle = function () {
     var self = this;
@@ -8396,9 +8398,25 @@
       if (!self._icons[key] && names.indexOf(key) < 0) names.push(key);
     });
     if (!names.length) return;
-    var run = function () { if (!self._destroyed) self._ensureIcons(names); };
-    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(run, { timeout: 2000 });
-    else setTimeout(run, 600);
+    var scheduled = false;
+    var warm = function () {
+      if (scheduled || self._destroyed) return;
+      scheduled = true;
+      var run = function () { if (!self._destroyed) self._ensureIcons(names); };
+      if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(run, { timeout: 2000 });
+      else setTimeout(run, 600);
+    };
+    var root = this.root;
+    if (!root || !root.addEventListener) return;
+    var asked = function () {
+      root.removeEventListener('pointerdown', asked, true);
+      root.removeEventListener('keydown', asked, true);
+      root.removeEventListener('focusin', asked, true);
+      warm();
+    };
+    root.addEventListener('pointerdown', asked, true);
+    root.addEventListener('keydown', asked, true);
+    root.addEventListener('focusin', asked, true);
   };
 
   /** The theme class for a panel on <body>, outside the editor root, which no longer inherits it. */
