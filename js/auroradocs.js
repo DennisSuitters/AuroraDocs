@@ -202,6 +202,7 @@
     normal: 'Normal', italicStyle: 'Italic', oblique: 'Oblique', weight: 'Weight', size: 'Size',
     paragraph: 'Paragraph', heading1: 'Heading 1', heading2: 'Heading 2', heading3: 'Heading 3',
     quote: 'Quote', preformatted: 'Preformatted', selectLink: 'Choose a link',
+    unavailableLinks: 'Not available in this document',
     specialChars: 'Special characters',
     emoji: 'Emoji',
     justifyAlign: 'Justify',

@@ -1,5 +1,5 @@
 {
-  "$comment": "Transfer budgets. Each ceiling is checked against a floor: a build passes only while it stays `floor` KB below the ceiling, so passing always leaves room for the next change. A ceiling may only change through `npm run sizes:ratchet` (down, to measured size + floor) or `npm run sizes:raise` (up, with a reason that must also appear in CHANGELOG.md); every kind keeps its own history and the check refuses a ceiling that does not match the last entry. `types` and `styles` are the exception: one `maxKB` per file, with no floor and no history, because a floor would be most of what those small files may grow by.",
+  "$comment": "Transfer budgets. Each ceiling is checked against a floor: a build passes only while it stays `floor` KB below the ceiling, so passing always leaves room for the next change. A ceiling may only change through `npm run sizes:ratchet` (down, to measured size + floor) or `npm run sizes:raise` (up, with a reason that must also appear in CHANGELOG.md); every kind keeps its own history and the check refuses a ceiling that does not match the last entry. `types`, `styles` and `icons` are the exception: one `maxKB` per file, with no floor and no history, because a floor would be most of what those small files may grow by.",
   "artifacts": {
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
@@ -2190,7 +2190,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 146.4,
+        "ceiling": 147.5,
         "floor": 1,
         "history": [
           {
@@ -2377,11 +2377,17 @@
             "ceiling": 146.4,
             "measured": 144.5,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 147.5,
+            "measured": 145.6,
+            "reason": "the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes"
           }
         ]
       },
       "brotli": {
-        "ceiling": 118.5,
+        "ceiling": 119.5,
         "floor": 1,
         "history": [
           {
@@ -2556,6 +2562,12 @@
             "ceiling": 118.5,
             "measured": 116.6,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 119.5,
+            "measured": 117.6,
+            "reason": "the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes"
           }
         ]
       },
@@ -2853,7 +2865,7 @@
         ]
       },
       "brotli9": {
-        "ceiling": 129.3,
+        "ceiling": 130.3,
         "floor": 1,
         "history": [
           {
@@ -3040,6 +3052,12 @@
             "ceiling": 129.3,
             "measured": 127.4,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 130.3,
+            "measured": 128.4,
+            "reason": "the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes"
           }
         ]
       }
@@ -3047,7 +3065,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 146.4,
+        "ceiling": 147.5,
         "floor": 1,
         "history": [
           {
@@ -3228,6 +3246,12 @@
             "ceiling": 146.4,
             "measured": 144.5,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 147.5,
+            "measured": 145.6,
+            "reason": "the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes"
           }
         ]
       },
@@ -3716,7 +3740,7 @@
         ]
       },
       "brotli9": {
-        "ceiling": 129.4,
+        "ceiling": 130.3,
         "floor": 1,
         "history": [
           {
@@ -3903,6 +3927,12 @@
             "ceiling": 129.4,
             "measured": 127.5,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 130.3,
+            "measured": 128.4,
+            "reason": "the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes"
           }
         ]
       }
@@ -3910,7 +3940,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 138.5,
+        "ceiling": 139.6,
         "floor": 1,
         "history": [
           {
@@ -4091,6 +4121,12 @@
             "ceiling": 138.5,
             "measured": 136.6,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 139.6,
+            "measured": 137.7,
+            "reason": "the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes"
           }
         ]
       },
@@ -4274,7 +4310,7 @@
         ]
       },
       "raw": {
-        "ceiling": 515.4,
+        "ceiling": 517.1,
         "floor": 2,
         "history": [
           {
@@ -4587,11 +4623,17 @@
             "ceiling": 515.4,
             "measured": 513.32,
             "reason": "the saved-link picker rules and the plugin icons in the sprite"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 517.1,
+            "measured": 514.2,
+            "reason": "the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 122.5,
+        "ceiling": 123.4,
         "floor": 1,
         "history": [
           {
@@ -4778,6 +4820,12 @@
             "ceiling": 122.5,
             "measured": 120.6,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 123.4,
+            "measured": 121.5,
+            "reason": "the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes"
           }
         ]
       }
@@ -4785,7 +4833,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 273.4,
+        "ceiling": 274.5,
         "floor": 2,
         "history": [
           {
@@ -4960,6 +5008,12 @@
             "ceiling": 273.4,
             "measured": 270.5,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 274.5,
+            "measured": 271.6,
+            "reason": "the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes"
           }
         ]
       },
@@ -5161,7 +5215,7 @@
         ]
       },
       "raw": {
-        "ceiling": 1034.4,
+        "ceiling": 1036.2,
         "floor": 4,
         "history": [
           {
@@ -5462,6 +5516,12 @@
             "ceiling": 1034.4,
             "measured": 1030.39,
             "reason": "the saved-link picker rules and the plugin icons in the sprite"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 1036.2,
+            "measured": 1031.3,
+            "reason": "the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes"
           }
         ]
       },
@@ -6797,7 +6857,7 @@
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 118.5,
+          "ceiling": 119.8,
           "floor": 0.5,
           "history": [
             {
@@ -6943,6 +7003,12 @@
               "ceiling": 118.5,
               "measured": 117.1,
               "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+            },
+            {
+              "date": "2026-12-06",
+              "ceiling": 119.8,
+              "measured": 118.4,
+              "reason": "the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes"
             }
           ]
         }
@@ -7721,7 +7787,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 247.8,
+          "ceiling": 249.5,
           "floor": 0.5,
           "history": [
             {
@@ -8107,6 +8173,12 @@
               "ceiling": 247.8,
               "measured": 246.63,
               "reason": "the saved-link picker rules and the plugin icons in the sprite"
+            },
+            {
+              "date": "2026-12-06",
+              "ceiling": 249.5,
+              "measured": 248.1,
+              "reason": "the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes"
             }
           ]
         }
@@ -8157,7 +8229,7 @@
       },
       "developing.html": {
         "htmlKB": {
-          "ceiling": 31.9,
+          "ceiling": 33.3,
           "floor": 0.5,
           "history": [
             {
@@ -8195,6 +8267,12 @@
               "ceiling": 31.9,
               "measured": 31.21,
               "reason": "the markup profiles and the moved plugin sections"
+            },
+            {
+              "date": "2026-12-06",
+              "ceiling": 33.3,
+              "measured": 31.9,
+              "reason": "the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes"
             }
           ]
         }
@@ -8883,8 +8961,9 @@
     "totalBrotliKB": 83
   },
   "pack": {
-    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change.",
+    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor.",
     "maxPackedRatio": 0.3,
+    "maxRatioSlack": 0.03,
     "maxUnpackedMB": 9,
     "maxMapKB": 2850,
     "maxFiles": 320
@@ -8929,7 +9008,7 @@
     "maxGrowthPct": 5
   },
   "types": {
-    "$comment": "index.d.ts, the declarations a TypeScript user downloads. One cap rather than a ceiling and a floor, because the file is too small for a floor to be a meaningful part of it; scripts/file-caps.mjs measures both this and `styles`.",
+    "$comment": "index.d.ts, the declarations a TypeScript user downloads. One cap rather than a ceiling and a floor, because the file is too small for a floor to be a meaningful part of it; scripts/file-caps.mjs measures this and the files the `styles` and `icons` sections cap.",
     "maxKB": 46.1
   },
   "styles": {
@@ -8939,6 +9018,15 @@
     },
     "examples/shell.css": {
       "maxKB": 3.4
+    }
+  },
+  "icons": {
+    "$comment": "The icon transports: the sprite and the inline map are downloaded byte for byte, and both now carry the plugin icons as well as the named set, so each is capped where it ships. Raw bytes, one cap per file, no floor: 2 KB of sprite is about ten more icons.",
+    "icons/sprite.svg": {
+      "maxKB": 26
+    },
+    "icons/inline.js": {
+      "maxKB": 34
     }
   },
   "time": {

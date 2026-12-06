@@ -73,8 +73,10 @@ try {
   check('full: every plugin in the manifest is registered', registered.length === manifest.plugins.length,
     registered.length + '/' + manifest.plugins.length);
   const full = await f.evaluate(async () => {
+    // Idle prefetch warms the commands the bar does not draw, table actions included, and can land
+    // before this assertion runs under load; the start-up check below is about the eager path only.
     const ed = await AuroraDocs.create('#host', {
-      initialContent: '<p>Full</p>', iconPath: '/icons/', langPath: '/lang/',
+      initialContent: '<p>Full</p>', iconPath: '/icons/', langPath: '/lang/', iconPrefetch: false,
       plugins: ['markdown', 'toc', 'footnotes']
     });
     return {

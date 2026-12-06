@@ -126,7 +126,9 @@ try {
     check('every inline icon draws exactly its icon file', inlineDrift.length === 0, inlineDrift.map((e) => e.name).join(', '));
   }
 
-  const sources = iconNames.map((name) => fs.readFileSync(path.join(ICONS, name + '.svg'), 'utf8'));
+  // Every icon file, not only the names the editor lists: the plugin icons now travel in the same
+  // sprite, so a blank or duplicated one is as visible as a blank toolbar button.
+  const sources = allIcons.map((name) => fs.readFileSync(path.join(ICONS, name + '.svg'), 'utf8'));
   const rendered = await p.evaluate(async ({ sources: list, sizes }) => {
     const out = [];
     for (const source of list) {
@@ -159,12 +161,12 @@ try {
     return out;
   }, { sources, sizes: [16, 24, 32] });
 
-  const tableHashesDetail = (indexes) => indexes.map((i) => iconNames[i] + ':' + rendered[i].ink[24]).join(', ');
-  const blank = iconNames.map((name, i) => ({ name, ...rendered[i].ink }))
+  const tableHashesDetail = (indexes) => indexes.map((i) => allIcons[i] + ':' + rendered[i].ink[24]).join(', ');
+  const blank = allIcons.map((name, i) => ({ name, ...rendered[i].ink }))
     .filter((entry) => !(entry[16] > 0 && entry[24] > 0 && entry[32] > 0));
-  check('every icon draws ink at 16, 24 and 32 px', blank.length === 0, JSON.stringify(blank));
+  check('every icon, named or plugin, draws ink at 16, 24 and 32 px', blank.length === 0, JSON.stringify(blank));
 
-  const tableIndexes = tableIcons.map((name) => iconNames.indexOf(name));
+  const tableIndexes = tableIcons.map((name) => allIcons.indexOf(name));
   check('every table icon draws a full toolbar-sized picture',
     tableIndexes.every((i) => rendered[i] && rendered[i].ink[24] > 120),
     JSON.stringify(tableIcons.map((name, i) => name + ':' + (rendered[tableIndexes[i]] && rendered[tableIndexes[i]].ink[24]))));
@@ -172,7 +174,7 @@ try {
   check('all 14 table icons render as different pictures', tableShapes.size === 14, tableHashesDetail(tableIndexes));
 
   const byShape = new Map();
-  iconNames.forEach((name, i) => {
+  allIcons.forEach((name, i) => {
     const shape = rendered[i].shape;
     if (byShape.has(shape)) byShape.set(shape, byShape.get(shape).concat(name));
     else byShape.set(shape, [name]);

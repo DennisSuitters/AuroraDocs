@@ -15,6 +15,12 @@ node scripts/build-icons.mjs # icons/sprite.svg, icons/names.json and icons/inli
 npm test            # checks. Needs Chromium (set CHROME=/path/to/chromium if it is not /usr/bin/chromium)
 ```
 
+`icons/names.json` is the one description of the icon set: `names` is `ICON_NAMES` from the editor,
+`extra` the artwork only a plugin command draws (a command's icon is named after it, so `code-lang`
+has to be in the sprite without being in the editor's own list), and `icons` is the total the sprite
+and the inline map carry. Every SVG in `icons/` ships, so a new command icon is one file and a
+rebuild; the per-file SVGs stay the fallback when the sprite is missing.
+
 **Environment.** Node ≥ 22 (`.nvmrc` pins 22.23.5, the version `size-baseline.json` was measured
 with; playwright-core 1.65 needs ≥ 20, the jsdom checks need ≥ 22; `AURORA_NODE=/path/to/node22`
 runs them with that binary), Chromium, and PHP 8 +

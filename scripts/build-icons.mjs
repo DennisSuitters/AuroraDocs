@@ -107,7 +107,8 @@ function render(names, extras) {
 function main() {
   const check = process.argv.includes('--check');
   const names = readIconNames();
-  const files = render(names, readExtraNames(names));
+  const extras = readExtraNames(names);
+  const files = render(names, extras);
   const stale = [];
   for (const [name, body] of Object.entries(files)) {
     const file = path.join(ICONS, name);
@@ -121,9 +122,10 @@ function main() {
     console.error('Rebuild them with `node scripts/build-icons.mjs`.');
     process.exit(1);
   }
+  const count = (names.length + extras.length) + ' icons (' + names.length + ' named, ' + extras.length + ' plugin)';
   console.log(check
-    ? 'build-icons: ' + GENERATED.length + ' generated files match ' + names.length + ' icons'
-    : 'build-icons: wrote ' + GENERATED.join(', ') + ' for ' + names.length + ' icons');
+    ? 'build-icons: ' + GENERATED.length + ' generated files match ' + count
+    : 'build-icons: wrote ' + GENERATED.join(', ') + ' for ' + count);
 }
 
 main();

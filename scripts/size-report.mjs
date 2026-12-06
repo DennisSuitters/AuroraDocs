@@ -388,14 +388,16 @@ function docsBlock(snap, historyText) {
 }
 
 /**
- * Why the generated pages cannot be trusted for a measurement, or null when they can.
+ * Which generated pages cannot be trusted for a measurement, and why.
  *
  * A budgeted page is only the page this tree renders if it was built after its sources; the
- * generated HTML is not tracked, so a stale copy is how a ceiling goes quietly wrong.
+ * generated HTML is not tracked, so a stale copy is how a ceiling goes quietly wrong. This is the
+ * structured answer — `[{ page, newer }]`, plus `missing` for a page that is not there — so a
+ * caller that has a rule about one page and one source (the raise guard, for changelog.html and
+ * CHANGELOG.md) reads the facts rather than matching `staleSite()`'s wording.
  */
-function staleSite(budget = budgets()) {
+function stalePages(budget = budgets()) {
   const pages = Object.keys(budget.site?.pages || {});
-  if (!pages.length) return null;
   // Which sources each generated page is rendered from. The builder has its own generator, which
   // `npm run check` validates with `--check`.
   const sourcesOf = (page) => {
@@ -411,15 +413,31 @@ function staleSite(budget = budgets()) {
     }[page];
     return source ? [source, 'build-docs.mjs'] : ['build-docs.mjs'];
   };
+  const stale = [];
   for (const page of pages) {
     const file = path.join(ROOT, page);
-    if (!fs.existsSync(file)) return page + ' is missing; run `npm run docs`';
+    if (!fs.existsSync(file)) {
+      stale.push({ page, newer: [], missing: true });
+      continue;
+    }
     const built = fs.statSync(file).mtimeMs;
     const newer = sourcesOf(page)
       .filter((rel) => fs.existsSync(path.join(ROOT, rel)) && fs.statSync(path.join(ROOT, rel)).mtimeMs > built);
-    if (newer.length) return page + ' is older than ' + newer.join(' and ') + '; run `npm run docs:build`';
+    if (newer.length) stale.push({ page, newer, missing: false });
   }
-  return null;
+  return stale;
+}
+
+/**
+ * Why the generated pages cannot be trusted for a measurement, or null when they can: the first
+ * stale page, as a sentence for a person. Decisions belong on `stalePages()`.
+ */
+function staleSite(budget = budgets()) {
+  const first = stalePages(budget)[0];
+  if (!first) return null;
+  return first.missing
+    ? first.page + ' is missing; run `npm run docs`'
+    : first.page + ' is older than ' + first.newer.join(' and ') + '; run `npm run docs:build`';
 }
 
 /**
@@ -824,9 +842,29 @@ function recordCeiling(budget, entry, ceiling, measuredKB, reason) {
   writeJSON(BUDGET_FILE, budget);
 }
 
+/** Rebuild the generated documentation pages, so a page ceiling is measured against this tree. */
+function buildDocs() {
+  try {
+    execFileSync(process.execPath, [path.join(ROOT, 'build-docs.mjs')], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (err) {
+    console.error('size-report: the documentation build failed:\n'
+      + String(err.stdout || err.stderr || err.message).slice(0, 2000));
+    process.exit(1);
+  }
+}
+
 function raise() {
   const [target, metric, ceilingText, ...reasonWords] = args.slice(raiseAt + 1).filter((arg) => arg !== '--force');
   const reason = reasonWords.join(' ').trim();
+  // Every raise writes a line into CHANGELOG.md, and changelog.html is rendered from it. Rebuild
+  // that page first, so staleness the raise is about to create cannot make the guard refuse the
+  // raise itself; build it again after the line, so the ceiling is measured against the page that
+  // ships. This reads the structured staleness, not `staleSite()`'s wording. A page stale for any
+  // other source keeps the guard's refusal.
+  const pageRaise = Object.prototype.hasOwnProperty.call(budgets().site?.pages || {}, target);
+  const changelogStale = () => stalePages()
+    .some((entry) => entry.page === 'changelog.html' && entry.newer.includes('CHANGELOG.md'));
+  if (pageRaise && changelogStale()) buildDocs();
   const { budget, entry: ceilingEntry } = namedCeiling(target, metric,
     'usage: npm run sizes:raise -- <file> <gzip|brotli|raw> <ceilingKB> <reason> [--force]\n'
     + '  <file> is a key from size-budget.json (artifacts, pages, configs or sources).');
@@ -843,26 +881,35 @@ function raise() {
   // A raise is for bytes that exist, not for prose nobody has written yet: the ceiling may not sit
   // more than its floor plus 1 KB above what the tree measures now. `--force` is for a surface that
   // is deliberately being given room, and says so in the history.
+  // The line goes in before the measurement, so a page that carries it is measured with it.
+  const previousChangelog = read('CHANGELOG.md');
+  const line = '- Size budget: `' + target + '` ' + metric + ' ceiling raised to ' + ceiling + ' KB (' + reason + ').';
+  const wroteLine = !previousChangelog.includes(line);
+  if (wroteLine) {
+    const marker = '### Build and tests\n';
+    const at = previousChangelog.indexOf(marker);
+    write('CHANGELOG.md', at < 0
+      ? previousChangelog.trimEnd() + '\n' + line + '\n'
+      : previousChangelog.slice(0, at + marker.length) + line + '\n' + previousChangelog.slice(at + marker.length));
+  }
+  if (pageRaise && changelogStale()) buildDocs();
+
   const measuredKB = measuredKBOf(ceilingEntry);
   const problem = raiseProblem({
     ceiling, measuredKB, floor: rule.floor || 0, force: args.includes('--force'),
   });
   if (problem) {
+    // Nothing is recorded, so the line this attempt wrote comes out again, and a page raise must
+    // rebuild the page it just built with that line: a refused raise leaves the tree as it found it.
+    if (wroteLine) {
+      write('CHANGELOG.md', previousChangelog);
+      if (pageRaise) buildDocs();
+    }
     console.error('size-report: ' + problem);
     process.exit(2);
   }
   recordCeiling(budget, ceilingEntry, ceiling, measuredKB, reason);
 
-  const line = '- Size budget: `' + target + '` ' + metric + ' ceiling raised to ' + ceiling + ' KB (' + reason + ').';
-  const changelog = read('CHANGELOG.md');
-  if (!changelog.includes(line)) {
-    const marker = '### Build and tests\n';
-    const at = changelog.indexOf(marker);
-    const updated = at < 0
-      ? changelog.trimEnd() + '\n' + line + '\n'
-      : changelog.slice(0, at + marker.length) + line + '\n' + changelog.slice(at + marker.length);
-    write('CHANGELOG.md', updated);
-  }
   console.log('raised ' + target + ' ' + metric + ' to ' + ceiling + ' KB');
   console.log('recorded in size-budget.json and CHANGELOG.md');
   console.log('next: npm run sizes:write');

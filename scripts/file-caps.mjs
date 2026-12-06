@@ -7,14 +7,19 @@
  * content does not have.
  *
  *   - `types.maxKB` — index.d.ts, the declarations a TypeScript user downloads;
- *   - `styles` — the example pages' shared chrome, which a reader downloads with every demo.
+ *   - `styles` — the example pages' shared chrome, which a reader downloads with every demo;
+ *   - `icons` — the sprite and the inline map, which every page downloads in place of one file
+ *     per icon and which now carry the plugin icons too.
  *
- * Both are measured as bytes on disk. `fileCapProblems` is shared by `npm run sizes:check` (the
+ * All of them are measured as bytes on disk. `fileCapProblems` is shared by `npm run sizes:check` (the
  * gate) and `test/size-budget.mjs` (the fast check in `npm run check`), so the two cannot disagree
  * about which files are capped or by how much.
  */
 import fs from 'node:fs';
 import path from 'node:path';
+
+/** The budget sections that cap a file by raw size, one `maxKB` per file. */
+export const CAP_SECTIONS = ['styles', 'icons'];
 
 /** The caps in effect, with what each file measures now: [{ label, file, maxKB, measuredKB }]. */
 export function fileCaps(budget, root) {
@@ -22,9 +27,11 @@ export function fileCaps(budget, root) {
   if (budget?.types && typeof budget.types.maxKB === 'number') {
     caps.push({ label: 'index.d.ts', file: 'index.d.ts', maxKB: budget.types.maxKB });
   }
-  for (const [file, rule] of Object.entries(budget?.styles || {})) {
-    if (file.startsWith('$') || !rule || typeof rule.maxKB !== 'number') continue;
-    caps.push({ label: file, file, maxKB: rule.maxKB });
+  for (const section of CAP_SECTIONS) {
+    for (const [file, rule] of Object.entries(budget?.[section] || {})) {
+      if (file.startsWith('$') || !rule || typeof rule.maxKB !== 'number') continue;
+      caps.push({ label: file, file, maxKB: rule.maxKB });
+    }
   }
   return caps.map((cap) => ({
     ...cap,

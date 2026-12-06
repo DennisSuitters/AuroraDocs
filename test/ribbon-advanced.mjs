@@ -34,14 +34,17 @@ fs.writeFileSync(pageFile, `<!doctype html><html lang="en"><head><meta charset="
 <script src="/js/aurora-extras.js"></script>
 <script>
 // iconSprite: false keeps these editors on one file per icon, which is what the per-file request
-// assertions below count; the sprite transport has its own coverage elsewhere.
+// assertions below count; the sprite transport has its own coverage elsewhere. iconPrefetch: false
+// is for the startup assertion: idle prefetch deliberately warms commands the bar does not draw,
+// table actions included, and its idle callback can fire before the assertion runs under load. The
+// prefetch page at the end of this test covers that later, optional warm-up on its own.
 window.ready = Promise.all([
-  AuroraDocs.create('#host', { ribbon: true, id: 'advanced', iconSprite: false, iconPath: '/icons/', langPath: '/lang/', initialContent: '<p>Hello world</p>' }),
+  AuroraDocs.create('#host', { ribbon: true, id: 'advanced', iconSprite: false, iconPrefetch: false, iconPath: '/icons/', langPath: '/lang/', initialContent: '<p>Hello world</p>' }),
   AuroraDocs.create('#custom', { ribbon: { tabs: [
       { id: 'home', label: 'Home', members: ['bold', 'italic'] },
       { id: 'tools', label: 'Tools', members: ['table', 'link'] }
-    ], quickAccess: ['save'], minimized: true }, id: 'custom-layout', iconSprite: false, iconPath: '/icons/', langPath: '/lang/' }),
-  AuroraDocs.create('#persisted', { ribbon: true, id: 'persisted-ui', persistUI: true, iconSprite: false, iconPath: '/icons/', langPath: '/lang/' })
+    ], quickAccess: ['save'], minimized: true }, id: 'custom-layout', iconSprite: false, iconPrefetch: false, iconPath: '/icons/', langPath: '/lang/' }),
+  AuroraDocs.create('#persisted', { ribbon: true, id: 'persisted-ui', persistUI: true, iconSprite: false, iconPrefetch: false, iconPath: '/icons/', langPath: '/lang/' })
 ]).then(function (eds) { window.ed = eds[0]; window.custom = eds[1]; window.persist = eds[2]; return true; });
 </script></body></html>`);
 
@@ -64,6 +67,10 @@ try {
   await p.waitForFunction(() => window.ready, null, { timeout: 15000 });
   await p.evaluate(() => window.ready);
   check('startup does not fetch the contextual table icons', iconRequests.length === 0, iconRequests.join(', '));
+  // And nothing scheduled behind startup fetches them either: an idle prefetch that ran would be
+  // the same failure as an eager one from a visitor's point of view, just later.
+  await p.waitForTimeout(300);
+  check('nothing fetches the contextual table icons just after startup', iconRequests.length === 0, iconRequests.join(', '));
 
   // Hovering Insert table warms the contextual icons before the Table tab is ever drawn.
   await p.evaluate(() => {
