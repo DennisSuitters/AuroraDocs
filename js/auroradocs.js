@@ -9,14 +9,25 @@
   var VERSION = '1.0.0';
   var instanceCounter = 0;
   var pluginRegistry = Object.create(null);
+  // Icon markup by source. Only successful fetches are cached, so a failure can be retried.
   var iconCache = Object.create(null);
+  // One request per source, shared by every editor and every call while it is in flight.
+  var iconFetches = Object.create(null);
+  // When a source failed, so a burst of renders does not hammer a missing file.
+  var iconMisses = Object.create(null);
+  var ICON_RETRY_MS = 30000;
 
   // Icons are external SVG files (icons/<name>.svg). Override any of them with
   // options.icons = { bold: 'my/bold.svg' } or options.icons = { bold: '<svg ...>' }.
   var ICON_NAMES = [
     'bold', 'italic', 'underline', 'strike', 'clear', 'font', 'font-size', 'fore-color',
     'back-color', 'block-type', 'align-left', 'align-center', 'align-right', 'ul', 'ol', 'indent',
-    'outdent', 'table', 'image', 'link', 'unlink', 'video', 'audio', 'code', 'save',
+    'outdent', 'table',
+    // One icon per contextual table action, so the Table ribbon is readable at a glance.
+    'table-row-above', 'table-row-below', 'table-col-left', 'table-col-right',
+    'table-row-delete', 'table-col-delete', 'table-merge-right', 'table-merge-down',
+    'table-merge', 'table-split', 'table-header', 'table-caption', 'table-scope', 'table-delete',
+    'image', 'link', 'unlink', 'video', 'audio', 'code', 'save',
     'undo', 'redo', 'find', 'help', 'about', 'mention', 'class', 'word-count', 'paste',
     'file-manager', 'color-picker', 'justify', 'fullscreen',
     'sub', 'sup', 'hr', 'code-block', 'quote', 'print', 'read-only', 'emoji', 'search', 'blocks',
@@ -26,6 +37,10 @@
     'snippets', 'toc', 'revisions', 'comment', 'comment-list', 'markdown', 'spellcheck',
     'google-fonts', 'seo', 'cell-style', 'track', 'theme-select', 'forms'
   ];
+
+  // Contextual table action icons: a full build fetches them the first time a table command is
+  // drawn (see _ensureTableIcons), not at startup. The lite build has no table editor.
+  var TABLE_ICON_PREFIX = 'table-';
 
   // Built-in English strings. lang/<code>.json files override these. Keeping the
   // English set inline means the editor still works when lang files can't be fetched.
@@ -190,7 +205,7 @@
     sanitize: {},              // overrides for the sanitiser whitelist (see aurora-sanitize.js)
     codeView: { codeMirror: false, codeMirrorSrc: null, codeMirrorCss: null, mode: 'htmlmixed' },
     // submitBy: 'ajax' posts to url with fetch; 'button' fills field and submits the enclosing form instead.
-    save: { url: null, method: 'POST', field: 'content', markupField: null, submitBy: 'ajax', onSave: null },
+    save: { url: null, method: 'POST', field: 'content', markupField: null, submitBy: 'ajax', onSave: null, headers: null, etag: null, onConflict: null, ifNoneMatch: null, conflict: null, conflictUrl: null, crossTab: false, signal: null },
     autosave: null,            // null: off. { interval: ms } saves changed content every interval
     print: null,               // null: browser defaults. { pageSize, margin, header, footer, pageNumbers, title } for print and print preview
     title: null,               // document title used by print headers/bookmarks; falls back to options.id
@@ -707,6 +722,14 @@
     this._tableAnchor = null;
     this._toolbarCustom = null;
     this._saveState = 'idle';
+    this._saveETag = (this.options.save && this.options.save.etag) || null;
+    // Saves are single-flight per editor: a second save of the same HTML joins the first, and a
+    // save of newer HTML waits for it so responses cannot arrive out of order and rewind the ETag.
+    this._saveInFlight = null;
+    this._saveTail = Promise.resolve();
+    this._saveControllers = [];
+    this._saveConflictPanel = null;
+    this._saveChannel = null;
     this._sourceAdapter = null;
     this._dirtyTimer = null;
     registerEditor(this);
@@ -1135,6 +1158,7 @@
     this._initPromise = Promise.all([this._loadStrings(), this._loadIcons(), this._loadExternalFonts()]).then(function () {
       if (self._destroyed) return self;   // a failed create() rolled this editor back mid-init
       self._build();              // builds everything; moves the container's content in
+      self._initSaveChannel();
       self._registerCoreCommands();
       if (typeof self._registerExtraCommands === 'function') self._registerExtraCommands();
       if (typeof self._registerTableCommands === 'function') self._registerTableCommands();
@@ -1142,44 +1166,54 @@
       if (typeof self._startAutosave === 'function') self._startAutosave();
       if (typeof self._startDrafts === 'function') self._startDrafts();
       self._bindEvents();
-      self._renderToolbar();
-      // Plugins and the built-in tools add commands and flip features while _ready is still false, so
-      // none of that re-renders. Rendering the bar again after them is only needed when a command
-      // actually appeared: an editor with no plugins used to build the whole bar twice for nothing.
-      var commandsBeforePlugins = self.commands.size;
-      self._initPlugins();
-      // Counted here, not after the built-ins: those always add commands (search), and a count taken
-      // later would ask for the second render on every editor.
-      var commandsAfterPlugins = self.commands.size;
-      // Built-in tools run after plugins: a plugin may add the content they act on (snippets,
-      // templates), and their commands still exist before _ready is set.
-      if (typeof self._initSearch === 'function') self._initSearch();
-      if (typeof self._initWordCount === 'function') self._initWordCount();
-      if (typeof self._initImageResize === 'function') self._initImageResize();
-      if (typeof self._initImageSlots === 'function') self._initImageSlots();
-      if (typeof self._initAltPrompt === 'function') self._initAltPrompt();
-      // The core and the extra commands register themselves directly, and plugins have just added
-      // theirs, so this is the one place that sees all of them before the bar is built.
-      self._applyPlainProfile();
-      if (self.options.lazyPlugins && self.options.lazyPlugins.length) {
-        self.loadPlugins(self.options.lazyPlugins).catch(function (err) {
-          console.warn('AuroraDocs: lazy plugin load failed: ' + (err && err.message));
+      // Fetch the icons this bar will draw, then render once with them in place. Later renders
+      // (a contextual tab, a plugin command) fetch only their own missing icons and patch those
+      // controls in place, so the bar is never rebuilt just because an icon arrived.
+      return self._preloadToolbarIcons().then(function () {
+        if (self._destroyed) return self;
+        self._renderToolbar();
+        // Plugins and the built-in tools add commands and flip features while _ready is still false, so
+        // none of that re-renders. Rendering the bar again after them is only needed when a command
+        // actually appeared: an editor with no plugins used to build the whole bar twice for nothing.
+        var commandsBeforePlugins = self.commands.size;
+        self._initPlugins();
+        // Counted here, not after the built-ins: those always add commands (search), and a count taken
+        // later would ask for the second render on every editor.
+        var commandsAfterPlugins = self.commands.size;
+        // Built-in tools run after plugins: a plugin may add the content they act on (snippets,
+        // templates), and their commands still exist before _ready is set.
+        if (typeof self._initSearch === 'function') self._initSearch();
+        if (typeof self._initWordCount === 'function') self._initWordCount();
+        if (typeof self._initImageResize === 'function') self._initImageResize();
+        if (typeof self._initImageSlots === 'function') self._initImageSlots();
+        if (typeof self._initAltPrompt === 'function') self._initAltPrompt();
+        // The core and the extra commands register themselves directly, and plugins have just added
+        // theirs, so this is the one place that sees all of them before the bar is built.
+        self._applyPlainProfile();
+        if (self.options.lazyPlugins && self.options.lazyPlugins.length) {
+          self.loadPlugins(self.options.lazyPlugins).catch(function (err) {
+            console.warn('AuroraDocs: lazy plugin load failed: ' + (err && err.message));
+          });
+        }
+        // An explicit toolbar layout owns the bar, so grouped menus would hide its commands.
+        // Grouping registers the menu commands and hides their members, so the bar has to be drawn
+        // again to show them. Without this an editor whose plugins add no commands grouped after its
+        // last render and showed no menus at all.
+        if (self.options.toolbarMenus && !self._ribbonOn() && !self._toolbarGroups()
+          && self._groupToolbar()) self._renderToolbar();
+        // Plugins add commands during init, before _ready is set, so addCommand did not re-render
+        // the toolbar. Render it once more so their buttons appear.
+        if (commandsAfterPlugins !== commandsBeforePlugins) self._renderToolbar();
+        // The last render can have marked icons from plugin commands; wait for them before ready.
+        return self._hydrateIcons([self.toolbar, self._contextBar, self._selectionBar]).then(function () {
+          if (self._destroyed) return self;
+          self._ready = true;
+          if (self.options.locked) self.setLocked(true);   // a locked editor starts locked, before onReady
+          self.emit('ready', self);
+          if (typeof self.options.onReady === 'function') self.options.onReady.call(self, self);
+          return self;
         });
-      }
-      // An explicit toolbar layout owns the bar, so grouped menus would hide its commands.
-      // Grouping registers the menu commands and hides their members, so the bar has to be drawn
-      // again to show them. Without this an editor whose plugins add no commands grouped after its
-      // last render and showed no menus at all.
-      if (self.options.toolbarMenus && !self._ribbonOn() && !self._toolbarGroups()
-        && self._groupToolbar()) self._renderToolbar();
-      // Plugins add commands during init, before _ready is set, so addCommand did not re-render
-      // the toolbar. Render it once more so their buttons appear.
-      if (commandsAfterPlugins !== commandsBeforePlugins) self._renderToolbar();
-      self._ready = true;
-      if (self.options.locked) self.setLocked(true);   // a locked editor starts locked, before onReady
-      self.emit('ready', self);
-      if (typeof self.options.onReady === 'function') self.options.onReady.call(self, self);
-      return self;
+      });
     });
     // ready() may be called before init(): a rejected init has to settle that promise too, or it
     // waits for a build that will never happen.
@@ -1255,6 +1289,15 @@
     if (this._ribbonLayoutFrame) { cancelAnimationFrame(this._ribbonLayoutFrame); this._ribbonLayoutFrame = null; }
     clearTimeout(this._notifyTimer);
     clearTimeout(this._dirtyTimer);
+    this._closeSaveConflict();
+    this._saveControllers.forEach(function (controller) {
+      try { controller.abort(); } catch (e) { /* already aborted */ }
+    });
+    this._saveControllers = [];
+    if (this._saveChannel) {
+      try { this._saveChannel.close(); } catch (e) { /* already closed */ }
+      this._saveChannel = null;
+    }
     if (this._sourceAdapter && this._sourceAdapter.destroy) this._sourceAdapter.destroy();
     if (this._form) {
       if (this._formClick) this._form.removeEventListener('click', this._formClick, true);
@@ -1392,25 +1435,101 @@
     }));
   };
 
-  AuroraDocs.prototype._loadIcons = function () {
+  /**
+   * Fetches one icon into _icons and resolves true when it is available. Concurrent calls for the
+   * same file share one request, and a failure is not cached: the next demand after the cooldown
+   * tries again. `force` skips that cooldown for an explicit retry.
+   */
+  AuroraDocs.prototype._loadIcon = function (name, force) {
     var self = this;
-    var jobs = ICON_NAMES.map(function (name) {
-      var src = self.options.icons[name] || (self.options.iconPath + name + '.svg');
-      if (/^\s*<svg/i.test(src)) { self._icons[name] = src; return Promise.resolve(); }
-      if (iconCache[src] !== undefined) { self._icons[name] = iconCache[src]; return Promise.resolve(); }
-      return fetch(src).then(function (r) {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.text();
-      }).then(function (text) {
-        iconCache[src] = text;
-        self._icons[name] = text;
-      }).catch(function () {
-        // Missing or blocked icon: the button falls back to its text label.
-        iconCache[src] = null;
-        self._icons[name] = null;
+    var src = this.options.icons[name] || (this.options.iconPath + name + '.svg');
+    if (/^\s*<svg/i.test(src)) { this._icons[name] = src; return Promise.resolve(true); }
+    if (iconCache[src] !== undefined) { this._icons[name] = iconCache[src]; return Promise.resolve(true); }
+    if (iconFetches[src]) {
+      return iconFetches[src].then(function (ok) {
+        if (ok) self._icons[name] = iconCache[src];
+        return ok;
       });
+    }
+    if (!force && iconMisses[src] && Date.now() - iconMisses[src] < ICON_RETRY_MS) {
+      this._icons[name] = null;
+      return Promise.resolve(false);
+    }
+    var job = fetch(src).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.text();
+    }).then(function (text) {
+      iconCache[src] = text;
+      delete iconMisses[src];
+      self._icons[name] = text;
+      return true;
+    }).catch(function () {
+      // A failed fetch is remembered only until the cooldown ends: the control keeps its text
+      // label, and a later render can try the file again.
+      iconMisses[src] = Date.now();
+      self._icons[name] = null;
+      return false;
+    }).then(function (ok) {
+      delete iconFetches[src];
+      return ok;
     });
-    return Promise.all(jobs);
+    iconFetches[src] = job;
+    return job;
+  };
+
+  /**
+   * Loads a set of icons, skipping the ones already in _icons. Resolves true when at least one
+   * was fetched successfully, so the caller knows whether anything is worth drawing again.
+   */
+  AuroraDocs.prototype._ensureIcons = function (names, force) {
+    var self = this;
+    var wanted = [];
+    (names || []).forEach(function (name) {
+      if (name && !self._icons[name] && wanted.indexOf(name) < 0) wanted.push(name);
+    });
+    if (!wanted.length) return Promise.resolve(false);
+    return Promise.all(wanted.map(function (name) { return self._loadIcon(name, force); }))
+      .then(function (results) { return results.indexOf(true) >= 0; });
+  };
+
+  /**
+   * Icons are fetched when something first draws them, not at start-up: the toolbar, the caret
+   * bars and Quick Access mark the icons they need, and _hydrateIcons fills them in. This hook
+   * stays in the init chain so an overridden loader can still fail the build, as before.
+   */
+  AuroraDocs.prototype._loadIcons = function () {
+    return Promise.resolve();
+  };
+
+  /**
+   * Loads the icons the current bar layout will draw, before its first render, so the bar is not
+   * painted as text and then replaced. Later renders only fetch their own new icons.
+   */
+  AuroraDocs.prototype._preloadToolbarIcons = function () {
+    if (typeof this._toolbarIconNames !== 'function') return Promise.resolve(false);
+    return this._ensureIcons(this._toolbarIconNames());
+  };
+
+  /**
+   * Loads the contextual table icons the first time a table command is drawn or the table command
+   * is hovered. Resolves true when this call fetched them; false when they were already loaded,
+   * were supplied through options.icons, or the build has no tables.
+   */
+  AuroraDocs.prototype._ensureTableIcons = function (force) {
+    if (!AuroraDocs.hasTables || this._tableIconsLoaded) return Promise.resolve(false);
+    if (this._tableIconsPromise) return this._tableIconsPromise;
+    var self = this;
+    var names = ICON_NAMES.filter(function (name) {
+      return name.indexOf(TABLE_ICON_PREFIX) === 0 && !self._icons[name];
+    });
+    if (!names.length) { this._tableIconsLoaded = true; return Promise.resolve(false); }
+    this._tableIconsPromise = this._ensureIcons(names, force).then(function (loaded) {
+      // A failed set stays unloaded, so the next use after the cooldown retries it.
+      self._tableIconsLoaded = !!loaded;
+      self._tableIconsPromise = null;
+      return !!loaded;
+    });
+    return this._tableIconsPromise;
   };
 
   /** Builds the whole editor, moves the container's content into the editing area, then clears the container. */
@@ -1930,15 +2049,20 @@
     var self = this;
     var html = this.getHTML();
     var cfg = this.options.save || {};
-    function done() {
+    function complete(response) {
       if (self._setSaveState) self._setSaveState('saved');
       self._savedHTML = html;
-      self._setDirty(false);
-      if (typeof self._clearDraft === 'function') self._clearDraft();
-      self.emit('save', { html: html });
-      if (typeof cfg.onSave === 'function') cfg.onSave.call(self, html, self);
+      // A queued save may have been captured before the writer typed again. The server now holds
+      // the older HTML, so keep the newer content dirty and keep its draft until that save lands.
+      var stillCurrent = self.getHTML() === html;
+      self._setDirty(!stillCurrent);
+      if (stillCurrent && typeof self._clearDraft === 'function') self._clearDraft();
+      self.emit('save', { html: html, response: response && response.data ? response.data : null });
+      var current = self.options.save || {};
+      if (typeof current.onSave === 'function') current.onSave.call(self, html, self);
       if (typeof self.options.onSave === 'function') self.options.onSave.call(self, html, self);
       self.notify(self.t('saved'), 'ok');
+      self._announceSave(response);
       return html;
     }
     if (self._setSaveState) self._setSaveState('saving');
@@ -1986,32 +2110,332 @@
         this.notify(this.t('saveFailed') + ': ' + submitError.message, 'error');
         return Promise.reject(submitError);
       }
-      return Promise.resolve(done());
+      return Promise.resolve(complete());
     }
     if (cfg.url) {
-      var body = new FormData();
-      body.append(cfg.field || 'content', html);
-      // The server cannot tell plain or email HTML from rich HTML by looking at it: name the profile.
-      if (cfg.markupField) body.append(cfg.markupField, this.markup);
-      body.append('id', this.options.id);
-      // Always name the profile in a header, even when the host has not configured a second field:
-      // an endpoint can then reject content that does not match, and older endpoints ignore it.
-      return fetch(cfg.url, {
-        method: cfg.method || 'POST',
-        body: body,
-        credentials: 'same-origin',
-        headers: { 'X-Aurora-Markup': this.markup, 'X-Aurora-Markup-Version': '1' }
-      })
-        .then(function (r) {
-          if (!r.ok) throw new Error('HTTP ' + r.status);
-          return done();
-        }).catch(function (err) {
-          if (self._setSaveState) self._setSaveState('error');
-          self.notify(self.t('saveFailed') + ': ' + err.message, 'error');
-          throw err;
-        });
+      // Identical calls join the request already in flight. A call with newer HTML queues behind
+      // it, so the earlier response cannot replace the ETag the newer save has already adopted.
+      if (this._saveInFlight && this._saveInFlight.html === html) return this._saveInFlight.promise;
+      var previous = this._saveTail || Promise.resolve();
+      var run = previous.catch(function () {}).then(function () { return self._ajaxSave(html, complete); });
+      var entry = { html: html, promise: run };
+      this._saveInFlight = entry;
+      this._saveTail = run.catch(function () {});
+      var clear = function () { if (self._saveInFlight === entry) self._saveInFlight = null; };
+      run.then(clear, clear);
+      return run;
     }
-    return Promise.resolve(done());
+    return Promise.resolve(complete());
+  };
+
+  /** The AJAX save itself. Call save(), not this, so the queue and conflict handling apply. */
+  AuroraDocs.prototype._ajaxSave = function (html, complete) {
+    var self = this;
+    var cfg = this.options.save || {};
+    var body = new FormData();
+    body.append(cfg.field || 'content', html);
+    // The server cannot tell plain or email HTML from rich HTML by looking at it: name the profile.
+    if (cfg.markupField) body.append(cfg.markupField, this.markup);
+    body.append('id', this.options.id);
+    // Always name the profile in a header, even when the host has not configured a second field:
+    // an endpoint can then reject content that does not match, and older endpoints ignore it.
+    var headers = { 'X-Aurora-Markup': this.markup, 'X-Aurora-Markup-Version': '1' };
+    var extraHeaders = typeof cfg.headers === 'function' ? cfg.headers.call(self, html, self) : cfg.headers;
+    if (extraHeaders) {
+      Object.keys(extraHeaders).forEach(function (name) { headers[name] = extraHeaders[name]; });
+    }
+    var hasHeader = function (name) {
+      return Object.keys(headers).some(function (key) { return key.toLowerCase() === name; });
+    };
+    // The version token comes from the last GET or save. A host-provided If-Match wins, so an
+    // application can manage its own preconditions without this option. Create-only saves send
+    // If-None-Match instead: If-Match would make a create impossible when nothing is stored yet.
+    var etag = self._saveETag || cfg.etag;
+    var createOnly = cfg.ifNoneMatch;
+    if (createOnly && !hasHeader('if-none-match') && !hasHeader('if-match')) {
+      headers['If-None-Match'] = String(createOnly);
+    }
+    if (etag && !createOnly && !hasHeader('if-match') && !hasHeader('if-none-match')) {
+      headers['If-Match'] = etag;
+    }
+    // One controller covers the request plus a host signal. destroy() aborts it, so a page that
+    // removes the editor does not keep writing a draft in a response no one can see.
+    var controller = null;
+    var signal = cfg.signal;
+    if (typeof AbortController !== 'undefined') {
+      controller = new AbortController();
+      self._saveControllers.push(controller);
+      if (cfg.signal) {
+        if (cfg.signal.aborted) controller.abort();
+        else if (cfg.signal.addEventListener) {
+          cfg.signal.addEventListener('abort', function () { controller.abort(); }, { once: true });
+        }
+      }
+      signal = (cfg.signal && typeof AbortSignal !== 'undefined' && AbortSignal.any)
+        ? AbortSignal.any([cfg.signal, controller.signal]) : controller.signal;
+    }
+    var release = function () {
+      if (controller) self._saveControllers = self._saveControllers.filter(function (c) { return c !== controller; });
+    };
+    return fetch(cfg.url, {
+      method: cfg.method || 'POST',
+      body: body,
+      credentials: 'same-origin',
+      headers: headers,
+      signal: signal
+    })
+      .then(function (r) {
+        // A test double or an older fetch wrapper may expose only status/ok; an empty body is a
+        // successful save unless the status or JSON says otherwise.
+        var readBody = typeof r.text === 'function' ? r.text() : Promise.resolve('');
+        return readBody.then(function (text) {
+          var data = null;
+          if (text) { try { data = JSON.parse(text); } catch (e) { /* HTML or an empty body is fine */ } }
+          var responseETag = r.headers && typeof r.headers.get === 'function' ? r.headers.get('ETag') : null;
+          if (r.status === 412) {
+            // The reference endpoints put the current token in the body as well as in ETag; use it
+            // when a proxy strips the header so the host still has something to resolve against.
+            var currentETag = responseETag || (data && (data.current || data.etag)) || self._saveETag;
+            if (currentETag && currentETag !== '*' && !/^W?\"/.test(currentETag)) {
+              currentETag = '"' + currentETag + '"';
+            }
+            var info = { status: 412, etag: currentETag, html: html, response: data };
+            var conflict = new Error('HTTP 412');
+            conflict.status = 412;
+            conflict.etag = currentETag;
+            conflict.conflict = true;
+            conflict.body = data;
+            if (self._setSaveState) self._setSaveState('error');
+            self.emit('saveconflict', info);
+            if (typeof cfg.onConflict === 'function') cfg.onConflict.call(self, info, self);
+            self.notify(self.t('saveConflict'), 'error');
+            if (cfg.conflict === 'prompt') self._showSaveConflict(info);
+            throw conflict;
+          }
+          if (!r.ok || (data && data.ok === false)) {
+            var rejected = new Error((data && data.error) || ('HTTP ' + r.status));
+            rejected.status = r.status;
+            rejected.body = data;
+            throw rejected;
+          }
+          // Only a successful save may replace the token. Adopting one from a rejected response
+          // would let a later save skip the precondition that just failed.
+          if (responseETag) self._saveETag = responseETag;
+          return { data: data, etag: responseETag };
+        });
+      })
+      .then(function (response) {
+        return complete(response);
+      }).catch(function (err) {
+        release();
+        if (err && err.conflict) throw err;
+        if (err && (err.name === 'AbortError' || (cfg.signal && cfg.signal.aborted))) {
+          if (self._setSaveState) self._setSaveState('idle');
+          throw err;
+        }
+        if (self._setSaveState) self._setSaveState('error');
+        self.notify(self.t('saveFailed') + ': ' + err.message, 'error');
+        throw err;
+      }).then(function (value) { release(); return value; }, function (err) { release(); throw err; });
+  };
+
+  /** Opens the opt-in conflict panel. The event/onConflict path still runs first, so a host can
+   *  replace this UI by setting save.conflict to anything other than 'prompt'. */
+  AuroraDocs.prototype._showSaveConflict = function (info) {
+    if (this._destroyed || this._saveConflictPanel) return;
+    var self = this;
+    var host = (typeof document !== 'undefined' && document.body) || this.root;
+    if (!host) return;
+    this._conflictFocus = document.activeElement;
+    var overlay = document.createElement('div');
+    overlay.className = 'aurora-save-conflict';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'aurora-save-conflict-title');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;'
+      + 'justify-content:center;padding:16px;background:rgba(0,0,0,.38);';
+    var card = document.createElement('div');
+    card.style.cssText = 'box-sizing:border-box;width:min(460px,100%);padding:18px;border-radius:10px;'
+      + 'background:#fff;color:#111;box-shadow:0 18px 48px rgba(0,0,0,.3);font:14px/1.45 system-ui,sans-serif;';
+    var title = document.createElement('h2');
+    title.id = 'aurora-save-conflict-title';
+    title.textContent = this.t('saveConflictTitle');
+    title.style.cssText = 'margin:0 0 8px;font-size:18px;';
+    var body = document.createElement('p');
+    body.textContent = this.t('saveConflictBody');
+    body.style.cssText = 'margin:0 0 14px;';
+    var actions = document.createElement('div');
+    actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;';
+    var reload = document.createElement('button');
+    reload.type = 'button';
+    reload.textContent = this.t('saveConflictReload');
+    var overwrite = document.createElement('button');
+    overwrite.type = 'button';
+    overwrite.textContent = this.t('saveConflictOverwrite');
+    var copy = document.createElement('button');
+    copy.type = 'button';
+    copy.textContent = this.t('saveConflictCopy');
+    var keep = document.createElement('button');
+    keep.type = 'button';
+    keep.textContent = this.t('saveConflictKeep');
+    [reload, overwrite, copy, keep].forEach(function (button) {
+      button.style.cssText = 'min-height:36px;padding:6px 12px;border:1px solid #bbb;border-radius:6px;'
+        + 'background:#f6f6f6;color:inherit;font:inherit;cursor:pointer;';
+    });
+    actions.appendChild(reload);
+    actions.appendChild(overwrite);
+    actions.appendChild(copy);
+    actions.appendChild(keep);
+    card.appendChild(title);
+    card.appendChild(body);
+    card.appendChild(actions);
+    overlay.appendChild(card);
+    overlay.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') { event.preventDefault(); self._closeSaveConflict(true); }
+    });
+    keep.addEventListener('click', function () { self._closeSaveConflict(true); });
+    overwrite.addEventListener('click', function () {
+      // The server told us the current token; adopt only that token, then send the latest editor
+      // contents. The old local token is intentionally replaced before the retry.
+      self._saveETag = info.etag || self._saveETag;
+      self._closeSaveConflict(false);
+      self.save().catch(function () {});
+    });
+    copy.addEventListener('click', function () {
+      copy.disabled = true;
+      self._saveCopy().then(function () {
+        self._closeSaveConflict(false);
+      }).catch(function (err) {
+        copy.disabled = false;
+        self.notify(self.t('saveCopyFailed') + ': ' + err.message, 'error');
+      });
+    });
+    reload.addEventListener('click', function () {
+      reload.disabled = true;
+      self._reloadSaveConflict(info).then(function () {
+        self._closeSaveConflict(false);
+      }).catch(function (err) {
+        reload.disabled = false;
+        self.notify(self.t('saveConflictReloadFailed') + ': ' + err.message, 'error');
+      });
+    });
+    host.appendChild(overlay);
+    this._saveConflictPanel = overlay;
+    try { reload.focus(); } catch (e) { /* focus is best effort */ }
+  };
+
+  /** Saves the current draft under a fresh id, so choosing not to overwrite the server copy still
+   *  keeps the writer's work. A copy never carries the original If-Match/If-None-Match. */
+  AuroraDocs.prototype._saveCopy = function () {
+    var self = this;
+    var cfg = this.options.save || {};
+    var html = this.getHTML();
+    var copyId = String(this.options.id || 'document') + '-copy-' + Date.now().toString(36);
+    var body = new FormData();
+    body.append(cfg.field || 'content', html);
+    if (cfg.markupField) body.append(cfg.markupField, this.markup);
+    body.append('id', copyId);
+    var headers = { 'X-Aurora-Markup': this.markup, 'X-Aurora-Markup-Version': '1' };
+    var extra = typeof cfg.headers === 'function' ? cfg.headers.call(self, html, self) : cfg.headers;
+    if (extra) Object.keys(extra).forEach(function (name) { headers[name] = extra[name]; });
+    Object.keys(headers).forEach(function (name) {
+      if (/^(if-match|if-none-match)$/i.test(name)) delete headers[name];
+    });
+    return fetch(cfg.url, {
+      method: cfg.method || 'POST', body: body, credentials: 'same-origin', headers: headers
+    }).then(function (response) {
+      return (typeof response.text === 'function' ? response.text() : Promise.resolve('')).then(function (text) {
+        var data = null;
+        if (text) { try { data = JSON.parse(text); } catch (e) {} }
+        if (!response.ok || (data && data.ok === false)) {
+          throw new Error((data && data.error) || ('HTTP ' + response.status));
+        }
+        self.emit('savecopy', { id: copyId, html: html, response: data });
+        self.notify(self.t('saveCopySaved'), 'ok');
+        return copyId;
+      });
+    });
+  };
+
+  /** Closes the panel, optionally returning focus to the element that opened it. */
+  AuroraDocs.prototype._closeSaveConflict = function (restoreFocus) {
+    var panel = this._saveConflictPanel;
+    this._saveConflictPanel = null;
+    if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
+    if (restoreFocus && this._conflictFocus && this._conflictFocus.focus) {
+      try { this._conflictFocus.focus(); } catch (e) { /* the element may be gone */ }
+    }
+    this._conflictFocus = null;
+  };
+
+  /** GETs the server copy for the conflict panel's Reload action. */
+  AuroraDocs.prototype._reloadSaveConflict = function (info) {
+    var self = this;
+    var cfg = this.options.save || {};
+    var url = cfg.conflictUrl || cfg.url;
+    if (!url) return Promise.reject(new Error('No conflict URL'));
+    var target = new URL(url, (typeof location !== 'undefined' && location.href) || 'http://localhost/');
+    target.searchParams.set('id', this.options.id);
+    var headers = {};
+    if (cfg.headers && typeof cfg.headers === 'object') {
+      Object.keys(cfg.headers).forEach(function (name) {
+        if (!/^(if-match|if-none-match|content-type)$/i.test(name)) headers[name] = cfg.headers[name];
+      });
+    }
+    return fetch(target.toString(), { credentials: 'same-origin', cache: 'no-store', headers: headers })
+      .then(function (r) {
+        return r.text().then(function (text) {
+          var data = null;
+          if (text) { try { data = JSON.parse(text); } catch (e) { /* plain HTML response */ } }
+          if (!r.ok || (data && data.ok === false)) {
+            throw new Error((data && data.error) || ('HTTP ' + r.status));
+          }
+          var html = data && typeof data.html === 'string' ? data.html : text;
+          if (!html) throw new Error('Empty document');
+          var etag = (r.headers && r.headers.get('ETag'))
+            || (data && (data.checksum || data.etag)) || info.etag || self._saveETag;
+          if (etag && etag !== '*' && !/^W?\"/.test(etag)) etag = '"' + etag + '"';
+          self.setHTML(html);
+          self._savedHTML = self.getHTML();
+          self._saveETag = etag || null;
+          if (self._setSaveState) self._setSaveState('saved');
+          self._setDirty(false);
+          if (typeof self._clearDraft === 'function') self._clearDraft();
+          self.emit('savereload', { html: self._savedHTML, etag: self._saveETag });
+          self.notify(self.t('saveReloaded'), 'ok');
+          return self._savedHTML;
+        });
+      });
+  };
+
+  /** Opt-in BroadcastChannel notice: other tabs can warn, but never silently change this tab's
+   *  ETag. A dirty tab keeps its draft and discovers the newer version at its next 412. */
+  AuroraDocs.prototype._initSaveChannel = function () {
+    var self = this;
+    var cfg = this.options.save || {};
+    if (!cfg.crossTab || this._saveChannel || typeof BroadcastChannel === 'undefined') return;
+    try {
+      this._saveChannel = new BroadcastChannel('auroradocs-save:' + this.options.id);
+      this._saveChannel.onmessage = function (event) {
+        var data = event && event.data;
+        if (!data || data.type !== 'saved' || data.source === self.uid || self._destroyed) return;
+        self._remoteETag = data.etag || null;
+        self.emit('remotesave', { etag: self._remoteETag, html: data.html || '', id: self.options.id });
+        self.notify(self.t(self._dirty ? 'saveRemoteDirty' : 'saveRemote'), self._dirty ? 'error' : 'info', 7000);
+      };
+    } catch (e) {
+      this._saveChannel = null;
+    }
+  };
+
+  AuroraDocs.prototype._announceSave = function (response) {
+    if (!this._saveChannel || !response || !response.etag) return;
+    try {
+      this._saveChannel.postMessage({
+        type: 'saved', id: this.options.id, source: this.uid,
+        etag: response.etag, html: this._savedHTML || ''
+      });
+    } catch (e) { /* a closing channel must not make the save fail */ }
   };
 
   AuroraDocs.prototype.undo = function () {

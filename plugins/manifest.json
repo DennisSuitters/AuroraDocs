@@ -13,6 +13,13 @@
       "global": "AuroraMarkdown",
       "description": "The Markdown reader and writer shared by the Markdown and export plugins.",
       "api": "markdown-plugin"
+    },
+    {
+      "name": "forms-runtime",
+      "file": "forms-runtime/aurora-forms-runtime.js",
+      "global": "AuroraFormsRuntime",
+      "description": "Applies a saved form's conditional fields and submit events on a published page, without the editor.",
+      "api": "forms-runtime"
     }
   ],
   "plugins": [
@@ -249,7 +256,7 @@
     {
       "name": "forms",
       "file": "forms/aurora-forms.js",
-      "requires": [],
+      "requires": ["forms-runtime"],
       "description": "Build and edit accessible HTML forms with a builder and quick field edits.",
       "api": "forms-plugin"
     }

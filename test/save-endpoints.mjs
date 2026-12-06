@@ -2,6 +2,7 @@
 // regex step. This starts the PHP endpoint and the Node endpoint, posts each payload with
 // the same multipart shape editor.save() sends, and reads what was actually written.
 import fs from 'fs';
+import crypto from 'crypto';
 import os from 'os';
 import net from 'net';
 import path from 'path';
@@ -149,6 +150,15 @@ try {
   const matchingJson = await matching.json();
   check('php accepts a matching If-Match and returns the new ETag', matching.status === 200
     && matching.headers.get('etag') === '"' + matchingJson.checksum + '"', String(matching.status));
+  const createId = phpId + 'c';
+  const createMissing = await post(phpPort, createId, '<p>created</p>', 'html', null, { 'If-Match': '*' });
+  check('php If-Match: * refuses a missing document', createMissing.status === 412, String(createMissing.status));
+  const createOnly = await post(phpPort, createId, '<p>created</p>', 'html', null, { 'If-None-Match': '*' });
+  check('php If-None-Match: * creates a missing document', createOnly.status === 200, String(createOnly.status));
+  const createAgain = await post(phpPort, createId, '<p>again</p>', 'html', null, { 'If-None-Match': '*' });
+  check('php If-None-Match: * refuses to replace an existing document', createAgain.status === 412, String(createAgain.status));
+  const existingStar = await post(phpPort, createId, '<p>star match</p>', 'html', null, { 'If-Match': '*' });
+  check('php If-Match: * accepts an existing document', existingStar.status === 200, String(existingStar.status));
   const phpRace = await Promise.all([
     post(phpPort, phpId, racePayload('race one'), 'html', null, { 'If-Match': matchingJson.checksum }),
     post(phpPort, phpId, racePayload('race two'), 'html', null, { 'If-Match': matchingJson.checksum })
@@ -166,21 +176,64 @@ try {
 } finally {
   if (php) killed(php);
   for (const suffix of ['.html', '.markup', '.markup.json', '.lock']) {
-    for (const base of [phpId, phpId + 't', phpId + 'l']) {
+    for (const base of [phpId, phpId + 't', phpId + 'l', phpId + 'c']) {
       try { fs.unlinkSync(path.join(ROOT, 'filemanager', 'saved', base + suffix)); } catch (e) {}
     }
   }
 }
 
+// The CSRF guard is opt-in, and a copied demo should not accidentally start without it.
+const phpCsrfPort = await freePort();
+const phpCsrfId = phpId + 's';
+let phpCsrf = null;
+try {
+  phpCsrf = spawn('php', ['-S', '127.0.0.1:' + phpCsrfPort], {
+    cwd: ROOT, stdio: 'ignore', env: {
+      ...process.env, AURORA_DEMO_ENABLED: '1', AURORA_SAVE_CSRF: 'php-secret'
+    }
+  });
+  await waitFor(() => fetch('http://127.0.0.1:' + phpCsrfPort + '/filemanager/save.php'), 'php csrf');
+  const noToken = await post(phpCsrfPort, phpCsrfId, '<p>csrf</p>');
+  check('php refuses a save without the configured CSRF token', noToken.status === 403, String(noToken.status));
+  const withToken = await post(phpCsrfPort, phpCsrfId, '<p>csrf</p>', 'html', null, { 'X-Aurora-CSRF': 'php-secret' });
+  check('php accepts a save with the configured CSRF token', withToken.status === 200, String(withToken.status));
+} catch (err) {
+  check('php CSRF endpoint runs', false, String(err.message || err));
+} finally {
+  if (phpCsrf) killed(phpCsrf);
+  for (const suffix of ['.html', '.markup', '.markup.json', '.lock']) {
+    try { fs.unlinkSync(path.join(ROOT, 'filemanager', 'saved', phpCsrfId + suffix)); } catch (e) {}
+  }
+}
+
 // ---------- Node endpoint ----------
+let disabledNode = null;
+const disabledPort = await freePort();
+try {
+  disabledNode = spawn(process.execPath, [path.join(ROOT, 'examples', 'save-endpoint', 'server.mjs')], {
+    cwd: ROOT, stdio: 'ignore', env: { ...process.env, PORT: String(disabledPort), AURORA_DEMO_ENABLED: '' }
+  });
+  await waitFor(() => fetch('http://127.0.0.1:' + disabledPort + '/save'), 'node (disabled)');
+  const disabled = await fetch('http://127.0.0.1:' + disabledPort + '/save');
+  check('node refuses to run without AURORA_DEMO_ENABLED=1', disabled.status === 403, String(disabled.status));
+} catch (err) {
+  check('node refuses to run without AURORA_DEMO_ENABLED=1', false, String(err.message || err));
+} finally {
+  if (disabledNode) killed(disabledNode);
+}
+
 let node = null;
+let node2 = null;
 const nodePort = await freePort();
 const nodeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-save-'));
 const nodeId = 'adn' + process.pid;
 const nodeFile = path.join(nodeDir, nodeId + '.html');
 try {
   node = spawn(process.execPath, [path.join(ROOT, 'examples', 'save-endpoint', 'server.mjs')], {
-    cwd: ROOT, stdio: 'ignore', env: { ...process.env, PORT: String(nodePort), AURORA_SAVE_DIR: nodeDir }
+    cwd: ROOT, stdio: 'ignore', env: {
+      ...process.env, PORT: String(nodePort), AURORA_SAVE_DIR: nodeDir, AURORA_SAVE_DELAY_MS: '0',
+      AURORA_DEMO_ENABLED: '1'
+    }
   });
   await waitFor(() => fetch('http://127.0.0.1:' + nodePort + '/', { method: 'GET' }), 'node');
   for (const [name, html] of Object.entries(PAYLOADS)) {
@@ -226,33 +279,107 @@ try {
   const nodeCurrentJson = await nodeCurrentRead.json();
   check('node returns the checksum as an ETag', nodeCurrentRead.headers.get('etag') === '"' + nodeCurrentJson.checksum + '"',
     String(nodeCurrentRead.headers.get('etag')));
-  const nodeSave = (html, headers) => fetch('http://127.0.0.1:' + nodePort + '/save', { method: 'POST', headers: Object.assign({ 'X-Aurora-Markup': 'html' }, headers || {}),
+  const nodePost = (port, html, headers) => fetch('http://127.0.0.1:' + port + '/save', { method: 'POST', headers: Object.assign({ 'X-Aurora-Markup': 'html' }, headers || {}),
     body: (() => { const form = new FormData(); form.append('content', html); form.append('id', nodeId); return form; })() });
+  const nodeSave = (html, headers) => nodePost(nodePort, html, headers);
   const nodeStale = await nodeSave('<p>stale</p>', { 'If-Match': '"sha256:deadbeef"' });
   const nodeStaleJson = await nodeStale.json();
   check('node refuses a stale If-Match', nodeStale.status === 412 && nodeStaleJson.error === 'conflict'
     && nodeStaleJson.current === nodeCurrentJson.checksum, JSON.stringify(nodeStaleJson).slice(0, 160));
-  const nodeMatching = await nodeSave('<p>matching</p>', { 'If-Match': nodeCurrentJson.checksum });
+  const nodeCreateId = nodeId + 'c';
+  const nodePostId = (id, html, headers) => fetch('http://127.0.0.1:' + nodePort + '/save', {
+    method: 'POST', headers: Object.assign({ 'X-Aurora-Markup': 'html' }, headers || {}),
+    body: (() => { const form = new FormData(); form.append('content', html); form.append('id', id); return form; })()
+  });
+  const nodeCreateMissing = await nodePostId(nodeCreateId, '<p>created</p>', { 'If-Match': '*' });
+  check('node If-Match: * refuses a missing document', nodeCreateMissing.status === 412, String(nodeCreateMissing.status));
+  const nodeCreateOnly = await nodePostId(nodeCreateId, '<p>created</p>', { 'If-None-Match': '*' });
+  check('node If-None-Match: * creates a missing document', nodeCreateOnly.status === 200, String(nodeCreateOnly.status));
+  const nodeCreateAgain = await nodePostId(nodeCreateId, '<p>again</p>', { 'If-None-Match': '*' });
+  check('node If-None-Match: * refuses to replace an existing document', nodeCreateAgain.status === 412, String(nodeCreateAgain.status));
+  const nodeExistingStar = await nodePostId(nodeCreateId, '<p>star match</p>', { 'If-Match': '*' });
+  check('node If-Match: * accepts an existing document', nodeExistingStar.status === 200, String(nodeExistingStar.status));
+  // A crashed holder leaves a lock directory behind. Its old mtime is stale, so the next save
+  // must recover it rather than waiting forever.
+  const staleLock = path.join(nodeDir, '.locks', nodeId + '.lock');
+  fs.mkdirSync(staleLock, { recursive: true });
+  fs.writeFileSync(path.join(staleLock, 'owner'), 'abandoned', 'utf8');
+  const old = new Date(Date.now() - 31_000);
+  fs.utimesSync(staleLock, old, old);
+  const nodeAfterStale = await nodeSave('<p>after stale lock</p>', { 'If-Match': '*' });
+  check('node recovers an abandoned stale lock', nodeAfterStale.status === 200, String(nodeAfterStale.status));
+  const nodeAfterStaleJson = await nodeAfterStale.json();
+  const nodeMatching = await nodeSave('<p>matching</p>', { 'If-Match': nodeAfterStaleJson.checksum });
   const nodeMatchingJson = await nodeMatching.json();
   check('node accepts a matching If-Match and returns the new ETag', nodeMatching.status === 200
     && nodeMatching.headers.get('etag') === '"' + nodeMatchingJson.checksum + '"', String(nodeMatching.status));
-  const nodeRace = await Promise.all([
-    nodeSave(racePayload('race one'), { 'If-Match': nodeMatchingJson.checksum }),
-    nodeSave(racePayload('race two'), { 'If-Match': nodeMatchingJson.checksum })
+  // A second process on the same save dir, with the delay seam on, so the two saves overlap.
+  const nodePort2 = await freePort();
+  node2 = spawn(process.execPath, [path.join(ROOT, 'examples', 'save-endpoint', 'server.mjs')], {
+    cwd: ROOT, stdio: 'ignore', env: {
+      ...process.env, PORT: String(nodePort2), AURORA_SAVE_DIR: nodeDir, AURORA_SAVE_DELAY_MS: '250',
+      AURORA_DEMO_ENABLED: '1'
+    }
+  });
+  await waitFor(() => fetch('http://127.0.0.1:' + nodePort2 + '/save'), 'node second process');
+  const slow = nodePost(nodePort2, '<p>slow read</p>', { 'If-Match': nodeMatchingJson.checksum });
+  await sleep(80);
+  const during = await fetch('http://127.0.0.1:' + nodePort + '/save?id=' + nodeId);
+  const duringJson = await during.json();
+  const duringDigest = 'sha256:' + crypto.createHash('sha256').update(duringJson.html || '', 'utf8').digest('hex');
+  check('node GET waits for a save and returns one complete version', during.status === 200
+    && duringJson.checksum === duringDigest && during.headers.get('etag') === '"' + duringJson.checksum + '"',
+    String(during.status));
+  const slowRes = await slow;
+  const slowJson = await slowRes.json();
+  check('node records the delayed save after the read', slowRes.status === 200 && /^sha256:/.test(slowJson.checksum || ''),
+    String(slowRes.status));
+  const processRace = await Promise.all([
+    nodePost(nodePort, racePayload('process one'), { 'If-Match': slowJson.checksum }),
+    nodePost(nodePort2, racePayload('process two'), { 'If-Match': slowJson.checksum })
   ]);
-  const nodeStatuses = nodeRace.map((r) => r.status).sort((a, b) => a - b);
-  check('node serialises two saves carrying the same If-Match',
-    nodeStatuses[0] === 200 && nodeStatuses[1] === 412, nodeStatuses.join(', '));
-  const nodeWinner = nodeRace[0].status === 200 ? 'race one' : 'race two';
-  check('node keeps the save that won the race',
-    new RegExp(nodeWinner).test(fs.readFileSync(nodeFile, 'utf8')), nodeWinner);
+  const processStatuses = processRace.map((r) => r.status).sort((a, b) => a - b);
+  check('node serialises the same If-Match across two server processes',
+    processStatuses[0] === 200 && processStatuses[1] === 412, processStatuses.join(', '));
+  const processWinner = processRace[0].status === 200 ? 'process one' : 'process two';
+  check('node keeps the save that won the process race',
+    new RegExp(processWinner).test(fs.readFileSync(nodeFile, 'utf8')), processWinner);
   const get = await fetch('http://127.0.0.1:' + nodePort + '/save');
   check('node refuses GET', get.status === 405, String(get.status));
 } catch (err) {
   check('node endpoint runs', false, String(err.message || err));
 } finally {
   if (node) killed(node);
+  if (node2) killed(node2);
   try { fs.rmSync(nodeDir, { recursive: true, force: true }); } catch (e) {}
+}
+
+const csrfPort = await freePort();
+const csrfDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-save-csrf-'));
+let csrfNode = null;
+try {
+  csrfNode = spawn(process.execPath, [path.join(ROOT, 'examples', 'save-endpoint', 'server.mjs')], {
+    cwd: ROOT, stdio: 'ignore', env: {
+      ...process.env, PORT: String(csrfPort), AURORA_SAVE_DIR: csrfDir,
+      AURORA_DEMO_ENABLED: '1', AURORA_SAVE_CSRF: 'node-secret'
+    }
+  });
+  await waitFor(() => fetch('http://127.0.0.1:' + csrfPort + '/save'), 'node csrf');
+  const csrfPost = (headers) => fetch('http://127.0.0.1:' + csrfPort + '/save', {
+    method: 'POST', headers: Object.assign({ 'X-Aurora-Markup': 'html' }, headers || {}),
+    body: (() => { const form = new FormData(); form.append('content', '<p>csrf</p>'); form.append('id', 'csrf'); return form; })()
+  });
+  const noToken = await csrfPost();
+  check('node refuses a save without the configured CSRF token', noToken.status === 403, String(noToken.status));
+  const withToken = await csrfPost({ 'X-Aurora-CSRF': 'node-secret' });
+  check('node accepts a save with the configured CSRF token', withToken.status === 200, String(withToken.status));
+  const foreign = await csrfPost({ 'X-Aurora-CSRF': 'node-secret', Origin: 'https://elsewhere.example' });
+  check('node refuses a foreign Origin', foreign.status === 403, String(foreign.status));
+} catch (err) {
+  check('node CSRF endpoint runs', false, String(err.message || err));
+} finally {
+  if (csrfNode) killed(csrfNode);
+  try { fs.rmSync(csrfDir, { recursive: true, force: true }); } catch (e) {}
 }
 
 console.log(ok + '/' + total + ' save endpoint checks pass');

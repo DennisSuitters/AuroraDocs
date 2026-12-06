@@ -375,6 +375,7 @@
         type: 'button', class: 'aurora-btn aurora-qat-btn' + (icon ? ' has-icon' : ''), 'data-cmd': name,
         'aria-label': label, 'data-tooltip': label, title: label
       }, icon ? [icon] : [make('span', { class: 'aurora-qat-text', text: label })]);
+      if (!icon) btn.setAttribute('data-icon-name', iconKey(cmd.icon || name));
       btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
       btn.addEventListener('click', function () { self._runCommand(cmd, btn); });
       wrap.appendChild(btn);
@@ -404,62 +405,78 @@
    * until the panel and its overflow button fit the row budget for this width. This is stable
    * through font loading, zoom and flex reflow, which a one-pass width estimate was not.
    */
-  P._layoutRibbonPanel = function (panel) {
+  P._layoutRibbonPanel = function (panel, force) {
     if (!panel || panel.hidden || !panel.getBoundingClientRect().width) return;
-    var groups = Array.prototype.slice.call(panel.querySelectorAll(':scope > .aurora-ribbon-group'));
-    var overflow = panel.querySelector(':scope > .aurora-ribbon-overflow');
-    if (!groups.length || !overflow) return;
-    var id = panel.getAttribute('data-ribbon-panel');
-    var store = this._ribbonHiddenGroups || (this._ribbonHiddenGroups = {});
-    groups.forEach(function (g) { g.hidden = false; });
-    overflow.hidden = true;
-    var maxRows = window.matchMedia && window.matchMedia('(max-width: 640px)').matches ? 1 : 2;
-    var rowCount = function (includeOverflow) {
-      var tops = {};
-      groups.forEach(function (g) { if (!g.hidden) tops[Math.round(g.getBoundingClientRect().top)] = true; });
-      if (includeOverflow && !overflow.hidden) tops[Math.round(overflow.getBoundingClientRect().top)] = true;
-      return Object.keys(tops).length;
-    };
-    if (rowCount(false) <= maxRows) {
+    // A flyout has moved its groups out of the panel; measuring now would see a bar with nothing
+    // to hide and fight the flyout's own layout.
+    if (this._ribbonOverflowPanel === panel) return;
+    var width = Math.round(panel.getBoundingClientRect().width);
+    // The observer also fires for the height changes this method makes. Without this guard every
+    // pass unhid and re-hid the same groups, so a phone-width panel oscillated between full and
+    // collapsed height. Only a width change, or an explicit force after fonts or icons arrive,
+    // needs a new measurement.
+    if (!force && panel._auroraLayoutWidth === width) return;
+    if (panel._auroraLayoutBusy) return;
+    panel._auroraLayoutBusy = true;
+    panel._auroraLayoutWidth = width;
+    try {
+      var groups = Array.prototype.slice.call(panel.querySelectorAll(':scope > .aurora-ribbon-group'));
+      var overflow = panel.querySelector(':scope > .aurora-ribbon-overflow');
+      if (!groups.length || !overflow) return;
+      var id = panel.getAttribute('data-ribbon-panel');
+      var store = this._ribbonHiddenGroups || (this._ribbonHiddenGroups = {});
+      groups.forEach(function (g) { g.hidden = false; });
       overflow.hidden = true;
-      store[id] = [];
-      return;
-    }
-    overflow.hidden = false;
-    var hidden = [];
-    for (var guard = 0; guard <= groups.length + 1; guard++) {
-      if (rowCount(true) <= maxRows) break;
-      var visible = groups.filter(function (g) { return !g.hidden; });
-      if (!visible.length) break;
-      // Hide the last group on the lowest row. If only the overflow button is on that row,
-      // hide the last group on the row above so the button can move up.
-      var tops = visible.map(function (g) { return Math.round(g.getBoundingClientRect().top); });
-      var lowest = Math.max.apply(null, tops.concat([Math.round(overflow.getBoundingClientRect().top)]));
-      var target = null;
-      visible.forEach(function (g) { if (Math.round(g.getBoundingClientRect().top) === lowest) target = g; });
-      if (!target) {
-        var below = tops.filter(function (t) { return t < lowest; });
-        var next = below.length ? Math.max.apply(null, below) : lowest;
-        visible.forEach(function (g) { if (Math.round(g.getBoundingClientRect().top) === next) target = g; });
+      var maxRows = window.matchMedia && window.matchMedia('(max-width: 640px)').matches ? 1 : 2;
+      var rowCount = function (includeOverflow) {
+        var tops = {};
+        groups.forEach(function (g) { if (!g.hidden) tops[Math.round(g.getBoundingClientRect().top)] = true; });
+        if (includeOverflow && !overflow.hidden) tops[Math.round(overflow.getBoundingClientRect().top)] = true;
+        return Object.keys(tops).length;
+      };
+      if (rowCount(false) <= maxRows) {
+        overflow.hidden = true;
+        store[id] = [];
+        return;
       }
-      if (!target) break;
-      target.hidden = true;
-      hidden.push(target);
+      overflow.hidden = false;
+      var hidden = [];
+      for (var guard = 0; guard <= groups.length + 1; guard++) {
+        if (rowCount(true) <= maxRows) break;
+        var visible = groups.filter(function (g) { return !g.hidden; });
+        if (!visible.length) break;
+        // Hide the last group on the lowest row. If only the overflow button is on that row,
+        // hide the last group on the row above so the button can move up.
+        var tops = visible.map(function (g) { return Math.round(g.getBoundingClientRect().top); });
+        var lowest = Math.max.apply(null, tops.concat([Math.round(overflow.getBoundingClientRect().top)]));
+        var target = null;
+        visible.forEach(function (g) { if (Math.round(g.getBoundingClientRect().top) === lowest) target = g; });
+        if (!target) {
+          var below = tops.filter(function (t) { return t < lowest; });
+          var next = below.length ? Math.max.apply(null, below) : lowest;
+          visible.forEach(function (g) { if (Math.round(g.getBoundingClientRect().top) === next) target = g; });
+        }
+        if (!target) break;
+        target.hidden = true;
+        hidden.push(target);
+      }
+      if (hidden.length) {
+        // Keep the stored groups in document order for the flyout.
+        hidden = groups.filter(function (g) { return g.hidden; });
+        overflow.setAttribute('aria-label', this.t('ribbonMoreGroups') + ' (' + hidden.length + ')');
+      } else {
+        overflow.hidden = true;
+      }
+      store[id] = hidden;
+      this._markTooltipEdges();
+    } finally {
+      panel._auroraLayoutBusy = false;
     }
-    if (hidden.length) {
-      // Keep the stored groups in document order for the flyout.
-      hidden = groups.filter(function (g) { return g.hidden; });
-      overflow.setAttribute('aria-label', this.t('ribbonMoreGroups') + ' (' + hidden.length + ')');
-    } else {
-      overflow.hidden = true;
-    }
-    store[id] = hidden;
-    this._markTooltipEdges();
   };
 
-  P._layoutRibbonPanels = function () {
+  P._layoutRibbonPanels = function (force) {
     var self = this;
-    this.toolbar.querySelectorAll('.aurora-ribbon-panel').forEach(function (panel) { self._layoutRibbonPanel(panel); });
+    this.toolbar.querySelectorAll('.aurora-ribbon-panel').forEach(function (panel) { self._layoutRibbonPanel(panel, force); });
   };
 
   P._setupRibbonOverflow = function () {
@@ -475,10 +492,17 @@
     });
     this._ribbonResizeObs.observe(this.toolbar);
     this._ribbonResizeObs.observe(this.toolbar.querySelector('.aurora-ribbon-panels'));
+    // Fonts change label widths without changing the panel width, which the width guard would
+    // otherwise skip. Measure once more when they are ready.
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () { self._layoutRibbonPanels(true); });
+    }
   };
 
   /** Opens the hidden groups in a flyout; they move back to the panel when it closes. */
   P._openRibbonOverflow = function (btn) {
+    // A second click while this button's flyout is open closes it rather than opening an empty one.
+    if (this._openPopover && this._openPopover.owner === btn) { this._closePopover(); return; }
     var panel = btn.parentNode;
     var id = panel.getAttribute('data-ribbon-panel');
     var groups = (this._ribbonHiddenGroups && this._ribbonHiddenGroups[id]) || [];
@@ -486,9 +510,13 @@
     var wrap = make('div', { class: 'aurora-ribbon-overflow-panel' });
     groups.forEach(function (group) { group.hidden = false; wrap.appendChild(group); });
     var self = this;
+    this._ribbonOverflowPanel = panel;
     var owner = { label: 'ribbonMoreGroups', panelRole: 'group', onClose: function () {
       groups.forEach(function (group) { group.hidden = true; panel.insertBefore(group, btn); });
       self._ribbonHiddenGroups[id] = groups;
+      self._ribbonOverflowPanel = null;
+      // The panel is whole again; re-measure once so the flyout and the groups agree with the width.
+      self._layoutRibbonPanel(panel, true);
     } };
     this._openPopover_(btn, wrap, owner);
   };
@@ -574,7 +602,7 @@
       if (on && focus) tabs[i].focus();
     }
     for (var j = 0; j < panels.length; j++) panels[j].hidden = panels[j].getAttribute('data-ribbon-panel') !== id;
-    this._layoutRibbonPanel(this.toolbar.querySelector('[data-ribbon-panel="' + id + '"]'));
+    this._layoutRibbonPanel(this.toolbar.querySelector('[data-ribbon-panel="' + id + '"]'), true);
   };
 
   /** Office-style Alt key tips: badges over tabs and the active panel; type the letter to run. */
@@ -1181,6 +1209,8 @@
     this._layoutFlatToolbar();
     this._initRoving();
     this._setupToolbarContext();
+    // Fetch only the icons this render could not draw, then fill those controls in place.
+    this._hydrateIcons([this.toolbar, this._contextBar, this._selectionBar]);
   };
 
   /** Buttons in the right half of the toolbar get tooltips anchored to their right edge, so they stay on screen. */
@@ -1202,7 +1232,11 @@
     var sc = this._shortcutFor(cmd);
     var tip = sc ? label + ' (' + this._shortcutLabel(sc) + ')' : label;
     // A command may name its icon file with an `icon` field; otherwise the command's own name is used.
-    var icon = this._iconNode(cmd.icon || cmd.name);
+    var iconName = cmd.icon || cmd.name;
+    var icon = this._iconNode(iconName);
+    // A missing icon is marked, not fetched here: _hydrateIcons loads the marked set and fills
+    // the control in, so drawing the bar never waits for the network.
+    var iconKeyName = iconKey(iconName);
     var content = [];
     if (icon) content.push(icon);
     if (cmd.text || !icon) content.push(make('span', { class: 'aurora-btn-text', text: cmd.text ? this.t(cmd.text) : label }));
@@ -1214,8 +1248,16 @@
         type: 'button', class: 'aurora-btn' + (icon ? ' has-icon' : '') + (ribbon ? ' aurora-ribbon-big' : ''), 'data-cmd': cmd.name,
         'data-tooltip': tip, 'aria-label': label, 'aria-disabled': 'false', tabindex: '0'
       }, content);
+      if (!icon) btn.setAttribute('data-icon-name', iconKeyName);
       if (sc) btn.setAttribute('aria-keyshortcuts', this._ariaKeys(sc));
       if (cmd.active) btn.setAttribute('aria-pressed', 'false');
+      // Hovering or focusing Insert table is a strong signal a table is about to be used, so warm
+      // its contextual icons then instead of waiting for the Table tab to be drawn.
+      if (cmd.name === 'table' && AuroraDocs.hasTables) {
+        var warmTable = function () { self._ensureTableIcons(); };
+        btn.addEventListener('pointerenter', warmTable, { once: true });
+        btn.addEventListener('focus', warmTable, { once: true });
+      }
       btn.addEventListener('mousedown', function (e) { e.preventDefault(); }); // keep the selection
       btn.addEventListener('click', function (e) {
         self._runCommand(cmd, btn);
@@ -1233,6 +1275,7 @@
       type: 'button', class: 'aurora-btn' + (cmd.type === 'color' ? ' aurora-btn-color' : '') + (ribbon ? (ribbonField ? ' aurora-ribbon-field' : ' aurora-ribbon-compact') : ''), 'data-cmd': cmd.name,
       'data-tooltip': tip, 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-disabled': 'false'
     }, content.concat(cmd.type === 'color' ? [make('span', { class: 'aurora-swatch-bar', style: { background: cmd.swatch || 'currentColor' } })] : []));
+    if (!icon) pop.setAttribute('data-icon-name', iconKeyName);
     pop.setAttribute('aria-label', label);
     if (sc) pop.setAttribute('aria-keyshortcuts', this._ariaKeys(sc));
     if (cmd.type === 'font') {
@@ -1245,6 +1288,111 @@
     pop.addEventListener('mousedown', function (e) { e.preventDefault(); });
     pop.addEventListener('click', function (e) { e.stopPropagation(); self._togglePopover(cmd, pop); });
     return pop;
+  };
+
+  /** The icon keys the current bar layout can draw, without building any controls. */
+  P._toolbarIconNames = function () {
+    var self = this;
+    var names = [];
+    var add = function (cmd) {
+      if (!cmd) return;
+      var key = iconKey(cmd.icon || cmd.name);
+      if (names.indexOf(key) < 0) names.push(key);
+    };
+    if (this._ribbonOn()) {
+      this._ribbonTabs().forEach(function (tab) { tab.commands.forEach(add); });
+      var cfg = this._ribbonConfig();
+      var qat = this._ribbonCustom && this._ribbonCustom.quickAccess;
+      var qatNames = Array.isArray(qat) ? qat : (cfg.quickAccess === false ? [] : (cfg.quickAccess || ['commandPalette', 'save', 'undo', 'redo']));
+      qatNames.forEach(function (name) { add(self.commands.get(name)); });
+    } else if (this._toolbarGroups()) {
+      this._toolbarGroups().forEach(function (group) {
+        group.forEach(function (name) { add(self.commands.get(name)); });
+      });
+    } else {
+      this._flatLayout().forEach(function (entry) {
+        entry.names.forEach(function (name) { add(self.commands.get(name)); });
+      });
+    }
+    return names;
+  };
+
+  /** Loads the icons marked on controls in `roots`, then fills them in. Never rebuilds the bar. */
+  P._hydrateIcons = function (roots, force) {
+    var self = this;
+    var names = [];
+    var add = function (node) {
+      var name = node.getAttribute && node.getAttribute('data-icon-name');
+      if (name && names.indexOf(name) < 0) names.push(name);
+    };
+    (roots || []).forEach(function (root) {
+      if (!root) return;
+      add(root);
+      if (root.querySelectorAll) Array.prototype.slice.call(root.querySelectorAll('[data-icon-name]')).forEach(add);
+    });
+    if (!names.length) return Promise.resolve(false);
+    return this._ensureIcons(names, force).then(function (loaded) {
+      if (!loaded || self._destroyed) return false;
+      var patched = self._patchIconNodes(roots);
+      if (patched) self._afterIconPatch();
+      return patched;
+    });
+  };
+
+  /**
+   * Replaces only the controls whose icon arrived. Rebuilding one control reattaches its handlers
+   * and gives it the right ribbon label; doing that per control leaves the rest of the bar, its
+   * scroll position and any open popover alone.
+   */
+  P._patchIconNodes = function (roots) {
+    var self = this;
+    var patched = false;
+    var fill = function (node) {
+      var name = node.getAttribute('data-icon-name');
+      if (!name || !self._icons[name]) return false;
+      var cmdName = node.getAttribute('data-cmd');
+      var cmd = cmdName ? self.commands.get(cmdName) : null;
+      // A normal toolbar control is safest rebuilt: _buildControl knows its text, ribbon label
+      // and popover wiring. Menus and Quick Access buttons keep their own markup.
+      if (cmd && node.classList.contains('aurora-btn') && !node.classList.contains('aurora-qat-btn')
+        && !node.classList.contains('aurora-menubtn')) {
+        var fresh = self._buildControl(cmd);
+        if (fresh && !fresh.getAttribute('data-icon-name')) {
+          node.parentNode.replaceChild(fresh, node);
+          return true;
+        }
+      }
+      var icon = self._iconNode(name);
+      if (!icon) return false;
+      node.insertBefore(icon, node.firstChild);
+      node.classList.add('has-icon');
+      node.removeAttribute('data-icon-name');
+      if (node.classList.contains('aurora-qat-btn')) {
+        var text = node.querySelector('.aurora-qat-text');
+        if (text) text.parentNode.removeChild(text);
+      }
+      return true;
+    };
+    (roots || []).forEach(function (root) {
+      if (!root) return;
+      if (root.getAttribute && root.getAttribute('data-icon-name') && fill(root)) { patched = true; return; }
+      if (!root.querySelectorAll) return;
+      Array.prototype.slice.call(root.querySelectorAll('[data-icon-name]')).forEach(function (node) {
+        if (fill(node)) patched = true;
+      });
+    });
+    return patched;
+  };
+
+  /** Keeps the bar's derived state in step after control nodes were replaced. */
+  P._afterIconPatch = function () {
+    this._updateButtonStates();
+    this._updateFontIndicator();
+    this._syncSaveButton();
+    this._markTooltipEdges();
+    this._initRoving();
+    if (this._ribbonOn()) this._layoutRibbonPanels(true);
+    if (this._contextBar && this._refreshContextBar) this._refreshContextBar();
   };
 
   /** The theme class for a panel on <body>, outside the editor root, which no longer inherits it. */
@@ -1280,6 +1428,7 @@
       'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-keyshortcuts': key.toUpperCase(),
       'aria-label': label, title: label + ' (' + key.toUpperCase() + ')'
     }, content);
+    if (!icon) btn.setAttribute('data-icon-name', iconKey(cmd.icon || cmd.name));
     btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
     btn.addEventListener('click', function (e) { e.stopPropagation(); self._togglePopover(cmd, btn); });
     // With a text menu open, moving the pointer onto another menu opens that menu and closes the
@@ -1620,6 +1769,8 @@
       document.addEventListener('mousedown', out, true);
       document.addEventListener('keydown', self._popoverKey, true);
     }, 0);
+    // Menu and list items can name icons the bar does not draw, so fill those in too.
+    this._hydrateIcons([pop]);
     var first = pop.querySelector('button,input,select');
     if (first) first.focus();
     return pop;
@@ -1703,15 +1854,17 @@
     items.forEach(function (it) {
       var content = [];
       // An optional icon name shows the same icon as the matching toolbar button.
-      if (it.icon) { var ic = self._iconNode(it.icon); if (ic) content.push(ic); }
+      var hasIcon = false;
+      if (it.icon) { var ic = self._iconNode(it.icon); if (ic) { content.push(ic); hasIcon = true; } }
       content.push(make('span', { class: 'aurora-popover-label', text: it.label, style: it.style || null }));
       // A menu item shows its keyboard shortcut on the right, so the key can be learnt from the menu.
       var keys = it.shortcut ? self._shortcutLabel(it.shortcut) : '';
       if (keys) content.push(make('kbd', { class: 'aurora-popover-kbd', text: keys }));
       var btn = make('button', {
-        type: 'button', class: 'aurora-popover-item' + (it.icon ? ' has-icon' : ''), role: 'menuitemradio',
+        type: 'button', class: 'aurora-popover-item' + (hasIcon ? ' has-icon' : ''), role: 'menuitemradio',
         'aria-checked': it.checked ? 'true' : 'false'
       }, content);
+      if (it.icon && !hasIcon) btn.setAttribute('data-icon-name', iconKey(it.icon));
       // aria-keyshortcuts takes the raw combo in ARIA form, e.g. "Control+Shift+8", so screen readers announce it.
       if (it.shortcut) btn.setAttribute('aria-keyshortcuts', self._ariaKeys(it.shortcut));
       btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
@@ -2303,6 +2456,7 @@
           'aria-selected': String(i === self._palette.active), 'data-cmd': cmd.name });
         var ic = self._iconNode(cmd.icon || cmd.name);
         if (ic) row.appendChild(ic);
+        else row.setAttribute('data-icon-name', iconKey(cmd.icon || cmd.name));
         row.appendChild(make('span', { class: 'aurora-command-label', text: label }));
         row.appendChild(make('span', { class: 'aurora-command-group', text: self._groupLabel(cmd.ribbonGroup || cmd.group) }));
         if (sc) row.appendChild(make('kbd', { class: 'aurora-command-kbd', text: self._shortcutLabel(sc) }));
@@ -2311,6 +2465,7 @@
         row.addEventListener('click', function () { run(cmd); });
         list.appendChild(row);
       });
+      if (list.querySelector('[data-icon-name]')) self._hydrateIcons([list]);
       syncActive();
     };
     var syncActive = function () {
@@ -2626,12 +2781,15 @@
           bar.setAttribute('data-context', context.type);
           wanted.forEach(function (cmd) { var btn = self._buildControl(cmd); if (btn) bar.appendChild(btn); });
         }
+        // Table actions are drawn as text until their icons arrive; fill them in place.
+        if (bar.querySelector('[data-icon-name]')) self._hydrateIcons([bar]);
         var r = context.type === 'link' ? context.node.getBoundingClientRect()
           : (context.node.querySelector('td,th') || context.node).getBoundingClientRect();
         self._placeFloating(bar, r);
       });
     };
     var hide = function () { bar.hidden = true; };
+    this._refreshContextBar = place;
     document.addEventListener('selectionchange', place);
     window.addEventListener('scroll', hide, true);
     this.on('destroy', function () {
@@ -2639,6 +2797,7 @@
       window.removeEventListener('scroll', hide, true);
       if (frame) cancelAnimationFrame(frame);
       if (bar.parentNode) bar.parentNode.removeChild(bar);
+      self._refreshContextBar = null;
     });
   };
 

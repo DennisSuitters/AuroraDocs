@@ -28,6 +28,7 @@
     "./js/*": "./js/*",
     "./plugins/*": "./plugins/*",
     "./plugins/markdown-core": "./plugins/markdown-core/aurora-markdown-core.min.js",
+    "./plugins/forms-runtime": "./plugins/forms-runtime/aurora-forms-runtime.min.js",
     "./plugins/spreadsheet-paste": "./plugins/spreadsheet-paste/aurora-spreadsheet-paste.min.js",
     "./plugins/spreadsheet-paste/esm": "./plugins/spreadsheet-paste/aurora-spreadsheet-paste.esm.js",
     "./plugins/office-paste": "./plugins/office-paste/aurora-office-paste.min.js",

@@ -4,7 +4,7 @@
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 74.5,
+        "ceiling": 78.5,
         "floor": 1.5,
         "history": [
           {
@@ -137,11 +137,29 @@
             "ceiling": 74.5,
             "measured": 72.1,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 74,
+            "measured": 72.5,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 77,
+            "measured": 74.6,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 78.5,
+            "measured": 76.1,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       },
       "brotli": {
-        "ceiling": 61.3,
+        "ceiling": 64.5,
         "floor": 0.2,
         "history": [
           {
@@ -268,11 +286,35 @@
             "ceiling": 61.3,
             "measured": 60.2,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 60.7,
+            "measured": 60.5,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 61.7,
+            "measured": 60.6,
+            "reason": "the published forms runtime, its API reference and the save response guard"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 63.2,
+            "measured": 62.1,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 64.5,
+            "measured": 63.4,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       },
       "raw": {
-        "ceiling": 262.9,
+        "ceiling": 277.3,
         "floor": 2,
         "history": [
           {
@@ -447,11 +489,47 @@
             "ceiling": 262.9,
             "measured": 260,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 264.2,
+            "measured": 261.3,
+            "reason": "the published forms runtime, optimistic save preconditions and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 263.4,
+            "measured": 261.4,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 270.9,
+            "measured": 268,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 272.3,
+            "measured": 269.31,
+            "reason": "conflict panel save-a-copy action"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 273.5,
+            "measured": 270.6,
+            "reason": "lazy contextual table icon loading with its ribbon and caret-bar checks"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 277.3,
+            "measured": 274.4,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 66.6,
+        "ceiling": 70,
         "floor": 1,
         "history": [
           {
@@ -572,6 +650,24 @@
             "ceiling": 66.6,
             "measured": 64.7,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 66.1,
+            "measured": 65.1,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 68.7,
+            "measured": 66.8,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 70,
+            "measured": 68.1,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       }
@@ -579,7 +675,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 69.3,
+        "ceiling": 73.3,
         "floor": 1,
         "history": [
           {
@@ -700,11 +796,29 @@
             "ceiling": 69.3,
             "measured": 67.4,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 68.9,
+            "measured": 67.9,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 71.9,
+            "measured": 70,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 73.3,
+            "measured": 71.4,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       },
       "brotli": {
-        "ceiling": 57.8,
+        "ceiling": 61,
         "floor": 0.5,
         "history": [
           {
@@ -807,11 +921,29 @@
             "ceiling": 57.8,
             "measured": 56.4,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 57.3,
+            "measured": 56.8,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 59.8,
+            "measured": 58.4,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 61,
+            "measured": 59.6,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       },
       "raw": {
-        "ceiling": 245,
+        "ceiling": 259.3,
         "floor": 1.5,
         "history": [
           {
@@ -980,11 +1112,47 @@
             "ceiling": 245,
             "measured": 242.6,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 246.3,
+            "measured": 243.9,
+            "reason": "the published forms runtime, optimistic save preconditions and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 245.5,
+            "measured": 244,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 253,
+            "measured": 250.6,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 254.4,
+            "measured": 251.92,
+            "reason": "conflict panel save-a-copy action"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 255.5,
+            "measured": 253.1,
+            "reason": "lazy contextual table icon loading with its ribbon and caret-bar checks"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 259.3,
+            "measured": 256.9,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 62.35,
+        "ceiling": 65.65,
         "floor": 0.75,
         "history": [
           {
@@ -1087,6 +1255,24 @@
             "ceiling": 62.35,
             "measured": 60.7,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 61.8,
+            "measured": 61.05,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 64.45,
+            "measured": 62.8,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 65.65,
+            "measured": 64,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       }
@@ -1094,7 +1280,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 149.2,
+        "ceiling": 154.6,
         "floor": 2,
         "history": [
           {
@@ -1209,11 +1395,41 @@
             "ceiling": 149.2,
             "measured": 146.3,
             "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 147.7,
+            "measured": 145.7,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 153.2,
+            "measured": 150.3,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 152.5,
+            "measured": 150.5,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 153.6,
+            "measured": 150.59,
+            "reason": "table action icons for the contextual Table ribbon"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 154.6,
+            "measured": 151.7,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       },
       "brotli": {
-        "ceiling": 122.3,
+        "ceiling": 126.4,
         "floor": 2,
         "history": [
           {
@@ -1322,11 +1538,29 @@
             "ceiling": 122.3,
             "measured": 119.4,
             "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 120.8,
+            "measured": 118.8,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 125.1,
+            "measured": 122.2,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 126.4,
+            "measured": 123.5,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       },
       "raw": {
-        "ceiling": 513.1,
+        "ceiling": 531.9,
         "floor": 4,
         "history": [
           {
@@ -1507,11 +1741,41 @@
             "ceiling": 513.1,
             "measured": 508.2,
             "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 509.8,
+            "measured": 505.8,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 525.6,
+            "measured": 520.7,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 527,
+            "measured": 521.99,
+            "reason": "conflict panel save-a-copy action"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 528.1,
+            "measured": 523.2,
+            "reason": "lazy contextual table icon loading with its ribbon and caret-bar checks"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 531.9,
+            "measured": 527,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 131.7,
+        "ceiling": 135,
         "floor": 2,
         "history": [
           {
@@ -1614,6 +1878,30 @@
             "ceiling": 131.7,
             "measured": 128.8,
             "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 129.9,
+            "measured": 127.9,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 134.6,
+            "measured": 131.7,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 133.9,
+            "measured": 131.9,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 135,
+            "measured": 131.96,
+            "reason": "table action icons for the contextual Table ribbon"
           }
         ]
       }
@@ -1621,7 +1909,7 @@
     "dist/auroradocs.min.css": {
       "maxBrotliRatio": 0.22,
       "gzip": {
-        "ceiling": 15.1,
+        "ceiling": 14.2,
         "floor": 0.5,
         "history": [
           {
@@ -1652,6 +1940,12 @@
             "ceiling": 15.1,
             "measured": 13.7,
             "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 14.2,
+            "measured": 13.7,
+            "reason": "ratcheted to measured size plus the floor"
           }
         ]
       },
@@ -1691,7 +1985,7 @@
         ]
       },
       "raw": {
-        "ceiling": 85.6,
+        "ceiling": 84.7,
         "floor": 1,
         "history": [
           {
@@ -1752,6 +2046,12 @@
             "ceiling": 85.6,
             "measured": 83.7,
             "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 84.7,
+            "measured": 83.7,
+            "reason": "ratcheted to measured size plus the floor"
           }
         ]
       },
@@ -1794,7 +2094,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 134.4,
+        "ceiling": 142.8,
         "floor": 1,
         "history": [
           {
@@ -1957,11 +2257,29 @@
             "ceiling": 134.4,
             "measured": 132.5,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 138.9,
+            "measured": 137,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 140.2,
+            "measured": 138.3,
+            "reason": "lazy contextual table icon loading with its ribbon and caret-bar checks"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 142.8,
+            "measured": 140.9,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       },
       "brotli": {
-        "ceiling": 109.5,
+        "ceiling": 115.8,
         "floor": 1,
         "history": [
           {
@@ -2112,11 +2430,29 @@
             "ceiling": 109.5,
             "measured": 107.6,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 109.1,
+            "measured": 108.1,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 112.9,
+            "measured": 111,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 115.8,
+            "measured": 113.9,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       },
       "raw": {
-        "ceiling": 506.9,
+        "ceiling": 535.5,
         "floor": 2,
         "history": [
           {
@@ -2351,11 +2687,53 @@
             "ceiling": 506.9,
             "measured": 504,
             "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 507.9,
+            "measured": 505,
+            "reason": "the published forms runtime, optimistic save preconditions and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 507.1,
+            "measured": 505.1,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 508,
+            "measured": 505.1,
+            "reason": "the published forms runtime, its API reference and the save response guard"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 520.9,
+            "measured": 518,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 523.3,
+            "measured": 520.35,
+            "reason": "conflict panel save-a-copy action"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 526.1,
+            "measured": 523.2,
+            "reason": "lazy contextual table icon loading with its ribbon and caret-bar checks"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 535.5,
+            "measured": 532.6,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 119.4,
+        "ceiling": 126.4,
         "floor": 1,
         "history": [
           {
@@ -2512,6 +2890,30 @@
             "ceiling": 119.4,
             "measured": 117.5,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 119.1,
+            "measured": 118.1,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 123.1,
+            "measured": 121.2,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 124.2,
+            "measured": 122.3,
+            "reason": "lazy contextual table icon loading with its ribbon and caret-bar checks"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 126.4,
+            "measured": 124.5,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       }
@@ -2519,7 +2921,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 134.4,
+        "ceiling": 142.8,
         "floor": 1,
         "history": [
           {
@@ -2676,11 +3078,29 @@
             "ceiling": 134.4,
             "measured": 132.5,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 138.9,
+            "measured": 137,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 140.2,
+            "measured": 138.3,
+            "reason": "lazy contextual table icon loading with its ribbon and caret-bar checks"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 142.8,
+            "measured": 140.9,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       },
       "brotli": {
-        "ceiling": 109.4,
+        "ceiling": 115.8,
         "floor": 1,
         "history": [
           {
@@ -2825,11 +3245,35 @@
             "ceiling": 109.4,
             "measured": 107.5,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 109.1,
+            "measured": 108.1,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 112.8,
+            "measured": 110.9,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 113.8,
+            "measured": 111.9,
+            "reason": "lazy contextual table icon loading with its ribbon and caret-bar checks"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 115.8,
+            "measured": 113.9,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       },
       "raw": {
-        "ceiling": 506.8,
+        "ceiling": 535.5,
         "floor": 2,
         "history": [
           {
@@ -3076,11 +3520,53 @@
             "ceiling": 506.8,
             "measured": 503.9,
             "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 507.9,
+            "measured": 505,
+            "reason": "the published forms runtime, optimistic save preconditions and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 507,
+            "measured": 505,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 508,
+            "measured": 505.1,
+            "reason": "the published forms runtime, its API reference and the save response guard"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 520.8,
+            "measured": 517.9,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 523.3,
+            "measured": 520.3,
+            "reason": "conflict panel save-a-copy action"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 526,
+            "measured": 523.1,
+            "reason": "lazy contextual table icon loading with its ribbon and caret-bar checks"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 535.5,
+            "measured": 532.6,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 119.4,
+        "ceiling": 126.3,
         "floor": 1,
         "history": [
           {
@@ -3237,6 +3723,30 @@
             "ceiling": 119.4,
             "measured": 117.5,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 119.1,
+            "measured": 118.1,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 123.1,
+            "measured": 121.2,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 124.2,
+            "measured": 122.3,
+            "reason": "lazy contextual table icon loading with its ribbon and caret-bar checks"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 126.3,
+            "measured": 124.4,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       }
@@ -3244,7 +3754,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 126.7,
+        "ceiling": 135,
         "floor": 1,
         "history": [
           {
@@ -3401,11 +3911,29 @@
             "ceiling": 126.7,
             "measured": 124.8,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 131.2,
+            "measured": 129.3,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 132.4,
+            "measured": 130.5,
+            "reason": "lazy contextual table icon loading with its ribbon and caret-bar checks"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 135,
+            "measured": 133.1,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       },
       "brotli": {
-        "ceiling": 103.2,
+        "ceiling": 109.5,
         "floor": 1,
         "history": [
           {
@@ -3556,11 +4084,29 @@
             "ceiling": 103.2,
             "measured": 101.3,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 102.9,
+            "measured": 101.9,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 106.6,
+            "measured": 104.7,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 109.5,
+            "measured": 107.6,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       },
       "raw": {
-        "ceiling": 473.4,
+        "ceiling": 501.9,
         "floor": 2,
         "history": [
           {
@@ -3813,11 +4359,53 @@
             "ceiling": 473.4,
             "measured": 470.5,
             "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 474.5,
+            "measured": 471.6,
+            "reason": "the published forms runtime, optimistic save preconditions and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 473.6,
+            "measured": 471.6,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 474.5,
+            "measured": 471.6,
+            "reason": "the published forms runtime, its API reference and the save response guard"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 487.4,
+            "measured": 484.5,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 489.9,
+            "measured": 486.87,
+            "reason": "conflict panel save-a-copy action"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 492.5,
+            "measured": 489.6,
+            "reason": "lazy contextual table icon loading with its ribbon and caret-bar checks"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 501.9,
+            "measured": 499,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 112.4,
+        "ceiling": 119.4,
         "floor": 1,
         "history": [
           {
@@ -3980,6 +4568,24 @@
             "ceiling": 112.4,
             "measured": 110.5,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 116.3,
+            "measured": 114.4,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 117.3,
+            "measured": 115.4,
+            "reason": "lazy contextual table icon loading with its ribbon and caret-bar checks"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 119.4,
+            "measured": 117.5,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       }
@@ -3987,7 +4593,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 257.9,
+        "ceiling": 269.8,
         "floor": 2,
         "history": [
           {
@@ -4138,11 +4744,29 @@
             "ceiling": 257.9,
             "measured": 255,
             "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 266,
+            "measured": 263.1,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 267.2,
+            "measured": 264.3,
+            "reason": "lazy contextual table icon loading with its ribbon and caret-bar checks"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 269.8,
+            "measured": 266.9,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       },
       "brotli": {
-        "ceiling": 204.1,
+        "ceiling": 212.7,
         "floor": 2,
         "history": [
           {
@@ -4305,11 +4929,35 @@
             "ceiling": 204.1,
             "measured": 201.2,
             "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 203.6,
+            "measured": 201.6,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 209.8,
+            "measured": 206.9,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 210.8,
+            "measured": 207.9,
+            "reason": "lazy contextual table icon loading with its ribbon and caret-bar checks"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 212.7,
+            "measured": 209.8,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       },
       "raw": {
-        "ceiling": 977.7,
+        "ceiling": 1021,
         "floor": 4,
         "history": [
           {
@@ -4568,11 +5216,41 @@
             "ceiling": 977.7,
             "measured": 972.8,
             "reason": "the conditional-field load and insert-above fixes in the forms plugin"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 977.4,
+            "measured": 973.4,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 1006.3,
+            "measured": 1001.4,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 1008.8,
+            "measured": 1003.82,
+            "reason": "conflict panel save-a-copy action"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 1011.5,
+            "measured": 1006.6,
+            "reason": "lazy contextual table icon loading with its ribbon and caret-bar checks"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 1021,
+            "measured": 1016.1,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 223.3,
+        "ceiling": 232.9,
         "floor": 2,
         "history": [
           {
@@ -4717,6 +5395,30 @@
             "ceiling": 223.3,
             "measured": 220.4,
             "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 222.8,
+            "measured": 220.8,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 229.7,
+            "measured": 226.8,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 230.8,
+            "measured": 227.9,
+            "reason": "lazy contextual table icon loading with its ribbon and caret-bar checks"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 232.9,
+            "measured": 230,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       }
@@ -4725,7 +5427,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 153.9,
+        "ceiling": 158.6,
         "floor": 2,
         "history": [
           {
@@ -4816,11 +5518,35 @@
             "ceiling": 153.9,
             "measured": 151,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 155,
+            "measured": 152.1,
+            "reason": "the published forms runtime, optimistic save preconditions and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 154.2,
+            "measured": 152.2,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 157.2,
+            "measured": 154.3,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 158.6,
+            "measured": 155.7,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       },
       "brotli": {
-        "ceiling": 132.5,
+        "ceiling": 136.2,
         "floor": 2,
         "history": [
           {
@@ -4905,6 +5631,24 @@
             "ceiling": 132.5,
             "measured": 129.6,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 133.4,
+            "measured": 130.5,
+            "reason": "the published forms runtime, its API reference and the save response guard"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 135,
+            "measured": 132.1,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 136.2,
+            "measured": 133.3,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       }
@@ -4917,7 +5661,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 87.5,
+        "ceiling": 92.2,
         "floor": 1.5,
         "history": [
           {
@@ -5026,11 +5770,35 @@
             "ceiling": 87.5,
             "measured": 85.1,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 88.5,
+            "measured": 86.1,
+            "reason": "the published forms runtime, optimistic save preconditions and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 87.7,
+            "measured": 86.2,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 90.7,
+            "measured": 88.3,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 92.2,
+            "measured": 89.8,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       },
       "brotli": {
-        "ceiling": 73.8,
+        "ceiling": 77.5,
         "floor": 1.5,
         "history": [
           {
@@ -5133,11 +5901,29 @@
             "ceiling": 73.8,
             "measured": 71.4,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 74.8,
+            "measured": 72.4,
+            "reason": "the published forms runtime, its API reference and the save response guard"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 76.3,
+            "measured": 73.9,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 77.5,
+            "measured": 75.1,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       },
       "maxFiles": 2,
-      "maxWireKB": 87
+      "maxWireKB": 91
     },
     "common": {
       "files": [
@@ -5152,7 +5938,7 @@
         "plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
-        "ceiling": 116.3,
+        "ceiling": 121,
         "floor": 2,
         "history": [
           {
@@ -5255,11 +6041,35 @@
             "ceiling": 116.3,
             "measured": 113.4,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 117.4,
+            "measured": 114.5,
+            "reason": "the published forms runtime, optimistic save preconditions and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 116.5,
+            "measured": 114.5,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 119.5,
+            "measured": 116.6,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 121,
+            "measured": 118.1,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       },
       "brotli": {
-        "ceiling": 99.6,
+        "ceiling": 103.3,
         "floor": 2,
         "history": [
           {
@@ -5356,11 +6166,29 @@
             "ceiling": 99.6,
             "measured": 96.7,
             "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 100.5,
+            "measured": 97.6,
+            "reason": "the published forms runtime, its API reference and the save response guard"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 102.1,
+            "measured": 99.2,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 103.3,
+            "measured": 100.4,
+            "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
           }
         ]
       },
       "maxFiles": 10,
-      "maxWireKB": 117
+      "maxWireKB": 121
     }
   },
   "site": {
@@ -5371,13 +6199,13 @@
       "maxPageKB": 12.3,
       "maxTotalKB": 425,
       "maxFiles": 6,
-      "wireKB": 125
+      "wireKB": 128
     },
     "pages": {
       "docs.html": {
         "$comment": "The guide reproduces the README and the generated size block, so it grows when the documentation does: 60 KB for the history's version and commit columns, 61 for the ratchet rule and CI changes, 62 for the two-probe weekly run, the documentation-only job and the timing trend. It was raised to 63 once for the ratchet's coverage, the parallel suite and the flake trend and brought back to 62 by compressing those paragraphs: the budget is a page weight, not a place to put the prose that did not fit.",
         "htmlKB": {
-          "ceiling": 70,
+          "ceiling": 69.1,
           "floor": 0.5,
           "history": [
             {
@@ -5457,13 +6285,19 @@
               "ceiling": 70,
               "measured": 68.6,
               "reason": "the documented profile link policy and autolink options"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 69.1,
+              "measured": 68.6,
+              "reason": "ratcheted to measured size plus the floor"
             }
           ]
         }
       },
       "api.html": {
         "htmlKB": {
-          "ceiling": 107.9,
+          "ceiling": 111.7,
           "floor": 0.5,
           "history": [
             {
@@ -5675,13 +6509,25 @@
               "ceiling": 107.9,
               "measured": 107.37,
               "reason": "the plugin sections moved to their own page, which the index links"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 109.8,
+              "measured": 108.4,
+              "reason": "the published forms runtime, its API reference and the save response guard"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 111.7,
+              "measured": 110.3,
+              "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
             }
           ]
         }
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 104.7,
+          "ceiling": 114.1,
           "floor": 0.5,
           "history": [
             {
@@ -5779,6 +6625,48 @@
               "ceiling": 104.7,
               "measured": 103.3,
               "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 104.2,
+              "measured": 103.7,
+              "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 105.1,
+              "measured": 103.7,
+              "reason": "the published forms runtime, its API reference and the save response guard"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 109.4,
+              "measured": 108,
+              "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 108.6,
+              "measured": 108.1,
+              "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 109.6,
+              "measured": 108.15,
+              "reason": "table action icons for the contextual Table ribbon"
+            },
+            {
+              "date": "2026-12-06",
+              "ceiling": 110.7,
+              "measured": 109.3,
+              "reason": "lazy contextual table icon loading with its ribbon and caret-bar checks"
+            },
+            {
+              "date": "2026-12-06",
+              "ceiling": 114.1,
+              "measured": 112.7,
+              "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
             }
           ]
         }
@@ -5925,7 +6813,7 @@
       },
       "plugins.html": {
         "htmlKB": {
-          "ceiling": 22.3,
+          "ceiling": 21.9,
           "floor": 0.2,
           "history": [
             {
@@ -5987,6 +6875,24 @@
               "ceiling": 22.3,
               "measured": 21.2,
               "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 21.8,
+              "measured": 21.6,
+              "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 22.7,
+              "measured": 21.6,
+              "reason": "the published forms runtime, its API reference and the save response guard"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 21.9,
+              "measured": 21.7,
+              "reason": "ratcheted to measured size plus the floor"
             }
           ]
         }
@@ -6031,7 +6937,7 @@
       },
       "compatibility.html": {
         "htmlKB": {
-          "ceiling": 22.4,
+          "ceiling": 21.9,
           "floor": 0.3,
           "history": [
             {
@@ -6057,6 +6963,12 @@
               "ceiling": 22.4,
               "measured": 21.07,
               "reason": "raised in the bulk raise for createAll(), id-less draft keys and the Files page split; the reason text was lost"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 21.9,
+              "measured": 21.6,
+              "reason": "ratcheted to measured size plus the floor"
             }
           ]
         }
@@ -6095,7 +7007,7 @@
       },
       "save.html": {
         "htmlKB": {
-          "ceiling": 18.3,
+          "ceiling": 20.4,
           "floor": 0.2,
           "history": [
             {
@@ -6133,6 +7045,30 @@
               "ceiling": 18.3,
               "measured": 17.2,
               "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 19.2,
+              "measured": 18.1,
+              "reason": "the published forms runtime, optimistic save preconditions and their documentation"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 18.4,
+              "measured": 18.2,
+              "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 21.3,
+              "measured": 20.2,
+              "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 20.4,
+              "measured": 20.2,
+              "reason": "ratcheted to measured size plus the floor"
             }
           ]
         }
@@ -6209,7 +7145,7 @@
       },
       "builder.html": {
         "htmlKB": {
-          "ceiling": 19.5,
+          "ceiling": 18.9,
           "floor": 0.2,
           "history": [
             {
@@ -6247,6 +7183,12 @@
               "ceiling": 19.5,
               "measured": 18.4,
               "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 18.9,
+              "measured": 18.7,
+              "reason": "ratcheted to measured size plus the floor"
             }
           ]
         },
@@ -6293,7 +7235,7 @@
       },
       "options.html": {
         "htmlKB": {
-          "ceiling": 44.6,
+          "ceiling": 47.5,
           "floor": 0.5,
           "history": [
             {
@@ -6379,6 +7321,30 @@
               "ceiling": 44.6,
               "measured": 43.2,
               "reason": "the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 43.8,
+              "measured": 43.3,
+              "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 46.3,
+              "measured": 44.9,
+              "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 45.5,
+              "measured": 45,
+              "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-06",
+              "ceiling": 47.5,
+              "measured": 46.1,
+              "reason": "the demand-loaded icon pipeline, its coverage and the icon loading contract in the docs"
             }
           ]
         }
@@ -6467,7 +7433,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 236.3,
+          "ceiling": 243.3,
           "floor": 0.5,
           "history": [
             {
@@ -6793,13 +7759,55 @@
               "ceiling": 236.3,
               "measured": 234.9,
               "reason": "the conditional-field load and insert-above fixes in the forms plugin"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 238.2,
+              "measured": 236.8,
+              "reason": "the published forms runtime, optimistic save preconditions and their documentation"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 237.5,
+              "measured": 237,
+              "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 238.4,
+              "measured": 237,
+              "reason": "the published forms runtime, its API reference and the save response guard"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 240.9,
+              "measured": 239.5,
+              "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 240.2,
+              "measured": 239.7,
+              "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 242.1,
+              "measured": 240.61,
+              "reason": "conflict panel save-a-copy action"
+            },
+            {
+              "date": "2026-12-06",
+              "ceiling": 243.3,
+              "measured": 241.9,
+              "reason": "the lazy table icon loading entry"
             }
           ]
         }
       },
       "security.html": {
         "htmlKB": {
-          "ceiling": 13.2,
+          "ceiling": 13,
           "floor": 0.5,
           "history": [
             {
@@ -6819,6 +7827,24 @@
               "ceiling": 13.2,
               "measured": 11.66,
               "reason": "raised in the bulk raise for createAll(), id-less draft keys and the Files page split; the reason text was lost"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 12.5,
+              "measured": 12,
+              "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 13.8,
+              "measured": 12.4,
+              "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 13,
+              "measured": 12.5,
+              "reason": "ratcheted to measured size plus the floor"
             }
           ]
         }
@@ -6869,7 +7895,7 @@
       },
       "search.html": {
         "htmlKB": {
-          "ceiling": 136.3,
+          "ceiling": 137.4,
           "floor": 0.5,
           "history": [
             {
@@ -6961,13 +7987,31 @@
               "ceiling": 136.3,
               "measured": 134.9,
               "reason": "the forms plugin, its sanitizer allowlist, the profile badge, checksummed save sidecars and their documentation"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 137.4,
+              "measured": 136,
+              "reason": "the published forms runtime, optimistic save preconditions and their documentation"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 136.5,
+              "measured": 136,
+              "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 137.4,
+              "measured": 136,
+              "reason": "the published forms runtime, its API reference and the save response guard"
             }
           ]
         }
       },
       "plugin-reference.html": {
         "htmlKB": {
-          "ceiling": 101.6,
+          "ceiling": 104,
           "floor": 0.5,
           "history": [
             {
@@ -6999,12 +8043,37 @@
               "ceiling": 101.6,
               "measured": 100.2,
               "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 103.2,
+              "measured": 101.8,
+              "reason": "the published forms runtime, optimistic save preconditions and their documentation"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 102.5,
+              "measured": 102,
+              "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 104.9,
+              "measured": 103.5,
+              "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+            },
+            {
+              "date": "2026-12-05",
+              "ceiling": 104,
+              "measured": 103.5,
+              "reason": "ratcheted to measured size plus the floor"
             }
           ]
         }
       }
     },
-    "exampleMaxKB": 230,
+    "$comment": "Example pages load the whole editor. The heaviest (markdown-reference-de.html) measured 235.7 KB brotli after icons became demand-loaded, so the shared example ceiling moved to 237 KB.",
+    "exampleMaxKB": 237,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,
@@ -7013,8 +8082,8 @@
   },
   "assets": {
     "lang": {
-      "maxKB": 50,
-      "maxFileKB": 16
+      "maxKB": 54,
+      "maxFileKB": 17
     },
     "vendor": {
       "maxKB": 900,
@@ -7036,7 +8105,7 @@
   "sources": {
     "README.md": {
       "raw": {
-        "ceiling": 49.9,
+        "ceiling": 49,
         "floor": 1.5,
         "history": [
           {
@@ -7104,13 +8173,19 @@
             "ceiling": 49.9,
             "measured": 47.5,
             "reason": "the documented profile link policy and autolink options"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 49,
+            "measured": 47.5,
+            "reason": "ratcheted to measured size plus the floor"
           }
         ]
       }
     },
     "docs/API.md": {
       "raw": {
-        "ceiling": 73.4,
+        "ceiling": 76.2,
         "floor": 1.5,
         "history": [
           {
@@ -7316,13 +8391,31 @@
             "ceiling": 73.4,
             "measured": 71.88,
             "reason": "the plugin sections moved to their own page, which the index links"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 72.8,
+            "measured": 71.3,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 74.7,
+            "measured": 72.3,
+            "reason": "the published forms runtime, its API reference and the save response guard"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 76.2,
+            "measured": 73.8,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
           }
         ]
       }
     },
     "index.html": {
       "raw": {
-        "ceiling": 25.9,
+        "ceiling": 26.5,
         "floor": 0.5,
         "history": [
           {
@@ -7372,13 +8465,25 @@
             "ceiling": 25.9,
             "measured": 24.61,
             "reason": "the markup switch guard options"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 25.5,
+            "measured": 25,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 26.5,
+            "measured": 25.1,
+            "reason": "the published forms runtime, its API reference and the save response guard"
           }
         ]
       }
     },
     "docs/PLUGIN-REFERENCE.md": {
       "raw": {
-        "ceiling": 71.9,
+        "ceiling": 73.8,
         "floor": 1.5,
         "history": [
           {
@@ -7410,21 +8515,45 @@
             "ceiling": 71.9,
             "measured": 69.5,
             "reason": "the forms submission, validation, privacy, templates, drafts and right-to-left follow-up batch"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 73.3,
+            "measured": 70.9,
+            "reason": "the published forms runtime, optimistic save preconditions and their documentation"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 72.6,
+            "measured": 71.1,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 74.7,
+            "measured": 72.3,
+            "reason": "save conflict/cross-tab reliability, advanced form conditions, runtime accessibility/idempotency and published-form styles"
+          },
+          {
+            "date": "2026-12-05",
+            "ceiling": 73.8,
+            "measured": 72.3,
+            "reason": "ratcheted to measured size plus the floor"
           }
         ]
       }
     }
   },
   "plugins": {
-    "$comment": "The forms plugin carries a builder, an element editor, validation, conditional fields and draft storage, at 41.1 KB minified and 10.9 KB brotli. The ceilings leave room for one focused follow-up without letting the trimmed batch keep its old slack.",
-    "maxEachKB": 46,
+    "$comment": "The forms plugin carries a builder, an element editor, validation, conditional fields and draft storage, at 44.3 KB minified. The totals include the standalone forms-runtime module that published pages use without the editor.",
+    "maxEachKB": 47,
     "growthKB": 2,
-    "maxEachBrotliKB": 12,
-    "totalMinifiedKB": 244,
-    "totalBrotliKB": 79
+    "maxEachBrotliKB": 12.5,
+    "totalMinifiedKB": 256,
+    "totalBrotliKB": 83
   },
   "pack": {
-    "maxPackedKB": 2450,
+    "maxPackedKB": 2550,
     "maxUnpackedMB": 9,
     "maxMapKB": 2850,
     "maxFiles": 320
@@ -7443,12 +8572,13 @@
   },
   "requestOverheadBytes": 300,
   "duplicates": {
-    "maxTotalBytes": 14000,
+    "maxTotalBytes": 15000,
     "maxRunTokens": 90,
     "maxPairBytes": 300
   },
   "runtime": {
-    "startupMaxRequests": 115,
+    "startupMaxRequests": 110,
+    "startupMaxIconRequests": 74,
     "forbiddenStartup": [
       "vendor/fm.min.js",
       "vendor/fm.min.css",
@@ -7469,7 +8599,7 @@
   },
   "types": {
     "$comment": "index.d.ts, the declarations a TypeScript user downloads. One cap rather than a ceiling and a floor, because the file is too small for a floor to be a meaningful part of it; scripts/file-caps.mjs measures both this and `styles`.",
-    "maxKB": 43
+    "maxKB": 44.8
   },
   "styles": {
     "$comment": "The example pages' shared chrome. A reader downloads these with every demo, so they are capped like the shipped stylesheet instead of growing a rule at a time unbudgeted. Raw bytes, one cap per file.",

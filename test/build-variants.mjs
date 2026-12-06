@@ -51,11 +51,15 @@ try {
       ok: !!ed,
       tableButton: !!ed.root.querySelector('button[data-cmd="table"]'),
       tableCommand: ed.hasCommand('table'),
+      icons: Object.keys(ed._icons).filter((n) => n.indexOf('table-') === 0),
+      requests: performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /\/icons\/table-[a-z-]+\.svg$/.test(n)),
       html: ed.getHTML()
     };
   });
   check('lite: an editor starts', lite.ok);
   check('lite: the table button and command are absent', !lite.tableButton && !lite.tableCommand);
+  check('lite: no contextual table icon is fetched or kept', lite.icons.length === 0 && lite.requests.length === 0,
+    JSON.stringify({ kept: lite.icons, requested: lite.requests }));
   check('lite: editing and sanitising still work', /<strong>Lite<\/strong>/.test(lite.html) || /<b>Lite<\/b>/.test(lite.html), lite.html);
   check('lite: no page errors', errs.length === 0, errs.slice(0, 2).join(' | '));
 
@@ -76,10 +80,14 @@ try {
     return {
       toolbar: ['search', 'wordcount', 'toc'].filter((n) => ed.hasCommand(n) || !!ed.root.querySelector('button[data-cmd="' + n + '"]')),
       plugins: Object.keys(ed.plugins),
+      icons: Object.keys(ed._icons).filter((n) => n.indexOf('table-') === 0),
+      requests: performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /\/icons\/table-[a-z-]+\.svg$/.test(n)),
       html: ed.getHTML()
     };
   });
   check('full: the bundle starts an editor with plugins', full.plugins.length === 3, full.plugins.join(','));
+  check('full: startup keeps the contextual table icons unloaded', full.icons.length === 0 && full.requests.length === 0,
+    JSON.stringify({ kept: full.icons, requested: full.requests }));
   check('full: plugin commands reach the toolbar', full.toolbar.length >= 2, full.toolbar.join(','));
   check('full: editing works', /Full/.test(full.html));
   check('full: no page errors', ferrs.length === 0, ferrs.slice(0, 2).join(' | '));

@@ -155,6 +155,35 @@ try {
   });
   check('the save control reports progress and completion', !save.missing && save.saving.busy === 'true' && /Saving/.test(save.saving.label) && /Saved/.test(save.saved), save);
 
+  // Icon loading: one request per file even when two names share it, and a failure is retried
+  // rather than cached for the life of the page.
+  const iconLoading = await page.evaluate(async () => {
+    const ed = window.auroraEditors.top;
+    const originalFetch = window.fetch;
+    let dedupeCalls = 0;
+    ed.options.icons['probe-shared'] = '/icons/bold.svg?probe=shared';
+    ed.options.icons['probe-shared-two'] = '/icons/bold.svg?probe=shared';
+    window.fetch = function (url) {
+      if (String(url).indexOf('probe=shared') >= 0) dedupeCalls++;
+      return originalFetch.apply(this, arguments);
+    };
+    const shared = await Promise.all([
+      ed._ensureIcons(['probe-shared'], true),
+      ed._ensureIcons(['probe-shared-two'], true)
+    ]);
+    window.fetch = originalFetch;
+    ed.options.icons['probe-missing'] = '/icons/__missing-probe__.svg';
+    const bad = await ed._ensureIcons(['probe-missing'], true);
+    const cachedBad = await ed._ensureIcons(['probe-missing'], false);
+    ed.options.icons['probe-missing'] = '/icons/bold.svg?probe=retry';
+    const good = await ed._ensureIcons(['probe-missing'], true);
+    return { shared, dedupeCalls, bad, cachedBad, good, loaded: !!ed._icons['probe-missing'] };
+  });
+  check('concurrent requests for one icon are deduplicated',
+    iconLoading.shared.every(Boolean) && iconLoading.dedupeCalls === 1, iconLoading);
+  check('a failed icon is retried instead of being cached forever',
+    iconLoading.bad === false && iconLoading.cachedBad === false && iconLoading.good === true && iconLoading.loaded, iconLoading);
+
   const linkBar = await page.evaluate(async () => {
     const ed = window.auroraEditors.top;
     ed.setHTML('<p><a href="https://example.com">Example</a></p>');
@@ -181,9 +210,20 @@ try {
     document.dispatchEvent(new Event('selectionchange'));
     await new Promise((r2) => setTimeout(r2, 80));
     const bar = ed._contextBar;
-    return { visible: !!bar && !bar.hidden, buttons: bar ? [...bar.querySelectorAll('[data-cmd]')].map((b) => b.dataset.cmd) : [] };
+    // The table icons load on first use; the bar rebuilds itself once they arrive.
+    for (let i = 0; i < 100; i++) {
+      const drawn = bar ? [...bar.querySelectorAll('[data-cmd]')] : [];
+      if (drawn.length && drawn.every((b) => b.querySelector('svg'))) break;
+      await new Promise((r3) => setTimeout(r3, 20));
+    }
+    return {
+      visible: !!bar && !bar.hidden,
+      buttons: bar ? [...bar.querySelectorAll('[data-cmd]')].map((b) => b.dataset.cmd) : [],
+      icons: bar ? [...bar.querySelectorAll('[data-cmd]')].map((b) => !!b.querySelector('svg')) : []
+    };
   });
   check('a table cell gets its row/column tools', context.visible && context.buttons.includes('tableRowAbove') && context.buttons.includes('tableColDelete'), context);
+  check('the table caret bar gets an icon for every tool', context.icons.length === 6 && context.icons.every(Boolean), JSON.stringify(context));
 
   check('no page errors', errors.length === 0, errors.join('; '));
 } finally {

@@ -15,8 +15,9 @@ const check = (name, pass, detail) => {
 
 const pageFile = path.join(ROOT, '_forms-test.html');
 fs.writeFileSync(pageFile, `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>forms</title>
-<link rel="stylesheet" href="/dist/auroradocs.min.css"></head><body><div id="host"></div><div id="seed"></div>
+<link rel="stylesheet" href="/dist/auroradocs.min.css"></head><body><div id="host"></div><div id="seed"></div><div id="de"></div>
 <script src="/dist/auroradocs.min.js"></script>
+<script src="/plugins/forms-runtime/aurora-forms-runtime.js"></script>
 <script src="/plugins/forms/aurora-forms.js"></script>
 <script>
 window.ready = AuroraDocs.create('#host', { id: 'forms-test', iconPath: '/icons/', langPath: '/lang/',
@@ -26,6 +27,10 @@ window.ready = AuroraDocs.create('#host', { id: 'forms-test', iconPath: '/icons/
 window.seedReady = AuroraDocs.create('#seed', { id: 'forms-seed', iconPath: '/icons/', langPath: '/lang/',
   plugins: ['forms'], initialContent: '<div class="ad-form-block"><form class="ad-form" method="post" target="_self"><div class="ad-form-field"><label for="seed_source">Source</label><select id="seed_source" name="source"><option value="Search">Search</option><option value="Other">Other</option></select></div><div class="ad-form-field" data-ad-show-if="source=Other"><label for="seed_other">Other source</label><input id="seed_other" name="other" type="text"></div><div class="ad-form-actions"><button type="submit" class="ad-form-submit" name="submit">Send</button></div></form></div>' }).then(function (ed) {
   window.seedEd = ed; window.seedPlugin = ed.getPlugin('forms'); return true;
+});
+window.deReady = AuroraDocs.create('#de', { id: 'forms-de', lang: 'de', iconPath: '/icons/', langPath: '/lang/',
+  plugins: ['forms'], initialContent: '<p>Deutsch.</p>' }).then(function (ed) {
+  window.deEd = ed; window.dePlugin = ed.getPlugin('forms'); return true;
 });
 </script></body></html>`);
 
@@ -40,7 +45,8 @@ const rowCount = () => p.locator('.aurora-dialog[data-modal="forms"] [data-forms
 
 try {
   await p.goto(BASE + '/_forms-test.html', { waitUntil: 'load' });
-  await p.waitForFunction(() => window.forms && window.ed && window.seedEd && window.seedPlugin, null, { timeout: 15000 });
+  await p.waitForFunction(() => window.forms && window.ed && window.seedEd && window.seedPlugin
+    && window.deEd && window.dePlugin, null, { timeout: 15000 });
 
   // A saved document's conditional fields must be applied on load, without touching a control.
   const seeded = await p.evaluate(() => {
@@ -198,6 +204,189 @@ try {
   check('a hidden conditional field is left out of the payload',
     !('other' in conditional.beforeValues) && conditional.beforeValues.source === 'Search',
     JSON.stringify(conditional.beforeValues));
+
+  // A condition must name another field, not itself, and the graph must not loop.
+  const badConditions = await p.evaluate(() => {
+    const before = window.forms.forms().length;
+    const notices = [];
+    const original = window.ed.notify;
+    window.ed.notify = function (message, kind) { notices.push(String(message)); return original.call(this, message, kind); };
+    const base = { type: 'submit', label: 'Send', name: 'submit' };
+    const missing = window.forms.insertForm({ action: '/bad', elements: [
+      { type: 'text', label: 'A', name: 'a', showIf: 'nowhere' }, base
+    ] });
+    const self = window.forms.insertForm({ action: '/bad', elements: [
+      { type: 'text', label: 'Loop', name: 'loop', showIf: 'loop' }, base
+    ] });
+    const cycle = window.forms.insertForm({ action: '/bad', elements: [
+      { type: 'text', label: 'A', name: 'a', showIf: 'b' },
+      { type: 'text', label: 'B', name: 'b', showIf: 'a' }, base
+    ] });
+    window.ed.notify = original;
+    return { before, after: window.forms.forms().length, missing: !!missing, self: !!self, cycle: !!cycle, notices };
+  });
+  check('a condition must name another field',
+    badConditions.missing === false && badConditions.after === badConditions.before
+      && badConditions.notices.some((n) => /not a field/i.test(n)), JSON.stringify(badConditions));
+  check('a field cannot depend on itself',
+    badConditions.self === false && badConditions.notices.some((n) => /itself/i.test(n)), JSON.stringify(badConditions));
+  check('conditional fields cannot loop',
+    badConditions.cycle === false && badConditions.notices.some((n) => /loop/i.test(n)), JSON.stringify(badConditions));
+
+  // The event payload matches FormData's line-ending normalisation.
+  const lineEndings = await p.evaluate(() => {
+    const form = window.forms.insertForm({ action: '/lines', elements: [
+      { type: 'textarea', label: 'Lines', name: 'lines' },
+      { type: 'submit', label: 'Send', name: 'submit' }
+    ] });
+    const area = form.querySelector('[name="lines"]');
+    Object.defineProperty(area, 'value', { configurable: true, value: 'one\r\ntwo\rthree' });
+    return window.forms.serialize(form).values.lines;
+  });
+  check('serialize normalises CRLF and CR to LF', lineEndings === 'one\ntwo\nthree', JSON.stringify(lineEndings));
+
+  // The advanced expression uses the same runtime engine as a published page: OR, AND and the
+  // contains/starts/not operators all apply while the builder is open.
+  const advanced = await p.evaluate(() => {
+    const form = window.forms.insertForm({ action: '/advanced', elements: [
+      { type: 'select', label: 'Source', name: 'source', options: ['One', 'Two'] },
+      { type: 'text', label: 'Code', name: 'code' },
+      { type: 'text', label: 'Advanced', name: 'advanced', showIfExpression: 'source=Two | code~=vip' },
+      { type: 'text', label: 'Strict', name: 'strict', showIfExpression: 'source=Two & code^=vip' },
+      { type: 'submit', label: 'Send', name: 'submit' }
+    ] });
+    const wrap = (name) => form.querySelector('[name="' + name + '"]').closest('[data-ad-show-if]');
+    const set = (name, value) => {
+      const control = form.querySelector('[name="' + name + '"]');
+      control.value = value;
+      control.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const read = () => ({ advanced: wrap('advanced') ? wrap('advanced').hidden : null, strict: wrap('strict') ? wrap('strict').hidden : null });
+    const initial = read();
+    set('code', 'vip-123');
+    const withCode = read();
+    set('source', 'Two');
+    const both = read();
+    set('source', 'One');
+    const one = read();
+    return {
+      attr: wrap('advanced') ? wrap('advanced').getAttribute('data-ad-show-if') : null,
+      html: form ? form.outerHTML.slice(0, 1200) : 'no form',
+      initial, withCode, both, one
+    };
+  });
+  check('an advanced OR/contains expression is stored verbatim',
+    advanced.attr === 'source=Two | code~=vip', advanced.attr);
+  check('an advanced expression hides until one OR branch matches',
+    advanced.initial.advanced === true && advanced.withCode.advanced === false
+      && advanced.both.advanced === false, JSON.stringify(advanced));
+  check('AND and starts-with apply in one expression',
+    advanced.initial.strict === true && advanced.withCode.strict === true
+      && advanced.both.strict === false && advanced.one.strict === true, JSON.stringify(advanced));
+
+  const shared = await p.evaluate(() => {
+    const form = document.querySelector('form[action="/advanced"]');
+    const original = window.AuroraFormsRuntime.apply;
+    let calls = 0;
+    window.AuroraFormsRuntime.apply = function (root) { calls++; return original.call(this, root); };
+    window.forms.applyConditions(form);
+    window.AuroraFormsRuntime.apply = original;
+    return calls;
+  });
+  check('the builder applies conditions through the shared runtime', shared === 1, String(shared));
+
+  const badExpression = await p.evaluate(() => {
+    const notices = [];
+    const original = window.ed.notify;
+    window.ed.notify = function (message, kind) { notices.push(String(message)); return original.call(this, message, kind); };
+    const before = window.forms.forms().length;
+    const missing = window.forms.insertForm({ action: '/bad-expression', elements: [
+      { type: 'text', label: 'A', name: 'a', showIfExpression: 'nowhere=1' },
+      { type: 'submit', label: 'Send', name: 'submit' }
+    ] });
+    const cycle = window.forms.insertForm({ action: '/bad-expression', elements: [
+      { type: 'text', label: 'A', name: 'a', showIfExpression: 'b=1 & c=2' },
+      { type: 'text', label: 'B', name: 'b', showIfExpression: 'a=1 | c=3' },
+      { type: 'text', label: 'C', name: 'c' },
+      { type: 'submit', label: 'Send', name: 'submit' }
+    ] });
+    window.ed.notify = original;
+    return { before, after: window.forms.forms().length, missing: !!missing, cycle: !!cycle, notices };
+  });
+  check('an advanced condition must name existing fields',
+    badExpression.missing === false && badExpression.after === badExpression.before
+      && badExpression.notices.some((n) => /not a field/i.test(n)), JSON.stringify(badExpression));
+  check('an advanced condition cannot create a cycle',
+    badExpression.cycle === false && badExpression.notices.some((n) => /loop/i.test(n)),
+    JSON.stringify(badExpression));
+
+  const schema = await p.evaluate(() => {
+    const form = document.querySelector('form[action="/advanced"]');
+    const code = form.querySelector('[name="code"]');
+    code.setAttribute('required', '');
+    code.setAttribute('minlength', '3');
+    code.setAttribute('maxlength', '12');
+    code.setAttribute('pattern', '[a-z0-9-]+');
+    return window.forms.schema(form);
+  });
+  const byName = Object.fromEntries((schema && schema.fields || []).map((f) => [f.name, f]));
+  check('schema() describes the form and every editable field',
+    schema && schema.version === 1 && schema.action === '/advanced' && schema.method === 'post'
+      && !!byName.source && !!byName.code && !!byName.advanced && !!byName.strict
+      && !byName.submit, JSON.stringify(schema));
+  check('schema() carries options, required, limits, pattern and the raw condition',
+    byName.source.options.join(',') === 'One,Two' && byName.code.required === true
+      && byName.code.minLength === 3 && byName.code.maxLength === 12
+      && byName.code.pattern === '[a-z0-9-]+'
+      && byName.advanced.condition === 'source=Two | code~=vip'
+      && byName.strict.condition === 'source=Two & code^=vip', JSON.stringify(schema));
+
+  // The sanitizer's legacy expression allowlist is being widened in parallel; this direct DOM
+  // check still proves the shared engine handles not-equals and starts-with in the editor.
+  const operators = await p.evaluate(() => {
+    const form = document.querySelector('form[action="/advanced"]');
+    const wrapper = form.querySelector('[name="strict"]').closest('.ad-form-field');
+    const source = form.querySelector('[name="source"]');
+    const code = form.querySelector('[name="code"]');
+    wrapper.setAttribute('data-ad-show-if', 'source!=One & code^=vip');
+    source.value = 'One'; code.value = 'vip-1';
+    window.forms.applyConditions(form);
+    const one = wrapper.hidden;
+    source.value = 'Two';
+    window.forms.applyConditions(form);
+    return { one, two: wrapper.hidden };
+  });
+  check('shared conditions evaluate not-equals and starts-with',
+    operators.one === true && operators.two === false, JSON.stringify(operators));
+
+  // A change inside one form applies that form's conditions, not every form in the document.
+  const scoped = await p.evaluate(() => {
+    const make = (source) => window.forms.insertForm({ action: '/scoped-' + source, elements: [
+      { type: 'select', label: 'Source', name: 'source', options: ['One', 'Two'] },
+      { type: 'text', label: 'Other', name: 'other', showIf: 'source', showIfValue: 'Two' },
+      { type: 'submit', label: 'Send', name: 'submit' }
+    ] });
+    const first = make('a');
+    const second = make('b');
+    const otherWrapper = second.querySelector('[data-ad-show-if]');
+    let reads = 0;
+    const original = otherWrapper.getAttribute;
+    otherWrapper.getAttribute = function (name) {
+      if (name === 'data-ad-show-if') reads++;
+      return original.call(this, name);
+    };
+    const select = first.querySelector('[name="source"]');
+    select.value = 'Two';
+    window.ed.emit('change', { target: select });
+    otherWrapper.getAttribute = original;
+    return {
+      first: first.querySelector('[data-ad-show-if]').hidden,
+      second: second.querySelector('[data-ad-show-if]').hidden,
+      reads
+    };
+  });
+  check('a controller change applies only its own form',
+    scoped.first === false && scoped.second === true && scoped.reads === 0, JSON.stringify(scoped));
 
   // Accessible validation, serialisation and the submit event.
   const pipeline = await p.evaluate(() => {
@@ -366,6 +555,36 @@ try {
       && above.first === '/above', JSON.stringify(above));
   check('the existing form below keeps its settings',
     above.oldStillSecond === true && above.oldAction === above.oldActionAfter, JSON.stringify(above));
+
+  // Generated copy follows the editor language, not the English template literals.
+  await p.evaluate(() => window.dePlugin.openBuilder());
+  await dialog('forms').waitFor({ state: 'visible', timeout: 5000 });
+  await field('template').selectOption('contact');
+  await p.locator('[data-forms-action="apply-template"]').click();
+  const deLabels = await p.locator('.aurora-dialog[data-modal="forms"] .ad-form-element-label').allTextContents();
+  check('German templates fill the builder with German labels',
+    deLabels.includes('Nachricht') && !deLabels.includes('Message'), deLabels.join(', '));
+  await p.locator('[data-forms-action="insert-form"]').click();
+  await dialog('forms').waitFor({ state: 'detached', timeout: 5000 });
+  const deInserted = await p.evaluate(() => {
+    const forms = window.dePlugin.forms();
+    const form = forms[forms.length - 1];
+    return {
+      labels: Array.prototype.map.call(form.querySelectorAll('label'), (l) => l.textContent.trim()),
+      submit: form.querySelector('button[type="submit"]').textContent.trim()
+    };
+  });
+  check('a German template inserts German labels',
+    deInserted.labels.includes('Nachricht') && deInserted.submit === 'Nachricht senden', JSON.stringify(deInserted));
+  const deDefault = await p.evaluate(() => {
+    const form = window.dePlugin.insertForm({ action: '/de' });
+    return {
+      labels: Array.prototype.map.call(form.querySelectorAll('.ad-form-field label'), (l) => l.textContent.trim()),
+      submit: form.querySelector('button[type="submit"]').textContent.trim()
+    };
+  });
+  check('German default fields and submit use German labels',
+    deDefault.labels.includes('Name') && deDefault.submit === 'Senden', JSON.stringify(deDefault));
 
   // A new form keeps an unsaved draft, and the survey template fills the builder.
   await p.evaluate(() => window.ed.exec('forms'));
