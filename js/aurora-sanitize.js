@@ -339,6 +339,19 @@
   }
 
   /** True when the URL is safe. allowSvgData is set only for an <img> source (see SAFE_SCHEME_IMG). */
+  // The conditional expression grammar the forms runtime evaluates. Terms are field names with an
+  // optional operator and value; `&` is AND, `|` is OR. Keep this in step with sanitize.php and
+  // server/render.mjs: a saved form must not lose a valid expression during a round trip.
+  function safeShowIf(value) {
+    var text = String(value == null ? '' : value).trim();
+    if (!text || text.length > 500 || /[\u0000-\u001F\u007F<>]/.test(text)) return false;
+    return text.split('|').every(function (group) {
+      return group.split('&').every(function (term) {
+        return /^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,63}(?:(?:!=|~=|\^=|\$=|=)[^&|]{0,160})?$/.test(term.trim());
+      });
+    });
+  }
+
   function safeUrl(value, allowSvgData) {
     var v = String(value || '').replace(/[\u0000-\u001F\u007F\s]+/g, '');
     if (!v) return false;
@@ -451,8 +464,7 @@
         return;
       }
       // The conditional selector decides behaviour later, so pin it to a field name and value.
-      if (an === 'data-ad-show-if' &&
-          !/^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,63}=[^\u0000-\u001F\u007F<>]{0,160}$/.test(attr.value)) {
+      if (an === 'data-ad-show-if' && !safeShowIf(attr.value)) {
         el.removeAttribute(attr.name);
         return;
       }

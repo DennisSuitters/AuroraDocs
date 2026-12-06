@@ -123,6 +123,14 @@ export function isSafeUrl(value, opts = {}) {
   return SAFE_URL.test(v);
 }
 
+// The same conditional expression grammar as the browser and PHP sanitizers.
+function safeShowIf(value) {
+  const text = String(value == null ? '' : value).trim();
+  if (!text || text.length > 500 || /[\u0000-\u001F\u007F<>]/.test(text)) return false;
+  return text.split('|').every((group) => group.split('&').every((term) =>
+    /^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,63}(?:(?:!=|~=|\^=|\$=|=)[^&|]{0,160})?$/.test(term.trim())));
+}
+
 function cleanStyle(css) {
   const kept = [];
   for (const decl of String(css || '').split(';')) {
@@ -151,8 +159,7 @@ function cleanAttrs(tag, rawAttrs, issues, opts = {}) {
     const an = name.toLowerCase();
     if (an.indexOf('on') === 0) { issues.push({ level: 'warning', message: 'dropped event handler ' + an }); continue; }
     if (!allowed.includes(an) && !DATA_ATTR.test(an)) continue;
-    if (an === 'data-ad-show-if'
-      && !/^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,63}=[^\u0000-\u001F\u007F<>]{0,160}$/.test(value)) {
+    if (an === 'data-ad-show-if' && !safeShowIf(value)) {
       issues.push({ level: 'warning', message: 'dropped invalid ' + an });
       continue;
     }
@@ -258,6 +265,7 @@ export function sanitize(html, opts = {}) {
   const dropWithContent = opts.dropWithContent || DROP_WITH_CONTENT;
   let out = '';
   const stack = [];
+  let skippedForms = 0;
 
   const closeTo = (name) => {
     const at = stack.lastIndexOf(name);
@@ -286,6 +294,7 @@ export function sanitize(html, opts = {}) {
       const end = input.indexOf('>', lt);
       if (end < 0) break;
       const name = input.slice(lt + 2, end).trim().toLowerCase();
+      if (name === 'form' && skippedForms > 0) { skippedForms -= 1; i = end + 1; continue; }
       closeTo(name);
       i = end + 1;
       continue;
@@ -294,6 +303,13 @@ export function sanitize(html, opts = {}) {
     const tag = parseTag(input, lt + 1);
     if (!tag) { out += '&lt;'; i = lt + 1; continue; }
     i = tag.end;
+
+    // Nested forms are invalid; keep the outer form and fold the inner one's controls into it.
+    if (tag.name === 'form' && stack.includes('form')) {
+      skippedForms += 1;
+      issues.push({ level: 'warning', message: 'dropped nested <form>' });
+      continue;
+    }
 
     if (dropWithContent.has(tag.name)) {
       // Skip the whole element, including nesting of the same name, so its body cannot leak out.

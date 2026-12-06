@@ -66,6 +66,7 @@ The Blocks picker is the `snippets` plugin, not the `blocks` plugin: its source 
 | `link-check` | `plugins/link-check/aurora-link-check.js` | — | `markdown-reference-de`, `new-features` |
 | `a11y-check` | `plugins/a11y-check/aurora-a11y-check.js` | — | `markdown-reference-de`, `new-features` |
 | `forms` | `plugins/forms/aurora-forms.js` | — | — |
+| `forms-runtime` | `plugins/forms-runtime/aurora-forms-runtime.js` | — | — |
 | `direction` | `plugins/direction/aurora-direction.js` | — | `markdown-reference-de`, `new-features` |
 | `google-fonts` | `plugins/google-fonts/aurora-google-fonts.js` | — | `google-fonts`, `markdown-reference-de` |
 
@@ -658,8 +659,15 @@ The builder inserts `<form class="ad-form">` with the fields wrapped in
   records that as `data-ad-show-if="field=value"` on the field wrapper, and the plugin shows or
   hides the field as the reader types. The same conditions are applied when a saved document loads
   and after content is replaced, so a reader never sees every field until touching a control.
-  Hidden fields are not serialised and are skipped by validation. The `survey` template uses this
-  for its "Other" answer.
+  Hidden fields are not serialised and are skipped by validation. A condition must name another
+  field in the form: a missing name, a self-reference or a loop is refused in the builder and by
+  `insertForm()`, instead of hiding a field forever. The `survey` template uses this for its
+  "Other" answer.
+
+  The field editor also offers an **Advanced condition** expression. `&` means AND, `|` means OR,
+  and terms may use `!=`, `~=` (contains), `^=` (starts with), `$=` (ends with) or a bare field name
+  (truthy): `plan=pro & seats!=1`, `source=Other | source=Search`. The editor and the published
+  runtime share the same parser; descriptions still show the legacy `field=value` form.
 
 **Validation.** `validate(form)` checks every visible control with the browser's constraint
   validation, writes the plugin's own translated messages, marks the control `aria-invalid`, focuses
@@ -675,8 +683,12 @@ The builder inserts `<form class="ad-form">` with the fields wrapped in
 | `'event'` | Cancel the submit, validate, then emit `formsubmit` on the editor with the destination and values. |
 
 `serialize(form)` returns `{ action, method, target, dir, values }`, where repeated
-  names become arrays and disabled or unchecked controls are left out. `submit(form)` validates,
-  then emits `formsubmit` with that payload and returns `{ ok, payload }` (or `{ ok: false, errors }`).
+  names become arrays, disabled or unchecked controls are left out, hidden conditional fields are
+  skipped and line endings are normalized the way `FormData` normalizes them. `submit(form)`
+  validates, then emits `formsubmit` with that payload and returns `{ ok, payload }` (or
+  `{ ok: false, errors }`). `forms.schema(form)` returns a version-1 description of every field
+  (`name`, `type`, `required`, lengths, `pattern`, `options` and the raw `condition`) that a host
+  can save next to the form for server-side validation.
 
 **Trust and privacy.** The builder names the host an action sends data to. A cross-origin action
   shows a warning and needs the **I trust this destination** confirmation before the form is
@@ -685,14 +697,45 @@ The builder inserts `<form class="ad-form">` with the fields wrapped in
   credentials, payment or identity numbers, and defaults autofill to `off`. Password and file
   inputs are never offered, and the sanitiser drops both types.
 
-**Templates and drafts.** A new form starts blank, contact, sign-up or survey. While a
-  new form is being built, closing the builder keeps the unfinished shape on this device; the next
-  builder shows **Restore draft** and **Discard**. Nothing is stored for an existing form, and a
-  successful insert clears the draft.
+**Templates and drafts.** A new form starts blank, contact, sign-up or survey. Template labels,
+  option text and default field labels are translated, so a German builder does not insert an
+  English form. While a new form is being built, closing the builder keeps the unfinished shape on
+  this device; the next builder shows **Restore draft** and **Discard**. Nothing is stored for an
+  existing form, and a successful insert clears the draft.
 
 **Direction.** A form can inherit the page's direction or set `dir="ltr"` or `dir="rtl"` itself.
   Labels, help text and option rows are bidi-safe, so a right-to-left form reads correctly inside a
   left-to-right page (and the reverse). The plugin ships English and German strings.
+
+**Published forms.** A saved page has no editor to apply conditions or validate a submit. Load the
+  small standalone runtime after the markup (or use the full bundle):
+
+```html
+<link rel="stylesheet" href="plugins/forms-runtime/aurora-forms-runtime.css">
+<script src="plugins/forms-runtime/aurora-forms-runtime.js"></script>
+<script>
+  document.addEventListener('aurora:formsubmit', function (event) {
+    event.preventDefault();
+    fetch('/contact', { method: 'POST', body: new FormData(event.detail.form) })
+      .then(function (response) { return response.json(); })
+      .then(function (body) { event.detail.settle(body.ok, body.message); })
+      .catch(function () { event.detail.settle(false); });
+  });
+</script>
+```
+
+The runtime injects `aurora-forms-runtime.css` from its own script URL when standalone (opt out
+  with `data-aurora-no-css`). It applies conditions on load, input, reset and bfcache restore;
+  serializes only visible controls; validates with a linked error summary and localized messages;
+  and dispatches `aurora:formsubmit` with `{ form, payload, idempotency, settle }`. The runtime adds
+  an `_idempotency` hidden field and marks the form busy, so a receiver can discard duplicate sends;
+  `pending()` and `settle()` control that state. If no listener prevents the event, a valid form
+  keeps its normal native submit, so the runtime never silently disables a form. Call
+  `AuroraFormsRuntime.attach(root)` explicitly when the script must run beside an editor.
+  `serialize()`, `validate()`, `submit()`, `parseCondition()` and `conditionHolds()` are available
+  too. The example server at `examples/forms-endpoint/server.mjs` shows the server-side checks a
+  published form still needs: same origin, schema, required fields, size and field limits, CSRF,
+  idempotency, a honeypot and a rate limit.
 
 Right-click a field inside the editor for quick edits: **Edit field**, **Duplicate**, **Add element
   after** and **Remove**. The same actions are available from the builder. The form itself opens in

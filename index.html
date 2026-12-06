@@ -233,7 +233,15 @@
     field: 'content',             // form-data field name, and the form field written in button mode
     markupField: null,            // optional second field carrying 'html', 'plain' or 'email'
     submitBy: 'ajax',             // 'ajax' posts to url; 'button' writes field and submits the enclosing &lt;form&gt;
-    onSave: null                  // function(html, editor) after a successful save
+    onSave: null,                 // function(html, editor) after a successful save
+    headers: null,                // extra headers, or function(html, editor) returning them
+    etag: null,                   // initial version token sent as If-Match
+    ifNoneMatch: null,            // send If-None-Match (for example '*') for create-only saves
+    onConflict: null,             // function(info, editor) on 412
+    conflict: null,               // 'prompt' opens the built-in conflict panel
+    conflictUrl: null,            // GET route for Reload; defaults to url with ?id=
+    crossTab: false,              // BroadcastChannel warning when another tab saves
+    signal: null                  // optional AbortSignal for an in-flight save
   },
   autosave: null,                 // null: off. true, or the object form:
   // autosave: { interval: 30000 },                            // ms between saves; needs save.url
@@ -345,6 +353,7 @@
 <script src="plugins/a11y-check/aurora-a11y-check.js"></script>
 <script src="plugins/direction/aurora-direction.js"></script>
 <script src="plugins/google-fonts/aurora-google-fonts.js"></script>
+<script src="plugins/forms-runtime/aurora-forms-runtime.js"></script>
 <script src="plugins/forms/aurora-forms.js"></script>
 <script src="js/aurora-demo.js"></script>
 </body>

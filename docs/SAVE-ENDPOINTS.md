@@ -12,12 +12,15 @@ Two reference endpoints ship with the project and are exercised on every test ru
 ```bash
 # The PHP demo refuses to run without this, so a copied folder is not an open write endpoint.
 AURORA_DEMO_ENABLED=1 php -S 127.0.0.1:8080
-node examples/save-endpoint/server.mjs   # 127.0.0.1:8099 by default
+AURORA_DEMO_ENABLED=1 node examples/save-endpoint/server.mjs   # 127.0.0.1:8099 by default
 ```
 
 Copy one, replace the write with your database or CMS, and keep the sanitising step. The flag is a
-guard against publishing a demo by accident, not authentication: see
-[security notes](../SECURITY-NOTES.md) for what a real deployment still needs.
+  guard against publishing a demo by accident, not authentication: see
+  [security notes](../SECURITY-NOTES.md) for what a real deployment still needs. Both references
+  accept optional `ALLOWED_ORIGIN` and `AURORA_SAVE_CSRF`; when the token is set, send it as
+  `X-Aurora-CSRF` (the editor can add that through `save.headers`). A present mismatching `Origin`
+  is refused.
 
 ## The contract
 
@@ -61,7 +64,9 @@ header and in `checksum`, and a save can send it back.
 | Request | Meaning |
 | --- | --- |
 | `If-Match: "sha256:…"` | Save only if the stored HTML still has that checksum. |
-| `expectedChecksum` form field | The same value for a native form post that cannot set headers. |
+| `If-Match: *` | Update only when a document already exists. |
+| `If-None-Match: *` | Create only when no document exists yet. |
+| `expectedChecksum` form field | The same checksum value for a native form post that cannot set headers. |
 
 A failed precondition answers `412` with `{ ok: false, id, error: 'conflict', current }`, where
   `current` is the checksum now on the server (`null` when nothing is stored). The stored HTML
@@ -69,17 +74,30 @@ A failed precondition answers `412` with `{ ok: false, id, error: 'conflict', cu
   next write can use it without another read.
 
 Both references serialise the precondition check and the write per document. The Node endpoint
-  queues saves for the same id, and the PHP endpoint holds an exclusive `flock` on `<id>.lock` from
-  the check through the last sidecar write. Two requests carrying the same `If-Match` therefore
-  cannot both pass: the second waits, sees the first save's checksum and answers `412`. The
-  concurrent-request check starts the PHP endpoint with several workers and asserts one `200` and
-  one `412`, so the guard is exercised by more than a single-threaded server.
+  uses an atomic lock directory under the save folder, so separate Node processes (not just
+  requests in one process) take turns; the PHP endpoint holds an exclusive `flock` on `<id>.lock`.
+  A `GET` takes the same lock, so a reader never pairs new HTML with an old checksum or sidecar.
+  Two requests carrying the same `If-Match` therefore cannot both pass: the second waits, sees the
+  first save's checksum and answers `412`. The checks start a second Node process and several PHP
+  workers, and assert one `200` and one `412`.
+
+The Node lock directory carries an owner token and refreshes its mtime while the save runs, so a
+  slow legitimate write is not mistaken for a crash; release only removes a directory that still
+  carries this holder's token. `AURORA_SAVE_DELAY_MS` is a test-only seam: it holds the lock for
+  that many milliseconds after reading the checksum, so the concurrent-save check can force the
+  overlap. Leave it unset in production.
 
 ```js
 AuroraDocs.create('#editor', {
   id: 'handbook',
-  save: { url: '/api/pages/handbook', method: 'POST' }
+  save: {
+    url: '/api/pages/handbook', method: 'POST', etag: initialETag,
+    onConflict: function (info) {
+      // GET the current document, then let the writer reload or overwrite deliberately.
+    }
+  }
 });
+editor.on('saveconflict', function (info) { /* info.status, info.etag, info.html */ });
 ```
 
 ## Node, in full
@@ -148,7 +166,23 @@ The complete version of this endpoint, with load, atomic writes, size limits and
   sanitises again and builds no editor.
 - **Do not trust `content-type` alone**; parse failures are `400`, not a stored empty document.
 
+## Receiving form submissions
+
+`examples/forms-endpoint/server.mjs` is the published-form companion. It requires
+  `AURORA_FORMS_ENABLED=1`, checks same origin, body and field limits, a honeypot and a per-IP rate
+  limit. It also accepts `AURORA_FORMS_CSRF` (send `X-Aurora-CSRF` or `_csrf`), deduplicates an
+  `_idempotency` key, and loads a JSON schema from `FORMS_SCHEMA` or `examples/forms-endpoint/schema.json`.
+  The schema has `{ version: 1, fields: [{ name, type, required, minLength, maxLength, pattern,
+  options, condition }] }`; `condition` uses the same expression grammar as the runtime, so a
+  required field hidden by a condition is not required. Generate one from the builder with
+  `editor.getPlugin('forms').schema(form)`.
+
+The runtime adds `_idempotency` and exposes `settle()`: disable duplicate sends while a request is
+  pending, then call `settle(form, true|false, message)` when the fetch finishes. A repeated key
+  answers `{ ok: true, duplicate: true }` without processing the submission again.
+
 `test/save-endpoints.mjs` starts both reference servers and posts the historical bypass payloads at
-them, so a regression fails the suite rather than shipping. `test/package-install.mjs` proves the
+  them, so a regression fails the suite rather than shipping. `test/forms-endpoint.mjs` covers the
+  form receiver, schema, CSRF and idempotency paths. `test/package-install.mjs` proves the
 sanitiser is in the published package; keep `sanitizer/` in your deployment even if you use the Node
 endpoint.

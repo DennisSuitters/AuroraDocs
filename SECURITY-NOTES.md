@@ -17,15 +17,20 @@ above to the PHP endpoint and to the Node reference endpoint in
 [`examples/save-endpoint/server.mjs`](examples/save-endpoint/server.mjs), and fails if any
 survives. Keep that check passing if you change either endpoint.
 
-The endpoint is still a demo: it has no authentication, no authorisation and no CSRF
-protection, and it writes into `filemanager/saved/`. Put it behind your session layer, or
-copy the sanitising step into your own endpoint, before exposing it.
+The save endpoint is still a demo: it has no authentication or authorisation, and it writes into
+`filemanager/saved/`. `ALLOWED_ORIGIN` and `AURORA_SAVE_CSRF` add origin and token checks, but they
+are not a substitute for your session and ownership layer. Copy the sanitising step into your own
+endpoint before exposing it.
 
-Neither demo endpoint runs at all unless the operator opts in: both `filemanager/save.php` and
-`revisions/index.php` answer `403` unless the server was started with `AURORA_DEMO_ENABLED=1`.
-Copying the folder onto a web server therefore does not publish an open write endpoint by
-accident. `test/save-endpoints.mjs` checks both states: the refusal without the variable, and
-the sanitising behaviour with it.
+The demo endpoints run only when the operator opts in: `filemanager/save.php`,
+`examples/save-endpoint/server.mjs` and `revisions/index.php` answer `403` unless the server was
+started with `AURORA_DEMO_ENABLED=1`; `examples/forms-endpoint/server.mjs` needs
+`AURORA_FORMS_ENABLED=1`. Copying a folder onto a web server therefore does not publish an open
+write endpoint by accident. `AURORA_FORMS_CSRF` and `_idempotency` guard repeated or forged form
+posts, but a real receiver still needs its own authorisation and duplicate store.
+
+`test/save-endpoints.mjs` checks both save-endpoint states (refusal without the variable,
+sanitising with it), and `test/forms-endpoint.mjs` does the same for the forms receiver.
 
 ## Responsive image attributes — reviewed
 

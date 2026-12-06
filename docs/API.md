@@ -206,6 +206,26 @@ These are the methods on an editor instance, grouped by what they act on:
 `save.markupField` writes the profile (`'html'`, `'plain'` or `'email'`) into a second hidden form
   field, and the ajax save posts it beside the content, so a server can tell what it received.
 
+**Optimistic concurrency.** `save.etag` seeds the version token, for example the `ETag` from the
+  initial `GET`. A successful ajax save adopts the response's `ETag`, and the next save sends it as
+  `If-Match`; `save.headers` (an object or `function(html, editor)`) adds other headers, and a host
+  `If-Match` wins. A `412` is a conflict, not a generic failure: `save()` rejects with
+  `status: 412`, `etag` and `conflict: true`, emits `saveconflict` with `{ status, etag, html }`, and
+  calls `save.onConflict(info, editor)`. The draft is left in place, so the host can fetch the
+  current document and let the writer reload, compare or overwrite deliberately. A 2xx response
+  with JSON `{ ok: false }` is also a rejection: it does not clear the draft or claim “Saved”.
+
+  Identical `save()` calls while one request is in flight share that promise; a call with newer
+  HTML queues behind it. The earlier response cannot clear newer content or replace a newer ETag.
+  `save.ifNoneMatch` sends a create-only precondition, `save.signal` and `destroy()` abort a
+  request, and `save.crossTab` warns this tab when another tab saves the same id (`remotesave`).
+
+  With `save.conflict: 'prompt'`, a `412` opens a built-in accessible panel: **Reload current**
+  GETs `save.conflictUrl` (or `save.url` with `?id=`) and adopts the server document and ETag;
+  **Overwrite with mine** adopts the server token and saves the current draft; **Save a copy**
+  posts the draft under a fresh id without a precondition; **Keep my draft** closes the panel.
+  `savereload` reports a reload without emitting a false `save`, and `savecopy` carries the copy id.
+
 Form controls that live inside the editor's container — hidden fields such as a CSRF token, and
   buttons — are form state, not document content: they stay in the container through initialisation,
   in every save mode. `form.reset()` puts the content the editor started with back and marks it
@@ -383,7 +403,11 @@ Subscribe with `editor.on(name, fn)` and remove with `editor.off(name, fn)`. Lis
 | `ready` | editor | The editor has been built. |
 | `change` | `{ html }` | The content changes. |
 | `state` | `{ dirty }` | The dirty state changes. |
-| `save` | `{ html }` | A save succeeds. Fired from `save()`, after the POST or the immediate resolve. |
+| `save` | `{ html, response? }` | A save succeeds. Fired from `save()`, after the POST or the immediate resolve. |
+| `saveconflict` | `{ status, etag, html, response? }` | A save lost its `If-Match` precondition (`412`). |
+| `savereload` | `{ html, etag }` | The conflict panel's Reload action adopted the server document. |
+| `savecopy` | `{ id, html, response? }` | The conflict panel saved the draft under a fresh id. |
+| `remotesave` | `{ etag, html, id }` | Another tab announced a successful save for this editor id. |
 | `data` | `{ key, value }` | `setData` is called. |
 | `focus` / `blur` | editor | The editing area gains or loses focus. |
 | `modechange` | `'wysiwyg'` or `'code'` | The mode changes. |
@@ -428,9 +452,10 @@ editor.addCommand({
 
 A button shows the icon named by its `icon` field, from `iconPath`, when one is given. Otherwise it
   uses the command's own name, so a command called `templates` shows `icons/templates.svg`. A
-  command with no matching file shows its text label instead. Icons named by a command are loaded at
-  start-up, so a new icon must be listed in `AuroraDocs.ICON_NAMES` (or given by the `icons` option)
-  to be found.
+  command with no matching file shows its text label instead. An icon is fetched the first time a
+  control that draws it is built, and a command added after the editor started loads its icon then,
+  so a new icon must be listed in `AuroraDocs.ICON_NAMES` (or given by the `icons` option) to be
+  found. A request that fails is retried later rather than remembered as missing.
 
 ## Toolbar order
 
@@ -829,6 +854,32 @@ Methods: `checkAltText()` returns the sources of the images that need text; `alt
   `setAltPromptEnabled(on)`.
 
 ## Plugins
+
+### Forms runtime
+
+The `forms-runtime` module applies a saved form's conditional fields without an editor. It is in
+  `dist/auroradocs.full.js` and as `plugins/forms-runtime/aurora-forms-runtime.js`; the `forms`
+  plugin loads it before itself, and a published page can load it alone:
+
+```html
+<script src="plugins/forms-runtime/aurora-forms-runtime.js"></script>
+```
+
+It auto-attaches once, applies `data-ad-show-if` on load and on input, and listens for submit. The
+  `AuroraFormsRuntime` global exposes `attach(root)`, `detach(root)`, `apply(root)`, `serialize(form)`,
+  `validate(form, { focus, summary })`, `submit(form)`, `pending(form, on, message)`, `settle(form,
+  ok, message)`, `parseCondition`, `conditionHolds` and `setStrings`. `serialize` returns the same
+  shape as the forms plugin and matches `FormData` for visible controls. A submit emits
+  `aurora:formsubmit` with `{ form, payload, idempotency, settle }`; a listener that calls
+  `event.preventDefault()` takes over the request, while a valid form with no listener keeps its
+  native submit. `settle()` clears the pending state and announces success or failure. Validation
+  adds a linked `role="alert"` summary, `aria-describedby` error text and localized messages from
+  the document language. The runtime re-applies conditions on reset and `pageshow`.
+
+  Condition expressions support `field=value`, `&` (AND), `|` (OR), `!=`, `~=` (contains), `^=`
+  (starts with), `$=` (ends with) and a bare field (truthy). `test/forms-runtime.mjs` exercises the
+  published-page path, `aurora-forms-runtime.css` supplies the standalone layout, and
+  `examples/forms-endpoint/server.mjs` is a guarded, schema-aware receiver.
 
 The plugin reference — every shipped plugin, its options and its API — has its own page:
 [Plugin reference](PLUGIN-REFERENCE.md). The sections that used to live here are listed below in the

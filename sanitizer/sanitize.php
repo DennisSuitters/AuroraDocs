@@ -148,6 +148,23 @@ function aurora_sanitize_srcset(string $value): bool
     return true;
 }
 
+/** The conditional expression grammar shared with the browser sanitizer and server renderer. */
+function aurora_sanitize_show_if(string $value): bool
+{
+    $text = trim($value);
+    if ($text === '' || strlen($text) > 500 || preg_match('/[\x00-\x1F\x7F<>]/', $text)) {
+        return false;
+    }
+    foreach (explode('|', $text) as $group) {
+        foreach (explode('&', $group) as $term) {
+            if (!preg_match('#^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,63}(?:(?:!=|~=|\^=|\$=|=)[^&|]{0,160})?$#', trim($term))) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 /** Keeps the attributes of one element that the policy allows, and cleans their values. */
 function aurora_sanitize_attributes(DOMElement $el, string $tag, array $policy): void
 {
@@ -170,9 +187,12 @@ function aurora_sanitize_attributes(DOMElement $el, string $tag, array $policy):
             $el->removeAttribute($rawName);
             continue;
         }
-        // The conditional selector decides behaviour later, so pin it to a field name and value.
-        if ($name === 'data-ad-show-if'
-            && !preg_match('~^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,63}=[^\x00-\x1F\x7F<>]{0,160}$~', $value)) {
+        // The conditional selector decides behaviour later, so pin it to the expression grammar.
+        if ($name === 'data-ad-show-if' && !aurora_sanitize_show_if($value)) {
+            $el->removeAttribute($rawName);
+            continue;
+        }
+        if (!aurora_sanitize_form_attribute($el, $tag, $name, $value)) {
             $el->removeAttribute($rawName);
             continue;
         }
@@ -218,6 +238,56 @@ function aurora_sanitize_attributes(DOMElement $el, string $tag, array $policy):
             $el->removeAttribute('target');
         }
     }
+}
+
+/** Form controls keep only the attributes the browser sanitiser leaves on them. */
+function aurora_sanitize_form_attribute(DOMElement $el, string $tag, string $name, string $value): bool
+{
+    static $inputTypes = ['text' => 1, 'email' => 1, 'search' => 1, 'tel' => 1, 'url' => 1,
+        'number' => 1, 'range' => 1, 'date' => 1, 'time' => 1, 'datetime-local' => 1,
+        'month' => 1, 'week' => 1, 'color' => 1, 'checkbox' => 1, 'radio' => 1,
+        'submit' => 1, 'reset' => 1, 'button' => 1];
+    static $enctypes = ['application/x-www-form-urlencoded' => 1, 'multipart/form-data' => 1, 'text/plain' => 1];
+    $formName = '~^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,63}$~';
+    if ($tag === 'form') {
+        if ($name === 'method') {
+            $method = strtolower($value);
+            if ($method !== '' && $method !== 'get' && $method !== 'post') return false;
+        } elseif ($name === 'target') {
+            if ($value !== '' && !in_array($value, ['_self', '_blank', '_parent', '_top'], true)) return false;
+            if ($value === '_blank') $el->setAttribute('rel', 'noopener noreferrer');
+        } elseif ($name === 'enctype' && $value !== '' && !isset($enctypes[strtolower($value)])) {
+            return false;
+        }
+    }
+    if ($tag === 'input' && $name === 'type') {
+        $type = strtolower($value);
+        if (!isset($inputTypes[$type])) return false;
+        if ($type !== 'text') $el->setAttribute('type', $type);
+    }
+    if ($tag === 'button') {
+        if ($name === 'type' && !in_array(strtolower($value), ['submit', 'reset', 'button'], true)) return false;
+        if ($name === 'formmethod') {
+            $method = strtolower($value);
+            if ($method !== '' && $method !== 'get' && $method !== 'post') return false;
+        }
+        if ($name === 'formtarget' && $value !== ''
+            && !in_array($value, ['_self', '_blank', '_parent', '_top'], true)) return false;
+    }
+    if (in_array($tag, ['input', 'select', 'textarea', 'button'], true) && $name === 'name'
+        && !preg_match($formName, $value)) return false;
+    if ($tag === 'label' && $name === 'for' && !preg_match($formName, $value)) return false;
+    if ($tag === 'input' && $name === 'list' && !preg_match($formName, $value)) return false;
+    if (in_array($name, ['rows', 'cols', 'size', 'minlength', 'maxlength'], true)) {
+        if (!is_numeric($value)) return false;
+        $n = (float) $value;
+        if ($n < 0 || $n > 10000) return false;
+        $el->setAttribute($name, (string) (int) floor($n));
+    }
+    if (in_array($name, ['min', 'max', 'step'], true)
+        && (strlen($value) > 40 || preg_match('~[\x00-\x1F\x7F<>]~', $value))) return false;
+    if ($name === 'pattern' && (strlen($value) > 200 || preg_match('~[\x00-\x1F\x7F]~', $value))) return false;
+    return true;
 }
 
 /** True when the iframe is a plain YouTube embed; its attributes are then fixed. */
@@ -303,11 +373,29 @@ function aurora_sanitize_html(string $html, array $custom = []): string
         return '';
     }
     aurora_sanitize_children($body, $policy);
+    aurora_sanitize_flatten_forms($body);
     $out = '';
     foreach ($body->childNodes as $child) {
         $out .= $dom->saveHTML($child);
     }
     return $out;
+}
+
+/** Keeps one form when invalid nesting produced siblings: move the extra controls into the first. */
+function aurora_sanitize_flatten_forms(DOMNode $root): void
+{
+    $forms = [];
+    foreach ($root->ownerDocument->getElementsByTagName('form') as $form) {
+        $forms[] = $form;
+    }
+    for ($i = 1; $i < count($forms); $i++) {
+        $extra = $forms[$i];
+        $first = $forms[0];
+        while ($extra->firstChild !== null) {
+            $first->appendChild($extra->firstChild);
+        }
+        if ($extra->parentNode !== null) $extra->parentNode->removeChild($extra);
+    }
 }
 
 // CLI mode, used by the test suite: reads {"cases":[{"html": "...", "custom": {...}}]} on stdin

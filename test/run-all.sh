@@ -248,6 +248,8 @@ run sanitizer-parity     node sanitizer-parity.mjs
 run profile-parity       node profile-parity.mjs
 run forms                 node forms.mjs
 run forms-layout          node forms-layout.mjs
+run forms-runtime         node forms-runtime.mjs
+run forms-a11y            node forms-a11y.mjs
 run link-check           node link-check.mjs
 run link-check-policy    node link-check-policy.mjs
 run link-types           node link-types.mjs
@@ -284,6 +286,7 @@ run aspect-lock          node lock-ratio.mjs
 run toolbar-autohide     node autohide.mjs
 run date-format          node date-format.mjs
 run toolbar-icons        node toolbar-audit.mjs
+run icon-set             node icon-set.mjs
 run toolbar-groups       node toolbar-groups.mjs
 run toolbar-advanced     node toolbar-advanced.mjs
 run youtube-iframe-rule  node iframe-rule.mjs
@@ -343,6 +346,7 @@ run ribbon-advanced      node ribbon-advanced.mjs
 run ribbon-layout        node ribbon-layout.mjs
 run followups             node followups.mjs
 run save-form             node save-form.mjs
+run save-conflict         node save-conflict.mjs
 run figure-sweep          node figure-sweep.mjs
 run image-dialog         node image-dialog.mjs
 run css-isolation        node css-isolation.mjs
@@ -373,6 +377,7 @@ if command -v php >/dev/null 2>&1; then
 else
   skip save-endpoints "php CLI not found"
 fi
+run forms-endpoint       node forms-endpoint.mjs
 run plugin-min           node plugin-min.mjs
 run builder              node builder.mjs
 run build-builder        node ../scripts/build-builder.mjs --check

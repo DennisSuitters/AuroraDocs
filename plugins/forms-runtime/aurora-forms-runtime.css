@@ -1,0 +1,90 @@
+/* Published-form styles. Load this beside aurora-forms-runtime.js when the page does not already
+ * provide its own form CSS. The runtime injects it from the script URL unless data-aurora-no-css
+ * is set on the script tag. */
+.ad-form {
+  box-sizing: border-box;
+  max-width: 44rem;
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid #d6d9de;
+  border-radius: 8px;
+  color: #1f2328;
+  background: #fff;
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.ad-form *, .ad-form *::before, .ad-form *::after { box-sizing: border-box; }
+.ad-form-field { margin: 0 0 0.85rem; }
+.ad-form-field[hidden], .ad-form-actions[hidden], .ad-form-errors[hidden] {
+  display: none !important;
+}
+.ad-form-field > label, .ad-form-field > legend {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+}
+.ad-form-field > legend { padding: 0; }
+.ad-form-choice { display: block; margin: 0.2rem 0; font-weight: 400; }
+.ad-form input:not([type="checkbox"]):not([type="radio"]),
+.ad-form select,
+.ad-form textarea {
+  display: block;
+  width: 100%;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid #b8bdc5;
+  border-radius: 5px;
+  color: inherit;
+  background: #fff;
+  font: inherit;
+}
+.ad-form textarea { min-height: 6rem; resize: vertical; }
+.ad-form input:focus, .ad-form select:focus, .ad-form textarea:focus,
+.ad-form button:focus, .ad-form a:focus {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+}
+.ad-form input[aria-invalid="true"], .ad-form select[aria-invalid="true"],
+.ad-form textarea[aria-invalid="true"] { border-color: #b91c1c; }
+.ad-form-help { margin-top: 0.25rem; color: #59636e; font-size: 0.875rem; }
+.ad-form-error-text { margin-top: 0.25rem; color: #b91c1c; font-size: 0.875rem; }
+.ad-form-errors {
+  margin: 0 0 0.85rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid #b91c1c;
+  border-inline-start-width: 4px;
+  border-radius: 5px;
+  color: #7f1d1d;
+  background: #fef2f2;
+}
+.ad-form-errors-title { margin: 0 0 0.35rem; font-weight: 700; }
+.ad-form-errors ul { margin: 0; padding-inline-start: 1.1rem; }
+.ad-form-errors a { color: inherit; }
+.ad-form-actions { margin-top: 1rem; }
+.ad-form-submit {
+  padding: 0.5rem 1rem;
+  border: 1px solid #1d4ed8;
+  border-radius: 6px;
+  color: #fff;
+  background: #1d4ed8;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ad-form-submit:hover { background: #1e40af; }
+.ad-form-submit:disabled { opacity: 0.65; cursor: wait; }
+.ad-form-status { min-height: 1.3em; margin-top: 0.6rem; color: #59636e; }
+.ad-form-status.is-ok { color: #166534; }
+.ad-form-status.is-error { color: #b91c1c; }
+.ad-form[aria-busy="true"] { cursor: progress; }
+.ad-form[dir="rtl"] { text-align: right; }
+@media (prefers-color-scheme: dark) {
+  .ad-form { border-color: #3b424c; color: #e6e8eb; background: #171a1f; }
+  .ad-form input:not([type="checkbox"]):not([type="radio"]),
+  .ad-form select, .ad-form textarea { border-color: #4b5563; color: inherit; background: #101318; }
+  .ad-form-help, .ad-form-status { color: #aab2bd; }
+  .ad-form-errors { border-color: #f87171; color: #fecaca; background: #3b1717; }
+  .ad-form-error-text, .ad-form-status.is-error { color: #fca5a5; }
+  .ad-form-status.is-ok { color: #86efac; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-form * { scroll-behavior: auto; }
+}

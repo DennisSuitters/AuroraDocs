@@ -27,6 +27,13 @@ const paths = requests.map((u) => new URL(u).pathname);
 const startup = [...paths];
 check('startup stays inside its request budget', startup.length <= budget.startupMaxRequests,
   startup.length + ' of ' + budget.startupMaxRequests);
+// Icons are demand-loaded: start-up fetches only the files the drawn controls need, and never the
+// contextual table set.
+const startupIcons = startup.filter((u) => /\/icons\/[^/]+\.svg$/.test(u));
+check('startup fetches no contextual table icon', startupIcons.every((u) => !/\/icons\/table-[a-z-]+\.svg$/.test(u)),
+  startupIcons.filter((u) => /\/table-/.test(u)).join(', '));
+check('startup fetches only the icons a drawn control needs', startupIcons.length <= budget.startupMaxIconRequests,
+  startupIcons.length + ' of ' + budget.startupMaxIconRequests);
 const forbidden = (budget.forbiddenStartup || []).filter((f) => paths.some((u) => u.endsWith('/' + f)));
 check('no feature-only asset is fetched at startup', forbidden.length === 0, forbidden.join(', '));
 check('startup makes no third-party request', requests.every((u) => u.startsWith(BASE) || u.startsWith('data:')),

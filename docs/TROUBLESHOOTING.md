@@ -55,10 +55,11 @@ is scoped to `.aurora`, but a page-wide rule such as `button { … }` can still 
 stylesheet re-asserts its own form controls at the end, so load it after your site CSS. See
 [embedding in a host page](API.md#security) for the isolation layer.
 
-Icons are fetched from `iconPath` (default `icons/`), one SVG per command, and a missing icon is not
-an error: the button falls back to its text label. That is why a wrong `iconPath` or a `file://` page
-shows a toolbar of words. Set `iconPath` to the folder you copied, or pass `icons: { bold: '<svg …>' }`
-to inline them. Custom icons are on the [options page](OPTIONS.md#editing-and-content).
+Icons are fetched from `iconPath` (default `icons/`), one SVG per command, when a control that uses
+the icon is first drawn, and a missing icon is not an error: the button falls back to its text label.
+That is why a wrong `iconPath` or a `file://` page shows a toolbar of words. Set `iconPath` to the
+folder you copied, or pass `icons: { bold: '<svg …>' }` to inline them. Custom icons are described
+on the [options page](OPTIONS.md#icons).
 
 ## A dialog does not open, or opens unstyled
 

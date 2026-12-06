@@ -9,6 +9,7 @@
  * rebuilds the generated pages once. Doing this by hand used to append one changelog line per
  * ceiling, which made changelog.html stale and forced another docs build between each raise.
  */
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -63,6 +64,15 @@ function overages(text) {
   return found;
 }
 
+/** A short content hash, recorded with a source raise so an unchanged file cannot be raised twice. */
+function contentHash(name) {
+  try {
+    return crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, name))).digest('hex').slice(0, 12);
+  } catch (error) {
+    return null;
+  }
+}
+
 function changelogLine() {
   return '- Size budget: reconciled ceilings were raised for ' + reason + '.';
 }
@@ -87,6 +97,7 @@ function rebuildDocs() {
 }
 
 let total = 0;
+let skipped = 0;
 for (let round = 0; round < maxRounds; round++) {
   const result = check();
   const found = overages(result.out);
@@ -116,12 +127,24 @@ for (let round = 0; round < maxRounds; round++) {
     } else {
       const ceiling = Math.round((item.measured + item.floor + 0.9) * 100) / 100;
       if (!(ceiling > item.measured + item.floor)) continue;
+      // Documentation and other source files are measured directly. An unchanged file that is over
+      // its ceiling is a stale measurement, not growth: re-measure it rather than handing it more
+      // headroom it did not earn. This is what used to raise untouched files in a batch.
+      const hash = budget.sources && budget.sources[item.file] ? contentHash(item.file) : null;
+      if (hash) {
+        const last = Array.isArray(rule.history) ? rule.history[rule.history.length - 1] : null;
+        if (last && last.hash === hash) {
+          console.log('sizes:reconcile: ' + item.file + ' is over budget but unchanged since its last raise; run `npm run sizes:write` to re-measure instead of granting headroom.');
+          skipped++;
+          continue;
+        }
+      }
       rule.ceiling = ceiling;
       if (Array.isArray(rule.history)) {
         const last = rule.history[rule.history.length - 1];
-        if (!last || last.ceiling !== ceiling || last.reason !== reason) {
-          rule.history.push({ date: new Date().toISOString().slice(0, 10), ceiling, measured: item.measured, reason });
-        }
+        const entry = { date: new Date().toISOString().slice(0, 10), ceiling, measured: item.measured, reason };
+        if (hash) entry.hash = hash;
+        if (!last || last.ceiling !== ceiling || last.reason !== reason) rule.history.push(entry);
       }
     }
     touched++;
@@ -137,4 +160,5 @@ for (let round = 0; round < maxRounds; round++) {
     break;
   }
 }
-console.log((dryRun ? 'would reconcile ' : 'reconciled ') + total + ' ceiling(s)');
+console.log((dryRun ? 'would reconcile ' : 'reconciled ') + total + ' ceiling(s)'
+  + (skipped ? ', skipped ' + skipped + ' unchanged source(s)' : ''));

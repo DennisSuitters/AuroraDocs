@@ -46,11 +46,33 @@ const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bi
 const p = await b.newPage({ viewport: { width: 1100, height: 800 } });
 const errs = [];
 p.on('pageerror', (e) => errs.push(e.message));
+// The 14 contextual table icons should be fetched on first table use, not at startup.
+const TABLE_ICONS = ['table-row-above', 'table-row-below', 'table-col-left', 'table-col-right',
+  'table-row-delete', 'table-col-delete', 'table-merge-right', 'table-merge-down', 'table-merge',
+  'table-split', 'table-header', 'table-caption', 'table-scope', 'table-delete'];
+const iconRequests = [];
+p.on('request', (r) => {
+  const m = /\/icons\/(table-[a-z-]+)\.svg$/.exec(r.url());
+  if (m) iconRequests.push(m[1]);
+});
 
 try {
   await p.goto(BASE + '/_ribbon-advanced-test.html', { waitUntil: 'load' });
   await p.waitForFunction(() => window.ready, null, { timeout: 15000 });
   await p.evaluate(() => window.ready);
+  check('startup does not fetch the contextual table icons', iconRequests.length === 0, iconRequests.join(', '));
+
+  // Hovering Insert table warms the contextual icons before the Table tab is ever drawn.
+  await p.evaluate(() => {
+    const btn = document.querySelector('#host [data-cmd="table"]');
+    if (btn) btn.dispatchEvent(new PointerEvent('pointerenter'));
+  });
+  await p.waitForFunction((names) => names.every((name) =>
+    performance.getEntriesByType('resource').some((e) => e.name.endsWith('/icons/' + name + '.svg'))),
+    TABLE_ICONS, { timeout: 5000 }).catch(() => {});
+  check('hovering Insert table prefetches the contextual table icons',
+    TABLE_ICONS.every((name) => iconRequests.includes(name)),
+    JSON.stringify(TABLE_ICONS.filter((name) => !iconRequests.includes(name))));
 
   const shell = await p.evaluate(() => {
     const tb = document.querySelector('#host .aurora-toolbar');
@@ -139,7 +161,15 @@ try {
     const contextualClass = !!tableTab && tableTab.classList.contains('aurora-ribbon-tab-contextual');
     const selectedBefore = !!tableTab && tableTab.getAttribute('aria-selected') === 'true';
     if (tableTab) tableTab.click();
-    return { tabs, home, contextualClass, selectedBefore, tabBefore, uiTab: ed.getUIState().tab, commands: Array.from(tb.querySelectorAll('[data-ribbon-panel="table"] [data-cmd]')).map((b) => b.dataset.cmd), selected: tableTab && tableTab.getAttribute('aria-selected') };
+    // The icons arrive after the panel is drawn; the toolbar redraws itself when they do.
+    for (let i = 0; i < 100; i++) {
+      const drawn = Array.from(tb.querySelectorAll('[data-ribbon-panel="table"] [data-cmd]'));
+      if (drawn.length && drawn.every((b) => b.querySelector('svg'))) break;
+      await new Promise((res) => setTimeout(res, 20));
+    }
+    const tableButtons = Array.from(tb.querySelectorAll('[data-ribbon-panel="table"] [data-cmd]'));
+    const selectedTab = tb.querySelector('[data-ribbon-tab="table"]') || tableTab;
+    return { tabs, home, contextualClass, selectedBefore, tabBefore, uiTab: ed.getUIState().tab, commands: tableButtons.map((b) => b.dataset.cmd), selected: selectedTab && selectedTab.getAttribute('aria-selected'), icons: tableButtons.map((b) => { const svg = b.querySelector('svg'); return svg ? svg.innerHTML : ''; }) };
   });
   check('a Table contextual tab appears with table commands', table.tabs.includes('Table') && table.selected === 'true' && table.commands.includes('tableRowAbove') && table.commands.includes('tableCaption'), JSON.stringify(table));
   check('the Table tab is marked as a contextual tab', table.contextualClass, JSON.stringify(table.tabs));
@@ -148,6 +178,12 @@ try {
   check('the Table tab holds row, column, merge and split commands',
     ['tableRowAbove', 'tableRowBelow', 'tableColLeft', 'tableColRight', 'tableRowDelete', 'tableColDelete', 'tableMergeRight', 'tableMergeDown', 'tableMergeSelection', 'tableSplitCell', 'tableDeleteTable'].every((n) => table.commands.includes(n)),
     JSON.stringify(table.commands));
+  check('every Table action has its own icon',
+    table.icons.length === table.commands.length && table.icons.every(Boolean) && new Set(table.icons).size === table.icons.length,
+    JSON.stringify({ commands: table.commands, icons: table.icons.map((i) => i.length) }));
+  check('the first table use fetches all 14 table action icons',
+    TABLE_ICONS.every((n) => iconRequests.includes(n)) && new Set(iconRequests).size === TABLE_ICONS.length,
+    JSON.stringify({ requested: iconRequests, missing: TABLE_ICONS.filter((n) => !iconRequests.includes(n)) }));
   check('Home no longer carries the table commands while the caret is in a table',
     table.home.length > 0 && table.home.every((n) => !/^table/.test(n)), JSON.stringify(table.home.filter((n) => /^table/.test(n))));
 
@@ -181,6 +217,57 @@ try {
     return { header: !!header, scope: header && header.getAttribute('scope') };
   });
   check('the header scope command converts and labels a TH', scope.header && scope.scope === 'col', JSON.stringify(scope));
+
+  // Phone widths fold the table groups behind one button. The flyout must contain them and the
+  // panel must not oscillate between its full and collapsed height while it is open.
+  await p.setViewportSize({ width: 390, height: 844 });
+  const phone = await p.evaluate(async () => {
+    const ed = window.ed;
+    const cell = ed.editable.querySelector('td,th');
+    const r = document.createRange(); r.selectNodeContents(cell); r.collapse(true);
+    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    document.dispatchEvent(new Event('selectionchange'));
+    const visiblePanel = () => ed.toolbar.querySelector('.aurora-ribbon-panel:not([hidden])');
+    for (let i = 0; i < 100; i++) {
+      const panel = visiblePanel();
+      const button = panel && panel.querySelector(':scope > .aurora-ribbon-overflow');
+      if (button && !button.hidden) break;
+      await new Promise((res) => setTimeout(res, 25));
+    }
+    const panel = visiblePanel();
+    const overflow = panel.querySelector(':scope > .aurora-ribbon-overflow');
+    const before = {
+      groups: panel.querySelectorAll(':scope > .aurora-ribbon-group').length,
+      hidden: panel.querySelectorAll(':scope > .aurora-ribbon-group[hidden]').length,
+      visible: !!overflow && !overflow.hidden,
+      label: overflow && overflow.getAttribute('aria-label')
+    };
+    overflow.click();
+    await new Promise((res) => setTimeout(res, 120));
+    const wrap = document.querySelector('.aurora-ribbon-overflow-panel');
+    const flyoutGroups = wrap ? wrap.querySelectorAll(':scope > .aurora-ribbon-group').length : 0;
+    const h1 = panel.getBoundingClientRect().height;
+    await new Promise((res) => setTimeout(res, 200));
+    const h2 = panel.getBoundingClientRect().height;
+    await new Promise((res) => setTimeout(res, 200));
+    const h3 = panel.getBoundingClientRect().height;
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await new Promise((res) => setTimeout(res, 150));
+    const after = {
+      groups: panel.querySelectorAll(':scope > .aurora-ribbon-group').length,
+      overflowVisible: !panel.querySelector(':scope > .aurora-ribbon-overflow').hidden
+    };
+    return { before, flyoutGroups, heights: [h1, h2, h3], after };
+  });
+  await p.setViewportSize({ width: 1100, height: 800 });
+  check('a phone-width Table panel folds groups into More groups',
+    phone.before.visible && phone.before.hidden > 0, JSON.stringify(phone.before));
+  check('the More groups flyout opens with the hidden groups',
+    phone.flyoutGroups === phone.before.hidden, JSON.stringify({ flyout: phone.flyoutGroups, hidden: phone.before.hidden }));
+  check('the panel height stays stable while the flyout is open',
+    phone.heights[0] === phone.heights[1] && phone.heights[1] === phone.heights[2], JSON.stringify(phone.heights));
+  check('closing the flyout restores the groups and the More groups button',
+    phone.after.groups === phone.before.groups && phone.after.overflowVisible, JSON.stringify(phone.after));
 
   const nav = await p.evaluate(() => {
     const ed = window.ed;

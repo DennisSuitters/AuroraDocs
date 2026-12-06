@@ -415,18 +415,18 @@
       return function (ed) { fn.call(ed, arg); };
     };
     var defs = [
-      { name: 'tableRowAbove', group: 'tableRows', label: 'insertRowAbove', icon: 'table', contextual: 'table', ribbonOrder: 10, run: run(this.tableInsertRow, 'above') },
-      { name: 'tableRowBelow', group: 'tableRows', label: 'insertRowBelow', icon: 'table', contextual: 'table', ribbonOrder: 20, run: run(this.tableInsertRow, 'below') },
-      { name: 'tableColLeft', group: 'tableRows', label: 'insertColLeft', icon: 'table', contextual: 'table', ribbonOrder: 30, run: run(this.tableInsertColumn, 'left') },
-      { name: 'tableColRight', group: 'tableRows', label: 'insertColRight', icon: 'table', contextual: 'table', ribbonOrder: 40, run: run(this.tableInsertColumn, 'right') },
-      { name: 'tableRowDelete', group: 'tableRows', label: 'deleteRow', icon: 'table', contextual: 'table', ribbonOrder: 50, run: run(this.tableDeleteRow) },
-      { name: 'tableColDelete', group: 'tableRows', label: 'deleteCol', icon: 'table', contextual: 'table', ribbonOrder: 60, run: run(this.tableDeleteColumn) },
-      { name: 'tableMergeRight', group: 'tableCells', label: 'mergeRight', icon: 'table', contextual: 'table', ribbonOrder: 70, run: run(this.tableMerge, 'right') },
-      { name: 'tableMergeDown', group: 'tableCells', label: 'mergeDown', icon: 'table', contextual: 'table', ribbonOrder: 80, run: run(this.tableMerge, 'down') },
-      { name: 'tableMergeSelection', group: 'tableCells', label: 'mergeSelection', icon: 'table', contextual: 'table', ribbonOrder: 90, run: run(this.tableMerge, 'selection') },
-      { name: 'tableSplitCell', group: 'tableCells', label: 'splitCell', icon: 'table', contextual: 'table', ribbonOrder: 100, run: run(this.tableSplit) },
-      { name: 'tableHeaderRow', group: 'tableData', label: 'toggleHead', icon: 'table', contextual: 'table', ribbonOrder: 110, run: run(this.tableToggleSection, 'thead') },
-      { name: 'tableCaption', group: 'tableData', label: 'tableCaption', icon: 'table', contextual: 'table', ribbonOrder: 120,
+      { name: 'tableRowAbove', group: 'tableRows', label: 'insertRowAbove', icon: 'table-row-above', contextual: 'table', ribbonOrder: 10, run: run(this.tableInsertRow, 'above') },
+      { name: 'tableRowBelow', group: 'tableRows', label: 'insertRowBelow', icon: 'table-row-below', contextual: 'table', ribbonOrder: 20, run: run(this.tableInsertRow, 'below') },
+      { name: 'tableColLeft', group: 'tableRows', label: 'insertColLeft', icon: 'table-col-left', contextual: 'table', ribbonOrder: 30, run: run(this.tableInsertColumn, 'left') },
+      { name: 'tableColRight', group: 'tableRows', label: 'insertColRight', icon: 'table-col-right', contextual: 'table', ribbonOrder: 40, run: run(this.tableInsertColumn, 'right') },
+      { name: 'tableRowDelete', group: 'tableRows', label: 'deleteRow', icon: 'table-row-delete', contextual: 'table', ribbonOrder: 50, run: run(this.tableDeleteRow) },
+      { name: 'tableColDelete', group: 'tableRows', label: 'deleteCol', icon: 'table-col-delete', contextual: 'table', ribbonOrder: 60, run: run(this.tableDeleteColumn) },
+      { name: 'tableMergeRight', group: 'tableCells', label: 'mergeRight', icon: 'table-merge-right', contextual: 'table', ribbonOrder: 70, run: run(this.tableMerge, 'right') },
+      { name: 'tableMergeDown', group: 'tableCells', label: 'mergeDown', icon: 'table-merge-down', contextual: 'table', ribbonOrder: 80, run: run(this.tableMerge, 'down') },
+      { name: 'tableMergeSelection', group: 'tableCells', label: 'mergeSelection', icon: 'table-merge', contextual: 'table', ribbonOrder: 90, run: run(this.tableMerge, 'selection') },
+      { name: 'tableSplitCell', group: 'tableCells', label: 'splitCell', icon: 'table-split', contextual: 'table', ribbonOrder: 100, run: run(this.tableSplit) },
+      { name: 'tableHeaderRow', group: 'tableData', label: 'toggleHead', icon: 'table-header', contextual: 'table', ribbonOrder: 110, run: run(this.tableToggleSection, 'thead') },
+      { name: 'tableCaption', group: 'tableData', label: 'tableCaption', icon: 'table-caption', contextual: 'table', ribbonOrder: 120,
         popover: function (ed) {
           var table = ed._tableAt();
           var input = AuroraDocs.make('input', { type: 'text', value: table && table.caption ? table.caption.textContent : '',
@@ -438,9 +438,9 @@
           input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); apply.click(); } });
           return AuroraDocs.make('div', { class: 'aurora-ribbon-form' }, [input, apply]);
         } },
-      { name: 'tableScope', group: 'tableData', label: 'tableScope', icon: 'table', contextual: 'table', ribbonOrder: 130,
+      { name: 'tableScope', group: 'tableData', label: 'tableScope', icon: 'table-scope', contextual: 'table', ribbonOrder: 130,
         popover: function (ed) { return ed._tableScopePopover(); } },
-      { name: 'tableDeleteTable', group: 'tableData', label: 'deleteTable', icon: 'table', contextual: 'table', ribbonOrder: 140, run: run(this.tableDelete) }
+      { name: 'tableDeleteTable', group: 'tableData', label: 'deleteTable', icon: 'table-delete', contextual: 'table', ribbonOrder: 140, run: run(this.tableDelete) }
     ];
     defs.forEach(function (def) {
       if (self.features[def.name] === false) return;

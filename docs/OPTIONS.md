@@ -85,6 +85,21 @@ const editor = await AuroraDocs.create('#editor', {
 | `codeView` | see below | Source-view settings. |
 | `sanitize` | `{}` | Sanitiser allowlist overrides; see below. |
 
+### Icons
+
+An icon is an SVG file named after its command in `iconPath` (`icons/bold.svg` for `bold`), unless
+`icons` overrides that name with SVG markup or a URL. The editor fetches an icon the first time a
+control that draws it is built, so start-up requests only the icons the current bar shows: a flat
+toolbar does not fetch icons for commands a plugin has not added, a ribbon fetches the icons of its
+panels, and the 14 contextual table actions wait until the caret enters a table (hovering **Insert
+table** preloads them).
+
+A file that cannot be fetched is not remembered as missing: the control keeps its text label and a
+later point in the same page load may retry it. Supplying the markup yourself with
+`icons: { bold: '<svg …>' }` skips the request, which is also how an editor keeps its icons when the
+page is opened from `file://`. Every shipped icon uses a 24 px viewBox with `currentColor`, so it
+follows the toolbar's text colour in the light, dark and high-contrast themes.
+
 ### Markup profiles
 
 `markup` names the document language. It is not a viewer mode: it decides which commands the toolbar
@@ -197,6 +212,14 @@ would have to strip.
 | `markupField` | `null` | A second form field (hidden input in button mode, form-data entry in ajax mode) carrying `'html'`, `'plain'` or `'email'`, so the server knows which profile the content is in. |
 | `submitBy` | `'ajax'` | `'ajax'` posts to `url`; `'button'` writes the sanitised HTML into the form field and submits the enclosing `<form>` with `requestSubmit()`. Button mode validates the form, carries the clicked submitter, and writes the current document on every submit path (toolbar, native submit, Enter or script). No `url` and no autosave in this mode. |
 | `onSave` | `null` | `function(html, editor)` called after a successful save, in addition to the editor-level `onSave`. |
+| `headers` | `null` | An object or `function(html, editor)` adding request headers. A host `If-Match`/`If-None-Match` wins over the editor's precondition. |
+| `etag` | `null` | Initial version token sent as `If-Match`; a successful response replaces it from `ETag`. |
+| `ifNoneMatch` | `null` | Send `If-None-Match` (normally `'*'`) instead of `If-Match`, for a create-only save. |
+| `onConflict` | `null` | `function(info, editor)` called on `412` beside the `saveconflict` event; `info` carries `status`, `etag`, `html` and the parsed response. |
+| `conflict` | `null` | Set `'prompt'` for the built-in Reload / Overwrite / Save a copy / Keep panel on `412`. The default leaves the decision to the host. |
+| `conflictUrl` | `null` | GET route for the panel's Reload action; defaults to `url` with `?id=`. |
+| `crossTab` | `false` | Use a `BroadcastChannel` to warn when another tab saves the same id and emit `remotesave`. It never silently adopts the other tab's token. |
+| `signal` | `null` | Optional `AbortSignal` for an AJAX save; `destroy()` also aborts in-flight saves. |
 
 ### `autosave` object
 

@@ -28,6 +28,25 @@
       }
     },
     {
+      "name": "forms-runtime",
+      "kind": "module",
+      "description": "Applies a saved form's conditional fields and submit events on a published page, without the editor.",
+      "api": "forms-runtime",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "forms-runtime/aurora-forms-runtime.js",
+        "bytes": 19508,
+        "sha256": "9635865c13e48d0bfb41468afe65c6ce8b12fa85a5f461beb25a079a1859cfdf"
+      },
+      "min": {
+        "name": "forms-runtime/aurora-forms-runtime.min.js",
+        "bytes": 10508,
+        "sha256": "9447118ae8f5645eceda7c214755d4038564ec1030be1f52ba846fc9878654bb"
+      }
+    },
+    {
       "name": "spreadsheet-paste",
       "kind": "plugin",
       "description": "Turns a pasted spreadsheet grid into a table.",
@@ -769,18 +788,20 @@
       "kind": "plugin",
       "description": "Build and edit accessible HTML forms with a builder and quick field edits.",
       "api": "forms-plugin",
-      "requires": [],
+      "requires": [
+        "forms-runtime"
+      ],
       "content": null,
       "contentFiles": [],
       "source": {
         "name": "forms/aurora-forms.js",
-        "bytes": 71782,
-        "sha256": "3971c70cd0dd5129a94913b82c932df470eeaf9fd3cdd1c1cdb6428dc985095b"
+        "bytes": 80402,
+        "sha256": "b549ce04a1d0de333e57734f9b88294b1ce887550f47b57219b53337f8fff60a"
       },
       "min": {
         "name": "forms/aurora-forms.min.js",
-        "bytes": 42116,
-        "sha256": "7464717eabf510174ca28d1e804c03f00e86347bd407ae11fc8603ced4fca42f"
+        "bytes": 46946,
+        "sha256": "b0e0ccb8d3c4a18cefbc83c01181ecb63b87713ee70b2cc9ccb34fa3dd858316"
       }
     }
   ]

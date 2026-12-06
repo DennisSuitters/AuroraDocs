@@ -105,8 +105,30 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       formsConditional: 'Show this field only when',
       formsConditionalField: 'Field',
       formsConditionalValue: 'Value',
+      formsConditionalExpression: 'Advanced condition',
       formsConditionalAlways: 'Always show',
       formsConditionalInvalid: 'Choose a field for the condition.',
+      formsConditionalMissing: 'The condition refers to “{field}”, which is not a field in this form.',
+      formsConditionalSelf: 'A field cannot depend on itself.',
+      formsConditionalCycle: 'Conditional fields cannot depend on each other in a loop.',
+      formsDefaultName: 'Name',
+      formsDefaultSend: 'Send',
+      formsTemplateName: 'Name',
+      formsTemplateEmail: 'Email',
+      formsTemplateMessage: 'Message',
+      formsTemplateSendMessage: 'Send message',
+      formsTemplateDisplayName: 'Display name',
+      formsTemplateTerms: 'I agree to the terms',
+      formsTemplateCreateAccount: 'Create account',
+      formsTemplateSource: 'How did you hear about us?',
+      formsTemplateSourceOther: 'Where did you hear about us?',
+      formsTemplateRating: 'Rating (1–5)',
+      formsTemplateComments: 'Comments',
+      formsTemplateSendSurvey: 'Send survey',
+      formsOptionSearch: 'Search',
+      formsOptionSocial: 'Social',
+      formsOptionFriend: 'Friend',
+      formsOptionOther: 'Other',
       formsSave: 'Save',
       formsInsert: 'Insert form',
       formsUpdate: 'Update form',
@@ -217,8 +239,30 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       formsConditional: 'Feld nur anzeigen, wenn',
       formsConditionalField: 'Feld',
       formsConditionalValue: 'Wert',
+      formsConditionalExpression: 'Erweiterte Bedingung',
       formsConditionalAlways: 'Immer anzeigen',
       formsConditionalInvalid: 'Wählen Sie ein Feld für die Bedingung.',
+      formsConditionalMissing: 'Die Bedingung verweist auf „{field}“, das kein Feld in diesem Formular ist.',
+      formsConditionalSelf: 'Ein Feld kann nicht von sich selbst abhängen.',
+      formsConditionalCycle: 'Bedingte Felder können nicht in einer Schleife voneinander abhängen.',
+      formsDefaultName: 'Name',
+      formsDefaultSend: 'Senden',
+      formsTemplateName: 'Name',
+      formsTemplateEmail: 'E-Mail',
+      formsTemplateMessage: 'Nachricht',
+      formsTemplateSendMessage: 'Nachricht senden',
+      formsTemplateDisplayName: 'Anzeigename',
+      formsTemplateTerms: 'Ich stimme den Bedingungen zu',
+      formsTemplateCreateAccount: 'Konto erstellen',
+      formsTemplateSource: 'Wie haben Sie von uns erfahren?',
+      formsTemplateSourceOther: 'Wo haben Sie von uns erfahren?',
+      formsTemplateRating: 'Bewertung (1–5)',
+      formsTemplateComments: 'Kommentare',
+      formsTemplateSendSurvey: 'Umfrage senden',
+      formsOptionSearch: 'Suche',
+      formsOptionSocial: 'Soziale Netzwerke',
+      formsOptionFriend: 'Freund',
+      formsOptionOther: 'Andere',
       formsSave: 'Speichern',
       formsInsert: 'Formular einfügen',
       formsUpdate: 'Formular aktualisieren',
@@ -294,35 +338,35 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
   // A strict form never asks for credentials, payment or identity numbers through a text field.
   var PRIVATE_NAME = /(pass(word|wd)?|pwd|secret|ssn|social|credit|card(number)?|cvv|cvc|iban|account|routing|pin)([_.\[\]-]|$)/i;
   var TEMPLATES = [
-    { id: 'blank', label: 'formsTemplateBlank', submitLabel: 'Send', elements: null },
+    { id: 'blank', label: 'formsTemplateBlank', submitLabelKey: 'formsDefaultSend', elements: null },
     {
-      id: 'contact', label: 'formsTemplateContact', submitLabel: 'Send message',
+      id: 'contact', label: 'formsTemplateContact', submitLabelKey: 'formsTemplateSendMessage',
       elements: [
-        { type: 'text', label: 'Name', name: 'name', required: true, autocomplete: 'name' },
-        { type: 'email', label: 'Email', name: 'email', required: true, autocomplete: 'email' },
-        { type: 'textarea', label: 'Message', name: 'message', required: true, rows: 5 },
-        { type: 'submit', label: 'Send message', name: 'submit' }
+        { type: 'text', labelKey: 'formsTemplateName', name: 'name', required: true, autocomplete: 'name' },
+        { type: 'email', labelKey: 'formsTemplateEmail', name: 'email', required: true, autocomplete: 'email' },
+        { type: 'textarea', labelKey: 'formsTemplateMessage', name: 'message', required: true, rows: 5 },
+        { type: 'submit', labelKey: 'formsTemplateSendMessage', name: 'submit' }
       ]
     },
     {
-      id: 'signup', label: 'formsTemplateSignup', submitLabel: 'Create account',
+      id: 'signup', label: 'formsTemplateSignup', submitLabelKey: 'formsTemplateCreateAccount',
       elements: [
-        { type: 'email', label: 'Email', name: 'email', required: true, autocomplete: 'email' },
-        { type: 'text', label: 'Display name', name: 'display_name', required: true, autocomplete: 'name' },
-        { type: 'checkbox', label: 'I agree to the terms', name: 'terms', required: true },
-        { type: 'submit', label: 'Create account', name: 'submit' }
+        { type: 'email', labelKey: 'formsTemplateEmail', name: 'email', required: true, autocomplete: 'email' },
+        { type: 'text', labelKey: 'formsTemplateDisplayName', name: 'display_name', required: true, autocomplete: 'name' },
+        { type: 'checkbox', labelKey: 'formsTemplateTerms', name: 'terms', required: true },
+        { type: 'submit', labelKey: 'formsTemplateCreateAccount', name: 'submit' }
       ]
     },
     {
-      id: 'survey', label: 'formsTemplateSurvey', submitLabel: 'Send survey',
+      id: 'survey', label: 'formsTemplateSurvey', submitLabelKey: 'formsTemplateSendSurvey',
       elements: [
-        { type: 'select', label: 'How did you hear about us?', name: 'source', required: false,
-          options: ['Search', 'Social', 'Friend', 'Other'] },
-        { type: 'text', label: 'Where did you hear about us?', name: 'source_other', required: false,
+        { type: 'select', labelKey: 'formsTemplateSource', name: 'source', required: false,
+          optionKeys: ['formsOptionSearch', 'formsOptionSocial', 'formsOptionFriend', 'formsOptionOther'] },
+        { type: 'text', labelKey: 'formsTemplateSourceOther', name: 'source_other', required: false,
           showIf: 'source', showIfValue: 'Other' },
-        { type: 'number', label: 'Rating (1–5)', name: 'rating', required: true, min: '1', max: '5', step: '1' },
-        { type: 'textarea', label: 'Comments', name: 'comments', required: false, rows: 4 },
-        { type: 'submit', label: 'Send survey', name: 'submit' }
+        { type: 'number', labelKey: 'formsTemplateRating', name: 'rating', required: true, min: '1', max: '5', step: '1' },
+        { type: 'textarea', labelKey: 'formsTemplateComments', name: 'comments', required: false, rows: 4 },
+        { type: 'submit', labelKey: 'formsTemplateSendSurvey', name: 'submit' }
       ]
     }
   ];
@@ -419,10 +463,28 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     }
   }
 
-  function defaultElements() {
+  // Templates and defaults name their copy by key, so a German editor inserts German labels and
+  // options while the English output stays exactly as before.
+  function localiseElements(elements, t) {
+    return (elements || []).map(function (item) {
+      var out = Object.assign({}, item);
+      if (out.labelKey) { out.label = t(out.labelKey); delete out.labelKey; }
+      if (out.optionKeys) {
+        out.options = out.optionKeys.map(function (key) { return t(key); });
+        delete out.optionKeys;
+      }
+      return out;
+    });
+  }
+
+  function defaultElements(t) {
     return [
-      Object.assign(blankElement('text'), { label: 'Name', name: 'name', required: true }),
-      Object.assign(blankElement('submit'), { label: 'Send', name: 'submit' })
+      Object.assign(blankElement('text'), {
+        label: t ? t('formsDefaultName') : 'Name', name: 'name', required: true
+      }),
+      Object.assign(blankElement('submit'), {
+        label: t ? t('formsDefaultSend') : 'Send', name: 'submit'
+      })
     ];
   }
 
@@ -444,7 +506,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     return {
       type: type || 'text', label: '', name: '', placeholder: '', help: '', value: '',
       required: false, options: [], autocomplete: '', min: '', max: '', step: '',
-      pattern: '', rows: '', showIf: '', showIfValue: ''
+      pattern: '', rows: '', showIf: '', showIfValue: '', showIfExpression: ''
     };
   }
 
@@ -473,6 +535,13 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     if (!autocomplete && cfg.privacy === 'strict') autocomplete = 'off';
     var showIf = source.showIf ? validName(source.showIf) : null;
     if (source.showIf && !showIf) return { ok: false, error: 'formsConditionalInvalid' };
+    var showIfExpression = cleanText(source.showIfExpression).slice(0, 300);
+    if (showIfExpression) {
+      var runtime = window.AuroraFormsRuntime;
+      if (!runtime || !runtime.parseCondition || !runtime.parseCondition(showIfExpression)) {
+        return { ok: false, error: 'formsConditionalInvalid' };
+      }
+    }
     var value = cleanValue(source.value, 500);
     if (type === 'select') {
       if (value && options.indexOf(value) < 0) value = '';
@@ -506,9 +575,68 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         pattern: pattern,
         rows: rows,
         showIf: showIf || '',
-        showIfValue: showIf ? cleanText(source.showIfValue).slice(0, 160) : ''
+        showIfValue: showIf ? cleanText(source.showIfValue).slice(0, 160) : '',
+        showIfExpression: showIfExpression
       }
     };
+  }
+
+  // A condition is only meaningful when it points at another field in this form and the graph has
+  // no loop. A typo otherwise hides the field forever, and a cycle leaves both fields undecidable.
+  function conditionText(item) {
+    if (!item) return '';
+    if (item.showIfExpression) return item.showIfExpression;
+    return item.showIf ? item.showIf + '=' + item.showIfValue : '';
+  }
+
+  function conditionNames(item) {
+    var raw = conditionText(item);
+    if (!raw) return [];
+    var runtime = window.AuroraFormsRuntime;
+    var parsed = runtime && runtime.parseCondition ? runtime.parseCondition(raw) : null;
+    if (!parsed) return [];
+    var names = [];
+    parsed.groups.forEach(function (group) {
+      group.forEach(function (term) {
+        if (names.indexOf(term.field) < 0) names.push(term.field);
+      });
+    });
+    return names;
+  }
+
+  // A condition is only meaningful when every name points at another field in this form and the
+  // graph has no loop. The runtime's parser is the single source of truth for the expression.
+  function validateConditions(elements) {
+    var fields = Object.create(null);
+    elements.forEach(function (el) { if (el.type !== 'submit') fields[el.name] = el; });
+    var names = Object.create(null);
+    elements.forEach(function (el) { if (el.type !== 'submit') names[el.name] = conditionNames(el); });
+    for (var i = 0; i < elements.length; i++) {
+      var el = elements[i];
+      var deps = names[el.name] || [];
+      for (var d = 0; d < deps.length; d++) {
+        if (deps[d] === el.name) return { ok: false, error: 'formsConditionalSelf' };
+        if (!fields[deps[d]]) {
+          return { ok: false, error: 'formsConditionalMissing', vars: { field: deps[d] } };
+        }
+      }
+    }
+    var state = Object.create(null);
+    function visit(name) {
+      if (state[name] === 2) return true;
+      if (state[name] === 1) return false;
+      state[name] = 1;
+      var deps = names[name] || [];
+      for (var d = 0; d < deps.length; d++) {
+        if (!visit(deps[d])) return false;
+      }
+      state[name] = 2;
+      return true;
+    }
+    for (var name in fields) {
+      if (!visit(name)) return { ok: false, error: 'formsConditionalCycle' };
+    }
+    return { ok: true };
   }
 
   function normaliseConfig(input, fallbackAction, settings) {
@@ -535,6 +663,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       cfg.elements[i] = checked.value;
     }
     if (!cfg.elements.length) return { ok: false, error: 'formsInvalidLabel' };
+    var conditions = validateConditions(cfg.elements);
+    if (!conditions.ok) return conditions;
     if (cfg.elements.some(function (el) { return el.type === 'submit'; })) {
       cfg.elements.forEach(function (el) {
         if (el.type === 'submit') el.label = cfg.submitLabel;
@@ -559,9 +689,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       : '';
     var described = item.help ? ' aria-describedby="' + helpId + '"' : '';
     var auto = item.autocomplete ? ' autocomplete="' + escapeHtml(item.autocomplete) + '"' : '';
-    var showIf = item.showIf
-      ? ' data-ad-show-if="' + escapeHtml(item.showIf + '=' + item.showIfValue) + '"'
-      : '';
+    var condition = conditionText(item);
+    var showIf = condition ? ' data-ad-show-if="' + escapeHtml(condition) + '"' : '';
     if (item.type === 'submit') {
       return '<div class="ad-form-actions">' +
         '<button type="submit" class="ad-form-submit" name="' + name + '">' +
@@ -667,7 +796,11 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     } else if (TEXTUAL[type]) {
       value = input.getAttribute('value') || '';
     }
-    var show = parseCondition(field.getAttribute('data-ad-show-if')) || { field: '', value: '' };
+    var rawCondition = field.getAttribute('data-ad-show-if') || '';
+    var parsed = parseCondition(rawCondition);
+    var simple = parsed && parsed.groups.length === 1 && parsed.groups[0].length === 1
+      && parsed.groups[0][0].op === '=';
+    var show = simple ? { field: parsed.groups[0][0].field, value: parsed.groups[0][0].value } : { field: '', value: '' };
     var help = field.querySelector('.ad-form-help');
     return {
       type: type,
@@ -685,7 +818,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       pattern: input.getAttribute('pattern') || '',
       rows: input.getAttribute('rows') || '',
       showIf: show.field,
-      showIfValue: show.value
+      showIfValue: show.value,
+      showIfExpression: rawCondition && !simple ? rawCondition : ''
     };
   }
 
@@ -711,36 +845,16 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
   }
 
   function parseCondition(raw) {
-    var at = String(raw || '').indexOf('=');
-    if (at < 1) return null;
-    return { field: raw.slice(0, at), value: raw.slice(at + 1) };
+    var runtime = window.AuroraFormsRuntime;
+    return runtime && runtime.parseCondition ? runtime.parseCondition(raw) : null;
   }
 
-  function fieldValue(form, name) {
-    var control = form.querySelector('[name="' + name.replace(/["\\]/g, '\\$&') + '"]');
-    if (!control) return null;
-    if (control.type === 'checkbox') return control.checked ? (control.value || 'yes') : '';
-    if (control.type === 'radio') {
-      var picked = form.querySelector('[name="' + name.replace(/["\\]/g, '\\$&') + '"]:checked');
-      return picked ? picked.value : '';
-    }
-    return control.value;
-  }
-
-  function conditionHolds(form, spec) {
-    var value = fieldValue(form, spec.field);
-    return value !== null && value === spec.value;
-  }
-
-  // Toggle only the wrapper's hidden state: `disabled` survives in saved HTML, so using it would
-  // keep a saved conditional field disabled after its controller made it visible again.
+  // The editor and a published page share one condition engine, including AND/OR, contains and
+  // negation, so a saved expression behaves the same in the builder preview and on the site.
   function applyConditions(form) {
     if (!form || form.nodeName !== 'FORM') return;
-    Array.prototype.forEach.call(form.querySelectorAll('[data-ad-show-if]'), function (wrapper) {
-      var spec = parseCondition(wrapper.getAttribute('data-ad-show-if'));
-      var show = spec ? conditionHolds(form, spec) : true;
-      if (show) wrapper.removeAttribute('hidden'); else wrapper.hidden = true;
-    });
+    var runtime = window.AuroraFormsRuntime;
+    if (runtime && runtime.apply) runtime.apply(form);
   }
 
   function validityMessage(control, label, t) {
@@ -881,6 +995,16 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         conditionRow.appendChild(make('div', { class: 'aurora-hint', text: t('formsConditionalAlways') }));
         body.appendChild(conditionRow);
 
+        var expressionLabel = t('formsConditionalExpression');
+        if (expressionLabel === 'formsConditionalExpression') expressionLabel = 'Advanced condition';
+        var conditionExpression = textInput('showIfExpression', item.showIfExpression || '', expressionLabel);
+        var expressionRow = fieldRow(expressionLabel, conditionExpression);
+        expressionRow.appendChild(make('div', {
+          class: 'aurora-hint',
+          text: 'plan=pro & seats!=1 · source=Other | source=Search'
+        }));
+        body.appendChild(expressionRow);
+
         function sync() {
           var kind = type.value;
           var isField = kind !== 'submit';
@@ -894,6 +1018,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           rangeRow.hidden = !RANGE_TYPES[kind];
           patternRow.hidden = !LENGTH_TYPES[kind];
           conditionRow.hidden = !isField;
+          expressionRow.hidden = !isField;
         }
         type.addEventListener('change', sync);
         sync();
@@ -920,7 +1045,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             pattern: pattern.value,
             rows: rows.value,
             showIf: cleanText(conditionField.value),
-            showIfValue: conditionValue.value
+            showIfValue: conditionValue.value,
+            showIfExpression: cleanText(conditionExpression.value)
           };
           if (!next.label) { error.textContent = t('formsInvalidLabel'); error.hidden = false; label.focus(); return; }
           if (next.type !== 'submit' && !next.name) next.name = slug(next.label, 'field');
@@ -929,6 +1055,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           }
           if (next.showIf && !/^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,63}$/.test(next.showIf)) {
             error.textContent = t('formsConditionalInvalid'); error.hidden = false; conditionField.focus(); return;
+          }
+          if (next.showIfExpression && !parseCondition(next.showIfExpression)) {
+            error.textContent = t('formsConditionalInvalid'); error.hidden = false; conditionExpression.focus(); return;
           }
           if ((next.type === 'select' || next.type === 'radio') && !next.options.length) {
             error.textContent = t('formsInvalidOptions'); error.hidden = false; options.focus(); return;
@@ -943,6 +1072,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         if (source) return readForm(source);
         var cfg = defaultConfig(settings.defaultAction);
         cfg.privacy = settings.privacy === 'strict' ? 'strict' : 'standard';
+        cfg.elements = defaultElements(t);
+        cfg.submitLabel = t('formsDefaultSend');
         return cfg;
       }
 
@@ -1033,9 +1164,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             var chosen = null;
             TEMPLATES.some(function (template) { if (template.id === templateSelect.value) { chosen = template; return true; } return false; });
             if (!chosen) return;
-            var elements = chosen.elements ? clone(chosen.elements) : defaultElements();
+            var elements = chosen.elements ? localiseElements(clone(chosen.elements), t) : defaultElements(t);
             var checked = normaliseConfig(Object.assign({}, captureState(), {
-              submitLabel: chosen.submitLabel, elements: elements
+              submitLabel: chosen.submitLabelKey ? t(chosen.submitLabelKey) : chosen.submitLabel,
+              elements: elements
             }), settings.defaultAction, settings);
             if (!checked.ok) { error.textContent = t(checked.error, checked.vars); error.hidden = false; return; }
             state = checked.value;
@@ -1139,8 +1271,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
               make('span', { class: 'ad-form-element-type', text: typeLabel(item.type) }),
               make('span', { class: 'ad-form-element-label', text: item.label || '—' })
             ]);
-            if (item.showIf) {
-              main.appendChild(make('span', { class: 'ad-form-element-condition', text: t('formsConditionalField') + ': ' + item.showIf + ' = ' + item.showIfValue }));
+            if (conditionText(item)) {
+              main.appendChild(make('span', { class: 'ad-form-element-condition', text: t('formsConditional') + ': ' + conditionText(item) }));
             }
             main.addEventListener('click', function () { selected = index; draw(); });
             row.appendChild(main);
@@ -1276,7 +1408,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         return added;
       }
 
-      function applyAll() {
+      function applyAll(event) {
+        var target = event && event.target;
+        var form = target && target.closest ? target.closest('form.ad-form') : null;
+        if (form && ed.editable.contains(form)) { applyConditions(form); return; }
         forms().forEach(applyConditions);
       }
 
@@ -1328,27 +1463,57 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       }
 
       function serialize(form) {
-        var values = {};
-        if (!form) return { action: '', method: 'post', target: '_self', dir: '', values: values };
-        Array.prototype.forEach.call(form.elements, function (el) {
-          if (!el.name || el.disabled) return;
-          if (el.closest('[data-ad-show-if][hidden]')) return;
-          if (el.type === 'submit' || el.type === 'button' || el.type === 'reset' || el.type === 'file') return;
-          if ((el.type === 'checkbox' || el.type === 'radio') && !el.checked) return;
-          var current = el.value;
-          if (Object.prototype.hasOwnProperty.call(values, el.name)) {
-            if (!Array.isArray(values[el.name])) values[el.name] = [values[el.name]];
-            values[el.name].push(current);
-          } else {
-            values[el.name] = current;
+        // The standalone runtime owns the published-page payload and the editor uses the same
+        // serializer, so a form cannot mean one thing in the builder and another after saving.
+        var shared = window.AuroraFormsRuntime.serialize(form);
+        return { action: shared.action, method: shared.method, target: shared.target, dir: shared.dir, values: shared.values };
+      }
+
+      // A host can save this beside the form and enforce the same field names, options, lengths
+      // and conditions on the server. Conditions are the raw expression, not only field=value.
+      function schema(form) {
+        if (!form || form.nodeName !== 'FORM') return null;
+        var fields = [];
+        Array.prototype.forEach.call(form.querySelectorAll('.ad-form-field'), function (field) {
+          var control = field.querySelector('input,select,textarea');
+          if (!control) return;
+          var name = control.getAttribute('name') || '';
+          if (!name || name === '_gotcha' || name === '_idempotency') return;
+          var type = (control.getAttribute('type') || 'text').toLowerCase();
+          if (control.nodeName === 'TEXTAREA') type = 'textarea';
+          else if (control.nodeName === 'SELECT') type = 'select';
+          else if (type === 'radio') type = 'radio';
+          else if (type === 'checkbox') type = 'checkbox';
+          if (type === 'submit' || type === 'button' || type === 'reset' || type === 'file') return;
+          var options = [];
+          if (type === 'select') {
+            Array.prototype.forEach.call(field.querySelectorAll('option'), function (option) {
+              options.push(option.getAttribute('value') == null ? cleanText(option.textContent) : option.getAttribute('value'));
+            });
+          } else if (type === 'radio') {
+            Array.prototype.forEach.call(field.querySelectorAll('input[type="radio"]'), function (option) {
+              options.push(option.getAttribute('value') || '');
+            });
           }
+          var minLength = parseInt(control.getAttribute('minlength'), 10);
+          var maxLength = parseInt(control.getAttribute('maxlength'), 10);
+          fields.push({
+            name: name,
+            type: type,
+            required: control.hasAttribute('required'),
+            minLength: isNaN(minLength) ? null : minLength,
+            maxLength: isNaN(maxLength) ? null : maxLength,
+            pattern: control.getAttribute('pattern') || null,
+            options: options,
+            condition: field.getAttribute('data-ad-show-if') || null
+          });
         });
         return {
+          version: 1,
+          name: form.getAttribute('name') || form.getAttribute('id') || '',
           action: form.getAttribute('action') || '',
           method: (form.getAttribute('method') || 'post').toLowerCase() === 'get' ? 'get' : 'post',
-          target: form.getAttribute('target') === '_blank' ? '_blank' : '_self',
-          dir: form.getAttribute('dir') || '',
-          values: values
+          fields: fields
         };
       }
 
@@ -1500,6 +1665,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
       function insertForm(input) {
         var config = Object.assign({ privacy: settings.privacy }, input || {});
+        if (!Array.isArray(config.elements)) config.elements = defaultElements(t);
+        else config.elements = localiseElements(config.elements, t);
+        if (!config.submitLabel) config.submitLabel = t('formsDefaultSend');
         var checked = normaliseConfig(config, settings.defaultAction, settings);
         if (!checked.ok) { ed.notify(t(checked.error, checked.vars), 'error'); return null; }
         return insertRendered(renderForm(checked.value));
@@ -1516,7 +1684,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         validate: validate,
         serialize: serialize,
         submit: submitForm,
-        applyConditions: applyConditions
+        applyConditions: applyConditions,
+        schema: schema
       };
     },
 

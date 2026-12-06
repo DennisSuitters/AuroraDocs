@@ -29,6 +29,29 @@ require __DIR__ . '/../sanitizer/sanitize.php';
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 
+// Optional shared-token and Origin guards for a copied deployment. The demo gate above stays
+// mandatory; these are additional checks, not authentication.
+$csrfToken = trim((string)getenv('AURORA_SAVE_CSRF'));
+if ($csrfToken !== '') {
+    $sentToken = (string)($_SERVER['HTTP_X_AURORA_CSRF'] ?? ($_POST['_csrf'] ?? ''));
+    if ($sentToken === '' || !hash_equals($csrfToken, $sentToken)) {
+        http_response_code(403);
+        echo json_encode(['ok' => false, 'error' => 'CSRF token is missing or invalid']);
+        exit;
+    }
+}
+$allowedOrigin = trim((string)getenv('ALLOWED_ORIGIN'));
+$origin = (string)($_SERVER['HTTP_ORIGIN'] ?? '');
+if ($origin !== '') {
+    $expectedOrigin = $allowedOrigin !== '' ? $allowedOrigin
+        : ((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? '127.0.0.1'));
+    if ($origin !== $expectedOrigin) {
+        http_response_code(403);
+        echo json_encode(['ok' => false, 'error' => 'Origin is not allowed']);
+        exit;
+    }
+}
+
 // Read a saved document back with its sidecar. A save written before checksums existed is
 // upgraded on read from the legacy `.markup` file, and the sidecar gains a checksum.
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['id'])) {
@@ -39,8 +62,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['id'])) {
         exit;
     }
     $readDir = __DIR__ . '/saved';
+    if (!is_dir($readDir)) {
+        http_response_code(404);
+        echo json_encode(['ok' => false, 'error' => 'Not found']);
+        exit;
+    }
+    // Read under the same per-document lock as POST, so a reader cannot pair new HTML with an
+    // old sidecar (or checksum) while a save is replacing the two files.
+    $readLock = @fopen($readDir . '/' . $readId . '.lock', 'c');
+    if ($readLock === false || !flock($readLock, LOCK_EX)) {
+        if ($readLock !== false) fclose($readLock);
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'error' => 'Could not lock']);
+        exit;
+    }
     $htmlFile = $readDir . '/' . $readId . '.html';
     if (!is_file($htmlFile)) {
+        flock($readLock, LOCK_UN);
+        fclose($readLock);
         http_response_code(404);
         echo json_encode(['ok' => false, 'error' => 'Not found']);
         exit;
@@ -58,6 +97,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['id'])) {
     $actual = 'sha256:' . hash('sha256', $savedHtml);
     header('ETag: "' . $actual . '"');
     if (isset($meta['checksum']) && $meta['checksum'] !== $actual) {
+        flock($readLock, LOCK_UN);
+        fclose($readLock);
         http_response_code(409);
         echo json_encode(['ok' => false, 'id' => $readId, 'error' => 'Saved HTML does not match its metadata checksum']);
         exit;
@@ -69,6 +110,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['id'])) {
         $tmpMeta = $metaFile . '.' . bin2hex(random_bytes(6)) . '.tmp';
         if (@file_put_contents($tmpMeta, json_encode($meta, JSON_UNESCAPED_SLASHES) . "\n") !== false) @rename($tmpMeta, $metaFile);
     }
+    flock($readLock, LOCK_UN);
+    fclose($readLock);
     echo json_encode([
         'ok' => true, 'id' => $readId, 'html' => $savedHtml, 'markup' => $meta['markup'],
         'markupVersion' => (int)($meta['version'] ?? 1), 'saved' => $meta['saved'] ?? null,
@@ -120,7 +163,8 @@ if ($lock === false || !flock($lock, LOCK_EX)) {
     exit;
 }
 
-// If-Match preconditions, so two writers cannot silently replace each other.
+// If-Match/If-None-Match preconditions, so two writers cannot silently replace each other and a
+// create-only request cannot replace an existing document.
 $precondition = static function (string $value): string {
     $value = trim($value);
     if ($value === '') return '';
@@ -128,8 +172,12 @@ $precondition = static function (string $value): string {
     return trim($value, '"');
 };
 $current = is_file($file) ? 'sha256:' . hash('sha256', (string)file_get_contents($file)) : null;
-$expected = $precondition((string)($_SERVER['HTTP_IF_MATCH'] ?? ($_POST['expectedChecksum'] ?? '')));
-$conflict = $expected !== '' && $expected !== $current;
+$ifMatchRaw = trim((string)($_SERVER['HTTP_IF_MATCH'] ?? ($_POST['expectedChecksum'] ?? '')));
+$ifNoneRaw = trim((string)($_SERVER['HTTP_IF_NONE_MATCH'] ?? ($_POST['ifNoneMatch'] ?? '')));
+$expected = $ifMatchRaw === '*' ? '' : $precondition($ifMatchRaw);
+$conflict = ($ifNoneRaw === '*' && $current !== null)
+    || ($ifMatchRaw === '*' && $current === null)
+    || ($expected !== '' && $expected !== $current);
 if ($conflict) {
     flock($lock, LOCK_UN);
     fclose($lock);
@@ -167,3 +215,4 @@ flock($lock, LOCK_UN);
 fclose($lock);
 header('ETag: "' . $checksum . '"');
 echo json_encode(['ok' => true, 'id' => $id, 'markup' => $markup, 'markupVersion' => 1, 'bytes' => $ok, 'saved' => date('c'), 'checksum' => $checksum]);
+

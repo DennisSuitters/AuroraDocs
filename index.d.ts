@@ -39,7 +39,30 @@ export interface AuroraSaveOptions {
   markupField?: string | null;
   /** `'ajax'` (the default) posts to `url`; `'button'` writes `field` and submits the enclosing form. */
   submitBy?: 'ajax' | 'button';
+  /** Extra request headers, or a function returning them. A host `If-Match` wins. */
+  headers?: Record<string, string> | ((html: string, editor: AuroraDocs) => Record<string, string>) | null;
+  /** The version token to send as `If-Match`; a successful response replaces it from `ETag`. */
+  etag?: string | null;
+  /** Send `If-None-Match` (usually `'*'`) for a create-only save. */
+  ifNoneMatch?: string | null;
+  /** `'prompt'` opens the built-in conflict panel on 412; the default only emits `saveconflict`. */
+  conflict?: 'prompt' | false | null;
+  /** GET route for the conflict panel. Default `url`. */
+  conflictUrl?: string | null;
+  /** Abort the in-flight request; `destroy()` aborts it too. */
+  signal?: AbortSignal | null;
+  /** Warn this tab when another tab saves the same id. */
+  crossTab?: boolean;
+  /** Called on a 412 beside the `saveconflict` event. */
+  onConflict?: ((info: AuroraSaveConflict, editor: AuroraDocs) => void) | null;
   onSave?: ((html: string, editor: AuroraDocs) => void) | null;
+}
+
+export interface AuroraSaveConflict {
+  status: number;
+  etag: string | null;
+  html: string;
+  response?: any;
 }
 
 export interface AuroraAutosaveOptions {
@@ -481,7 +504,11 @@ export interface AuroraEventMap {
   ready: AuroraDocs;
   change: { html: string };
   state: { dirty: boolean };
-  save: { html: string };
+  save: { html: string; response?: any };
+  saveconflict: AuroraSaveConflict;
+  savereload: { html: string; etag: string | null };
+  savecopy: { id: string; html: string; response?: any };
+  remotesave: { etag: string | null; html: string; id: string };
   data: { key: string; value: any };
   focus: AuroraDocs;
   blur: AuroraDocs;
