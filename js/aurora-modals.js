@@ -20,11 +20,22 @@
   }
 
   /** Builds the shared dialog markup: shell, head (title + X), body and foot. */
-  /** Marks every control a dialog builder added, including plugin dialogs' own fields. */
+  /**
+   * Marks the controls a dialog has now and watches for more. A plugin builder can return before
+   * its form exists (the Templates picker builds fields when a tile is chosen), so a one-time walk
+   * after `builder.call()` is not enough.
+   */
   function markDialogFields(body) {
-    if (!body) return;
-    var controls = body.querySelectorAll('input, select, textarea');
-    for (var i = 0; i < controls.length; i++) controls[i].classList.add('aurora-field-input');
+    markFieldControls(body);
+    if (typeof MutationObserver !== 'function' || !body) return null;
+    var observer = new MutationObserver(function (records) {
+      for (var i = 0; i < records.length; i++) {
+        var added = records[i].addedNodes;
+        for (var j = 0; j < added.length; j++) markFieldControls(added[j]);
+      }
+    });
+    observer.observe(body, { childList: true, subtree: true });
+    return observer;
   }
 
   function buildShell(self, type, opts, dcfg, tag, extraAttrs) {
@@ -99,9 +110,9 @@
     dlg.dlg.addEventListener('close', function () { self._removeModal(dlg.dlg); });
 
     builder.call(this, api, opts);
-    markDialogFields(body);
+    var fieldObserver = markDialogFields(body);
     document.body.appendChild(dlg.dlg);
-    this._modals.push({ kind: 'native', dlg: dlg.dlg, close: api.close, range: saved ? saved.cloneRange() : null, opts: opts });
+    this._modals.push({ kind: 'native', dlg: dlg.dlg, close: api.close, range: saved ? saved.cloneRange() : null, opts: opts, fieldObserver: fieldObserver });
     dlg.dlg.showModal();
     var focusTarget = body.querySelector('input,select,textarea,button');
     if (focusTarget) focusTarget.focus();
@@ -131,6 +142,7 @@
     function cleanup() {
       if (entry.done) return;
       entry.done = true;
+      if (entry.fieldObserver) { entry.fieldObserver.disconnect(); entry.fieldObserver = null; }
       document.removeEventListener('aurorabox:content', onContent);
       document.removeEventListener('aurorabox:closed', onOurLevelClosed);
       // Parity with the native engine, where the dialog fires a close event on teardown.
@@ -188,7 +200,7 @@
     shell.close.addEventListener('click', api.close);
 
     builder.call(self, api, opts);
-    markDialogFields(body);
+    entry.fieldObserver = markDialogFields(body);
     var tpl = make('template', { id: shellId + '-tpl' });
     tpl.content.appendChild(dlg);
     document.body.appendChild(tpl);
@@ -251,6 +263,7 @@
     for (var i = 0; i < this._modals.length; i++) if (this._modals[i].dlg === dlg) idx = i;
     if (idx >= 0) {
       var entry = this._modals.splice(idx, 1)[0];
+      if (entry.fieldObserver) { entry.fieldObserver.disconnect(); entry.fieldObserver = null; }
       if (entry.range) this._savedRange = entry.range;
       if (entry.opts && typeof entry.opts.onClose === 'function') entry.opts.onClose.call(this, dlg._result);
     }

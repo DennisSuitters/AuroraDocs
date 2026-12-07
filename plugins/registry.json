@@ -132,8 +132,8 @@
       "contentFiles": [
         {
           "name": "announcement.html",
-          "bytes": 275,
-          "sha256": "9bba9961fa2d02a168eaa7bbcacd537bf6651c489ad36c9081bdb99412c0da35"
+          "bytes": 330,
+          "sha256": "824415349aaed578bb7ee720c18b63dab4480a98bb7dd83bc4104594a24a8b8b"
         },
         {
           "name": "announcement.svg",
@@ -187,8 +187,8 @@
         },
         {
           "name": "newsletter.html",
-          "bytes": 343,
-          "sha256": "b37aba5ddcb0487a8c627f764c9c08c38b3b4ef913bdcf596c43717ec66c2e0f"
+          "bytes": 398,
+          "sha256": "5531a3b8d5f82d5a7e20928e6f7ffe46c0f2dc7f9eb4a24d3edf276ac3ed7aa7"
         },
         {
           "name": "newsletter.svg",
@@ -197,8 +197,8 @@
         },
         {
           "name": "product-email.html",
-          "bytes": 383,
-          "sha256": "7f94fc39ea3c3ab588d225229844ed54c61006ca3d4d8cfe2ae4cbc195091144"
+          "bytes": 458,
+          "sha256": "3702ce5da577f2a8d4fb0ad010e3ac323a06004df293954939b58606bed2839f"
         },
         {
           "name": "product-email.svg",
@@ -207,8 +207,8 @@
         },
         {
           "name": "product-grid.html",
-          "bytes": 641,
-          "sha256": "b722db1afb957211cc1907e0a21d7b21fff378be9f0837dfc4a7d5a1b4e4d98b"
+          "bytes": 810,
+          "sha256": "7d95798a6ef77c33f1908c28c9671a40ae6542705065396e79920adf23dc0e47"
         },
         {
           "name": "product-grid.svg",
@@ -218,13 +218,13 @@
       ],
       "source": {
         "name": "templates/aurora-templates.js",
-        "bytes": 14762,
-        "sha256": "40b0d1137b21a5212932bfae9c91483297b3d86d7c4b7650c5e5edddb439c345"
+        "bytes": 15866,
+        "sha256": "a5e02def457bf5c1170d2d8b077baedd7a343b355b6e8ecaa364e0bf92adccb8"
       },
       "min": {
         "name": "templates/aurora-templates.min.js",
-        "bytes": 7989,
-        "sha256": "cf99551e65d80779ab6cd6ebb81ab45a69fb6ca2f82b0d1f6ce850ab92061e5f"
+        "bytes": 8542,
+        "sha256": "af2760ee40b6b1548a6f4779538b09baace8669049bf1c4ab2b27839cc6c79b3"
       }
     },
     {

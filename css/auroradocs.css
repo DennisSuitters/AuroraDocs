@@ -948,6 +948,7 @@ dialog.aurorabox .aurora-dialog[data-open-transition] .aurora-dialog-box {
   .osm-map-coords input { width: 100%; box-sizing: border-box; min-height: 30px; padding: 4px 6px; border: 1px solid var(--aurora-border); border-radius: 4px; background: inherit; color: inherit; font: inherit; }
   .aurora-gf-search, .aurora-gf-cat { box-sizing: border-box; width: 100%; min-height: 36px; padding: 6px 10px; border: 1px solid var(--aurora-border); border-radius: 4px; background: var(--aurora-bg); color: inherit; font: inherit; }
   .aurora-tpl-form input { font: inherit; padding: 6px 8px; border: 1px solid var(--aurora-border); border-radius: 4px; background: var(--aurora-bg); color: inherit; width: 100%; box-sizing: border-box; }
+  .aurora-tpl-form .aurora-tpl-image > input { flex: 1 1 auto; min-width: 0; width: auto; }
   .aurora-img-source input { flex: 1 1 0; min-width: 0; }
   .aurora-link-suggest-box input[type="search"] { width: 100%; box-sizing: border-box; min-height: 30px; padding: 4px 8px; border: 1px solid var(--aurora-border); border-radius: 4px; background: inherit; color: inherit; font: inherit; }
   .aurora-tpl-mode-opt input, .aurora-snippets-mode-opt input { width: 16px; height: 16px; margin: 0; cursor: pointer; }
@@ -1056,6 +1057,75 @@ code { overflow-wrap: anywhere; }
 .aurora-tpl-form .aurora-field > span { display: block; text-align: left; }
 .aurora-tpl-status { color: var(--aurora-muted, #5f6673); font-size: 13px; min-height: 1em; margin: 0; }
 .aurora-tpl-status:empty { display: none; }
+.aurora-tpl-form .aurora-tpl-image > button { flex: 0 0 auto; }
+
+/* Email and newsletter template cards. The sanitiser rejects `aurora-` classes on inserted
+   content, so these use the `ad-` prefix; the same rules style the editor and rendered output. */
+.aurora-editable .ad-email,
+.aurora-render .ad-email {
+  max-width: 640px; margin: 1.5em auto; padding: 24px; box-sizing: border-box;
+  background: var(--aurora-bg, #fff); color: var(--aurora-fg, #111);
+  border: 1px solid var(--aurora-border, #cbd5e1); border-radius: 12px;
+}
+.aurora-editable .ad-email > :first-child,
+.aurora-render .ad-email > :first-child { margin-top: 0; }
+.aurora-editable .ad-email > :last-child,
+.aurora-render .ad-email > :last-child { margin-bottom: 0; }
+.aurora-editable .ad-email table,
+.aurora-render .ad-email table { width: 100%; margin: 16px 0; border-collapse: collapse; }
+.aurora-editable .ad-email td,
+.aurora-editable .ad-email th,
+.aurora-render .ad-email td,
+.aurora-render .ad-email th {
+  border: 0; padding: 0; min-width: 0; vertical-align: top; background: none;
+}
+.aurora-editable .ad-email hr,
+.aurora-render .ad-email hr { border: 0; border-top: 1px solid var(--aurora-border, #cbd5e1); margin: 20px 0; }
+.aurora-editable .ad-email strong,
+.aurora-render .ad-email strong { color: var(--aurora-accent, #4f46e5); }
+/* The editor accent is tuned for white: #4f46e5 on the dark card is 1.9:1, so emphasis text
+   (prices) takes a lighter indigo there, 5.8:1 on the card and 8.3:1 on the shell. */
+.aurora-theme-dark .ad-email strong { color: #a5b4fc; }
+.aurora-editable .ad-email a,
+.aurora-render .ad-email a {
+  display: inline-block; margin: 4px 0; padding: 9px 16px; border-radius: 6px;
+  background: var(--aurora-accent, #4f46e5); color: #fff; font-weight: 600; text-decoration: none;
+}
+/* The cell reset above (`.ad-email td`) outranks a bare `.ad-email-card`, so the card and
+   media selectors carry the email ancestor to stay above it. */
+.aurora-editable .ad-email .ad-email-card,
+.aurora-render .ad-email .ad-email-card {
+  background: var(--aurora-btn-hover, #f3f4f6); border: 1px solid var(--aurora-border, #cbd5e1);
+  border-radius: 10px; overflow: hidden;
+}
+.aurora-editable table.ad-email-card,
+.aurora-render table.ad-email-card { border-collapse: separate; border-spacing: 0; }
+.aurora-editable table.ad-email-card > tbody > tr > td,
+.aurora-render table.ad-email-card > tbody > tr > td { padding: 16px; }
+.aurora-editable .ad-email .ad-email-media,
+.aurora-render .ad-email .ad-email-media { width: 42%; background: var(--aurora-tb-bg, #f3f4f6); text-align: center; vertical-align: middle; }
+.aurora-editable .ad-email-media img,
+.aurora-render .ad-email-media img { display: block; width: 100%; max-width: 220px; height: auto; margin: 0 auto; border-radius: 8px; }
+.aurora-editable table.ad-email-grid,
+.aurora-render table.ad-email-grid { border-collapse: separate; border-spacing: 12px; margin: 12px 0; }
+.aurora-editable table.ad-email-grid > tbody > tr > td.ad-email-card,
+.aurora-render table.ad-email-grid > tbody > tr > td.ad-email-card { width: 33.33%; padding: 12px; }
+.aurora-editable .ad-email-grid img,
+.aurora-render .ad-email-grid img { display: block; width: 100%; height: 120px; object-fit: cover; margin: 0 0 8px; border-radius: 8px; }
+.aurora-editable .ad-email-grid h3,
+.aurora-render .ad-email-grid h3 { margin: 0 0 6px; font-size: 1em; }
+.aurora-editable .ad-email-columns > tbody > tr > td,
+.aurora-render .ad-email-columns > tbody > tr > td { width: 50%; padding-right: 16px; }
+.aurora-editable .ad-email-columns > tbody > tr > td + td,
+.aurora-render .ad-email-columns > tbody > tr > td + td { padding: 0 0 0 16px; border-left: 1px solid var(--aurora-border, #cbd5e1); }
+.aurora-editable .ad-email-details th,
+.aurora-render .ad-email-details th { width: 30%; padding: 8px 12px 8px 0; color: var(--aurora-muted, #5f6673); font-weight: 600; text-align: left; }
+.aurora-editable .ad-email-details td,
+.aurora-render .ad-email-details td { padding: 8px 0; border-bottom: 1px solid var(--aurora-border, #cbd5e1); }
+.aurora-editable .ad-email-details tr:last-child th,
+.aurora-editable .ad-email-details tr:last-child td,
+.aurora-render .ad-email-details tr:last-child th,
+.aurora-render .ad-email-details tr:last-child td { border-bottom: 0; }
 
 /* Responsive: narrow screens and touch devices */
 @media (max-width: 640px) {

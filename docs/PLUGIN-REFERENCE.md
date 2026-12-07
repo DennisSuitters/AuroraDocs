@@ -208,9 +208,13 @@ Paths are relative to the index. Placeholder names may contain letters, digits, 
   opening it from disk. The shipped set is four office documents (invoice, letter, letter with
   logo, meeting notes) and four email/newsletter layouts: a product email with a product card, a
   newsletter with a lead story and two side-by-side stories, a three-column product grid, and an
-  announcement with an event details table. The product templates use `{{*_image}}` in `src` and
-  `{{cta_url}}` in `href`, so the fields accept a path or a full URL and the sanitiser checks it
-  when inserted.
+  announcement with an event details table. The email/newsletter templates use `ad-email` card
+  classes. They start with `ad-`, not `aurora-`, because the sanitiser removes the editor's own
+  prefix from inserted content; the stylesheet styles both those templates and rendered output.
+  The product templates use `{{*_image}}` in `src` and `{{cta_url}}` in `href`, so the fields accept
+  a path or a full URL and the sanitiser checks it when inserted. When AuroraFM is loaded, an image
+  placeholder also gets a **Choose image** button that fills the field from the file manager; the
+  text box still accepts a path when the manager is not loaded.
 
 **Date pickers.** The name decides the field type. `{{date}}` shows a date picker and
   `{{date_time}}` shows a date-and-time picker. Any other name is a text box. The picker is the

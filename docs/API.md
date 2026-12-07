@@ -187,7 +187,7 @@ These are the methods on an editor instance, grouped by what they act on:
 | `lockStatus(owner)` |  | Stops notifications overwriting a plugin's status output. |
 | `setReadOnly(on)` / `isReadOnly()` |  | Read-only mode. |
 | `setLocked(on)` / `isLocked()` |  | The lock: view only, with the toolbar hidden. See the `locked` option. |
-| `toggleFullscreen()` |  | Fills the browser window. If an ancestor's transform, filter or containment would make it the containing block for the fixed editor, the root moves to `<body>` for the duration and returns on exit. |
+| `toggleFullscreen()` |  | Fills the browser window. If an ancestor's transform, filter or containment would make it the containing block for the fixed editor, the root moves to `<body>` for the duration and returns on exit. The move carries the ancestors' custom properties through a `display:contents` host and re-applies any computed root, chrome and content styles the move changed, so host variables and ancestor-scoped rules keep their effect while fullscreen. |
 | `print(options?)` |  | Prints the content in a clean window; `{ preview: true }` opens the preview instead. |
 | `printPreview()` |  | Opens a page-aware print preview and returns its window. |
 | `afterEdit()` |  | Runs the editor's post-edit bookkeeping after a direct DOM change: recomputes the dirty state, emits `change` and calls `onChange`. Plugins that change the content without a command use this. |
@@ -378,8 +378,9 @@ A demo of all the table commands and the column drag is in `examples/tables.html
   Fonts, templates) too: the mobile and coarse-pointer field sizes are in that layer, so a host
   rule that sets `font-size` or `min-height` replaces them (keep touch targets at 44px in the host's
   own rule), and the isolation layer leaves form fields alone. The built-in dialogs mark every field control with
-  the `aurora-field-input` class, so a CMS can target `input.aurora-field-input` rather than a bare
-  element selector and keep the rule inside the dialog. When the page's form CSS should not reach
+  the `aurora-field-input` class, including controls a plugin adds after its builder returns (the
+  Templates form is built when a tile is chosen), so a CMS can target `input.aurora-field-input`
+  rather than a bare element selector and keep the rule inside the dialog. When the page's form CSS should not reach
   a dialog at all, `dialog: { formStyles: 'editor' }` pins the editor's own skin for that editor or
   that dialog, and `setDialogFormStyles(mode)` changes it on the dialogs already open. An engine
   without CSS cascade layers gets the same default skin from the `.aurora-no-layers` fallback, so a

@@ -31,6 +31,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       templatesFileError: 'Could not load this template.', templatesBack: 'Back',
       templatesNoPlaceholders: 'This template has no fields. It will be inserted as it is.',
       templatesInsert: 'Insert', templatesInserted: 'Template inserted',
+      templatesChooseImage: 'Choose image',
       templatesActionLabel: 'When inserting', templatesModeInsert: 'Insert at the cursor', templatesModeReplace: 'Replace the whole document'
     },
     de: {
@@ -43,7 +44,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       templatesBack: 'Zurück',
       templatesNoPlaceholders: 'Diese Vorlage hat keine Felder. Sie wird unverändert eingefügt.',
       templatesInsert: 'Einfügen',
-      templatesInserted: 'Vorlage eingefügt', templatesActionLabel: 'Beim Einfügen', templatesModeInsert: 'An der Schreibmarke einfügen', templatesModeReplace: 'Gesamtes Dokument ersetzen',
+      templatesInserted: 'Vorlage eingefügt',
+      templatesChooseImage: 'Bild auswählen',
+      templatesActionLabel: 'Beim Einfügen', templatesModeInsert: 'An der Schreibmarke einfügen', templatesModeReplace: 'Gesamtes Dokument ersetzen',
       fieldLabel_invoice_number: 'Rechnungsnummer',
       fieldLabel_customer_name: 'Kundenname',
       fieldLabel_customer_address: 'Kundenadresse',
@@ -243,6 +246,22 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             var fieldKey = 'fieldLabel_' + name;
             var labelText = ed.t(fieldKey) !== fieldKey ? ed.t(fieldKey) : humanize(name);
             var built = window.AuroraFields.build(name, labelText);
+            // Image placeholders can take a path from the file manager instead of a typed URL.
+            // Without AuroraFM the text box stays, so a page without the manager still works.
+            if (/(^|_)image$/i.test(name) && window.AuroraFM && typeof window.AuroraFM.open === 'function') {
+              var control = built.label.querySelector('.aurora-field-control') || built.label;
+              control.classList.add('aurora-tpl-image');
+              var pick = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesChooseImage') });
+              pick.addEventListener('click', function () {
+                ed.openFileManager({ mode: 'image', onPick: function (url) {
+                  if (!url) return;
+                  built.input.value = url;
+                  built.input.dispatchEvent(new Event('input', { bubbles: true }));
+                  built.input.focus();
+                } });
+              });
+              control.appendChild(pick);
+            }
             form.appendChild(built.label);
             fields[name] = built.input;
           });

@@ -288,6 +288,7 @@ run snip-form            node snip-form.mjs
 run snip-caret           node snip-caret.mjs
 run snip-split           node split-check.mjs
 run templates-regress    node templates-regress.mjs
+run templates-fm-picker  node templates-fm-picker.mjs
 run slot-sanitize        node slot-sanitize.mjs
 run image-slots          node image-slots.mjs
 run image-slots-unsafe   node image-slots-unsafe.mjs

@@ -207,8 +207,9 @@ parent) and the toolbar, menus and dialogs mirror with the document. No variable
 - The mobile 16px field size and the coarse-pointer 44px minimum are in `aurora.fields` as well, so
   a host rule that sets `font-size` or `min-height` replaces them. On a touch layout, keep form
   controls at least 44px tall in the host's own rule. A host can target `input.aurora-field-input`
-  (every dialog builder's controls get it after the builder runs) instead of a bare element
-  selector, so the CMS rule is scoped to the dialog and does not restyle the rest of the page.
+  (every dialog body marks controls as they are added, including a form a plugin builds after its
+  builder returns) instead of a bare element selector, so the CMS rule is scoped to the dialog and
+  does not restyle the rest of the page.
 - An engine too old for CSS cascade layers cannot apply the low-priority `aurora.fields` block.
   `buildShell` detects that (`CSS.supports('background', 'revert-layer')`) and adds
   `.aurora-no-layers`; the stylesheet repeats the default field skin under that class, still at

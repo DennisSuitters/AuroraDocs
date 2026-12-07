@@ -134,6 +134,28 @@ try {
   check('several built-in dialogs expose fields to the sweep', swept.length >= 3, JSON.stringify(sweep));
   check('every control in every swept dialog carries the hook', sweep.every((entry) => entry.unmarked === 0), JSON.stringify(sweep));
 
+  // A plugin may build its form after the builder returns (the Templates picker does). The body
+  // observer has to pick those controls up without the plugin calling a marking API.
+  const late = await p.evaluate(async () => {
+    const ed = window.ed;
+    ed.openModal('link');
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    const open = document.querySelectorAll('dialog.aurora-dialog[open]');
+    const d = open[open.length - 1];
+    const box = document.createElement('div');
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.value = 'late';
+    box.appendChild(input);
+    d.querySelector('.aurora-dialog-body').appendChild(box);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const hooked = input.classList.contains('aurora-field-input');
+    d.querySelector('.aurora-close').click();
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    return { hooked };
+  });
+  check('a control added after the dialog builder carries the hook', late.hooked === true, JSON.stringify(late));
+
   // Chrome harness: a host's bare `input` rule must not resize or recolour the editor's own search
   // bar, which the isolation layer re-asserts with higher specificity and !important.
   const chromeBar = await p.evaluate(() => {
