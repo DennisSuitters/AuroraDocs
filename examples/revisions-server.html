@@ -28,7 +28,7 @@
 <div id="editor"></div>
 <div id="status">Loading...</div>
 
-<h2>Setup code</h2>
+<h2 id="setup">Setup code</h2>
 <pre><code>var REVISIONS_TOKEN = '';   // set it when revisions/config.php turns a token on
 
 AuroraDocs.create('#editor', {
@@ -49,12 +49,12 @@ AuroraDocs.create('#editor', {
       }
     }
   }
-});
-
-// What the endpoint returned for this document after a reload.
-editor.getPlugin('revisions').ready.then(function () {
-  document.getElementById('status').textContent =
-    'Saved revisions: ' + editor.getPlugin('revisions').list().length;
+}).then(function (editor) {
+  // What the endpoint returned for this document after a reload.
+  editor.getPlugin('revisions').ready.then(function () {
+    document.getElementById('status').textContent =
+      'Saved revisions: ' + editor.getPlugin('revisions').list().length;
+  });
 });</code></pre>
 
 <section class="ao-options" aria-labelledby="ao-options-revisions-server-html">

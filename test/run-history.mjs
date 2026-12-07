@@ -158,6 +158,15 @@ check('a row from before the machine was recorded is not compared with one that 
     { date: '1', timings: { a: 10000 } },
     { date: '2', timings: { a: 18000 }, machine: 'machine-a' },
   ] }).length === 0);
+const pruned = addRun({ runs: [
+  { date: '2026-11-01', results: { a: 'fail' }, timings: { a: 10000 } },
+] }, { a: 'pass' }, { date: '2026-11-02', timings: { a: 11000 }, machine: MACHINE });
+check('a timing from before the machine was recorded is dropped when a machine-aware run arrives',
+  pruned.runs[0].timings === undefined && pruned.runs[0].results.a === 'fail'
+    && pruned.runs[1].timings.a === 11000, JSON.stringify(pruned.runs));
+const unstamped = addRun({ runs: [{ date: '1', timings: { a: 10000 } }] }, {}, { date: '2' });
+check('a run without a machine leaves the kept timings alone',
+  unstamped.runs[0].timings.a === 10000);
 const gateLedger = flakyChecks({ runs: [
   { results: { 'check-duration-seo-marks': 'fail', seo: 'fail' } },
   { results: { 'check-duration-seo-marks': 'pass', seo: 'pass' } },

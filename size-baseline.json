@@ -31,11 +31,11 @@
       "brotli9": 137748
     },
     "dist/auroradocs.min.css": {
-      "raw": 86392,
-      "gzip": 14139,
-      "gzip6": 14262,
-      "brotli": 12194,
-      "brotli9": 13046
+      "raw": 85520,
+      "gzip": 14079,
+      "gzip6": 14199,
+      "brotli": 12120,
+      "brotli9": 12976
     },
     "dist/auroradocs.js": {
       "raw": 562351,
@@ -264,23 +264,23 @@
   "pages": {
     "playground.html": {
       "files": 32,
-      "raw": 551189,
-      "gzip": 161513,
-      "brotli": 138119
+      "raw": 550317,
+      "gzip": 161453,
+      "brotli": 138045
     }
   },
   "configs": {
     "core": {
       "files": 2,
-      "raw": 373507,
-      "gzip": 93950,
-      "brotli": 78551
+      "raw": 372635,
+      "gzip": 93890,
+      "brotli": 78477
     },
     "common": {
       "files": 9,
-      "raw": 456290,
-      "gzip": 122946,
-      "brotli": 104421
+      "raw": 455418,
+      "gzip": 122886,
+      "brotli": 104347
     }
   }
 }

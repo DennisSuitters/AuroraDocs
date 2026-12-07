@@ -52,7 +52,7 @@ or in the CHANGELOG is stale. Minified, before compression:
 | `dist/auroradocs.min.js` | 280.4 KB (77.9 KB gzip, 64.8 KB brotli) |
 | `dist/auroradocs.lite.min.js` | 262.9 KB (73.3 KB gzip, 61.0 KB brotli) |
 | `dist/auroradocs.full.min.js` | 533.1 KB (153.6 KB gzip, 124.9 KB brotli) |
-| `dist/auroradocs.min.css` | 84.4 KB (13.8 KB gzip, 11.9 KB brotli) |
+| `dist/auroradocs.min.css` | 83.5 KB (13.7 KB gzip, 11.8 KB brotli) |
 | `dist/auroradocs.js` | 549.2 KB (146.0 KB gzip, 118.0 KB brotli) |
 | `dist/auroradocs.esm.js` | 549.1 KB (146.0 KB gzip, 117.9 KB brotli) |
 | `dist/auroradocs.lite.js` | 515.6 KB (138.2 KB gzip, 111.6 KB brotli) |
@@ -97,9 +97,9 @@ the same file.
 | `dist/auroradocs.full.min.js` | brotli | 127.4 KB | 2 KB | 0.5 KB | 2026-12-06 |
 | `dist/auroradocs.full.min.js` | raw | 537.9 KB | 4 KB | 0.8 KB | 2026-12-06 |
 | `dist/auroradocs.full.min.js` | brotli9 | 137.1 KB | 2 KB | 0.6 KB | 2026-12-06 |
-| `dist/auroradocs.min.css` | gzip | 15.2 KB | 0.5 KB | 0.9 KB | 2026-12-06 |
-| `dist/auroradocs.min.css` | brotli | 13.3 KB | 0.5 KB | 0.9 KB | 2026-12-06 |
-| `dist/auroradocs.min.css` | raw | 86.3 KB | 1 KB | 0.9 KB | 2026-12-06 |
+| `dist/auroradocs.min.css` | gzip | 15.2 KB | 0.5 KB | 1.0 KB | 2026-12-06 |
+| `dist/auroradocs.min.css` | brotli | 13.3 KB | 0.5 KB | 1.0 KB | 2026-12-06 |
+| `dist/auroradocs.min.css` | raw | 86.3 KB | 1 KB | 1.8 KB | 2026-12-06 |
 | `dist/auroradocs.min.css` | brotli9 | 14.0 KB | 0.4 KB | 0.9 KB | 2026-12-06 |
 | `dist/auroradocs.js` | gzip | 147.5 KB | 1 KB | 0.5 KB | 2026-12-06 |
 | `dist/auroradocs.js` | brotli | 119.5 KB | 1 KB | 0.5 KB | 2026-12-06 |
@@ -118,11 +118,11 @@ the same file.
 | `dist/auroradocs.full.js` | raw | 1037.5 KB | 4 KB | 0.9 KB | 2026-12-06 |
 | `dist/auroradocs.full.js` | brotli9 | 238.8 KB | 2 KB | 0.8 KB | 2026-12-06 |
 | `playground.html` | gzip | 160.2 KB | 2 KB | 0.5 KB | 2026-12-06 |
-| `playground.html` | brotli | 137.5 KB | 2 KB | 0.6 KB | 2026-12-06 |
+| `playground.html` | brotli | 137.5 KB | 2 KB | 0.7 KB | 2026-12-06 |
 | `core` | gzip | 93.7 KB | 1.5 KB | 0.5 KB | 2026-12-06 |
-| `core` | brotli | 78.8 KB | 1.5 KB | 0.6 KB | 2026-12-06 |
-| `common` | gzip | 122.6 KB | 2 KB | 0.5 KB | 2026-12-06 |
-| `common` | brotli | 104.6 KB | 2 KB | 0.6 KB | 2026-12-06 |
+| `core` | brotli | 78.8 KB | 1.5 KB | 0.7 KB | 2026-12-06 |
+| `common` | gzip | 122.6 KB | 2 KB | 0.6 KB | 2026-12-06 |
+| `common` | brotli | 104.6 KB | 2 KB | 0.7 KB | 2026-12-06 |
 
 Ceilings and caps raised since the budgets were introduced:
 
@@ -543,8 +543,8 @@ full bundle. These named sets are budgeted so the common choice cannot drift unn
 
 | Configuration | Files | gzip | brotli |
 | --- | --- | --- | --- |
-| `core` | 2 | 91.7 KB (0.5 KB free) | 76.7 KB (0.6 KB free) |
-| `common` | 9 | 120.1 KB (0.5 KB free) | 102.0 KB (0.6 KB free) |
+| `core` | 2 | 91.7 KB (0.5 KB free) | 76.6 KB (0.7 KB free) |
+| `common` | 9 | 120.0 KB (0.6 KB free) | 101.9 KB (0.7 KB free) |
 
 ### Page payloads
 
@@ -554,7 +554,7 @@ loads the core, the stylesheet, every plugin and AuroraBox.
 
 | Page | Files | gzip | brotli |
 | --- | --- | --- | --- |
-| `playground.html` | 32 | 157.7 KB (160.2 KB ceiling) | 134.9 KB (137.5 KB ceiling) |
+| `playground.html` | 32 | 157.7 KB (160.2 KB ceiling) | 134.8 KB (137.5 KB ceiling) |
 
 ### Asset payloads
 
@@ -668,14 +668,14 @@ version and commit that produced it, and the tarball it packed.
 
 | Date | Version | Node | Core brotli | Lite brotli | Full brotli | CSS brotli | Playground brotli | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-06 | 1.0.0 | 22.23.5 | 63.3 KB | 59.5 KB | 123.4 KB | 11.8 KB | 133.3 KB | — |
-| 2026-12-06 | 1.0.0 | 22.23.5 | 64.5 KB | 60.7 KB | 124.5 KB | 11.9 KB | 134.6 KB | — |
 | 2026-12-06 | 1.0.0 | 22.23.5 | 64.5 KB | 60.6 KB | 124.5 KB | 11.9 KB | 134.5 KB | — |
 | 2026-12-06 | 1.0.0 | 22.23.5 | 64.5 KB | 60.7 KB | 124.6 KB | 11.9 KB | 134.6 KB | — |
 | 2026-12-06 | 1.0.0 | 22.23.5 | 64.6 KB | 60.8 KB | 124.8 KB | 11.9 KB | 134.7 KB | — |
 | 2026-12-06 | 1.0.0 | 22.23.5 | 64.7 KB | 60.9 KB | 124.8 KB | 11.9 KB | 134.8 KB | — |
 | 2026-12-06 | 1.0.0 | 22.23.5 | 64.9 KB | 61.0 KB | 124.8 KB | 11.9 KB | 134.9 KB | — |
 | 2026-12-06 | 1.0.0 | 22.23.5 | 64.8 KB | 61.0 KB | 124.9 KB | 11.9 KB | 134.9 KB | — |
+| 2026-12-07 | 1.0.0 | 22.23.5 | 64.8 KB | 61.0 KB | 124.9 KB | 11.9 KB | 134.8 KB | — |
+| 2026-12-07 | 1.0.0 | 22.23.5 | 64.8 KB | 61.0 KB | 124.9 KB | 11.8 KB | 134.8 KB | — |
 
 `npm run sizes:check` also compares `size-baseline.json`, a committed snapshot of these numbers
 taken in the recorded environment (Node 22.23.5, zlib 1.3.1-e00f703, linux-x64, esbuild 0.25.0 --minify), so a different zlib build

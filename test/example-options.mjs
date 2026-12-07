@@ -37,17 +37,43 @@
 //        shell's code block is dark with light text, so a page that swapped only the
 //        background kept unreadable light-on-light text — a contrast bug no option check sees.
 //
+// 3. Setup source. Every page shows the code that implements its demo, and the block is
+//    hand-copied, so it can drift from the call the page runs. The block is compared with the
+//    page for every API the demos document — create()/createAll() options, AuroraFM.open/mount,
+//    render() options and the <aurora-docs> attributes — by option names, over every setup block
+//    on the page, not only the first. Short literal values are compared too (a flipped `warnH1`
+//    is drift), while long demo HTML and expressions are left alone: they are presentation or
+//    cannot be read statically. A framework element sample (`:content`, `content={html}`) is
+//    skipped because its names belong to that framework, not to the element. Every JavaScript
+//    setup block must also compile, so a broken hand edit cannot pass as "no options".
+//
+//    `node test/example-options.mjs --write` repairs a block's keys from its page, like
+//    `scripts/option-tables.mjs --write` repairs the Default column. It refuses — with the
+//    reason — when the options are an expression or a spread, or when a page has several calls,
+//    rather than guessing at a rewrite.
+//
+//   The page reading (blocks, scripts, calls, literal values, the element) lives in
+//   scripts/example-pages.mjs so the docs generator can read the same pages the same way.
+//
 //   node test/example-options.mjs
 //
 // Plain Node, no browser and no network.
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import {
+  decodeHtml as decode, elementAttributes, objectProperties, setupBlocks,
+  scriptsForFile, configuredCalls, configuredPaths, syncSetupBlock
+} from '../scripts/example-pages.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const EXAMPLES = path.join(ROOT, 'examples');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const pages = fs.readdirSync(EXAMPLES).filter((file) => file.endsWith('.html')).sort();
+// The page's own scripts, read by the shared reader. `html` is accepted so call sites can keep
+// the html they already loaded; the reader needs the file to resolve same-folder scripts.
+const pageScript = (html, page) => scriptsForFile(path.join(EXAMPLES, page));
 
 let ok = 0;
 let total = 0;
@@ -60,198 +86,28 @@ function check(name, pass, detail) {
     (pass || !detail ? '' : '\n      ' + String(detail).replace(/\n/g, '\n      ')));
 }
 
-/* ---------- reading option names out of source ---------- */
-
-/** Skips a JavaScript string, template literal or comment; returns the index after it. */
-function skipLiteral(src, start) {
-  const quote = src[start];
-  if (quote === '/' && src[start + 1] === '/') {
-    let i = start + 2;
-    while (i < src.length && src[i] !== '\n') i++;
-    return i;
-  }
-  if (quote === '/' && src[start + 1] === '*') {
-    let i = start + 2;
-    while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) i++;
-    return Math.min(i + 2, src.length);
-  }
-  let i = start + 1;
-  while (i < src.length) {
-    if (src[i] === '\\') { i += 2; continue; }
-    if (quote === '`' && src[i] === '$' && src[i + 1] === '{') {
-      // Template expression: skip the balanced braces, then continue in the template.
-      let depth = 0;
-      i += 2;
-      while (i < src.length) {
-        if (src[i] === '\\') { i += 2; continue; }
-        if (src[i] === '"' || src[i] === "'" || src[i] === '`') { i = skipLiteral(src, i); continue; }
-        if (src[i] === '{') depth++;
-        else if (src[i] === '}') { if (depth === 0) { i++; break; } depth--; }
-        i++;
-      }
-      continue;
+// `--write` repairs a block's keys from the page, like `scripts/option-tables.mjs --write` repairs
+// the Default column. It refuses rather than guesses: an expression value, a spread, or several
+// calls have no single correct rewrite. Repairs happen before the checks below, so the run that
+// wrote the pages also reports whether the result passes.
+if (process.argv.includes('--write')) {
+  let repaired = 0;
+  const refused = [];
+  for (const page of pages) {
+    const file = path.join(EXAMPLES, page);
+    const html = fs.readFileSync(file, 'utf8');
+    const result = syncSetupBlock(html, pageScript(html, page));
+    if (result.changed) {
+      fs.writeFileSync(file, result.html);
+      repaired++;
     }
-    if (src[i] === quote) return i + 1;
-    i++;
+    if (result.problems.length) refused.push(page + ': ' + [...new Set(result.problems)].join('; '));
   }
-  return i;
-}
-
-/**
- * The properties of the object literal at `open` (the index of its `{`), as
- * [{key, valueStart}]. Only top-level keys are returned; nested objects are left for the
- * caller to recurse into, which is what lets `pluginOptions` keep its shape.
- */
-function objectProps(src, open) {
-  const props = [];
-  let i = open + 1;
-  let brace = 0;
-  let paren = 0;
-  let bracket = 0;
-  let atKey = true;
-  while (i < src.length) {
-    const c = src[i];
-    if (c === '"' || c === "'" || c === '`') { i = skipLiteral(src, i); continue; }
-    if (c === '/' && (src[i + 1] === '/' || src[i + 1] === '*')) { i = skipLiteral(src, i); continue; }
-    if (c === '{') { brace++; i++; atKey = false; continue; }
-    if (c === '}') {
-      if (brace === 0) break;
-      brace--; i++; atKey = false; continue;
-    }
-    if (c === '(') { paren++; i++; continue; }
-    if (c === ')') { paren--; i++; continue; }
-    if (c === '[') { bracket++; i++; continue; }
-    if (c === ']') { bracket--; i++; continue; }
-    if (c === ',' && brace === 0 && paren === 0 && bracket === 0) {
-      atKey = true; i++; continue;
-    }
-    if (atKey && brace === 0 && paren === 0 && bracket === 0) {
-      // A comment may sit between the comma and the next key; skip it with the whitespace.
-      for (;;) {
-        while (i < src.length && /\s/.test(src[i])) i++;
-        if (src[i] === '/' && (src[i + 1] === '/' || src[i + 1] === '*')) { i = skipLiteral(src, i); continue; }
-        break;
-      }
-      if (src[i] === '}') break;
-      let key = null;
-      if (src[i] === '"' || src[i] === "'") {
-        const end = skipLiteral(src, i);
-        key = src.slice(i + 1, end - 1);
-        i = end;
-      } else if (/[A-Za-z_$]/.test(src[i] || '')) {
-        let j = i;
-        while (j < src.length && /[\w$]/.test(src[j])) j++;
-        key = src.slice(i, j);
-        i = j;
-      } else {
-        // Not a property start (a spread, a stray token): skip to the next top-level comma.
-        atKey = false;
-        i++;
-        continue;
-      }
-      while (i < src.length && /\s/.test(src[i])) i++;
-      if (key !== null && src[i] === ':') {
-        props.push({ key, valueStart: i + 1 });
-        atKey = false;
-        i++;
-      } else {
-        atKey = false;
-      }
-      continue;
-    }
-    i++;
-  }
-  return props;
-}
-
-/** The start index of an object literal value, or -1 when the value is not one. */
-function objectValueStart(src, valueStart) {
-  let i = valueStart;
-  while (i < src.length && /\s/.test(src[i])) i++;
-  return src[i] === '{' ? i : -1;
-}
-
-/** Splits the arguments of the call whose `(` is at `open`. */
-function callArgs(src, open) {
-  const args = [];
-  let start = open + 1;
-  let depth = 0;
-  let i = open + 1;
-  while (i < src.length) {
-    const c = src[i];
-    if (c === '"' || c === "'" || c === '`') { i = skipLiteral(src, i); continue; }
-    if (c === '/' && (src[i + 1] === '/' || src[i + 1] === '*')) { i = skipLiteral(src, i); continue; }
-    if (c === '{' || c === '(' || c === '[') depth++;
-    else if (c === '}' || c === ')' || c === ']') {
-      if (depth === 0 && c === ')') {
-        if (src.slice(start, i).trim()) args.push({ start, end: i });
-        return args;
-      }
-      depth--;
-    } else if (c === ',' && depth === 0) {
-      args.push({ start, end: i });
-      start = i + 1;
-    }
-    i++;
-  }
-  return args;
-}
-
-/** Every dot path an options object sets, e.g. ['dialog', 'dialog.engine']. */
-function optionPaths(src, open, prefix = '') {
-  const out = [];
-  for (const prop of objectProps(src, open)) {
-    const full = prefix ? prefix + '.' + prop.key : prop.key;
-    out.push(full);
-    const nested = objectValueStart(src, prop.valueStart);
-    if (nested >= 0) out.push(...optionPaths(src, nested, full));
-  }
-  return out;
-}
-
-/** The option paths set by every AuroraDocs.create()/new AuroraDocs() call in a script. */
-function configuredPaths(script) {
-  const paths = [];
-  const call = /(?:AuroraDocs\.create|new\s+AuroraDocs)\s*\(/g;
-  let match;
-  while ((match = call.exec(script))) {
-    const open = script.indexOf('(', match.index);
-    const args = callArgs(script, open);
-    if (args.length < 2) continue;
-    const raw = script.slice(args[1].start, args[1].end).trim();
-    let objectStart = -1;
-    if (raw.startsWith('{')) objectStart = script.indexOf('{', args[1].start);
-    else if (/^[A-Za-z_$][\w$]*$/.test(raw)) {
-      // A shared `var opts = {...}` is still the page's configuration; read the literal.
-      const declaration = new RegExp('(?:var|let|const)\\s+' + raw + '\\s*=\\s*\\{');
-      const found = declaration.exec(script);
-      if (found) objectStart = script.indexOf('{', found.index);
-    }
-    if (objectStart >= 0) paths.push(...optionPaths(script, objectStart));
-  }
-  return paths;
-}
-
-/** A page's inline scripts plus same-folder scripts it loads (csp-demo.js). */
-function pageScripts(html, page) {
-  const scripts = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)]
-    .map((m) => m[1]);
-  for (const m of html.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)) {
-    const src = m[1];
-    if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(src) || !src.endsWith('.js')) continue;
-    const file = path.resolve(EXAMPLES, src);
-    if (file.startsWith(EXAMPLES + path.sep) && fs.existsSync(file)) {
-      scripts.push(fs.readFileSync(file, 'utf8'));
-    }
-  }
-  return scripts.join('\n;\n');
+  console.log((repaired ? 'rewrote the setup block in ' + repaired + ' page(s)' : 'no setup block needed a rewrite') +
+    (refused.length ? '\n' + refused.length + ' page(s) could not be repaired:\n  ' + refused.join('\n  ') : ''));
 }
 
 /* ---------- the option tables ---------- */
-
-const decode = (text) => text
-  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
-  .replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 const stripTags = (text) => decode(String(text).replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
 const NOT_CLAIMED = /^(?:—|–|-|not set|none|)$/i;
 
@@ -287,7 +143,7 @@ function optionTables(html) {
 
 const docsSource = read('js/auroradocs.js');
 const defaultsOpen = docsSource.indexOf('{', docsSource.indexOf('var DEFAULT_OPTIONS = {'));
-const DEFAULT_OPTIONS = new Set(objectProps(docsSource, defaultsOpen).map((prop) => prop.key));
+const DEFAULT_OPTIONS = new Set(objectProperties(docsSource, defaultsOpen).map((prop) => prop.key));
 
 const manifest = JSON.parse(read('plugins/manifest.json'));
 const pluginNames = new Set((manifest.modules || []).concat(manifest.plugins || []).map((entry) => entry.name));
@@ -327,7 +183,7 @@ function pluginOptionShape(name) {
   // Plugins that build their defaults with Object.assign() document them there.
   for (const m of source.matchAll(/(?:Object\.assign\(\s*\{|defaults\s*=\s*\{)/g)) {
     const open = source.indexOf('{', m.index);
-    for (const prop of objectProps(source, open)) keys.add(prop.key);
+    for (const prop of objectProperties(source, open)) keys.add(prop.key);
   }
   return keys;
 }
@@ -377,7 +233,7 @@ for (const page of pages) {
     // A page with neither an editor nor options has nothing to document; anything else must
     // carry the section, or a reader has no way to see what the page configures.
     const hasEditor = /AuroraDocs\.create|new\s+AuroraDocs|<aurora-docs/.test(html);
-    const configured = configuredPaths(pageScripts(html, page));
+    const configured = configuredPaths(pageScript(html, page));
     if (!hasEditor && configured.length === 0) continue;
     optionProblems.push(page + ': no "Options on this page" section (class="ao-options")');
     continue;
@@ -386,7 +242,7 @@ for (const page of pages) {
   const isPluginTable = tables.filter((table) => /^Plugin options/i.test(table.caption));
   const isRenderTable = tables.filter((table) => /^Options passed to AuroraDocs\.render/i.test(table.caption));
 
-  const paths = configuredPaths(pageScripts(html, page));
+  const paths = configuredPaths(pageScript(html, page));
   const editorPaths = new Set(paths.filter((p) => p !== 'pluginOptions' && !p.startsWith('pluginOptions.')));
   const pluginPaths = new Set(paths.filter((p) => p.startsWith('pluginOptions.'))
     .map((p) => p.slice('pluginOptions.'.length)));
@@ -598,35 +454,159 @@ const withoutSource = pages.filter((page) => {
 check('every example page shows the setup source its demo needs', withoutSource.length === 0,
   withoutSource.join(', '));
 
-// The setup block is hand-copied, so it can drift from the create() call the page actually runs —
-// the same failure the Default column had before it was generated. Compare the option names each
-// side sets, not the values: a short value or a comment in the snippet is presentation, a missing
-// or invented key is a reader who copies the wrong thing.
-const setupBlocks = (html) => [...html.matchAll(/<pre[^>]*>\s*<code[^>]*>([\s\S]*?)<\/code><\/pre>/g)]
-  .map((block) => decode(block[1]))
-  .filter((code) => /(?:AuroraDocs\.create|new\s+AuroraDocs)\s*\(/.test(code));
-const pathSet = (configs) => [...new Set(configs)].sort();
-const sourceDrift = [];
+// The setup block is hand-copied, so it can drift from the call the page actually runs — the same
+// failure the Default column had before it was generated. Every block that makes an editor call
+// is compared, not only the first, and the comparison covers all three APIs the demos document:
+// create()/createAll() options, the AuroraFM calls, render() options and the element attributes.
+//
+// A key missing or invented is drift. Values are compared separately, and only where both sides
+// write a short literal: a demo deliberately shortens a long initialContent, which is
+// presentation, but a flipped `warnH1` or a different `minWords` is the reader copying the wrong
+// behaviour.
+const JS_SETUP = /(?:AuroraDocs\.(?:createAll|create|render)|AuroraFM\.(?:open|mount))\s*\(/;
+const setupBlocksOf = (html) => setupBlocks(html).filter((code) => JS_SETUP.test(code));
+const pathSet = (calls) => [...new Set(calls.flatMap((call) => call.paths))].sort();
+
+/** The single literal value for a path across the calls, or undefined when unknown/ambiguous. */
+function agreedValue(calls, key) {
+  const found = [];
+  for (const call of calls) {
+    if (!call.values.has(key)) continue;
+    const literal = call.values.get(key);
+    if (!literal) return undefined;
+    found.push(JSON.stringify(literal.value));
+  }
+  const unique = [...new Set(found)];
+  return unique.length === 1 ? JSON.parse(unique[0]) : undefined;
+}
+
+/** Short literals are the page's claim; long demo HTML and ellipses are presentation. */
+function comparable(value) {
+  if (typeof value === 'number' || typeof value === 'boolean' || value === null) return true;
+  if (typeof value === 'string') return value.length <= 80 && !value.includes('…') && !value.includes('...');
+  if (Array.isArray(value)) {
+    return JSON.stringify(value).length <= 120 && value.every((item) =>
+      typeof item === 'string' ? item.length <= 40 && !item.includes('…') :
+        typeof item === 'number' || typeof item === 'boolean' || item === null);
+  }
+  return false;
+}
+
+const kindLabel = { create: 'create()', createAll: 'createAll()', render: 'render()', 'fm-open': 'AuroraFM.open()', 'fm-mount': 'AuroraFM.mount()' };
+
+/** Compare one kind of call between the page and its blocks; returns problem lines. */
+function compareSetup(page, blocks, fromPage, kind) {
+  const problems = [];
+  // A call whose options are an expression this reader cannot read (`opts({...})`, a shared
+  // variable it cannot resolve, a render() with no options) has no name set to compare with.
+  const wanted = fromPage.filter((call) => call.kind === kind && call.paths.length > 0);
+  const found = blocks.flatMap((block) => block.calls.filter((call) => call.kind === kind));
+  if (!wanted.length || !found.length) return problems;
+  const scriptPaths = pathSet(wanted);
+  const blockPaths = pathSet(found);
+  const missing = scriptPaths.filter((key) => !blockPaths.includes(key));
+  const invented = blockPaths.filter((key) => !scriptPaths.includes(key));
+  if (missing.length || invented.length) {
+    problems.push(page + ': ' + kindLabel[kind] + ' block ' +
+      [missing.length ? 'omits ' + missing.join(', ') : '',
+        invented.length ? 'adds ' + invented.join(', ') : ''].filter(Boolean).join('; '));
+  }
+  return problems;
+}
+
+const editorDrift = [];
+const fmDrift = [];
+const renderDrift = [];
+const valueDrift = [];
+let valueComparisons = 0;
 for (const page of pages) {
   const html = fs.readFileSync(path.join(EXAMPLES, page), 'utf8');
-  const fromScript = pathSet(configuredPaths(pageScripts(html, page)));
-  // A page whose script configures the editor some other way is already listed in INDIRECT; there
-  // is no literal to compare, and the block is checked for itself.
-  if (!fromScript.length) continue;
-  const block = setupBlocks(html)[0];
-  if (!block) continue;                       // AuroraFM, render() and element pages say it already
-  const fromBlock = pathSet(configuredPaths(block));
-  if (!fromBlock.length) continue;             // the block shows an API call, not the setup
-  const missing = fromScript.filter((path) => !fromBlock.includes(path));
-  const invented = fromBlock.filter((path) => !fromScript.includes(path));
-  if (missing.length || invented.length) {
-    sourceDrift.push(page + ': ' +
-      [missing.length ? 'block omits ' + missing.join(', ') : '',
-        invented.length ? 'block adds ' + invented.join(', ') : ''].filter(Boolean).join('; '));
+  const fromPage = configuredCalls(pageScript(html, page));
+  const blocks = setupBlocksOf(html).map((code) => ({ code, calls: configuredCalls(code) }));
+  if (!blocks.length) continue;
+  editorDrift.push(...compareSetup(page, blocks, fromPage, 'create'));
+  editorDrift.push(...compareSetup(page, blocks, fromPage, 'createAll'));
+  fmDrift.push(...compareSetup(page, blocks, fromPage, 'fm-open'));
+  fmDrift.push(...compareSetup(page, blocks, fromPage, 'fm-mount'));
+  renderDrift.push(...compareSetup(page, blocks, fromPage, 'render'));
+
+  for (const kind of ['create', 'createAll', 'fm-open', 'fm-mount', 'render']) {
+    const wanted = fromPage.filter((call) => call.kind === kind && call.paths.length > 0);
+    const found = blocks.flatMap((block) => block.calls.filter((call) => call.kind === kind));
+    if (!wanted.length || !found.length) continue;
+    for (const key of new Set(found.flatMap((call) => call.paths))) {
+      const inBlock = agreedValue(found, key);
+      const inPage = agreedValue(wanted, key);
+      if (inBlock === undefined || inPage === undefined) continue;
+      if (!comparable(inBlock) || !comparable(inPage)) continue;
+      valueComparisons++;
+      if (JSON.stringify(inBlock) !== JSON.stringify(inPage)) {
+        valueDrift.push(page + ': ' + kindLabel[kind] + ' block sets "' + key + '" to ' +
+          JSON.stringify(inBlock) + ', the page runs ' + JSON.stringify(inPage));
+      }
+    }
   }
 }
-check('every setup source block sets the options its page\'s create() call sets',
-  sourceDrift.length === 0, sourceDrift.slice(0, 12).join('\n'));
+check('every setup source block sets the options its page\'s call sets',
+  editorDrift.length === 0, editorDrift.slice(0, 12).join('\n'));
+check('every AuroraFM setup block sets the options its page\'s call sets',
+  fmDrift.length === 0, fmDrift.slice(0, 12).join('\n'));
+check('every render() setup block sets the options its page\'s call sets',
+  renderDrift.length === 0, renderDrift.slice(0, 12).join('\n'));
+check('every setup source block\'s short literal values match the page\'s call',
+  valueDrift.length === 0, valueDrift.slice(0, 12).join('\n'));
+// A parser that silently stopped finding literals would pass the check above without comparing
+// anything, so say how many values were actually read.
+check('the setup comparison reads the pages\' literal values (not an empty set)',
+  valueComparisons >= 30, 'compared only ' + valueComparisons + ' literal value(s)');
+
+// The custom element is configured through attributes, so its sample is compared the same way:
+// an attribute the page sets but the sample omits (or one the element does not take) is drift.
+// Framework samples (`:content`, `content={html}`, `[attr.content]`) are skipped: their names are
+// that framework's syntax, not attributes of <aurora-docs>.
+const elementDrift = [];
+for (const page of pages) {
+  const html = fs.readFileSync(path.join(EXAMPLES, page), 'utf8');
+  const real = elementAttributes(html).filter((tag) => !tag.framework);
+  if (!real.length) continue;
+  const sampleNames = new Set();
+  for (const block of setupBlocks(html)) {
+    for (const tag of elementAttributes(block)) {
+      if (tag.framework) continue;
+      for (const name of tag.attrs.keys()) sampleNames.add(name);
+    }
+  }
+  const realNames = new Set(real.flatMap((tag) => [...tag.attrs.keys()]));
+  const missing = [...realNames].filter((name) => !sampleNames.has(name));
+  const invented = [...sampleNames].filter((name) => !realNames.has(name));
+  if (missing.length || invented.length) {
+    elementDrift.push(page + ': element sample ' +
+      [missing.length ? 'omits ' + missing.join(', ') : '',
+        invented.length ? 'adds ' + invented.join(', ') : ''].filter(Boolean).join('; '));
+  }
+}
+check('every <aurora-docs> sample uses the attributes the page\'s element uses',
+  elementDrift.length === 0, elementDrift.slice(0, 12).join('\n'));
+
+// A hand edit can leave a block that no longer parses, which the name comparison happily reads
+// as "no options". Compile it instead. A block that demonstrates top-level await compiles inside
+// an async function; HTML lines a mixed sample starts with (`<body ...>`) are not JavaScript and
+// are dropped first.
+const syntaxProblems = [];
+for (const page of pages) {
+  const html = fs.readFileSync(path.join(EXAMPLES, page), 'utf8');
+  for (const code of setupBlocksOf(html)) {
+    const js = code.split('\n').filter((line) => !/^\s*<[A-Za-z/!]/.test(line)).join('\n');
+    const body = /\bawait\b/.test(js) ? '(async function () {\n' + js + '\n})' : js;
+    try {
+      new vm.Script(body, { filename: page });
+    } catch (error) {
+      syntaxProblems.push(page + ': ' + String(error.message).replace(/\s+/g, ' ').trim());
+    }
+  }
+}
+check('every setup block compiles as JavaScript', syntaxProblems.length === 0,
+  syntaxProblems.slice(0, 12).join('\n'));
 
 console.log(ok + '/' + total + ' example checks pass' + (pages.length ? ' (' + pages.length + ' pages)' : ''));
 if (problems.length) {

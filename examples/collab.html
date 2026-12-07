@@ -51,7 +51,7 @@ Promise.all([
 ]).then(function (eds) { window.editors = eds; });
 </script>
 
-<h2>Setup code</h2>
+<h2 id="setup">Setup code</h2>
 <pre><code>Promise.all([
   AuroraDocs.create('#a', {
     id: 'collab-ada', plugins: ['collab'], iconPath: '../icons/', langPath: '../lang/',

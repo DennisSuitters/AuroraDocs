@@ -325,7 +325,7 @@ this ([Word and PDF](docs/PLUGIN-REFERENCE.md#word-documents-printing-and-pdf)).
 
 ## Examples
 
-Every example is a complete page under [`examples/`](examples/). Each one shows the source its demo needs — the `create()` call with its options, the `AuroraFM` call, or the `<aurora-docs>` markup — and ends with an **Options on this page** section: the editor and plugin options it sets, their defaults, and the functions it calls. The rendered [`examples.html`](examples.html) gallery repeats each page's setup source beside its description. `npm run serve` and open `index.html` for the same list with descriptions.
+Every example is a complete page under [`examples/`](examples/). Each one shows the source its demo needs — the `create()` call with its options, the `AuroraFM` call, or the `<aurora-docs>` markup — under its setup heading (`examples/<name>.html#setup`), and ends with an **Options on this page** section: the editor and plugin options it sets, their defaults, and the functions it calls. The rendered [`examples.html`](examples.html) gallery repeats each page's setup source, lists the scripts and stylesheets the page loads, and has a copy button and a link to that anchor. The snippets compile, declare what they use, and are checked against the page's own calls, so a copied sample does not drift from the demo. `npm run serve` and open `index.html` for the same list with descriptions.
 
 | Page | What it shows |
 | --- | --- |

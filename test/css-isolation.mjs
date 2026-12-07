@@ -1,6 +1,7 @@
 // Embedding in a CMS: the host stylesheet loads after the editor's and targets bare elements
-// (input, button, dialog, div) plus the editor's own classes with an id. The editor's isolation
-// layer must keep dialog fields and the image resize chrome usable.
+// (input, button, dialog, div) plus the editor's own classes with an id. Dialog form fields are
+// meant to take that form styling, so the isolation layer must keep the dialog and the image
+// resize chrome usable without pinning the fields to the editor's own skin.
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -21,9 +22,11 @@ fs.writeFileSync(pageFile, `<!doctype html><html lang="en"><head><meta charset="
   /* A stand-in for a CMS stylesheet, loaded after the editor's. */
   input:not([type=checkbox]), select, textarea { height: 48px !important; padding: 12px !important; border: 8px solid #ff0000 !important; background: #ffff00 !important; font-size: 22px !important; text-transform: uppercase !important; }
   button { text-transform: uppercase; letter-spacing: 3px; font-size: 20px; }
-  dialog { display: none; }
   #cms .aurora-img-overlay { display: none; position: static; border: 0; }
   #cms div { position: relative; }
+</style>
+<style id="host-dialog-hide">
+  dialog { display: none; }
 </style></head><body>
 <div id="cms"><div id="host"><p>Body</p></div></div>
 <script src="/js/auroradocs.js"></script><script src="/js/aurora-format.js"></script><script src="/js/aurora-sanitize.js"></script>
@@ -68,11 +71,11 @@ try {
   });
 
   check('the dialog is not hidden by a host dialog rule', dialog.dialogDisplay === 'block', dialog.dialogDisplay);
-  check('a dialog field keeps the editor height, not the host 48px', parseFloat(dialog.height) < 40, dialog.height);
-  check('a dialog field keeps a 1px border, not the host 8px red', dialog.borderTop === '1px', dialog.borderTop);
-  check('a dialog field keeps its own background', !/255,\s*255,\s*0/.test(dialog.background), dialog.background);
-  check('a dialog field keeps its own font size', parseFloat(dialog.fontSize) < 18, dialog.fontSize);
-  check('a dialog field is not upper-cased by the host', dialog.transform === 'none', dialog.transform);
+  check('a dialog field takes the host height, so the CMS form style applies', parseFloat(dialog.height) >= 48, dialog.height);
+  check('a dialog field takes the host 8px border', dialog.borderTop === '8px', dialog.borderTop);
+  check('a dialog field takes the host background', /255,\s*255,\s*0/.test(dialog.background), dialog.background);
+  check('a dialog field takes the host font size', parseFloat(dialog.fontSize) >= 22, dialog.fontSize);
+  check('a dialog field takes the host upper-casing', dialog.transform === 'uppercase', dialog.transform);
   check('dialog buttons are not upper-cased or letter-spaced', dialog.buttonTransform === 'none' && dialog.buttonShadow === 'none', JSON.stringify(dialog));
 
   const chrome = await p.evaluate(() => {
@@ -101,6 +104,51 @@ try {
   check('the overlay keeps its dashed frame', parseFloat(chrome.borderWidth) >= 2, chrome.borderWidth);
   check('the resize handle is visible and 14px', chrome.handleDisplay === 'block' && chrome.handleWidth === '14px', JSON.stringify(chrome));
   check('the rotate handle is visible', chrome.rotateVisible === true, JSON.stringify(chrome));
+
+  // The same dialog rendered inside the .aurora root (an inline panel, or a host mounting it there)
+  // must take the host form styles too. The probe sheet is a bare-element, non-important CMS rule
+  // placed BEFORE the editor stylesheet, so only zero-specificity editor defaults let it through;
+  // the narrow viewport and coarse pointer turn on the mobile and touch field rules as well.
+  await p.setViewportSize({ width: 600, height: 700 });
+  // Touch emulation is what makes (pointer: coarse) match in Chromium; setEmulatedMedia does not.
+  const cdp = await ctx.newCDPSession(p);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+  const embedded = await p.evaluate(() => {
+    document.getElementById('host-css').disabled = true;
+    const probe = document.createElement('style');
+    probe.textContent = 'dialog input, dialog select, dialog textarea { height: 26px; min-height: 0; padding: 1px; border: 0; background: rgb(0, 128, 0); font-size: 11px; text-transform: lowercase; }';
+    document.head.insertBefore(probe, document.querySelector('link[rel="stylesheet"]'));
+    const d = document.createElement('dialog');
+    d.className = 'aurora-dialog aurora-theme-light';
+    d.open = true;
+    d.innerHTML = '<div class="aurora-dialog-box"><div class="aurora-dialog-body">' +
+      '<div class="aurora-field"><label>Field</label><input type="text" value="x"></div>' +
+      '<div class="aurora-field-row"><input type="text" value="y"><select><option>a</option></select></div>' +
+      '</div></div>';
+    window.ed.root.appendChild(d);
+    const f = getComputedStyle(d.querySelector('.aurora-field input'));
+    const r = getComputedStyle(d.querySelector('.aurora-field-row input'));
+    const s = getComputedStyle(d.querySelector('.aurora-field-row select'));
+    return {
+      coarse: matchMedia('(pointer: coarse)').matches,
+      narrow: matchMedia('(max-width: 640px)').matches,
+      inRoot: !!d.closest('.aurora'),
+      display: getComputedStyle(d).display,
+      height: f.height, minHeight: f.minHeight, borderTop: f.borderTopWidth,
+      background: f.backgroundColor, fontSize: f.fontSize, transform: f.textTransform,
+      rowBackground: r.backgroundColor, rowHeight: r.height,
+      selectBackground: s.backgroundColor, selectHeight: s.height
+    };
+  });
+
+  check('the dialog is rendered inside the .aurora root', embedded.inRoot === true, JSON.stringify(embedded));
+  check('an embedded dialog is not hidden by a host dialog rule', embedded.display === 'block', embedded.display);
+  check('an embedded dialog field takes the host height, not the touch minimum', embedded.height === '26px' && embedded.minHeight === '0px', JSON.stringify(embedded));
+  check('an embedded dialog field takes the host font size, not the mobile 16px', parseFloat(embedded.fontSize) === 11, embedded.fontSize);
+  check('an embedded dialog field takes the host background and border', /0,\s*128,\s*0/.test(embedded.background) && embedded.borderTop === '0px', JSON.stringify(embedded));
+  check('an embedded dialog field takes the host text-transform', embedded.transform === 'lowercase', embedded.transform);
+  check('an embedded field-row input and select take the host form style', /0,\s*128,\s*0/.test(embedded.rowBackground) && /0,\s*128,\s*0/.test(embedded.selectBackground) && embedded.rowHeight === '26px' && embedded.selectHeight === '26px', JSON.stringify(embedded));
+  check('the narrow viewport and coarse pointer rules are active', embedded.narrow === true && embedded.coarse === true, JSON.stringify({ narrow: embedded.narrow, coarse: embedded.coarse }));
   check('no page errors', errs.length === 0, errs.join('; '));
 } finally {
   await b.close();

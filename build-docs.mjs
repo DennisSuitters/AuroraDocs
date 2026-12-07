@@ -16,6 +16,12 @@ import { renderMarkdown, documentPage, escapeHtml, slugify } from './scripts/md-
 import { splitReleases } from './scripts/changelog-pages.mjs';
 import { DOC_PAGES, pluginPage } from './scripts/docs-pages.mjs';
 import { pluginDemo } from './scripts/plugin-demos.mjs';
+import {
+  setupSource as readSetupSource,
+  escapeHtml as escapeSnippet,
+  loadedAssets,
+  scriptsForFile
+} from './scripts/example-pages.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 
@@ -260,12 +266,16 @@ const keywords = (html, limit = 80) => {
 };
 
 function indexPage(target, title, html) {
-  SEARCH.push({ p: target, t: title, h: '', a: '', x: excerpt(html, 200), k: keywords(html, 160) });
+  // A code sample is documentation, not prose. The gallery embeds a setup block on every card,
+  // and indexing those would let a snippet's identifiers outrank the prose or table that
+  // explains them, so samples are removed before an excerpt or a keyword set is taken.
+  const prose = html.replace(/<pre\b[\s\S]*?<\/pre>/g, ' ');
+  SEARCH.push({ p: target, t: title, h: '', a: '', x: excerpt(prose, 200), k: keywords(prose, 160) });
   const all = [...html.matchAll(/<h([23]) id="([^"]+)">([\s\S]*?)<\/h\1>/g)];
   all.forEach((m, i) => {
     const start = m.index + m[0].length;
     const end = i + 1 < all.length ? all[i + 1].index : html.length;
-    const section = html.slice(start, end);
+    const section = html.slice(start, end).replace(/<pre\b[\s\S]*?<\/pre>/g, ' ');
     SEARCH.push({
       p: target,
       t: title,
@@ -447,13 +457,14 @@ const entries = [];
 for (const m of indexSource.matchAll(/<li><a href="examples\/([a-z0-9-]+\.html)">([^<]+)<\/a>:\s*([\s\S]*?)<\/li>/g)) {
   entries.push({ file: m[1], title: m[2], description: m[3].replace(/<[^>]+>/g, '').trim() });
 }
-// A page needs a backend when it calls one, not because a hand-written list says so.
+// A page needs a backend when its scripts call one, not because a hand-written list says so.
+// Only the scripts are read: the setup block a page shows is documentation and can mention an
+// endpoint without using it.
 const needsBackend = (file) => /(?:filemanager\/save\.php|vendor\/fm\.php|revisions\/index\.php)/
-  .test(readFileSync(join(ROOT, 'examples', file), 'utf8'));
+  .test(scriptsForFile(join(ROOT, 'examples', file)));
 // Which plugins an example loads comes from its own source — the `plugins` option and any
 // `<script src="plugins/...">` — so the gallery links the plugin pages without a third list.
-const pluginsInExample = (file) => {
-  const html = readFileSync(join(ROOT, 'examples', file), 'utf8');
+const pluginsInExample = (file, html = readFileSync(join(ROOT, 'examples', file), 'utf8')) => {
   const names = new Set();
   for (const m of html.matchAll(/plugins:\s*\[([^\]]*)\]/g)) {
     for (const name of m[1].matchAll(/'([A-Za-z0-9_-]+)'|"([A-Za-z0-9_-]+)"/g)) names.add(name[1] || name[2]);
@@ -461,40 +472,70 @@ const pluginsInExample = (file) => {
   for (const m of html.matchAll(/plugins\/([\w-]+)\/aurora-[\w-]+\.js/g)) names.add(m[1]);
   return [...names].filter((name) => pluginEntries.some((e) => e.name === name && !moduleNames.has(name)));
 };
-// The setup source each page shows, read back from the page so the gallery cannot describe an
-// example differently from the page it links. The first code block that calls the editor or the
-// file manager is the one that says what the demo needs; a sample of its output is not.
-const setupSource = (file) => {
-  const html = readFileSync(join(ROOT, 'examples', file), 'utf8');
-  for (const block of html.matchAll(/<pre[^>]*>\s*<code[^>]*>([\s\S]*?)<\/code><\/pre>/g)) {
-    // Read-only rendering and the custom element are setup too, not only create(): the element's
-    // markup is the whole integration for a page without React.
-    if (/(?:AuroraDocs\.(?:create|createAll|render)|AuroraFM\.(?:open|mount))\s*\(|&lt;aurora-docs\b/
-      .test(block[1])) {
-      return block[1].trim();
-    }
+// The setup block is inserted as text, never as markup: `readSetupSource` returns the decoded
+// code, and a page can legitimately show `<p>` or `&` in it. Escaping is checked rather than
+// assumed, so a page whose sample could inject HTML fails the build instead of the docs site.
+const gallerySource = (file, html) => {
+  const code = readSetupSource(html);
+  if (!code) return '';
+  const escaped = escapeSnippet(code);
+  if (/</.test(escaped) || /&(?!(?:amp|lt|gt|quot|#39);)/.test(escaped)) {
+    throw new Error('build-docs: examples/' + file + ' has a setup block that cannot be escaped for HTML');
   }
-  return null;
+  return escaped;
+};
+// What a copied snippet still needs: the page's own script and stylesheet tags. A reader who
+// copies only the call gets no toolbar, and the gallery cannot show every file, so the list is
+// capped and says how many it left out.
+const assetName = (url) => url.split(/[?#]/)[0].split('/').filter(Boolean).pop();
+const assetList = (urls, max = 6) => {
+  const names = [...new Set(urls.map(assetName).filter(Boolean))];
+  return names.slice(0, max).join(', ') + (names.length > max ? ' +' + (names.length - max) + ' more' : '');
+};
+const loadsLine = (html) => {
+  const { scripts, styles } = loadedAssets(html);
+  const parts = [];
+  if (scripts.length) parts.push('js: <code>' + escapeHtml(assetList(scripts)) + '</code>');
+  if (styles.length) parts.push('css: <code>' + escapeHtml(assetList(styles)) + '</code>');
+  return parts.length ? '<p class="loads"><strong>Loads</strong> ' + parts.join(' · ') + '</p>' : '';
 };
 const cards = entries.map((e) => {
-  const used = pluginsInExample(e.file);
-  const source = setupSource(e.file);
+  const html = readFileSync(join(ROOT, 'examples', e.file), 'utf8');
+  const used = pluginsInExample(e.file, html);
+  const source = gallerySource(e.file, html);
+  const codeId = 'src-' + e.file.replace(/\.html$/, '');
   return '<li><a href="examples/' + e.file + '">' + escapeHtml(e.title) + '</a>' +
     '<p>' + escapeHtml(e.description) + '</p>' +
     (used.length ? '<p>Plugins: ' + used.map((name) => '<a href="' + pluginPage(name) + '">' + escapeHtml(name) + '</a>').join(', ') + '</p>' : '') +
-    (source ? '<details class="source"><summary>Source</summary><pre><code>' + source + '</code></pre></details>' : '') +
+    (source ? '<details class="source"><summary>Source</summary>' +
+      '<button type="button" class="ad-copy" data-copy="' + codeId + '">Copy</button>' +
+      '<pre><code id="' + codeId + '">' + source + '</code></pre>' +
+      loadsLine(html) +
+      '<p class="source-page"><a href="examples/' + e.file + '#setup">Open the setup on the page</a></p>' +
+      '</details>' : '') +
     (needsBackend(e.file) ? '<p class="tag">Needs PHP and a backend</p>' : '') + '</li>';
 }).join('\n');
 const galleryBody = '<h1>Examples</h1>' +
   '<p class="lead">Every page below is the complete source in <code>examples/</code>. Each card repeats ' +
-  'the setup source its page shows, and every page ends with an <strong>Options on this page</strong> ' +
-  'section: the options it sets and the functions it calls.</p>' +
+  'the setup source its page shows and lists the scripts and styles that page loads, and every page ' +
+  'ends with an <strong>Options on this page</strong> section: the options it sets and the functions it calls.</p>' +
   '<ul class="cards">' + cards + '</ul>';
 indexPage('examples.html', 'Examples', galleryBody);
 for (const e of entries) {
   SEARCH.push({ p: 'examples/' + e.file, t: e.title, h: '', a: '', x: e.description });
 }
-writePage('examples.html', { title: 'Examples', body: galleryBody, from: 'index.html' });
+writePage('examples.html', {
+  title: 'Examples',
+  body: galleryBody,
+  from: 'index.html',
+  head: '<script src="docs-copy.js" defer></script>\n<style>\n' +
+    '  .cards .source { position: relative; }\n' +
+    '  .cards .source .ad-copy { position: absolute; right: .5rem; top: .4rem; z-index: 1; font: inherit; font-size: 13px; padding: .2rem .55rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: inherit; cursor: pointer; }\n' +
+    '  .cards .source pre { margin-top: .3rem; }\n' +
+    '  .cards .loads { margin: .45rem 0 0; color: var(--muted); font-size: .9em; }\n' +
+    '  .cards .source-page { margin: .3rem 0 0; font-size: .9em; }\n' +
+    '</style>'
+});
 
 /* ---------- one page per plugin, generated from the manifest ---------- */
 
