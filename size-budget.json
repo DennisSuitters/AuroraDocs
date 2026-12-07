@@ -2087,7 +2087,7 @@
         ]
       },
       "raw": {
-        "ceiling": 86.3,
+        "ceiling": 88.7,
         "floor": 1,
         "history": [
           {
@@ -2160,6 +2160,12 @@
             "ceiling": 86.3,
             "measured": 84.4,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 88.7,
+            "measured": 86.8,
+            "reason": "CMS form styles layer ordering and opt-out"
           }
         ]
       },
@@ -2590,7 +2596,7 @@
         ]
       },
       "raw": {
-        "ceiling": 551.5,
+        "ceiling": 553,
         "floor": 2,
         "history": [
           {
@@ -2885,6 +2891,12 @@
             "ceiling": 551.5,
             "measured": 548.6,
             "reason": "the prefetch gate waits for the first interaction and the size tooling grows"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 553,
+            "measured": 550.1,
+            "reason": "CMS form styles layer ordering and opt-out"
           }
         ]
       },
@@ -3465,7 +3477,7 @@
         ]
       },
       "raw": {
-        "ceiling": 551.5,
+        "ceiling": 553,
         "floor": 2,
         "history": [
           {
@@ -3772,6 +3784,12 @@
             "ceiling": 551.5,
             "measured": 548.6,
             "reason": "the prefetch gate waits for the first interaction and the size tooling grows"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 553,
+            "measured": 550.1,
+            "reason": "CMS form styles layer ordering and opt-out"
           }
         ]
       },
@@ -4352,7 +4370,7 @@
         ]
       },
       "raw": {
-        "ceiling": 518.5,
+        "ceiling": 519.4,
         "floor": 2,
         "history": [
           {
@@ -4677,6 +4695,12 @@
             "ceiling": 518.5,
             "measured": 515.6,
             "reason": "the prefetch gate waits for a click or key press and the size tooling gains a duration gate"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 519.4,
+            "measured": 516.5,
+            "reason": "CMS form styles layer ordering and opt-out"
           }
         ]
       },
@@ -5269,7 +5293,7 @@
         ]
       },
       "raw": {
-        "ceiling": 1037.5,
+        "ceiling": 1038.5,
         "floor": 4,
         "history": [
           {
@@ -5582,6 +5606,12 @@
             "ceiling": 1037.5,
             "measured": 1032.6,
             "reason": "the prefetch gate waits for a click or key press and the size tooling gains a duration gate"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 1038.5,
+            "measured": 1033.6,
+            "reason": "CMS form styles layer ordering and opt-out"
           }
         ]
       },
@@ -6693,7 +6723,7 @@
       },
       "api.html": {
         "htmlKB": {
-          "ceiling": 113.2,
+          "ceiling": 114.3,
           "floor": 0.5,
           "history": [
             {
@@ -6923,6 +6953,12 @@
               "ceiling": 113.2,
               "measured": 111.8,
               "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+            },
+            {
+              "date": "2026-12-07",
+              "ceiling": 114.3,
+              "measured": 112.9,
+              "reason": "the cascade-layer limitation and its fix in the API reference"
             }
           ]
         }
@@ -7087,7 +7123,7 @@
       },
       "theming.html": {
         "htmlKB": {
-          "ceiling": 24.8,
+          "ceiling": 26.2,
           "floor": 0.3,
           "history": [
             {
@@ -7119,6 +7155,12 @@
               "ceiling": 24.8,
               "measured": 23.6,
               "reason": "the form-styling note for dialogs inside the editor root"
+            },
+            {
+              "date": "2026-12-07",
+              "ceiling": 26.2,
+              "measured": 25,
+              "reason": "CMS form styles layer ordering and opt-out"
             }
           ]
         }
@@ -7157,7 +7199,7 @@
       },
       "recipes.html": {
         "htmlKB": {
-          "ceiling": 16.3,
+          "ceiling": 18.6,
           "floor": 0.5,
           "history": [
             {
@@ -7183,13 +7225,19 @@
               "ceiling": 16.3,
               "measured": 15.6,
               "reason": "the markup profiles and the moved plugin sections"
+            },
+            {
+              "date": "2026-12-07",
+              "ceiling": 18.6,
+              "measured": 17.2,
+              "reason": "CMS form styles layer ordering and opt-out"
             }
           ]
         }
       },
       "examples.html": {
         "htmlKB": {
-          "ceiling": 47.8,
+          "ceiling": 48.9,
           "floor": 0.2,
           "history": [
             {
@@ -7245,6 +7293,12 @@
               "ceiling": 47.8,
               "measured": 46.7,
               "reason": "each demo's setup source, the scripts it loads and a copy button in the gallery; the dialog form-styling note in the docs"
+            },
+            {
+              "date": "2026-12-07",
+              "ceiling": 48.9,
+              "measured": 47.8,
+              "reason": "CMS form styles layer ordering and opt-out"
             }
           ]
         }
@@ -7889,7 +7943,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 257.5,
+          "ceiling": 259.7,
           "floor": 0.5,
           "history": [
             {
@@ -8305,6 +8359,18 @@
               "ceiling": 257.5,
               "measured": 256.1,
               "reason": "each demo's setup source, the scripts it loads and a copy button in the gallery; the dialog form-styling note in the docs"
+            },
+            {
+              "date": "2026-12-07",
+              "ceiling": 258.5,
+              "measured": 257.1,
+              "reason": "the cascade-layer limitation and its fix in the API reference"
+            },
+            {
+              "date": "2026-12-07",
+              "ceiling": 259.7,
+              "measured": 258.3,
+              "reason": "CMS form styles layer ordering and opt-out"
             }
           ]
         }
@@ -8633,7 +8699,7 @@
   "sources": {
     "README.md": {
       "raw": {
-        "ceiling": 50.2,
+        "ceiling": 51.2,
         "floor": 1.5,
         "history": [
           {
@@ -8713,13 +8779,19 @@
             "ceiling": 50.2,
             "measured": 47.8,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 51.2,
+            "measured": 48.8,
+            "reason": "CMS form styles layer ordering and opt-out"
           }
         ]
       }
     },
     "docs/API.md": {
       "raw": {
-        "ceiling": 77.4,
+        "ceiling": 78.3,
         "floor": 1.5,
         "history": [
           {
@@ -8949,6 +9021,12 @@
             "ceiling": 77.4,
             "measured": 75,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 78.3,
+            "measured": 75.9,
+            "reason": "the cascade-layer limitation and its fix in the API reference"
           }
         ]
       }

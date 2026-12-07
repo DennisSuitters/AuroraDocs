@@ -95,6 +95,38 @@ const editor = await AuroraDocs.create('#editor', {
 [theming page](THEMING.md) lists every `--aurora-*` property, what it controls and the recipe for a
 dark or high-contrast variant.
 
+## Style dialog fields like your CMS
+
+```css
+/* The page's own form rules already style the dialog fields. */
+input, select, textarea {
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font: inherit;
+}
+```
+
+Dialog fields are left to the page by default: the editor's own skin is a zero-specificity default
+in the low-priority `aurora.fields` cascade layer, so the rules above win whatever their specificity
+and whether this stylesheet loads before or after the editor's. If the form CSS is wrapped in a
+layer, declare the host layer after the editor's: `@layer aurora.fields, cms;`. The mobile 16px
+field size and the coarse-pointer 40px minimum are in that layer too, so keep touch targets at
+44px in the host rule. Target `input.aurora-field-input` when the rule must not reach the rest of
+the page: every dialog field control carries that class.
+
+```js
+const editor = await AuroraDocs.create('#editor', {
+  dialog: { formStyles: 'editor' }
+});
+```
+
+`formStyles: 'editor'` is the opt-out for a page whose form CSS is not meant for the dialog (an
+admin screen inside a CMS, say): it keeps the editor's own skin. Use it per editor, or for one
+dialog with `editor.openModal('link', { dialog: { formStyles: 'editor' } })`. The full contract is in
+[Theming](THEMING.md#pitfalls).
+
 ## Print or save a PDF
 
 ```js

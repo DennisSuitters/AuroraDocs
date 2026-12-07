@@ -304,6 +304,7 @@ would have to strip.
 | Field | Default | Description |
 | --- | --- | --- |
 | `engine` | `'auto'` | `'auto'` uses AuroraBox when loaded and the native `<dialog>` otherwise; `'aurorabox'` or `'native'` forces one. |
+| `formStyles` | `'host'` | `'host'` leaves dialog form fields to the page's stylesheet. `'editor'` keeps the editor's own field skin, for a page whose form CSS should not reach the dialog. |
 | `openTransition` | `'fade-zoom'` | `fade-zoom`, `fade`, `zoom`, `slide-up`, `slide-down`, `slide-left`, `slide-right`, `flip`, `drop` or `none`. |
 | `closeTransition` | `'fade-zoom'` | Same values as `openTransition`. |
 | `duration` | `180` | Animation length in milliseconds. |

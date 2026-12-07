@@ -367,6 +367,7 @@ run save-conflict         node save-conflict.mjs
 run figure-sweep          node figure-sweep.mjs
 run image-dialog         node image-dialog.mjs
 run css-isolation        node css-isolation.mjs
+run css-fields           node css-fields.mjs
 run overflow-host        node overflow-host.mjs
 run visual-rtl            node visual-rtl.mjs
 run docx                 node docx.mjs

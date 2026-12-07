@@ -49,6 +49,9 @@ jobs:
           python3 -m http.server 8765 --bind 127.0.0.1 &
           for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:8765/package.json && break; sleep 0.3; done
       - name: ${{ matrix.engine }}
-        run: AD_BROWSER=${{ matrix.engine }} node test/cross-browser.mjs
+        run: |
+          AD_BROWSER=${{ matrix.engine }} node test/cross-browser.mjs
+          # The cascade-layer contract is engine-independent, so the same field fixture runs here.
+          AD_BROWSER=${{ matrix.engine }} node test/css-isolation.mjs
         env:
           AD_BASE: http://127.0.0.1:8765

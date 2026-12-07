@@ -194,10 +194,25 @@ parent) and the toolbar, menus and dialogs mirror with the document. No variable
 - Custom properties inherit, so setting `--aurora-accent` on `:root` themes every editor and dialog
   on the page; setting it on one editor's root themes that editor only.
 - Dialog form fields follow the host's form styles: the editor gives them only a zero-specificity
-  default, in the editor's `.aurora` root as well, so a CMS `input`/`select`/`textarea` rule is what
-  they use — as are the mobile and coarse-pointer field sizes. Only the menu, dialog-button and
-  image-handle chrome is re-asserted against bare element rules, and a host rule with `!important`
-  can still override that. Prefer styling the host over editing `css/auroradocs.css`.
+  default in the low-priority `aurora.fields` cascade layer, in the editor's `.aurora` root as well,
+  so an unlayered CMS `input`/`select`/`textarea` rule wins whatever its specificity and whether it
+  loads before or after this file. The plugin dialogs (forms builder, map, Google Fonts, templates)
+  are in that layer too. A CMS that wraps its form CSS in a cascade layer of its own must declare
+  that layer after the editor's (`@layer aurora.fields, cms;` before its `@layer cms { … }`),
+  because a layer declared first loses to one declared later. The stylesheet declares
+  `@layer aurora.fields;` before any rule fills it, so that order is fixed rather than an accident
+  of where the first field rule sits. Only the menu, dialog-button and image-handle chrome is
+  re-asserted against bare element rules, and a host rule with `!important` can still override
+  that. Prefer styling the host over editing `css/auroradocs.css`.
+- The mobile 16px field size and the coarse-pointer 40px minimum are in `aurora.fields` as well, so
+  a host rule that sets `font-size` or `min-height` replaces them. On a touch layout, keep form
+  controls at least 44px tall in the host's own rule. A host can target `input.aurora-field-input`
+  (the built-in dialogs mark every field control with it) instead of a bare element selector, so
+  the CMS rule is scoped to the dialog and does not restyle the rest of the page.
+- `dialog: { formStyles: 'editor' }` opts a dialog back into the editor's skin when the host form
+  CSS is not meant for it (an admin screen inside a CMS, say). It is per editor, or per dialog
+  through `openModal(type, { dialog: { formStyles: 'editor' } })`, and it is the only supported
+  place a field declaration carries `!important`.
 - `theme: 'custom'` only sets the `aurora-theme-custom` class; it defines no values, so supply the
   tokens you need through `styles`, `:root` or your own stylesheet.
 - The stylesheet has no `prefers-color-scheme` or `forced-colors` block of its own. Use `theme: 'auto'`

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – CMS form styles</title>
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<link rel="stylesheet" href="options.css">
+<style>
+  body { max-width: 860px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+  .row label { display: inline-flex; align-items: center; gap: .4rem; }
+  #mode { color: #475569; }
+  /* The CMS's form stylesheet: bare element rules, loaded after the editor's. Dialog fields take
+     these because the editor's own field skin is a low-priority cascade layer. */
+  body.cms-form input:not([type="checkbox"]), body.cms-form select, body.cms-form textarea {
+    box-sizing: border-box;
+    min-height: 42px;
+    padding: 8px 10px;
+    border: 1px solid #94a3b8;
+    border-radius: 6px;
+    background: #f8fafc;
+    color: #0f172a;
+    font: inherit;
+    text-transform: none;
+  }
+  body.cms-form input:not([type="checkbox"]):focus-visible,
+  body.cms-form select:focus-visible, body.cms-form textarea:focus-visible {
+    outline: 3px solid #4f46e5; outline-offset: 1px;
+  }
+</style>
+</head>
+<body class="ao-page cms-form">
+<main>
+<h1>CMS form styles</h1>
+<p class="lead">This page's own form stylesheet is what the dialog fields look like. The editor's
+defaults live in a low-priority cascade layer, so these bare <code>input</code>, <code>select</code>
+and <code>textarea</code> rules win without depending on load order or specificity.</p>
+
+<div class="row">
+  <button id="open-link" class="primary" type="button">Open the link dialog</button>
+  <label><input id="pin" type="checkbox"> Use the editor's form styles instead</label>
+</div>
+<p id="mode" aria-live="polite">Dialog fields use this page's form styles.</p>
+
+<div id="editor"><p>Select a few words, then open the link dialog to add a link.</p></div>
+
+<h2 id="setup">Setup code</h2>
+<pre><code>AuroraDocs.create('#editor', {
+  langPath: '../lang/',
+  iconPath: '../icons/',
+  dialog: { engine: 'native', formStyles: 'host' }
+}).then(function (editor) {
+  // One dialog with the editor's own field skin, without changing the editor.
+  editor.openModal('link', { dialog: { formStyles: 'editor' } });
+
+  // The checkbox flips the editor's dialogs between the host form styles and the editor's skin.
+  editor.options.dialog.formStyles = 'editor';
+});</code></pre>
+
+<section class="ao-options" aria-labelledby="ao-options-cms-form-styles-html">
+  <h2 id="ao-options-cms-form-styles-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <p>The page's stylesheet is outside the editor: it is the CMS form CSS this demo is about.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Language files beside the editor's own folder.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Icon folder beside the editor's own folder.</td></tr>
+      <tr><td><code>dialog.engine</code></td><td><code>'auto'</code></td><td><code>'native'</code></td><td>Forces the built-in native <code>&lt;dialog&gt;</code>, so the demo does not need AuroraBox.</td></tr>
+      <tr><td><code>dialog.formStyles</code></td><td><code>'host'</code></td><td><code>'host'</code>, or <code>'editor'</code> from the checkbox</td><td><code>'host'</code> leaves dialog fields to the page's form stylesheet; <code>'editor'</code> keeps the editor's own field skin.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script>
+  var pin = document.getElementById('pin');
+  var mode = document.getElementById('mode');
+
+  function showMode() {
+    mode.textContent = pin.checked
+      ? "Dialog fields use the editor's own skin."
+      : "Dialog fields use this page's form styles.";
+  }
+
+  AuroraDocs.create('#editor', {
+    langPath: '../lang/',
+    iconPath: '../icons/',
+    dialog: { engine: 'native', formStyles: 'host' }
+  }).then(function (editor) {
+    window.editor = editor;
+    // Each dialog opened afterwards reads the current options.
+    document.getElementById('open-link').addEventListener('click', function () {
+      editor.openModal('link');
+    });
+    pin.addEventListener('change', function () {
+      editor.options.dialog.formStyles = pin.checked ? 'editor' : 'host';
+      showMode();
+    });
+    showMode();
+  }).catch(function (err) {
+    mode.textContent = 'The editor failed to start: ' + err.message;
+  });
+</script>
+</body>
+</html>

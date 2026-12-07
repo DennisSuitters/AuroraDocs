@@ -148,10 +148,10 @@ instead of the `js/aurora-*.js` list above, then add the plugins you use. See [B
 
 Two more bundles cover the common cases:
 
-- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (533.1 KB, 153.6 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
+- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (533.4 KB, 153.7 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
   [builder.html](builder.html) shows the real size of each plugin and copies the script tags for
   just the set you choose.
-- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (262.9 KB, 73.3 KB gzip, against 77.9 KB for the full core). Tables already in the content still load, sanitise
+- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (263.2 KB, 73.4 KB gzip, against 78.1 KB for the full core). Tables already in the content still load, sanitise
   and save; the table button and dialog are simply absent.
 
 ### Loading plugins without script tags
@@ -336,6 +336,7 @@ Every example is a complete page under [`examples/`](examples/). Each one shows 
 | [csp.html](examples/csp.html) | The editor on a page with a strict Content-Security-Policy, and the directives plugins need. |
 | [dialog-engine.html](examples/dialog-engine.html) | AuroraBox dialogs beside the built-in native `<dialog>` engine. |
 | [dialog-transitions.html](examples/dialog-transitions.html) | Choose and preview the open and close animations for dialogs. |
+| [cms-form-styles.html](examples/cms-form-styles.html) | Let a CMS form stylesheet style dialog fields, and opt one dialog back into the editor's skin. |
 | [drafts.html](examples/drafts.html) | Unsaved work is kept locally, offered back after a reload, and cleared by a save. |
 | [multiple-editors.html](examples/multiple-editors.html) | One class selector mounting an editor in every match, options per element, and the registry calls. |
 | [render.html](examples/render.html) | Saved HTML rendered read-only through the sanitiser, with no editor chrome. |

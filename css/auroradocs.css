@@ -2,6 +2,12 @@
    Every instance is scoped to its own .aurora root. Themes are CSS variables
    set on that root, so instances never leak styles into each other. */
 
+/* Layer order: `aurora.fields` is declared here, before anything fills it, and it is the only
+   cascade layer this file defines. Unlayered CSS beats every layer, and a host sheet that wraps
+   its form rules in a layer declared after this one beats it too. Declaring the layer up front
+   keeps that order explicit instead of depending on where the first field rule happens to sit. */
+@layer aurora.fields;
+
 .aurora {
   --aurora-bg: #ffffff;
   --aurora-fg: #1d1f23;
@@ -322,8 +328,10 @@
   .aurora-dialog { max-width: calc(100vw - 8px); margin: auto auto 0; }
   .aurora-contextmenu { left: 0 !important; right: 0 !important; bottom: 0 !important; top: auto !important; width: 100%; max-height: 60dvh; overflow: auto; border-radius: 12px 12px 0 0; padding-bottom: max(8px, env(safe-area-inset-bottom)); box-sizing: border-box; }
   .aurora-dialog .aurora-dialog-box { max-height: calc(100dvh - 8px); border-radius: 12px 12px 0 0; }
-  /* Zero specificity like the base field defaults, so a host form stylesheet still wins. */
-  :where(.aurora-dialog input:not([type="checkbox"]):not([type="radio"]), .aurora-dialog select, .aurora-dialog textarea) { font-size: 16px; }
+  /* The mobile field size is a default in the same low-priority layer as the rest. */
+  @layer aurora.fields {
+    :where(.aurora-dialog input:not([type="checkbox"]):not([type="radio"]), .aurora-dialog select, .aurora-dialog textarea) { font-size: 16px; }
+  }
   .aurora-toolbar .aurora-btn { min-height: 44px; min-width: 44px; }
   .aurora-command-palette { max-height: calc(100dvh - 16px); }
 }
@@ -903,31 +911,63 @@ dialog.aurorabox .aurora-dialog[data-open-transition] .aurora-dialog-box {
 .aurora-dialog button.aurora-primary { background: var(--aurora-accent); color: #fff; border: 0; border-radius: 4px; padding: 6px 14px; cursor: pointer; font: inherit; }
 .aurora-dialog button.aurora-secondary { background: transparent; color: inherit; border: 1px solid var(--aurora-border); border-radius: 4px; padding: 6px 14px; cursor: pointer; font: inherit; }
 .aurora-dialog .aurora-close { background: transparent; border: 0; color: inherit; font-size: 20px; cursor: pointer; line-height: 1; }
-.aurora-field { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 8px 12px; align-items: center; margin-bottom: 8px; }
+.aurora-field { display: grid; gap: 8px 12px; align-items: center; margin-bottom: 8px; }
 .aurora-field label, .aurora-field .aurora-label { color: var(--aurora-muted); font-size: 13px; }
 /* Dialog form controls are deliberately unstyled beyond a plain default: a CMS's form stylesheet is
-   what its dialog forms should look like, and it usually targets bare inputs and loads after this
-   file. :where() keeps these defaults at zero specificity, so they fill in on a standalone page
-   and any host rule (bare `input`, `.cms input`, `#app input`) wins over them. */
-:where(.aurora-field input:not([type=checkbox]):not([type=radio]),
-  .aurora-field select, .aurora-field textarea) {
-  box-sizing: border-box; font: inherit; padding: 5px 7px; width: 100%; border: 1px solid var(--aurora-border); border-radius: 4px;
-  background: var(--aurora-bg); color: var(--aurora-fg);
+   what its dialog forms should look like. The defaults sit in the low-priority `aurora.fields`
+   cascade layer, so any unlayered host rule — a bare `input`, a `.cms input`, or a
+   zero-specificity `:where(input)` — wins whatever its specificity and whether the host sheet
+   loads before or after this file. :where() stays as well, so the defaults still fill in on a
+   standalone page and in a dialog the host has not styled. The layout that decides a field's own
+   size is in the layer too — the label column, a row's flex basis, the checkbox column — so a host
+   form stylesheet can restack the fields. The wrappers' display, gap and min-width stay outside the
+   layer, so a generic host `div` or `*` rule cannot pull the dialog's layout apart. */
+@layer aurora.fields {
+  :where(.aurora-field input:not([type=checkbox]):not([type=radio]),
+    .aurora-field select, .aurora-field textarea) {
+    box-sizing: border-box; font: inherit; padding: 5px 7px; width: 100%; border: 1px solid var(--aurora-border); border-radius: 4px;
+    background: var(--aurora-bg); color: var(--aurora-fg);
+  }
+  :where(.aurora-field-control > input[type=date], .aurora-field-control > input[type=datetime-local]) { flex: 1 1 auto; min-width: 0; width: 100%; box-sizing: border-box; padding: 4px 6px; font: inherit; color: var(--aurora-fg); background: var(--aurora-bg); border: 1px solid var(--aurora-border); border-radius: 4px; }
+  :where(.aurora-field-control > select) { flex: 0 0 auto; width: auto; min-width: max-content; font: inherit; padding: 4px 6px; color: var(--aurora-fg); background: var(--aurora-bg); border: 1px solid var(--aurora-border); border-radius: 4px; }
+  .aurora-field-row > input, .aurora-field-row > select, .aurora-field-row > textarea { width: auto; }
+  /* Field sizing the host's form stylesheet owns: columns, a row's flex basis and the checkbox. */
+  .aurora-field { grid-template-columns: 150px minmax(0, 1fr); }
+  .aurora-field-row > * { flex: 1 1 auto; }
+  .aurora-field-check { grid-column: 2; }
+  :where(.aurora-field-check input) { width: auto; height: auto; margin: 0; padding: 0; float: none; box-shadow: none; }
+  /* Plugin dialog fields follow the same contract: skin and field sizing sit here, their wrappers'
+     display and gap stay outside, so a host form stylesheet restyles the forms, map and font
+     dialogs too instead of losing to the plugin's class selectors. */
+  .ad-form-builder .ad-form-input, .ad-form-element-modal .ad-form-input { box-sizing: border-box; padding: 5px 7px; font: inherit; color: var(--aurora-fg); background: var(--aurora-bg); border: 1px solid var(--aurora-border); border-radius: 4px; }
+  .ad-form-builder .ad-form-input, .ad-form-element-modal .ad-form-input { min-width: 0; max-width: 100%; }
+  .ad-form-add .ad-form-input { flex: 1 1 auto; min-width: 0; width: auto; }
+  .ad-form-template .ad-form-input { flex: 1 1 140px; min-width: 0; }
+  .ad-form-grid2 .ad-form-input, .ad-form-grid3 .ad-form-input { width: 100%; min-width: 0; max-width: 100%; }
+  .osm-map-find-box input { flex: 1 1 auto; min-width: 0; box-sizing: border-box; min-height: 30px; padding: 4px 8px; border: 1px solid var(--aurora-border); border-radius: 4px; background: inherit; color: inherit; font: inherit; }
+  .osm-map-coords input { width: 100%; box-sizing: border-box; min-height: 30px; padding: 4px 6px; border: 1px solid var(--aurora-border); border-radius: 4px; background: inherit; color: inherit; font: inherit; }
+  .aurora-gf-search, .aurora-gf-cat { box-sizing: border-box; width: 100%; min-height: 36px; padding: 6px 10px; border: 1px solid var(--aurora-border); border-radius: 4px; background: var(--aurora-bg); color: inherit; font: inherit; }
+  .aurora-tpl-form input { font: inherit; padding: 6px 8px; border: 1px solid var(--aurora-border); border-radius: 4px; background: var(--aurora-bg); color: inherit; }
+  .aurora-tpl-form input { width: 100%; box-sizing: border-box; }
+  @media (pointer: coarse) {
+    .ad-form-builder .ad-form-input, .ad-form-element-modal .ad-form-input { min-height: 44px; font-size: 16px; }
+  }
+  @media (max-width: 560px) {
+    .ad-form-builder .ad-form-input, .ad-form-element-modal .ad-form-input { width: 100%; }
+    .ad-form-add .ad-form-input { flex-basis: 100%; }
+  }
 }
 .aurora-field-control { display: flex; align-items: center; gap: 6px; min-width: 0; }
-:where(.aurora-field-control > input[type=date], .aurora-field-control > input[type=datetime-local]) { flex: 1 1 auto; min-width: 0; width: 100%; box-sizing: border-box; padding: 4px 6px; font: inherit; color: var(--aurora-fg); background: var(--aurora-bg); border: 1px solid var(--aurora-border); border-radius: 4px; }
-:where(.aurora-field-control > select) { flex: 0 0 auto; width: auto; min-width: max-content; font: inherit; padding: 4px 6px; color: var(--aurora-fg); background: var(--aurora-bg); border: 1px solid var(--aurora-border); border-radius: 4px; }
 .aurora-field-row { display: flex; gap: 6px; }
-.aurora-field-row > * { flex: 1 1 auto; min-width: 0; }
+.aurora-field-row > * { min-width: 0; }
 .aurora-field-row > .aurora-btn, .aurora-field-row > button, .aurora-field-row > span { flex: 0 0 auto; white-space: nowrap; }
 .aurora-field-row > span > button { white-space: nowrap; }
-.aurora-field-row > input, .aurora-field-row > select, .aurora-field-row > textarea { width: auto; }
 .aurora-yt-title { margin: 14px 0 8px; font-size: 16px; }
 .aurora-yt-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding-left: 162px; margin: 0 0 8px; }
 @media (max-width: 640px) { .aurora-yt-actions { padding-left: 0; } }
 .aurora-yt-status { margin: 0; font-size: 13px; color: var(--aurora-muted, #5f6673); min-height: 1em; }
 .aurora-yt-insert { font: inherit; padding: 5px 12px; border: 1px solid var(--aurora-border); border-radius: 4px; background: var(--aurora-bg); color: inherit; cursor: pointer; }
-.aurora-field-check { display: flex; gap: 6px; align-items: center; grid-column: 2; }
+.aurora-field-check { display: flex; gap: 6px; align-items: center; }
 .aurora-help-table { width: 100%; border-collapse: collapse; }
 .aurora-help-table td { padding: 4px 6px; border-bottom: 1px solid var(--aurora-border); }
 .aurora-help-table kbd { font-family: ui-monospace, monospace; background: var(--aurora-tb-bg); border: 1px solid var(--aurora-border); border-radius: 3px; padding: 0 4px; }
@@ -1005,14 +1045,12 @@ code { overflow-wrap: anywhere; }
 .aurora-tpl-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .aurora-tpl-form { display: flex; flex-direction: column; gap: 10px; }
 .aurora-tpl-form .aurora-field { display: flex; flex-direction: column; gap: 4px; }
-.aurora-tpl-form input { font: inherit; padding: 6px 8px; border: 1px solid var(--aurora-border); border-radius: 4px; background: var(--aurora-bg); color: inherit; }
 .aurora-tpl-status { color: var(--aurora-muted, #5f6673); font-size: 13px; min-height: 1em; }
 .aurora-tpl-form .aurora-field { text-align: left; }
 .aurora-tpl-form .aurora-field > span { display: block; text-align: left; }
 .aurora-tpl-form .aurora-field { display: flex; flex-direction: column; align-items: stretch; gap: 4px; margin-bottom: 0; }
 .aurora-tpl-status:empty { display: none; }
 .aurora-tpl-status { margin: 0; }
-.aurora-tpl-form input { width: 100%; box-sizing: border-box; }
 
 /* Responsive: narrow screens and touch devices */
 @media (max-width: 640px) {
@@ -1036,14 +1074,18 @@ code { overflow-wrap: anywhere; }
      row rather than have its selectors shrink and clip. */
   .aurora-toolbar.aurora-ribbon .aurora-btn-wide { min-width: 120px; }
   .aurora-field-row:has(> span) { flex-wrap: wrap; }
-  .aurora-field-row:has(> span) > input { flex: 1 1 100%; }
+  @layer aurora.fields {
+    .aurora-field-row:has(> span) > input { flex: 1 1 100%; }
+  }
   .aurora-dialog { max-width: 94vw; }
   .aurora-dialog-body { max-height: calc(90vh - 120px); }
 }
 @media (pointer: coarse) {
   .aurora-btn { min-width: 40px; height: 40px; }
   .aurora-dialog button { min-height: 40px; }
-  :where(.aurora-dialog input, .aurora-dialog select, .aurora-dialog textarea) { min-height: 40px; }
+  @layer aurora.fields {
+    :where(.aurora-dialog input, .aurora-dialog select, .aurora-dialog textarea) { min-height: 40px; }
+  }
 }
 
 /* Status bar: stack on narrow screens, left above right, both full width */
@@ -1067,7 +1109,6 @@ code { overflow-wrap: anywhere; }
 /* Google Fonts dialog (plugins/googleFonts/aurora-google-fonts.js) */
 .aurora-gf-controls { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: center; margin-bottom: 8px; }
 .aurora-gf-controls label { font-weight: 600; }
-.aurora-gf-search, .aurora-gf-cat { box-sizing: border-box; width: 100%; min-height: 36px; padding: 6px 10px; border: 1px solid var(--aurora-border); border-radius: 4px; background: var(--aurora-bg); color: inherit; font: inherit; }
 .aurora-gf-status { margin: 4px 0 8px; font-size: .9em; opacity: .8; }
 .aurora-gf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; max-height: 60vh; overflow-y: auto; padding: 2px; }
 .aurora-gf-item { min-width: 0; }
@@ -1236,7 +1277,6 @@ code { overflow-wrap: anywhere; }
 
 /* Map plugin: the location dialog and the static map figure. */
 .osm-map-find-box { display: flex; gap: 6px; min-width: 0; }
-.osm-map-find-box input { flex: 1 1 auto; min-width: 0; box-sizing: border-box; min-height: 30px; padding: 4px 8px; border: 1px solid var(--aurora-border); border-radius: 4px; background: inherit; color: inherit; font: inherit; }
 .osm-map-results { position: relative; margin: 4px 0 8px; padding: 4px 0; list-style: none; max-height: 180px; overflow: auto; border: 1px solid var(--aurora-border); border-radius: 4px; background: var(--aurora-surface, #fff); color: var(--aurora-text, inherit); }
 .osm-map-results[hidden] { display: none; }
 .osm-map-result, .osm-map-none { padding: 6px 10px; font-size: 13px; cursor: pointer; }
@@ -1246,7 +1286,6 @@ code { overflow-wrap: anywhere; }
 .osm-map-preview { display: flex; justify-content: center; margin-bottom: 8px; }
 .osm-map-coords { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 4px; }
 .osm-map-coords .aurora-field { display: flex; flex-direction: column; align-items: stretch; gap: 3px; margin: 0; }
-.osm-map-coords input { width: 100%; box-sizing: border-box; min-height: 30px; padding: 4px 6px; border: 1px solid var(--aurora-border); border-radius: 4px; background: inherit; color: inherit; font: inherit; }
 .osm-map-error { min-height: 1em; margin: 4px 0 0; color: #b91c1c; font-size: 13px; }
 .osm-map-error:empty { display: none; }
 
@@ -1364,6 +1403,37 @@ code { overflow-wrap: anywhere; }
 .aurora-offline-status.conflict { color: #b45309; }
 .aurora-offline-status.locked { color: #b91c1c; }
 
+/* `dialog: { formStyles: 'editor' }`: opt out of the host's form styles for that dialog. The
+   editor's own field skin is re-asserted, so a page whose form CSS is not meant for the dialog
+   (an admin screen inside a CMS, or a plugin dialog with its own controls) keeps a usable form.
+   This is the one place a field declaration may carry !important; test/css-fields.mjs allows it
+   only under this class. */
+.aurora-form-styles-editor .aurora-field {
+  display: grid !important; grid-template-columns: 150px minmax(0, 1fr) !important; gap: 8px 12px !important;
+}
+/* Every control in the dialog body, including the plugin dialogs' own fields. */
+.aurora-form-styles-editor .aurora-dialog-body :is(input:not([type=checkbox]):not([type=radio]), select, textarea) {
+  box-sizing: border-box !important; width: 100% !important; height: auto !important; min-height: 0 !important; max-height: none !important;
+  padding: 5px 7px !important; border: 1px solid var(--aurora-border) !important; border-radius: 4px !important;
+  background: var(--aurora-bg) !important; color: var(--aurora-fg) !important; font: inherit !important;
+  text-transform: none !important; letter-spacing: normal !important; float: none !important; box-shadow: none !important;
+}
+.aurora-form-styles-editor .aurora-dialog-body .aurora-field-row > :is(input, select, textarea),
+.aurora-form-styles-editor .aurora-dialog-body .osm-map-find-box input { width: auto !important; }
+.aurora-form-styles-editor .aurora-dialog-body .osm-map-find-box input { flex: 1 1 auto !important; }
+.aurora-form-styles-editor .aurora-field-row > * { flex: 1 1 auto !important; }
+.aurora-form-styles-editor .aurora-field-check { grid-column: 2 !important; display: flex !important; gap: 6px !important; align-items: center !important; }
+.aurora-form-styles-editor .aurora-field-check input {
+  width: auto !important; height: auto !important; margin: 0 !important; padding: 0 !important;
+  float: none !important; box-shadow: none !important;
+}
+@media (max-width: 640px) {
+  .aurora-form-styles-editor .aurora-dialog-body :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { font-size: 16px !important; }
+}
+@media (pointer: coarse) {
+  .aurora-form-styles-editor .aurora-dialog-body :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { min-height: 40px !important; }
+}
+
 /* ---------- Host isolation (embedding in a CMS) ----------
    A host stylesheet often targets bare elements (input, button, div, img) and loads after this
    file, which can restyle dialog fields and hide the editor's own chrome. These rules re-assert
@@ -1392,7 +1462,7 @@ code { overflow-wrap: anywhere; }
   border: 1px solid var(--aurora-border) !important; border-radius: 4px !important;
   padding: 5px 7px !important;
 }
-.aurora .aurora-check, .aurora .aurora-field-check input, .aurora-cm-check input {
+.aurora .aurora-check, .aurora-cm-check input {
   width: auto !important; height: auto !important; margin: 0 !important; padding: 0 !important;
   float: none !important; box-shadow: none !important;
 }
@@ -1465,7 +1535,6 @@ code { overflow-wrap: anywhere; }
 /* Forms plugin builder and field editor. */
 .aurora-dialog [hidden] { display: none !important; }
 .ad-form-builder .ad-form-elements-title { margin: 18px 0 8px; font-size: 14px; }
-.ad-form-builder .ad-form-input, .ad-form-element-modal .ad-form-input { box-sizing: border-box; padding: 5px 7px; font: inherit; color: var(--aurora-fg); background: var(--aurora-bg); border: 1px solid var(--aurora-border); border-radius: 4px; }
 .ad-form-builder .aurora-hint, .ad-form-element-modal .aurora-hint { unicode-bidi: plaintext; }
 .ad-form-element-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; padding: 5px; margin-bottom: 6px; border: 1px solid var(--aurora-border); border-radius: 6px; background: var(--aurora-bg); }
 .ad-form-element-row.is-selected { outline: 2px solid var(--aurora-accent); outline-offset: -2px; }
@@ -1476,11 +1545,9 @@ code { overflow-wrap: anywhere; }
 .ad-form-row-actions { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }
 .ad-form-icon { display: inline-flex; align-items: center; justify-content: center; width: 30px; min-width: 30px; height: 30px; padding: 0; }
 .ad-form-add { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
-.ad-form-add .ad-form-input { flex: 1 1 auto; min-width: 0; width: auto; }
 .ad-form-add .aurora-btn { flex: 0 0 auto; }
 .ad-form-modal-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .ad-form-template { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; }
-.ad-form-template .ad-form-input { flex: 1 1 140px; min-width: 0; }
 .ad-form-draft { margin-bottom: 12px; }
 .ad-form-draft-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .ad-form-trust { margin: 2px 0 12px; padding: 8px 10px; border: 1px solid var(--aurora-border); border-inline-start: 3px solid var(--aurora-muted); border-radius: 5px; }
@@ -1490,8 +1557,6 @@ code { overflow-wrap: anywhere; }
 .ad-form-grid2, .ad-form-grid3 { display: grid; gap: 6px; width: 100%; }
 .ad-form-grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ad-form-grid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.ad-form-grid2 .ad-form-input, .ad-form-grid3 .ad-form-input { width: 100%; min-width: 0; max-width: 100%; }
-.ad-form-builder .ad-form-input, .ad-form-element-modal .ad-form-input { min-width: 0; max-width: 100%; }
 .ad-form-element-main { flex-wrap: wrap; }
 .ad-form-element-condition { flex: 1 1 100%; color: var(--aurora-muted); font-size: 11.5px; unicode-bidi: plaintext; }
 .aurora-editable .ad-form-help { margin-top: 3px; color: var(--aurora-muted); font-size: 12px; unicode-bidi: plaintext; }
@@ -1501,16 +1566,13 @@ code { overflow-wrap: anywhere; }
 @media (pointer: coarse) {
   .ad-form-icon { width: 44px; min-width: 44px; height: 44px; }
   .ad-form-element-main { min-height: 44px; }
-  .ad-form-builder .ad-form-input, .ad-form-element-modal .ad-form-input { min-height: 44px; font-size: 16px; }
   .ad-form-modal-foot .aurora-btn, .ad-form-modal-foot .aurora-primary { min-height: 44px; }
 }
 @media (max-width: 560px) {
   .ad-form-builder .aurora-field, .ad-form-element-modal .aurora-field { grid-template-columns: 1fr; gap: 3px; }
-  .ad-form-builder .ad-form-input, .ad-form-element-modal .ad-form-input { width: 100%; }
   .ad-form-element-row { grid-template-columns: minmax(0, 1fr); }
   .ad-form-row-actions { justify-content: flex-end; }
   .ad-form-add { flex-wrap: wrap; }
-  .ad-form-add .ad-form-input { flex-basis: 100%; }
   .ad-form-grid2, .ad-form-grid3 { grid-template-columns: minmax(0, 1fr); }
   .ad-form-template { align-items: stretch; }
   .ad-form-template label { flex-basis: 100%; }
