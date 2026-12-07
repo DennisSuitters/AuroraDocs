@@ -187,7 +187,7 @@ These are the methods on an editor instance, grouped by what they act on:
 | `lockStatus(owner)` |  | Stops notifications overwriting a plugin's status output. |
 | `setReadOnly(on)` / `isReadOnly()` |  | Read-only mode. |
 | `setLocked(on)` / `isLocked()` |  | The lock: view only, with the toolbar hidden. See the `locked` option. |
-| `toggleFullscreen()` |  | Fills the browser window. |
+| `toggleFullscreen()` |  | Fills the browser window. If an ancestor's transform, filter or containment would make it the containing block for the fixed editor, the root moves to `<body>` for the duration and returns on exit. |
 | `print(options?)` |  | Prints the content in a clean window; `{ preview: true }` opens the preview instead. |
 | `printPreview()` |  | Opens a page-aware print preview and returns its window. |
 | `afterEdit()` |  | Runs the editor's post-edit bookkeeping after a direct DOM change: recomputes the dirty state, emits `change` and calls `onChange`. Plugins that change the content without a command use this. |
@@ -321,6 +321,7 @@ A demo of all the table commands and the column drag is in `examples/tables.html
 | --- | --- |
 | `openModal(type, opts?)` | Opens a dialog. Built-in types: `image`, `link`, `video`, `audio`, `table`, `help`, `about`, `profile`, `filemanager`. |
 | `closeModals()` | Closes every open dialog. |
+| `setDialogFormStyles(mode)` | Sets `dialog.formStyles` (`'host'` or `'editor'`) and restyles the dialogs already open, so a page that learns its form CSS late does not reopen them. |
 | `fileUploadButton(mode, onDone)` | Opens the file picker and posts the chosen file to the server (`action=upload`, AuroraFM's field contract). `onDone(url, asset)` runs with the uploaded file's URL. |
 | `openFileManager(opts)` | Opens the file manager picker (AuroraFM). `opts`: `{ mode: 'any'\|'image'\|'video'\|'audio', onPick(url, asset), onCancel() }`. `onPick` is called once per selected asset with its full-size URL and the AuroraFM asset object; `onCancel` runs when the picker is dismissed. |
 | `registerModal(type, builder)` | Adds a dialog type. `builder(api, opts)` fills `api.body` and `api.foot`. |
@@ -380,6 +381,9 @@ A demo of all the table commands and the column drag is in `examples/tables.html
   the `aurora-field-input` class, so a CMS can target `input.aurora-field-input` rather than a bare
   element selector and keep the rule inside the dialog. When the page's form CSS should not reach
   a dialog at all, `dialog: { formStyles: 'editor' }` pins the editor's own skin for that editor or
+  that dialog, and `setDialogFormStyles(mode)` changes it on the dialogs already open. An engine
+  without CSS cascade layers gets the same default skin from the `.aurora-no-layers` fallback, so a
+  dialog is usable there too even though the host can no longer outrank it by layering.
   for one `openModal()` call. A host stylesheet that targets bare
   `button`, `dialog` or `div` elements can still break the editor's chrome, so the stylesheet ends
   with a small isolation layer that re-asserts the menus, dialog buttons and image resize handles
@@ -729,6 +733,8 @@ import { AuroraEditor } from 'auroradocs/adapters/react.js';
 | `readonly` | `setReadOnly()`; toggling the attribute toggles it. |
 | `min-height` | `minHeight`. |
 | `icon-path`, `lang-path` | `iconPath`, `langPath`; they default to `icons/` and `lang/` beside the adapter file, so a page in a subfolder needs no extra setup. |
+| `dialog-form-styles` | `dialog.formStyles` (`'host'` or `'editor'`); it applies to dialogs opened from then on. |
+| `dialog-engine` | `dialog.engine` (`'auto'`, `'aurorabox'` or `'native'`). |
 | `id` | `id`, also used for drafts and UI state. |
 
 The element exposes `ready` (a Promise of the editor), `editor`, `value` (get or set the HTML),

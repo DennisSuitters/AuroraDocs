@@ -8,6 +8,11 @@ First complete version. A plain JavaScript WYSIWYG editor with no `document.exec
 isolated instances, and a plugin API. Built up in these areas:
 
 ### Editing
+- Fullscreen now covers the whole browser window when the editor sits inside a transformed, filtered, contained or otherwise fixed-containing parent: the root moves to `<body>` for the duration and returns to its original place on exit, instead of covering only that parent and being clipped by its overflow. The fullscreen view also uses `100dvh` where supported.
+- The Templates plugin has a working picker layout: the grid container now lays its thumbnails out as a responsive grid instead of a row of unspaced inline buttons, and the placeholder form stacks each label above its control instead of inheriting the host's two-column field grid. Four email/newsletter layouts join the four office templates: a product email with a product card, a newsletter with a lead story and two side-by-side stories, a three-column product grid, and an announcement with an event details table. The regression check covers the grid geometry, the stacked form and the new content.
+- The reference configurations' wire ceilings (`maxWireKB`) are now ordinary measured ceilings with a history entry and a measurement, so `sizes:raise`, `sizes:ratchet` and the budget check treat them like gzip and brotli instead of a hand-edited number.
+- An engine without CSS cascade layers gets the editor's default dialog field skin from a `.aurora-no-layers` fallback added by the dialog builder, and the coarse-pointer minimum is 44px on buttons and fields, not 40.
+- `<aurora-docs>` accepts `dialog-form-styles` and `dialog-engine` attributes, and `setDialogFormStyles(mode)` restyles the dialogs already open; a custom element can therefore opt out of the host form styles without giving up dialogs that are already mounted.
 - Dialog form fields keep belonging to the host page's form styles: the low-priority `aurora.fields` cascade layer now also covers the plugin dialogs (forms builder, map search and coordinates, Google Fonts picker, template form), the stylesheet declares the layer's order before filling it, and every built-in dialog field control carries an `aurora-field-input` class a CMS can target. `dialog: { formStyles: 'editor' }` opts a dialog back into the editor's own skin when the page's form CSS is not meant for it. The static field check proves the layer membership and the no-`!important` rule in both the source and the shipped stylesheet, and the browser check covers the documented `@layer aurora.fields, cms;` fix, the opt-out, a hostile host chrome rule and contrast in all three themes.
 - Idle icon prefetch now waits for the user's first interaction with the editor: an idle callback runs almost immediately after `ready`, so it used to warm up to 24 icons for commands nobody had reached for, on every editor a page created. A metered connection still turns it off, one warm-up stays within `iconPrefetchMax`, and the sprite transport answers it without a request per icon.
 - Only a click or a key press counts as that first contact: a scripted `focus()` or an `autofocus` field fires `focusin` with nobody reaching for a command, so a focused editor no longer spends a reader's data on icons they never asked for. `destroy()` releases the listener the wait installed, so an editor replaced before it is touched leaves nothing behind.
@@ -290,6 +295,8 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `docs/MIGRATING.md` and `examples/web-component.html`.
 
 ### Build and tests
+- Reconciled size ceilings: the fullscreen breakout out of transformed parents.
+- Reconciled size ceilings: the templates, dialog fallback and wire history batch.
 - Reconciled size ceilings: CMS form styles layer ordering and opt-out.
 - Reconciled size ceilings: the cascade-layer limitation and its fix in the API reference.
 - `test/css-fields.mjs` fails the build if any `!important` declaration in `css/auroradocs.css` styles an `input`, `select` or `textarea` under `.aurora-dialog` or `.aurora-field`, including inside `@media`, `@supports` or `@layer`; it checks itself against a planted re-pin and a control sheet and runs no browser.
@@ -1428,8 +1435,8 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `index.d.ts` declares the options, every documented method, the built-in events and the plugin
   API. `package.json` gains `types`, an `exports` map, `unpkg`/`jsdelivr`, `homepage` and `author`;
   `test/types.mjs` compiles a usage fixture with `tsc --strict`.
-- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (73.4 KB
-  gzip against 78.1 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (153.7 KB
+- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (73.9 KB
+  gzip against 78.6 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (154.6 KB
   gzip). Both ship readable twins and source maps, and `build-min.mjs --check` covers all 39
   outputs. `test/build-variants.mjs` loads each bundle alone.
 - `AuroraDocs.loadPlugins(names, opts)` reads `plugins/manifest.json`, resolves `requires` and

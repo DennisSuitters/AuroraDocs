@@ -947,8 +947,10 @@ dialog.aurorabox .aurora-dialog[data-open-transition] .aurora-dialog-box {
   .osm-map-find-box input { flex: 1 1 auto; min-width: 0; box-sizing: border-box; min-height: 30px; padding: 4px 8px; border: 1px solid var(--aurora-border); border-radius: 4px; background: inherit; color: inherit; font: inherit; }
   .osm-map-coords input { width: 100%; box-sizing: border-box; min-height: 30px; padding: 4px 6px; border: 1px solid var(--aurora-border); border-radius: 4px; background: inherit; color: inherit; font: inherit; }
   .aurora-gf-search, .aurora-gf-cat { box-sizing: border-box; width: 100%; min-height: 36px; padding: 6px 10px; border: 1px solid var(--aurora-border); border-radius: 4px; background: var(--aurora-bg); color: inherit; font: inherit; }
-  .aurora-tpl-form input { font: inherit; padding: 6px 8px; border: 1px solid var(--aurora-border); border-radius: 4px; background: var(--aurora-bg); color: inherit; }
-  .aurora-tpl-form input { width: 100%; box-sizing: border-box; }
+  .aurora-tpl-form input { font: inherit; padding: 6px 8px; border: 1px solid var(--aurora-border); border-radius: 4px; background: var(--aurora-bg); color: inherit; width: 100%; box-sizing: border-box; }
+  .aurora-img-source input { flex: 1 1 0; min-width: 0; }
+  .aurora-link-suggest-box input[type="search"] { width: 100%; box-sizing: border-box; min-height: 30px; padding: 4px 8px; border: 1px solid var(--aurora-border); border-radius: 4px; background: inherit; color: inherit; font: inherit; }
+  .aurora-tpl-mode-opt input, .aurora-snippets-mode-opt input { width: 16px; height: 16px; margin: 0; cursor: pointer; }
   @media (pointer: coarse) {
     .ad-form-builder .ad-form-input, .ad-form-element-modal .ad-form-input { min-height: 44px; font-size: 16px; }
   }
@@ -1026,11 +1028,16 @@ code { overflow-wrap: anywhere; }
 .aurora-font-sample { font-size: 15px; }
 .aurora-palette-title { grid-column: 1 / -1; font-size: 11px; color: var(--aurora-muted); }
 
-/* Fullscreen: the editor fills the browser window (toggled by the fullscreen command). */
-.aurora.aurora-fullscreen {
+/* Fullscreen: the editor fills the browser window (toggled by the fullscreen command). When an
+   ancestor creates a containing block for fixed descendants, the script moves the root to <body>
+   for as long as this class is on; that is what makes these viewport coordinates true. */
+/* Specificity 3: the host-isolation block later in this file re-asserts `.aurora.aurora`
+   { position: relative }, which would otherwise win at equal specificity and leave fullscreen in
+   the page flow. */
+.aurora.aurora.aurora-fullscreen {
   position: fixed; inset: 0; z-index: 10000;
-  width: 100vw !important; height: 100vh !important; max-width: none !important;
-  border-radius: 0; margin: 0;
+  width: 100vw !important; height: 100vh !important; height: 100dvh !important; max-width: none !important;
+  border-radius: 0; margin: 0; overscroll-behavior: contain;
   display: flex; flex-direction: column;
 }
 .aurora.aurora-fullscreen .aurora-editable,
@@ -1039,18 +1046,16 @@ code { overflow-wrap: anywhere; }
 }
 
 .aurora-tpl-grid[hidden], .aurora-tpl-form[hidden] { display: none; }
+.aurora-tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; align-content: start; }
 .aurora-tpl-tile { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid var(--aurora-border); border-radius: 6px; background: var(--aurora-bg); color: inherit; font: inherit; cursor: pointer; text-align: left; }
 .aurora-tpl-tile:hover, .aurora-tpl-tile:focus-visible { border-color: var(--aurora-accent); outline: none; background: var(--aurora-btn-hover); }
 .aurora-tpl-tile img, .aurora-tpl-noimg { width: 100%; height: 100px; object-fit: contain; border-radius: 4px; background: rgba(127,127,127,.08); display: flex; align-items: center; justify-content: center; font-size: 32px; }
 .aurora-tpl-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .aurora-tpl-form { display: flex; flex-direction: column; gap: 10px; }
-.aurora-tpl-form .aurora-field { display: flex; flex-direction: column; gap: 4px; }
-.aurora-tpl-status { color: var(--aurora-muted, #5f6673); font-size: 13px; min-height: 1em; }
-.aurora-tpl-form .aurora-field { text-align: left; }
+.aurora-tpl-form .aurora-field { display: flex; flex-direction: column; align-items: stretch; gap: 4px; margin-bottom: 0; text-align: left; }
 .aurora-tpl-form .aurora-field > span { display: block; text-align: left; }
-.aurora-tpl-form .aurora-field { display: flex; flex-direction: column; align-items: stretch; gap: 4px; margin-bottom: 0; }
+.aurora-tpl-status { color: var(--aurora-muted, #5f6673); font-size: 13px; min-height: 1em; margin: 0; }
 .aurora-tpl-status:empty { display: none; }
-.aurora-tpl-status { margin: 0; }
 
 /* Responsive: narrow screens and touch devices */
 @media (max-width: 640px) {
@@ -1082,9 +1087,9 @@ code { overflow-wrap: anywhere; }
 }
 @media (pointer: coarse) {
   .aurora-btn { min-width: 40px; height: 40px; }
-  .aurora-dialog button { min-height: 40px; }
+  .aurora-dialog button { min-height: 44px; }
   @layer aurora.fields {
-    :where(.aurora-dialog input, .aurora-dialog select, .aurora-dialog textarea) { min-height: 40px; }
+    :where(.aurora-dialog input, .aurora-dialog select, .aurora-dialog textarea) { min-height: 44px; }
   }
 }
 
@@ -1249,7 +1254,6 @@ code { overflow-wrap: anywhere; }
 
 /* Link dialog: "Find a page" search row, aligned with the Text and URL rows above and below. */
 .aurora-link-suggest-box { position: relative; min-width: 0; }
-.aurora-link-suggest-box input[type="search"] { width: 100%; box-sizing: border-box; min-height: 30px; padding: 4px 8px; border: 1px solid var(--aurora-border); border-radius: 4px; background: inherit; color: inherit; font: inherit; }
 .aurora-link-suggest-list { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; margin: 2px 0 0; padding: 4px 0; list-style: none; max-height: 220px; overflow: auto; background: var(--aurora-surface, #fff); color: var(--aurora-text, inherit); border: 1px solid var(--aurora-border); border-radius: 4px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
 .aurora-link-suggest-list[hidden] { display: none; }
 .aurora-link-suggest-item { display: block; padding: 6px 10px; cursor: pointer; font-size: 13px; line-height: 1.35; }
@@ -1264,7 +1268,6 @@ code { overflow-wrap: anywhere; }
 .aurora-img-overlay[hidden] { display: none; }
 .aurora-img-sources { margin-bottom: 6px; }
 .aurora-img-source { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
-.aurora-img-source input { flex: 1 1 0; min-width: 0; }
 .aurora-img-source-remove { flex: 0 0 auto; }
 .aurora-img-resize { position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; background: var(--aurora-accent, #4f46e5); border: 2px solid #fff; border-radius: 2px; cursor: nwse-resize; pointer-events: auto; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
 .aurora-img-rotate { position: absolute; left: 50%; top: -34px; width: 16px; height: 16px; margin-left: -8px; background: #fff; border: 2px solid var(--aurora-accent, #4f46e5); border-radius: 50%; cursor: grab; pointer-events: auto; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
@@ -1306,7 +1309,6 @@ code { overflow-wrap: anywhere; }
 .aurora-tpl-mode, .aurora-snippets-mode { border: 1px solid var(--aurora-border); border-radius: 6px; padding: 8px 12px; margin: 0 0 12px; min-width: 0; }
 .aurora-tpl-mode legend, .aurora-snippets-mode legend { font-size: 12px; font-weight: 600; color: var(--aurora-muted, #5f6673); padding: 0 4px; }
 .aurora-tpl-mode-opt, .aurora-snippets-mode-opt { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
-.aurora-tpl-mode-opt input, .aurora-snippets-mode-opt input { width: 16px; height: 16px; margin: 0; cursor: pointer; }
 .aurora-tpl-mode-opt label, .aurora-snippets-mode-opt label { cursor: pointer; font-size: 14px; }
 .aurora-tpl-mode-opt input:focus-visible, .aurora-snippets-mode-opt input:focus-visible { outline: 3px solid var(--aurora-accent, #2563eb); outline-offset: 2px; }
 
@@ -1431,8 +1433,20 @@ code { overflow-wrap: anywhere; }
   .aurora-form-styles-editor .aurora-dialog-body :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { font-size: 16px !important; }
 }
 @media (pointer: coarse) {
-  .aurora-form-styles-editor .aurora-dialog-body :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { min-height: 40px !important; }
+  .aurora-form-styles-editor .aurora-dialog-body :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { min-height: 44px !important; }
 }
+
+/* Cascade layers arrived after the browsers this file still supports. `buildShell` adds this class
+   when the engine cannot parse `revert-layer`; without layers the aurora.fields block is inert, so
+   the same default skin is repeated here, still at field-selector specificity and with no
+   !important. It only runs on those engines, so it cannot fight a host sheet on a modern one. */
+.aurora-no-layers .aurora-field { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 8px 12px; align-items: center; margin-bottom: 8px; }
+.aurora-no-layers .aurora-field input:not([type=checkbox]):not([type=radio]),
+.aurora-no-layers .aurora-field select,
+.aurora-no-layers .aurora-field textarea { box-sizing: border-box; font: inherit; padding: 5px 7px; width: 100%; border: 1px solid var(--aurora-border); border-radius: 4px; background: var(--aurora-bg); color: var(--aurora-fg); }
+.aurora-no-layers .aurora-field-row > input, .aurora-no-layers .aurora-field-row > select, .aurora-no-layers .aurora-field-row > textarea { width: auto; flex: 1 1 auto; }
+.aurora-no-layers .aurora-field-check { grid-column: 2; }
+.aurora-no-layers .aurora-field-check input { width: auto; height: auto; margin: 0; padding: 0; }
 
 /* ---------- Host isolation (embedding in a CMS) ----------
    A host stylesheet often targets bare elements (input, button, div, img) and loads after this

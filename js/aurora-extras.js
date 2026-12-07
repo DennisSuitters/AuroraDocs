@@ -219,10 +219,63 @@
 
   /* ---------- editor modes ---------- */
 
+  // A transformed, filtered or contained ancestor becomes the containing block for a fixed
+  // descendant, so `position: fixed` would cover that ancestor instead of the viewport and its
+  // overflow would clip the editor. Fullscreen moves the root out to <body> when that is the case.
+  function fixedContainingBlock(el) {
+    var doc = el.ownerDocument || document;
+    var view = doc.defaultView;
+    if (!view) return null;
+    for (var node = el.parentElement; node && node !== doc.documentElement; node = node.parentElement) {
+      var cs = view.getComputedStyle(node);
+      if (!cs) continue;
+      if ((cs.transform && cs.transform !== 'none')
+        || (cs.translate && cs.translate !== 'none')
+        || (cs.rotate && cs.rotate !== 'none')
+        || (cs.scale && cs.scale !== 'none')
+        || (cs.perspective && cs.perspective !== 'none')
+        || (cs.filter && cs.filter !== 'none')
+        || (cs.backdropFilter && cs.backdropFilter !== 'none')
+        || (cs.containerType && cs.containerType !== 'normal')
+        || (cs.contentVisibility && cs.contentVisibility !== 'visible')
+        || /(paint|layout|strict|content)/.test(cs.contain || '')
+        || /(transform|perspective|filter|contain)/.test(cs.willChange || '')) return node;
+    }
+    return null;
+  }
+
+  /** Moves the root to <body> for the duration of fullscreen, then puts it back. */
+  P._breakOutFullscreen = function (on) {
+    var doc = this.root.ownerDocument || document;
+    if (on) {
+      if (this.root.parentNode === doc.body || !fixedContainingBlock(this.root)) return;
+      var active = doc.activeElement;
+      this._fullscreenHome = { parent: this.root.parentNode, next: this.root.nextSibling };
+      doc.body.appendChild(this.root);
+      // Moving a focused node can drop focus; put it back on whatever the reader was using.
+      if (active && this.root.contains(active) && typeof active.focus === 'function') {
+        try { active.focus({ preventScroll: true }); } catch (e) { active.focus(); }
+      }
+      return;
+    }
+    var home = this._fullscreenHome;
+    this._fullscreenHome = null;
+    if (!home) return;
+    if (home.parent && home.parent.isConnected) {
+      home.parent.insertBefore(this.root, home.next && home.next.parentNode === home.parent ? home.next : null);
+    } else {
+      doc.body.appendChild(this.root);
+    }
+  };
+
   P.toggleFullscreen = function () {
     var on = !this._fullscreen;
     this._fullscreen = on;
+    // Put the root back before the fixed class comes off, so it never lays out at the viewport
+    // corner for a frame while still inside <body>.
+    if (!on) this._breakOutFullscreen(false);
     this.root.classList.toggle('aurora-fullscreen', on);
+    if (on) this._breakOutFullscreen(true);
     this.emit('fullscreen', { on: on });
     this._updateState && this._updateState();
   };

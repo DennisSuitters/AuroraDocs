@@ -1012,6 +1012,8 @@ export interface AuroraEditor {
 
   openModal(type: string, opts?: any): void;
   closeModals(): void;
+  /** Changes dialog.formStyles and restyles dialogs already open. */
+  setDialogFormStyles(mode: 'host' | 'editor'): void;
   fileUploadButton(mode: string, onDone: (url: string, asset?: AuroraFileAsset) => void): void;
   openFileManager(opts?: {
     mode?: 'any' | 'image' | 'video' | 'audio';

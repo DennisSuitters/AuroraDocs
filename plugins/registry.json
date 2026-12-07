@@ -125,15 +125,25 @@
     {
       "name": "templates",
       "kind": "plugin",
-      "description": "Thumbnail picker that inserts a filled HTML template.",
+      "description": "Thumbnail picker that inserts a filled HTML template: office documents, product emails and newsletters with product cards.",
       "api": "templates-plugin",
       "requires": [],
       "content": "templates/content",
       "contentFiles": [
         {
+          "name": "announcement.html",
+          "bytes": 275,
+          "sha256": "9bba9961fa2d02a168eaa7bbcacd537bf6651c489ad36c9081bdb99412c0da35"
+        },
+        {
+          "name": "announcement.svg",
+          "bytes": 422,
+          "sha256": "2804c20236a85cb68630e96c41301b7425228db61c2e56337c7200d12b96d508"
+        },
+        {
           "name": "index.json",
-          "bytes": 473,
-          "sha256": "5603bac362791f7fbe3a1ee360e5f0cdadebd9c19e577b2cfcdc4d0d0178ac6f"
+          "bytes": 981,
+          "sha256": "f533c4c0d7408ceb000ab1fd30f287cde3cb7317a3cc6e8da893fbc7a6b738f7"
         },
         {
           "name": "invoice.html",
@@ -174,17 +184,47 @@
           "name": "meeting-notes.svg",
           "bytes": 482,
           "sha256": "ccb07c0fa7c273f42ee7a9a89ef04c8a24d7957c947bdb818822dffd108057a5"
+        },
+        {
+          "name": "newsletter.html",
+          "bytes": 343,
+          "sha256": "b37aba5ddcb0487a8c627f764c9c08c38b3b4ef913bdcf596c43717ec66c2e0f"
+        },
+        {
+          "name": "newsletter.svg",
+          "bytes": 426,
+          "sha256": "cccdf65ed701da67090d2f557b45cc39f43d06bbd9c894ab912f667ec9b3ff54"
+        },
+        {
+          "name": "product-email.html",
+          "bytes": 383,
+          "sha256": "7f94fc39ea3c3ab588d225229844ed54c61006ca3d4d8cfe2ae4cbc195091144"
+        },
+        {
+          "name": "product-email.svg",
+          "bytes": 540,
+          "sha256": "06fc039f7cb618f1ae8c9de0ff6f53ce5428f1951c35339452354f392d90c5e1"
+        },
+        {
+          "name": "product-grid.html",
+          "bytes": 641,
+          "sha256": "b722db1afb957211cc1907e0a21d7b21fff378be9f0837dfc4a7d5a1b4e4d98b"
+        },
+        {
+          "name": "product-grid.svg",
+          "bytes": 601,
+          "sha256": "b92d32e6910b02ee51550abf0cca3f8af10b036cd9cc50bec33ccf542fb1712d"
         }
       ],
       "source": {
         "name": "templates/aurora-templates.js",
-        "bytes": 13126,
-        "sha256": "5f834cacfdf23f98ce0e58c8a49dea33ac079270085cd3e2310d473921126e60"
+        "bytes": 14762,
+        "sha256": "40b0d1137b21a5212932bfae9c91483297b3d86d7c4b7650c5e5edddb439c345"
       },
       "min": {
         "name": "templates/aurora-templates.min.js",
-        "bytes": 6593,
-        "sha256": "973c22b345cf55bc53f743dc57bc3d9953792da1d8ac7b50c8d517a903e73d3a"
+        "bytes": 7989,
+        "sha256": "cf99551e65d80779ab6cd6ebb81ab45a69fb6ca2f82b0d1f6ce850ab92061e5f"
       }
     },
     {

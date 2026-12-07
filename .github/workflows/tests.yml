@@ -232,6 +232,9 @@ jobs:
           python3 -m http.server 8765 --bind 127.0.0.1 &
           for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:8765/package.json && break; sleep 0.3; done
           node test/cross-browser.mjs
+          # The cascade-layer contract, on the same engine: fields stay layering-aware and the
+          # host keeps its form styles in Firefox and WebKit too, not only in Chromium.
+          node test/css-isolation.mjs
         env:
           AD_BROWSER: ${{ matrix.browser }}
       # Ceilings are generous; this shows a drift that stays under them. Without a previous CI

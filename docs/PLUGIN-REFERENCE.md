@@ -205,7 +205,12 @@ Templates are listed in `plugins/templates/content/index.json`:
 
 Paths are relative to the index. Placeholder names may contain letters, digits, `_`, `-` and `.`. An
   empty field inserts an empty string. The templates load over HTTP, so serve the page rather than
-  opening it from disk.
+  opening it from disk. The shipped set is four office documents (invoice, letter, letter with
+  logo, meeting notes) and four email/newsletter layouts: a product email with a product card, a
+  newsletter with a lead story and two side-by-side stories, a three-column product grid, and an
+  announcement with an event details table. The product templates use `{{*_image}}` in `src` and
+  `{{cta_url}}` in `href`, so the fields accept a path or a full URL and the sanitiser checks it
+  when inserted.
 
 **Date pickers.** The name decides the field type. `{{date}}` shows a date picker and
   `{{date_time}}` shows a date-and-time picker. Any other name is a text box. The picker is the

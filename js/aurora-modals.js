@@ -20,11 +20,21 @@
   }
 
   /** Builds the shared dialog markup: shell, head (title + X), body and foot. */
+  /** Marks every control a dialog builder added, including plugin dialogs' own fields. */
+  function markDialogFields(body) {
+    if (!body) return;
+    var controls = body.querySelectorAll('input, select, textarea');
+    for (var i = 0; i < controls.length; i++) controls[i].classList.add('aurora-field-input');
+  }
+
   function buildShell(self, type, opts, dcfg, tag, extraAttrs) {
     // formStyles: 'editor' opts this dialog out of the host page's form styling; the class is what
     // the stylesheet's re-asserted field skin is scoped to.
     var cls = 'aurora-dialog aurora-theme-' + (self.themeName ? self.themeName() : (self.options.theme === 'dark' ? 'dark' : 'light'));
     if (dcfg.formStyles === 'editor') cls += ' aurora-form-styles-editor';
+    // Engines before CSS cascade layers cannot apply the low-priority field skin; the stylesheet
+    // repeats it under this class for them.
+    if (!(global.CSS && global.CSS.supports && global.CSS.supports('background', 'revert-layer'))) cls += ' aurora-no-layers';
     var attrs = Object.assign({
       class: cls,
       'data-modal': type
@@ -89,6 +99,7 @@
     dlg.dlg.addEventListener('close', function () { self._removeModal(dlg.dlg); });
 
     builder.call(this, api, opts);
+    markDialogFields(body);
     document.body.appendChild(dlg.dlg);
     this._modals.push({ kind: 'native', dlg: dlg.dlg, close: api.close, range: saved ? saved.cloneRange() : null, opts: opts });
     dlg.dlg.showModal();
@@ -177,6 +188,7 @@
     shell.close.addEventListener('click', api.close);
 
     builder.call(self, api, opts);
+    markDialogFields(body);
     var tpl = make('template', { id: shellId + '-tpl' });
     tpl.content.appendChild(dlg);
     document.body.appendChild(tpl);
@@ -248,6 +260,20 @@
 
   P.closeModals = function () {
     this._modals.slice().forEach(function (m) { m.close(); });
+  };
+
+  /**
+   * Changes the formStyles option and restyles the dialogs already open, so a CMS that learns its
+   * form CSS late (or toggles it) does not have to close and reopen. Returns the editor.
+   */
+  P.setDialogFormStyles = function (mode) {
+    this.options.dialog = Object.assign({}, this.options.dialog, { formStyles: mode });
+    var on = mode === 'editor';
+    for (var i = 0; i < this._modals.length; i++) {
+      var dlg = this._modals[i].dlg;
+      if (dlg && dlg.classList) dlg.classList.toggle('aurora-form-styles-editor', on);
+    }
+    return this;
   };
 
   /* ---------- small form helpers ---------- */

@@ -112,7 +112,7 @@ Dialog fields are left to the page by default: the editor's own skin is a zero-s
 in the low-priority `aurora.fields` cascade layer, so the rules above win whatever their specificity
 and whether this stylesheet loads before or after the editor's. If the form CSS is wrapped in a
 layer, declare the host layer after the editor's: `@layer aurora.fields, cms;`. The mobile 16px
-field size and the coarse-pointer 40px minimum are in that layer too, so keep touch targets at
+field size and the coarse-pointer 44px minimum are in that layer too, so keep touch targets at
 44px in the host rule. Target `input.aurora-field-input` when the rule must not reach the rest of
 the page: every dialog field control carries that class.
 

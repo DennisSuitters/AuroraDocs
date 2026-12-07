@@ -47,6 +47,8 @@ a browser version.
 | `fetch` for language, icon and plugin files | supported | supported | supported | Every engine fetches `lang/` and `icons/`; `loadPlugins()` is exercised on Chromium only. |
 | `crypto.subtle` plugin integrity | untested | untested | untested | Available only in a secure context (HTTPS or `localhost`). The loader's optional integrity check is covered by `test/plugin-integrity.mjs` in Node, not by a browser run. |
 | CSS custom properties | supported | supported | supported | Themes and the documentation shell are built on them; the cross-browser pages render with the stylesheet. |
+| CSS cascade layers | supported | supported | supported | The `aurora.fields` layer keeps dialog fields under the host's form styles; `test/css-isolation.mjs` runs in all three engines in CI. An engine without layers (roughly Chrome < 99, Firefox < 97, Safari < 15.4) gets the `.aurora-no-layers` fallback: the same default skin, but without the host's layered precedence. |
+| Custom element dialog options | supported | untested | untested | `dialog-form-styles` and `dialog-engine` are set at build time; `test/web-component.mjs` covers the element on Chromium only. |
 
 ## Build and runtime
 

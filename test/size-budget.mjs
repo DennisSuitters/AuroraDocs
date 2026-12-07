@@ -47,7 +47,7 @@ check('no floor hands back more than 4 KB', Math.max(...floors) <= 4, 'largest '
 const SECTION_KEYS = {
   artifacts: ['gzip', 'brotli', 'raw', 'brotli9', 'maxBrotliRatio'],
   pages: ['gzip', 'brotli', 'maxFiles', 'wireKB', 'htmlKB', 'maxBrotliRatio'],
-  configs: ['files', 'gzip', 'brotli', 'maxFiles', 'maxWireKB'],
+  configs: ['files', 'gzip', 'brotli', 'maxFiles', 'wire'],
   sources: ['raw'],
   styles: ['maxKB', 'history'],
   icons: ['maxKB', 'history'],
@@ -123,10 +123,11 @@ for (const [name, rule] of Object.entries(budget.configs || {})) {
     check('reference configuration ' + name + ' stays under ' + rule.maxFiles + ' requests', payload.files <= rule.maxFiles,
       payload.files + ' files — a request costs latency even when its bytes are small');
   }
-  if (rule.maxWireKB) {
+  if (rule.wire) {
     const wire = (payload.gzip + payload.files * overhead) / 1024;
-    check('reference configuration ' + name + ' stays under ' + rule.maxWireKB + ' KB on the wire', wire <= rule.maxWireKB,
-      wire.toFixed(1) + ' KB including ' + overhead + ' B framing per file');
+    const free = rule.wire.ceiling - (rule.wire.floor || 0) - wire;
+    check('reference configuration ' + name + ' stays under ' + rule.wire.ceiling + ' KB on the wire', free >= 0,
+      wire.toFixed(1) + ' KB including ' + overhead + ' B framing per file, ' + free.toFixed(1) + ' KB free');
   }
 }
 
