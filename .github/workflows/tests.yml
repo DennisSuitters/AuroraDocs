@@ -219,6 +219,10 @@ jobs:
         run: npm test
         env:
           CHROME: ${{ steps.chrome.outputs.path }}
+          # The per-check limits are measured on a developer machine; this runner is shared and
+          # slower, so a check near its limit is noted rather than reddening a correct change. A
+          # real timeout still fails, and `timings-report` names the growth between runs.
+          CHECK_DURATION_FAIL: never
       - name: Cross-browser checks
         if: matrix.browser != 'chromium'
         run: |
@@ -290,7 +294,7 @@ jobs:
           if [ -f results-previous/.result-history.json ]; then
             args+=(--previous results-previous/.result-history.json)
           fi
-          args+=(--write test/.result-history.json --flaky test/.flaky.txt --github)
+          args+=(--write test/.result-history.json --timings test/.timings.json --flaky test/.flaky.txt --github)
           node scripts/run-history.mjs "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
       # A flaky check is red-noise until it is named somewhere durable. The issue is opened the
       # first time one is found, updated while it keeps happening and closed when it does not.

@@ -192,6 +192,16 @@ function budgetChangeRows(budget) {
   for (const [file, rule] of Object.entries(budget.pages || {})) {
     for (const kind of ['gzip', 'brotli']) rows.push(...changesFor(file, kind, rule[kind]));
   }
+  // A cap is one number, and its history is the only record that it moved. Without this the cap
+  // audit kept a reason that the documentation promised and never showed.
+  for (const { rule, label } of capRules(budget)) {
+    const history = rule.history || [];
+    for (let i = 1; i < history.length; i++) {
+      if (!(history[i].maxKB > history[i - 1].maxKB)) continue;
+      rows.push(['`' + label + '`', 'maxKB', history[i - 1].maxKB + ' KB', history[i].maxKB + ' KB',
+        history[i].date, history[i].reason]);
+    }
+  }
   return rows;
 }
 
@@ -302,9 +312,9 @@ function docsBlock(snap, historyText) {
     table(['File', 'Metric', 'Ceiling', 'Floor', 'Headroom', 'Since'], budgetRows(sizes, pages, configs, budget)),
     '',
     changes.length
-      ? 'Ceilings raised since the budgets were introduced:\n\n'
+      ? 'Ceilings and caps raised since the budgets were introduced:\n\n'
         + table(['File', 'Metric', 'From', 'To', 'Date', 'Reason'], changes)
-      : 'No ceiling has been raised since the budgets were introduced.',
+      : 'No ceiling or cap has been raised since the budgets were introduced.',
     '',
     '#### File caps',
     '',
@@ -886,6 +896,13 @@ function capProblems(budget, changelog) {
       if (i === history.length - 1 && row.maxKB !== rule.maxKB) {
         problems.push(label + ': the last cap history entry (' + row.maxKB
           + ' KB) does not match the ' + rule.maxKB + ' KB cap; run the raise tool rather than editing the budget');
+      }
+      if (typeof row.maxKB !== 'number' || !Number.isFinite(row.maxKB)) {
+        problems.push(label + ': a cap history entry needs the maxKB it recorded');
+      } else if (i > 0 && row.maxKB < history[i - 1].maxKB) {
+        // A cap only moves up through the raise tool, so a lower row is a hand edit or a revert.
+        problems.push(label + ': the cap went down from ' + history[i - 1].maxKB + ' KB to '
+          + row.maxKB + ' KB; `sizes:raise` only moves a cap up, so a lower entry is a hand edit');
       }
       const badReason = reasonProblem(row);
       if (badReason) problems.push(label + ': ' + badReason + ' (the cap raise to ' + row.maxKB + ' KB)');

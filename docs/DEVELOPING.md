@@ -45,6 +45,18 @@ those two legs run on merges to the default branch and on a pull request labelle
 holding port 8771 runs alone). Neither writes timing or outcome history: only a full serial run
 does, so the trend CI compares against stays comparable.
 
+Every check runs under a `timeout` limit, and the total suite budget cannot see one check creeping
+toward its own: a check at 85% of its limit passes today and becomes an intermittent timeout once
+the machine is busier. `scripts/check-durations.mjs` reads the recorded durations and limits, notes
+a check from 60% of its limit and fails it at 90%, where machine speed rather than the change
+decides the outcome. `CHECK_DURATION_WARN` and `CHECK_DURATION_FAIL` take a fraction or `never`;
+CI sets `CHECK_DURATION_FAIL=never`, because its shared runner is not the machine the limits were
+measured on, and a real timeout still fails there. The same full run keeps each check's duration
+alongside its outcome in `test/.result-history.json`, and `scripts/run-history.mjs` names a check
+that took more than 50% and 2 s longer than the median of the runs it kept, so creep is visible
+long before the 60% note. The full run prints those checks under `--- checks that got slower`, one
+line each beside the slowest ones, so a trend is not only visible in CI's step summary.
+
 ## The documentation pages
 
 `npm run docs` runs `node build-docs.mjs` and writes the documentation as HTML **into the project

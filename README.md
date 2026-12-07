@@ -148,10 +148,10 @@ instead of the `js/aurora-*.js` list above, then add the plugins you use. See [B
 
 Two more bundles cover the common cases:
 
-- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (533.0 KB, 153.5 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
+- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (533.1 KB, 153.6 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
   [builder.html](builder.html) shows the real size of each plugin and copies the script tags for
   just the set you choose.
-- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (262.8 KB, 73.2 KB gzip, against 77.9 KB for the full core). Tables already in the content still load, sanitise
+- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (262.9 KB, 73.3 KB gzip, against 77.9 KB for the full core). Tables already in the content still load, sanitise
   and save; the table button and dialog are simply absent.
 
 ### Loading plugins without script tags
@@ -406,7 +406,7 @@ Every option has a default. Pass only what you change.
 | `iconPath` | `'icons/'` | Folder of SVG icons; at its default it follows the editor script's own folder, so a CDN or `node_modules` import finds the package's `icons/`. |
 | `iconSprite` | `null` | `null` loads the generated `sprite.svg`, one request for the whole set; `false` loads one file per icon. |
 | `iconPreloadMs` | `2000` | `ready()` waits at most this long for the first bar's icons, then fills them in when they arrive. |
-| `iconPrefetch` | `true` | Warm the icons of commands the current bar does not draw, after the first interaction and while the page is idle. |
+| `iconPrefetch` | `true` | Warm the icons of commands the current bar does not draw, after the first click or key press in the editor and while the page is idle. |
 | `iconPrefetchMax` | `24` | How many of those icons to warm. |
 | `placeholder` | `''` | Text shown in an empty editor. |
 | `label` | `null` | Accessible name for this editor's group; defaults to the container's `aria-label` or `aria-labelledby`. |

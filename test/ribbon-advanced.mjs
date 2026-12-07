@@ -405,7 +405,7 @@ window.ready = AuroraDocs.create('#host', { ribbon: true, iconPath: '/icons/', l
   fs.writeFileSync(prefetchFile, prefetchPage('iconSprite: false, iconPrefetchMax: 8'));
   fs.writeFileSync(spritePageFile, prefetchPage('iconPrefetchMax: 8'));
 
-  const prefetchRun = async (metered, file) => {
+  const prefetchRun = async (metered, file, mode = 'pointer') => {
     const page = await b.newPage({ viewport: { width: 1100, height: 800 } });
     const icons = [], sprites = [];
     page.on('request', (r) => {
@@ -429,11 +429,31 @@ window.ready = AuroraDocs.create('#host', { ribbon: true, iconPath: '/icons/', l
     // what used to be full of requests.
     await page.waitForTimeout(900);
     const beforeInteraction = icons.length - atReady;
-    await page.mouse.click(300, 300);
+    let afterFocus = 0;
+    if (mode === 'keyboard') {
+      // A scripted focus or an `autofocus` field fires focusin with nobody reaching for a command,
+      // so only a real key press may count as the first contact.
+      await page.evaluate(() => window.ed.focus());
+      await page.waitForTimeout(900);
+      afterFocus = icons.length - atReady;
+      await page.keyboard.press('a');
+    } else {
+      await page.mouse.click(300, 300);
+    }
     await page.waitForTimeout(1200);
     const afterInteraction = icons.slice(atReady);
+    // A second contact must not warm the same icons again: the gate is one-shot.
+    let afterSecond = afterInteraction;
+    if (mode === 'pointer') {
+      await page.mouse.click(300, 300);
+      await page.waitForTimeout(900);
+      afterSecond = icons.slice(atReady);
+    }
     await page.close();
-    return { beforeInteraction, afterInteraction: [...new Set(afterInteraction)], sprites: sprites.length };
+    return {
+      beforeInteraction, afterFocus, afterInteraction: [...new Set(afterInteraction)],
+      afterSecond: [...new Set(afterSecond)], sprites: sprites.length,
+    };
   };
   const meteredPrefetch = await prefetchRun(true, inlineFile);
   check('a metered connection suppresses idle icon prefetch',
@@ -446,6 +466,41 @@ window.ready = AuroraDocs.create('#host', { ribbon: true, iconPath: '/icons/', l
     unmeteredPrefetch.afterInteraction.length > 0, JSON.stringify(unmeteredPrefetch.afterInteraction.slice(0, 3)));
   check('one prefetch stays within iconPrefetchMax', unmeteredPrefetch.afterInteraction.length <= 8,
     unmeteredPrefetch.afterInteraction.length + ' icons');
+  check('a second interaction does not warm the same icons again',
+    unmeteredPrefetch.afterSecond.length === unmeteredPrefetch.afterInteraction.length,
+    unmeteredPrefetch.afterSecond.length + ' after a second click, '
+      + unmeteredPrefetch.afterInteraction.length + ' after the first');
+  const keyboardPrefetch = await prefetchRun(false, inlineFile, 'keyboard');
+  check('a scripted focus is not the first interaction',
+    keyboardPrefetch.beforeInteraction === 0 && keyboardPrefetch.afterFocus === 0,
+    JSON.stringify({ beforeInteraction: keyboardPrefetch.beforeInteraction, afterFocus: keyboardPrefetch.afterFocus }));
+  check('the first key press warms icons outside the drawn bar',
+    keyboardPrefetch.afterInteraction.length > 0,
+    JSON.stringify(keyboardPrefetch.afterInteraction.slice(0, 3)));
+  const destroyedPrefetch = await (async () => {
+    const page = await b.newPage({ viewport: { width: 1100, height: 800 } });
+    const icons = [];
+    page.on('request', (r) => {
+      const url = r.url();
+      if (/\/icons\/[^/]+\.svg$/.test(url) && !/sprite\.svg$/.test(url)) icons.push(url);
+    });
+    await page.goto(BASE + '/' + inlineFile, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.ready, null, { timeout: 15000 });
+    await page.evaluate(() => window.ready);
+    const before = await page.evaluate(() => typeof window.ed._prefetchCleanup);
+    const atDestroy = icons.length;
+    const after = await page.evaluate(() => { window.ed.destroy(); return window.ed._prefetchCleanup; });
+    await page.mouse.click(300, 300);
+    await page.waitForTimeout(1100);
+    const warmedAfter = icons.length - atDestroy;
+    await page.close();
+    return { before, after, warmedAfter };
+  })();
+  check('destroy releases the prefetch listeners',
+    destroyedPrefetch.before === 'function' && destroyedPrefetch.after === null,
+    JSON.stringify(destroyedPrefetch));
+  check('a destroyed editor warms no icons on a later click', destroyedPrefetch.warmedAfter === 0,
+    String(destroyedPrefetch.warmedAfter));
   const spritePrefetch = await prefetchRun(false, '_ribbon-prefetch-sprite-test.html');
   check('the sprite transport answers prefetch without one request per icon',
     spritePrefetch.sprites > 0 && spritePrefetch.afterInteraction.length === 0,

@@ -20,9 +20,15 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const KEEP = 5;
 
-/** Append one run (a `{name: 'pass'|'fail'|'skip'}` map) and keep the newest `keep`. */
-export function addRun(history, results, { date, keep = KEEP } = {}) {
-  const runs = [...(history?.runs || []), { date, results }].slice(-keep);
+/**
+ * Append one run (a `{name: 'pass'|'fail'|'skip'}` map) and keep the newest `keep`. The durations
+ * ride along when the caller has them: the same file then answers "which check is failing" and
+ * "which check is creeping", and neither question needs a second artifact.
+ */
+export function addRun(history, results, { date, keep = KEEP, timings } = {}) {
+  const row = { date, results };
+  if (timings && typeof timings === 'object' && !Array.isArray(timings)) row.timings = timings;
+  const runs = [...(history?.runs || []), row].slice(-keep);
   return { runs };
 }
 
@@ -47,13 +53,42 @@ export function flakyChecks(history, { minFails = 2 } = {}) {
   return out.sort((a, b) => b.fails / b.ran - a.fails / a.ran || a.name.localeCompare(b.name));
 }
 
-// Imported by test/run-history.mjs for its two functions; only the command line prints a report.
+/**
+ * Checks slower than the runs before them. The per-check gate only sees the limit a check is
+ * heading for; a check that went from 8 s to 14 s is several runs away from that and invisible
+ * without comparing the runs the history kept. The median rather than the previous run, so one
+ * noisy run does not name every check.
+ */
+export function slowerChecks(history, { threshold = 50, minMs = 2000 } = {}) {
+  const runs = history?.runs || [];
+  const current = runs[runs.length - 1]?.timings;
+  if (!current || typeof current !== 'object') return [];
+  const rows = [];
+  for (const [name, ms] of Object.entries(current)) {
+    if (!Number.isFinite(ms)) continue;
+    const before = runs.slice(0, -1)
+      .map((run) => run?.timings?.[name])
+      .filter((value) => Number.isFinite(value));
+    if (!before.length) continue;
+    const sorted = [...before].sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)];
+    if (!(median > 0)) continue;
+    const pct = ((ms - median) / median) * 100;
+    // A check under a couple of seconds cannot be meaningfully slower in percentage terms.
+    if (pct > threshold && ms - median > minMs) rows.push({ name, ms, before: median, pct });
+  }
+  return rows.sort((a, b) => b.pct - a.pct);
+}
+
+const seconds = (ms) => (ms / 1000).toFixed(1) + 's';
+
+// Imported by test/run-history.mjs for its functions; only the command line prints a report.
 const invokedDirectly = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (invokedDirectly) main();
 
 function main() {
 const args = process.argv.slice(2);
-const USAGE = 'usage: run-history.mjs --current <results.json> [--previous <history.json>] [--write <history.json>] [--keep <n>] [--flaky <file>] [--github]';
+const USAGE = 'usage: run-history.mjs --current <results.json> [--previous <history.json>] [--write <history.json>] [--keep <n>] [--flaky <file>] [--slower <file>] [--github]';
 const fail = (message) => {
   console.error('run-history: ' + message + '\n' + USAGE);
   process.exit(2);
@@ -79,7 +114,7 @@ const read = (file) => {
 };
 
 if (args.length === 0) fail('no arguments');
-const KNOWN = new Set(['--current', '--previous', '--write', '--keep', '--flaky', '--github']);
+const KNOWN = new Set(['--current', '--previous', '--write', '--keep', '--flaky', '--slower', '--github', '--timings']);
 const unknown = args.filter((arg) => arg.startsWith('--') && !KNOWN.has(arg));
 if (unknown.length) fail('unknown option ' + unknown[0]);
 
@@ -87,6 +122,7 @@ const currentFile = option('--current');
 if (!currentFile) fail('--current is required');
 const previousFile = option('--previous');
 const writeFile = option('--write');
+const timingsFile = option('--timings');
 const keepArg = valueOf('--keep');
 const keep = keepArg === undefined ? KEEP : Number(keepArg);
 if (!Number.isInteger(keep) || keep < 2) fail('--keep needs a whole number of runs, at least 2');
@@ -96,8 +132,14 @@ if (!current || typeof current !== 'object' || Array.isArray(current)) {
   console.log('**Flakes:** no check results at `' + path.relative(ROOT, currentFile) + '`; nothing to compare.');
   process.exit(0);
 }
+const timings = timingsFile ? read(timingsFile) : null;
+if (timingsFile && (!timings || typeof timings !== 'object' || Array.isArray(timings))) {
+  console.log('**Timings:** no check timings at `' + path.relative(ROOT, timingsFile)
+    + '`, so nothing is compared for speed.');
+}
 const history = addRun(previousFile ? read(previousFile) : null, current, {
   date: new Date().toISOString().slice(0, 10), keep,
+  timings: timings && typeof timings === 'object' && !Array.isArray(timings) ? timings : undefined,
 });
 if (writeFile) fs.writeFileSync(writeFile, JSON.stringify(history, null, 2) + '\n');
 
@@ -125,6 +167,26 @@ if (runs < 2) {
   for (const row of flaky) {
     console.log('- `' + row.name + '` failed ' + row.fails + ' of ' + row.ran + ' runs ('
       + (row.last === 'fail' ? 'failed last run' : 'passed last run') + ')');
+  }
+}
+const slower = slowerChecks(history);
+// A full local run prints these itself, so they leave as data too, in the shape its slowest-check
+// list uses. Nothing slower writes an empty file, and the suite then prints no line at all.
+const slowerFile = option('--slower');
+if (slowerFile) {
+  fs.writeFileSync(slowerFile, slower.map((row) => row.name + ' ' + row.ms + ' ' + row.before
+    + ' ' + row.pct.toFixed(0)).join('\n') + (slower.length ? '\n' : ''));
+}
+if (slower.length) {
+  console.log('');
+  console.log('## Checks that got slower');
+  console.log('');
+  console.log('Each took more than 50% and 2 s longer than the median of the runs kept before it, so a');
+  console.log('check can be named before it reaches its own note at 60% of the limit:');
+  console.log('');
+  for (const row of slower) {
+    console.log('- `' + row.name + '` took ' + seconds(row.ms) + ' against ' + seconds(row.before)
+      + ' (+' + row.pct.toFixed(0) + '%)');
   }
 }
 }
