@@ -34,6 +34,13 @@ const breakout = await p.evaluate(async () => {
   const ed = window.auroraEditors.top;
   const root = ed.root;
   const original = root.parentNode;
+  const theme = document.createElement('style');
+  theme.id = 'fs-host-theme';
+  theme.textContent = '#fs-parent { --fs-brand: #0f766e; }' +
+    '#fs-parent .aurora { border-color: var(--fs-brand); }' +
+    '#fs-parent .aurora-editable { background-color: #fef3c7; }' +
+    '#fs-parent .aurora-toolbar { border-bottom-color: var(--fs-brand); }';
+  document.head.appendChild(theme);
   const wrap = document.createElement('div');
   wrap.id = 'fs-parent';
   wrap.style.cssText = 'transform: translateZ(0); width: 320px; height: 220px; overflow: hidden;';
@@ -42,18 +49,34 @@ const breakout = await p.evaluate(async () => {
   ed.toggleFullscreen();
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const r = root.getBoundingClientRect();
-  const escaped = root.parentNode === document.body && wrap.contains(root) === false;
+  const escaped = root.parentNode !== wrap && document.body.contains(root) && wrap.contains(root) === false;
+  const rc = getComputedStyle(root);
+  const shown = {
+    brand: rc.getPropertyValue('--fs-brand').trim().toLowerCase(),
+    border: rc.borderTopColor,
+    editableBg: getComputedStyle(ed.editable).backgroundColor,
+    toolbarBorder: getComputedStyle(ed.toolbar).borderBottomColor,
+  };
   ed.toggleFullscreen();
   await new Promise((resolve) => setTimeout(resolve, 40));
+  const afterBorder = getComputedStyle(root).borderTopColor;
+  theme.remove();
   return {
     x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height),
-    inner: [innerWidth, innerHeight], escaped, restored: root.parentNode === wrap,
+    inner: [innerWidth, innerHeight], escaped, restored: root.parentNode === wrap, shown, afterBorder,
   };
 });
 note('fullscreen escapes a transformed parent to cover the viewport',
   breakout.escaped && breakout.x === 0 && breakout.y === 0 && breakout.w === breakout.inner[0] && breakout.h === breakout.inner[1],
   JSON.stringify(breakout));
-note('leaving fullscreen restores the transformed parent', breakout.restored, JSON.stringify(breakout));
+note('fullscreen keeps inherited host custom properties',
+  breakout.shown.brand === '#0f766e' || /15,\s*118,\s*110/.test(breakout.shown.brand), JSON.stringify(breakout.shown));
+note('fullscreen keeps ancestor-scoped styling on the editor and its chrome',
+  /15,\s*118,\s*110/.test(breakout.shown.border)
+  && /254,\s*243,\s*199/.test(breakout.shown.editableBg)
+  && /15,\s*118,\s*110/.test(breakout.shown.toolbarBorder), JSON.stringify(breakout.shown));
+note('leaving fullscreen restores the transformed parent and its styling',
+  breakout.restored && /15,\s*118,\s*110/.test(breakout.afterBorder), JSON.stringify(breakout));
 await p.evaluate(() => {
   const root = window.auroraEditors.top.root;
   const wrap = document.getElementById('fs-parent');

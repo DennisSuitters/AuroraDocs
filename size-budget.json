@@ -4,7 +4,7 @@
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 81,
+        "ceiling": 81.9,
         "floor": 1.5,
         "history": [
           {
@@ -167,11 +167,17 @@
             "ceiling": 81,
             "measured": 78.6,
             "reason": "the fullscreen breakout out of transformed parents"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 81.9,
+            "measured": 79.5,
+            "reason": "the fullscreen style context layout coverage"
           }
         ]
       },
       "brotli": {
-        "ceiling": 65.6,
+        "ceiling": 67.1,
         "floor": 0.2,
         "history": [
           {
@@ -328,11 +334,17 @@
             "ceiling": 65.6,
             "measured": 64.5,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 67.1,
+            "measured": 66,
+            "reason": "the fullscreen style context preservation"
           }
         ]
       },
       "raw": {
-        "ceiling": 285.4,
+        "ceiling": 288.4,
         "floor": 2,
         "history": [
           {
@@ -561,11 +573,17 @@
             "ceiling": 285.4,
             "measured": 282.5,
             "reason": "the fullscreen breakout out of transformed parents"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 288.4,
+            "measured": 285.5,
+            "reason": "the fullscreen style context preservation"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 72.1,
+        "ceiling": 73,
         "floor": 1,
         "history": [
           {
@@ -716,6 +734,12 @@
             "ceiling": 72.1,
             "measured": 70.2,
             "reason": "the fullscreen breakout out of transformed parents"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 73,
+            "measured": 71.1,
+            "reason": "the dialog field observer for late controls"
           }
         ]
       }
@@ -723,7 +747,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 75.8,
+        "ceiling": 76.8,
         "floor": 1,
         "history": [
           {
@@ -874,11 +898,17 @@
             "ceiling": 75.8,
             "measured": 73.9,
             "reason": "the fullscreen breakout out of transformed parents"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 76.8,
+            "measured": 74.9,
+            "reason": "the fullscreen style context layout coverage"
           }
         ]
       },
       "brotli": {
-        "ceiling": 62.1,
+        "ceiling": 63.6,
         "floor": 0.5,
         "history": [
           {
@@ -1005,11 +1035,17 @@
             "ceiling": 62.1,
             "measured": 60.7,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 63.6,
+            "measured": 62.2,
+            "reason": "the fullscreen style context preservation"
           }
         ]
       },
       "raw": {
-        "ceiling": 267.4,
+        "ceiling": 270.4,
         "floor": 1.5,
         "history": [
           {
@@ -1232,6 +1268,12 @@
             "ceiling": 267.4,
             "measured": 265,
             "reason": "the fullscreen breakout out of transformed parents"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 270.4,
+            "measured": 268,
+            "reason": "the fullscreen style context preservation"
           }
         ]
       },
@@ -1376,7 +1418,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 157.1,
+        "ceiling": 158.4,
         "floor": 2,
         "history": [
           {
@@ -1533,11 +1575,17 @@
             "ceiling": 157.1,
             "measured": 154.2,
             "reason": "the templates, dialog fallback and wire history batch"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 158.4,
+            "measured": 155.5,
+            "reason": "the fullscreen style context preservation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 128.3,
+        "ceiling": 129.3,
         "floor": 2,
         "history": [
           {
@@ -1676,11 +1724,17 @@
             "ceiling": 128.3,
             "measured": 125.4,
             "reason": "the templates, dialog fallback and wire history batch"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 129.3,
+            "measured": 126.4,
+            "reason": "the fullscreen style context preservation"
           }
         ]
       },
       "raw": {
-        "ceiling": 541.4,
+        "ceiling": 545.5,
         "floor": 4,
         "history": [
           {
@@ -1915,11 +1969,23 @@
             "ceiling": 541.4,
             "measured": 536.5,
             "reason": "the fullscreen breakout out of transformed parents"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 544.5,
+            "measured": 539.6,
+            "reason": "the fullscreen style context preservation"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 545.5,
+            "measured": 540.6,
+            "reason": "email template cards and the image picker"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 138.3,
+        "ceiling": 139.3,
         "floor": 2,
         "history": [
           {
@@ -2058,6 +2124,12 @@
             "ceiling": 138.3,
             "measured": 135.4,
             "reason": "the fullscreen breakout out of transformed parents"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 139.3,
+            "measured": 136.4,
+            "reason": "email template cards and the image picker"
           }
         ]
       }
@@ -2153,7 +2225,7 @@
         ]
       },
       "raw": {
-        "ceiling": 88.7,
+        "ceiling": 91.4,
         "floor": 1,
         "history": [
           {
@@ -2232,6 +2304,12 @@
             "ceiling": 88.7,
             "measured": 86.8,
             "reason": "CMS form styles layer ordering and opt-out"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 91.4,
+            "measured": 89.5,
+            "reason": "email template cards and the image picker"
           }
         ]
       },
@@ -2280,7 +2358,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 148.6,
+        "ceiling": 151,
         "floor": 1,
         "history": [
           {
@@ -2479,11 +2557,17 @@
             "ceiling": 148.6,
             "measured": 146.7,
             "reason": "the templates, dialog fallback and wire history batch"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 151,
+            "measured": 149.1,
+            "reason": "the fullscreen style context preservation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 121,
+        "ceiling": 122.2,
         "floor": 1,
         "history": [
           {
@@ -2670,11 +2754,17 @@
             "ceiling": 121,
             "measured": 119.1,
             "reason": "the fullscreen breakout out of transformed parents"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 122.2,
+            "measured": 120.3,
+            "reason": "the fullscreen style context preservation"
           }
         ]
       },
       "raw": {
-        "ceiling": 556.7,
+        "ceiling": 562.7,
         "floor": 2,
         "history": [
           {
@@ -2987,11 +3077,17 @@
             "ceiling": 556.7,
             "measured": 553.8,
             "reason": "the fullscreen breakout out of transformed parents"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 562.7,
+            "measured": 559.8,
+            "reason": "the fullscreen style context preservation"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 131.3,
+        "ceiling": 133.3,
         "floor": 1,
         "history": [
           {
@@ -3190,6 +3286,12 @@
             "ceiling": 131.3,
             "measured": 129.4,
             "reason": "the templates, dialog fallback and wire history batch"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 133.3,
+            "measured": 131.4,
+            "reason": "the fullscreen style context preservation"
           }
         ]
       }
@@ -3197,7 +3299,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 148.6,
+        "ceiling": 151,
         "floor": 1,
         "history": [
           {
@@ -3390,11 +3492,17 @@
             "ceiling": 148.6,
             "measured": 146.7,
             "reason": "the templates, dialog fallback and wire history batch"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 151,
+            "measured": 149.1,
+            "reason": "the fullscreen style context preservation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 120.9,
+        "ceiling": 122.1,
         "floor": 1,
         "history": [
           {
@@ -3581,11 +3689,17 @@
             "ceiling": 120.9,
             "measured": 119,
             "reason": "the fullscreen breakout out of transformed parents"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 122.1,
+            "measured": 120.2,
+            "reason": "the fullscreen style context preservation"
           }
         ]
       },
       "raw": {
-        "ceiling": 556.7,
+        "ceiling": 563.5,
         "floor": 2,
         "history": [
           {
@@ -3910,11 +4024,23 @@
             "ceiling": 556.7,
             "measured": 553.8,
             "reason": "the fullscreen breakout out of transformed parents"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 562.6,
+            "measured": 559.7,
+            "reason": "the fullscreen style context preservation"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 563.5,
+            "measured": 560.6,
+            "reason": "the dialog field observer for late controls"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 131.3,
+        "ceiling": 133.3,
         "floor": 1,
         "history": [
           {
@@ -4113,6 +4239,12 @@
             "ceiling": 131.3,
             "measured": 129.4,
             "reason": "the templates, dialog fallback and wire history batch"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 133.3,
+            "measured": 131.4,
+            "reason": "the fullscreen style context preservation"
           }
         ]
       }
@@ -4120,7 +4252,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 140.8,
+        "ceiling": 143.2,
         "floor": 1,
         "history": [
           {
@@ -4313,11 +4445,17 @@
             "ceiling": 140.8,
             "measured": 138.9,
             "reason": "the templates, dialog fallback and wire history batch"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 143.2,
+            "measured": 141.3,
+            "reason": "the fullscreen style context preservation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 114.7,
+        "ceiling": 115.9,
         "floor": 1,
         "history": [
           {
@@ -4504,11 +4642,17 @@
             "ceiling": 114.7,
             "measured": 112.8,
             "reason": "the fullscreen breakout out of transformed parents"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 115.9,
+            "measured": 114,
+            "reason": "the fullscreen style context preservation"
           }
         ]
       },
       "raw": {
-        "ceiling": 523.2,
+        "ceiling": 529.1,
         "floor": 2,
         "history": [
           {
@@ -4851,11 +4995,17 @@
             "ceiling": 523.2,
             "measured": 520.3,
             "reason": "the fullscreen breakout out of transformed parents"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 529.1,
+            "measured": 526.2,
+            "reason": "the fullscreen style context preservation"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 124.4,
+        "ceiling": 126.4,
         "floor": 1,
         "history": [
           {
@@ -5054,6 +5204,12 @@
             "ceiling": 124.4,
             "measured": 122.5,
             "reason": "the templates, dialog fallback and wire history batch"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 126.4,
+            "measured": 124.5,
+            "reason": "the fullscreen style context preservation"
           }
         ]
       }
@@ -5061,7 +5217,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 276.1,
+        "ceiling": 278.5,
         "floor": 2,
         "history": [
           {
@@ -5248,11 +5404,17 @@
             "ceiling": 276.1,
             "measured": 273.2,
             "reason": "the templates, dialog fallback and wire history batch"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 278.5,
+            "measured": 275.6,
+            "reason": "the fullscreen style context preservation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 218.1,
+        "ceiling": 219.3,
         "floor": 2,
         "history": [
           {
@@ -5457,11 +5619,17 @@
             "ceiling": 218.1,
             "measured": 215.2,
             "reason": "the fullscreen breakout out of transformed parents"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 219.3,
+            "measured": 216.4,
+            "reason": "the fullscreen style context preservation"
           }
         ]
       },
       "raw": {
-        "ceiling": 1043.8,
+        "ceiling": 1051.7,
         "floor": 4,
         "history": [
           {
@@ -5792,11 +5960,23 @@
             "ceiling": 1043.8,
             "measured": 1038.9,
             "reason": "the fullscreen breakout out of transformed parents"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 1049.8,
+            "measured": 1044.9,
+            "reason": "the fullscreen style context preservation"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 1051.7,
+            "measured": 1046.8,
+            "reason": "email template cards and the image picker"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 239.9,
+        "ceiling": 241.9,
         "floor": 2,
         "history": [
           {
@@ -5983,6 +6163,12 @@
             "ceiling": 239.9,
             "measured": 237,
             "reason": "the templates, dialog fallback and wire history batch"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 241.9,
+            "measured": 239,
+            "reason": "the fullscreen style context preservation"
           }
         ]
       }
@@ -5991,7 +6177,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 161.5,
+        "ceiling": 162.8,
         "floor": 2,
         "history": [
           {
@@ -6118,11 +6304,17 @@
             "ceiling": 161.5,
             "measured": 158.6,
             "reason": "the templates, dialog fallback and wire history batch"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 162.8,
+            "measured": 159.9,
+            "reason": "the fullscreen style context preservation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 138.5,
+        "ceiling": 139.5,
         "floor": 2,
         "history": [
           {
@@ -6237,6 +6429,12 @@
             "ceiling": 138.5,
             "measured": 135.6,
             "reason": "the templates, dialog fallback and wire history batch"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 139.5,
+            "measured": 136.6,
+            "reason": "the fullscreen style context preservation"
           }
         ]
       }
@@ -6249,7 +6447,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 94.6,
+        "ceiling": 95.9,
         "floor": 1.5,
         "history": [
           {
@@ -6394,11 +6592,17 @@
             "ceiling": 94.6,
             "measured": 92.2,
             "reason": "the templates, dialog fallback and wire history batch"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 95.9,
+            "measured": 93.5,
+            "reason": "the fullscreen style context preservation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 79.8,
+        "ceiling": 81.1,
         "floor": 1.5,
         "history": [
           {
@@ -6531,12 +6735,18 @@
             "ceiling": 79.8,
             "measured": 77.4,
             "reason": "the fullscreen breakout out of transformed parents"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 81.1,
+            "measured": 78.7,
+            "reason": "email template cards and the image picker"
           }
         ]
       },
       "maxFiles": 2,
       "wire": {
-        "ceiling": 94.2,
+        "ceiling": 95.2,
         "floor": 0.1,
         "history": [
           {
@@ -6550,6 +6760,12 @@
             "ceiling": 94.2,
             "measured": 93.2,
             "reason": "the fullscreen breakout out of transformed parents"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 95.2,
+            "measured": 94.2,
+            "reason": "the fullscreen style context layout coverage"
           }
         ]
       }
@@ -6567,7 +6783,7 @@
         "plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
-        "ceiling": 123.8,
+        "ceiling": 125.1,
         "floor": 2,
         "history": [
           {
@@ -6706,11 +6922,17 @@
             "ceiling": 123.8,
             "measured": 120.9,
             "reason": "the templates, dialog fallback and wire history batch"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 125.1,
+            "measured": 122.2,
+            "reason": "the fullscreen style context preservation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 105.6,
+        "ceiling": 106.6,
         "floor": 2,
         "history": [
           {
@@ -6837,12 +7059,18 @@
             "ceiling": 105.6,
             "measured": 102.7,
             "reason": "the templates, dialog fallback and wire history batch"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 106.6,
+            "measured": 103.7,
+            "reason": "the fullscreen style context preservation"
           }
         ]
       },
       "maxFiles": 10,
       "wire": {
-        "ceiling": 124.5,
+        "ceiling": 126.7,
         "floor": 0.1,
         "history": [
           {
@@ -6856,6 +7084,18 @@
             "ceiling": 124.5,
             "measured": 123.5,
             "reason": "the templates, dialog fallback and wire history batch"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 125.8,
+            "measured": 124.8,
+            "reason": "the fullscreen style context preservation"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 126.7,
+            "measured": 125.7,
+            "reason": "email template cards and the image picker"
           }
         ]
       }
@@ -6865,11 +7105,11 @@
     "maxMB": 4,
     "maxFiles": 320,
     "pluginPages": {
-      "$comment": "The 34 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 125 KB for the forms builder, validation, templates, drafts and RTL follow-up batch, whose demo page now carries the largest plugin.",
+      "$comment": "The 35 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core.",
       "maxPageKB": 12.3,
       "maxTotalKB": 425,
       "maxFiles": 6,
-      "wireKB": 131
+      "wireKB": 133
     },
     "pages": {
       "docs.html": {
@@ -7227,7 +7467,7 @@
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 122.9,
+          "ceiling": 125.2,
           "floor": 0.5,
           "history": [
             {
@@ -7391,6 +7631,12 @@
               "ceiling": 122.9,
               "measured": 121.5,
               "reason": "the fullscreen breakout out of transformed parents"
+            },
+            {
+              "date": "2026-12-07",
+              "ceiling": 125.2,
+              "measured": 123.8,
+              "reason": "the fullscreen style context preservation"
             }
           ]
         }
@@ -8223,7 +8469,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 261.2,
+          "ceiling": 262.2,
           "floor": 0.5,
           "history": [
             {
@@ -8657,6 +8903,12 @@
               "ceiling": 261.2,
               "measured": 259.8,
               "reason": "the templates, dialog fallback and wire history batch"
+            },
+            {
+              "date": "2026-12-07",
+              "ceiling": 262.2,
+              "measured": 260.8,
+              "reason": "the fullscreen style context layout coverage"
             }
           ]
         }
@@ -8958,8 +9210,8 @@
         }
       }
     },
-    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 242.3 KB brotli after the dialog fallback, field hook and templates work made the core larger, so the shared example ceiling moved to 244 KB.",
-    "exampleMaxKB": 244,
+    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 245.5 KB brotli after the email template card styles made the stylesheet larger, so the shared example ceiling moved to 246 KB.",
+    "exampleMaxKB": 246,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,
@@ -8980,7 +9232,7 @@
       "maxFileKB": 4
     },
     "plugins/templates/content": {
-      "maxKB": 8,
+      "maxKB": 10,
       "maxFileKB": 2
     },
     "plugins/blocks/content": {
@@ -9481,10 +9733,10 @@
     "totalBrotliKB": 83
   },
   "pack": {
-    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor.",
+    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.1 MB for the templates, dialog fallback and fullscreen style-context work.",
     "maxPackedRatio": 0.3,
     "maxRatioSlack": 0.03,
-    "maxUnpackedMB": 9,
+    "maxUnpackedMB": 9.1,
     "maxMapKB": 2850,
     "maxFiles": 330
   },

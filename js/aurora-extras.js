@@ -244,6 +244,122 @@
     return null;
   }
 
+  // The properties an ancestor selector can change on the root or its chrome. The snapshot is taken
+  // while the root is still in place and diffed after the move, so only values the move actually
+  // changed are written back; layout the fullscreen class owns (position, inset, width, height) is
+  // deliberately absent.
+  var FULLSCREEN_STYLE_PROPS = [
+    'color', 'background-color', 'background-image', 'background-position', 'background-size', 'background-repeat',
+    'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color',
+    'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width',
+    'border-top-style', 'border-right-style', 'border-bottom-style', 'border-left-style',
+    'border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius',
+    'box-shadow', 'outline-color', 'outline-width', 'outline-style',
+    'font-family', 'font-size', 'font-weight', 'font-style', 'font-variant', 'line-height',
+    'letter-spacing', 'word-spacing', 'text-align', 'text-transform', 'text-decoration-line',
+    'text-decoration-color', 'text-indent', 'white-space', 'direction', 'writing-mode',
+    'opacity', 'visibility', 'fill', 'stroke', 'caret-color', 'accent-color',
+    'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+    'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
+    'display', 'gap', 'row-gap', 'column-gap', 'flex-direction', 'flex-wrap',
+    'align-items', 'align-content', 'justify-content', 'grid-template-columns', 'grid-template-rows',
+    'min-width', 'max-width', 'min-height', 'max-height'
+  ];
+
+  function styleValues(el) {
+    var view = (el.ownerDocument || document).defaultView;
+    var cs = view && view.getComputedStyle(el);
+    if (!cs) return null;
+    var values = {};
+    for (var i = 0; i < FULLSCREEN_STYLE_PROPS.length; i++) {
+      values[FULLSCREEN_STYLE_PROPS[i]] = cs.getPropertyValue(FULLSCREEN_STYLE_PROPS[i]);
+    }
+    return values;
+  }
+
+  /** A snapshot of the values a reparent can change, for the root and everything inside it. */
+  function snapshotFullscreenStyles(root) {
+    var nodes = [root].concat(Array.prototype.slice.call(root.querySelectorAll('*')));
+    var snap = [];
+    for (var i = 0; i < nodes.length; i++) {
+      var values = styleValues(nodes[i]);
+      if (values) snap.push({ node: nodes[i], values: values });
+    }
+    // A rule scoped by an ancestor can define a custom property on the root itself (e.g.
+    // `#cms .aurora { --brand: … }`); the wrapper carries inherited properties, but a property
+    // defined on the root has to come back inline. Descendants inherit it from the root again.
+    var view = (root.ownerDocument || document).defaultView;
+    var cs = view && view.getComputedStyle(root);
+    if (cs && snap[0]) {
+      var custom = {};
+      for (var j = 0; j < cs.length; j++) {
+        var name = cs[j];
+        if (name.slice(0, 2) === '--') custom[name] = cs.getPropertyValue(name);
+      }
+      snap[0].custom = custom;
+    }
+    return snap;
+  }
+
+  /** Re-applies only the values the move changed, remembering what to remove on exit. */
+  function applyFullscreenStyles(snap) {
+    var changes = [];
+    for (var i = 0; i < snap.length; i++) {
+      var entry = snap[i], node = entry.node;
+      var view = (node.ownerDocument || document).defaultView;
+      var cs = view && view.getComputedStyle(node);
+      if (!cs) continue;
+      var values = entry.values;
+      for (var prop in values) {
+        if (!Object.prototype.hasOwnProperty.call(values, prop)) continue;
+        var wanted = values[prop];
+        if (!wanted || cs.getPropertyValue(prop) === wanted) continue;
+        changes.push({
+          node: node, prop: prop,
+          value: node.style.getPropertyValue(prop), priority: node.style.getPropertyPriority(prop)
+        });
+        node.style.setProperty(prop, wanted, 'important');
+      }
+      if (entry.custom) {
+        for (var name in entry.custom) {
+          if (!Object.prototype.hasOwnProperty.call(entry.custom, name)) continue;
+          var customValue = entry.custom[name];
+          if (!customValue || cs.getPropertyValue(name) === customValue) continue;
+          changes.push({
+            node: node, prop: name,
+            value: node.style.getPropertyValue(name), priority: node.style.getPropertyPriority(name)
+          });
+          node.style.setProperty(name, customValue);
+        }
+      }
+    }
+    return changes;
+  }
+
+  function restoreFullscreenStyles(changes) {
+    for (var i = changes.length - 1; i >= 0; i--) {
+      var change = changes[i];
+      if (change.value) change.node.style.setProperty(change.prop, change.value, change.priority);
+      else change.node.style.removeProperty(change.prop);
+    }
+  }
+
+  /** Custom properties are inherited from ancestors; a display:contents host keeps them without a box. */
+  function copyAncestorStyleContext(el, host) {
+    var doc = el.ownerDocument || document;
+    var view = doc.defaultView;
+    if (!view) return;
+    var chain = [];
+    for (var p = el.parentElement; p && p !== doc.documentElement; p = p.parentElement) chain.unshift(p);
+    for (var i = 0; i < chain.length; i++) {
+      var cs = view.getComputedStyle(chain[i]);
+      for (var j = 0; j < cs.length; j++) {
+        var name = cs[j];
+        if (name.slice(0, 2) === '--') host.style.setProperty(name, cs.getPropertyValue(name));
+      }
+    }
+  }
+
   /** Moves the root to <body> for the duration of fullscreen, then puts it back. */
   P._breakOutFullscreen = function (on) {
     var doc = this.root.ownerDocument || document;
@@ -251,7 +367,15 @@
       if (this.root.parentNode === doc.body || !fixedContainingBlock(this.root)) return;
       var active = doc.activeElement;
       this._fullscreenHome = { parent: this.root.parentNode, next: this.root.nextSibling };
-      doc.body.appendChild(this.root);
+      this._fullscreenStyle = snapshotFullscreenStyles(this.root);
+      var host = doc.createElement('div');
+      host.className = 'aurora-fullscreen-host';
+      host.style.cssText = 'display:contents';
+      copyAncestorStyleContext(this.root, host);
+      doc.body.appendChild(host);
+      host.appendChild(this.root);
+      this._fullscreenHost = host;
+      this._fullscreenStyleChanges = applyFullscreenStyles(this._fullscreenStyle);
       // Moving a focused node can drop focus; put it back on whatever the reader was using.
       if (active && this.root.contains(active) && typeof active.focus === 'function') {
         try { active.focus({ preventScroll: true }); } catch (e) { active.focus(); }
@@ -260,12 +384,19 @@
     }
     var home = this._fullscreenHome;
     this._fullscreenHome = null;
-    if (!home) return;
-    if (home.parent && home.parent.isConnected) {
-      home.parent.insertBefore(this.root, home.next && home.next.parentNode === home.parent ? home.next : null);
-    } else {
-      doc.body.appendChild(this.root);
+    if (home) {
+      if (home.parent && home.parent.isConnected) {
+        home.parent.insertBefore(this.root, home.next && home.next.parentNode === home.parent ? home.next : null);
+      } else {
+        doc.body.appendChild(this.root);
+      }
     }
+    if (this._fullscreenHost && this._fullscreenHost.parentNode) this._fullscreenHost.parentNode.removeChild(this._fullscreenHost);
+    this._fullscreenHost = null;
+    // Back among its ancestors first, so removing the inline copies cannot flash the unstyled state.
+    if (this._fullscreenStyleChanges) restoreFullscreenStyles(this._fullscreenStyleChanges);
+    this._fullscreenStyle = null;
+    this._fullscreenStyleChanges = null;
   };
 
   P.toggleFullscreen = function () {
