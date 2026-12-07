@@ -5,11 +5,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { addRun, flakyChecks, slowerChecks } from '../scripts/run-history.mjs';
+import { addRun, flakyChecks, machineFingerprint, slowerChecks } from '../scripts/run-history.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = path.join(ROOT, 'scripts', 'run-history.mjs');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-run-history-'));
+const MACHINE = machineFingerprint();
 let ok = 0, total = 0;
 const check = (name, pass, detail) => {
   total++; if (pass) ok++;
@@ -114,7 +115,7 @@ check('a small or sub-second change is not called slower', slowerChecks({ runs: 
 ] }).length === 0);
 const timingsFile = write('timings.json', { a: 18000, b: 30000 });
 const trendHistory = write('trend-history.json', { runs: [
-  { date: '2026-11-01', results: {}, timings: { a: 10000, b: 30000 } },
+  { date: '2026-11-01', results: {}, timings: { a: 10000, b: 30000 }, machine: MACHINE },
 ] });
 const trendReport = run('--current', write('trend.json', { a: 'pass', b: 'pass' }),
   '--previous', trendHistory, '--timings', timingsFile);
@@ -138,6 +139,49 @@ check('a run with nothing slower writes an empty file, so the suite prints no li
 const noTimings = run('--current', currentFile, '--timings', path.join(tmp, 'absent-timings.json'));
 check('missing timings are a note rather than a failure', noTimings.status === 0
   && /nothing is compared for speed/.test(noTimings.stdout), noTimings.stdout.trim());
+
+// Durations are only comparable within the machine that took them, and the duration gate's own
+// entries are measurements rather than checks.
+const stamped = addRun({ runs: [] }, { a: 'pass' }, { date: '2026-11-01', machine: MACHINE });
+check('a run keeps the machine that took its durations', stamped.runs[0].machine === MACHINE);
+check('the machine fingerprint is stable across runs', machineFingerprint() === MACHINE, MACHINE);
+check('a check is not compared with a run from another machine', slowerChecks({ runs: [
+  { date: '1', timings: { a: 10000 }, machine: 'machine-a' },
+  { date: '2', timings: { a: 18000 }, machine: 'machine-b' },
+] }).length === 0);
+check('a check is compared with runs from the same machine', slowerChecks({ runs: [
+  { date: '1', timings: { a: 10000 }, machine: 'machine-a' },
+  { date: '2', timings: { a: 18000 }, machine: 'machine-a' },
+] }).length === 1);
+check('a row from before the machine was recorded is not compared with one that has it',
+  slowerChecks({ runs: [
+    { date: '1', timings: { a: 10000 } },
+    { date: '2', timings: { a: 18000 }, machine: 'machine-a' },
+  ] }).length === 0);
+const gateLedger = flakyChecks({ runs: [
+  { results: { 'check-duration-seo-marks': 'fail', seo: 'fail' } },
+  { results: { 'check-duration-seo-marks': 'pass', seo: 'pass' } },
+  { results: { 'check-duration-seo-marks': 'fail', seo: 'fail' } },
+] });
+check('a duration-gate entry is never called an intermittent check',
+  gateLedger.length === 1 && gateLedger[0].name === 'seo', JSON.stringify(gateLedger));
+const otherMachineHistory = write('other-machine.json', { runs: [
+  { date: '2026-11-01', results: {}, timings: { a: 10000 }, machine: 'machine-elsewhere' },
+] });
+const otherMachineReport = run('--current', write('other-current.json', { a: 'pass' }),
+  '--previous', otherMachineHistory, '--timings', write('other-timings.json', { a: 18000 }));
+check('the report says when the kept runs came from another machine', otherMachineReport.status === 0
+  && /recorded on another machine/.test(otherMachineReport.stdout)
+  && /nothing is compared for speed/.test(otherMachineReport.stdout),
+  otherMachineReport.stdout.trim().split('\n').pop());
+const sameMachineHistory = write('same-machine.json', { runs: [
+  { date: '2026-11-01', results: {}, timings: { a: 10000 }, machine: MACHINE },
+] });
+const sameMachineReport = run('--current', write('same-current.json', { a: 'pass' }),
+  '--previous', sameMachineHistory, '--timings', write('same-timings.json', { a: 18000 }));
+check('a run on the same machine still compares the trend', sameMachineReport.status === 0
+  && /`a` took 18\.0s against 10\.0s/.test(sameMachineReport.stdout),
+  sameMachineReport.stdout.trim().split('\n').pop());
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(ok + '/' + total + ' run history checks pass');

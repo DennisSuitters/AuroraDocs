@@ -30,6 +30,17 @@
 <script src="../dist/auroradocs.min.js"></script>
 <script src="csp-demo.js"></script>
 
+<h2>Setup code</h2>
+<p>The policy forbids inline script, so the setup is the whole of <code>csp-demo.js</code>:</p>
+<pre><code>AuroraDocs.create('#editor', {
+  iconPath: '../icons/',
+  langPath: '../lang/',
+  minHeight: '180px',
+  placeholder: 'Write something under CSP…'
+}).then(function (editor) {
+  editor.focus();
+});</code></pre>
+
 <section class="ao-options" aria-labelledby="ao-options-csp-html">
   <h2 id="ao-options-csp-html">Options on this page</h2>
   <p>The setup lives in <code>csp-demo.js</code> because this page's policy forbids inline script.

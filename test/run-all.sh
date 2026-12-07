@@ -113,6 +113,7 @@ cleanup() {
   [ -n "${TIMINGS:-}" ] && rm -f "$TIMINGS"
   [ -n "${RESULTS:-}" ] && rm -f "$RESULTS"
   [ -n "${SLOWER:-}" ] && rm -f "$SLOWER"
+  [ -n "${HISTORY:-}" ] && rm -f "$HISTORY"
 }
 trap cleanup EXIT
 
@@ -143,6 +144,7 @@ cd "$HERE" || exit 2
 TIMINGS=$(mktemp)
 RESULTS=$(mktemp)
 SLOWER=$(mktemp)
+HISTORY=$(mktemp)
 # PIDs of the checks running under --jobs. The trap's array is for the servers this script starts.
 POOL=()
 matches_only() { [ -z "$ONLY" ] || case "$1" in *"$ONLY"*) return 0 ;; *) return 1 ;; esac; }
@@ -163,6 +165,11 @@ execute() {
   echo "$(( $(now_ms) - started )) $name $limit" >> "$TIMINGS"
   if [ "$status" -eq 0 ]; then
     echo "PASS  $name"; echo "pass $name" >> "$RESULTS"
+  elif [ "$status" -eq 124 ]; then
+    # `timeout` killed the check at its limit, so its log was cut off wherever it happened to be —
+    # empty, or mid-line. Sending the reader there alone makes a hang look like an ordinary red
+    # assertion, when the fix is a slower machine or a larger limit rather than the diff.
+    echo "FAIL  $name (timed out at its ${limit}s limit)"; echo "fail $name" >> "$RESULTS"
   else
     echo "FAIL  $name (see test/.out-$name.log)"; echo "fail $name" >> "$RESULTS"
   fi
@@ -477,16 +484,34 @@ if [ -s "$TIMINGS" ]; then
   sort -k1 -rn "$TIMINGS" | head -8 | while read -r ms name; do
     printf '  %6ss  %s\n' "$(awk -v ms="$ms" 'BEGIN { printf "%.1f", ms / 1000 }')" "$name"
   done
+  # The list above ranks absolute seconds, while the duration gate judges each check against its
+  # own limit: the check closest to a timeout need not be one of the eight slowest. The top three
+  # by that fraction show the gate's own neighbourhood before it speaks at 60%.
+  echo "--- closest to their limit"
+  awk '{ printf "%.4f %s %s %s\n", ($1 / ($3 * 1000)) * 100, $2, $1, $3 }' "$TIMINGS" \
+    | sort -rn | head -3 | while read -r pct name ms limit; do
+      printf '  %4.0f%%  %s (%ss of %ss)\n' "$pct" "$name" \
+        "$(awk -v ms="$ms" 'BEGIN { printf "%.1f", ms / 1000 }')" "$limit"
+    done
 fi
 
 elapsed=$(( $(date +%s) - START_SECONDS ))
 # A filtered run follows no schedule: its elapsed time says nothing about the suite's budget.
 if [ -n "$ONLY" ]; then
   :
-elif node -e 'const b = require(process.argv[1]); process.exit(Number(process.argv[2]) <= (b.time?.suiteMinutes || 20) * 60 ? 0 : 1)' "$ROOT/size-budget.json" "$elapsed"; then
-  echo "PASS  suite-duration"; echo "pass suite-duration" >> "$RESULTS"
 else
-  echo "FAIL  suite-duration  ${elapsed}s over the budget"; echo "fail suite-duration" >> "$RESULTS"
+  budget=$(node -e 'const b = require(process.argv[1]); console.log(Math.round((b.time?.suiteMinutes || 20) * 60))' "$ROOT/size-budget.json" 2>/dev/null || echo 1200)
+  if [ "$elapsed" -le "$budget" ]; then
+    echo "PASS  suite-duration"; echo "pass suite-duration" >> "$RESULTS"
+  elif [ "${SUITE_DURATION_FAIL:-}" = never ]; then
+    # The budget was measured on a developer machine; a shared CI runner may legitimately need
+    # longer, exactly like the per-check limits. Same lever as `check-durations`: report the
+    # overage without reddening a correct change. A real overrun is still visible as its own line.
+    echo "note: suite-duration ${elapsed}s over the ${budget}s budget (SUITE_DURATION_FAIL=never)"
+    echo "pass suite-duration" >> "$RESULTS"
+  else
+    echo "FAIL  suite-duration  ${elapsed}s over the budget"; echo "fail suite-duration" >> "$RESULTS"
+  fi
 fi
 
 # The total budget alone cannot see one check creeping toward its own timeout. `check-durations`
@@ -511,7 +536,10 @@ if [ -z "$ONLY" ] && [ "$JOBS" -le 1 ]; then
   # A broken history writer must not fail the suite, but it must not be invisible either: the
   # flake prose is close to noise locally, so only its errors are shown. The slower checks leave as
   # data so they can be printed below without the rest.
-  node "$ROOT/scripts/run-history.mjs" "${history_args[@]}" --slower "$SLOWER" >/dev/null || true
+  node "$ROOT/scripts/run-history.mjs" "${history_args[@]}" --slower "$SLOWER" > "$HISTORY" || true
+  # Its prose belongs in CI's summary, but a line that says the trend was not compared is the one a
+  # local reader needs: otherwise the machine change looks like a run where nothing got slower.
+  sed -n 's/^\*\*Timings:\*\* /note: /p' "$HISTORY"
   # The trend was only written into the history file, so a check that got slower was invisible to
   # whoever just ran the suite. One line each, in the same shape as the slowest list above.
   if [ -s "$SLOWER" ]; then
@@ -526,4 +554,10 @@ pass=$(grep -c '^pass ' "$RESULTS" || true)
 fail=$(grep -c '^fail ' "$RESULTS" || true)
 skip=$(grep -c '^skip ' "$RESULTS" || true)
 echo "--- $pass passed, $fail failed, $skip skipped"
+# A parallel run is a local convenience, not a measurement: contention moves every duration, so no
+# timings are recorded and the slower trend says nothing. Say so rather than leave the "got slower"
+# section silently missing. A filtered run is not a schedule either, and says it by naming itself.
+if [ -z "$ONLY" ] && [ "$JOBS" -gt 1 ]; then
+  echo "note: --jobs $JOBS records no per-check timings, so the slower trend was not compared."
+fi
 exit "$fail"

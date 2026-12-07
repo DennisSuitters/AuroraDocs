@@ -586,6 +586,48 @@ const shellClassProblems = pages.filter((page) => {
 check('every page marked class="ao-page" puts it on the body and loads the shell',
   shellClassProblems.length === 0, shellClassProblems.join(', '));
 
+// The demos are documentation: a page has to show the source that implements it, not only an
+// options table. The setup is a create()/createAll()/render() call, the file manager call, or the
+// custom element's own markup, in a code block a reader can copy.
+const SETUP = /(?:AuroraDocs\.(?:create|createAll|render)|AuroraFM\.(?:open|mount))\s*\(|&lt;aurora-docs\b/;
+const withoutSource = pages.filter((page) => {
+  const html = fs.readFileSync(path.join(EXAMPLES, page), 'utf8');
+  return ![...html.matchAll(/<pre[^>]*>\s*<code[^>]*>([\s\S]*?)<\/code><\/pre>/g)]
+    .some((block) => SETUP.test(block[1]));
+});
+check('every example page shows the setup source its demo needs', withoutSource.length === 0,
+  withoutSource.join(', '));
+
+// The setup block is hand-copied, so it can drift from the create() call the page actually runs —
+// the same failure the Default column had before it was generated. Compare the option names each
+// side sets, not the values: a short value or a comment in the snippet is presentation, a missing
+// or invented key is a reader who copies the wrong thing.
+const setupBlocks = (html) => [...html.matchAll(/<pre[^>]*>\s*<code[^>]*>([\s\S]*?)<\/code><\/pre>/g)]
+  .map((block) => decode(block[1]))
+  .filter((code) => /(?:AuroraDocs\.create|new\s+AuroraDocs)\s*\(/.test(code));
+const pathSet = (configs) => [...new Set(configs)].sort();
+const sourceDrift = [];
+for (const page of pages) {
+  const html = fs.readFileSync(path.join(EXAMPLES, page), 'utf8');
+  const fromScript = pathSet(configuredPaths(pageScripts(html, page)));
+  // A page whose script configures the editor some other way is already listed in INDIRECT; there
+  // is no literal to compare, and the block is checked for itself.
+  if (!fromScript.length) continue;
+  const block = setupBlocks(html)[0];
+  if (!block) continue;                       // AuroraFM, render() and element pages say it already
+  const fromBlock = pathSet(configuredPaths(block));
+  if (!fromBlock.length) continue;             // the block shows an API call, not the setup
+  const missing = fromScript.filter((path) => !fromBlock.includes(path));
+  const invented = fromBlock.filter((path) => !fromScript.includes(path));
+  if (missing.length || invented.length) {
+    sourceDrift.push(page + ': ' +
+      [missing.length ? 'block omits ' + missing.join(', ') : '',
+        invented.length ? 'block adds ' + invented.join(', ') : ''].filter(Boolean).join('; '));
+  }
+}
+check('every setup source block sets the options its page\'s create() call sets',
+  sourceDrift.length === 0, sourceDrift.slice(0, 12).join('\n'));
+
 console.log(ok + '/' + total + ' example checks pass' + (pages.length ? ' (' + pages.length + ' pages)' : ''));
 if (problems.length) {
   console.error('\n' + problems.length + ' check(s) failed:');

@@ -24,9 +24,13 @@
   <code>data-theme</code> on <code>&lt;body&gt;</code>. The first editor was created with
   <code>theme: 'auto'</code>, so it follows the attribute live; the second keeps its own
   <code>'dark'</code> theme and ignores the page.</p>
-  <pre>&lt;body data-theme="dark"&gt;
-AuroraDocs.create('#e1', { theme: 'auto' });  // follows the page
-AuroraDocs.create('#e2', { theme: 'dark' });  // stays dark</pre>
+  <h2>Setup code</h2>
+  <pre><code>&lt;body data-theme="dark"&gt;
+
+AuroraDocs.create('#e1', { theme: 'auto', plugins: ['wordcount'],
+  langPath: '../lang/', iconPath: '../icons/' });   // follows the page
+AuroraDocs.create('#e2', { theme: 'dark', plugins: ['wordcount'],
+  langPath: '../lang/', iconPath: '../icons/' });   // stays dark</code></pre>
   <h2>theme: 'auto'</h2>
   <div id="e1"><p>This editor follows the page theme.</p></div>
   <h2>theme: 'dark' (fixed)</h2>

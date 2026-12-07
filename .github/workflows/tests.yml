@@ -223,6 +223,9 @@ jobs:
           # slower, so a check near its limit is noted rather than reddening a correct change. A
           # real timeout still fails, and `timings-report` names the growth between runs.
           CHECK_DURATION_FAIL: never
+          # The suite's total budget was measured on the same machine, so crossing it here is a
+          # note too; a check that really hangs still times out and fails.
+          SUITE_DURATION_FAIL: never
       - name: Cross-browser checks
         if: matrix.browser != 'chromium'
         run: |
@@ -268,6 +271,12 @@ jobs:
           else
             echo 'No previous CI timings to compare with; this run records them.' >> "$GITHUB_STEP_SUMMARY"
           fi
+      # The suite notes a check from 60% of its own limit on stdout, which on this runner is a
+      # 250-check log nobody reads, and CI cannot fail that check because the limits come from
+      # another machine. The note belongs in the summary beside the other trends.
+      - name: Checks near their limits
+        if: always() && matrix.browser == 'chromium'
+        run: node scripts/check-durations.mjs --timings test/.timings.json --fail never --summary >> "$GITHUB_STEP_SUMMARY"
       - name: Keep these timings for the next run
         if: always() && matrix.browser == 'chromium'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

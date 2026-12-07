@@ -37,11 +37,21 @@ end of the bar keeps it open. The second editor below has the toolbar always vis
 </div>
 
 <h2>Code</h2>
-<pre><code>AuroraDocs.create('#editor', {
-  autoHideToolbar: true   // hide until the editor is hovered or focused; a pin button keeps it open
-}).then(function (editor) {
-  // The pin is part of the toolbar, so it survives toolbar rebuilds.
-});</code></pre>
+<pre><code>AuroraDocs.create('#editor-hide', {
+  autoHideToolbar: true,   // hide until hovered or focused; the pin keeps it open
+  iconPath: '../icons/',
+  langPath: '../lang/',
+  initialContent: '&lt;p&gt;Hover over this editor, or click in it, to show the toolbar.&lt;/p&gt;'
+});
+
+// The comparison bar for the same page: always visible.
+AuroraDocs.create('#editor-fixed', {
+  autoHideToolbar: false,
+  iconPath: '../icons/',
+  langPath: '../lang/',
+  initialContent: '&lt;p&gt;This toolbar is always visible.&lt;/p&gt;'
+});
+// The pin is part of the toolbar, so it survives toolbar rebuilds.</code></pre>
 <section class="ao-options" aria-labelledby="ao-options-auto-hide-toolbar-html">
   <h2 id="ao-options-auto-hide-toolbar-html">Options on this page</h2>
   <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>

@@ -36,7 +36,10 @@ insert the image through the image dialog instead.</p>
 
 <h2>Code</h2>
 <pre><code>AuroraDocs.create('#editor', {
-  imageSlots: { enabled: true, onPick: function (name, url, ref) {} }
+  initialContent: '&lt;h2&gt;Hero card&lt;/h2&gt;&lt;p&gt;&lt;img data-aurora-slot="hero" …&gt;&lt;/p&gt;',   // plus the demo image
+  iconPath: '../icons/',
+  langPath: '../lang/',
+  imageSlots: { enabled: true }
 }).then(function (editor) {
   editor.imageSlots();            // ['hero', ...] in document order
   editor.pickImageSlot('hero');   // opens the file manager; resolves to the URL or null

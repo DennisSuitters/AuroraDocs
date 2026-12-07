@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { timingRows, timingVerdicts } from '../scripts/check-durations.mjs';
+import { raisedLimit, suiteCheck, summaryMarkdown, timingRows, timingVerdicts } from '../scripts/check-durations.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = path.join(ROOT, 'scripts', 'check-durations.mjs');
@@ -75,6 +75,96 @@ check('missing timings are a note rather than a failure',
 check('a flag without a value is refused', run('--timings').status === 2);
 check('an unknown option is refused rather than ignored',
   run('--timings', failing, '--bogus').status === 2);
+
+// CI's step summary is where a check near its limit has to be seen; a note inside a 250-check log
+// is not. The same verdicts render as a table, and a quiet run says so in one line.
+const summaryFile = write('summary-timings', '136000 nearly 150\n97500 creeping 150\n1000 fast 150\n');
+const summary = run('--timings', summaryFile, '--fail', 'never', '--summary');
+check('the summary renders the checks near their limits as a table', summary.status === 0
+  && /^## Checks near their limits$/m.test(summary.stdout)
+  && /\| Check \| Time \| Limit \| Used \|/.test(summary.stdout)
+  && /^\| `nearly` \| 136\.0s \| 150s \| 91% \|$/m.test(summary.stdout)
+  && /^\| `creeping` \| 97\.5s \| 150s \| 65% \|$/m.test(summary.stdout),
+  summary.stdout.trim().split('\n')[0]);
+check('the summary still exits 1 when a check is over the failure line',
+  run('--timings', failing, '--summary').status === 1);
+check('the summary says nothing is near a limit when all checks are comfortable',
+  run('--timings', cleanFile, '--summary').stdout.trim() === 'No check is near its own timeout.');
+const missingSummary = run('--timings', path.join(tmp, 'absent-summary'), '--summary');
+check('a missing timings file is one markdown-safe note', missingSummary.status === 0
+  && /no timings/.test(missingSummary.stdout) && !/##/.test(missingSummary.stdout),
+  missingSummary.stdout.trim());
+
+// A raise has to come from a measured run and keep its reason beside the check, or the limit is a
+// number someone edited until the red went away.
+check('a raise rounds up to 50 s steps at least 1.5x the measurement',
+  raisedLimit(140000) === 250 && raisedLimit(102300) === 200 && raisedLimit(1000) === 50,
+  [raisedLimit(140000), raisedLimit(102300), raisedLimit(1000)].join(', '));
+const suiteBody = ['run fast            node fast.mjs', '# keep this note',
+  'run slow            node slow.mjs', 'run_slow heavy      node heavy.mjs',
+  'run untimed         node untimed.mjs', ''].join('\n');
+const parsedSuite = suiteCheck(suiteBody, 'slow');
+check('the suite line names the limit the check runs under',
+  parsedSuite && parsedSuite.limit === 150 && parsedSuite.index === 2, JSON.stringify(parsedSuite));
+check('a raised check is read from its own launch line',
+  suiteCheck('launch 250 slow node slow.mjs\n', 'slow')?.limit === 250);
+
+const raiseTimings = write('raise-timings', '140000 slow 150\n102300 heavy 400\n1000 fast 150\n');
+const reason = 'the saved-link picker now measures its own dialog';
+const suiteFile = write('suite.sh', suiteBody);
+const raised = run('--timings', raiseTimings, '--raise', 'slow', '--reason', reason, '--suite', suiteFile);
+check('a raise prints the changelog sentence', raised.status === 0
+  && raised.stdout.trim() === '- `slow` check limit raised to 250s from 150s (measured 140.0s): ' + reason + '.',
+  raised.stdout.trim());
+const raisedSuite = fs.readFileSync(suiteFile, 'utf8');
+check('the raised line spells out its limit', /^launch 250 slow\s+node slow\.mjs$/m.test(raisedSuite), raisedSuite);
+check('the reason sits directly above the check it moved', raisedSuite.includes(
+  '# slow raised to 250s from 150s: ' + reason + '.\nlaunch 250 slow'));
+check('the rest of the suite is left as it was', raisedSuite.includes('# keep this note')
+  && raisedSuite.includes('run fast            node fast.mjs')
+  && raisedSuite.includes('run_slow heavy      node heavy.mjs'));
+
+const againTimings = write('raise-again-timings', '240000 slow 250\n');
+const again = run('--timings', againTimings, '--raise', 'slow', '--reason', reason, '--suite', suiteFile);
+const againSuite = fs.readFileSync(suiteFile, 'utf8');
+check('a second raise moves the same check and replaces its note', again.status === 0
+  && (againSuite.match(/^# slow raised to /gm) || []).length === 1
+  && /^launch 400 slow/m.test(againSuite), againSuite);
+
+const untouched = (arguments_) => {
+  const file = write('suite-untouched.sh', suiteBody);
+  const before = fs.readFileSync(file, 'utf8');
+  const result = run('--timings', raiseTimings, '--suite', file, ...arguments_);
+  return { status: result.status, stderr: result.stderr, unchanged: fs.readFileSync(file, 'utf8') === before };
+};
+const unknownCheck = untouched(['--raise', 'absent', '--reason', reason]);
+check('a raise refuses a check the suite does not run', unknownCheck.status === 2
+  && /not a check/.test(unknownCheck.stderr) && unknownCheck.unchanged, unknownCheck.stderr.split('\n')[0]);
+const aloneFile = write('suite-alone.sh', 'run_alone fm-backend node fm-backend.mjs\n');
+const aloneRun = run('--timings', write('alone-timings', '140000 fm-backend 150\n'),
+  '--raise', 'fm-backend', '--reason', reason, '--suite', aloneFile);
+check('a raise refuses a fixed-port check, whose limit lives in its wrapper',
+  aloneRun.status === 2 && /run_alone/.test(aloneRun.stderr)
+    && fs.readFileSync(aloneFile, 'utf8').trim() === 'run_alone fm-backend node fm-backend.mjs',
+  aloneRun.stderr.split('\n')[0]);
+const noTiming = untouched(['--raise', 'untimed', '--reason', reason]);
+check('a raise refuses a check with no measured run', noTiming.status === 2
+  && /no recorded timing/.test(noTiming.stderr) && noTiming.unchanged, noTiming.stderr.split('\n')[0]);
+const shortReason = untouched(['--raise', 'slow', '--reason', 'too short']);
+check('a raise refuses a reason that says nothing', shortReason.status === 2
+  && /at least 10/.test(shortReason.stderr) && shortReason.unchanged, shortReason.stderr.split('\n')[0]);
+const noReason = untouched(['--raise', 'slow']);
+check('a raise without a reason is refused', noReason.status === 2 && noReason.unchanged);
+const comfortable = untouched(['--raise', 'fast', '--reason', reason]);
+check('a raise refuses a check that still has room', comfortable.status === 2
+  && /no raise is needed/.test(comfortable.stderr) && comfortable.unchanged,
+  comfortable.stderr.split('\n')[0]);
+const unmeasured = run('--timings', path.join(tmp, 'absent-raise'), '--raise', 'slow',
+  '--reason', reason, '--suite', suiteFile);
+check('a raise with no timings file at all is refused rather than noted', unmeasured.status === 2
+  && /no recorded timings/.test(unmeasured.stderr), unmeasured.stderr.split('\n')[0]);
+check('summaryMarkdown names a failing check too', /`nearly`/.test(summaryMarkdown([] ,
+  [{ ms: 136000, name: 'nearly', limit: 150, pct: 0.906 }])));
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(ok + '/' + total + ' check duration checks pass');

@@ -85,7 +85,10 @@ check('every page link and anchor in the documentation resolves', broken.length 
 // Linked files are as easy to break as links: a moved screenshot, stylesheet or plugin file.
 const missingAssets = [];
 for (const page of ALL_PAGES) {
-  for (const m of read(page).matchAll(/src="([^"]+)"/g)) {
+  // A code sample's `src=` is text a reader copies, not a resource the page loads: the snippets
+  // quote paths such as `../dist/auroradocs.min.js` that are only right inside examples/.
+  const markup = read(page).replace(/<pre\b[\s\S]*?<\/pre>/g, '');
+  for (const m of markup.matchAll(/src="([^"]+)"/g)) {
     const src = m[1].split('?')[0];
     if (/^(?:https?:|data:|blob:)/.test(src)) continue;
     if (!/\.(?:png|jpe?g|gif|svg|webp|css|js)$/i.test(src)) continue;
@@ -151,6 +154,17 @@ const examples = read('examples.html');
 const galleryLinks = [...examples.matchAll(/href="examples\/([a-z0-9-]+\.html)"/g)].map((m) => m[1]);
 check('the gallery lists every example page', galleryLinks.length === examplePages.length && examplePages.every((f) => galleryLinks.includes(f)),
   galleryLinks.length + ' links for ' + examplePages.length + ' pages');
+// The gallery is documentation too: a card that links a demo without showing what it takes to
+// build one sends the reader to the page for the very thing the list should answer.
+const cards = [...examples.matchAll(/<li><a href="examples\/([a-z0-9-]+\.html)">/g)].map((m) => m[1]);
+const cardsWithoutSource = cards.filter((file) => {
+  const at = examples.indexOf('href="examples/' + file + '"');
+  const end = examples.indexOf('</li>', at);
+  return !/details class="source"/.test(examples.slice(at, end < 0 ? undefined : end));
+});
+check('the gallery shows every example\'s setup source',
+  cards.length === examplePages.length && cardsWithoutSource.length === 0,
+  cardsWithoutSource.slice(0, 6).join(', '));
 // Which pages call a backend comes from the page source, not a list in the generator.
 const backendPages = examplePages.filter((f) => /(?:filemanager\/save\.php|vendor\/fm\.php|revisions\/index\.php)/
   .test(read('examples/' + f)));

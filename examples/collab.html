@@ -51,6 +51,18 @@ Promise.all([
 ]).then(function (eds) { window.editors = eds; });
 </script>
 
+<h2>Setup code</h2>
+<pre><code>Promise.all([
+  AuroraDocs.create('#a', {
+    id: 'collab-ada', plugins: ['collab'], iconPath: '../icons/', langPath: '../lang/',
+    pluginOptions: { collab: { room: 'aurora-demo', name: 'Ada', color: '#4f46e5' } }
+  }),
+  AuroraDocs.create('#b', {
+    id: 'collab-grace', plugins: ['collab'], iconPath: '../icons/', langPath: '../lang/',
+    pluginOptions: { collab: { room: 'aurora-demo', name: 'Grace', color: '#059669' } }
+  })
+]).then(function (editors) { window.editors = editors; });</code></pre>
+
 <section class="ao-options" aria-labelledby="ao-options-collab-html">
   <h2 id="ao-options-collab-html">Options on this page</h2>
   <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options

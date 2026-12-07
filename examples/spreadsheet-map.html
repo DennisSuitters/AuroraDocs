@@ -44,7 +44,14 @@ copied Excel or LibreOffice Calc grid into a real table with its merges and colu
 </div>
 
 <h2>Code</h2>
-<pre><code>var sheet = editor.getPlugin('spreadsheet-paste');
+<pre><code>var editor = await AuroraDocs.create('#editor', {
+  initialContent: '&lt;p&gt;Insert a sample sheet or a map below to see them here.&lt;/p&gt;',
+  iconPath: '../icons/',
+  langPath: '../lang/',
+  plugins: ['spreadsheet-paste', 'map']
+});
+
+var sheet = editor.getPlugin('spreadsheet-paste');
 sheet.detect(html);          // 'Microsoft Excel', 'LibreOffice Calc', ... or null
 sheet.convert(html);         // cleaned table HTML, or '' if it is not a grid
 

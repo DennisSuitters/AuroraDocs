@@ -14,6 +14,7 @@
  * that before.
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -21,13 +22,34 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const KEEP = 5;
 
 /**
+ * What took a run, in a form that stays the same for every run on one machine and changes with a new
+ * one. Durations are only comparable within a machine: a runner image change or a faster laptop
+ * would otherwise make every check look slower at once, and the false median that follows would
+ * hide the real creep.
+ */
+export function machineFingerprint() {
+  const cpus = os.cpus() || [];
+  const model = (cpus[0]?.model || 'unknown cpu').replace(/\s+/g, ' ').trim();
+  return [
+    process.platform,
+    process.arch,
+    cpus.length + 'cpu',
+    model,
+    'node' + process.versions.node.split('.')[0],
+    process.env.CI ? 'ci' : 'local',
+  ].join('|');
+}
+
+/**
  * Append one run (a `{name: 'pass'|'fail'|'skip'}` map) and keep the newest `keep`. The durations
  * ride along when the caller has them: the same file then answers "which check is failing" and
- * "which check is creeping", and neither question needs a second artifact.
+ * "which check is creeping", and neither question needs a second artifact. The machine records
+ * where those durations came from, so a later run only compares like with like.
  */
-export function addRun(history, results, { date, keep = KEEP, timings } = {}) {
+export function addRun(history, results, { date, keep = KEEP, timings, machine } = {}) {
   const row = { date, results };
   if (timings && typeof timings === 'object' && !Array.isArray(timings)) row.timings = timings;
+  if (machine) row.machine = machine;
   const runs = [...(history?.runs || []), row].slice(-keep);
   return { runs };
 }
@@ -35,11 +57,16 @@ export function addRun(history, results, { date, keep = KEEP, timings } = {}) {
 /**
  * Checks that failed in some runs and passed in others. A check that failed in every run is simply
  * broken and already red, so calling that flaky would bury the real signal.
+ *
+ * A name the duration gate writes (`check-duration-<name>`) is a measurement, not a check: it only
+ * appears when a real check came within 90% of its timeout. Counting it would open the flake issue
+ * for the gate's own arithmetic, so those names are ignored by default.
  */
-export function flakyChecks(history, { minFails = 2 } = {}) {
+export function flakyChecks(history, { minFails = 2, ignore = /^check-duration-/ } = {}) {
   const seen = new Map();
   for (const run of history?.runs || []) {
     for (const [name, status] of Object.entries(run.results || {})) {
+      if (ignore && ignore.test(name)) continue;
       if (!seen.has(name)) seen.set(name, []);
       seen.get(name).push(status);
     }
@@ -57,16 +84,20 @@ export function flakyChecks(history, { minFails = 2 } = {}) {
  * Checks slower than the runs before them. The per-check gate only sees the limit a check is
  * heading for; a check that went from 8 s to 14 s is several runs away from that and invisible
  * without comparing the runs the history kept. The median rather than the previous run, so one
- * noisy run does not name every check.
+ * noisy run does not name every check. Only runs from the same machine are compared: a run on a
+ * faster or slower one would name every check at once, and a row recorded before the machine was
+ * kept (an older history file) is not compared with a run that has one.
  */
 export function slowerChecks(history, { threshold = 50, minMs = 2000 } = {}) {
   const runs = history?.runs || [];
-  const current = runs[runs.length - 1]?.timings;
+  const last = runs[runs.length - 1];
+  const current = last?.timings;
   if (!current || typeof current !== 'object') return [];
+  const sameMachine = runs.slice(0, -1).filter((run) => run?.machine === last.machine);
   const rows = [];
   for (const [name, ms] of Object.entries(current)) {
     if (!Number.isFinite(ms)) continue;
-    const before = runs.slice(0, -1)
+    const before = sameMachine
       .map((run) => run?.timings?.[name])
       .filter((value) => Number.isFinite(value));
     if (!before.length) continue;
@@ -140,6 +171,7 @@ if (timingsFile && (!timings || typeof timings !== 'object' || Array.isArray(tim
 const history = addRun(previousFile ? read(previousFile) : null, current, {
   date: new Date().toISOString().slice(0, 10), keep,
   timings: timings && typeof timings === 'object' && !Array.isArray(timings) ? timings : undefined,
+  machine: machineFingerprint(),
 });
 if (writeFile) fs.writeFileSync(writeFile, JSON.stringify(history, null, 2) + '\n');
 
@@ -170,6 +202,13 @@ if (runs < 2) {
   }
 }
 const slower = slowerChecks(history);
+// A run on another machine is not a regression, and saying "nothing got slower" would hide that
+// nothing was compared at all: the kept runs were taken somewhere else, or before the machine was
+// recorded. Distinct from a missing timings file, which its own note already covers.
+const lastRun = history.runs[runs - 1];
+const sameMachineRuns = history.runs.slice(0, -1)
+  .filter((run) => run.machine === lastRun.machine).length;
+const anotherMachine = Boolean(lastRun.timings && lastRun.machine && runs > 1 && sameMachineRuns === 0);
 // A full local run prints these itself, so they leave as data too, in the shape its slowest-check
 // list uses. Nothing slower writes an empty file, and the suite then prints no line at all.
 const slowerFile = option('--slower');
@@ -188,5 +227,10 @@ if (slower.length) {
     console.log('- `' + row.name + '` took ' + seconds(row.ms) + ' against ' + seconds(row.before)
       + ' (+' + row.pct.toFixed(0) + '%)');
   }
+} else if (anotherMachine) {
+  // One line, because the suite reprints it locally; a wrapped sentence would leave its second half
+  // unprefixed and unreadable.
+  console.log('**Timings:** the runs kept were recorded on another machine (or before it was recorded),'
+    + ' so nothing is compared for speed.');
 }
 }

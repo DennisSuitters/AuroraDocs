@@ -123,6 +123,25 @@ check('tests.yml asks a tested script which browsers to run',
     && /browser: \$\{\{ fromJSON\(needs\.check\.outputs\.browsers\) \}\}/.test(testsText),
   'scripts/browsers.mjs');
 
+// The duration gate is only useful in CI if it reports: the limits are measured on a developer
+// machine, so a shared runner must not fail a correct change, but a note buried in a 250-check log
+// is not seen. Both halves of that lever have to stay wired.
+const chromiumSuite = (testsJobs.test?.steps || []).find((step) => /npm test/.test(step.run || ''));
+const gateEnv = chromiumSuite?.env || {};
+check('the Chromium suite reports a slow machine instead of failing on it',
+  gateEnv.CHECK_DURATION_FAIL === 'never' && gateEnv.SUITE_DURATION_FAIL === 'never',
+  JSON.stringify({ CHECK_DURATION_FAIL: gateEnv.CHECK_DURATION_FAIL, SUITE_DURATION_FAIL: gateEnv.SUITE_DURATION_FAIL }));
+const gateSummary = (testsJobs.test?.steps || []).find((step) =>
+  /scripts\/check-durations\.mjs/.test(step.run || '') && /GITHUB_STEP_SUMMARY/.test(step.run || ''));
+check('the duration gate writes its notes into the step summary',
+  Boolean(gateSummary) && /--summary/.test(gateSummary.run) && /--fail never/.test(gateSummary.run),
+  gateSummary ? gateSummary.run.replace(/\s+/g, ' ').slice(0, 90) : 'no summary step');
+// The local half of the same gate: a suite that stops calling it leaves the notes and the results
+// line behind without failing anything.
+const suiteText = fs.readFileSync(path.join(ROOT, 'test', 'run-all.sh'), 'utf8');
+check('the suite runs the duration gate',
+  /scripts\/check-durations\.mjs/.test(suiteText), 'test/run-all.sh');
+
 // A disabled schedule is silent, so a default-branch merge checks the age of the last run.
 check('finish checks that the scheduled workflows still run',
   (testsJobs.finish?.steps || []).some((step) => /A scheduled workflow has stopped running/.test(step.run || '')),

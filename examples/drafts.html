@@ -41,6 +41,10 @@ with a Restore / Discard banner above the toolbar.</p>
 
 <h2>Code</h2>
 <pre><code>AuroraDocs.create('#editor', {
+  iconPath: '../icons/',
+  langPath: '../lang/',
+  initialContent: '&lt;p&gt;Write something here, reload the page, and restore it from the banner.&lt;/p&gt;',
+  save: { url: null },             // no backend: the draft stays in this browser
   drafts: {
     key: 'auroradocs-demo-draft',  // storage key; default is options.id or the container's id
     interval: 300,                 // ms after the last edit before the copy is written

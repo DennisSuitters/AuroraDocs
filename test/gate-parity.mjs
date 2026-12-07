@@ -42,7 +42,10 @@ const fast = nodeFiles(fastScript.split(' && ').join(' ; '));
 // lives under test/ or scripts/.
 const fastChecks = fast.filter((file) => /^(?:test|scripts)\//.test(file));
 
-const suiteLines = suite.split('\n').filter((line) => /^\s*run(?:_slow|_alone)?\b/.test(line));
+// A check whose limit was raised spells it out as `launch <limit> <name> <command>`; it is the same
+// call the wrappers make, so the parity scan has to read it like one of them.
+const suiteLines = suite.split('\n')
+  .filter((line) => /^\s*(?:run(?:_slow|_alone)?|launch)\b/.test(line));
 const suiteChecks = suiteLines.flatMap((line) => nodeFiles(line));
 
 const base = (file) => file.split('/').pop();

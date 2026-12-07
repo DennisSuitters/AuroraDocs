@@ -42,7 +42,9 @@ Use the buttons below, or the table tools in the toolbar (Insert &gt; Table).</p
 
 <h2>Code</h2>
 <pre><code>AuroraDocs.create('#editor', {
-  initialContent: '&lt;p&gt;Start here.&lt;/p&gt;'
+  initialContent: '&lt;p&gt;Click a table button above, or use the toolbar.&lt;/p&gt;',   // plus the demo table
+  iconPath: '../icons/',
+  langPath: '../lang/'
 }).then(function (editor) {
   editor.insertTable({ rows: 3, cols: 3, header: true });  // inserts at the caret
   editor.tableInsertRow('below');                           // row relative to the caret cell
