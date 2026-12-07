@@ -9874,11 +9874,21 @@
   }
 
   /** Builds the shared dialog markup: shell, head (title + X), body and foot. */
+  /** Marks every control a dialog builder added, including plugin dialogs' own fields. */
+  function markDialogFields(body) {
+    if (!body) return;
+    var controls = body.querySelectorAll('input, select, textarea');
+    for (var i = 0; i < controls.length; i++) controls[i].classList.add('aurora-field-input');
+  }
+
   function buildShell(self, type, opts, dcfg, tag, extraAttrs) {
     // formStyles: 'editor' opts this dialog out of the host page's form styling; the class is what
     // the stylesheet's re-asserted field skin is scoped to.
     var cls = 'aurora-dialog aurora-theme-' + (self.themeName ? self.themeName() : (self.options.theme === 'dark' ? 'dark' : 'light'));
     if (dcfg.formStyles === 'editor') cls += ' aurora-form-styles-editor';
+    // Engines before CSS cascade layers cannot apply the low-priority field skin; the stylesheet
+    // repeats it under this class for them.
+    if (!(global.CSS && global.CSS.supports && global.CSS.supports('background', 'revert-layer'))) cls += ' aurora-no-layers';
     var attrs = Object.assign({
       class: cls,
       'data-modal': type
@@ -9943,6 +9953,7 @@
     dlg.dlg.addEventListener('close', function () { self._removeModal(dlg.dlg); });
 
     builder.call(this, api, opts);
+    markDialogFields(body);
     document.body.appendChild(dlg.dlg);
     this._modals.push({ kind: 'native', dlg: dlg.dlg, close: api.close, range: saved ? saved.cloneRange() : null, opts: opts });
     dlg.dlg.showModal();
@@ -10031,6 +10042,7 @@
     shell.close.addEventListener('click', api.close);
 
     builder.call(self, api, opts);
+    markDialogFields(body);
     var tpl = make('template', { id: shellId + '-tpl' });
     tpl.content.appendChild(dlg);
     document.body.appendChild(tpl);
@@ -10102,6 +10114,20 @@
 
   P.closeModals = function () {
     this._modals.slice().forEach(function (m) { m.close(); });
+  };
+
+  /**
+   * Changes the formStyles option and restyles the dialogs already open, so a CMS that learns its
+   * form CSS late (or toggles it) does not have to close and reopen. Returns the editor.
+   */
+  P.setDialogFormStyles = function (mode) {
+    this.options.dialog = Object.assign({}, this.options.dialog, { formStyles: mode });
+    var on = mode === 'editor';
+    for (var i = 0; i < this._modals.length; i++) {
+      var dlg = this._modals[i].dlg;
+      if (dlg && dlg.classList) dlg.classList.toggle('aurora-form-styles-editor', on);
+    }
+    return this;
   };
 
   /* ---------- small form helpers ---------- */
@@ -11271,10 +11297,63 @@
 
   /* ---------- editor modes ---------- */
 
+  // A transformed, filtered or contained ancestor becomes the containing block for a fixed
+  // descendant, so `position: fixed` would cover that ancestor instead of the viewport and its
+  // overflow would clip the editor. Fullscreen moves the root out to <body> when that is the case.
+  function fixedContainingBlock(el) {
+    var doc = el.ownerDocument || document;
+    var view = doc.defaultView;
+    if (!view) return null;
+    for (var node = el.parentElement; node && node !== doc.documentElement; node = node.parentElement) {
+      var cs = view.getComputedStyle(node);
+      if (!cs) continue;
+      if ((cs.transform && cs.transform !== 'none')
+        || (cs.translate && cs.translate !== 'none')
+        || (cs.rotate && cs.rotate !== 'none')
+        || (cs.scale && cs.scale !== 'none')
+        || (cs.perspective && cs.perspective !== 'none')
+        || (cs.filter && cs.filter !== 'none')
+        || (cs.backdropFilter && cs.backdropFilter !== 'none')
+        || (cs.containerType && cs.containerType !== 'normal')
+        || (cs.contentVisibility && cs.contentVisibility !== 'visible')
+        || /(paint|layout|strict|content)/.test(cs.contain || '')
+        || /(transform|perspective|filter|contain)/.test(cs.willChange || '')) return node;
+    }
+    return null;
+  }
+
+  /** Moves the root to <body> for the duration of fullscreen, then puts it back. */
+  P._breakOutFullscreen = function (on) {
+    var doc = this.root.ownerDocument || document;
+    if (on) {
+      if (this.root.parentNode === doc.body || !fixedContainingBlock(this.root)) return;
+      var active = doc.activeElement;
+      this._fullscreenHome = { parent: this.root.parentNode, next: this.root.nextSibling };
+      doc.body.appendChild(this.root);
+      // Moving a focused node can drop focus; put it back on whatever the reader was using.
+      if (active && this.root.contains(active) && typeof active.focus === 'function') {
+        try { active.focus({ preventScroll: true }); } catch (e) { active.focus(); }
+      }
+      return;
+    }
+    var home = this._fullscreenHome;
+    this._fullscreenHome = null;
+    if (!home) return;
+    if (home.parent && home.parent.isConnected) {
+      home.parent.insertBefore(this.root, home.next && home.next.parentNode === home.parent ? home.next : null);
+    } else {
+      doc.body.appendChild(this.root);
+    }
+  };
+
   P.toggleFullscreen = function () {
     var on = !this._fullscreen;
     this._fullscreen = on;
+    // Put the root back before the fixed class comes off, so it never lays out at the viewport
+    // corner for a frame while still inside <body>.
+    if (!on) this._breakOutFullscreen(false);
     this.root.classList.toggle('aurora-fullscreen', on);
+    if (on) this._breakOutFullscreen(true);
     this.emit('fullscreen', { on: on });
     this._updateState && this._updateState();
   };
@@ -13645,7 +13724,37 @@
       fieldLabel_attendees: 'Teilnehmende',
       fieldLabel_decision: 'Entscheidung',
       fieldLabel_action: 'Maßnahme',
-      fieldLabel_action_owner: 'Verantwortliche Person'
+      fieldLabel_action_owner: 'Verantwortliche Person',
+      fieldLabel_headline: 'Überschrift',
+      fieldLabel_intro: 'Einleitungstext',
+      fieldLabel_product_image: 'Produktbild (URL)',
+      fieldLabel_product_name: 'Produktname',
+      fieldLabel_product_text: 'Produktbeschreibung',
+      fieldLabel_product_price: 'Produktpreis',
+      fieldLabel_cta_label: 'Schaltflächentext',
+      fieldLabel_cta_url: 'Schaltflächen-Link',
+      fieldLabel_signature: 'Unterschrift',
+      fieldLabel_newsletter_name: 'Newsletter-Name',
+      fieldLabel_issue_date: 'Ausgabedatum',
+      fieldLabel_lead_title: 'Titelgeschichte',
+      fieldLabel_lead_text: 'Text der Titelgeschichte',
+      fieldLabel_story_one_title: 'Erste Meldung: Titel',
+      fieldLabel_story_one_text: 'Erste Meldung: Text',
+      fieldLabel_story_two_title: 'Zweite Meldung: Titel',
+      fieldLabel_story_two_text: 'Zweite Meldung: Text',
+      fieldLabel_product_one_image: 'Erstes Produktbild (URL)',
+      fieldLabel_product_one_name: 'Erster Produktname',
+      fieldLabel_product_one_price: 'Erster Produktpreis',
+      fieldLabel_product_two_image: 'Zweites Produktbild (URL)',
+      fieldLabel_product_two_name: 'Zweiter Produktname',
+      fieldLabel_product_two_price: 'Zweiter Produktpreis',
+      fieldLabel_product_three_image: 'Drittes Produktbild (URL)',
+      fieldLabel_product_three_name: 'Dritter Produktname',
+      fieldLabel_product_three_price: 'Dritter Produktpreis',
+      fieldLabel_announcement_title: 'Ankündigungstitel',
+      fieldLabel_announcement_text: 'Ankündigungstext',
+      fieldLabel_event_date: 'Veranstaltungsdatum',
+      fieldLabel_event_location: 'Veranstaltungsort'
     }
   };
 

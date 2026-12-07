@@ -21,6 +21,18 @@ const check = (name, pass, detail) => {
   console.log((pass ? 'PASS ' : 'FAIL ') + name + (detail && !pass ? '  ' + String(detail).slice(0, 400) : ''));
 };
 
+const distPageFile = path.join(ROOT, '_css-isolation-dist.html');
+fs.writeFileSync(distPageFile, `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>dist isolation</title>
+<link rel="stylesheet" href="/dist/auroradocs.min.css">
+<style>input:not([type=checkbox]), select, textarea { height: 48px !important; padding: 12px !important; border: 8px solid #ff0000 !important; background: #ffff00 !important; }</style>
+</head><body><div id="host"><p>One</p></div><div id="host2"><p>Two</p></div>
+<script src="/dist/auroradocs.min.js"></script>
+<script>
+window.ready = Promise.all(['#host', '#host2'].map(function (sel) {
+  return AuroraDocs.create(sel, { iconPath: '/icons/', langPath: '/lang/', dialog: { engine: 'native' } });
+})).then(function (eds) { window.eds = eds; window.readyEd = true; return eds; });
+</script></body></html>`);
+
 const pageFile = path.join(ROOT, '_css-isolation-test.html');
 fs.writeFileSync(pageFile, `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>css isolation</title>
 <link rel="stylesheet" href="/css/auroradocs.css">
@@ -99,6 +111,29 @@ try {
   check('dialog buttons are not upper-cased or letter-spaced', dialog.buttonTransform === 'none' && dialog.buttonShadow === 'none', JSON.stringify(dialog));
   check('every field control carries the aurora-field-input hook', dialog.hook === true, JSON.stringify(dialog));
 
+  // Registry sweep: every built-in dialog builds its controls through the shared hook, not only the
+  // image dialog above. The sweep opens each one, so a new dialog that forgets it fails here.
+  const sweep = await p.evaluate(async () => {
+    const ed = window.ed;
+    ed.closeModals();
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    const out = [];
+    for (const type of ['link', 'video', 'audio', 'table', 'help', 'about']) {
+      ed.openModal(type);
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      const open = document.querySelectorAll('dialog.aurora-dialog[open]');
+      const d = open[open.length - 1];
+      const controls = d ? Array.from(d.querySelectorAll('.aurora-dialog-body input, .aurora-dialog-body select, .aurora-dialog-body textarea')) : [];
+      out.push({ type, controls: controls.length, unmarked: controls.filter((c) => !c.classList.contains('aurora-field-input')).length });
+      if (d) d.querySelector('.aurora-close').click();
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    return out;
+  });
+  const swept = sweep.filter((entry) => entry.controls > 0);
+  check('several built-in dialogs expose fields to the sweep', swept.length >= 3, JSON.stringify(sweep));
+  check('every control in every swept dialog carries the hook', sweep.every((entry) => entry.unmarked === 0), JSON.stringify(sweep));
+
   // Chrome harness: a host's bare `input` rule must not resize or recolour the editor's own search
   // bar, which the isolation layer re-asserts with higher specificity and !important.
   const chromeBar = await p.evaluate(() => {
@@ -141,7 +176,24 @@ try {
     /255,\s*255,\s*255/.test(pinned.background) && pinned.transform === 'none' && parseFloat(pinned.fontSize) < 22, JSON.stringify(pinned));
   check('formStyles: editor also pins a plugin dialog field',
     pinned.pluginBorder === '1px' && /255,\s*255,\s*255/.test(pinned.pluginBackground) && pinned.pluginTransform === 'none', JSON.stringify(pinned));
+  // Changing the option restyles the dialog that is already open, on both engines.
+  const live = await p.evaluate(async () => {
+    const ed = window.ed;
+    ed.setDialogFormStyles('host');
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    const d = document.querySelector('dialog.aurora-dialog[open]');
+    const cs = getComputedStyle(d.querySelector('.aurora-field input[type="text"]'));
+    const released = !d.classList.contains('aurora-form-styles-editor') && /255,\s*255,\s*0/.test(cs.backgroundColor);
+    ed.setDialogFormStyles('editor');
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    const pinned = d.classList.contains('aurora-form-styles-editor') && /255,\s*255,\s*255/.test(cs.backgroundColor);
+    return { released, pinned };
+  });
+  check('setDialogFormStyles restyles an open dialog both ways', live.released && live.pinned, JSON.stringify(live));
   await p.evaluate(async () => {
+    // Leave the editor-wide option at its default: the next cases open dialogs without their own
+    // options and check that the host sheet still wins.
+    window.ed.setDialogFormStyles('host');
     window.ed.closeModals();
     await new Promise((resolve) => setTimeout(resolve, 300));
   });
@@ -402,10 +454,40 @@ try {
       contrast[theme].label >= 4.5, JSON.stringify(contrast[theme]));
   }
 
+  // The built bundle and stylesheet, not the source files: a minifier that drops the layer would
+  // pass every source check above and fail here. Two editors on one page also prove the shared
+  // layer order does not make the first dialog win over the second.
+  await p.goto(BASE + '/_css-isolation-dist.html', { waitUntil: 'load' });
+  await p.waitForFunction(() => window.readyEd, null, { timeout: 15000 });
+  await p.evaluate(() => window.ready);
+  const distDialog = await p.evaluate(async () => {
+    const out = [];
+    for (const ed of window.eds) {
+      ed.openModal('link');
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      const open = document.querySelectorAll('dialog.aurora-dialog[open]');
+      const d = open[open.length - 1];
+      const input = d.querySelector('.aurora-dialog-body input');
+      const cs = getComputedStyle(input);
+      out.push({
+        background: cs.backgroundColor, borderTop: cs.borderTopWidth, height: cs.height,
+        hook: input.classList.contains('aurora-field-input'),
+        layers: document.querySelectorAll('dialog.aurora-no-layers').length, supported: CSS.supports('background', 'revert-layer')
+      });
+    }
+    return out;
+  });
+  check('the built stylesheet leaves dialog fields to the host',
+    distDialog.every((d) => /255,\s*255,\s*0/.test(d.background) && d.borderTop === '8px'), JSON.stringify(distDialog));
+  check('the built script marks dialog fields and detects layers',
+    distDialog.every((d) => d.hook && d.layers === (d.supported ? 0 : 2)), JSON.stringify(distDialog));
+  check('two editors on one page each keep the host field style', distDialog.length === 2, JSON.stringify(distDialog));
+
   check('no page errors', errs.length === 0, errs.join('; '));
 } finally {
   await b.close();
   fs.unlinkSync(pageFile);
+  fs.unlinkSync(distPageFile);
 }
 
 console.log(`${ok}/${total} css isolation checks pass`);

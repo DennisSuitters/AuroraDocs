@@ -204,11 +204,19 @@ parent) and the toolbar, menus and dialogs mirror with the document. No variable
   of where the first field rule sits. Only the menu, dialog-button and image-handle chrome is
   re-asserted against bare element rules, and a host rule with `!important` can still override
   that. Prefer styling the host over editing `css/auroradocs.css`.
-- The mobile 16px field size and the coarse-pointer 40px minimum are in `aurora.fields` as well, so
+- The mobile 16px field size and the coarse-pointer 44px minimum are in `aurora.fields` as well, so
   a host rule that sets `font-size` or `min-height` replaces them. On a touch layout, keep form
   controls at least 44px tall in the host's own rule. A host can target `input.aurora-field-input`
-  (the built-in dialogs mark every field control with it) instead of a bare element selector, so
-  the CMS rule is scoped to the dialog and does not restyle the rest of the page.
+  (every dialog builder's controls get it after the builder runs) instead of a bare element
+  selector, so the CMS rule is scoped to the dialog and does not restyle the rest of the page.
+- An engine too old for CSS cascade layers cannot apply the low-priority `aurora.fields` block.
+  `buildShell` detects that (`CSS.supports('background', 'revert-layer')`) and adds
+  `.aurora-no-layers`; the stylesheet repeats the default field skin under that class, still at
+  field-selector specificity and without `!important`. Those engines keep a usable default form
+  but do not get the host's layered precedence, so scope the host rules to the dialog there.
+- `.aurora-form-styles-editor`, `.aurora-no-layers` and `.aurora-field-input` are public class
+  names: a host may target them, but they are how the opt-out and the fallback work, so changing
+  their meaning is a breaking change.
 - `dialog: { formStyles: 'editor' }` opts a dialog back into the editor's skin when the host form
   CSS is not meant for it (an admin screen inside a CMS, say). It is per editor, or per dialog
   through `openModal(type, { dialog: { formStyles: 'editor' } })`, and it is the only supported

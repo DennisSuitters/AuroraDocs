@@ -56,7 +56,7 @@
       "file": "templates/aurora-templates.js",
       "requires": [],
       "content": "templates/content",
-      "description": "Thumbnail picker that inserts a filled HTML template.",
+      "description": "Thumbnail picker that inserts a filled HTML template: office documents, product emails and newsletters with product cards.",
       "api": "templates-plugin"
     },
     {

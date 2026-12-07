@@ -27,6 +27,38 @@ await p.evaluate(() => window.auroraEditors.top.editable.focus()); await p.keybo
 const afterF11 = await isFs();
 await p.keyboard.press('F11'); await p.waitForTimeout(250);
 note('F11 enters and leaves fullscreen', afterF11 && !(await isFs()), 'entered=' + afterF11);
+
+// An ancestor with a transform is the containing block for a fixed child. Fullscreen has to leave
+// that ancestor to cover the viewport, and return to it on exit.
+const breakout = await p.evaluate(async () => {
+  const ed = window.auroraEditors.top;
+  const root = ed.root;
+  const original = root.parentNode;
+  const wrap = document.createElement('div');
+  wrap.id = 'fs-parent';
+  wrap.style.cssText = 'transform: translateZ(0); width: 320px; height: 220px; overflow: hidden;';
+  original.insertBefore(wrap, root);
+  wrap.appendChild(root);
+  ed.toggleFullscreen();
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const r = root.getBoundingClientRect();
+  const escaped = root.parentNode === document.body && wrap.contains(root) === false;
+  ed.toggleFullscreen();
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  return {
+    x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height),
+    inner: [innerWidth, innerHeight], escaped, restored: root.parentNode === wrap,
+  };
+});
+note('fullscreen escapes a transformed parent to cover the viewport',
+  breakout.escaped && breakout.x === 0 && breakout.y === 0 && breakout.w === breakout.inner[0] && breakout.h === breakout.inner[1],
+  JSON.stringify(breakout));
+note('leaving fullscreen restores the transformed parent', breakout.restored, JSON.stringify(breakout));
+await p.evaluate(() => {
+  const root = window.auroraEditors.top.root;
+  const wrap = document.getElementById('fs-parent');
+  if (wrap && wrap.parentNode) wrap.parentNode.replaceChild(root, wrap);
+});
 note('no page errors', errs.length === 0, errs.slice(0,2).join(' | '));
 console.log(ok ? 'FULLSCREEN BUTTON CHECK PASSED' : 'FULLSCREEN BUTTON CHECK FAILED');
 await b.close(); process.exitCode = ok ? 0 : 1;

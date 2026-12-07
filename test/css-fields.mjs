@@ -119,12 +119,14 @@ const FIELD_ELEMENT = /(?:^|[\s(,>+~])(?:input|select|textarea)(?![\w-])/i;
 // The dialog itself, or any part of a field: `.aurora-field`, `-control`, `-row`, `-check`.
 const FIELD_SCOPE = /\.aurora-(?:dialog|field)/i;
 // Field skins outside `.aurora-field`: the plugin dialogs with their own control class or wrapper.
-const PLUGIN_FIELD_SCOPE = /\.osm-map-find-box|\.osm-map-coords|\.aurora-gf-search|\.aurora-gf-cat|\.aurora-tpl-form/i;
+const PLUGIN_FIELD_SCOPE = /\.osm-map-find-box|\.osm-map-coords|\.aurora-gf-search|\.aurora-gf-cat|\.aurora-tpl-form|\.aurora-img-source|\.aurora-link-suggest-box/i;
 const OPT_OUT = /\.aurora-form-styles-editor\b/;
+// The no-layers fallback repeats the skin on purpose, and only for engines where the layer is inert.
+const FALLBACK = /\.aurora-no-layers\b/;
 
 const isFieldSelector = (selector) => FIELD_SCOPE.test(selector) && FIELD_ELEMENT.test(selector);
 // `.ad-form-input` is the control itself (the type selector is hidden in the class name).
-const isPluginFieldSelector = (selector) => /\.ad-form-input\b/.test(selector)
+const isPluginFieldSelector = (selector) => /\.(?:ad-form-input|aurora-gf-search|aurora-gf-cat)\b/.test(selector)
   || (PLUGIN_FIELD_SCOPE.test(selector) && FIELD_ELEMENT.test(selector));
 const isFieldSkinSelector = (selector) => !OPT_OUT.test(selector) && (isFieldSelector(selector) || isPluginFieldSelector(selector));
 
@@ -145,7 +147,7 @@ function offenders(css) {
 function unlayered(css) {
   const found = [];
   for (const rule of styleRules(css)) {
-    if (rule.layer === 'aurora.fields') continue;
+    if (rule.layer === 'aurora.fields' || FALLBACK.test(rule.selector)) continue;
     for (const selector of splitSelectors(rule.selector)) {
       if (isFieldSkinSelector(selector) && !/^:where\(/.test(selector)) found.push(selector);
     }
@@ -163,6 +165,44 @@ const guarded = styleRules(css)
 // A `:where(a, b, c)` group counts once, so the file's field selectors are the floor; the number
 // moving down would mean the scan stopped reading part of the sheet.
 check('the scan finds the dialog and field rules it guards', guarded.length >= 8, guarded.length + ' selectors');
+
+// The exact surfaces the scan is meant to see. A renamed class would otherwise drop out of the
+// scan silently, and the rule that lost it would pass as "not a field rule".
+const REQUIRED_FIELD_SCOPES = ['.aurora-field', '.aurora-dialog', '.ad-form-input', '.osm-map-find-box',
+  '.osm-map-coords', '.aurora-gf-search', '.aurora-tpl-form', '.aurora-img-source', '.aurora-link-suggest-box'];
+const seenScopes = styleRules(css).flatMap((rule) => splitSelectors(rule.selector))
+  .filter((selector) => !OPT_OUT.test(selector) && (isFieldSelector(selector) || isPluginFieldSelector(selector)));
+const missingScopes = REQUIRED_FIELD_SCOPES.filter((scope) => !seenScopes.some((selector) => selector.includes(scope)));
+check('the guarded set still covers every field surface', missingScopes.length === 0, 'missing ' + missingScopes.join(', '));
+
+// The opt-out exists to pin the same skin, so it must repeat the layer's declarations rather than
+// drifting into a slightly different form. Sizing (height, min-height) is deliberately different.
+function declarations(body) {
+  const out = {};
+  for (const part of String(body).split(';')) {
+    const colon = part.indexOf(':');
+    if (colon < 0) continue;
+    out[part.slice(0, colon).trim().toLowerCase()] = part.slice(colon + 1).replace(/!\s*important/gi, '').trim();
+  }
+  return out;
+}
+const layeredSkin = styleRules(css).find((rule) => rule.layer === 'aurora.fields' && /\.aurora-field input:not/.test(rule.selector));
+const optOutSkin = styleRules(css).find((rule) => OPT_OUT.test(rule.selector) && /\.aurora-dialog-body/.test(rule.selector));
+const SKIN_KEYS = ['box-sizing', 'padding', 'border', 'border-radius', 'background', 'color', 'font'];
+const drift = SKIN_KEYS.filter((key) => !layeredSkin || !optOutSkin
+  || declarations(layeredSkin.body)[key] !== declarations(optOutSkin.body)[key]);
+check('the formStyles: editor opt-out repeats the layered skin exactly', drift.length === 0,
+  'differs on ' + drift.join(', '));
+
+// The layer has to be declared before the first rule fills it; a rule that creates the layer would
+// fix its order at that point, and a host sheet loaded earlier could no longer win.
+const declared = css.search(/@layer\s+aurora\.fields\s*;/);
+const firstFilled = css.search(/@layer\s+aurora\.fields\s*\{/);
+check('the aurora.fields layer is declared before its first rule', declared >= 0 && firstFilled > declared,
+  'declared at ' + declared + ', first used at ' + firstFilled);
+  check('the stylesheet carries a no-layers fallback for older engines', /\.aurora-no-layers \.aurora-field\b/.test(css));
+  check('the coarse-pointer form minimum is 44px, not 40px',
+    !/min-height:\s*40px/.test(css) && (css.match(/min-height:\s*44px/g) || []).length >= 2);
 
 /* ---------- 2. the stylesheet keeps its hands off the field skin ---------- */
 
@@ -218,9 +258,16 @@ check('the minified stylesheet keeps every field skin in the layer',
 check('the minified stylesheet carries the formStyles: editor skin',
   /aurora-form-styles-editor/.test(distCss), 'aurora-form-styles-editor missing from ' + DIST_CSS);
 
+check('the minified stylesheet carries the no-layers fallback',
+  /\.aurora-no-layers \.aurora-field\b/.test(distCss), 'aurora-no-layers missing from ' + DIST_CSS);
+
 const distJs = fs.readFileSync(path.join(ROOT, DIST_JS), 'utf8');
 check('the built script carries the formStyles: editor class',
   /aurora-form-styles-editor/.test(distJs), 'aurora-form-styles-editor missing from ' + DIST_JS);
+check('the built script carries the no-layers detection',
+  /aurora-no-layers/.test(distJs), 'aurora-no-layers missing from ' + DIST_JS);
+check('the built script marks every dialog field control',
+  /aurora-field-input/.test(distJs), 'aurora-field-input missing from ' + DIST_JS);
 
 console.log(`${ok}/${total} css field checks pass`);
 process.exit(ok === total ? 0 : 1);

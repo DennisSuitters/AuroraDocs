@@ -16,7 +16,7 @@ const pageFile = path.join(ROOT, '_element-test.html');
 fs.writeFileSync(pageFile, `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>element</title>
 <link rel="stylesheet" href="/css/auroradocs.css"></head><body>
 <aurora-docs id="el" content="<p>Hello element</p>" placeholder="Start writing" theme="light"></aurora-docs>
-<aurora-docs id="el2" readonly data-kind="second"><p>Second</p></aurora-docs>
+<aurora-docs id="el2" readonly data-kind="second" dialog-form-styles="editor" dialog-engine="native"><p>Second</p></aurora-docs>
 <script src="/js/auroradocs.js"></script>
 <script src="/js/aurora-format.js"></script>
 <script src="/js/aurora-sanitize.js"></script>
@@ -58,12 +58,24 @@ try {
     origin: location.origin,
     icons: document.querySelectorAll('#el .aurora-icon svg').length,
     readOnly: window.el2.editor.isReadOnly(),
-    second: window.el2.value
+    second: window.el2.value,
+    dialog: window.el2.editor.options.dialog
   }));
   check('the element is defined and builds an editor', initial.defined && initial.editor, JSON.stringify(initial));
   check('content and placeholder attributes reach the editor', /Hello element/.test(initial.value) && initial.placeholder === 'Start writing', JSON.stringify(initial));
   check('icons default to the adapter\'s own folder', initial.iconPath === initial.origin + '/icons/' && initial.icons > 0, JSON.stringify(initial));
   check('a boolean attribute configures the second element', initial.readOnly === true && /Second/.test(initial.second), JSON.stringify(initial));
+  check('dialog attributes reach the editor options', initial.dialog && initial.dialog.formStyles === 'editor' && initial.dialog.engine === 'native', JSON.stringify(initial.dialog));
+  const dialogToggle = await p.evaluate(async () => {
+    window.el2.removeAttribute('dialog-form-styles');
+    const released = window.el2.editor.options.dialog.formStyles === undefined;
+    window.el2.setAttribute('dialog-form-styles', 'editor');
+    const pinned = window.el2.editor.options.dialog.formStyles === 'editor';
+    // The engine option set as an attribute must survive the formStyles change.
+    const kept = window.el2.editor.options.dialog.engine === 'native';
+    return { released, pinned, kept };
+  });
+  check('changing a dialog attribute updates the option for later dialogs', dialogToggle.released && dialogToggle.pinned && dialogToggle.kept, JSON.stringify(dialogToggle));
 
   const behaviour = await p.evaluate(async () => {
     window.el.value = '<p>Changed by property</p>';

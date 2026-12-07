@@ -10,7 +10,8 @@
  *   el.addEventListener('aurora-change', (e) => console.log(e.detail.html));
  *
  * Attributes: content, placeholder, lang, theme, ribbon, readonly, min-height, icon-path,
- *             lang-path, id (also used for drafts and persistence keys).
+ *             lang-path, dialog-form-styles, dialog-engine, id (also used for drafts and
+ *             persistence keys).
  * Properties: value, editor, ready (a Promise).
  * Methods: getHTML(), setHTML(html), save().
  * Events: aurora-ready, aurora-change and aurora-save (all bubble).
@@ -25,6 +26,14 @@
   // A boolean attribute counts as off only when it says so: readonly="false" is not read-only.
   var enabled = function (el, name) { return el.hasAttribute(name) && attr(el, name) !== 'false'; };
 
+  // Dialog options set as attributes. Both are optional, and an empty object is not passed on.
+  function dialogOptions(el) {
+    var dialog = {};
+    if (attr(el, 'dialog-form-styles')) dialog.formStyles = attr(el, 'dialog-form-styles');
+    if (attr(el, 'dialog-engine')) dialog.engine = attr(el, 'dialog-engine');
+    return dialog.formStyles || dialog.engine ? dialog : null;
+  }
+
   // Icons and language files sit beside adapters/ in this project, so the defaults are resolved
   // from this file's own URL: an element on a page in any folder still finds them. The icon-path
   // and lang-path attributes override both.
@@ -34,7 +43,7 @@
   var defaultLangPath = assets + 'lang/';
 
   var AuroraDocsElement = class extends HTMLElement {
-    static get observedAttributes() { return ['content', 'readonly', 'theme']; }
+    static get observedAttributes() { return ['content', 'readonly', 'theme', 'dialog-form-styles', 'dialog-engine']; }
 
     constructor() {
       super();
@@ -75,6 +84,13 @@
       if (name === 'content') this._editor.setHTML(newValue || '');
       else if (name === 'readonly') this._editor.setReadOnly(enabled(this, 'readonly'));
       else if (name === 'theme') this._editor.setTheme(newValue || 'light');
+      else if (name === 'dialog-form-styles' || name === 'dialog-engine') {
+        // Applies to dialogs opened from now on; one already open keeps the options it was built with.
+        var key = name === 'dialog-form-styles' ? 'formStyles' : 'engine';
+        var next = Object.assign({}, this._editor.options.dialog);
+        if (newValue == null) delete next[key]; else next[key] = newValue;
+        this._editor.options.dialog = next;
+      }
     }
 
     _options(mount) {
@@ -89,6 +105,8 @@
       };
       if (attr(this, 'id')) opts.id = attr(this, 'id');
       if (attr(this, 'min-height')) opts.minHeight = attr(this, 'min-height');
+      var dialog = dialogOptions(this);
+      if (dialog) opts.dialog = dialog;
       return opts;
     }
 

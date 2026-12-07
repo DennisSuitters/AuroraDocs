@@ -9,7 +9,7 @@
  *                                           say what would change, and write nothing
  *   node scripts/size-report.mjs --check    fail if documentation, budgets or baseline are stale
  *   node scripts/size-report.mjs --ratchet  lower a ceiling to measured size + its floor
- *   node scripts/size-report.mjs --raise <file> <gzip|brotli|raw|maxKB> <ceilingKB> <reason>
+ *   node scripts/size-report.mjs --raise <file> <gzip|brotli|raw|maxKB|wire> <ceilingKB> <reason>
  *                                           raise a ceiling (or a cap) deliberately; the reason is
  *                                           recorded in the budget history, the docs and CHANGELOG.md
  *
@@ -468,7 +468,12 @@ function snapshot({ buildSite = false, only = null } = {}) {
   }
   const configs = {};
   for (const [name, rule] of Object.entries(budget.configs || {})) {
-    if (want('configs') && (!only || name === only.name)) configs[name] = setPayload(rule.files);
+    if (want('configs') && (!only || name === only.name)) {
+      const payload = setPayload(rule.files);
+      // The wire size is the compressed bytes plus one request's framing per file: a ceiling in
+      // the same shape as gzip and brotli, so it has a history, a measured value and a raise path.
+      configs[name] = Object.assign({}, payload, { wire: payload.gzip + payload.files * (budget.requestOverheadBytes || 0) });
+    }
   }
   const sources = {};
   for (const file of Object.keys(budget.sources || {})) {
@@ -1002,7 +1007,7 @@ function raise() {
     .some((entry) => entry.page === 'changelog.html' && entry.newer.includes('CHANGELOG.md'));
   if (pageRaise && changelogStale()) buildDocs();
   const { budget, entry: ceilingEntry } = namedCeiling(target, metric,
-    'usage: npm run sizes:raise -- <file> <gzip|brotli|raw|maxKB> <ceilingKB> <reason> [--force]\n'
+    'usage: npm run sizes:raise -- <file> <gzip|brotli|raw|maxKB|wire> <ceilingKB> <reason> [--force]\n'
     + '  <file> is a key from size-budget.json (artifacts, pages, configs, sources or site), or a\n'
     + '  capped file with <maxKB> (index.d.ts and the `styles` and `icons` sections).');
   const { rule } = ceilingEntry;

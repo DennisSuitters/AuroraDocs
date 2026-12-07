@@ -55,7 +55,14 @@ const effective = { ...budget, ratchet: { ...budget.ratchet, minSlackKB } };
 
 const snapshot = { sizes: artifactSizes(), pages: {}, configs: {}, sources: {}, site: measureSitePages(budget, { build: true }) };
 for (const file of Object.keys(budget.pages || {})) snapshot.pages[file] = pagePayload(file);
-for (const [name, rule] of Object.entries(budget.configs || {})) snapshot.configs[name] = setPayload(rule.files);
+for (const [name, rule] of Object.entries(budget.configs || {})) {
+  const payload = setPayload(rule.files);
+  // The wire ceiling counts one request's framing per file, exactly as test/size-budget and
+  // size-report do; without it the ratchet report would skip the two wire ceilings.
+  snapshot.configs[name] = Object.assign({}, payload, {
+    wire: payload.gzip + payload.files * (budget.requestOverheadBytes || 0),
+  });
+}
 for (const file of Object.keys(budget.sources || {})) {
   snapshot.sources[file] = { raw: fs.statSync(path.join(ROOT, file)).size };
 }

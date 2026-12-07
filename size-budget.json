@@ -4,7 +4,7 @@
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 79.9,
+        "ceiling": 81,
         "floor": 1.5,
         "history": [
           {
@@ -161,6 +161,12 @@
             "ceiling": 79.9,
             "measured": 77.5,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 81,
+            "measured": 78.6,
+            "reason": "the fullscreen breakout out of transformed parents"
           }
         ]
       },
@@ -326,7 +332,7 @@
         ]
       },
       "raw": {
-        "ceiling": 283.2,
+        "ceiling": 285.4,
         "floor": 2,
         "history": [
           {
@@ -549,11 +555,17 @@
             "ceiling": 283.2,
             "measured": 280.3,
             "reason": "the prefetch gate waits for the first interaction and the size tooling grows"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 285.4,
+            "measured": 282.5,
+            "reason": "the fullscreen breakout out of transformed parents"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 71.2,
+        "ceiling": 72.1,
         "floor": 1,
         "history": [
           {
@@ -698,6 +710,12 @@
             "ceiling": 71.2,
             "measured": 69.3,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 72.1,
+            "measured": 70.2,
+            "reason": "the fullscreen breakout out of transformed parents"
           }
         ]
       }
@@ -705,7 +723,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 74.8,
+        "ceiling": 75.8,
         "floor": 1,
         "history": [
           {
@@ -850,6 +868,12 @@
             "ceiling": 74.8,
             "measured": 72.9,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 75.8,
+            "measured": 73.9,
+            "reason": "the fullscreen breakout out of transformed parents"
           }
         ]
       },
@@ -985,7 +1009,7 @@
         ]
       },
       "raw": {
-        "ceiling": 265.2,
+        "ceiling": 267.4,
         "floor": 1.5,
         "history": [
           {
@@ -1202,11 +1226,17 @@
             "ceiling": 265.2,
             "measured": 262.8,
             "reason": "the prefetch gate waits for the first interaction and the size tooling grows"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 267.4,
+            "measured": 265,
+            "reason": "the fullscreen breakout out of transformed parents"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 66.85,
+        "ceiling": 67.85,
         "floor": 0.75,
         "history": [
           {
@@ -1333,6 +1363,12 @@
             "ceiling": 66.85,
             "measured": 65.2,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 67.85,
+            "measured": 66.2,
+            "reason": "the fullscreen breakout out of transformed parents"
           }
         ]
       }
@@ -1340,7 +1376,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 156.1,
+        "ceiling": 157.1,
         "floor": 2,
         "history": [
           {
@@ -1491,11 +1527,17 @@
             "ceiling": 156.1,
             "measured": 153.2,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 157.1,
+            "measured": 154.2,
+            "reason": "the templates, dialog fallback and wire history batch"
           }
         ]
       },
       "brotli": {
-        "ceiling": 127.4,
+        "ceiling": 128.3,
         "floor": 2,
         "history": [
           {
@@ -1628,11 +1670,17 @@
             "ceiling": 127.4,
             "measured": 124.5,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 128.3,
+            "measured": 125.4,
+            "reason": "the templates, dialog fallback and wire history batch"
           }
         ]
       },
       "raw": {
-        "ceiling": 537.9,
+        "ceiling": 541.4,
         "floor": 4,
         "history": [
           {
@@ -1855,11 +1903,23 @@
             "ceiling": 537.9,
             "measured": 533,
             "reason": "the prefetch gate waits for the first interaction and the size tooling grows"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 540.1,
+            "measured": 535.2,
+            "reason": "the templates, dialog fallback and wire history batch"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 541.4,
+            "measured": 536.5,
+            "reason": "the fullscreen breakout out of transformed parents"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 137.1,
+        "ceiling": 138.3,
         "floor": 2,
         "history": [
           {
@@ -1992,6 +2052,12 @@
             "ceiling": 137.1,
             "measured": 134.2,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 138.3,
+            "measured": 135.4,
+            "reason": "the fullscreen breakout out of transformed parents"
           }
         ]
       }
@@ -2214,7 +2280,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 147.5,
+        "ceiling": 148.6,
         "floor": 1,
         "history": [
           {
@@ -2407,11 +2473,17 @@
             "ceiling": 147.5,
             "measured": 145.6,
             "reason": "the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 148.6,
+            "measured": 146.7,
+            "reason": "the templates, dialog fallback and wire history batch"
           }
         ]
       },
       "brotli": {
-        "ceiling": 119.5,
+        "ceiling": 121,
         "floor": 1,
         "history": [
           {
@@ -2592,11 +2664,17 @@
             "ceiling": 119.5,
             "measured": 117.6,
             "reason": "the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 121,
+            "measured": 119.1,
+            "reason": "the fullscreen breakout out of transformed parents"
           }
         ]
       },
       "raw": {
-        "ceiling": 553,
+        "ceiling": 556.7,
         "floor": 2,
         "history": [
           {
@@ -2897,11 +2975,23 @@
             "ceiling": 553,
             "measured": 550.1,
             "reason": "CMS form styles layer ordering and opt-out"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 554.2,
+            "measured": 551.3,
+            "reason": "the templates, dialog fallback and wire history batch"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 556.7,
+            "measured": 553.8,
+            "reason": "the fullscreen breakout out of transformed parents"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 130.3,
+        "ceiling": 131.3,
         "floor": 1,
         "history": [
           {
@@ -3094,6 +3184,12 @@
             "ceiling": 130.3,
             "measured": 128.4,
             "reason": "the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 131.3,
+            "measured": 129.4,
+            "reason": "the templates, dialog fallback and wire history batch"
           }
         ]
       }
@@ -3101,7 +3197,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 147.5,
+        "ceiling": 148.6,
         "floor": 1,
         "history": [
           {
@@ -3288,11 +3384,17 @@
             "ceiling": 147.5,
             "measured": 145.6,
             "reason": "the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 148.6,
+            "measured": 146.7,
+            "reason": "the templates, dialog fallback and wire history batch"
           }
         ]
       },
       "brotli": {
-        "ceiling": 119.7,
+        "ceiling": 120.9,
         "floor": 1,
         "history": [
           {
@@ -3473,11 +3575,17 @@
             "ceiling": 119.7,
             "measured": 117.8,
             "reason": "the prefetch gate waits for the first interaction and the size tooling grows"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 120.9,
+            "measured": 119,
+            "reason": "the fullscreen breakout out of transformed parents"
           }
         ]
       },
       "raw": {
-        "ceiling": 553,
+        "ceiling": 556.7,
         "floor": 2,
         "history": [
           {
@@ -3790,11 +3898,23 @@
             "ceiling": 553,
             "measured": 550.1,
             "reason": "CMS form styles layer ordering and opt-out"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 554.2,
+            "measured": 551.3,
+            "reason": "the templates, dialog fallback and wire history batch"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 556.7,
+            "measured": 553.8,
+            "reason": "the fullscreen breakout out of transformed parents"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 130.3,
+        "ceiling": 131.3,
         "floor": 1,
         "history": [
           {
@@ -3987,6 +4107,12 @@
             "ceiling": 130.3,
             "measured": 128.4,
             "reason": "the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 131.3,
+            "measured": 129.4,
+            "reason": "the templates, dialog fallback and wire history batch"
           }
         ]
       }
@@ -3994,7 +4120,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 139.6,
+        "ceiling": 140.8,
         "floor": 1,
         "history": [
           {
@@ -4181,11 +4307,17 @@
             "ceiling": 139.6,
             "measured": 137.7,
             "reason": "the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 140.8,
+            "measured": 138.9,
+            "reason": "the templates, dialog fallback and wire history batch"
           }
         ]
       },
       "brotli": {
-        "ceiling": 113.3,
+        "ceiling": 114.7,
         "floor": 1,
         "history": [
           {
@@ -4366,11 +4498,17 @@
             "ceiling": 113.3,
             "measured": 111.4,
             "reason": "the prefetch gate waits for the first interaction and the size tooling grows"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 114.7,
+            "measured": 112.8,
+            "reason": "the fullscreen breakout out of transformed parents"
           }
         ]
       },
       "raw": {
-        "ceiling": 519.4,
+        "ceiling": 523.2,
         "floor": 2,
         "history": [
           {
@@ -4701,11 +4839,23 @@
             "ceiling": 519.4,
             "measured": 516.5,
             "reason": "CMS form styles layer ordering and opt-out"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 520.6,
+            "measured": 517.7,
+            "reason": "the templates, dialog fallback and wire history batch"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 523.2,
+            "measured": 520.3,
+            "reason": "the fullscreen breakout out of transformed parents"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 123.4,
+        "ceiling": 124.4,
         "floor": 1,
         "history": [
           {
@@ -4898,6 +5048,12 @@
             "ceiling": 123.4,
             "measured": 121.5,
             "reason": "the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 124.4,
+            "measured": 122.5,
+            "reason": "the templates, dialog fallback and wire history batch"
           }
         ]
       }
@@ -4905,7 +5061,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 274.5,
+        "ceiling": 276.1,
         "floor": 2,
         "history": [
           {
@@ -5086,11 +5242,17 @@
             "ceiling": 274.5,
             "measured": 271.6,
             "reason": "the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 276.1,
+            "measured": 273.2,
+            "reason": "the templates, dialog fallback and wire history batch"
           }
         ]
       },
       "brotli": {
-        "ceiling": 216.6,
+        "ceiling": 218.1,
         "floor": 2,
         "history": [
           {
@@ -5289,11 +5451,17 @@
             "ceiling": 216.6,
             "measured": 213.7,
             "reason": "the prefetch gate waits for the first interaction and the size tooling grows"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 218.1,
+            "measured": 215.2,
+            "reason": "the fullscreen breakout out of transformed parents"
           }
         ]
       },
       "raw": {
-        "ceiling": 1038.5,
+        "ceiling": 1043.8,
         "floor": 4,
         "history": [
           {
@@ -5612,11 +5780,23 @@
             "ceiling": 1038.5,
             "measured": 1033.6,
             "reason": "CMS form styles layer ordering and opt-out"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 1041.3,
+            "measured": 1036.4,
+            "reason": "the templates, dialog fallback and wire history batch"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 1043.8,
+            "measured": 1038.9,
+            "reason": "the fullscreen breakout out of transformed parents"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 238.8,
+        "ceiling": 239.9,
         "floor": 2,
         "history": [
           {
@@ -5797,6 +5977,12 @@
             "ceiling": 238.8,
             "measured": 235.9,
             "reason": "the prefetch gate waits for the first interaction and the size tooling grows"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 239.9,
+            "measured": 237,
+            "reason": "the templates, dialog fallback and wire history batch"
           }
         ]
       }
@@ -5805,7 +5991,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 160.2,
+        "ceiling": 161.5,
         "floor": 2,
         "history": [
           {
@@ -5926,11 +6112,17 @@
             "ceiling": 160.2,
             "measured": 157.3,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 161.5,
+            "measured": 158.6,
+            "reason": "the templates, dialog fallback and wire history batch"
           }
         ]
       },
       "brotli": {
-        "ceiling": 137.5,
+        "ceiling": 138.5,
         "floor": 2,
         "history": [
           {
@@ -6039,6 +6231,12 @@
             "ceiling": 137.5,
             "measured": 134.6,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 138.5,
+            "measured": 135.6,
+            "reason": "the templates, dialog fallback and wire history batch"
           }
         ]
       }
@@ -6051,7 +6249,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 93.7,
+        "ceiling": 94.6,
         "floor": 1.5,
         "history": [
           {
@@ -6190,11 +6388,17 @@
             "ceiling": 93.7,
             "measured": 91.3,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 94.6,
+            "measured": 92.2,
+            "reason": "the templates, dialog fallback and wire history batch"
           }
         ]
       },
       "brotli": {
-        "ceiling": 78.8,
+        "ceiling": 79.8,
         "floor": 1.5,
         "history": [
           {
@@ -6321,11 +6525,34 @@
             "ceiling": 78.8,
             "measured": 76.4,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 79.8,
+            "measured": 77.4,
+            "reason": "the fullscreen breakout out of transformed parents"
           }
         ]
       },
       "maxFiles": 2,
-      "maxWireKB": 93
+      "wire": {
+        "ceiling": 94.2,
+        "floor": 0.1,
+        "history": [
+          {
+            "date": "2026-12-07",
+            "ceiling": 93,
+            "measured": 92.62,
+            "reason": "recorded when wire ceilings joined the measured budget history"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 94.2,
+            "measured": 93.2,
+            "reason": "the fullscreen breakout out of transformed parents"
+          }
+        ]
+      }
     },
     "common": {
       "files": [
@@ -6340,7 +6567,7 @@
         "plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
-        "ceiling": 122.6,
+        "ceiling": 123.8,
         "floor": 2,
         "history": [
           {
@@ -6473,11 +6700,17 @@
             "ceiling": 122.6,
             "measured": 119.7,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 123.8,
+            "measured": 120.9,
+            "reason": "the templates, dialog fallback and wire history batch"
           }
         ]
       },
       "brotli": {
-        "ceiling": 104.6,
+        "ceiling": 105.6,
         "floor": 2,
         "history": [
           {
@@ -6598,11 +6831,34 @@
             "ceiling": 104.6,
             "measured": 101.7,
             "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 105.6,
+            "measured": 102.7,
+            "reason": "the templates, dialog fallback and wire history batch"
           }
         ]
       },
       "maxFiles": 10,
-      "maxWireKB": 123
+      "wire": {
+        "ceiling": 124.5,
+        "floor": 0.1,
+        "history": [
+          {
+            "date": "2026-12-07",
+            "ceiling": 123.5,
+            "measured": 122.99,
+            "reason": "recorded when wire ceilings joined the measured budget history"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 124.5,
+            "measured": 123.5,
+            "reason": "the templates, dialog fallback and wire history batch"
+          }
+        ]
+      }
     }
   },
   "site": {
@@ -6723,7 +6979,7 @@
       },
       "api.html": {
         "htmlKB": {
-          "ceiling": 114.3,
+          "ceiling": 116.1,
           "floor": 0.5,
           "history": [
             {
@@ -6959,13 +7215,19 @@
               "ceiling": 114.3,
               "measured": 112.9,
               "reason": "the cascade-layer limitation and its fix in the API reference"
+            },
+            {
+              "date": "2026-12-07",
+              "ceiling": 116.1,
+              "measured": 114.7,
+              "reason": "the templates, dialog fallback and wire history batch"
             }
           ]
         }
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 119.8,
+          "ceiling": 122.9,
           "floor": 0.5,
           "history": [
             {
@@ -7117,6 +7379,18 @@
               "ceiling": 119.8,
               "measured": 118.4,
               "reason": "the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes"
+            },
+            {
+              "date": "2026-12-07",
+              "ceiling": 121.9,
+              "measured": 120.5,
+              "reason": "the templates, dialog fallback and wire history batch"
+            },
+            {
+              "date": "2026-12-07",
+              "ceiling": 122.9,
+              "measured": 121.5,
+              "reason": "the fullscreen breakout out of transformed parents"
             }
           ]
         }
@@ -7429,7 +7703,7 @@
       },
       "compatibility.html": {
         "htmlKB": {
-          "ceiling": 21.9,
+          "ceiling": 23.5,
           "floor": 0.3,
           "history": [
             {
@@ -7461,6 +7735,12 @@
               "ceiling": 21.9,
               "measured": 21.6,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-07",
+              "ceiling": 23.5,
+              "measured": 22.3,
+              "reason": "the templates, dialog fallback and wire history batch"
             }
           ]
         }
@@ -7943,7 +8223,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 259.7,
+          "ceiling": 261.2,
           "floor": 0.5,
           "history": [
             {
@@ -8371,6 +8651,12 @@
               "ceiling": 259.7,
               "measured": 258.3,
               "reason": "CMS form styles layer ordering and opt-out"
+            },
+            {
+              "date": "2026-12-07",
+              "ceiling": 261.2,
+              "measured": 259.8,
+              "reason": "the templates, dialog fallback and wire history batch"
             }
           ]
         }
@@ -8605,7 +8891,7 @@
       },
       "plugin-reference.html": {
         "htmlKB": {
-          "ceiling": 104,
+          "ceiling": 105.4,
           "floor": 0.5,
           "history": [
             {
@@ -8661,13 +8947,19 @@
               "ceiling": 104,
               "measured": 103.5,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-07",
+              "ceiling": 105.4,
+              "measured": 104,
+              "reason": "the templates, dialog fallback and wire history batch"
             }
           ]
         }
       }
     },
-    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 240.1 KB brotli with the sprite and the inline icon map shipped, so the shared example ceiling moved to 242 KB when the prefetch gate and the cap history made the core larger.",
-    "exampleMaxKB": 242,
+    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 242.3 KB brotli after the dialog fallback, field hook and templates work made the core larger, so the shared example ceiling moved to 244 KB.",
+    "exampleMaxKB": 244,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,
@@ -8791,7 +9083,7 @@
     },
     "docs/API.md": {
       "raw": {
-        "ceiling": 78.3,
+        "ceiling": 79.8,
         "floor": 1.5,
         "history": [
           {
@@ -9027,6 +9319,12 @@
             "ceiling": 78.3,
             "measured": 75.9,
             "reason": "the cascade-layer limitation and its fix in the API reference"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 79.8,
+            "measured": 77.4,
+            "reason": "the templates, dialog fallback and wire history batch"
           }
         ]
       }
@@ -9107,7 +9405,7 @@
     },
     "docs/PLUGIN-REFERENCE.md": {
       "raw": {
-        "ceiling": 73.8,
+        "ceiling": 75.1,
         "floor": 1.5,
         "history": [
           {
@@ -9163,6 +9461,12 @@
             "ceiling": 73.8,
             "measured": 72.3,
             "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-07",
+            "ceiling": 75.1,
+            "measured": 72.7,
+            "reason": "the templates, dialog fallback and wire history batch"
           }
         ]
       }
@@ -9182,7 +9486,7 @@
     "maxRatioSlack": 0.03,
     "maxUnpackedMB": 9,
     "maxMapKB": 2850,
-    "maxFiles": 320
+    "maxFiles": 330
   },
   "history": {
     "maxGrowthBrotliBytes": 8192

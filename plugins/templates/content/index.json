@@ -22,5 +22,29 @@
     "name": "Meeting notes",
     "thumb": "meeting-notes.svg",
     "file": "meeting-notes.html"
+  },
+  {
+    "id": "product-email",
+    "name": "Product email",
+    "thumb": "product-email.svg",
+    "file": "product-email.html"
+  },
+  {
+    "id": "newsletter",
+    "name": "Newsletter",
+    "thumb": "newsletter.svg",
+    "file": "newsletter.html"
+  },
+  {
+    "id": "product-grid",
+    "name": "Product grid",
+    "thumb": "product-grid.svg",
+    "file": "product-grid.html"
+  },
+  {
+    "id": "announcement",
+    "name": "Announcement",
+    "thumb": "announcement.svg",
+    "file": "announcement.html"
   }
 ]
