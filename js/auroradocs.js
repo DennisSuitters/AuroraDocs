@@ -1381,6 +1381,9 @@
     // so both have to be released here or a destroyed editor keeps running in the page.
     if (this._resizeHandler) { window.removeEventListener('resize', this._resizeHandler); this._resizeHandler = null; }
     if (this._iconRecovery) { this._iconRecovery(); this._iconRecovery = null; }
+    // The prefetch waits for the first click or key press; a destroyed editor must not keep those
+    // listeners on a root that outlives it.
+    if (this._prefetchCleanup) { this._prefetchCleanup(); this._prefetchCleanup = null; }
     if (this._ribbonResizeObs) { this._ribbonResizeObs.disconnect(); this._ribbonResizeObs = null; }
     if (this._ribbonLayoutFrame) { cancelAnimationFrame(this._ribbonLayoutFrame); this._ribbonLayoutFrame = null; }
     clearTimeout(this._notifyTimer);

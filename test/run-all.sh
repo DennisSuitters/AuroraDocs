@@ -112,6 +112,7 @@ cleanup() {
   [ -n "${SHIM:-}" ] && rm -rf "$SHIM"
   [ -n "${TIMINGS:-}" ] && rm -f "$TIMINGS"
   [ -n "${RESULTS:-}" ] && rm -f "$RESULTS"
+  [ -n "${SLOWER:-}" ] && rm -f "$SLOWER"
 }
 trap cleanup EXIT
 
@@ -136,10 +137,12 @@ fi
 
 cd "$HERE" || exit 2
 # The whole suite is capped by time.suiteMinutes, but a total alone cannot say which check got
-# slower. Each check's duration is recorded and the slowest are printed at the end; each outcome is
-# recorded too, so a check that fails intermittently can be recognised on a later run.
+# slower. Each check's duration is recorded and the slowest are printed at the end, and a check that
+# got slower than the runs before it is named too; each outcome is recorded as well, so a check that
+# fails intermittently can be recognised on a later run.
 TIMINGS=$(mktemp)
 RESULTS=$(mktemp)
+SLOWER=$(mktemp)
 # PIDs of the checks running under --jobs. The trap's array is for the servers this script starts.
 POOL=()
 matches_only() { [ -z "$ONLY" ] || case "$1" in *"$ONLY"*) return 0 ;; *) return 1 ;; esac; }
@@ -257,7 +260,10 @@ run link-check-policy    node link-check-policy.mjs
 run link-types           node link-types.mjs
 run link-policy          node link-policy.mjs
 run size-reconcile       node size-reconcile.mjs
-run reconcile-caps       node reconcile-caps.mjs
+run check-durations      node check-durations.mjs
+# Reconciliation measures the tree twice per round, so it gets the slow limit: the default one was
+# set from a developer machine and a shared CI runner would time it out before it finished.
+run_slow reconcile-caps  node reconcile-caps.mjs
 run a11y-check           node a11y-check.mjs
 run rev-diff             node rev-diff.mjs
 run direction            node direction.mjs
@@ -483,20 +489,12 @@ else
   echo "FAIL  suite-duration  ${elapsed}s over the budget"; echo "fail suite-duration" >> "$RESULTS"
 fi
 
-# The total budget alone cannot see one check creeping toward its own timeout. Warn from 60% of the
-# limit and fail at 90%: by then the machine speed decides the outcome, and the limit needs raising
-# deliberately rather than the check becoming an intermittent timeout.
+# The total budget alone cannot see one check creeping toward its own timeout. `check-durations`
+# notes a check from 60% of its own limit and fails it at 90%, where the machine speed decides the
+# outcome; `CHECK_DURATION_FAIL=never` reports without failing, which is what CI sets because a
+# shared runner is not the machine the limits were measured on.
 if [ -s "$TIMINGS" ]; then
-  while read -r ms name limit; do
-    case "$ms$limit" in *[!0-9]*) continue ;; esac
-    [ -n "$limit" ] || continue
-    if [ "$ms" -ge $(( limit * 900 )) ]; then
-      echo "FAIL  check-duration  $name used $(( ms / 1000 ))s of its ${limit}s limit"
-      echo "fail check-duration-$name" >> "$RESULTS"
-    elif [ "$ms" -ge $(( limit * 600 )) ]; then
-      echo "note: $name used $(( ms / 1000 ))s of its ${limit}s limit"
-    fi
-  done < "$TIMINGS"
+  node "$ROOT/scripts/check-durations.mjs" --timings "$TIMINGS" --results "$RESULTS" || true
 fi
 
 # Per-check outcomes, kept for `scripts/run-history.mjs`: a check that fails one run in three is a
@@ -504,6 +502,25 @@ fi
 if [ -z "$ONLY" ] && [ "$JOBS" -le 1 ]; then
   awk 'BEGIN { print "{" } { printf "%s  \"%s\": \"%s\"", (NR > 1 ? ",\n" : "\n"), $2, $1 } END { print "\n}" }' \
     "$RESULTS" > .results.json
+  # The durations ride along with the outcomes, so a check that has been creeping for weeks is named
+  # before it reaches the 60% note.
+  # Absolute, because `run-history.mjs` resolves a relative path against the project root.
+  history_args=(--current "$HERE/.results.json" --previous "$HERE/.result-history.json"
+    --write "$HERE/.result-history.json")
+  [ -f "$HERE/.timings.json" ] && history_args+=(--timings "$HERE/.timings.json")
+  # A broken history writer must not fail the suite, but it must not be invisible either: the
+  # flake prose is close to noise locally, so only its errors are shown. The slower checks leave as
+  # data so they can be printed below without the rest.
+  node "$ROOT/scripts/run-history.mjs" "${history_args[@]}" --slower "$SLOWER" >/dev/null || true
+  # The trend was only written into the history file, so a check that got slower was invisible to
+  # whoever just ran the suite. One line each, in the same shape as the slowest list above.
+  if [ -s "$SLOWER" ]; then
+    echo "--- checks that got slower"
+    while read -r name ms before pct; do
+      printf '  %6ss  %s (was %ss, +%s%%)\n' "$(awk -v ms="$ms" 'BEGIN { printf "%.1f", ms / 1000 }')" \
+        "$name" "$(awk -v ms="$before" 'BEGIN { printf "%.1f", ms / 1000 }')" "$pct"
+    done < "$SLOWER"
+  fi
 fi
 pass=$(grep -c '^pass ' "$RESULTS" || true)
 fail=$(grep -c '^fail ' "$RESULTS" || true)

@@ -82,7 +82,10 @@ function contentHash(name) {
 }
 
 function changelogLine() {
-  return '- Size budget: reconciled ceilings were raised for ' + reason + '.';
+  // "raised for <reason>" made the reason's own clause the object of "for", so a reason beginning
+  // "the prefetch gate waits..." produced a sentence that did not parse. The move is announced, and
+  // the reason is given after it.
+  return '- Reconciled size ceilings: ' + reason + '.';
 }
 
 function writeChangelog() {

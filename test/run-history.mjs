@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { addRun, flakyChecks } from '../scripts/run-history.mjs';
+import { addRun, flakyChecks, slowerChecks } from '../scripts/run-history.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = path.join(ROOT, 'scripts', 'run-history.mjs');
@@ -96,6 +96,48 @@ const noFlakes = path.join(tmp, 'no-flakes.txt');
 const cleanRun = run('--current', write('clean.json', { z: 'pass' }), '--flaky', noFlakes);
 check('a clean run writes an empty flake file, so a tracker issue closes',
   cleanRun.status === 0 && fs.readFileSync(noFlakes, 'utf8') === '');
+
+// The durations ride in the same history file, so a check that is getting slower is named before it
+// reaches the note at 60% of its own limit.
+const timed = addRun({ runs: [] }, { a: 'pass' }, { date: '2026-11-01', timings: { a: 8000 } });
+check('a run keeps each check duration beside its outcome',
+  timed.runs[0].timings.a === 8000 && timed.runs[0].results.a === 'pass', JSON.stringify(timed.runs[0]));
+const trend = slowerChecks({ runs: [
+  { date: '1', results: {}, timings: { a: 10000, b: 30000, c: 600 } },
+  { date: '2', results: {}, timings: { a: 11000, b: 31000, c: 700 } },
+  { date: '3', results: {}, timings: { a: 18000, b: 32000, c: 800 } },
+] });
+check('a check well past the median of earlier runs is named',
+  trend.length === 1 && trend[0].name === 'a' && trend[0].before === 11000, JSON.stringify(trend));
+check('a small or sub-second change is not called slower', slowerChecks({ runs: [
+  { timings: { a: 10000 } }, { timings: { a: 10500 } }, { timings: { a: 11000 } },
+] }).length === 0);
+const timingsFile = write('timings.json', { a: 18000, b: 30000 });
+const trendHistory = write('trend-history.json', { runs: [
+  { date: '2026-11-01', results: {}, timings: { a: 10000, b: 30000 } },
+] });
+const trendReport = run('--current', write('trend.json', { a: 'pass', b: 'pass' }),
+  '--previous', trendHistory, '--timings', timingsFile);
+check('the report names a check that got slower', trendReport.status === 0
+  && /Checks that got slower/.test(trendReport.stdout)
+  && /`a` took 18\.0s against 10\.0s/.test(trendReport.stdout), trendReport.stdout.trim().split('\n').pop());
+const noSlowerFile = run('--current', currentFile, '--previous', historyFile, '--slower', path.join(tmp, 'no-slower.txt'));
+check('--slower with no regression still succeeds', noSlowerFile.status === 0
+  && fs.readFileSync(path.join(tmp, 'no-slower.txt'), 'utf8') === '');
+// A full local run prints the trend itself, so the same rows leave the report as data.
+const slowerFile = path.join(tmp, 'slower.txt');
+const slowerRun = run('--current', write('slower.json', { a: 'pass', b: 'pass' }),
+  '--previous', trendHistory, '--timings', timingsFile, '--slower', slowerFile);
+check('the slower checks leave the report as data', slowerRun.status === 0
+  && fs.readFileSync(slowerFile, 'utf8').trim() === 'a 18000 10000 80',
+  JSON.stringify(fs.readFileSync(slowerFile, 'utf8')));
+const steadyFile = path.join(tmp, 'steady-slower.txt');
+const steadyRun = run('--current', write('steady.json', { a: 'pass' }), '--slower', steadyFile);
+check('a run with nothing slower writes an empty file, so the suite prints no line',
+  steadyRun.status === 0 && fs.readFileSync(steadyFile, 'utf8') === '');
+const noTimings = run('--current', currentFile, '--timings', path.join(tmp, 'absent-timings.json'));
+check('missing timings are a note rather than a failure', noTimings.status === 0
+  && /nothing is compared for speed/.test(noTimings.stdout), noTimings.stdout.trim());
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(ok + '/' + total + ' run history checks pass');

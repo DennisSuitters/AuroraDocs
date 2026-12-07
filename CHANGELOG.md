@@ -9,6 +9,7 @@ isolated instances, and a plugin API. Built up in these areas:
 
 ### Editing
 - Idle icon prefetch now waits for the user's first interaction with the editor: an idle callback runs almost immediately after `ready`, so it used to warm up to 24 icons for commands nobody had reached for, on every editor a page created. A metered connection still turns it off, one warm-up stays within `iconPrefetchMax`, and the sprite transport answers it without a request per icon.
+- Only a click or a key press counts as that first contact: a scripted `focus()` or an `autofocus` field fires `focusin` with nobody reaching for a command, so a focused editor no longer spends a reader's data on icons they never asked for. `destroy()` releases the listener the wait installed, so an editor replaced before it is touched leaves nothing behind.
 - The link dialog's saved-link picker is repeatable and profile-aware: a pick rests on its placeholder, so the same entry can be applied again, and an entry whose link type the document profile cannot carry is disabled instead of posing as usable and then failing the hint.
 - Editing a link now lets a saved pick replace the anchor's own text, while a selection in the document is left alone; an entry may carry `title` and `target`, and one without them leaves the dialog's own values in place. The URL field also selects the entry it spells, so the picker shows state rather than only the last pick.
 - The saved-link picker sits at the top of the dialog, where choosing an entry fills the fields below it, and lists the entries the document profile cannot carry under one "Not available in this document" heading instead of leaving them as unmarked greyed rows.
@@ -287,7 +288,13 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `docs/MIGRATING.md` and `examples/web-component.html`.
 
 ### Build and tests
-- Size budget: reconciled ceilings were raised for the prefetch gate waits for the first interaction and the size tooling grows.
+- A full local run prints `--- checks that got slower` with one line per check that took more than 50% and 2 s longer than the median of the runs the history kept, so a check creeping toward its timeout is visible to whoever ran the suite instead of only in CI's step summary.
+- Reconciled size ceilings: the prefetch gate waits for a click or key press and the size tooling gains a duration gate.
+- A check close to its own `timeout` now fails at 90% of the limit and is named from 60%, with the arithmetic in `scripts/check-durations.mjs` and both branches covered by `test/check-durations.mjs`; `CHECK_DURATION_FAIL=never` reports without failing, which CI sets because a shared runner is not the machine the limits were measured on. `reconcile-caps` runs under the slow-check limit, so the cap audit is not the first check to time out there.
+- A cap raise now appears in the generated ceiling-changes table beside the ceilings, and a cap history that moves down is a failure rather than a silent hand edit, so the reason a cap keeps is one the documentation shows.
+- `scripts/run-history.mjs` keeps each check's duration beside its outcome and names a check slower than the median of the runs it kept, so creep is visible before the 60% note.
+- `sizes:reconcile` announces a budget move as `Reconciled size ceilings: <reason>.`, so the reason reads as a sentence instead of the object of "raised for".
+- Reconciled size ceilings: the prefetch gate waits for the first interaction and the size tooling grows.
 - Size budget: reconciled ceilings were raised for the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes.
 - `npm run sizes:raise` measures only the ceiling it is moving instead of running the whole report, so a raise no longer builds the leave-one-out core and recompresses every page to read one number. It also accepts `maxKB` for `index.d.ts`, the example stylesheets and both icon transports, and those caps now keep the same reason-bearing history as a ceiling, so `sizes:reconcile` and the raise tool are audited alike.
 - Each generated page is compared with the Markdown `DOC_PAGES` renders it from, so every Markdown-backed page is checked against its own source rather than the seven a hand-written map remembered; the map is gone.
@@ -1402,8 +1409,8 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `index.d.ts` declares the options, every documented method, the built-in events and the plugin
   API. `package.json` gains `types`, an `exports` map, `unpkg`/`jsdelivr`, `homepage` and `author`;
   `test/types.mjs` compiles a usage fixture with `tsc --strict`.
-- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (73.2 KB
-  gzip against 77.9 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (153.5 KB
+- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (73.3 KB
+  gzip against 77.9 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (153.6 KB
   gzip). Both ship readable twins and source maps, and `build-min.mjs --check` covers all 39
   outputs. `test/build-variants.mjs` loads each bundle alone.
 - `AuroraDocs.loadPlugins(names, opts)` reads `plugins/manifest.json`, resolves `requires` and

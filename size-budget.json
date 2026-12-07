@@ -4352,7 +4352,7 @@
         ]
       },
       "raw": {
-        "ceiling": 517.1,
+        "ceiling": 518.5,
         "floor": 2,
         "history": [
           {
@@ -4671,6 +4671,12 @@
             "ceiling": 517.1,
             "measured": 514.2,
             "reason": "the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 518.5,
+            "measured": 515.6,
+            "reason": "the prefetch gate waits for a click or key press and the size tooling gains a duration gate"
           }
         ]
       },
@@ -5263,7 +5269,7 @@
         ]
       },
       "raw": {
-        "ceiling": 1036.2,
+        "ceiling": 1037.5,
         "floor": 4,
         "history": [
           {
@@ -5570,6 +5576,12 @@
             "ceiling": 1036.2,
             "measured": 1031.3,
             "reason": "the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes"
+          },
+          {
+            "date": "2026-12-06",
+            "ceiling": 1037.5,
+            "measured": 1032.6,
+            "reason": "the prefetch gate waits for a click or key press and the size tooling gains a duration gate"
           }
         ]
       },
@@ -7637,7 +7649,7 @@
       },
       "options.html": {
         "htmlKB": {
-          "ceiling": 51.5,
+          "ceiling": 52.4,
           "floor": 0.5,
           "history": [
             {
@@ -7753,6 +7765,12 @@
               "ceiling": 51.5,
               "measured": 50.1,
               "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+            },
+            {
+              "date": "2026-12-06",
+              "ceiling": 52.4,
+              "measured": 51,
+              "reason": "the prefetch gate waits for a click or key press and the size tooling gains a duration gate"
             }
           ]
         }
@@ -7841,7 +7859,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 250.9,
+          "ceiling": 252.6,
           "floor": 0.5,
           "history": [
             {
@@ -8239,6 +8257,12 @@
               "ceiling": 250.9,
               "measured": 249.5,
               "reason": "the prefetch gate waits for the first interaction and the size tooling grows"
+            },
+            {
+              "date": "2026-12-06",
+              "ceiling": 252.6,
+              "measured": 251.2,
+              "reason": "the prefetch gate waits for a click or key press and the size tooling gains a duration gate"
             }
           ]
         }
@@ -8289,7 +8313,7 @@
       },
       "developing.html": {
         "htmlKB": {
-          "ceiling": 33.3,
+          "ceiling": 34.6,
           "floor": 0.5,
           "history": [
             {
@@ -8333,6 +8357,12 @@
               "ceiling": 33.3,
               "measured": 31.9,
               "reason": "the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes"
+            },
+            {
+              "date": "2026-12-06",
+              "ceiling": 34.6,
+              "measured": 33.2,
+              "reason": "the prefetch gate waits for a click or key press and the size tooling gains a duration gate"
             }
           ]
         }
@@ -8522,8 +8552,8 @@
         }
       }
     },
-    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 238.9 KB brotli with the sprite and the inline icon map shipped, so the shared example ceiling moved to 240 KB.",
-    "exampleMaxKB": 240,
+    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 240.1 KB brotli with the sprite and the inline icon map shipped, so the shared example ceiling moved to 242 KB when the prefetch gate and the cap history made the core larger.",
+    "exampleMaxKB": 242,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,

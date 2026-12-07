@@ -37,10 +37,15 @@ try {
     { section: 'icons', name: 'icons/sprite.svg' },
     { section: 'icons', name: 'icons/inline.js' },
   ];
+  // A cap that never moved has no history to show, so each one is seeded with an earlier row below
+  // the doctored cap: the raise then has to appear in the generated history table as well as in the
+  // budget file. The seed's reason is already in CHANGELOG.md, as the cap audit requires.
+  const SEED = 'the size tooling grows';
   const doctored = JSON.parse(JSON.stringify(saved));
   for (const { section, name } of CAPPED) {
-    if (section === 'types') doctored.types.maxKB = 1;
-    else doctored[section][name].maxKB = 1;
+    const rule = section === 'types' ? doctored.types : doctored[section][name];
+    rule.maxKB = 1;
+    rule.history = [{ date: '2026-01-01', maxKB: 0.5, measured: 0.4, reason: SEED }];
   }
   fs.writeFileSync(budgetFile, JSON.stringify(doctored, null, 2) + '\n');
 
@@ -78,6 +83,25 @@ try {
     && budget.sources['README.md'].raw.ceiling === saved.sources['README.md'].raw.ceiling);
   check('the reason is recorded in CHANGELOG.md',
     fs.readFileSync(path.join(copy, 'CHANGELOG.md'), 'utf8').includes(REASON));
+  const filesPage = path.join(copy, 'docs', 'FILES.md');
+  const documented = fs.existsSync(filesPage) ? fs.readFileSync(filesPage, 'utf8') : '';
+  check('the generated size history shows the cap raise',
+    /\| `icons\/sprite\.svg` \| maxKB \| 0\.5 KB \|/.test(documented),
+    documented ? documented.split('\n').filter((line) => /maxKB/.test(line)).slice(0, 3).join(' | ') : 'no docs/FILES.md');
+
+  // The raise tool only moves a cap up, so a lower row in the recorded history is a hand edit and
+  // has to fail the check rather than pass as something the tool did.
+  const handEdited = JSON.parse(fs.readFileSync(budgetFile, 'utf8'));
+  handEdited.icons['icons/sprite.svg'].history.push({
+    date: '2026-12-06', maxKB: 0.4, measured: 0.3, reason: SEED,
+  });
+  fs.writeFileSync(budgetFile, JSON.stringify(handEdited, null, 2) + '\n');
+  const audited = spawnSync(process.execPath, [path.join(copy, 'scripts', 'size-report.mjs'), '--check'],
+    { cwd: copy, encoding: 'utf8', timeout: 240000 });
+  const auditOut = String(audited.stdout || '') + String(audited.stderr || '');
+  check('a cap history that moves down fails the check',
+    audited.status !== 0 && /the cap went down from/.test(auditOut),
+    auditOut.split('\n').filter((line) => /cap/.test(line)).slice(0, 4).join(' | ') || 'exit ' + audited.status);
 } finally {
   fs.rmSync(copy, { recursive: true, force: true });
 }

@@ -1465,11 +1465,13 @@
   };
 
   /**
-   * Warms the icons of commands the current bar does not draw, once the user has touched this
-   * editor and the page is idle. The first contact is the signal that its hidden commands may be
-   * wanted: an idle callback fires almost immediately after `ready`, so prefetching before that
-   * spent requests on artwork nobody had asked for, and every editor on a page did it at once.
-   * Skipped on a metered or slow connection for the same reason.
+   * Warms the icons of commands the current bar does not draw, once the user has clicked or typed
+   * into this editor and the page is idle. That first contact is the signal that its hidden
+   * commands may be wanted: an idle callback fires almost immediately after `ready`, so prefetching
+   * before it spent requests on artwork nobody had asked for, and every editor on a page did it at
+   * once. A `focusin` is deliberately not a trigger: an `autofocus` field or a scripted focus fires
+   * it with nobody reaching for a command. Skipped on a metered or slow connection for the same
+   * reason.
    */
   P._prefetchIconsIdle = function () {
     var self = this;
@@ -1496,15 +1498,20 @@
     };
     var root = this.root;
     if (!root || !root.addEventListener) return;
-    var asked = function () {
+    // `destroy()` calls this, so an editor replaced before its first contact keeps no listener on a
+    // root that outlives it.
+    var release = function () {
       root.removeEventListener('pointerdown', asked, true);
       root.removeEventListener('keydown', asked, true);
-      root.removeEventListener('focusin', asked, true);
+      if (self._prefetchCleanup === release) self._prefetchCleanup = null;
+    };
+    var asked = function () {
+      release();
       warm();
     };
+    self._prefetchCleanup = release;
     root.addEventListener('pointerdown', asked, true);
     root.addEventListener('keydown', asked, true);
-    root.addEventListener('focusin', asked, true);
   };
 
   /** The theme class for a panel on <body>, outside the editor root, which no longer inherits it. */
