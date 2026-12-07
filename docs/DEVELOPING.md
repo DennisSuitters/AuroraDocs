@@ -55,12 +55,28 @@ measured on, and a real timeout still fails there. The same full run keeps each 
 alongside its outcome in `test/.result-history.json`, and `scripts/run-history.mjs` names a check
 that took more than 50% and 2 s longer than the median of the runs it kept, so creep is visible
 long before the 60% note. The full run prints those checks under `--- checks that got slower`, one
-line each beside the slowest ones, so a trend is not only visible in CI's step summary.
+line each beside the slowest ones, so a trend is not only visible in CI's step summary. Each
+recorded run also carries a fingerprint of the machine that took it and is compared only with runs
+from the same machine, so a runner image change or a faster laptop cannot name every check at once;
+a row from before the fingerprint existed is reported as not compared, and the gate's own
+`check-duration-<name>` entries are measurements, never intermittent checks. The end of the run
+lists the three checks closest to their own limit beside the eight slowest, names a check that hit
+its timeout instead of pointing at the truncated log, and says when a `--jobs` run measured nothing
+to compare. `SUITE_DURATION_FAIL=never` reports an over-budget total without failing it; CI sets it
+beside `CHECK_DURATION_FAIL=never` and appends `check-durations --fail never --summary` to the step
+summary, because a note in a 250-check log is not read. `check-durations --raise <check> --reason
+'<why>'` moves a limit from a recorded run in 50 s steps at least 1.5x its measured time, writes the
+reason above the check in `test/run-all.sh`, and refuses an unmeasured check, one the suite does not
+run, a reason under ten characters, a limit that is still comfortable, or a fixed-port `run_alone`
+check; `test/workflows.mjs` asserts the CI levers and the summary step.
 
 ## The documentation pages
 
 `npm run docs` runs `node build-docs.mjs` and writes the documentation as HTML **into the project
-root**, beside the files the pages describe. There is no separate output folder and no documentation
+root**, beside the files the pages describe. A build whose inputs are unchanged prints
+`build-docs: inputs unchanged; 59 pages are current.` and writes nothing; `--force` (or
+`AD_DOCS_FORCE=1`) rebuilds anyway, and a page that is missing or older than its sources is always
+rebuilt. There is no separate output folder and no documentation
 server: the local Apache vhost (or any static file server) serves the repository itself, so
 `http://localhost/docs.html` works when the project root is the document root.
 

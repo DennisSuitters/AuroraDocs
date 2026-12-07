@@ -55,15 +55,19 @@ alt text, a vague link, and content that is short. Edit it, then run the check.<
 
 <h2>Code</h2>
 <pre><code>AuroraDocs.create('#editor', {
+  lang: 'en',
+  iconPath: '../icons/',
+  langPath: '../lang/',
+  placement: 'top',
   plugins: ['seo'],
   pluginOptions: {
     seo: {
-      warnH1: true,        // flag an H1 in the editor (for CMSes that add the page H1)
+      warnH1: false,       // flag an H1 in the editor (for CMSes that add the page H1)
       minWords: 300,       // 0 turns the length check off
-      checks: { headingOrder: false },  // turn single checks off
       onReport: function (report) { console.log(report); }
     }
-  }
+  },
+  initialContent: '&lt;h2&gt;Sample page&lt;/h2&gt;&lt;h4&gt;Details that skip a level&lt;/h4&gt;&lt;p&gt;Short text about the product.&lt;/p&gt;'
 }).then(function (editor) {
   var seo = editor.getPlugin('seo');
   seo.run().then(function (report) { /* report.errors, report.warnings, report.words, report.h1Count */ });

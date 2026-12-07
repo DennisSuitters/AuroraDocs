@@ -32,14 +32,14 @@ breadcrumb. CMS tags such as <code>&lt;slider&gt;</code> and <code>&lt;author&gt
 
 <h2>Code</h2>
 <pre><code>AuroraDocs.create('#editor', {
+  iconPath: '../icons/',
+  langPath: '../lang/',
   plugins: ['snippets'],
   pluginOptions: {
-    snippets: {
-      index: 'plugins/blocks/content/index.json',
-      tags: ['card'],                 // extra CMS tags, if your site has more
-      attrs: { card: ['data-variant'] }
-    }
-  }
+    // tags and attrs are optional; this page reads the index and nothing else.
+    snippets: { index: '../plugins/blocks/content/index.json' }
+  },
+  initialContent: '&lt;h2&gt;Article&lt;/h2&gt;&lt;p&gt;Text before the blocks.&lt;/p&gt;'
 });</code></pre>
 
 <h2>Block index</h2>

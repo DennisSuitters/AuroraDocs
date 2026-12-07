@@ -35,8 +35,11 @@ and the HTML file.</p>
 
 <h2>Code</h2>
 <pre><code>AuroraDocs.create('#editor', {
+  initialContent: '&lt;p&gt;Use the Templates button to start from a template.&lt;/p&gt;',
+  iconPath: '../icons/',
+  langPath: '../lang/',
   plugins: ['templates'],
-  pluginOptions: { templates: { index: 'plugins/templates/content/index.json' } }
+  pluginOptions: { templates: { index: '../plugins/templates/content/index.json' } }
 }).then(function (editor) {
   var templates = editor.getPlugin('templates');
   templates.list();   // resolves to the template entries

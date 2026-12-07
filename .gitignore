@@ -5,6 +5,7 @@ test/.server-*.log
 test/.timings.json
 test/.results.json
 test/.result-history.json
+test/.docs-build.json
 perf-latest.json
 _*-test.html
 *.log

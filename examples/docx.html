@@ -61,6 +61,27 @@
 })();
 </script>
 
+<h2>Setup code</h2>
+<pre><code>(async function () {
+  var editor = await AuroraDocs.create('#editor', {
+    id: 'docx-example', ribbon: true, plugins: ['docx'],
+    iconPath: '../icons/', langPath: '../lang/'
+  });
+  var docx = editor.getPlugin('docx');
+
+  document.querySelector('#pick').addEventListener('change', async function (e) {
+    var file = e.target.files &amp;&amp; e.target.files[0];
+    if (file) await docx.importFile(file);
+    e.target.value = '';
+  });
+  document.querySelector('#export').addEventListener('click', function () {
+    docx.exportFile('aurora-report');
+  });
+  document.querySelector('#print').addEventListener('click', function () {
+    window.print();
+  });
+})();</code></pre>
+
 <section class="ao-options" aria-labelledby="ao-options-docx-html">
   <h2 id="ao-options-docx-html">Options on this page</h2>
   <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets. The full list

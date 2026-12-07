@@ -28,6 +28,35 @@
 <div id="editor"></div>
 <div id="status">Loading...</div>
 
+<h2>Setup code</h2>
+<pre><code>var REVISIONS_TOKEN = '';   // set it when revisions/config.php turns a token on
+
+AuroraDocs.create('#editor', {
+  iconPath: '../icons/',
+  langPath: '../lang/',
+  id: 'revisions-server-demo',
+  initialContent: '&lt;h2&gt;Quarterly notes&lt;/h2&gt;&lt;p&gt;Edit this text, save a revision, then reload.&lt;/p&gt;',
+  plugins: ['revisions'],
+  pluginOptions: {
+    revisions: {
+      max: 20,                    // the editor's list; the server keeps its max in config.php
+      server: {
+        url: '../revisions/index.php',
+        id: 1,                    // the row id in the content table (articles, column body)
+        table: 'articles',        // must be listed in revisions/config.php
+        column: 'body',           // must be listed for that table in revisions/config.php
+        token: REVISIONS_TOKEN
+      }
+    }
+  }
+});
+
+// What the endpoint returned for this document after a reload.
+editor.getPlugin('revisions').ready.then(function () {
+  document.getElementById('status').textContent =
+    'Saved revisions: ' + editor.getPlugin('revisions').list().length;
+});</code></pre>
+
 <section class="ao-options" aria-labelledby="ao-options-revisions-server-html">
   <h2 id="ao-options-revisions-server-html">Options on this page</h2>
   <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>

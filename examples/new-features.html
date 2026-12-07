@@ -42,12 +42,15 @@ feature's API, and the results appear in the log.</p>
 
 <h2>Code</h2>
 <pre><code>AuroraDocs.create('#editor', {
+  iconPath: '../icons/',
+  langPath: '../lang/',
   plugins: ['link-suggest', 'footnotes', 'link-check', 'a11y-check', 'direction', 'mention'],
-  altPrompt: { enabled: true, fileName: true },
+  altPrompt: { enabled: true },
   pluginOptions: {
-    'link-suggest': { pages: [{ title: 'Pricing', url: '/pricing' }] },
-    mention: { endpoint: 'api/people.php', minChars: 1 }
-  }
+    'link-suggest': { pages: [{ title: 'Pricing', url: '/pricing' }, { title: 'Contact', url: '/contact' }] },
+    mention: { endpoint: 'api/people.json', minChars: 1 }
+  },
+  initialContent: '&lt;h1&gt;Quarterly report&lt;/h1&gt;&lt;p&gt;Read the &lt;a href="#"&gt;pricing&lt;/a&gt; page.&lt;/p&gt;'
 });</code></pre>
 <section class="ao-options" aria-labelledby="ao-options-new-features-html">
   <h2 id="ao-options-new-features-html">Options on this page</h2>

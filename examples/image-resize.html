@@ -35,6 +35,9 @@ the image, or press Escape, to deselect.</p>
 
 <h2>Code</h2>
 <pre><code>AuroraDocs.create('#editor', {
+  initialContent: '&lt;p&gt;Select the image, then drag its handles.&lt;/p&gt;',   // plus the demo image
+  iconPath: '../icons/',
+  langPath: '../lang/',
   imageResize: { enabled: true, minSize: 24, step: 15 }
 }).then(function (editor) {
   var img = editor.editable.querySelector('img');

@@ -35,6 +35,17 @@ used; PHP is needed on the server.</p>
     });
   };
 </script>
+<h2>Setup code</h2>
+<pre><code>AuroraFM.open({
+  theme: 'light',
+  endpoint: '../vendor/fm.php'   // fm.php ships in vendor/ and needs PHP
+}).then(function (assets) {
+  if (!assets) { out.textContent = 'cancelled'; return; }
+  // Single-pick resolves with one asset; multiple: true would resolve with an array.
+  if (!Array.isArray(assets)) assets = [assets];
+  out.textContent = assets.map(function (a) { return a.src; }).join(', ');
+});</code></pre>
+
 <section class="ao-options" aria-labelledby="ao-options-fm-dialog">
   <h2 id="ao-options-fm-dialog">Options on this page</h2>
   <p>These are AuroraFM's own options, not the editor's. They are passed to <code>AuroraFM.open()</code>; the defaults are AuroraFM's. The picker hosts itself in AuroraBox when that is loaded and in a native <code>&lt;dialog&gt;</code> otherwise, and resolves with the choice. The same object is what the editor forwards through <code>fileManager.options</code>.</p>

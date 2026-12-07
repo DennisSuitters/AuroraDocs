@@ -7,7 +7,8 @@
 // The pages sit beside the files they describe (css/, js/, dist/, examples/, docs/), so there is
 // nothing to copy and no server of its own: open docs.html through the local Apache vhost.
 //
-// Usage: node build-docs.mjs
+// Usage: node build-docs.mjs [--force]
+import { createHash } from 'node:crypto';
 import { readdirSync, statSync, existsSync, writeFileSync, readFileSync, rmSync, mkdirSync } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +29,83 @@ for (const required of ['examples', 'plugins', 'docs']) {
     process.exit(1);
   }
 }
+
+/* ---------- reuse an unchanged build ---------- */
+
+// The suite builds these pages about ten times per run — docs-site, site-payload, docs-drift,
+// site-freshness and the size tools each want a built tree — and every build renders all 59 pages
+// again. The inputs are hashed, so a tree the last build already covered is answered without
+// writing anything. The check is deliberately conservative: a page that is missing or older than
+// the sources is rebuilt, which is also how `test/site-freshness.mjs` ages a page and gets a real
+// rebuild out of the size tooling. `--force` (or AD_DOCS_FORCE=1) is for a caller that needs the
+// write itself rather than the output, and it is the only bypass.
+const STAMP = join(ROOT, 'test', '.docs-build.json');
+const STAMP_VERSION = 1;
+const FORCE = process.argv.includes('--force') || process.env.AD_DOCS_FORCE === '1';
+
+/** Every file the build reads, minus the pages it writes. Over-including is safe; missing one is not. */
+function buildInputs() {
+  // `plugins/manifest.json` and everything under docs/, examples/ and plugins/ come from the walk.
+  const files = ['README.md', 'CHANGELOG.md', 'SECURITY-NOTES.md', 'index.html', 'package.json',
+    'build-docs.mjs', 'scripts/md-to-html.mjs', 'scripts/changelog-pages.mjs',
+    'scripts/docs-pages.mjs', 'scripts/plugin-demos.mjs'];
+  const walk = (rel) => {
+    for (const entry of readdirSync(join(ROOT, rel), { withFileTypes: true })) {
+      const child = rel + '/' + entry.name;
+      // The demo page in a plugin folder is an output; a page must not be its own input.
+      if (entry.isDirectory()) walk(child);
+      else if (!/^plugins\/[^/]+\/index\.html$/.test(child)) files.push(child);
+    }
+  };
+  for (const dir of ['docs', 'examples', 'plugins']) walk(dir);
+  return files;
+}
+
+/**
+ * The tree the build would render from, and the newest moment any of it changed. Text the build
+ * renders or copies is hashed whole; an asset, such as a demo image or a minified plugin, only by
+ * its presence and size, which is what the page says about it.
+ */
+function inputDigest() {
+  const hash = createHash('sha256');
+  hash.update('docs-build-' + STAMP_VERSION + '\0');
+  let newest = 0;
+  for (const file of buildInputs().sort()) {
+    const stat = statSync(join(ROOT, file));
+    newest = Math.max(newest, stat.mtimeMs);
+    hash.update(file + '\0' + stat.size + '\0');
+    if (/\.(?:md|html|json)$/.test(file)) hash.update(readFileSync(join(ROOT, file)));
+    hash.update('\0');
+  }
+  return { digest: hash.digest('hex'), newest };
+}
+
+/** The stamp of an unchanged build, or null when there is nothing reusable. */
+function reusableBuild() {
+  if (FORCE) return null;
+  let stamp;
+  try {
+    stamp = JSON.parse(readFileSync(STAMP, 'utf8'));
+  } catch {
+    return null;
+  }
+  if (!stamp || stamp.version !== STAMP_VERSION || !Array.isArray(stamp.pages) || !stamp.pages.length) return null;
+  const { digest, newest } = inputDigest();
+  if (stamp.inputs !== digest) return null;
+  for (const page of stamp.pages) {
+    let stat;
+    try {
+      stat = statSync(join(ROOT, page));
+    } catch {
+      return null;
+    }
+    if (stat.mtimeMs < newest) return null;
+  }
+  console.log('build-docs: inputs unchanged; ' + stamp.pages.length + ' pages are current.');
+  return stamp;
+}
+
+if (reusableBuild()) process.exit(0);
 
 /* ---------- navigation ---------- */
 
@@ -383,16 +461,34 @@ const pluginsInExample = (file) => {
   for (const m of html.matchAll(/plugins\/([\w-]+)\/aurora-[\w-]+\.js/g)) names.add(m[1]);
   return [...names].filter((name) => pluginEntries.some((e) => e.name === name && !moduleNames.has(name)));
 };
+// The setup source each page shows, read back from the page so the gallery cannot describe an
+// example differently from the page it links. The first code block that calls the editor or the
+// file manager is the one that says what the demo needs; a sample of its output is not.
+const setupSource = (file) => {
+  const html = readFileSync(join(ROOT, 'examples', file), 'utf8');
+  for (const block of html.matchAll(/<pre[^>]*>\s*<code[^>]*>([\s\S]*?)<\/code><\/pre>/g)) {
+    // Read-only rendering and the custom element are setup too, not only create(): the element's
+    // markup is the whole integration for a page without React.
+    if (/(?:AuroraDocs\.(?:create|createAll|render)|AuroraFM\.(?:open|mount))\s*\(|&lt;aurora-docs\b/
+      .test(block[1])) {
+      return block[1].trim();
+    }
+  }
+  return null;
+};
 const cards = entries.map((e) => {
   const used = pluginsInExample(e.file);
+  const source = setupSource(e.file);
   return '<li><a href="examples/' + e.file + '">' + escapeHtml(e.title) + '</a>' +
     '<p>' + escapeHtml(e.description) + '</p>' +
     (used.length ? '<p>Plugins: ' + used.map((name) => '<a href="' + pluginPage(name) + '">' + escapeHtml(name) + '</a>').join(', ') + '</p>' : '') +
+    (source ? '<details class="source"><summary>Source</summary><pre><code>' + source + '</code></pre></details>' : '') +
     (needsBackend(e.file) ? '<p class="tag">Needs PHP and a backend</p>' : '') + '</li>';
 }).join('\n');
 const galleryBody = '<h1>Examples</h1>' +
-  '<p class="lead">Every page below is the complete source in <code>examples/</code>. Each one ends with ' +
-  'an <strong>Options on this page</strong> section: the options it sets and the functions it calls.</p>' +
+  '<p class="lead">Every page below is the complete source in <code>examples/</code>. Each card repeats ' +
+  'the setup source its page shows, and every page ends with an <strong>Options on this page</strong> ' +
+  'section: the options it sets and the functions it calls.</p>' +
   '<ul class="cards">' + cards + '</ul>';
 indexPage('examples.html', 'Examples', galleryBody);
 for (const e of entries) {
@@ -810,6 +906,22 @@ for (const stale of previousPages) {
   if (!written.includes(stale) && GENERATED_PAGE.test(stale)) rmSync(join(ROOT, stale), { force: true });
 }
 writeFileSync(STATE_FILE, JSON.stringify(written.slice().sort(), null, 2) + '\n');
+
+// Record what this build read and wrote, so the next caller can answer from the same tree. A build
+// that cannot write the stamp still wrote every page; it just cannot be reused. A copy of the tree
+// may have no test/ folder at all (`test/site-freshness.mjs` copies without one), which is not an
+// error worth reporting on every build.
+if (existsSync(dirname(STAMP))) {
+  try {
+    writeFileSync(STAMP, JSON.stringify({
+      version: STAMP_VERSION,
+      inputs: inputDigest().digest,
+      pages: written.slice().sort()
+    }, null, 2) + '\n');
+  } catch (err) {
+    console.error('build-docs: could not record the build stamp: ' + err.message);
+  }
+}
 
 /* ---------- report ---------- */
 

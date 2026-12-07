@@ -6,7 +6,19 @@
 </head><body>
 <main><h1>CodeMirror source view</h1>
 <p>Click <strong>Source</strong> (the code button) to open the HTML in CodeMirror. Set <code>codeMirror: false</code> to use a plain textarea instead.</p>
-<div id="editor"></div><section class="ao-options" aria-labelledby="ao-options-codemirror-html">
+<div id="editor"></div>
+<h2>Setup code</h2>
+<pre><code>AuroraDocs.create('#editor', {
+  initialContent: '&lt;p&gt;Hello &lt;strong&gt;world&lt;/strong&gt;&lt;/p&gt;',
+  langPath: '../lang/', iconPath: '../icons/',
+  codeView: {
+    codeMirror: true,
+    codeMirrorSrc: 'https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.js',
+    codeMirrorCss: 'https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.css',
+    mode: new URLSearchParams(location.search).get('mode') || 'htmlmixed'
+  }
+});</code></pre>
+<section class="ao-options" aria-labelledby="ao-options-codemirror-html">
   <h2 id="ao-options-codemirror-html">Options on this page</h2>
   <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
   <table>

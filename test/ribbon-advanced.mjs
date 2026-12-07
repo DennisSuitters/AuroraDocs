@@ -17,6 +17,7 @@ const check = (name, pass, detail) => {
 const pageFile = path.join(ROOT, '_ribbon-advanced-test.html');
 const prefetchFile = path.join(ROOT, '_ribbon-prefetch-test.html');
 const spritePageFile = path.join(ROOT, '_ribbon-prefetch-sprite-test.html');
+const pairFile = path.join(ROOT, '_ribbon-prefetch-pair-test.html');
 const require = createRequire(import.meta.url);
 const axe = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 fs.writeFileSync(pageFile, `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ribbon advanced</title>
@@ -404,6 +405,27 @@ window.ready = AuroraDocs.create('#host', { ribbon: true, iconPath: '/icons/', l
   const inlineFile = '_ribbon-prefetch-test.html';
   fs.writeFileSync(prefetchFile, prefetchPage('iconSprite: false, iconPrefetchMax: 8'));
   fs.writeFileSync(spritePageFile, prefetchPage('iconPrefetchMax: 8'));
+  // Two editors on one page, each with its own gate: one is destroyed before either is touched.
+  const pairPage = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ribbon prefetch pair</title>
+<link rel="stylesheet" href="/css/auroradocs.css"></head><body>
+<div id="one"></div><div id="two"></div>
+<script src="/js/auroradocs.js"></script>
+<script src="/js/aurora-format.js"></script>
+<script src="/js/aurora-sanitize.js"></script>
+<script src="/js/aurora-tables.js"></script>
+<script src="/js/aurora-col-resize.js"></script>
+<script src="/js/aurora-ui.js"></script>
+<script src="/js/aurorabox.min.js"></script>
+<script src="/js/aurora-modals.js"></script>
+<script src="/js/aurora-commands.js"></script>
+<script src="/js/aurora-extras.js"></script>
+<script>
+window.ready = Promise.all([
+  AuroraDocs.create('#one', { ribbon: true, id: 'pair-one', iconSprite: false, iconPrefetchMax: 8, iconPath: '/icons/', langPath: '/lang/' }),
+  AuroraDocs.create('#two', { ribbon: true, id: 'pair-two', iconSprite: false, iconPrefetchMax: 8, iconPath: '/icons/', langPath: '/lang/' })
+]).then(function (eds) { window.eds = eds; return true; });
+</script></body></html>`;
+  fs.writeFileSync(pairFile, pairPage);
 
   const prefetchRun = async (metered, file, mode = 'pointer') => {
     const page = await b.newPage({ viewport: { width: 1100, height: 800 } });
@@ -434,6 +456,20 @@ window.ready = AuroraDocs.create('#host', { ribbon: true, iconPath: '/icons/', l
       // A scripted focus or an `autofocus` field fires focusin with nobody reaching for a command,
       // so only a real key press may count as the first contact.
       await page.evaluate(() => window.ed.focus());
+      await page.waitForTimeout(900);
+      afterFocus = icons.length - atReady;
+      await page.keyboard.press('a');
+    } else if (mode === 'field') {
+      // The other half of that case: the control holding focus is inside the editable, as an
+      // `autofocus` field is on a page that opens with one focused. focus() is what the browser
+      // does for `autofocus`, and it must still not count as reaching for a command.
+      await page.evaluate(() => {
+        const field = document.createElement('input');
+        field.type = 'text';
+        field.setAttribute('autofocus', '');
+        window.ed.editable.appendChild(field);
+        field.focus();
+      });
       await page.waitForTimeout(900);
       afterFocus = icons.length - atReady;
       await page.keyboard.press('a');
@@ -477,6 +513,13 @@ window.ready = AuroraDocs.create('#host', { ribbon: true, iconPath: '/icons/', l
   check('the first key press warms icons outside the drawn bar',
     keyboardPrefetch.afterInteraction.length > 0,
     JSON.stringify(keyboardPrefetch.afterInteraction.slice(0, 3)));
+  const fieldPrefetch = await prefetchRun(false, inlineFile, 'field');
+  check('a focused autofocus field inside the editor is not the first interaction',
+    fieldPrefetch.beforeInteraction === 0 && fieldPrefetch.afterFocus === 0,
+    JSON.stringify({ beforeInteraction: fieldPrefetch.beforeInteraction, afterFocus: fieldPrefetch.afterFocus }));
+  check('the first key press from a focused field warms icons outside the drawn bar',
+    fieldPrefetch.afterInteraction.length > 0,
+    JSON.stringify(fieldPrefetch.afterInteraction.slice(0, 3)));
   const destroyedPrefetch = await (async () => {
     const page = await b.newPage({ viewport: { width: 1100, height: 800 } });
     const icons = [];
@@ -501,6 +544,79 @@ window.ready = AuroraDocs.create('#host', { ribbon: true, iconPath: '/icons/', l
     JSON.stringify(destroyedPrefetch));
   check('a destroyed editor warms no icons on a later click', destroyedPrefetch.warmedAfter === 0,
     String(destroyedPrefetch.warmedAfter));
+  // A contact schedules the warm-up on an idle callback. Destroying the editor before that callback
+  // runs must cancel it rather than firing into a torn-down instance: both happen in one task, so
+  // the browser cannot deliver the callback between them.
+  const destroyRace = await (async () => {
+    const page = await b.newPage({ viewport: { width: 1100, height: 800 } });
+    const icons = [], errors = [];
+    page.on('request', (r) => {
+      const url = r.url();
+      if (/\/icons\/[^/]+\.svg$/.test(url) && !/sprite\.svg$/.test(url)) icons.push(url);
+    });
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(BASE + '/' + inlineFile, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.ready, null, { timeout: 15000 });
+    await page.evaluate(() => window.ready);
+    const baseline = icons.length;
+    const armed = await page.evaluate(() => {
+      const ed = window.ed;
+      ed.root.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+      ed.destroy();
+      return { destroyed: ed._destroyed, cleanup: ed._prefetchCleanup };
+    });
+    await page.waitForTimeout(1200);
+    const warmed = icons.length - baseline;
+    await page.close();
+    return { armed, warmed, errors };
+  })();
+  check('destroying the editor before its idle warm-up runs cancels the warm-up',
+    destroyRace.armed.destroyed === true && destroyRace.armed.cleanup === null,
+    JSON.stringify(destroyRace.armed));
+  check('a cancelled idle warm-up fetches no icon after destroy', destroyRace.warmed === 0,
+    String(destroyRace.warmed));
+  check('cancelling the idle warm-up raises no page error', destroyRace.errors.length === 0,
+    destroyRace.errors.join('; '));
+  // Each editor gates its own root. Destroying one before either is touched must warm nothing, leave
+  // the other's listener in place, and warm one editor's worth of icons when that one is used.
+  const pair = await (async () => {
+    const page = await b.newPage({ viewport: { width: 1100, height: 1200 } });
+    const icons = [], errors = [];
+    page.on('request', (r) => {
+      const url = r.url();
+      if (/\/icons\/[^/]+\.svg$/.test(url) && !/sprite\.svg$/.test(url)) icons.push(url);
+    });
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(BASE + '/' + path.basename(pairFile), { waitUntil: 'load' });
+    await page.waitForFunction(() => window.ready, null, { timeout: 15000 });
+    await page.evaluate(() => window.ready);
+    const baseline = icons.length;
+    await page.waitForTimeout(900);
+    const beforeDestroy = icons.length - baseline;
+    const first = await page.evaluate(() => {
+      const ed = window.eds[0];
+      ed.destroy();
+      return { destroyed: ed._destroyed, cleanup: ed._prefetchCleanup };
+    });
+    await page.waitForTimeout(900);
+    const afterDestroy = icons.length - baseline;
+    // Synthetic, so the surviving editor's own listener is what has to answer it; a destroyed
+    // editor that had removed a shared listener would leave this cold.
+    await page.evaluate(() => window.eds[1].root.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, cancelable: true })));
+    await page.waitForTimeout(1200);
+    const afterTouch = [...new Set(icons.slice(baseline))];
+    await page.close();
+    return { beforeDestroy, first, afterDestroy, afterTouch, baseline, errors };
+  })();
+  check('two untouched editors warm no icons', pair.beforeDestroy === 0, String(pair.beforeDestroy));
+  check('destroying one of two untouched editors warms no icons',
+    pair.first.destroyed === true && pair.first.cleanup === null && pair.afterDestroy === 0,
+    JSON.stringify({ first: pair.first, afterDestroy: pair.afterDestroy }));
+  check('the surviving editor still warms its own icons on first contact',
+    pair.afterTouch.length > 0 && pair.afterTouch.length <= 8,
+    JSON.stringify({ warmed: pair.afterTouch.length, names: pair.afterTouch.slice(0, 3) }));
+  check('the two-editor page raises no error', pair.errors.length === 0, pair.errors.join('; '));
   const spritePrefetch = await prefetchRun(false, '_ribbon-prefetch-sprite-test.html');
   check('the sprite transport answers prefetch without one request per icon',
     spritePrefetch.sprites > 0 && spritePrefetch.afterInteraction.length === 0,
@@ -510,7 +626,7 @@ window.ready = AuroraDocs.create('#host', { ribbon: true, iconPath: '/icons/', l
 } finally {
   await b.close();
   fs.unlinkSync(pageFile);
-  for (const file of [prefetchFile, spritePageFile]) {
+  for (const file of [prefetchFile, spritePageFile, pairFile]) {
     if (fs.existsSync(file)) fs.unlinkSync(file);
   }
 }

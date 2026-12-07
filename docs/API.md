@@ -964,6 +964,9 @@ AuroraFM also works without the editor:
 
 ### Examples
 
+Each page shows the setup source it uses and ends with the options it sets; the generated
+examples gallery repeats that source beside each description.
+
 | File | Shows |
 | --- | --- |
 | `examples/fm-embed.html` | AuroraFM embedded in the page, reporting the selected assets. |

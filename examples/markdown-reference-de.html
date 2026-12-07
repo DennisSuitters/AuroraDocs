@@ -48,7 +48,15 @@
 <script src="../plugins/direction/aurora-direction.js"></script>
 <script src="../plugins/google-fonts/aurora-google-fonts.js"></script>
   <link rel="stylesheet" href="options.css">
-</head><body><main><div id="ed-de"></div><section class="ao-options" aria-labelledby="ao-options-markdown-reference-de-html">
+</head><body><main><div id="ed-de"></div><h2>Setup code</h2>
+<pre><code>AuroraDocs.create('#ed-de', {
+  lang: 'de', langPath: '../lang/', iconPath: '../icons/',
+  placement: 'top', theme: 'light',
+  plugins: ['markdown'],
+  toolbarMenus: true, toolbarStyle: 'text',
+  initialContent: '&lt;p&gt;Hallo&lt;/p&gt;'
+});</code></pre>
+<section class="ao-options" aria-labelledby="ao-options-markdown-reference-de-html">
   <h2 id="ao-options-markdown-reference-de-html">Options on this page</h2>
   <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
   <p>The page is in German, so it also demonstrates the language file and the text menu bar.</p>

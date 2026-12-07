@@ -7177,7 +7177,7 @@
       },
       "examples.html": {
         "htmlKB": {
-          "ceiling": 15.9,
+          "ceiling": 33.7,
           "floor": 0.2,
           "history": [
             {
@@ -7215,6 +7215,18 @@
               "ceiling": 15.9,
               "measured": 15.52,
               "reason": "the markup profiles and the moved plugin sections"
+            },
+            {
+              "date": "2026-12-07",
+              "ceiling": 31.3,
+              "measured": 30.2,
+              "reason": "show every example's setup source in its page and in the gallery"
+            },
+            {
+              "date": "2026-12-07",
+              "ceiling": 33.7,
+              "measured": 32.6,
+              "reason": "show each example's full setup options in the gallery"
             }
           ]
         }
@@ -7859,7 +7871,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 252.6,
+          "ceiling": 255.2,
           "floor": 0.5,
           "history": [
             {
@@ -8263,6 +8275,12 @@
               "ceiling": 252.6,
               "measured": 251.2,
               "reason": "the prefetch gate waits for a click or key press and the size tooling gains a duration gate"
+            },
+            {
+              "date": "2026-12-07",
+              "ceiling": 255.2,
+              "measured": 253.8,
+              "reason": "document the duration gate's machine-aware history, limit raises and CI reporting"
             }
           ]
         }
@@ -8313,7 +8331,7 @@
       },
       "developing.html": {
         "htmlKB": {
-          "ceiling": 34.6,
+          "ceiling": 36.4,
           "floor": 0.5,
           "history": [
             {
@@ -8363,6 +8381,12 @@
               "ceiling": 34.6,
               "measured": 33.2,
               "reason": "the prefetch gate waits for a click or key press and the size tooling gains a duration gate"
+            },
+            {
+              "date": "2026-12-07",
+              "ceiling": 36.4,
+              "measured": 35,
+              "reason": "document the duration gate's machine-aware history, limit raises and CI reporting"
             }
           ]
         }

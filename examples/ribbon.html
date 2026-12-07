@@ -34,9 +34,13 @@ Arrow keys move between tabs, and the selected tab survives toolbar rebuilds.</p
 <h2>Code</h2>
 <pre><code>AuroraDocs.create('#editor', {
   ribbon: true,          // tabbed Office-style toolbar; requires placement: 'top'
-  autoHideToolbar: false // true also works: the pin sits at the right of the tab strip
-}).then(function (editor) {
-  editor.setHTML('&lt;p&gt;Hello&lt;/p&gt;');
+  id: 'ribbon-demo',
+  iconPath: '../icons/',
+  langPath: '../lang/',
+  initialContent: '&lt;h2&gt;AuroraDocs ribbon&lt;/h2&gt;' +
+    '&lt;p&gt;This document is edited through the ribbon above. Switch to &lt;strong&gt;Insert&lt;/strong&gt; to add a link, image or table, ' +
+    'and back to &lt;strong&gt;Home&lt;/strong&gt; for text formatting.&lt;/p&gt;' +
+    '&lt;ul&gt;&lt;li&gt;Large buttons carry their labels&lt;/li&gt;&lt;li&gt;Groups are separated and captioned&lt;/li&gt;&lt;li&gt;Arrow keys move between tabs&lt;/li&gt;&lt;/ul&gt;'
 });</code></pre>
 
 <section class="ao-options" aria-labelledby="ao-options-ribbon-html">

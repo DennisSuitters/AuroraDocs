@@ -33,6 +33,18 @@ vendor/ and needs PHP on the server; without one the manager shows a connection 
     });
   }
 </script>
+<h2>Setup code</h2>
+<pre><code>var fm = AuroraFM.mount(document.getElementById('box'), {
+  endpoint: '../vendor/fm.php',   // fm.php ships in vendor/ and needs PHP
+  theme: 'light',
+  onSelect: function (assets) {
+    if (assets &amp;&amp; !Array.isArray(assets)) assets = [assets];
+    out.textContent = assets &amp;&amp; assets.length
+      ? assets.map(function (a) { return a.src; }).join(', ')
+      : 'nothing yet';
+  }
+});</code></pre>
+
 <section class="ao-options" aria-labelledby="ao-options-fm-embed">
   <h2 id="ao-options-fm-embed">Options on this page</h2>
   <p>These are AuroraFM's own options, not the editor's. They are passed to <code>AuroraFM.mount()</code>; the defaults are AuroraFM's. The page mounts the manager into an element and listens for the selection. The same object is what the editor forwards through <code>fileManager.options</code>.</p>
