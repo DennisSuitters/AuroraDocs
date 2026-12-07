@@ -193,9 +193,11 @@ parent) and the toolbar, menus and dialogs mirror with the document. No variable
   remove them. Pass the new set to `setTheme('dark', styles)` or clear the properties yourself.
 - Custom properties inherit, so setting `--aurora-accent` on `:root` themes every editor and dialog
   on the page; setting it on one editor's root themes that editor only.
-- The stylesheet is scoped to `.aurora` and ends with an isolation layer for bare `input`, `button`
-  and `dialog` rules, but a host stylesheet using `!important` can still override it. Prefer higher
-  specificity in the host over editing `css/auroradocs.css`.
+- Dialog form fields follow the host's form styles: the editor gives them only a zero-specificity
+  default, in the editor's `.aurora` root as well, so a CMS `input`/`select`/`textarea` rule is what
+  they use — as are the mobile and coarse-pointer field sizes. Only the menu, dialog-button and
+  image-handle chrome is re-asserted against bare element rules, and a host rule with `!important`
+  can still override that. Prefer styling the host over editing `css/auroradocs.css`.
 - `theme: 'custom'` only sets the `aurora-theme-custom` class; it defines no values, so supply the
   tokens you need through `styles`, `:root` or your own stylesheet.
 - The stylesheet has no `prefers-color-scheme` or `forced-colors` block of its own. Use `theme: 'auto'`

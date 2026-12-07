@@ -322,7 +322,8 @@
   .aurora-dialog { max-width: calc(100vw - 8px); margin: auto auto 0; }
   .aurora-contextmenu { left: 0 !important; right: 0 !important; bottom: 0 !important; top: auto !important; width: 100%; max-height: 60dvh; overflow: auto; border-radius: 12px 12px 0 0; padding-bottom: max(8px, env(safe-area-inset-bottom)); box-sizing: border-box; }
   .aurora-dialog .aurora-dialog-box { max-height: calc(100dvh - 8px); border-radius: 12px 12px 0 0; }
-  .aurora-dialog input:not([type="checkbox"]):not([type="radio"]), .aurora-dialog select, .aurora-dialog textarea { font-size: 16px; }
+  /* Zero specificity like the base field defaults, so a host form stylesheet still wins. */
+  :where(.aurora-dialog input:not([type="checkbox"]):not([type="radio"]), .aurora-dialog select, .aurora-dialog textarea) { font-size: 16px; }
   .aurora-toolbar .aurora-btn { min-height: 44px; min-width: 44px; }
   .aurora-command-palette { max-height: calc(100dvh - 16px); }
 }
@@ -904,14 +905,18 @@ dialog.aurorabox .aurora-dialog[data-open-transition] .aurora-dialog-box {
 .aurora-dialog .aurora-close { background: transparent; border: 0; color: inherit; font-size: 20px; cursor: pointer; line-height: 1; }
 .aurora-field { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 8px 12px; align-items: center; margin-bottom: 8px; }
 .aurora-field label, .aurora-field .aurora-label { color: var(--aurora-muted); font-size: 13px; }
-.aurora-field input[type=text], .aurora-field input[type=url], .aurora-field input[type=number],
-.aurora-field select, .aurora-field textarea {
+/* Dialog form controls are deliberately unstyled beyond a plain default: a CMS's form stylesheet is
+   what its dialog forms should look like, and it usually targets bare inputs and loads after this
+   file. :where() keeps these defaults at zero specificity, so they fill in on a standalone page
+   and any host rule (bare `input`, `.cms input`, `#app input`) wins over them. */
+:where(.aurora-field input:not([type=checkbox]):not([type=radio]),
+  .aurora-field select, .aurora-field textarea) {
   box-sizing: border-box; font: inherit; padding: 5px 7px; width: 100%; border: 1px solid var(--aurora-border); border-radius: 4px;
   background: var(--aurora-bg); color: var(--aurora-fg);
 }
 .aurora-field-control { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.aurora-field-control > input[type=date], .aurora-field-control > input[type=datetime-local] { flex: 1 1 auto; min-width: 0; width: 100%; box-sizing: border-box; padding: 4px 6px; font: inherit; color: var(--aurora-fg); background: var(--aurora-bg); border: 1px solid var(--aurora-border); border-radius: 4px; }
-.aurora-field-control > select { flex: 0 0 auto; width: auto; min-width: max-content; font: inherit; padding: 4px 6px; color: var(--aurora-fg); background: var(--aurora-bg); border: 1px solid var(--aurora-border); border-radius: 4px; }
+:where(.aurora-field-control > input[type=date], .aurora-field-control > input[type=datetime-local]) { flex: 1 1 auto; min-width: 0; width: 100%; box-sizing: border-box; padding: 4px 6px; font: inherit; color: var(--aurora-fg); background: var(--aurora-bg); border: 1px solid var(--aurora-border); border-radius: 4px; }
+:where(.aurora-field-control > select) { flex: 0 0 auto; width: auto; min-width: max-content; font: inherit; padding: 4px 6px; color: var(--aurora-fg); background: var(--aurora-bg); border: 1px solid var(--aurora-border); border-radius: 4px; }
 .aurora-field-row { display: flex; gap: 6px; }
 .aurora-field-row > * { flex: 1 1 auto; min-width: 0; }
 .aurora-field-row > .aurora-btn, .aurora-field-row > button, .aurora-field-row > span { flex: 0 0 auto; white-space: nowrap; }
@@ -1037,7 +1042,8 @@ code { overflow-wrap: anywhere; }
 }
 @media (pointer: coarse) {
   .aurora-btn { min-width: 40px; height: 40px; }
-  .aurora-dialog button, .aurora-dialog input, .aurora-dialog select, .aurora-dialog textarea { min-height: 40px; }
+  .aurora-dialog button { min-height: 40px; }
+  :where(.aurora-dialog input, .aurora-dialog select, .aurora-dialog textarea) { min-height: 40px; }
 }
 
 /* Status bar: stack on narrow screens, left above right, both full width */
@@ -1370,19 +1376,13 @@ code { overflow-wrap: anywhere; }
   text-decoration: none !important; float: none !important; box-shadow: none !important;
 }
 
-/* Dialog fields and status-bar controls: a host's input rule must not resize or recolour them. */
-.aurora .aurora-field input:not([type="checkbox"]):not([type="radio"]),
-.aurora .aurora-field select, .aurora .aurora-field textarea,
-.aurora .aurora-field-control > input, .aurora .aurora-field-row > input,
+/* Editor chrome controls: a host's input rule must not resize or recolour them. Dialog form fields
+   are deliberately absent: they belong to the host's form stylesheet even when the dialog is
+   rendered inside the .aurora root (an inline panel, or a host mounting the dialog there), so the
+   zero-specificity defaults apply there too and are not re-asserted here. */
 .aurora .aurora-search-bar input:not([type="checkbox"]),
 .aurora .aurora-status input:not([type="checkbox"]),
-.aurora .aurora-cm-row input:not([type="checkbox"]),
-.aurora-dialog.aurora-dialog .aurora-field input:not([type="checkbox"]):not([type="radio"]),
-.aurora-dialog.aurora-dialog .aurora-field select,
-.aurora-dialog.aurora-dialog .aurora-field textarea,
-.aurora-dialog.aurora-dialog .aurora-field-control > input,
-.aurora-dialog.aurora-dialog .aurora-field-row > input,
-.aurora-dialog.aurora-dialog .aurora-link-suggest-box input {
+.aurora .aurora-cm-row input:not([type="checkbox"]) {
   appearance: none; -webkit-appearance: none; box-sizing: border-box !important;
   font-family: inherit !important; font-size: 14px !important; line-height: 1.4 !important;
   height: auto !important; min-height: 0 !important; max-height: none !important;
@@ -1392,11 +1392,6 @@ code { overflow-wrap: anywhere; }
   border: 1px solid var(--aurora-border) !important; border-radius: 4px !important;
   padding: 5px 7px !important;
 }
-.aurora .aurora-field input:not([type="checkbox"]):not([type="radio"]),
-.aurora .aurora-field select, .aurora .aurora-field textarea,
-.aurora-dialog.aurora-dialog .aurora-field input:not([type="checkbox"]):not([type="radio"]),
-.aurora-dialog.aurora-dialog .aurora-field select,
-.aurora-dialog.aurora-dialog .aurora-field textarea { width: 100% !important; }
 .aurora .aurora-check, .aurora .aurora-field-check input, .aurora-cm-check input {
   width: auto !important; height: auto !important; margin: 0 !important; padding: 0 !important;
   float: none !important; box-shadow: none !important;

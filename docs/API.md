@@ -364,10 +364,15 @@ A demo of all the table commands and the column drag is in `examples/tables.html
   drop.
 
 **Embedding in a host page.** The stylesheet is scoped to `.aurora`, and the panels mounted on
-  `<body>` (dialogs, menus, popovers) are scoped to their own `aurora-` classes. A host stylesheet
-  that targets bare `input`, `button`, `dialog` or `div` elements can still override those surfaces,
-  so the stylesheet ends with a small isolation layer that re-asserts the editor's form controls,
-  menu chrome and image resize handles, using extra specificity and `!important` on layout. Include
+  `<body>` (dialogs, menus, popovers) are scoped to their own `aurora-` classes. Dialog form
+  controls are deliberately left to the host: they get a plain default at zero specificity
+  (`:where(…)`), so a CMS form stylesheet — typically bare `input`/`select`/`textarea` rules loaded
+  after this file — is what its dialog forms look like. This holds for a dialog rendered inside
+  the `.aurora` root as well as one mounted on `<body>`: the mobile and coarse-pointer field sizes
+  are zero-specificity defaults too, and the isolation layer leaves form fields alone. A host stylesheet that targets bare
+  `button`, `dialog` or `div` elements can still break the editor's chrome, so the stylesheet ends
+  with a small isolation layer that re-asserts the menus, dialog buttons and image resize handles
+  (not their form fields), using extra specificity and `!important` on layout. Include
   `css/auroradocs.css` as it ships rather than stripping that section.
 
 Dialogs, menus and popovers are mounted on `<body>` with fixed positioning, so an `overflow: hidden`

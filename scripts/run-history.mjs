@@ -50,7 +50,14 @@ export function addRun(history, results, { date, keep = KEEP, timings, machine }
   const row = { date, results };
   if (timings && typeof timings === 'object' && !Array.isArray(timings)) row.timings = timings;
   if (machine) row.machine = machine;
-  const runs = [...(history?.runs || []), row].slice(-keep);
+  const runs = [...(history?.runs || []), row].slice(-keep).map((older) => {
+    // A duration from before the machine was recorded cannot be compared with this run, and
+    // slowerChecks already refuses to use it. Dropping the unusable timing (keeping the outcome
+    // for the flake ledger) stops the history from carrying a measurement nobody may compare.
+    if (!machine || older.machine !== undefined || !older.timings) return older;
+    const { timings, ...rest } = older;
+    return rest;
+  });
   return { runs };
 }
 

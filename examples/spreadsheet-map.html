@@ -43,21 +43,24 @@ copied Excel or LibreOffice Calc grid into a real table with its merges and colu
   <div class="log" id="log-map" role="status" aria-live="polite">Ready.</div>
 </div>
 
-<h2>Code</h2>
-<pre><code>var editor = await AuroraDocs.create('#editor', {
-  initialContent: '&lt;p&gt;Insert a sample sheet or a map below to see them here.&lt;/p&gt;',
-  iconPath: '../icons/',
-  langPath: '../lang/',
-  plugins: ['spreadsheet-paste', 'map']
-});
+<h2 id="setup">Code</h2>
+<pre><code>(async function () {
+  var editor = await AuroraDocs.create('#editor', {
+    initialContent: '&lt;p&gt;Insert a sample sheet or a map below to see them here.&lt;/p&gt;',
+    iconPath: '../icons/',
+    langPath: '../lang/',
+    plugins: ['spreadsheet-paste', 'map']
+  });
 
-var sheet = editor.getPlugin('spreadsheet-paste');
-sheet.detect(html);          // 'Microsoft Excel', 'LibreOffice Calc', ... or null
-sheet.convert(html);         // cleaned table HTML, or '' if it is not a grid
+  var html = '&lt;table&gt;&lt;tr&gt;&lt;td&gt;A&lt;/td&gt;&lt;td&gt;B&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;';   // pasted table HTML
+  var sheet = editor.getPlugin('spreadsheet-paste');
+  sheet.detect(html);          // 'Microsoft Excel', 'LibreOffice Calc', ... or null
+  sheet.convert(html);         // cleaned table HTML, or '' if it is not a grid
 
-var map = editor.getPlugin('map');
-map.insertMap(48.8584, 2.2945, { zoom: 14 });   // inserts the figure; throws on bad coordinates
-map.mapUrl(48.8584, 2.2945, 14);                // the openstreetmap.org link</code></pre>
+  var map = editor.getPlugin('map');
+  map.insertMap(48.8584, 2.2945, { zoom: 14 });   // inserts the figure; throws on bad coordinates
+  map.mapUrl(48.8584, 2.2945, 14);                // the openstreetmap.org link
+})();</code></pre>
 <section class="ao-options" aria-labelledby="ao-options-spreadsheet-map-html">
   <h2 id="ao-options-spreadsheet-map-html">Options on this page</h2>
   <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>

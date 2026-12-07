@@ -30,6 +30,11 @@ const check = (name, pass, detail) => {
 };
 
 execFileSync(process.execPath, ['build-docs.mjs'], { cwd: ROOT, stdio: 'pipe' });
+// The docs build reuses its pages when no input changed; a broken stamp would rebuild all 59 pages
+// on every run and, worse, serve pages from a tree that did change.
+const reused = execFileSync(process.execPath, ['build-docs.mjs'], { cwd: ROOT, encoding: 'utf8' });
+check('a docs build with no changed input reuses the pages it wrote',
+  /inputs unchanged/.test(reused), reused.trim().split('\n').pop());
 
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const examplePages = fs.readdirSync(path.join(ROOT, 'examples')).filter((f) => f.endsWith('.html')).sort();

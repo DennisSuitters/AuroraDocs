@@ -102,7 +102,7 @@ editor.openModal('link', { dialog: { engine: 'native' } }); // per-call override
     if (nativeEditor) nativeEditor.openModal('link', {});
   });
 </script>
-<h2>Setup code</h2>
+<h2 id="setup">Setup code</h2>
 <pre><code>// AuroraBox is loaded here, so 'auto' runs the dialogs in its inline panel.
 AuroraDocs.create('#auto-editor', {
   langPath: '../lang/',
@@ -114,10 +114,10 @@ AuroraDocs.create('#native-editor', {
   langPath: '../lang/',
   iconPath: '../icons/',
   dialog: { engine: 'native' }
-});
-
-// Override the engine for one dialog only.
-editor.openModal('link', { dialog: { engine: 'native' } });</code></pre>
+}).then(function (editor) {
+  // Override the engine for one dialog only.
+  editor.openModal('link', { dialog: { engine: 'native' } });
+});</code></pre>
 
 <section class="ao-options" aria-labelledby="ao-options-dialog-engine-html">
   <h2 id="ao-options-dialog-engine-html">Options on this page</h2>

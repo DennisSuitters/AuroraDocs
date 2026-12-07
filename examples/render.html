@@ -40,8 +40,10 @@ toolbar, no dialogs, no plugins, no icon or language requests. It needs only
   <div class="out" id="out" aria-live="polite"></div>
 </div>
 
-<h2>Code</h2>
-<pre><code>// Saved content, rendered for reading: sanitised, styled, no editor chrome.
+<h2 id="setup">Code</h2>
+<pre><code>var savedHtml = '&lt;p&gt;Saved content.&lt;/p&gt;';   // what a CMS hands back
+
+// Saved content, rendered for reading: sanitised, styled, no editor chrome.
 AuroraDocs.render('#out', savedHtml);
 
 // Your own class and the same sanitiser overrides the editor takes.

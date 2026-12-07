@@ -35,8 +35,10 @@ used; PHP is needed on the server.</p>
     });
   };
 </script>
-<h2>Setup code</h2>
-<pre><code>AuroraFM.open({
+<h2 id="setup">Setup code</h2>
+<pre><code>var out = document.getElementById('out');   // the status line under the button
+
+AuroraFM.open({
   theme: 'light',
   endpoint: '../vendor/fm.php'   // fm.php ships in vendor/ and needs PHP
 }).then(function (assets) {

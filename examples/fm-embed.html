@@ -33,8 +33,10 @@ vendor/ and needs PHP on the server; without one the manager shows a connection 
     });
   }
 </script>
-<h2>Setup code</h2>
-<pre><code>var fm = AuroraFM.mount(document.getElementById('box'), {
+<h2 id="setup">Setup code</h2>
+<pre><code>var out = document.getElementById('out');   // the status line under the frame
+
+var fm = AuroraFM.mount(document.getElementById('box'), {
   endpoint: '../vendor/fm.php',   // fm.php ships in vendor/ and needs PHP
   theme: 'light',
   onSelect: function (assets) {

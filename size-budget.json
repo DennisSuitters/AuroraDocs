@@ -6589,7 +6589,7 @@
       "docs.html": {
         "$comment": "The guide reproduces the README and the generated size block, so it grows when the documentation does: 60 KB for the history's version and commit columns, 61 for the ratchet rule and CI changes, 62 for the two-probe weekly run, the documentation-only job and the timing trend. It was raised to 63 once for the ratchet's coverage, the parallel suite and the flake trend and brought back to 62 by compressing those paragraphs: the budget is a page weight, not a place to put the prose that did not fit.",
         "htmlKB": {
-          "ceiling": 70.4,
+          "ceiling": 71.5,
           "floor": 0.5,
           "history": [
             {
@@ -6681,6 +6681,12 @@
               "ceiling": 70.4,
               "measured": 69,
               "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+            },
+            {
+              "date": "2026-12-07",
+              "ceiling": 71.5,
+              "measured": 70.1,
+              "reason": "each demo's setup source, the scripts it loads and a copy button in the gallery; the dialog form-styling note in the docs"
             }
           ]
         }
@@ -7081,7 +7087,7 @@
       },
       "theming.html": {
         "htmlKB": {
-          "ceiling": 23.9,
+          "ceiling": 24.8,
           "floor": 0.3,
           "history": [
             {
@@ -7107,6 +7113,12 @@
               "ceiling": 23.9,
               "measured": 23.4,
               "reason": "the markup profiles and the moved plugin sections"
+            },
+            {
+              "date": "2026-12-07",
+              "ceiling": 24.8,
+              "measured": 23.6,
+              "reason": "the form-styling note for dialogs inside the editor root"
             }
           ]
         }
@@ -7177,7 +7189,7 @@
       },
       "examples.html": {
         "htmlKB": {
-          "ceiling": 33.7,
+          "ceiling": 47.8,
           "floor": 0.2,
           "history": [
             {
@@ -7227,6 +7239,12 @@
               "ceiling": 33.7,
               "measured": 32.6,
               "reason": "show each example's full setup options in the gallery"
+            },
+            {
+              "date": "2026-12-07",
+              "ceiling": 47.8,
+              "measured": 46.7,
+              "reason": "each demo's setup source, the scripts it loads and a copy button in the gallery; the dialog form-styling note in the docs"
             }
           ]
         }
@@ -7871,7 +7889,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 255.2,
+          "ceiling": 257.5,
           "floor": 0.5,
           "history": [
             {
@@ -8281,6 +8299,12 @@
               "ceiling": 255.2,
               "measured": 253.8,
               "reason": "document the duration gate's machine-aware history, limit raises and CI reporting"
+            },
+            {
+              "date": "2026-12-07",
+              "ceiling": 257.5,
+              "measured": 256.1,
+              "reason": "each demo's setup source, the scripts it loads and a copy button in the gallery; the dialog form-styling note in the docs"
             }
           ]
         }

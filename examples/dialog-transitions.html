@@ -172,7 +172,7 @@
 
   applyOptions();
 </script>
-<h2>Setup code</h2>
+<h2 id="setup">Setup code</h2>
 <pre><code>var state = { openTransition: 'fade-zoom', closeTransition: 'fade-zoom', duration: 180 };
 
 AuroraDocs.create('#editor', {
@@ -180,13 +180,13 @@ AuroraDocs.create('#editor', {
   iconPath: '../icons/',
   minHeight: '120px',
   dialog: Object.assign({}, state)
-});
+}).then(function (editor) {
+  // One dialog with the selected transitions, without changing the editor.
+  editor.openModal('link', { dialog: Object.assign({}, state) });
 
-// One dialog with the selected transitions, without changing the editor.
-editor.openModal('link', { dialog: Object.assign({}, state) });
-
-// A control updates editor.options.dialog, so the editor's own dialogs follow it live.
-editor.options.dialog = Object.assign({}, editor.options.dialog, state);</code></pre>
+  // A control updates editor.options.dialog, so the editor's own dialogs follow it live.
+  editor.options.dialog = Object.assign({}, editor.options.dialog, state);
+});</code></pre>
 
 <section class="ao-options" aria-labelledby="ao-options-dialog-transitions-html">
   <h2 id="ao-options-dialog-transitions-html">Options on this page</h2>
