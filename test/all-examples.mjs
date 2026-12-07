@@ -1,6 +1,6 @@
 import { chromium } from 'playwright-core';
 const BASE = process.env.AD_BASE || 'http://127.0.0.1:8765';
-const pages = ['index.html','examples/csp.html','examples/dialog-engine.html','examples/dialog-transitions.html','examples/fm-dialog.html','examples/fm-embed.html','examples/google-fonts.html','examples/new-plugins.html','examples/office-paste.html','examples/revisions-server.html','examples/seo.html'];
+const pages = ['index.html','examples/cms-form-styles.html','examples/csp.html','examples/dialog-engine.html','examples/dialog-transitions.html','examples/fm-dialog.html','examples/fm-embed.html','examples/google-fonts.html','examples/new-plugins.html','examples/office-paste.html','examples/revisions-server.html','examples/seo.html'];
 // Known sandbox limits, not defects: Chromium does not trust the sandbox proxy's certificate
 // for Google Fonts (curl does), and the Python test server cannot run PHP (returns 501 for POST).
 // The fm pages use the real AuroraFM, whose fm.php backend is not part of this project: the

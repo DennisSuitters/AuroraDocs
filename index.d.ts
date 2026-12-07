@@ -84,6 +84,8 @@ export interface AuroraDraftsOptions {
 
 export interface AuroraDialogOptions {
   engine?: 'auto' | 'aurorabox' | 'native';
+  /** `host` (default) leaves dialog fields to the page's form stylesheet; `editor` keeps the editor's own skin. */
+  formStyles?: 'host' | 'editor';
   openTransition?: AuroraDialogTransition;
   closeTransition?: AuroraDialogTransition;
   duration?: number;

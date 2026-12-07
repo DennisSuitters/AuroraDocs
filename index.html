@@ -97,6 +97,7 @@
       <li><a href="examples/blocks.html">Blocks</a>: Locked and inline snippets, CMS tags, and the blocks() and insert() API.</li>
       <li><a href="examples/csp.html">Under Content-Security-Policy</a>: The editor on a page with a strict policy, and the directives plugins need.</li>
       <li><a href="examples/dialog-transitions.html">Dialog transitions</a>: Choose and preview the open and close animations for dialogs.</li>
+      <li><a href="examples/cms-form-styles.html">CMS form styles</a>: Let the page's form stylesheet style dialog fields, or opt a dialog back into the editor's skin.</li>
       <li><a href="examples/dialog-engine.html">Dialog engine</a>: AuroraBox dialogs beside the built-in native dialog engine.</li>
       <li><a href="examples/drafts.html">Draft recovery</a>: Unsaved work is kept locally and offered back after a reload.</li>
       <li><a href="examples/multiple-editors.html">Several editors from one class</a>: One createAll() call mounts a whole class, with options that differ per element.</li>
@@ -261,6 +262,7 @@
   // dialogs and the file manager
   dialog: {
     engine: 'auto',               // 'auto': AuroraBox when loaded, native &lt;dialog&gt; otherwise | 'aurorabox' | 'native'
+    formStyles: 'host',           // 'host': the page's form CSS styles dialog fields | 'editor': keep the editor's own skin
     openTransition: 'fade-zoom',  // fade | zoom | fade-zoom | slide-up | slide-down | slide-left | slide-right | flip | drop | none
     closeTransition: 'fade-zoom', // same values as openTransition
     duration: 180                 // animation length in milliseconds

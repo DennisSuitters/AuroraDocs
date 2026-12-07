@@ -366,10 +366,21 @@ A demo of all the table commands and the column drag is in `examples/tables.html
 **Embedding in a host page.** The stylesheet is scoped to `.aurora`, and the panels mounted on
   `<body>` (dialogs, menus, popovers) are scoped to their own `aurora-` classes. Dialog form
   controls are deliberately left to the host: they get a plain default at zero specificity
-  (`:where(…)`), so a CMS form stylesheet — typically bare `input`/`select`/`textarea` rules loaded
-  after this file — is what its dialog forms look like. This holds for a dialog rendered inside
-  the `.aurora` root as well as one mounted on `<body>`: the mobile and coarse-pointer field sizes
-  are zero-specificity defaults too, and the isolation layer leaves form fields alone. A host stylesheet that targets bare
+  (`:where(…)`) inside the low-priority `aurora.fields` cascade layer, so a CMS form stylesheet —
+  typically bare `input`/`select`/`textarea` rules — is what its dialog forms look like, whatever
+  its specificity and whether it loads before or after this file. The exception is a host that wraps
+  its own form rules in a cascade layer: a layer declared before `aurora.fields` loses to it, so
+  declare the host's layer after the editor's, in one line: `@layer aurora.fields, cms;` before the
+  host's own `@layer cms { … }`. The stylesheet declares `@layer aurora.fields;` before any rule
+  fills it, so that order is fixed. This holds for a dialog rendered inside the `.aurora` root as
+  well as one mounted on `<body>`, and it covers the plugin dialogs (forms builder, map, Google
+  Fonts, templates) too: the mobile and coarse-pointer field sizes are in that layer, so a host
+  rule that sets `font-size` or `min-height` replaces them (keep touch targets at 44px in the host's
+  own rule), and the isolation layer leaves form fields alone. The built-in dialogs mark every field control with
+  the `aurora-field-input` class, so a CMS can target `input.aurora-field-input` rather than a bare
+  element selector and keep the rule inside the dialog. When the page's form CSS should not reach
+  a dialog at all, `dialog: { formStyles: 'editor' }` pins the editor's own skin for that editor or
+  for one `openModal()` call. A host stylesheet that targets bare
   `button`, `dialog` or `div` elements can still break the editor's chrome, so the stylesheet ends
   with a small isolation layer that re-asserts the menus, dialog buttons and image resize handles
   (not their form fields), using extra specificity and `!important` on layout. Include
@@ -995,6 +1006,7 @@ examples gallery repeats that source beside each description.
 | `examples/csp.html` | The editor on a page with a Content-Security-Policy in a meta tag. |
 | `examples/dialog-engine.html` | AuroraBox dialogs beside the native `<dialog>` engine. |
 | `examples/dialog-transitions.html` | Choosing and previewing the open and close animations. |
+| `examples/cms-form-styles.html` | A CMS form stylesheet styling dialog fields, and `formStyles: 'editor'` pinning the editor's skin. |
 | `examples/codemirror.html` | CodeMirror in the source view, with the plain textarea as the fallback. |
 | `examples/markdown-reference-de.html` | A German Markdown syntax reference, with `lang: 'de'` and the grouped text menu bar. |
 | `examples/web-component.html` | The `<aurora-docs>` custom element, its attributes, properties and events, and use from Vue, Svelte and Angular. |

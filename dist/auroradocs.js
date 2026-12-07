@@ -302,6 +302,7 @@
     drafts: null,              // null: off. true or { storage: 'local'|'session', key, interval, restore: 'prompt'|'auto'|false } keeps a local copy so a reload can recover unsaved work
     dialog: {                   // dialog animation: fade | zoom | slide-up | slide-down | slide-left | slide-right | flip | drop | none
       engine: 'auto',          // 'auto' (AuroraBox when it is loaded), 'aurorabox' or 'native'
+      formStyles: 'host',      // 'host': the page's form CSS styles dialog fields; 'editor': keep the editor's own skin
       openTransition: 'fade-zoom',
       closeTransition: 'fade-zoom',
       duration: 180            // ms for the open animation; the close uses the same value
@@ -9873,8 +9874,12 @@
 
   /** Builds the shared dialog markup: shell, head (title + X), body and foot. */
   function buildShell(self, type, opts, dcfg, tag, extraAttrs) {
+    // formStyles: 'editor' opts this dialog out of the host page's form styling; the class is what
+    // the stylesheet's re-asserted field skin is scoped to.
+    var cls = 'aurora-dialog aurora-theme-' + (self.themeName ? self.themeName() : (self.options.theme === 'dark' ? 'dark' : 'light'));
+    if (dcfg.formStyles === 'editor') cls += ' aurora-form-styles-editor';
     var attrs = Object.assign({
-      class: 'aurora-dialog aurora-theme-' + (self.themeName ? self.themeName() : (self.options.theme === 'dark' ? 'dark' : 'light')),
+      class: cls,
       'data-modal': type
     }, extraAttrs || {});
     var dlg = make(tag, attrs);
@@ -10100,7 +10105,17 @@
 
   /* ---------- small form helpers ---------- */
 
+  // Every input, select and textarea inside a field carries `aurora-field-input`: a stable hook a
+  // host can style without a bare element selector, and the marker the field tests look for.
+  function markFieldControls(control) {
+    if (!control || control.nodeType !== 1) return;
+    var all = /^(INPUT|SELECT|TEXTAREA)$/.test(control.nodeName)
+      ? [control]
+      : (control.querySelectorAll ? control.querySelectorAll('input, select, textarea') : []);
+    for (var i = 0; i < all.length; i++) if (all[i].classList) all[i].classList.add('aurora-field-input');
+  }
   function field(label, control) {
+    markFieldControls(control);
     return make('div', { class: 'aurora-field' }, [make('label', { text: label }), control]);
   }
   function input(type, value, attrs) {

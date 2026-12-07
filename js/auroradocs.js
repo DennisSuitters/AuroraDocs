@@ -297,6 +297,7 @@
     drafts: null,              // null: off. true or { storage: 'local'|'session', key, interval, restore: 'prompt'|'auto'|false } keeps a local copy so a reload can recover unsaved work
     dialog: {                   // dialog animation: fade | zoom | slide-up | slide-down | slide-left | slide-right | flip | drop | none
       engine: 'auto',          // 'auto' (AuroraBox when it is loaded), 'aurorabox' or 'native'
+      formStyles: 'host',      // 'host': the page's form CSS styles dialog fields; 'editor': keep the editor's own skin
       openTransition: 'fade-zoom',
       closeTransition: 'fade-zoom',
       duration: 180            // ms for the open animation; the close uses the same value
