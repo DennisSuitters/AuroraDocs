@@ -2,49 +2,74 @@
   {
     "id": "invoice",
     "name": "Invoice",
+    "kind": "document",
     "thumb": "invoice.svg",
     "file": "invoice.html"
   },
   {
     "id": "letter",
     "name": "Letter",
+    "kind": "document",
     "thumb": "letter.svg",
     "file": "letter.html"
   },
   {
     "id": "letterhead",
     "name": "Letter with logo",
+    "kind": "document",
     "thumb": "letterhead.svg",
     "file": "letterhead.html"
   },
   {
     "id": "meeting-notes",
     "name": "Meeting notes",
+    "kind": "document",
     "thumb": "meeting-notes.svg",
     "file": "meeting-notes.html"
   },
   {
     "id": "product-email",
     "name": "Product email",
+    "kind": "email",
+    "subject": "New in store",
+    "preheader": "Jackets, tees and more inside.",
     "thumb": "product-email.svg",
     "file": "product-email.html"
   },
   {
     "id": "newsletter",
     "name": "Newsletter",
+    "kind": "email",
+    "subject": "This month at Aurora",
+    "preheader": "The stories we are reading.",
     "thumb": "newsletter.svg",
     "file": "newsletter.html"
   },
   {
     "id": "product-grid",
     "name": "Product grid",
+    "kind": "email",
+    "subject": "Three picks for autumn",
+    "preheader": "New arrivals, chosen for you.",
     "thumb": "product-grid.svg",
     "file": "product-grid.html"
   },
   {
     "id": "announcement",
     "name": "Announcement",
+    "kind": "email",
+    "subject": "Doors open on 14 November",
+    "preheader": "One evening, three rooms, your seat.",
     "thumb": "announcement.svg",
     "file": "announcement.html"
+  },
+  {
+    "id": "receipt",
+    "name": "Receipt",
+    "kind": "email",
+    "subject": "Your receipt",
+    "preheader": "Order {{order_number}} · {{total}} {{currency}}",
+    "thumb": "receipt.svg",
+    "file": "receipt.html"
   }
 ]

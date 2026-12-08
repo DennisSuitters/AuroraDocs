@@ -1,10 +1,10 @@
 <div class="ad-email">
 <h1>{{headline}}</h1>
 <p>{{intro}}</p>
-<table class="ad-email-card">
+<table class="ad-email-card" role="presentation">
   <tbody>
     <tr>
-      <td class="ad-email-media"><img src="{{product_image}}" alt="{{product_name}}" width="160"></td>
+      <td class="ad-email-media"><img src="{{product_image}}" alt="{{product_image_alt}}" width="160"></td>
       <td>
         <h2>{{product_name}}</h2>
         <p>{{product_text}}</p>
@@ -15,4 +15,5 @@
 </table>
 <p><a href="{{cta_url}}">{{cta_label}}</a></p>
 <p>{{signature}}</p>
+<p class="ad-email-footer">{{footer_note}} <a href="{{browser_url}}">{{browser}}</a> · {{address}} <a href="{{unsubscribe_url}}">{{unsubscribe}}</a></p>
 </div>

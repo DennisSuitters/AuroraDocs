@@ -51,7 +51,11 @@ export const DEMOS = {
   },
   templates: {
     html: '<h2>Templates</h2><p>Pick a template from the thumbnails and it replaces the document ' +
-      'with filled HTML. The folder behind it is <code>plugins/templates/content/</code>.</p>',
+      'with filled HTML. The folder behind it is <code>plugins/templates/content/</code>.</p>' +
+      // The email export command only applies to an email layout, so the demo carries one; without
+      // it the More menu shows a permanently greyed-out item.
+      '<div class="ad-email"><p><strong>Email layout.</strong> With one in the document, ' +
+      '<strong>Email HTML</strong> copies it out ready for a newsletter tool.</p></div>',
     options: { templates: { index: '../templates/content/index.json' } },
     interact: 'templates',
   },

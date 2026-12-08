@@ -1,0 +1,22 @@
+{
+ "product-email": {
+  "light": "975c00be12117437593f283fc2fafe76448a3a4ece475aa008ff04c36a6015d0",
+  "dark": "d3788a8fb60e79a9c82883f6a4bd0f679d9a851005d65ef2b4dea905a9decf1c"
+ },
+ "product-grid": {
+  "light": "84c158b7a2f4084e1423f14af5e0ad1d335cb8c7b441af09a4f43b02bfc56b74",
+  "dark": "86b3287281e767f413ca2e23cc7c50e6a18403e1a124e9a03a3e5e74cfdbed66"
+ },
+ "newsletter": {
+  "light": "200405f8629bd77f11c0e8f81c5e53ef57654c63d372e91f8a966ba0e9ac6566",
+  "dark": "6ae806805b774f544510e584b6ed604c9929ac6f5fc0c926ee3b8f87e666f320"
+ },
+ "announcement": {
+  "light": "79254266d9ee60e28546e852ffbc10db9822af62587100774be6bbff694f9177",
+  "dark": "99c13a3af548b9ee930bae4d096d16b00011b948d25647a072a0ecb879bef0f8"
+ },
+ "receipt": {
+  "light": "8185bd9590b57fcad92b98c4e679144abef550ce2ac600d7219dc389d0d19d83",
+  "dark": "b3a5582b541788f8a0b2b8f636a88165b068576ebc689c4951a6d5a8fdae7dcd"
+ }
+}

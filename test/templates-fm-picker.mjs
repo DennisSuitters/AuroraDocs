@@ -112,6 +112,26 @@ const filled = await p.evaluate((asset) => {
 note('the picked asset fills the template image field', filled.value === ASSET && filled.focused, JSON.stringify({ value: filled.value, focused: filled.focused }));
 note('the picker closes and the Templates dialog is still there', filled.pickerGone && filled.templatesOpen && filled.formStill, JSON.stringify(filled));
 
+// Reopen and dismiss: the templates form and the value already chosen must survive it.
+await p.evaluate(() => {
+  const input = document.querySelector('input[data-placeholder="product_image"]');
+  [...input.parentNode.querySelectorAll('button')].find((b) => b.textContent === 'Choose image').click();
+});
+await p.waitForSelector('dialog.aurora-dialog[data-modal="filemanager"] .fm-closebtn', { timeout: 8000 });
+await p.click('dialog.aurora-dialog[data-modal="filemanager"] .fm-closebtn');
+await p.waitForFunction(() => !document.querySelector('dialog.aurora-dialog[data-modal="filemanager"]'), null, { timeout: 8000 }).catch(() => {});
+const dismissed = await p.evaluate((asset) => {
+  const input = document.querySelector('input[data-placeholder="product_image"]');
+  return {
+    value: input && input.value,
+    templatesOpen: !!document.querySelector('dialog.aurorabox[open]'),
+    formStill: !!document.querySelector('.aurora-tpl-form input[data-placeholder="product_image"]'),
+    pickerGone: !document.querySelector('dialog.aurora-dialog[data-modal="filemanager"]')
+  };
+}, ASSET);
+note('dismissing the picker keeps the value and the Templates dialog',
+  dismissed.value === ASSET && dismissed.templatesOpen && dismissed.formStill && dismissed.pickerGone, JSON.stringify(dismissed));
+
 note('no page errors', errs.length === 0, errs.join(' | '));
 console.log(ok ? 'PASS template image field uses the real picker' : 'FAIL template image field picker');
 await b.close(); process.exit(ok ? 0 : 1);
