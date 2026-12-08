@@ -199,22 +199,98 @@ Templates are listed in `plugins/templates/content/index.json`:
 
 ```json
 [
-  { "id": "invoice", "name": "Invoice", "thumb": "invoice.svg", "file": "invoice.html" }
+  { "id": "invoice", "name": "Invoice", "thumb": "invoice.svg", "file": "invoice.html" },
+  { "id": "receipt", "name": "Receipt", "kind": "email",
+    "subject": "Your receipt", "preheader": "Order {{order_number}}",
+    "thumb": "receipt.svg", "file": "receipt.html" }
 ]
 ```
+
+`kind` groups the tile under **Documents** or **Email layouts** (`email`); an entry without it is a
+  document. `subject` and `preheader` are what an email export starts with, so a receipt opens with
+  its own wording instead of a blank subject.
 
 Paths are relative to the index. Placeholder names may contain letters, digits, `_`, `-` and `.`. An
   empty field inserts an empty string. The templates load over HTTP, so serve the page rather than
   opening it from disk. The shipped set is four office documents (invoice, letter, letter with
-  logo, meeting notes) and four email/newsletter layouts: a product email with a product card, a
-  newsletter with a lead story and two side-by-side stories, a three-column product grid, and an
-  announcement with an event details table. The email/newsletter templates use `ad-email` card
-  classes. They start with `ad-`, not `aurora-`, because the sanitiser removes the editor's own
+  logo, meeting notes) and five email layouts: a product email with a product card, a newsletter
+  with a lead story and two side-by-side stories, a three-column product grid, an announcement with
+  an event details table, and an itemised receipt (order details, line items, subtotal, tax, total,
+  a tracking button and a PDF link). Each email layout ends with a footer holding the sender's
+  postal address, a view-in-browser link and an unsubscribe link. The email templates use `ad-email`
+  card classes. They start with `ad-`, not `aurora-`, because the sanitiser removes the editor's own
   prefix from inserted content; the stylesheet styles both those templates and rendered output.
   The product templates use `{{*_image}}` in `src` and `{{cta_url}}` in `href`, so the fields accept
   a path or a full URL and the sanitiser checks it when inserted. When AuroraFM is loaded, an image
   placeholder also gets a **Choose image** button that fills the field from the file manager; the
-  text box still accepts a path when the manager is not loaded.
+  text box still accepts a path when the manager is not loaded. A picked image shows a thumbnail
+  beside its path, with a **×** button that clears it again, so a wrong pick is visible before
+  Insert. When the template defines `{{<name>_alt}}` next to the image, the asset's own alt text
+  fills it. Picking an asset hosted elsewhere (Unsplash, Pixabay, Wikimedia) still works, but the
+  editor warns: an email should point at an image the author owns, because a third-party URL can be
+  rate-limited or blocked by the client. The picker splits the tiles into **Documents** and **Email
+  layouts**, has a search box once the list holds four or more templates, and the arrow keys walk
+  the thumbnails. While a form is open, the filled layout is drawn underneath the fields and follows
+  them as they are typed, so a wrong image path or link is visible before **Insert**. On a page that
+  is not English the picker says that the template text is English while the field labels follow the
+  page language. The index is re-read every time the
+  picker opens, and the offline worker serves plugin content network-first, so a template added to
+  `index.json` appears on the next open rather than after a cache version bump.
+
+**Layout tables, narrow panes and print.** The email templates mark their card and column tables
+  `role="presentation"`, so a screen reader reads the content instead of announcing layout rows;
+  the event-details table keeps its headers with `scope="row"`. Below 600px the product grid and
+  the newsletter columns stack into one column. Printing drops the card and media fills and switches
+  the call-to-action to a black outline, because browsers do not print background colours by
+  default.
+
+**Document layouts and email-ready HTML.** The cards are styled by classes in this stylesheet, and
+  most email clients strip `<style>` and unknown classes, so copying the inserted HTML into a
+  newsletter service loses the cards and the call-to-action button. The email templates therefore
+  have an **Email HTML** export, reachable two ways: the **Email HTML** button in the template form
+  (it fills the placeholders) and an **Email HTML** toolbar command that exports the email layout in
+  the document as it stands, including everything edited after insertion. The export:
+
+  - wraps the shell in a `role="presentation"` table with `width="640" align="center"`, because
+    Outlook's Word engine ignores `max-width` on a block;
+  - turns a paragraph that is **only** a call to action into a table cell that carries its background
+    and radius, with `mso-padding-alt` for the Word engine, so the button keeps its box there. A link
+    inside a sentence stays a link: it keeps the words around it and no table is ever put inside a
+    paragraph;
+  - lets the writer's own inline declarations win over the palette, so alignment, colour and size
+    applied in the editor survive the export;
+  - sets `cellpadding="0" cellspacing="0" border="0"` on every table and `border="0"` on every
+    image, and gives images a `width` attribute as well as `max-width`, because Outlook sizes them
+    from the attribute and ignores `object-fit`;
+  - keeps only the layout's own `ad-email*` classes (plus `ad-mail` on the shell cell) and drops
+    every other class, then adds a small `<style>` block with the narrow-screen rules and a dark
+    client's overrides. A client that drops the block falls back to the wide inline layout;
+  - makes relative image and link URLs absolute against the page, so an inbox can follow them;
+  - keeps an empty form field as its `{{name}}` merge tag instead of shipping a blank image or
+    link, and reports how many are left;
+  - offers a **Dark palette**, a **subject** and a **preview text** line. The subject and preview
+    text start from the index entry's `subject` and `preheader`. The preview text is padded with
+    invisible characters so the first body line cannot follow it in the inbox list;
+  - previews the document inside the dialog at **Phone** (320px) or **Desktop** (640px) width, so
+    the narrow rules can be seen without a mail client;
+  - reports images without a source or description, `data:` images (Gmail blocks them), links that
+    are not `http(s)`, `mailto` or `tel`, and the byte size, because Gmail clips past about 102 KB;
+  - copies the HTML, copies a plain-text part written as `Label: value` rows for tables, copies the
+    merge tags as CSV (`tag,"value typed"`) for the sending tool, downloads an `.html` file,
+    downloads an `.eml` that opens in a mail client, or shows the preview.
+
+  It is still a snapshot: a client can drop what it does not support, so send it to yourself and
+  check it in the client you use. What each client keeps:
+
+  | Client | What survives | What degrades |
+  | --- | --- | --- |
+  | Outlook desktop (Word engine) | the 640px table shell, table cells, `mso-padding-alt` buttons, image `width` attributes | rounded corners, `max-width` on any block, the `<style>` block (narrow and dark rules) |
+  | Gmail (web and apps) | inline styles, tables, absolute links, the head `<style>` block | messages over about 102 KB are clipped; `data:` images are blocked |
+  | Apple Mail and iOS | everything the export writes, including the narrow rules and the dark overrides | nothing in the exported set |
+  | Text-only clients | the plain-text part | images, colours, layout |
+
+  Without the export — an HTML page, a PDF or a CMS — the template is still a document layout, and
+  inserting it into the editor is the right form.
 
 **Date pickers.** The name decides the field type. `{{date}}` shows a date picker and
   `{{date_time}}` shows a date-and-time picker. Any other name is a text box. The picker is the
@@ -250,6 +326,17 @@ By default the filled template is inserted at the caret and the existing content
 ```js
 pluginOptions: { templates: { index: 'plugins/templates/content/index.json', mode: 'replace' } }   // 'insert' is the default
 ```
+
+The plugin instance also exposes what the dialog uses: `placeholders(html)` returns the placeholder
+  names in order, `fill(html, values)` fills them with escaped values, and
+  `emailHTML(html, name, options)` builds the document the **Email HTML** export shows, so a host
+  page can produce the same output without opening the dialog. `options` takes `subject`,
+  `preheader` and `dark`, plus `stack: true` for a static single-column document instead of the
+  narrow-screen rules. `emailText(html)` returns the plain-text part, `emailReport(html)` the
+  leftover merge tags, images without a source or description, `data:` images, unsafe links and the
+  byte size, `emailTags(html, values)` the placeholders as `tag,"value"` CSV rows for the sending
+  tool, and `emailStyles(theme)` the declarations each part of a layout receives for `'light'` or
+  `'dark'`. `emailClasses` lists the `ad-` classes it styles.
 
 ### Blocks plugin
 

@@ -119,7 +119,7 @@ check('every content index entry points at a file that exists', contentIndexProb
 
 // A typo in a key is silently ignored by the picker, so the index entries are checked for shape
 // too: known keys only, one id each, and a mode the picker understands.
-const CONTENT_KEYS = new Set(['id', 'name', 'icon', 'thumb', 'file', 'mode']);
+const CONTENT_KEYS = new Set(['id', 'name', 'icon', 'thumb', 'file', 'mode', 'kind', 'subject', 'preheader']);
 const CONTENT_MODES = new Set(['locked', 'inline']);
 const contentShapeProblems = [];
 for (const e of entries.filter((x) => x.content)) {

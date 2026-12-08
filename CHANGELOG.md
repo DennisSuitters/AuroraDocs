@@ -15,6 +15,8 @@ isolated instances, and a plugin API. Built up in these areas:
 - `<aurora-docs>` accepts `dialog-form-styles` and `dialog-engine` attributes, and `setDialogFormStyles(mode)` restyles the dialogs already open; a custom element can therefore opt out of the host form styles without giving up dialogs that are already mounted.
 - Every dialog body now watches for controls added after its builder returns, so the `aurora-field-input` hook reaches the Templates form's fields (built when a tile is chosen) and any plugin that renders its form late. The observer disconnects with the dialog on both engines.
 - The product and email templates now carry sanitizer-safe `ad-email` card classes, styled in both the editor and rendered output: a rounded email shell, product cards, a three-column grid, newsletter columns, an event-details table and a call-to-action button.
+- The email export now leaves the editor in a shape an inbox keeps: the shell is a fixed `width="640"` table and a paragraph that is only a call to action becomes a coloured table cell, so Outlook's Word engine keeps the column and the button; relative image and link URLs are made absolute; an empty field stays a `{{name}}` merge tag instead of shipping a blank image or link; and each email layout ends with a footer block and an unsubscribe link. The export dialog adds a subject, a preview-text line, a **Dark palette**, a plain-text copy, a downloadable `.html` file, a preview tab, and a status line with the size, the merge tags left, images without a source or description, links that are not `http(s)`/`mailto`/`tel`, and the 100 KB where Gmail starts clipping. The same export is in the More menu for a layout already edited in the document, and a new text-first **Receipt** template joins the picker. The export's drift check now compares each palette value with what the stylesheet computes, and a recorded export snapshot makes a structural change show up as a diff.
+- The export now keeps the writer's own inline declarations under the palette, leaves a link inside a sentence as a link instead of a button that a parser hoists out of its paragraph, gives images a `width` attribute and the button cell `mso-padding-alt` for Outlook, and keeps the layout's `ad-email` hooks beside one `<style>` block with the narrow-screen rules and a dark client's overrides. The dialog previews at phone and desktop widths, downloads an `.eml` a mail client opens, and copies the merge tags as `tag,"value"` CSV; template entries carry a `kind` and a default `subject` and `preheader`; the picker groups documents and email layouts, says the template text is English on a localised page, and draws the filled layout under the fields. The receipt is itemised (order details, two line items, subtotal, tax, total, currency, a tracking button and a PDF link), and every email footer carries a view-in-browser link and the sender's postal address beside the unsubscribe link.
 - Image placeholders in the Templates form offer **Choose image** when AuroraFM is loaded, filling the field from the file manager instead of requiring a pasted URL.
 - Dialog form fields keep belonging to the host page's form styles: the low-priority `aurora.fields` cascade layer now also covers the plugin dialogs (forms builder, map search and coordinates, Google Fonts picker, template form), the stylesheet declares the layer's order before filling it, and every built-in dialog field control carries an `aurora-field-input` class a CMS can target. `dialog: { formStyles: 'editor' }` opts a dialog back into the editor's own skin when the page's form CSS is not meant for it. The static field check proves the layer membership and the no-`!important` rule in both the source and the shipped stylesheet, and the browser check covers the documented `@layer aurora.fields, cms;` fix, the opt-out, a hostile host chrome rule and contrast in all three themes.
 - Idle icon prefetch now waits for the user's first interaction with the editor: an idle callback runs almost immediately after `ready`, so it used to warm up to 24 icons for commands nobody had reached for, on every editor a page created. A metered connection still turns it off, one warm-up stays within `iconPrefetchMax`, and the sprite transport answers it without a request per icon.
@@ -298,6 +300,66 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `docs/MIGRATING.md` and `examples/web-component.html`.
 
 ### Build and tests
+- Size budget: `files.html` htmlKB ceiling raised to 130.8 KB (the file list records the larger export bundles).
+- Size budget: `changelog.html` htmlKB ceiling raised to 274.1 KB (the changelog records the export follow-ups).
+- Size budget: `plugin-reference.html` htmlKB ceiling raised to 114.1 KB (the generated reference page carries the export documentation).
+- Size budget: `docs/PLUGIN-REFERENCE.md` raw ceiling raised to 82.5 KB (the reference documents the responsive export, the merge-tag list and the grouped picker).
+- Size budget: `common` wire ceiling raised to 135.9 KB (the email export's responsive and dark rules, preview widths and merge-tag list).
+- Size budget: `common` brotli ceiling raised to 115.3 KB (the email export's responsive and dark rules, preview widths and merge-tag list).
+- Size budget: `common` gzip ceiling raised to 135.2 KB (the email export's responsive and dark rules, preview widths and merge-tag list).
+- Size budget: `playground.html` brotli ceiling raised to 148.2 KB (the email export's responsive and dark rules, preview widths and merge-tag list).
+- Size budget: `playground.html` gzip ceiling raised to 172.8 KB (the email export's responsive and dark rules, preview widths and merge-tag list).
+- Size budget: `dist/auroradocs.full.js` brotli9 ceiling raised to 254 KB (the email export's responsive and dark rules, preview widths and merge-tag list).
+- Size budget: `dist/auroradocs.full.js` raw ceiling raised to 1103 KB (the email export's responsive and dark rules, preview widths and merge-tag list).
+- Size budget: `dist/auroradocs.full.js` brotli ceiling raised to 230.3 KB (the email export's responsive and dark rules, preview widths and merge-tag list).
+- Size budget: `dist/auroradocs.full.js` gzip ceiling raised to 293.1 KB (the email export's responsive and dark rules, preview widths and merge-tag list).
+- Size budget: `dist/auroradocs.full.min.js` brotli9 ceiling raised to 146.5 KB (the email export's responsive and dark rules, preview widths and merge-tag list).
+- Size budget: `dist/auroradocs.full.min.js` raw ceiling raised to 574.7 KB (the email export's responsive and dark rules, preview widths and merge-tag list).
+- Size budget: `dist/auroradocs.full.min.js` brotli ceiling raised to 135.9 KB (the email export's responsive and dark rules, preview widths and merge-tag list).
+- Size budget: `dist/auroradocs.full.min.js` gzip ceiling raised to 167 KB (the email export's responsive and dark rules, preview widths and merge-tag list).
+- Size budget: `plugin-reference.html` htmlKB ceiling raised to 111.2 KB (the reference documents the email export options and client table).
+- Size budget: `changelog.html` htmlKB ceiling raised to 269.7 KB (the changelog records the email export work).
+- Size budget: the pack's unpacked cap moved to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options.
+- Size budget: the shared example-page ceiling moved to 258 KB brotli and the plugin demo wire ceiling to 136 KB, since every example and demo page carries the rebuilt export engine.
+- Size budget: the templates content folder moved to 12 KB and the `plugins` totals to 285 KB minified and 90.5 KB brotli for the itemised receipt, the compliance footer and the grouped picker.
+- Size budget: `plugins` totals moved to 280 KB minified and 88.5 KB brotli for the rebuilt export engine.
+- Size budget: `files.html` htmlKB ceiling raised to 129.6 KB (the file list records the larger email export bundles).
+- Size budget: `docs/PLUGIN-REFERENCE.md` raw ceiling raised to 80.1 KB (the plugin reference documents the email export options and its client table).
+- Size budget: `common` wire ceiling raised to 134.1 KB (the email export's Outlook tables, palettes and dialog options).
+- Size budget: `common` brotli ceiling raised to 113.7 KB (the email export's Outlook tables, palettes and dialog options).
+- Size budget: `common` gzip ceiling raised to 133.4 KB (the email export's Outlook tables, palettes and dialog options).
+- Size budget: `playground.html` brotli ceiling raised to 146.6 KB (the email export's Outlook tables, palettes and dialog options).
+- Size budget: `playground.html` gzip ceiling raised to 171 KB (the email export's Outlook tables, palettes and dialog options).
+- Size budget: `dist/auroradocs.full.js` brotli9 ceiling raised to 251.2 KB (the email export's Outlook tables, palettes and dialog options).
+- Size budget: `dist/auroradocs.full.js` raw ceiling raised to 1091.3 KB (the email export's Outlook tables, palettes and dialog options).
+- Size budget: `dist/auroradocs.full.js` brotli ceiling raised to 227.7 KB (the email export's Outlook tables, palettes and dialog options).
+- Size budget: `dist/auroradocs.full.js` gzip ceiling raised to 289.9 KB (the email export's Outlook tables, palettes and dialog options).
+- Size budget: `dist/auroradocs.min.css` raw ceiling raised to 96.6 KB (the email export's Outlook tables, palettes and dialog options).
+- Size budget: `dist/auroradocs.full.min.js` brotli9 ceiling raised to 144.9 KB (the email export's Outlook tables, palettes and dialog options).
+- Size budget: `dist/auroradocs.full.min.js` raw ceiling raised to 568.6 KB (the email export's Outlook tables, palettes and dialog options).
+- Size budget: `dist/auroradocs.full.min.js` brotli ceiling raised to 134.7 KB (the email export's Outlook tables, palettes and dialog options).
+- Size budget: `dist/auroradocs.full.min.js` gzip ceiling raised to 165.3 KB (the email export's Outlook tables, palettes and dialog options).
+- Size budget: `changelog.html` htmlKB ceiling raised to 265.9 KB (the changelog records the full bundle's new ceilings).
+- Size budget: `files.html` htmlKB ceiling raised to 128.2 KB (the generated file list now records the rebuilt full bundle).
+- Size budget: `dist/auroradocs.full.js` raw ceiling raised to 1071.9 KB (the full bundle now ships the email export and four newsletter layouts).
+- Size budget: `dist/auroradocs.full.min.js` brotli9 ceiling raised to 142 KB (the full bundle now ships the email export and four newsletter layouts).
+- Size budget: `dist/auroradocs.full.min.js` brotli ceiling raised to 131.9 KB (the full bundle now ships the email export and four newsletter layouts).
+- Size budget: `dist/auroradocs.full.min.js` gzip ceiling raised to 161.9 KB (the full bundle now ships the email export and four newsletter layouts).
+- Size budget: `dist/auroradocs.full.min.js` raw ceiling raised to 557 KB (the full bundle now ships the email export and four newsletter layouts).
+- Size budget: `dist/auroradocs.full.js` brotli9 ceiling raised to 246.6 KB (the full bundle now ships the email export and four newsletter layouts).
+- Size budget: `dist/auroradocs.full.js` brotli ceiling raised to 223.6 KB (the full bundle now ships the email export and four newsletter layouts).
+- Size budget: `dist/auroradocs.full.js` gzip ceiling raised to 284.4 KB (the full bundle now ships the email export and four newsletter layouts).
+- Size budget: `changelog.html` htmlKB ceiling raised to 264.5 KB (the templates email export's budget lines and reconciled ceilings).
+- Reconciled size ceilings: the templates email export, its copy dialog and the plugin totals it moves, with the example pages that share the stylesheet.
+- Size budget: `plugin-reference.html` htmlKB ceiling raised to 108.5 KB (the email export's documentation and the caveat it keeps).
+- Size budget: `docs/PLUGIN-REFERENCE.md` raw ceiling raised to 78.3 KB (the email export's documentation and the caveat it keeps).
+- Size budget: `common` wire ceiling raised to 130.5 KB (the templates email export).
+- Size budget: `common` brotli ceiling raised to 110.5 KB (the templates email export).
+- Size budget: `common` gzip ceiling raised to 129.5 KB (the templates email export).
+- Size budget: `playground.html` brotli ceiling raised to 143.5 KB (the Templates email export, its copy dialog and the inline-style strings).
+- Size budget: `playground.html` gzip ceiling raised to 167.5 KB (the Templates email export, its copy dialog and the inline-style strings).
+- Size budget: `files.html` htmlKB ceiling raised to 127 KB (Templates docs grew: network-first content, search, preview, print and label notes).
+- Reconciled size ceilings: templates: network-first content, narrow/print rules, image preview, search and labels.
 - Reconciled size ceilings: email template cards and the image picker.
 - Reconciled size ceilings: the dialog field observer for late controls.
 - Reconciled size ceilings: the fullscreen style context layout coverage.
@@ -1443,7 +1505,7 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
   API. `package.json` gains `types`, an `exports` map, `unpkg`/`jsdelivr`, `homepage` and `author`;
   `test/types.mjs` compiles a usage fixture with `tsc --strict`.
 - `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (75.0 KB
-  gzip against 79.7 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (155.8 KB
+  gzip against 79.7 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (164.0 KB
   gzip). Both ship readable twins and source maps, and `build-min.mjs --check` covers all 39
   outputs. `test/build-variants.mjs` loads each bundle alone.
 - `AuroraDocs.loadPlugins(names, opts)` reads `plugins/manifest.json`, resolves `requires` and

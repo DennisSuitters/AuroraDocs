@@ -25,8 +25,64 @@
       templatesFileError: 'Could not load this template.', templatesBack: 'Back',
       templatesNoPlaceholders: 'This template has no fields. It will be inserted as it is.',
       templatesInsert: 'Insert', templatesInserted: 'Template inserted',
-      templatesChooseImage: 'Choose image',
-      templatesActionLabel: 'When inserting', templatesModeInsert: 'Insert at the cursor', templatesModeReplace: 'Replace the whole document'
+      templatesChooseImage: 'Choose image', templatesRemoveImage: 'Clear image',
+      templatesSearch: 'Search templates', templatesNoMatches: 'No template matches that search.',
+      templatesExternalImage: 'That image is hosted elsewhere. Copy it to your own files so the link keeps working.',
+      templatesEmail: 'Email HTML', templatesEmailTitle: 'Email-ready HTML', templatesEmailCopy: 'Copy',
+      templatesEmailCopied: 'Copied.', templatesEmailSelect: 'Select the text and copy it.',
+      templatesEmailNote: 'Most email clients strip classes, so the card, media and button styles sit on the elements themselves. A small style block keeps the narrow-screen order and stops a dark client from inverting the palette; the shell and the button are tables, links are absolute and images carry their width. Check it in the client you send with.',
+      templatesEmailSubject: 'Subject', templatesEmailPreheader: 'Preview text',
+      templatesEmailDark: 'Dark palette',
+      templatesEmailEml: 'Download .eml', templatesEmailTags: 'Merge tags',
+      templatesEmailTagsCopied: 'Merge tag list copied.',
+      templatesEmailPhone: 'Phone', templatesEmailDesktop: 'Desktop',
+      templatesEmailData: '{n} inline images (data:) that Gmail blocks',
+      templatesGroupEmail: 'Email layouts', templatesGroupDocs: 'Documents',
+      templatesEnglishNote: 'Template text is in English; the field labels follow your language.',
+      templatesEmailSize: '{kb} KB', templatesEmailMerge: '{n} merge tags left for your email tool',
+      templatesEmailImages: '{n} images without a source or description',
+      templatesEmailLinks: '{n} links that are not http(s), mailto or tel',
+      templatesEmailOver: 'over 100 KB: Gmail clips the end of a message',
+      templatesEmailCopyText: 'Copy text', templatesEmailTextCopied: 'Plain text copied.',
+      templatesEmailDownload: 'Download', templatesEmailPreview: 'Preview',
+      templatesEmailNone: 'There is no email layout here. Insert an email template first.',
+      templatesEmailPreviewBlocked: 'The browser blocked the preview window.',
+      templatesActionLabel: 'When inserting', templatesModeInsert: 'Insert at the cursor', templatesModeReplace: 'Replace the whole document',
+      fieldLabel_invoice_number: 'Invoice number', fieldLabel_customer_name: 'Customer name',
+      fieldLabel_customer_address: 'Customer address', fieldLabel_item: 'Item',
+      fieldLabel_amount: 'Amount', fieldLabel_due_date: 'Due date',
+      fieldLabel_date: 'Date', fieldLabel_date_time: 'Date and time',
+      fieldLabel_sender_name: 'Sender name', fieldLabel_recipient_name: 'Recipient name',
+      fieldLabel_subject: 'Subject', fieldLabel_meeting_title: 'Meeting title',
+      fieldLabel_attendees: 'Attendees', fieldLabel_decision: 'Decision',
+      fieldLabel_action: 'Action', fieldLabel_action_owner: 'Action owner',
+      fieldLabel_headline: 'Headline', fieldLabel_intro: 'Intro text',
+      fieldLabel_product_image: 'Product image (URL)', fieldLabel_product_image_alt: 'Product image description',
+      fieldLabel_product_name: 'Product name', fieldLabel_product_text: 'Product description',
+      fieldLabel_product_price: 'Product price',
+      fieldLabel_cta_label: 'Call-to-action label', fieldLabel_cta_url: 'Call-to-action link',
+      fieldLabel_signature: 'Signature', fieldLabel_newsletter_name: 'Newsletter name',
+      fieldLabel_issue_date: 'Issue date', fieldLabel_lead_title: 'Lead story title',
+      fieldLabel_lead_text: 'Lead story text',
+      fieldLabel_story_one_title: 'First story title', fieldLabel_story_one_text: 'First story text',
+      fieldLabel_story_two_title: 'Second story title', fieldLabel_story_two_text: 'Second story text',
+      fieldLabel_product_one_image: 'First product image (URL)', fieldLabel_product_one_alt: 'First product image description',
+      fieldLabel_product_one_name: 'First product name', fieldLabel_product_one_price: 'First product price',
+      fieldLabel_product_two_image: 'Second product image (URL)', fieldLabel_product_two_alt: 'Second product image description',
+      fieldLabel_product_two_name: 'Second product name', fieldLabel_product_two_price: 'Second product price',
+      fieldLabel_product_three_image: 'Third product image (URL)', fieldLabel_product_three_alt: 'Third product image description',
+      fieldLabel_product_three_name: 'Third product name', fieldLabel_product_three_price: 'Third product price',
+      fieldLabel_announcement_title: 'Announcement title', fieldLabel_announcement_text: 'Announcement text',
+      fieldLabel_event_date: 'Event date', fieldLabel_event_location: 'Event location',
+      fieldLabel_footer_note: 'Footer note', fieldLabel_unsubscribe: 'Unsubscribe link text',
+      fieldLabel_unsubscribe_url: 'Unsubscribe link', fieldLabel_receipt_title: 'Receipt title',
+      fieldLabel_order_number: 'Order number', fieldLabel_payment_method: 'Payment method',
+      fieldLabel_browser_url: 'View-in-browser link', fieldLabel_browser: 'View-in-browser text',
+      fieldLabel_address: 'Postal address', fieldLabel_currency: 'Currency',
+      fieldLabel_item_one: 'First item', fieldLabel_item_one_price: 'First item price',
+      fieldLabel_item_two: 'Second item', fieldLabel_item_two_price: 'Second item price',
+      fieldLabel_subtotal: 'Subtotal', fieldLabel_tax: 'Tax', fieldLabel_total: 'Total',
+      fieldLabel_pdf_url: 'PDF link', fieldLabel_pdf_label: 'PDF link text'
     },
     de: {
       templatesBtn: 'Vorlagen',
@@ -40,7 +96,34 @@
       templatesInsert: 'Einfügen',
       templatesInserted: 'Vorlage eingefügt',
       templatesChooseImage: 'Bild auswählen',
+      templatesRemoveImage: 'Bild entfernen',
+      templatesSearch: 'Vorlagen durchsuchen',
+      templatesNoMatches: 'Keine Vorlage passt zu dieser Suche.',
+      templatesExternalImage: 'Dieses Bild liegt auf einem anderen Server. Kopieren Sie es in Ihre eigenen Dateien, damit der Link bestehen bleibt.',
+      templatesEmail: 'E-Mail-HTML', templatesEmailTitle: 'E-Mail-fähiges HTML', templatesEmailCopy: 'Kopieren',
+      templatesEmailCopied: 'Kopiert.', templatesEmailSelect: 'Text markieren und kopieren.',
+      templatesEmailNote: 'Die meisten E-Mail-Programme entfernen Klassen; diese Fassung trägt die Stile für Karten, Medien und Schaltfläche direkt an den Elementen. Ein kleines Stilpaket hält die Reihenfolge auf schmalen Bildschirmen und verhindert, dass ein dunkles Programm die Farben umkehrt; Rahmen und Schaltfläche sind Tabellen, Links absolut und Bilder tragen ihre Breite. Prüfen Sie sie im Versandprogramm.',
+      templatesEmailSubject: 'Betreff', templatesEmailPreheader: 'Vorschautext',
+      templatesEmailDark: 'Dunkle Farben',
+      templatesEmailEml: '.eml herunterladen', templatesEmailTags: 'Platzhalter',
+      templatesEmailTagsCopied: 'Platzhalterliste kopiert.',
+      templatesEmailPhone: 'Telefon', templatesEmailDesktop: 'Desktop',
+      templatesEmailData: '{n} eingebettete Bilder (data:), die Gmail blockiert',
+      templatesGroupEmail: 'E-Mail-Layouts', templatesGroupDocs: 'Dokumente',
+      templatesEnglishNote: 'Der Vorlagentext ist englisch; die Feldnamen folgen Ihrer Sprache.',
+      templatesEmailSize: '{kb} KB', templatesEmailMerge: '{n} Platzhalter bleiben für Ihr E-Mail-Werkzeug',
+      templatesEmailImages: '{n} Bilder ohne Quelle oder Beschreibung',
+      templatesEmailLinks: '{n} Links, die nicht http(s), mailto oder tel sind',
+      templatesEmailOver: 'über 100 KB: Gmail schneidet das Ende ab',
+      templatesEmailCopyText: 'Text kopieren', templatesEmailTextCopied: 'Reiner Text kopiert.',
+      templatesEmailDownload: 'Herunterladen', templatesEmailPreview: 'Vorschau',
+      templatesEmailNone: 'Hier ist kein E-Mail-Layout. Fügen Sie zuerst eine E-Mail-Vorlage ein.',
+      templatesEmailPreviewBlocked: 'Der Browser hat das Vorschaufenster blockiert.',
       templatesActionLabel: 'Beim Einfügen', templatesModeInsert: 'An der Schreibmarke einfügen', templatesModeReplace: 'Gesamtes Dokument ersetzen',
+      fieldLabel_product_image_alt: 'Alternativtext des Produktbilds',
+      fieldLabel_product_one_alt: 'Alternativtext des ersten Produktbilds',
+      fieldLabel_product_two_alt: 'Alternativtext des zweiten Produktbilds',
+      fieldLabel_product_three_alt: 'Alternativtext des dritten Produktbilds',
       fieldLabel_invoice_number: 'Rechnungsnummer',
       fieldLabel_customer_name: 'Kundenname',
       fieldLabel_customer_address: 'Kundenadresse',
@@ -86,16 +169,33 @@
       fieldLabel_announcement_title: 'Ankündigungstitel',
       fieldLabel_announcement_text: 'Ankündigungstext',
       fieldLabel_event_date: 'Veranstaltungsdatum',
-      fieldLabel_event_location: 'Veranstaltungsort'
+      fieldLabel_event_location: 'Veranstaltungsort',
+      fieldLabel_footer_note: 'Fußzeilentext',
+      fieldLabel_unsubscribe: 'Text des Abmeldelinks',
+      fieldLabel_unsubscribe_url: 'Abmeldelink',
+      fieldLabel_receipt_title: 'Belegüberschrift',
+      fieldLabel_order_number: 'Bestellnummer',
+      fieldLabel_payment_method: 'Zahlungsart',
+      fieldLabel_browser_url: 'Link zum Browser-Aufrufen', fieldLabel_browser: 'Text für Browser-Aufruf',
+      fieldLabel_address: 'Postanschrift', fieldLabel_currency: 'Währung',
+      fieldLabel_item_one: 'Erste Position', fieldLabel_item_one_price: 'Preis der ersten Position',
+      fieldLabel_item_two: 'Zweite Position', fieldLabel_item_two_price: 'Preis der zweiten Position',
+      fieldLabel_subtotal: 'Zwischensumme', fieldLabel_tax: 'Steuer', fieldLabel_total: 'Gesamt',
+      fieldLabel_pdf_url: 'PDF-Link', fieldLabel_pdf_label: 'Text des PDF-Links'
     }
   };
 
   // A placeholder is {{name}} with a name of letters, digits, underscores, hyphens or dots.
   var PLACEHOLDER = /\{\{\s*([A-Za-z0-9_.\-]+)\s*\}\}/g;
+  // Image placeholders take a file instead of a pasted URL: a whole name or its last word.
+  var IMAGE_FIELD = /(^|_)(image|photo|logo|cover|hero|banner|avatar|picture)$/i;
 
+  // The browser's own text escaper, so this file carries neither the replace chain nor the lookup
+  // table the other plugins copy; quotes are added here because values also land in attributes.
+  var escapeScratch = document.createElement('div');
   function escapeHTML(v) {
-    return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    escapeScratch.textContent = String(v);
+    return escapeScratch.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
   /** The unique placeholder names in a template, in the order they first appear. */
@@ -121,6 +221,431 @@
     return base.replace(/[^\/]*$/, '') + path;
   }
 
+  // An email client strips <style> and class names, so the email export carries the card, media and
+  // call-to-action styles on the elements themselves. These declarations mirror the .ad-email rules
+  // in css/auroradocs.css that style the editor and rendered documents; test/templates-regress.mjs
+  // fails when a template uses a class this export does not cover, when the stylesheet has no rule
+  // for it, or when a background, border, padding, radius or colour here no longer matches the
+  // value that stylesheet computes.
+  var EMAIL_CLASSES = ['ad-email', 'ad-email-card', 'ad-email-media', 'ad-email-grid',
+    'ad-email-columns', 'ad-email-details', 'ad-email-footer'];
+  // Serialised in this order, so the output is stable and a shorthand never overwrites a longhand.
+  var EMAIL_ORDER = ['margin', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
+    'padding', 'padding-right', 'padding-bottom', 'padding-left',
+    'width', 'max-width', 'height', 'border', 'border-top', 'border-bottom', 'border-left',
+    'border-collapse', 'border-spacing', 'border-radius', 'background-color', 'color',
+    'font-family', 'font-size', 'font-weight', 'line-height', 'text-align', 'text-decoration',
+    'vertical-align', 'display', 'box-sizing', 'object-fit', 'overflow'];
+
+  // Two palettes. The light one mirrors the light .ad-email rules; the dark one mirrors the
+  // editor's own dark theme, so a dark export reads like the same document in that theme.
+  var PALETTES = {
+    light: { body: '#f6f7f9', shell: '#ffffff', fg: '#111111', line: '#cbd5e1',
+      card: '#f3f4f6', accent: '#4f46e5', strong: '#4f46e5', muted: '#5f6673', ctaFg: '#ffffff' },
+    dark: { body: '#14171c', shell: '#1b1e24', fg: '#e6e8ec', line: '#3a4150',
+      card: '#323945', accent: '#818cf8', strong: '#a5b4fc', muted: '#9aa3b2', ctaFg: '#111111' }
+  };
+
+  /** The inline declarations for one palette, keyed by the part of a layout they dress. */
+  function styleMaps(p) {
+    return {
+      line: p.line,
+      font: { 'font-family': 'Arial, Helvetica, sans-serif', 'font-size': '16px', 'line-height': '1.5', color: p.fg },
+      shell: { 'max-width': '640px', margin: '0 auto', padding: '24px', 'background-color': p.shell,
+        border: '1px solid ' + p.line, 'border-radius': '12px', 'box-sizing': 'border-box' },
+      cell: { border: '0', padding: '0', 'vertical-align': 'top' },
+      cardCell: { padding: '16px' },
+      table: { width: '100%', margin: '16px 0', 'border-collapse': 'collapse' },
+      card: { 'background-color': p.card, border: '1px solid ' + p.line, 'border-radius': '10px' },
+      media: { width: '42%', padding: '16px', 'background-color': p.card, 'text-align': 'center', 'vertical-align': 'middle' },
+      mediaImg: { display: 'block', width: '100%', 'max-width': '220px', height: 'auto', margin: '0 auto', 'border-radius': '8px' },
+      gridTable: { 'border-collapse': 'separate', 'border-spacing': '12px', margin: '12px 0' },
+      gridCard: { width: '33.33%', padding: '12px' },
+      gridImg: { display: 'block', width: '100%', 'max-width': '240px', height: 'auto', margin: '0 0 8px', 'border-radius': '8px' },
+      gridH3: { margin: '0 0 6px', 'font-size': '16px' },
+      column: { width: '50%', 'padding-right': '16px' },
+      columnLast: { padding: '0 0 0 16px', 'padding-right': '0', 'border-left': '1px solid ' + p.line },
+      detailsTh: { width: '30%', padding: '8px 12px 8px 0', color: p.muted, 'font-weight': '600', 'text-align': 'left' },
+      detailsTd: { padding: '8px 0', 'border-bottom': '1px solid ' + p.line },
+      cta: { display: 'inline-block', margin: '4px 0', padding: '9px 16px', 'border-radius': '6px',
+        'background-color': p.accent, color: p.ctaFg, 'font-weight': '600', 'text-decoration': 'none' },
+      link: { color: p.accent, 'text-decoration': 'underline' },
+      strong: { color: p.strong },
+      rule: { border: '0', 'border-top': '1px solid ' + p.line, margin: '20px 0' },
+      img: { border: '0', 'max-width': '100%' },
+      footer: { margin: '24px 0 0', padding: '16px 0 0', 'border-top': '1px solid ' + p.line,
+        color: p.muted, 'font-size': '13px', 'line-height': '1.5' },
+      footerLink: { display: 'inline', margin: '0', padding: '0', 'border-radius': '0',
+        'background-color': 'transparent', color: p.muted, 'font-weight': '400', 'text-decoration': 'underline' }
+    };
+  }
+
+  function assignStyle(target, source) {
+    Object.keys(source).forEach(function (k) { target[k] = source[k]; });
+    return target;
+  }
+
+  /** The style attribute of an element as a property map, so a transform can move declarations. */
+  function styleOf(el) {
+    var out = Object.create(null);
+    (el.getAttribute('style') || '').split(';').forEach(function (part) {
+      var c = part.indexOf(':');
+      if (c > 0) out[part.slice(0, c).trim()] = part.slice(c + 1).trim();
+    });
+    return out;
+  }
+
+  /** Resolves a relative image or link against the page, which an inbox cannot do itself. */
+  function fixUrls(root) {
+    var base = (typeof document !== 'undefined' && document.baseURI) || (typeof location !== 'undefined' ? location.href : '');
+    Array.prototype.forEach.call(root.querySelectorAll('img[src], a[href]'), function (el) {
+      var attr = el.tagName === 'IMG' ? 'src' : 'href';
+      var value = el.getAttribute(attr);
+      // A merge tag is not a URL yet; an absolute one, a fragment and data: need no base.
+      if (!value || value.indexOf('{{') !== -1 || /^[a-z][a-z0-9+.-]*:/i.test(value) || value.charAt(0) === '#') return;
+      try { el.setAttribute(attr, new URL(value, base).href); } catch (e) { /* leave the value alone */ }
+    });
+  }
+
+  /** Gives every cell of a side-by-side table its own row, for a narrow-screen export. */
+  function stackTables(root) {
+    var tables = root.querySelectorAll('table.ad-email-grid, table.ad-email-columns, table.ad-email-card');
+    Array.prototype.forEach.call(tables, function (table) {
+      var body = table.tBodies[0];
+      if (!body) return;
+      Array.prototype.slice.call(body.rows).forEach(function (row) {
+        var cells = Array.prototype.slice.call(row.children);
+        if (cells.length < 2) return;
+        var last = row;
+        cells.slice(1).forEach(function (cell) {
+          var tr = table.ownerDocument.createElement('tr');
+          tr.appendChild(cell);
+          body.insertBefore(tr, last.nextSibling);
+          last = tr;
+        });
+      });
+    });
+  }
+
+  /** The inline declarations for one element of an email layout, in cascade order. */
+  function emailStyle(el, maps, stack) {
+    var style = Object.create(null);
+    if (!el.closest || !el.closest('.ad-email')) return style;
+    var tag = el.tagName.toLowerCase(), classes = el.classList, table = el.closest('table');
+    if (classes.contains('ad-email')) { assignStyle(style, maps.font); assignStyle(style, maps.shell); }
+    if (tag === 'td' || tag === 'th') { assignStyle(style, maps.font); assignStyle(style, maps.cell); }
+    if (tag === 'table') assignStyle(style, maps.table);
+    if (tag === 'p') style.margin = '0 0 16px';
+    if (tag === 'h1') { style.margin = '0 0 16px'; style['line-height'] = '1.25'; style['font-size'] = '26px'; }
+    if (tag === 'h2') { style.margin = '0 0 12px'; style['line-height'] = '1.3'; style['font-size'] = '20px'; }
+    if (tag === 'h3') { style.margin = '0 0 8px'; style['font-size'] = '17px'; }
+    if (tag === 'strong') assignStyle(style, maps.strong);
+    if (tag === 'a') {
+      // Only a paragraph that is just the link becomes a button; a link inside a sentence stays a
+      // link, so the words around it keep their line.
+      var footer = el.closest('.ad-email-footer');
+      // A paragraph whose text is only the link (not merely whose only element child is it).
+      var alone = !footer && el.parentElement && el.parentElement.tagName === 'P'
+        && el.parentElement.children.length === 1
+        && el.parentElement.textContent.trim() === el.textContent.trim();
+      assignStyle(style, footer ? maps.footerLink : (alone ? maps.cta : maps.link));
+    }
+    if (tag === 'hr') assignStyle(style, maps.rule);
+    if (tag === 'img') assignStyle(style, maps.img);
+    // The card, media cell, grid, columns and details table override the table and cell defaults.
+    if (classes.contains('ad-email-card')) assignStyle(style, maps.card);
+    if (tag === 'table' && classes.contains('ad-email-card')) assignStyle(style, { 'border-collapse': 'separate', 'border-spacing': '0' });
+    if ((tag === 'td' || tag === 'th') && table && table.classList.contains('ad-email-card') && !table.classList.contains('ad-email-grid')) assignStyle(style, maps.cardCell);
+    if (tag === 'td' && classes.contains('ad-email-media')) assignStyle(style, maps.media);
+    if (tag === 'img' && el.closest('.ad-email-media')) assignStyle(style, maps.mediaImg);
+    if (tag === 'table' && classes.contains('ad-email-grid')) assignStyle(style, maps.gridTable);
+    if (tag === 'td' && classes.contains('ad-email-card') && table && table.classList.contains('ad-email-grid')) assignStyle(style, maps.gridCard);
+    if (tag === 'img' && el.closest('table.ad-email-grid')) assignStyle(style, maps.gridImg);
+    if (tag === 'h3' && el.closest('table.ad-email-grid')) assignStyle(style, maps.gridH3);
+    if (tag === 'td' && table && table.classList.contains('ad-email-columns')) {
+      assignStyle(style, maps.column);
+      if (Array.prototype.indexOf.call(el.parentElement.children, el) > 0) assignStyle(style, maps.columnLast);
+    }
+    if ((tag === 'th' || tag === 'td') && el.closest('table.ad-email-details')) {
+      assignStyle(style, tag === 'th' ? maps.detailsTh : maps.detailsTd);
+      var row = el.parentElement;
+      if (row && row.parentElement && row.parentElement.lastElementChild === row) style['border-bottom'] = '0';
+    }
+    if (tag === 'p' && classes.contains('ad-email-footer')) assignStyle(style, maps.footer);
+    // Narrow panes: the export has no media queries, so the cells are stacked in the markup instead.
+    if (stack) {
+      if (tag === 'table' && (classes.contains('ad-email-grid') || classes.contains('ad-email-columns'))) {
+        style['border-spacing'] = '0';
+      }
+      if (tag === 'td' && classes.contains('ad-email-card') && table && table.classList.contains('ad-email-grid')) {
+        var gridRow = el.parentElement;
+        style.width = '100%';
+        style.padding = '12px 0';
+        // After stacking every cell is alone in its row, so the last row, not the last child, decides.
+        if (gridRow && gridRow.parentElement && gridRow.parentElement.lastElementChild === gridRow) {
+          style['padding-bottom'] = '0';
+        }
+      }
+      if (tag === 'td' && table && table.classList.contains('ad-email-columns')) {
+        var colRow = el.parentElement, colBody = colRow && colRow.parentElement;
+        style.width = '100%';
+        style.padding = '0 0 12px';
+        style['padding-right'] = '0';
+        if (colBody && colBody.rows && colBody.rows[0] !== colRow) {
+          style.padding = '12px 0 0';
+          style['border-left'] = '0';
+          style['border-top'] = '1px solid ' + maps.line;
+        }
+      }
+      if (tag === 'td' && classes.contains('ad-email-media')) {
+        style.width = '100%';
+        style.padding = '16px 16px 0';
+      }
+    }
+    // The stylesheet drops the first and last child's outer margin inside the shell.
+    if (el.parentElement && el.parentElement.classList.contains('ad-email')) {
+      if (el.parentElement.firstElementChild === el) style['margin-top'] = '0';
+      if (el.parentElement.lastElementChild === el) style['margin-bottom'] = '0';
+    }
+    return style;
+  }
+
+  function styleString(style) {
+    return EMAIL_ORDER.filter(function (k) { return style[k] != null; })
+      .map(function (k) { return k + ':' + style[k]; }).join(';');
+  }
+
+  /**
+   * Wraps each call to action in a table cell that carries its background and radius. Outlook's Word
+   * engine ignores padding on an inline link, so the box comes from the cell there and from the
+   * link everywhere else.
+   */
+  function buttonise(root) {
+    Array.prototype.slice.call(root.querySelectorAll('a')).forEach(function (a) {
+      var holder = a.parentElement;
+      // Only a paragraph that is just the link becomes a button; a link in a sentence must keep the
+      // words around it, and a table inside a paragraph is not markup any client accepts.
+      if (a.closest('.ad-email-footer') || !holder || holder.tagName !== 'P'
+        || holder.children.length !== 1 || holder.textContent.trim() !== a.textContent.trim()) return;
+      var style = styleOf(a);
+      var doc = a.ownerDocument;
+      var table = doc.createElement('table'), tbody = doc.createElement('tbody');
+      var tr = doc.createElement('tr'), td = doc.createElement('td');
+      table.setAttribute('role', 'presentation');
+      table.setAttribute('cellpadding', '0'); table.setAttribute('cellspacing', '0'); table.setAttribute('border', '0');
+      table.setAttribute('style', styleString({ 'border-collapse': 'separate', 'border-spacing': '0',
+        margin: style.margin || '4px 0' }));
+      // mso-padding-alt is the padding Outlook's Word engine reads instead of the link's, so the
+      // button keeps its size there.
+      td.setAttribute('style', styleString({ padding: '0', border: '0',
+        'background-color': style['background-color'] || '#4f46e5',
+        'border-radius': style['border-radius'] || '6px' })
+        + ';mso-padding-alt:' + (style.padding || '9px 16px'));
+      // The link keeps its padding (a larger target where that is honoured); the outer margin moves
+      // to the table, and the paragraph that held only the link becomes that table.
+      style.margin = '0';
+      a.setAttribute('style', styleString(style));
+      if (holder.parentNode) holder.parentNode.replaceChild(table, holder);
+      td.appendChild(a);
+      tr.appendChild(td); tbody.appendChild(tr); table.appendChild(tbody);
+    });
+  }
+
+  /**
+   * The shell as a fixed-width table. Outlook ignores max-width on a block, but it honours the
+   * table's width attribute, so the email keeps its 640px column there and centres everywhere else.
+   */
+  function shellTable(root, maps) {
+    var doc = root.ownerDocument;
+    var table = doc.createElement('table'), tbody = doc.createElement('tbody');
+    var tr = doc.createElement('tr'), td = doc.createElement('td');
+    var shell = maps.shell;
+    var cell = { padding: shell.padding, border: '0', 'background-color': shell['background-color'] };
+    assignStyle(cell, maps.font);
+    table.setAttribute('role', 'presentation');
+    table.setAttribute('cellpadding', '0'); table.setAttribute('cellspacing', '0'); table.setAttribute('border', '0');
+    table.setAttribute('width', String(parseInt(shell['max-width'], 10) || 640));
+    table.setAttribute('align', 'center');
+    table.setAttribute('style', styleString({ width: shell['max-width'], 'max-width': shell['max-width'],
+      margin: shell.margin, 'border-collapse': 'collapse', 'background-color': shell['background-color'],
+      border: shell.border, 'border-radius': shell['border-radius'] }));
+    td.setAttribute('class', 'ad-mail');
+    td.setAttribute('style', styleString(cell));
+    while (root.firstChild) td.appendChild(root.firstChild);
+    tr.appendChild(td); tbody.appendChild(tr); table.appendChild(tbody);
+    root.parentNode.replaceChild(table, root);
+    return table;
+  }
+
+  /** The filled template with its styles inline, its classes gone and its tables set up for email. */
+  function emailSafe(html, opts) {
+    var o = opts || {};
+    var maps = styleMaps(PALETTES[o.dark ? 'dark' : 'light']);
+    var doc = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html');
+    var root = doc.body.firstElementChild;
+    if (!root) return '';
+    var stack = !!o.stack;
+    // The tables are restructured first, so the stacking rules shape cells that already exist.
+    if (stack) stackTables(root);
+    fixUrls(root);
+    var els = [root].concat(Array.prototype.slice.call(root.querySelectorAll('*')));
+    // Every style is read before any class is removed: the walk needs `.ad-email` on the ancestors.
+    els.forEach(function (el) {
+      // The writer's own declarations win: the palette only fills what the element does not set, so
+      // alignment, colour and size applied in the editor survive the trip.
+      var decls = emailStyle(el, maps, stack);
+      var author = styleOf(el);
+      Object.keys(author).forEach(function (k) { decls[k] = author[k]; });
+      var text = styleString(decls);
+      if (text) el.setAttribute('style', text);
+      // Outlook reads the table attributes where it ignores CSS, and drops image borders only
+      // with border="0" on the image itself.
+      if (el.tagName === 'TABLE') {
+        el.setAttribute('cellpadding', '0'); el.setAttribute('cellspacing', '0'); el.setAttribute('border', '0');
+      }
+      if (el.tagName === 'IMG') {
+        el.setAttribute('border', '0');
+        // Outlook sizes an image from these attributes rather than from max-width, so each slot
+        // reserves the width it has in the editor.
+        var box = el.closest('.ad-email-media') ? 220 : (el.closest('table.ad-email-grid') ? 180 : 0);
+        if (box) el.setAttribute('width', String(box));
+      }
+    });
+    // The button cells need the filled link's own inline style, so they are built before the classes go.
+    buttonise(root);
+    // The layout's own hooks stay: the style block needs them for the narrow and dark rules, and
+    // with no other class left there is nothing else for a client to strip.
+    els.forEach(function (el) {
+      var keep = EMAIL_CLASSES.filter(function (c) { return el.classList.contains(c); });
+      if (keep.length) el.setAttribute('class', keep.join(' '));
+      else el.removeAttribute('class');
+    });
+    return shellTable(root, maps).outerHTML;
+  }
+
+  /** The text-only part of an email, so a tool can send both forms. */
+  function emailText(html) {
+    // The input is either a full document or the fragment itself; parsing it directly puts both in
+    // the body, where the walk starts.
+    var doc = new DOMParser().parseFromString(String(html), 'text/html');
+    var out = [];
+    var BLOCK = /^(p|h1|h2|h3|h4|h5|h6|li|tr|table|div|blockquote|hr)$/i;
+    (function walk(node) {
+      for (var n = node.firstChild; n; n = n.nextSibling) {
+        if (n.nodeType === 3) { out.push(n.nodeValue.replace(/\s+/g, ' ')); continue; }
+        if (n.nodeType !== 1) continue;
+        // The preheader is hidden in the message and does not belong in its text part.
+        if (n.style && n.style.display === 'none') continue;
+        var tag = n.tagName.toLowerCase();
+        if (tag === 'br') { out.push('\n'); continue; }
+        if (tag === 'hr') { out.push('\n---\n'); continue; }
+        if (tag === 'img') { out.push(n.getAttribute('alt') || ''); continue; }
+        if (tag === 'a') {
+          var label = n.textContent.replace(/\s+/g, ' ').trim();
+          var href = n.getAttribute('href') || '';
+          out.push(label + (href && href !== label ? ' <' + href + '>' : ''));
+          continue;
+        }
+        // A details row reads as "Order: A-1041" rather than "Order A-1041".
+        if (tag === 'th' || tag === 'td') {
+          var prevCell = n.previousElementSibling;
+          out.push(prevCell ? (prevCell.tagName === 'TH' ? ': ' : ' · ') : ' ');
+        }
+        if (BLOCK.test(tag)) out.push('\n');
+        walk(n);
+        if (BLOCK.test(tag)) out.push('\n');
+      }
+    })(doc.body);
+    return out.join('').replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  /** What a sender needs to know before pasting: leftovers, unsafe links and the size that clips. */
+  function emailReport(html) {
+    var doc = new DOMParser().parseFromString(html, 'text/html');
+    var merges = (String(html).match(/\{\{\s*[A-Za-z0-9_.\-]+\s*\}\}/g) || []).length;
+    var images = 0, links = 0, data = 0;
+    Array.prototype.forEach.call(doc.querySelectorAll('img'), function (img) {
+      if (!img.getAttribute('src') || !img.getAttribute('alt')) images++;
+      // Gmail blocks a data: image outright, so it is reported even when it has a description.
+      if (/^data:/i.test(img.getAttribute('src') || '')) data++;
+    });
+    Array.prototype.forEach.call(doc.querySelectorAll('a'), function (a) {
+      var href = a.getAttribute('href') || '';
+      // A merge tag is reported as one above, not as a link with an unusable scheme.
+      if (href.indexOf('{{') !== -1) return;
+      if (!/^(https?:|mailto:|tel:)/i.test(href)) links++;
+    });
+    var bytes = typeof Blob === 'function' ? new Blob([html]).size : String(html).length;
+    return { merges: merges, images: images, links: links, data: data, bytes: bytes };
+  }
+
+  /**
+   * The declarations that cannot be inline: the narrow screen's order and the dark override. The
+   * layout classes survive the export for exactly these rules; a client that drops the block still
+   * has the desktop inline styles, so the message degrades to the wide layout rather than to nothing.
+   */
+  function emailCSS(p, withDark) {
+    var css = '@media (max-width:600px){'
+      + '.ad-email-grid>tbody>tr>td,.ad-email-columns>tbody>tr>td,.ad-email-media{display:block!important;width:100%!important;box-sizing:border-box!important;}'
+      + '.ad-email-grid{border-spacing:0!important;}'
+      + '.ad-email-grid>tbody>tr>td{padding:12px 0!important;}'
+      + '.ad-email-columns>tbody>tr>td{padding:0 0 12px!important;}'
+      + '.ad-email-columns>tbody>tr>td+td{padding:12px 0 0!important;border-left:0!important;border-top:1px solid ' + p.line + '!important;}'
+      + '.ad-email-media{padding:16px 16px 0!important;}'
+      + '}';
+    if (withDark) {
+      var d = PALETTES.dark;
+      css += '@media (prefers-color-scheme:dark){'
+        + 'body{background-color:' + d.body + '!important;}'
+        + '.ad-mail{background-color:' + d.shell + '!important;border-color:' + d.line + '!important;color:' + d.fg + '!important;}'
+        + '.ad-email-card,.ad-email-media{background-color:' + d.card + '!important;border-color:' + d.line + '!important;}'
+        + '.ad-mail strong{color:' + d.strong + '!important;}'
+        + '.ad-email-footer{color:' + d.muted + '!important;border-top-color:' + d.line + '!important;}'
+        + '}';
+    }
+    return css;
+  }
+
+  /**
+   * The merge tags an email tool needs, with the value typed for each, as CSV rows. After the export
+   * the names have to be entered in the sending tool by hand, and this is the list it needs.
+   */
+  function emailTags(html, values) {
+    var v = values || {};
+    return placeholdersOf(html).map(function (name) {
+      var value = Object.prototype.hasOwnProperty.call(v, name) ? String(v[name]).trim() : '';
+      if (!value) value = '{{' + name + '}}';
+      return name + ',"' + value.replace(/"/g, '""') + '"';
+    }).join('\n');
+  }
+
+  /** A complete document to paste into a newsletter tool, not an editor insertion. */
+  function emailDocument(html, name, opts) {
+    var o = opts || {};
+    var pal = PALETTES[o.dark ? 'dark' : 'light'];
+    var lang = (document.documentElement && document.documentElement.lang) || 'en';
+    var title = o.subject ? String(o.subject) : (name || 'Email');
+    // The invisible filler after the preview text stops the client from pulling the first body line
+    // into the inbox list beside it.
+    var preheader = o.preheader ? '<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;">'
+      + escapeHTML(o.preheader) + new Array(61).join('&#8203;&nbsp;') + '</div>\n' : '';
+    return '<!doctype html>\n<html lang="' + escapeHTML(lang) + '">\n<head>\n'
+      + '<meta charset="utf-8">\n'
+      + '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+      + '<meta name="color-scheme" content="light dark">\n'
+      + '<meta name="supported-color-schemes" content="light dark">\n'
+      + '<meta name="x-apple-disable-message-reformatting">\n'
+      + '<title>' + escapeHTML(title) + '</title>\n'
+      + '<style>\n' + emailCSS(pal, !o.dark) + '\n</style>\n'
+      + '</head>\n<body style="margin:0;padding:0;background-color:' + pal.body + ';">\n'
+      + preheader + emailSafe(html, o) + '\n</body>\n</html>\n';
+  }
+
+  /** Only the four email/newsletter layouts have card, media and call-to-action styles to inline. */
+  function isEmailLayout(html) {
+    return /class="[^"]*\bad-email\b/.test(String(html || ''));
+  }
+
   AuroraDocs.registerPlugin({
     name: 'templates',
     displayName: 'Templates',
@@ -136,22 +661,33 @@
       var templates = null;   // loaded list
       var loading = null;     // the in-flight load, so the list is fetched once
 
+      /**
+       * One index entry in the shape the picker uses: the group it belongs to and the subject and
+       * preview text its export starts from. An entry without them keeps only the basics.
+       */
+      function normalise(x, base, thumb) {
+        return { id: x.id || x.name, name: x.name, kind: x.kind === 'email' ? 'email' : 'document',
+          subject: x.subject || '', preheader: x.preheader || '',
+          thumb: thumb || '', file: base ? resolveUrl(base, x.file) : x.file };
+      }
+
       /** Loads the template list once, from an inline array or the index file. */
-      function loadTemplates() {
-        if (templates) return Promise.resolve(templates);
-        if (loading) return loading;
+      function loadTemplates(force) {
+        if (templates && !force) return Promise.resolve(templates);
+        if (loading && !force) return loading;
         if (Array.isArray(cfg.templates)) {
-          templates = cfg.templates.slice();
+          templates = cfg.templates.map(function (x) { return normalise(x, '', x.thumb); });
           return Promise.resolve(templates);
         }
-        loading = fetch(indexUrl, { credentials: 'same-origin' })
+        // Revalidate rather than trust an HTTP cache entry: a template added to the list since
+        // the last visit must be there the next time the picker opens.
+        loading = fetch(indexUrl, { credentials: 'same-origin', cache: 'no-cache' })
           .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
           .then(function (list) {
             if (!Array.isArray(list)) throw new Error('index is not a list');
             var base = cfg.base || indexUrl;
             templates = list.filter(function (x) { return x && x.file && x.name; }).map(function (x) {
-              return { id: x.id || x.name, name: x.name, thumb: x.thumb ? resolveUrl(base, x.thumb) : '',
-                       file: resolveUrl(base, x.file) };
+              return normalise(x, base, x.thumb ? resolveUrl(base, x.thumb) : '');
             });
             return templates;
           })
@@ -161,10 +697,19 @@
 
       /** Fetches one template's HTML. */
       function loadFile(tpl) {
-        return fetch(tpl.file, { credentials: 'same-origin' }).then(function (r) {
+        return fetch(tpl.file, { credentials: 'same-origin', cache: 'no-cache' }).then(function (r) {
           if (!r.ok) throw new Error('HTTP ' + r.status);
           return r.text();
         });
+      }
+
+      /** The email block under the caret, or the first one in the document. */
+      function emailBlock(editor) {
+        var range = editor._currentRange && editor._currentRange();
+        var node = range && range.commonAncestorContainer;
+        if (node && node.nodeType !== 1) node = node.parentElement;
+        var hit = node && node.closest ? node.closest('.ad-email') : null;
+        return hit || editor.editable.querySelector('.ad-email');
       }
 
       ed.addCommand({
@@ -172,13 +717,31 @@
         run: function (editor) { editor.openModal('templates', { title: 'templatesTitle' }); }
       });
 
+      // An email layout can be exported after it has been edited in the document, not only from the
+      // picker: the picker knows the placeholders, the editor knows the final words.
+      ed.addCommand({
+        name: 'templatesEmailExport', label: 'templatesEmail', group: 'plugin',
+        enabled: function (editor) { return !!emailBlock(editor); },
+        run: function (editor) {
+          var node = emailBlock(editor);
+          if (!node) { editor.notify(t('templatesEmailNone'), 'error'); return; }
+          editor.openModal('templates-email', { title: 'templatesEmailTitle',
+            html: node.outerHTML, name: document.title || t('templatesTitle') });
+        }
+      });
+
       // Modal: a thumbnail picker first, then a form for the chosen template's placeholders.
       ed.registerModal('templates', function (api) {
         var body = api.body, foot = api.foot, editor = api.editor;
         var status = make('p', { class: 'aurora-tpl-status', role: 'status' });
+        var langNote = make('p', { class: 'aurora-tpl-note', text: t('templatesEnglishNote'), hidden: 'hidden' });
         var grid = make('div', { class: 'aurora-tpl-grid' });
         var form = make('div', { class: 'aurora-tpl-form', hidden: 'hidden' });
+        var search = make('input', { type: 'search', class: 'aurora-tpl-search',
+          'aria-label': t('templatesSearch'), placeholder: t('templatesSearch'), hidden: 'hidden' });
         body.appendChild(status);
+        body.appendChild(search);
+        body.appendChild(langNote);
         body.appendChild(grid);
         body.appendChild(form);
 
@@ -187,23 +750,88 @@
         var cancel = make('button', { type: 'button', class: 'aurora-secondary', text: t('cancel') });
         var primary = make('button', { type: 'button', class: 'aurora-primary', text: t('templatesInsert') });
         primary.hidden = true;
+        // The email layouts can also leave the editor: a newsletter tool wants their styles inline.
+        var emailBtn = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesEmail') });
+        emailBtn.hidden = true;
         cancel.addEventListener('click', api.close);
         back.addEventListener('click', showPicker);
         primary.addEventListener('click', insertFilled);
-        foot.appendChild(back); foot.appendChild(cancel); foot.appendChild(primary);
+        emailBtn.addEventListener('click', openEmailExport);
+        foot.appendChild(back); foot.appendChild(cancel); foot.appendChild(emailBtn); foot.appendChild(primary);
 
         var current = null;     // the chosen template
         var currentHTML = '';   // its source, held while the form is open
         var fields = {};        // placeholder name -> input
+        // The filled layout is drawn under the fields, so a wrong image path or link is visible
+        // before Insert rather than after it.
+        var live = make('div', { class: 'aurora-tpl-live aurora-render', 'aria-live': 'off' });
+        function syncLive() {
+          if (form.hidden || !currentHTML) return;
+          live.innerHTML = fill(currentHTML, valuesOf());
+        }
+        form.addEventListener('input', syncLive);
+        form.addEventListener('change', syncLive);
+
+        function visibleTiles() {
+          return Array.prototype.slice.call(grid.querySelectorAll('.aurora-tpl-tile'))
+            .filter(function (el) { return !el.hidden; });
+        }
+
+        /** Filters the tiles by the search box and announces an empty result in the status line. */
+        function filterTiles() {
+          var q = search.value.trim().toLowerCase(), shown = 0;
+          Array.prototype.forEach.call(grid.querySelectorAll('.aurora-tpl-tile'), function (el) {
+            var hit = !q || (el.getAttribute('aria-label') || '').toLowerCase().indexOf(q) !== -1;
+            el.hidden = !hit;
+            if (hit) shown++;
+          });
+          if (q && !shown) status.textContent = t('templatesNoMatches');
+          else if (status.textContent === t('templatesNoMatches')) status.textContent = '';
+          // A heading with nothing under it is noise, so a group disappears with its last tile.
+          Array.prototype.forEach.call(grid.querySelectorAll('.aurora-tpl-section'), function (box) {
+            box.hidden = !box.querySelector('.aurora-tpl-tile:not([hidden])');
+          });
+        }
+
+        search.addEventListener('input', filterTiles);
+        // Arrow keys walk the thumbnail grid: left/right by one tile, up/down by a row.
+        grid.addEventListener('keydown', function (e) {
+          var keys = ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'];
+          if (keys.indexOf(e.key) === -1) return;
+          var tiles = visibleTiles();
+          if (!tiles.length) return;
+          var i = tiles.indexOf(document.activeElement);
+          if (i === -1) i = 0;
+          var cols = tiles.filter(function (el) { return el.offsetTop === tiles[0].offsetTop; }).length || 1;
+          var next = i;
+          if (e.key === 'ArrowRight') next = i + 1;
+          else if (e.key === 'ArrowLeft') next = i - 1;
+          else if (e.key === 'ArrowDown') next = i + cols;
+          else if (e.key === 'ArrowUp') next = i - cols;
+          else if (e.key === 'Home') next = 0;
+          else if (e.key === 'End') next = tiles.length - 1;
+          e.preventDefault();
+          tiles[Math.max(0, Math.min(tiles.length - 1, next))].focus();
+        });
 
         function showPicker() {
           current = null; form.hidden = true; form.textContent = ''; fields = {};
-          grid.hidden = false; back.hidden = true; primary.hidden = true;
-          status.textContent = '';
-          loadTemplates().then(function (list) {
+          grid.hidden = false; back.hidden = true; primary.hidden = true; emailBtn.hidden = true;
+          status.textContent = ''; search.value = ''; search.hidden = true;
+          // Re-read the index on every open (force), so a template added since the last visit is
+          // in the list instead of the copy the plugin loaded earlier in this page.
+          loadTemplates(true).then(function (list) {
             grid.textContent = '';
             if (!list.length) { status.textContent = t('templatesEmpty'); return; }
-            list.forEach(function (tpl) { grid.appendChild(tile(tpl)); });
+            var email = list.filter(function (tpl) { return tpl.kind === 'email'; });
+            var docs = list.filter(function (tpl) { return tpl.kind !== 'email'; });
+            if (docs.length) grid.appendChild(section(t('templatesGroupDocs'), docs));
+            if (email.length) grid.appendChild(section(t('templatesGroupEmail'), email));
+            search.hidden = list.length < 4;
+            // The template bodies are English even when the interface is not, so say so rather
+            // than letting the first inserted German document read like a bug.
+            langNote.hidden = /^en\b/i.test(document.documentElement.lang || 'en');
+            filterTiles();
           }).catch(function () { status.textContent = t('templatesLoadError'); });
         }
 
@@ -217,6 +845,14 @@
           return btn;
         }
 
+        /** One heading and its tiles; display:contents keeps the grid columns intact. */
+        function section(label, items) {
+          var box = make('div', { class: 'aurora-tpl-section' });
+          box.appendChild(make('h3', { class: 'aurora-tpl-group', text: label }));
+          items.forEach(function (tpl) { box.appendChild(tile(tpl)); });
+          return box;
+        }
+
         /** Loads the chosen template and switches the dialog to its placeholder form. */
         function choose(tpl) {
           status.textContent = '';
@@ -228,7 +864,9 @@
 
         function showForm(names) {
           grid.hidden = true; grid.textContent = ''; form.hidden = false; form.textContent = '';
+          search.hidden = true;
           back.hidden = false; primary.hidden = false;
+          emailBtn.hidden = !isEmailLayout(currentHTML);
           fields = {};
           if (!names.length) {
             status.textContent = t('templatesNoPlaceholders');
@@ -242,23 +880,56 @@
             var built = window.AuroraFields.build(name, labelText);
             // Image placeholders can take a path from the file manager instead of a typed URL.
             // Without AuroraFM the text box stays, so a page without the manager still works.
-            if (/(^|_)image$/i.test(name) && window.AuroraFM && typeof window.AuroraFM.open === 'function') {
+            if (IMAGE_FIELD.test(name) && window.AuroraFM && typeof window.AuroraFM.open === 'function') {
               var control = built.label.querySelector('.aurora-field-control') || built.label;
               control.classList.add('aurora-tpl-image');
+              var preview = make('img', { class: 'aurora-tpl-preview', alt: '', hidden: 'hidden' });
+              var clear = make('button', { type: 'button', class: 'aurora-tpl-clear', text: '×',
+                'aria-label': t('templatesRemoveImage'), title: t('templatesRemoveImage'), hidden: 'hidden' });
               var pick = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesChooseImage') });
+              // Show what the path points at, so a wrong pick is visible before Insert rather than
+              // after. Only the URL shapes an image can safely take are previewed.
+              function syncPreview() {
+                var v = built.input.value.trim();
+                var show = /^(https?:|\/|data:image\/)/i.test(v);
+                preview.hidden = !show;
+                clear.hidden = !show;
+                if (show) preview.src = v; else preview.removeAttribute('src');
+              }
+              function setImage(url) {
+                built.input.value = url;
+                built.input.dispatchEvent(new Event('input', { bubbles: true }));
+                built.input.focus();
+                syncPreview();
+              }
+              built.input.addEventListener('input', syncPreview);
+              clear.addEventListener('click', function () { setImage(''); });
               pick.addEventListener('click', function () {
-                ed.openFileManager({ mode: 'image', onPick: function (url) {
+                ed.openFileManager({ mode: 'image', onPick: function (url, asset) {
                   if (!url) return;
-                  built.input.value = url;
-                  built.input.dispatchEvent(new Event('input', { bubbles: true }));
-                  built.input.focus();
+                  setImage(url);
+                  // The picked asset carries its own description, and the template has a matching
+                  // alt field when it wants one: fill it rather than asking for it twice.
+                  var alt = fields[name + '_alt'] || fields[name.replace(IMAGE_FIELD, '$1alt')];
+                  if (alt && asset && asset.alt) {
+                    alt.value = asset.alt;
+                    alt.dispatchEvent(new Event('input', { bubbles: true }));
+                  }
+                  // An email image should be an asset the author owns: a stock or Commons URL can
+                  // be rate-limited, rewritten or blocked by the client that renders the mail.
+                  if (asset && asset.provider && asset.provider !== 'local') ed.notify(t('templatesExternalImage'));
                 } });
               });
+              control.appendChild(preview);
               control.appendChild(pick);
+              control.appendChild(clear);
+              syncPreview();
             }
             form.appendChild(built.label);
             fields[name] = built.input;
           });
+          form.appendChild(live);
+          syncLive();
           var first = form.querySelector('input'); if (first) first.focus();
         }
 
@@ -281,12 +952,38 @@
         }
         var modeCount = 0;
 
+        /** What the form holds, by placeholder name. */
+        function valuesOf() {
+          var values = {};
+          Object.keys(fields).forEach(function (name) {
+            values[name] = window.AuroraFields.valueOf(fields[name]);
+          });
+          return values;
+        }
+
+        /** The chosen template with the form's values filled in, escaped. */
+        function filledHTML(keepEmpty) {
+          var values = valuesOf();
+          // An empty field keeps its merge tag on the way out, so a blank image source or link
+          // never ships and the newsletter tool can fill it per recipient.
+          if (keepEmpty) Object.keys(values).forEach(function (name) {
+            if (!String(values[name]).trim()) values[name] = '{{' + name + '}}';
+          });
+          return fill(currentHTML, values);
+        }
+
+        /** Shows the filled layout as an inline-styled document to copy into a newsletter tool. */
+        function openEmailExport() {
+          if (!current) return;
+          ed.openModal('templates-email', { title: 'templatesEmailTitle',
+            html: filledHTML(true), name: current.name, subject: current.subject,
+            preheader: current.preheader, values: valuesOf(), source: currentHTML });
+        }
+
         /** Fills the template from the form and inserts it at the caret. */
         function insertFilled() {
           if (!current) return;
-          var values = {};
-          Object.keys(fields).forEach(function (name) { values[name] = window.AuroraFields.valueOf(fields[name]); });
-          var html = fill(currentHTML, values);
+          var html = filledHTML();
           if (chosenMode === 'replace') {
             // Replace the whole document. setHTML keeps it undoable and marks it dirty.
             editor.setHTML(editor.sanitize(html));
@@ -301,13 +998,168 @@
         showPicker();
       });
 
+      // The email export is a copy-out dialog: a newsletter tool is not an editor, so the document is
+      // shown once and copied, downloaded or previewed, never inserted back into the page.
+      ed.registerModal('templates-email', function (api, opts) {
+        var o = opts || {};
+        var fragment = String(o.html || '');
+        var name = String(o.name || '');
+        var note = make('p', { class: 'aurora-tpl-email-note', text: t('templatesEmailNote') });
+        var options = make('div', { class: 'aurora-tpl-email-options' });
+        var subject = make('input', { type: 'text', class: 'aurora-tpl-email-subject',
+          placeholder: t('templatesEmailSubject'), 'aria-label': t('templatesEmailSubject') });
+        subject.value = o.subject || name;
+        var preheader = make('input', { type: 'text', class: 'aurora-tpl-email-preheader',
+          placeholder: t('templatesEmailPreheader'), 'aria-label': t('templatesEmailPreheader') });
+        preheader.value = o.preheader || '';
+        var dark = make('input', { type: 'checkbox', class: 'aurora-tpl-email-dark' });
+        var darkWrap = make('label', { class: 'aurora-tpl-email-check' },
+          [dark, make('span', { text: t('templatesEmailDark') })]);
+        options.appendChild(subject); options.appendChild(preheader);
+        options.appendChild(darkWrap);
+        var area = make('textarea', { class: 'aurora-tpl-email', readonly: 'readonly', rows: '14',
+          spellcheck: 'false', 'aria-label': t('templatesEmailTitle') });
+        var meta = make('p', { class: 'aurora-tpl-email-meta', role: 'status' });
+        var status = make('p', { class: 'aurora-tpl-status', role: 'status' });
+        // The preview sits inside the dialog at a chosen width, so the narrow rules can be seen
+        // without opening a mail client; the textarea keeps the source for a manual paste.
+        var phone = make('button', { type: 'button', class: 'aurora-tpl-email-width',
+          text: t('templatesEmailPhone'), 'aria-pressed': 'false' });
+        var desktop = make('button', { type: 'button', class: 'aurora-tpl-email-width',
+          text: t('templatesEmailDesktop'), 'aria-pressed': 'true' });
+        var frame = make('iframe', { class: 'aurora-tpl-email-frame',
+          title: t('templatesEmailPreview'), sandbox: '' });
+        frame.style.width = '640px';
+        var previewPane = make('div', { class: 'aurora-tpl-email-preview', hidden: 'hidden' },
+          [phone, desktop, frame]);
+        var actions = make('div', { class: 'aurora-tpl-email-actions' });
+        api.body.appendChild(note); api.body.appendChild(options); api.body.appendChild(actions);
+        api.body.appendChild(previewPane); api.body.appendChild(area);
+        api.body.appendChild(meta); api.body.appendChild(status);
+
+        /** A translated message with its {placeholders} filled in. */
+        function msg(key, vars) {
+          return t(key).replace(/\{(\w+)\}/g, function (all, k) {
+            return vars && vars[k] !== undefined ? String(vars[k]) : all;
+          });
+        }
+
+        /** Rebuilds the document from the options, and reports what a sender should know. */
+        function render() {
+          area.value = emailDocument(fragment, name, { dark: dark.checked,
+            subject: subject.value.trim(), preheader: preheader.value.trim() });
+          if (!previewPane.hidden) frame.srcdoc = area.value;
+          var report = emailReport(area.value);
+          var bits = [msg('templatesEmailSize', { kb: (report.bytes / 1024).toFixed(1) })];
+          if (report.merges) bits.push(msg('templatesEmailMerge', { n: report.merges }));
+          if (report.images) bits.push(msg('templatesEmailImages', { n: report.images }));
+          if (report.data) bits.push(msg('templatesEmailData', { n: report.data }));
+          if (report.links) bits.push(msg('templatesEmailLinks', { n: report.links }));
+          if (report.bytes > 102400) bits.push(t('templatesEmailOver'));
+          meta.textContent = bits.join(' · ');
+          meta.classList.toggle('aurora-tpl-email-warn',
+            report.merges > 0 || report.images > 0 || report.data > 0 || report.links > 0
+              || report.bytes > 102400);
+        }
+
+        subject.addEventListener('input', render);
+        preheader.addEventListener('input', render);
+        dark.addEventListener('change', render);
+
+        var close = make('button', { type: 'button', class: 'aurora-secondary', text: t('close') });
+        close.addEventListener('click', api.close);
+        function clip(text, done) {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done, function () { status.textContent = t('templatesEmailSelect'); });
+          } else {
+            status.textContent = t('templatesEmailSelect');
+          }
+        }
+        var copy = make('button', { type: 'button', class: 'aurora-primary', text: t('templatesEmailCopy') });
+        copy.addEventListener('click', function () {
+          area.select();
+          clip(area.value, function () { status.textContent = t('templatesEmailCopied'); });
+        });
+        var copyText = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesEmailCopyText') });
+        copyText.addEventListener('click', function () {
+          clip(emailText(area.value), function () { status.textContent = t('templatesEmailTextCopied'); });
+        });
+        var slug = (name || 'email').replace(/[^\w.-]+/g, '-').toLowerCase();
+        function save(blob, extension) {
+          var url = URL.createObjectURL(blob);
+          var link = make('a', { href: url, download: slug + extension });
+          api.body.appendChild(link);
+          link.click();
+          api.body.removeChild(link);
+          setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        }
+        var download = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesEmailDownload') });
+        download.addEventListener('click', function () {
+          save(new Blob([area.value], { type: 'text/html;charset=utf-8' }), '.html');
+        });
+        // A .eml opens in a mail client with a double click, which is the only way to see what
+        // Outlook, Apple Mail or Thunderbird will actually draw.
+        var eml = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesEmailEml') });
+        eml.addEventListener('click', function () {
+          var header = 'Subject: ' + (subject.value.trim() || name || 'Email') + '\r\n'
+            + 'Date: ' + new Date().toUTCString() + '\r\n'
+            + 'MIME-Version: 1.0\r\n'
+            + 'Content-Type: text/html; charset=utf-8\r\n'
+            + 'Content-Transfer-Encoding: 8bit\r\n\r\n';
+          save(new Blob([header + area.value], { type: 'message/rfc822' }), '.eml');
+        });
+        // The names still have to be entered in the sending tool, so the list is copyable here.
+        var tags = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesEmailTags') });
+        tags.addEventListener('click', function () {
+          clip(emailTags(o.source || fragment, o.values), function () { status.textContent = t('templatesEmailTagsCopied'); });
+        });
+        actions.appendChild(download); actions.appendChild(eml); actions.appendChild(tags);
+        var preview = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesEmailPreview') });
+        preview.addEventListener('click', function () {
+          previewPane.hidden = !previewPane.hidden;
+          preview.setAttribute('aria-pressed', previewPane.hidden ? 'false' : 'true');
+          if (previewPane.hidden) return;
+          frame.srcdoc = area.value;
+        });
+        phone.addEventListener('click', function () {
+          frame.style.width = '320px';
+          phone.setAttribute('aria-pressed', 'true');
+          desktop.setAttribute('aria-pressed', 'false');
+        });
+        desktop.addEventListener('click', function () {
+          frame.style.width = '640px';
+          phone.setAttribute('aria-pressed', 'false');
+          desktop.setAttribute('aria-pressed', 'true');
+        });
+        api.foot.appendChild(close);
+        api.foot.appendChild(copyText);
+        api.foot.appendChild(preview);
+        api.foot.appendChild(copy);
+        render();
+        area.focus(); area.select();
+      });
+
       return {
         /** Public: opens the picker, or inserts a template directly by its id. */
         open: function () { ed.openModal('templates', { title: 'templatesTitle' }); },
         list: function () { return loadTemplates(); },
         /** Fills a template string from values without opening the dialog. */
         fill: fill,
-        placeholders: placeholdersOf
+        placeholders: placeholdersOf,
+        /** A filled layout as a complete document with its styles inline, for an email tool. */
+        emailHTML: emailDocument,
+        /** The palette a theme's export uses, as the declarations each part of a layout receives. */
+        emailStyles: function (theme) {
+          return styleMaps(PALETTES[theme === 'dark' ? 'dark' : 'light']);
+        },
+        /** The text-only part of an email, for the plain-text copy. */
+        emailText: emailText,
+        /** The merge tags in a template as CSV rows, with the value typed for each. */
+        emailTags: emailTags,
+        /** Leftover merge tags, unsafe links and the byte size of an exported document. */
+        emailReport: emailReport,
+        /** The `ad-` classes the email export styles; a check keeps this in step with the CSS. */
+        emailClasses: EMAIL_CLASSES
       };
     }
   });

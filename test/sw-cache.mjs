@@ -55,6 +55,61 @@ check('the cache stays under ' + budget.cacheMaxEntries + ' entries', cache.entr
 check('the cache stays under ' + budget.cacheMaxMB + ' MB', cache.bytes / 1024 / 1024 <= budget.cacheMaxMB,
   (cache.bytes / 1024 / 1024).toFixed(2) + ' MB');
 
+// Plugin content is network-first: a template list cached on an earlier visit must not hide a
+// template that was added since. Plant a stale copy, then read the list through the worker.
+const fresh = await p.evaluate(async (version) => {
+  const c = await caches.open(version);
+  await c.put('/plugins/templates/content/index.json',
+    new Response('[{"id":"stale"}]', { headers: { 'content-type': 'application/json' } }));
+  const list = await (await fetch('/plugins/templates/content/index.json')).json();
+  return { count: list.length, stale: list.some((x) => x.id === 'stale') };
+}, version);
+check('plugin content is network-first, so an added template is not hidden by the cache',
+  fresh.count === 9 && !fresh.stale, JSON.stringify(fresh));
+
+// The reported path, end to end: a visitor whose worker cached the list before the new templates
+// existed opens the picker from the toolbar. The fetch above proves the worker's branch; this
+// proves the plugin and the dialog on top of it, which is where the missing templates were seen.
+const INDEX = '/plugins/templates/content/index.json';
+// Let the worker finish writing the response the check above made it cache; otherwise its late
+// cache.put can overwrite the old list planted here and the check would pass without the fix.
+await p.waitForTimeout(500);
+const planted = await p.evaluate(async ([version, index]) => {
+  const c = await caches.open(version);
+  const stale = () => new Response('[{"id":"stale","name":"Stale template","file":"stale.html"}]',
+    { headers: { 'content-type': 'application/json' } });
+  const ids = async () => (await (await c.match(index)).json()).map((tpl) => tpl.id);
+  await c.put(index, stale());
+  // Read back until the old list is what the cache holds, so the picker really opens against it.
+  for (let i = 0; i < 40; i++) {
+    const now = await ids();
+    if (now.length === 1 && now[0] === 'stale') return now;
+    await c.put(index, stale());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  return ids();
+}, [version, INDEX]);
+check('the worker holds an old template list before the picker opens',
+  planted.length === 1 && planted[0] === 'stale', JSON.stringify(planted));
+
+await p.locator('button[aria-label="Insert"]').first().click();
+// The toolbar menu is portalled to the body, so it is not inside the editor element.
+await p.locator('[role="menuitemradio"]:has-text("Templates"), [role="menuitem"]:has-text("Templates")')
+  .first().click();
+await p.waitForSelector('.aurora-tpl-tile', { timeout: 10000 });
+const tiles = await p.$$eval('.aurora-tpl-tile', (els) => els.map((el) => el.getAttribute('aria-label')));
+const added = ['Product email', 'Product grid', 'Newsletter', 'Announcement', 'Receipt'];
+check('the picker behind the old cache lists every template',
+  tiles.length === 9 && added.every((name) => tiles.indexOf(name) !== -1) && tiles.indexOf('Stale template') === -1,
+  JSON.stringify(tiles));
+const rewritten = await p.evaluate(async ([version, index]) => {
+  const c = await caches.open(version);
+  return (await (await c.match(index)).json()).length;
+}, [version, INDEX]);
+check('opening the picker replaces the old cached list', rewritten === 9, String(rewritten));
+await p.keyboard.press('Escape');
+await p.waitForSelector('.aurora-tpl-tile', { state: 'detached', timeout: 8000 }).catch(() => {});
+
 // The point of the cache is to serve without a network. Fetch a cached asset with the network off.
 await ctx.setOffline(true);
 const offline = await p.evaluate(async () => {
@@ -65,6 +120,17 @@ const offline = await p.evaluate(async () => {
 });
 await ctx.setOffline(false);
 check('a cached editor asset is served with the network off', offline);
+
+// The content that was just revalidated still answers when the network is gone.
+await ctx.setOffline(true);
+const offlineContent = await p.evaluate(async () => {
+  try {
+    const list = await (await fetch('/plugins/templates/content/index.json')).json();
+    return list.length;
+  } catch (e) { return 0; }
+});
+await ctx.setOffline(false);
+check('cached plugin content is still served offline', offlineContent === 9, String(offlineContent));
 
 await p.evaluate(async (version) => { await caches.delete(version); }, version);
 await b.close();

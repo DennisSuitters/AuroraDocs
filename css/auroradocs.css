@@ -949,6 +949,15 @@ dialog.aurorabox .aurora-dialog[data-open-transition] .aurora-dialog-box {
   .aurora-gf-search, .aurora-gf-cat { box-sizing: border-box; width: 100%; min-height: 36px; padding: 6px 10px; border: 1px solid var(--aurora-border); border-radius: 4px; background: var(--aurora-bg); color: inherit; font: inherit; }
   .aurora-tpl-form input { font: inherit; padding: 6px 8px; border: 1px solid var(--aurora-border); border-radius: 4px; background: var(--aurora-bg); color: inherit; width: 100%; box-sizing: border-box; }
   .aurora-tpl-form .aurora-tpl-image > input { flex: 1 1 auto; min-width: 0; width: auto; }
+  /* A picked image shows a thumbnail and a clear button beside the path. */
+  .aurora-tpl-form .aurora-tpl-image > .aurora-tpl-preview,
+  .aurora-tpl-form .aurora-tpl-image > .aurora-tpl-clear { flex: 0 0 auto; }
+  .aurora-tpl-form .aurora-tpl-preview { width: 30px; height: 30px; object-fit: cover; border-radius: 4px; border: 1px solid var(--aurora-border); background: var(--aurora-tb-bg); }
+  .aurora-tpl-form .aurora-tpl-preview[hidden] { display: none; }
+  .aurora-tpl-form .aurora-tpl-clear { font: inherit; line-height: 1; padding: 6px 8px; color: inherit; background: none; border: 1px solid var(--aurora-border); border-radius: 4px; cursor: pointer; }
+  .aurora-tpl-form .aurora-tpl-clear[hidden] { display: none; }
+  .aurora-tpl-form .aurora-tpl-clear:focus-visible, .aurora-tpl-search:focus-visible { outline: 2px solid var(--aurora-accent); outline-offset: 2px; }
+  .aurora-tpl-search { box-sizing: border-box; width: 100%; min-height: 34px; padding: 6px 9px; font: inherit; color: var(--aurora-fg); background: var(--aurora-bg); border: 1px solid var(--aurora-border); border-radius: 4px; }
   .aurora-img-source input { flex: 1 1 0; min-width: 0; }
   .aurora-link-suggest-box input[type="search"] { width: 100%; box-sizing: border-box; min-height: 30px; padding: 4px 8px; border: 1px solid var(--aurora-border); border-radius: 4px; background: inherit; color: inherit; font: inherit; }
   .aurora-tpl-mode-opt input, .aurora-snippets-mode-opt input { width: 16px; height: 16px; margin: 0; cursor: pointer; }
@@ -1046,7 +1055,8 @@ code { overflow-wrap: anywhere; }
   flex: 1 1 auto; min-height: 0; overflow: auto;
 }
 
-.aurora-tpl-grid[hidden], .aurora-tpl-form[hidden] { display: none; }
+.aurora-tpl-grid[hidden], .aurora-tpl-form[hidden], .aurora-tpl-search[hidden], .aurora-tpl-tile[hidden] { display: none; }
+.aurora-tpl-search { margin-bottom: 8px; }
 .aurora-tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; align-content: start; }
 .aurora-tpl-tile { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid var(--aurora-border); border-radius: 6px; background: var(--aurora-bg); color: inherit; font: inherit; cursor: pointer; text-align: left; }
 .aurora-tpl-tile:hover, .aurora-tpl-tile:focus-visible { border-color: var(--aurora-accent); outline: none; background: var(--aurora-btn-hover); }
@@ -1058,6 +1068,24 @@ code { overflow-wrap: anywhere; }
 .aurora-tpl-status { color: var(--aurora-muted, #5f6673); font-size: 13px; min-height: 1em; margin: 0; }
 .aurora-tpl-status:empty { display: none; }
 .aurora-tpl-form .aurora-tpl-image > button { flex: 0 0 auto; }
+.aurora-tpl-email-note { margin: 0 0 8px; color: var(--aurora-muted, #5f6673); font-size: 13px; }
+.aurora-tpl-email-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 10px; }
+.aurora-tpl-email-options input[type="text"] { padding: 6px 8px; border: 1px solid var(--aurora-border); border-radius: 6px; background: var(--aurora-bg); color: var(--aurora-fg); font: inherit; min-width: 0; }
+.aurora-tpl-email-check { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--aurora-fg); }
+.aurora-tpl-email-check input { margin: 0; }
+.aurora-tpl-email-meta { margin: 6px 0 0; color: var(--aurora-muted, #5f6673); font-size: 13px; }
+.aurora-tpl-email-meta.aurora-tpl-email-warn { color: #b45309; }
+.aurora-dialog.aurora-theme-dark .aurora-tpl-email-meta.aurora-tpl-email-warn { color: #fbbf24; }
+.aurora-tpl-email { display: block; width: 100%; min-height: 220px; box-sizing: border-box; padding: 10px; border: 1px solid var(--aurora-border); border-radius: 6px; background: var(--aurora-bg); color: var(--aurora-fg); font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; resize: vertical; }
+.aurora-tpl-email-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.aurora-tpl-email-preview { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; margin: 0 0 10px; }
+.aurora-tpl-email-preview[hidden] { display: none; }
+.aurora-tpl-email-width[aria-pressed="true"] { border-color: var(--aurora-accent, #4f46e5); color: var(--aurora-accent, #4f46e5); }
+.aurora-tpl-email-frame { height: 420px; max-width: 100%; border: 1px solid var(--aurora-border); border-radius: 8px; background: #fff; }
+.aurora-tpl-section { display: contents; }
+.aurora-tpl-group { margin: 10px 0 6px; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--aurora-muted, #5f6673); grid-column: 1 / -1; }
+.aurora-tpl-note { margin: 0 0 8px; color: var(--aurora-muted, #5f6673); font-size: 13px; }
+.aurora-tpl-live { margin: 10px 0 0; padding: 12px; border: 1px solid var(--aurora-border); border-radius: 8px; background: var(--aurora-bg); max-height: 340px; overflow: auto; }
 
 /* Email and newsletter template cards. The sanitiser rejects `aurora-` classes on inserted
    content, so these use the `ad-` prefix; the same rules style the editor and rendered output. */
@@ -1091,6 +1119,11 @@ code { overflow-wrap: anywhere; }
   display: inline-block; margin: 4px 0; padding: 9px 16px; border-radius: 6px;
   background: var(--aurora-accent, #4f46e5); color: #fff; font-weight: 600; text-decoration: none;
 }
+/* The newsletter footer: small muted text and a plain underlined link, not a second button. */
+.aurora-editable .ad-email-footer,
+.aurora-render .ad-email-footer { margin: 24px 0 0; padding: 16px 0 0; border-top: 1px solid var(--aurora-border, #cbd5e1); color: var(--aurora-muted, #5f6673); font-size: 13px; }
+.aurora-editable .ad-email .ad-email-footer a,
+.aurora-render .ad-email .ad-email-footer a { display: inline; margin: 0; padding: 0; border-radius: 0; background: none; color: inherit; font-weight: 400; text-decoration: underline; }
 /* The cell reset above (`.ad-email td`) outranks a bare `.ad-email-card`, so the card and
    media selectors carry the email ancestor to stay above it. */
 .aurora-editable .ad-email .ad-email-card,
@@ -1126,6 +1159,64 @@ code { overflow-wrap: anywhere; }
 .aurora-editable .ad-email-details tr:last-child td,
 .aurora-render .ad-email-details tr:last-child th,
 .aurora-render .ad-email-details tr:last-child td { border-bottom: 0; }
+/* Narrow panes and phones: the card and column tables stack instead of squeezing three product
+   cards into ~80px each. The cells become blocks, so the column widths and dividers drop away. */
+@media (max-width: 600px) {
+  .aurora-editable .ad-email,
+  .aurora-render .ad-email { padding: 16px; }
+  .aurora-editable table.ad-email-grid,
+  .aurora-render table.ad-email-grid { border-spacing: 0; }
+  .aurora-editable table.ad-email-grid > tbody,
+  .aurora-editable table.ad-email-grid > tbody > tr,
+  .aurora-editable table.ad-email-card > tbody,
+  .aurora-editable table.ad-email-card > tbody > tr,
+  .aurora-editable table.ad-email-columns > tbody,
+  .aurora-editable table.ad-email-columns > tbody > tr,
+  .aurora-render table.ad-email-grid > tbody,
+  .aurora-render table.ad-email-grid > tbody > tr,
+  .aurora-render table.ad-email-card > tbody,
+  .aurora-render table.ad-email-card > tbody > tr,
+  .aurora-render table.ad-email-columns > tbody,
+  .aurora-render table.ad-email-columns > tbody > tr { display: block; }
+  .aurora-editable table.ad-email-grid > tbody > tr > td.ad-email-card,
+  .aurora-editable table.ad-email-card > tbody > tr > td,
+  .aurora-editable table.ad-email-columns > tbody > tr > td,
+  .aurora-render table.ad-email-grid > tbody > tr > td.ad-email-card,
+  .aurora-render table.ad-email-card > tbody > tr > td,
+  .aurora-render table.ad-email-columns > tbody > tr > td { display: block; width: auto; box-sizing: border-box; }
+  .aurora-editable table.ad-email-grid > tbody > tr > td.ad-email-card,
+  .aurora-render table.ad-email-grid > tbody > tr > td.ad-email-card { margin: 0 0 12px; }
+  .aurora-editable table.ad-email-grid > tbody > tr > td.ad-email-card:last-child,
+  .aurora-render table.ad-email-grid > tbody > tr > td.ad-email-card:last-child { margin-bottom: 0; }
+  .aurora-editable table.ad-email-columns > tbody > tr > td,
+  .aurora-render table.ad-email-columns > tbody > tr > td { padding: 0 0 12px; }
+  .aurora-editable table.ad-email-columns > tbody > tr > td + td,
+  .aurora-render table.ad-email-columns > tbody > tr > td + td {
+    padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--aurora-border, #cbd5e1);
+  }
+  .aurora-editable .ad-email .ad-email-media,
+  .aurora-render .ad-email .ad-email-media { width: auto; }
+  .aurora-editable .ad-email-media img,
+  .aurora-render .ad-email-media img { max-width: 200px; }
+}
+/* Printing and PDF: browsers drop background colours unless the user turns them on, which would
+   print the CTA as white text on white paper. Borders and text carry the design instead. */
+@media print {
+  .aurora-editable .ad-email,
+  .aurora-render .ad-email { max-width: none; margin: 0; padding: 0; border-color: #8a8f98; background: #fff; color: #000; }
+  .aurora-editable .ad-email strong,
+  .aurora-render .ad-email strong { color: #000; }
+  .aurora-editable .ad-email a,
+  .aurora-render .ad-email a { padding: 6px 12px; border: 1px solid #000; background: none; color: #000; }
+  .aurora-editable .ad-email .ad-email-footer a,
+  .aurora-render .ad-email .ad-email-footer a { padding: 0; border: 0; color: #000; }
+  .aurora-editable .ad-email .ad-email-card,
+  .aurora-render .ad-email .ad-email-card { background: none; border-color: #8a8f98; }
+  .aurora-editable .ad-email .ad-email-media,
+  .aurora-render .ad-email .ad-email-media { background: none; }
+  .aurora-editable .ad-email-media img,
+  .aurora-render .ad-email-media img { border: 1px solid #8a8f98; }
+}
 
 /* Responsive: narrow screens and touch devices */
 @media (max-width: 640px) {

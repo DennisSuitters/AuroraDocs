@@ -132,8 +132,8 @@
       "contentFiles": [
         {
           "name": "announcement.html",
-          "bytes": 330,
-          "sha256": "824415349aaed578bb7ee720c18b63dab4480a98bb7dd83bc4104594a24a8b8b"
+          "bytes": 508,
+          "sha256": "85e406dbdc528f4c1dc923d78cbd895f77a8ed0ba6cf93c97a4d02382216f4e5"
         },
         {
           "name": "announcement.svg",
@@ -142,8 +142,8 @@
         },
         {
           "name": "index.json",
-          "bytes": 981,
-          "sha256": "f533c4c0d7408ceb000ab1fd30f287cde3cb7317a3cc6e8da893fbc7a6b738f7"
+          "bytes": 1751,
+          "sha256": "da86a853e32ea11afbf2214f7cb3398e25cc9cb25399ed278e7d72b48c744977"
         },
         {
           "name": "invoice.html",
@@ -187,8 +187,8 @@
         },
         {
           "name": "newsletter.html",
-          "bytes": 398,
-          "sha256": "5531a3b8d5f82d5a7e20928e6f7ffe46c0f2dc7f9eb4a24d3edf276ac3ed7aa7"
+          "bytes": 572,
+          "sha256": "cbe962789bde1768ba6567d2504ac5ec604ac88b4c6acba4f07ef199234a3ce2"
         },
         {
           "name": "newsletter.svg",
@@ -197,8 +197,8 @@
         },
         {
           "name": "product-email.html",
-          "bytes": 458,
-          "sha256": "3702ce5da577f2a8d4fb0ad010e3ac323a06004df293954939b58606bed2839f"
+          "bytes": 637,
+          "sha256": "64c5d6689fc45057021dbb97522d519ab1f355af4740f41458a2a3bb535a3455"
         },
         {
           "name": "product-email.svg",
@@ -207,24 +207,34 @@
         },
         {
           "name": "product-grid.html",
-          "bytes": 810,
-          "sha256": "7d95798a6ef77c33f1908c28c9671a40ae6542705065396e79920adf23dc0e47"
+          "bytes": 981,
+          "sha256": "9e2adae0568256a800289d29c27e6f68ba3b62ad343b0805ff4ce02bb9cfd15b"
         },
         {
           "name": "product-grid.svg",
           "bytes": 601,
           "sha256": "b92d32e6910b02ee51550abf0cca3f8af10b036cd9cc50bec33ccf542fb1712d"
+        },
+        {
+          "name": "receipt.html",
+          "bytes": 1013,
+          "sha256": "314a0f02c541d7e4182510b01a72cd8653c47707e28887ce4485200c8e6d33ff"
+        },
+        {
+          "name": "receipt.svg",
+          "bytes": 772,
+          "sha256": "cdff871a92b104f3090a893a1058911cfd3dab2c2b6682ccc8af464239b1a2c5"
         }
       ],
       "source": {
         "name": "templates/aurora-templates.js",
-        "bytes": 15866,
-        "sha256": "a5e02def457bf5c1170d2d8b077baedd7a343b355b6e8ecaa364e0bf92adccb8"
+        "bytes": 68541,
+        "sha256": "62bfe9b80627e67d1cdd8b510ac7cfe36ae1f27f80b388a1b02f960b542ff7b1"
       },
       "min": {
         "name": "templates/aurora-templates.min.js",
-        "bytes": 8542,
-        "sha256": "af2760ee40b6b1548a6f4779538b09baace8669049bf1c4ab2b27839cc6c79b3"
+        "bytes": 38304,
+        "sha256": "18adf144d5b90095abe4fcd6b863df9f6f77625c7a47154ee35a2e3bf7249ca4"
       }
     },
     {
