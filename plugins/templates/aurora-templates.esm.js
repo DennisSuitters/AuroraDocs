@@ -52,7 +52,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       templatesEmailCopyText: 'Copy text', templatesEmailTextCopied: 'Plain text copied.',
       templatesEmailDownload: 'Download', templatesEmailPreview: 'Preview',
       templatesEmailNone: 'There is no email layout here. Insert an email template first.',
-      templatesEmailPreviewBlocked: 'The browser blocked the preview window.',
+      templatesEmailBrand: 'Brand colour', templatesEmailLayout: 'Email layout',
+      templatesEmailLoadImages: 'Load images',
+      templatesEmailLocal: '{n} links or images that point at this computer or a local network',
+      templatesEmailTagsFile: 'Merge tags (CSV)',
       templatesActionLabel: 'When inserting', templatesModeInsert: 'Insert at the cursor', templatesModeReplace: 'Replace the whole document',
       fieldLabel_invoice_number: 'Invoice number', fieldLabel_customer_name: 'Customer name',
       fieldLabel_customer_address: 'Customer address', fieldLabel_item: 'Item',
@@ -124,7 +127,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       templatesEmailCopyText: 'Text kopieren', templatesEmailTextCopied: 'Reiner Text kopiert.',
       templatesEmailDownload: 'Herunterladen', templatesEmailPreview: 'Vorschau',
       templatesEmailNone: 'Hier ist kein E-Mail-Layout. Fügen Sie zuerst eine E-Mail-Vorlage ein.',
-      templatesEmailPreviewBlocked: 'Der Browser hat das Vorschaufenster blockiert.',
+      templatesEmailBrand: 'Markenfarbe', templatesEmailLayout: 'E-Mail-Layout',
+      templatesEmailLoadImages: 'Bilder laden',
+      templatesEmailLocal: '{n} Links oder Bilder, die auf diesen Rechner oder ein lokales Netzwerk zeigen',
+      templatesEmailTagsFile: 'Platzhalter (CSV)',
       templatesActionLabel: 'Beim Einfügen', templatesModeInsert: 'An der Schreibmarke einfügen', templatesModeReplace: 'Gesamtes Dokument ersetzen',
       fieldLabel_product_image_alt: 'Alternativtext des Produktbilds',
       fieldLabel_product_one_alt: 'Alternativtext des ersten Produktbilds',
@@ -251,6 +257,34 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     dark: { body: '#14171c', shell: '#1b1e24', fg: '#e6e8ec', line: '#3a4150',
       card: '#323945', accent: '#818cf8', strong: '#a5b4fc', muted: '#9aa3b2', ctaFg: '#111111' }
   };
+
+  /** Black or white, whichever stays readable on a colour. */
+  function inkOn(hex) {
+    var h = hex.replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var n = parseInt(h, 16);
+    var lum = 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255);
+    return lum > 150 ? '#111111' : '#ffffff';
+  }
+
+  /**
+   * A palette with the caller's brand overrides applied. Only plain hex values are taken: a palette
+   * ends up in attributes, so an arbitrary string from a page would become a broken declaration.
+   */
+  function paletteOf(dark, overrides) {
+    var base = PALETTES[dark ? 'dark' : 'light'];
+    var out = {};
+    Object.keys(base).forEach(function (k) { out[k] = base[k]; });
+    if (overrides && typeof overrides === 'object') {
+      Object.keys(base).forEach(function (k) {
+        var v = overrides[k];
+        if (typeof v === 'string' && /^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i.test(v.trim())) out[k] = v.trim();
+      });
+      // A brand colour moves the call to action's background, so its text has to move with it.
+      if (!overrides.ctaFg && out.accent !== base.accent) out.ctaFg = inkOn(out.accent);
+    }
+    return out;
+  }
 
   /** The inline declarations for one palette, keyed by the part of a layout they dress. */
   function styleMaps(p) {
@@ -486,7 +520,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
   /** The filled template with its styles inline, its classes gone and its tables set up for email. */
   function emailSafe(html, opts) {
     var o = opts || {};
-    var maps = styleMaps(PALETTES[o.dark ? 'dark' : 'light']);
+    var maps = styleMaps(paletteOf(o.dark, o.palette));
     var doc = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html');
     var root = doc.body.firstElementChild;
     if (!root) return '';
@@ -508,6 +542,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       // with border="0" on the image itself.
       if (el.tagName === 'TABLE') {
         el.setAttribute('cellpadding', '0'); el.setAttribute('cellspacing', '0'); el.setAttribute('border', '0');
+        // A table used for layout is presentational; the details table carries the reader's data
+        // and keeps its header cells announced as such.
+        if (el.classList.contains('ad-email-details')) el.removeAttribute('role');
+        else el.setAttribute('role', 'presentation');
       }
       if (el.tagName === 'IMG') {
         el.setAttribute('border', '0');
@@ -565,24 +603,38 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     return out.join('').replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   }
 
+  // A host a recipient cannot reach: this machine, a private range or a name that only resolves
+  // on the sender's own network. An export is for someone else's inbox, so these are dead links.
+  var LOCAL_HOST = /^(localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0|\[?::1\]?|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|[^/]+\.local)$/i;
+
+  /** True for a URL that only works where it was written. */
+  function isLocalUrl(value) {
+    var v = String(value || '').trim();
+    if (!v || v.indexOf('{{') !== -1 || v.charAt(0) === '#' || /^data:/i.test(v)) return false;
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(v)) return true;   // relative: resolved against wherever it was exported
+    try { return LOCAL_HOST.test(new URL(v).hostname); } catch (e) { return false; }
+  }
+
   /** What a sender needs to know before pasting: leftovers, unsafe links and the size that clips. */
   function emailReport(html) {
     var doc = new DOMParser().parseFromString(html, 'text/html');
     var merges = (String(html).match(/\{\{\s*[A-Za-z0-9_.\-]+\s*\}\}/g) || []).length;
-    var images = 0, links = 0, data = 0;
+    var images = 0, links = 0, data = 0, local = 0;
     Array.prototype.forEach.call(doc.querySelectorAll('img'), function (img) {
       if (!img.getAttribute('src') || !img.getAttribute('alt')) images++;
       // Gmail blocks a data: image outright, so it is reported even when it has a description.
       if (/^data:/i.test(img.getAttribute('src') || '')) data++;
+      if (isLocalUrl(img.getAttribute('src'))) local++;
     });
     Array.prototype.forEach.call(doc.querySelectorAll('a'), function (a) {
       var href = a.getAttribute('href') || '';
       // A merge tag is reported as one above, not as a link with an unusable scheme.
       if (href.indexOf('{{') !== -1) return;
       if (!/^(https?:|mailto:|tel:)/i.test(href)) links++;
+      if (isLocalUrl(href)) local++;
     });
     var bytes = typeof Blob === 'function' ? new Blob([html]).size : String(html).length;
-    return { merges: merges, images: images, links: links, data: data, bytes: bytes };
+    return { merges: merges, images: images, links: links, data: data, local: local, bytes: bytes };
   }
 
   /**
@@ -590,6 +642,15 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
    * layout classes survive the export for exactly these rules; a client that drops the block still
    * has the desktop inline styles, so the message degrades to the wide layout rather than to nothing.
    */
+  /** The dark-client declarations, once per selector a client of that kind understands. */
+  function darkRules(p, scope, body) {
+    return body + '{background-color:' + p.body + '!important;}'
+      + scope + '.ad-mail{background-color:' + p.shell + '!important;border-color:' + p.line + '!important;color:' + p.fg + '!important;}'
+      + scope + '.ad-email-card,' + scope + '.ad-email-media{background-color:' + p.card + '!important;border-color:' + p.line + '!important;}'
+      + scope + '.ad-mail strong{color:' + p.strong + '!important;}'
+      + scope + '.ad-email-footer{color:' + p.muted + '!important;border-top-color:' + p.line + '!important;}';
+  }
+
   function emailCSS(p, withDark) {
     var css = '@media (max-width:600px){'
       + '.ad-email-grid>tbody>tr>td,.ad-email-columns>tbody>tr>td,.ad-email-media{display:block!important;width:100%!important;box-sizing:border-box!important;}'
@@ -600,14 +661,13 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       + '.ad-email-media{padding:16px 16px 0!important;}'
       + '}';
     if (withDark) {
-      var d = PALETTES.dark;
-      css += '@media (prefers-color-scheme:dark){'
-        + 'body{background-color:' + d.body + '!important;}'
-        + '.ad-mail{background-color:' + d.shell + '!important;border-color:' + d.line + '!important;color:' + d.fg + '!important;}'
-        + '.ad-email-card,.ad-email-media{background-color:' + d.card + '!important;border-color:' + d.line + '!important;}'
-        + '.ad-mail strong{color:' + d.strong + '!important;}'
-        + '.ad-email-footer{color:' + d.muted + '!important;border-top-color:' + d.line + '!important;}'
-        + '}';
+      // Three transports: the media query for Apple Mail and clients that follow it, the attribute
+      // Outlook.com and the Gmail app add to <html>, and the marker the Gmail app puts before the
+      // body. A client that reads none of them keeps the light inline styles.
+      var d = paletteOf(true);
+      css += '@media (prefers-color-scheme:dark){' + darkRules(d, '', 'body') + '}'
+        + darkRules(d, '[data-ogsc] ', '[data-ogsc] body')
+        + darkRules(d, 'u + .body ', 'u + .body');
     }
     return css;
   }
@@ -628,8 +688,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
   /** A complete document to paste into a newsletter tool, not an editor insertion. */
   function emailDocument(html, name, opts) {
     var o = opts || {};
-    var pal = PALETTES[o.dark ? 'dark' : 'light'];
-    var lang = (document.documentElement && document.documentElement.lang) || 'en';
+    var pal = paletteOf(o.dark, o.palette);
+    // A German editor on an English page still writes a German message, so the editor's language
+    // wins over the page's when the dialog passes it.
+    var lang = o.lang || (document.documentElement && document.documentElement.lang) || 'en';
     var title = o.subject ? String(o.subject) : (name || 'Email');
     // The invisible filler after the preview text stops the client from pulling the first body line
     // into the inbox list beside it.
@@ -643,7 +705,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       + '<meta name="x-apple-disable-message-reformatting">\n'
       + '<title>' + escapeHTML(title) + '</title>\n'
       + '<style>\n' + emailCSS(pal, !o.dark) + '\n</style>\n'
-      + '</head>\n<body style="margin:0;padding:0;background-color:' + pal.body + ';">\n'
+      + '</head>\n<body class="body" style="margin:0;padding:0;background-color:' + pal.body + ';">\n'
       + preheader + emailSafe(html, o) + '\n</body>\n</html>\n';
   }
 
@@ -672,9 +734,46 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
        * preview text its export starts from. An entry without them keeps only the basics.
        */
       function normalise(x, base, thumb) {
+        var file = base ? resolveUrl(base, x.file) : x.file;
+        // A language may rename the tile, translate its subject and preview text, and name its own
+        // body file. A field it leaves out falls back to the English entry rather than to a blank.
+        var lang = {};
+        Object.keys(x.lang || {}).forEach(function (code) {
+          var v = x.lang[code] || {};
+          lang[String(code).toLowerCase()] = {
+            name: v.name || x.name,
+            subject: v.subject != null ? v.subject : (x.subject || ''),
+            preheader: v.preheader != null ? v.preheader : (x.preheader || ''),
+            file: v.file ? (base ? resolveUrl(base, v.file) : v.file) : file
+          };
+        });
         return { id: x.id || x.name, name: x.name, kind: x.kind === 'email' ? 'email' : 'document',
-          subject: x.subject || '', preheader: x.preheader || '',
-          thumb: thumb || '', file: base ? resolveUrl(base, x.file) : x.file };
+          subject: x.subject || '', preheader: x.preheader || '', lang: lang,
+          thumb: thumb || '', file: file };
+      }
+
+      /** The editor's own language, which decides which entry and body the picker uses. */
+      function pageLang() {
+        var lang = (ed.options && ed.options.lang) ||
+          (document.documentElement && document.documentElement.lang) || 'en';
+        return String(lang).toLowerCase().split(/[-_]/)[0];
+      }
+
+      /**
+       * One entry resolved for the editor's language: its name, body and starting subject. A
+       * template without an override for that language keeps English, and `localised` says so, so
+       * the picker can warn instead of letting the English body look like a bug.
+       */
+      function forLang(tpl) {
+        var code = pageLang(), v = (tpl.lang && tpl.lang[code]) || null;
+        return {
+          id: tpl.id, kind: tpl.kind, thumb: tpl.thumb,
+          name: v ? v.name : tpl.name,
+          file: v ? v.file : tpl.file,
+          subject: v ? v.subject : tpl.subject,
+          preheader: v ? v.preheader : tpl.preheader,
+          localised: !!v || code === 'en'
+        };
       }
 
       /** Loads the template list once, from an inline array or the index file. */
@@ -701,9 +800,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         return loading;
       }
 
-      /** Fetches one template's HTML. */
+      /** Fetches one template's HTML, in the editor's language when the entry carries one. */
       function loadFile(tpl) {
-        return fetch(tpl.file, { credentials: 'same-origin', cache: 'no-cache' }).then(function (r) {
+        return fetch(forLang(tpl).file, { credentials: 'same-origin', cache: 'no-cache' }).then(function (r) {
           if (!r.ok) throw new Error('HTTP ' + r.status);
           return r.text();
         });
@@ -729,10 +828,15 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         name: 'templatesEmailExport', label: 'templatesEmail', group: 'plugin',
         enabled: function (editor) { return !!emailBlock(editor); },
         run: function (editor) {
-          var node = emailBlock(editor);
-          if (!node) { editor.notify(t('templatesEmailNone'), 'error'); return; }
-          editor.openModal('templates-email', { title: 'templatesEmailTitle',
-            html: node.outerHTML, name: document.title || t('templatesTitle') });
+          var blocks = Array.prototype.slice.call(editor.editable.querySelectorAll('.ad-email'));
+          if (!blocks.length) { editor.notify(t('templatesEmailNone'), 'error'); return; }
+          var title = document.title || t('templatesTitle');
+          // A document can hold more than one layout; exporting the first without saying so is how
+          // the wrong newsletter gets sent, so every block is offered by name.
+          var layouts = blocks.map(function (block, i) {
+            return { name: title + (blocks.length > 1 ? ' ' + (i + 1) : ''), html: block.outerHTML };
+          });
+          editor.openModal('templates-email', { title: 'templatesEmailTitle', layouts: layouts });
         }
       });
 
@@ -834,19 +938,19 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             if (docs.length) grid.appendChild(section(t('templatesGroupDocs'), docs));
             if (email.length) grid.appendChild(section(t('templatesGroupEmail'), email));
             search.hidden = list.length < 4;
-            // The template bodies are English even when the interface is not, so say so rather
-            // than letting the first inserted German document read like a bug.
-            langNote.hidden = /^en\b/i.test(document.documentElement.lang || 'en');
+            // The list itself says nothing about language: the chosen entry does, once it is open.
+            langNote.hidden = true;
             filterTiles();
           }).catch(function () { status.textContent = t('templatesLoadError'); });
         }
 
         function tile(tpl) {
-          var btn = make('button', { type: 'button', class: 'aurora-tpl-tile', 'aria-label': tpl.name, title: tpl.name });
+          var shown = forLang(tpl).name;
+          var btn = make('button', { type: 'button', class: 'aurora-tpl-tile', 'aria-label': shown, title: shown });
           var img = tpl.thumb ? make('img', { src: tpl.thumb, alt: '', loading: 'lazy' })
                               : make('span', { class: 'aurora-tpl-noimg', 'aria-hidden': 'true', text: '📄' });
           btn.appendChild(img);
-          btn.appendChild(make('span', { class: 'aurora-tpl-name', text: tpl.name }));
+          btn.appendChild(make('span', { class: 'aurora-tpl-name', text: shown }));
           btn.addEventListener('click', function () { choose(tpl); });
           return btn;
         }
@@ -863,7 +967,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         function choose(tpl) {
           status.textContent = '';
           loadFile(tpl).then(function (html) {
-            current = tpl; currentHTML = html;
+            current = forLang(tpl); currentHTML = html;
+            // A template with no body for this language (a custom index entry, or a document
+            // layout nobody translated) says so here, where it is about to be inserted.
+            langNote.hidden = current.localised;
             showForm(placeholdersOf(html));
           }).catch(function () { status.textContent = t('templatesFileError'); });
         }
@@ -1008,8 +1115,12 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       // shown once and copied, downloaded or previewed, never inserted back into the page.
       ed.registerModal('templates-email', function (api, opts) {
         var o = opts || {};
-        var fragment = String(o.html || '');
-        var name = String(o.name || '');
+        // One layout from the picker, or every layout in the document when the command looked them
+        // up; the select below only appears when there is a choice.
+        var layouts = Array.isArray(o.layouts) && o.layouts.length ? o.layouts : null;
+        var fragment = String(layouts ? layouts[0].html || '' : o.html || '');
+        var name = String(layouts ? layouts[0].name || '' : o.name || '');
+        var palette = null;
         var note = make('p', { class: 'aurora-tpl-email-note', text: t('templatesEmailNote') });
         var options = make('div', { class: 'aurora-tpl-email-options' });
         var subject = make('input', { type: 'text', class: 'aurora-tpl-email-subject',
@@ -1018,11 +1129,36 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         var preheader = make('input', { type: 'text', class: 'aurora-tpl-email-preheader',
           placeholder: t('templatesEmailPreheader'), 'aria-label': t('templatesEmailPreheader') });
         preheader.value = o.preheader || '';
+        var layoutPick = null;
+        if (layouts && layouts.length > 1) {
+          layoutPick = make('select', { class: 'aurora-tpl-email-layout',
+            'aria-label': t('templatesEmailLayout') });
+          layouts.forEach(function (l, i) {
+            layoutPick.appendChild(make('option', { value: String(i), text: l.name }));
+          });
+          layoutPick.addEventListener('change', function () {
+            var chosen = layouts[Number(layoutPick.value)] || layouts[0];
+            fragment = String(chosen.html || '');
+            name = String(chosen.name || '');
+            render();
+          });
+        }
         var dark = make('input', { type: 'checkbox', class: 'aurora-tpl-email-dark' });
         var darkWrap = make('label', { class: 'aurora-tpl-email-check' },
           [dark, make('span', { text: t('templatesEmailDark') })]);
+        var brand = make('input', { type: 'color', class: 'aurora-tpl-email-brand',
+          'aria-label': t('templatesEmailBrand') });
+        brand.value = '#4f46e5';
+        var brandWrap = make('label', { class: 'aurora-tpl-email-check' },
+          [brand, make('span', { text: t('templatesEmailBrand') })]);
+        // A preview must not tell the sender's server that the message was opened: remote images
+        // stay blocked until the reader asks for them.
+        var loadImages = make('input', { type: 'checkbox', class: 'aurora-tpl-email-images' });
+        var imagesWrap = make('label', { class: 'aurora-tpl-email-check' },
+          [loadImages, make('span', { text: t('templatesEmailLoadImages') })]);
+        if (layoutPick) options.appendChild(layoutPick);
         options.appendChild(subject); options.appendChild(preheader);
-        options.appendChild(darkWrap);
+        options.appendChild(darkWrap); options.appendChild(brandWrap); options.appendChild(imagesWrap);
         var area = make('textarea', { class: 'aurora-tpl-email', readonly: 'readonly', rows: '14',
           spellcheck: 'false', 'aria-label': t('templatesEmailTitle') });
         var meta = make('p', { class: 'aurora-tpl-email-meta', role: 'status' });
@@ -1052,25 +1188,45 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
         /** Rebuilds the document from the options, and reports what a sender should know. */
         function render() {
-          area.value = emailDocument(fragment, name, { dark: dark.checked,
+          area.value = emailDocument(fragment, name, { lang: pageLang(), dark: dark.checked, palette: palette,
             subject: subject.value.trim(), preheader: preheader.value.trim() });
-          if (!previewPane.hidden) frame.srcdoc = area.value;
+          if (!previewPane.hidden) frame.srcdoc = previewDoc(area.value);
           var report = emailReport(area.value);
           var bits = [msg('templatesEmailSize', { kb: (report.bytes / 1024).toFixed(1) })];
           if (report.merges) bits.push(msg('templatesEmailMerge', { n: report.merges }));
           if (report.images) bits.push(msg('templatesEmailImages', { n: report.images }));
           if (report.data) bits.push(msg('templatesEmailData', { n: report.data }));
           if (report.links) bits.push(msg('templatesEmailLinks', { n: report.links }));
+          if (report.local) bits.push(msg('templatesEmailLocal', { n: report.local }));
           if (report.bytes > 102400) bits.push(t('templatesEmailOver'));
           meta.textContent = bits.join(' · ');
           meta.classList.toggle('aurora-tpl-email-warn',
             report.merges > 0 || report.images > 0 || report.data > 0 || report.links > 0
-              || report.bytes > 102400);
+              || report.local > 0 || report.bytes > 102400);
+        }
+
+        /**
+         * The preview with every remote image blocked, so opening it does not tell the sender's
+         * server that the message was read; the checkbox lifts the block.
+         */
+        function previewDoc(html) {
+          if (loadImages.checked) return html;
+          return String(html).replace(/<head>/i,
+            '<head><meta http-equiv="Content-Security-Policy" content="img-src data:">');
         }
 
         subject.addEventListener('input', render);
         preheader.addEventListener('input', render);
         dark.addEventListener('change', render);
+        brand.addEventListener('input', function () {
+          // The brand colour moves the accent and the emphasis together, so a dark export keeps its
+          // contrast instead of pairing a light brand with inherited text.
+          palette = { accent: brand.value, strong: brand.value };
+          render();
+        });
+        loadImages.addEventListener('change', function () {
+          if (!previewPane.hidden) frame.srcdoc = previewDoc(area.value);
+        });
 
         var close = make('button', { type: 'button', class: 'aurora-secondary', text: t('close') });
         close.addEventListener('click', api.close);
@@ -1090,8 +1246,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         copyText.addEventListener('click', function () {
           clip(emailText(area.value), function () { status.textContent = t('templatesEmailTextCopied'); });
         });
-        var slug = (name || 'email').replace(/[^\w.-]+/g, '-').toLowerCase();
         function save(blob, extension) {
+          var slug = (name || 'email').replace(/[^\w.-]+/g, '-').toLowerCase();
           var url = URL.createObjectURL(blob);
           var link = make('a', { href: url, download: slug + extension });
           api.body.appendChild(link);
@@ -1106,26 +1262,55 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         // A .eml opens in a mail client with a double click, which is the only way to see what
         // Outlook, Apple Mail or Thunderbird will actually draw.
         var eml = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesEmailEml') });
+        /** RFC 2047, because a header is not UTF-8 even when the body is. */
+        function headerValue(text) {
+          // A header cannot hold a line break, and a non-ASCII one has to be encoded as a word.
+          var value = String(text || 'Email').replace(/[\r\n]+/g, ' ');
+          if (!/^[\x20-\x7e]*$/.test(value)) {
+            var bytes = new TextEncoder().encode(value), bin = '';
+            for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+            return '=?UTF-8?B?' + btoa(bin) + '?=';
+          }
+          return value;
+        }
         eml.addEventListener('click', function () {
-          var header = 'Subject: ' + (subject.value.trim() || name || 'Email') + '\r\n'
+          // The text part is the same one Copy text offers, so a client that prefers plain text
+          // still shows a readable message while the HTML part keeps the layout.
+          var boundary = 'aurora-' + Date.now().toString(36);
+          var header = 'Subject: ' + headerValue(subject.value.trim() || name) + '\r\n'
             + 'Date: ' + new Date().toUTCString() + '\r\n'
             + 'MIME-Version: 1.0\r\n'
+            + 'Content-Type: multipart/alternative; boundary="' + boundary + '"\r\n\r\n'
+            + '--' + boundary + '\r\n'
+            + 'Content-Type: text/plain; charset=utf-8\r\n'
+            + 'Content-Transfer-Encoding: 8bit\r\n\r\n'
+            + emailText(area.value) + '\r\n'
+            + '--' + boundary + '\r\n'
             + 'Content-Type: text/html; charset=utf-8\r\n'
-            + 'Content-Transfer-Encoding: 8bit\r\n\r\n';
-          save(new Blob([header + area.value], { type: 'message/rfc822' }), '.eml');
+            + 'Content-Transfer-Encoding: 8bit\r\n\r\n'
+            + area.value + '\r\n'
+            + '--' + boundary + '--\r\n';
+          save(new Blob([header], { type: 'message/rfc822' }), '.eml');
         });
         // The names still have to be entered in the sending tool, so the list is copyable here.
         var tags = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesEmailTags') });
         tags.addEventListener('click', function () {
           clip(emailTags(o.source || fragment, o.values), function () { status.textContent = t('templatesEmailTagsCopied'); });
         });
+        // The same rows as a file, for a sending tool that imports a recipient list rather than a
+        // paste.
+        var tagsFile = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesEmailTagsFile') });
+        tagsFile.addEventListener('click', function () {
+          save(new Blob([emailTags(o.source || fragment, o.values)], { type: 'text/csv;charset=utf-8' }), '.csv');
+        });
         actions.appendChild(download); actions.appendChild(eml); actions.appendChild(tags);
+        actions.appendChild(tagsFile);
         var preview = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesEmailPreview') });
         preview.addEventListener('click', function () {
           previewPane.hidden = !previewPane.hidden;
           preview.setAttribute('aria-pressed', previewPane.hidden ? 'false' : 'true');
           if (previewPane.hidden) return;
-          frame.srcdoc = area.value;
+          frame.srcdoc = previewDoc(area.value);
         });
         phone.addEventListener('click', function () {
           frame.style.width = '320px';
@@ -1154,9 +1339,12 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         placeholders: placeholdersOf,
         /** A filled layout as a complete document with its styles inline, for an email tool. */
         emailHTML: emailDocument,
-        /** The palette a theme's export uses, as the declarations each part of a layout receives. */
-        emailStyles: function (theme) {
-          return styleMaps(PALETTES[theme === 'dark' ? 'dark' : 'light']);
+        /**
+         * The palette a theme's export uses, as the declarations each part of a layout receives.
+         * A caller can pass its own brand colours; only plain hex values are taken.
+         */
+        emailStyles: function (theme, overrides) {
+          return styleMaps(paletteOf(theme === 'dark', overrides));
         },
         /** The text-only part of an email, for the plain-text copy. */
         emailText: emailText,

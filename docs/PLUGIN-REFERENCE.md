@@ -202,13 +202,27 @@ Templates are listed in `plugins/templates/content/index.json`:
   { "id": "invoice", "name": "Invoice", "thumb": "invoice.svg", "file": "invoice.html" },
   { "id": "receipt", "name": "Receipt", "kind": "email",
     "subject": "Your receipt", "preheader": "Order {{order_number}}",
-    "thumb": "receipt.svg", "file": "receipt.html" }
+    "thumb": "receipt.svg", "file": "receipt.html",
+    "lang": { "de": { "name": "Beleg", "subject": "Ihr Beleg",
+      "preheader": "Bestellung {{order_number}}", "file": "receipt.de.html" } } }
 ]
 ```
 
 `kind` groups the tile under **Documents** or **Email layouts** (`email`); an entry without it is a
   document. `subject` and `preheader` are what an email export starts with, so a receipt opens with
-  its own wording instead of a blank subject.
+  its own wording instead of a blank subject. The allowed fields are declared once in
+  `plugins/content-index.schema.json`, which `test/plugin-manifest.mjs` validates every declared
+  content folder against, so a new field is added there rather than in the test and again here.
+
+**Languages.** An entry may carry a `lang` object keyed by a language subtag (`de`, `fr`, `pt-br`).
+  Each language can rename the tile (`name`), translate its `subject` and `preheader`, and name its
+  own body `file`; a field it leaves out falls back to the English entry. The editor's `lang`
+  option decides which one the picker uses (the page's `<html lang>` only when the editor has no
+  `lang` of its own), so a German editor lists **Produkt-E-Mail**, **Ankündigung** and **Beleg**
+  with German subjects and inserts the German body. The shipped five email layouts have a German
+  entry; the four document templates are still English, and choosing one shows the note that its
+  text is English, beside the field labels in the page's language. A custom index with no German
+  entry behaves the same way rather than inserting English silently.
 
 Paths are relative to the index. Placeholder names may contain letters, digits, `_`, `-` and `.`. An
   empty field inserts an empty string. The templates load over HTTP, so serve the page rather than
@@ -231,9 +245,8 @@ Paths are relative to the index. Placeholder names may contain letters, digits, 
   rate-limited or blocked by the client. The picker splits the tiles into **Documents** and **Email
   layouts**, has a search box once the list holds four or more templates, and the arrow keys walk
   the thumbnails. While a form is open, the filled layout is drawn underneath the fields and follows
-  them as they are typed, so a wrong image path or link is visible before **Insert**. On a page that
-  is not English the picker says that the template text is English while the field labels follow the
-  page language. The index is re-read every time the
+  them as they are typed, so a wrong image path or link is visible before **Insert**. The index is
+  re-read every time the
   picker opens, and the offline worker serves plugin content network-first, so a template added to
   `index.json` appears on the next open rather than after a cache version bump.
 
@@ -262,25 +275,42 @@ Paths are relative to the index. Placeholder names may contain letters, digits, 
   - sets `cellpadding="0" cellspacing="0" border="0"` on every table and `border="0"` on every
     image, and gives images a `width` attribute as well as `max-width`, because Outlook sizes them
     from the attribute and ignores `object-fit`;
-  - keeps only the layout's own `ad-email*` classes (plus `ad-mail` on the shell cell) and drops
-    every other class, then adds a small `<style>` block with the narrow-screen rules and a dark
-    client's overrides. A client that drops the block falls back to the wide inline layout;
+  - marks every layout table `role="presentation"` while the event-details table keeps its header
+    cells, so a screen reader reads the message rather than announcing layout rows;
+  - keeps only the layout's own `ad-email*` classes (plus `ad-mail` on the shell cell and `body` on
+    the body) and drops every other class, then adds a small `<style>` block with the narrow-screen
+    rules and a dark client's overrides. The dark rules are written three times: inside
+    `prefers-color-scheme` for Apple Mail, under `[data-ogsc]` for Outlook.com and the Gmail app,
+    and under `u + .body` for the Gmail app's own marker. A client that drops the block falls back
+    to the wide inline layout;
   - makes relative image and link URLs absolute against the page, so an inbox can follow them;
   - keeps an empty form field as its `{{name}}` merge tag instead of shipping a blank image or
     link, and reports how many are left;
   - offers a **Dark palette**, a **subject** and a **preview text** line. The subject and preview
     text start from the index entry's `subject` and `preheader`. The preview text is padded with
     invisible characters so the first body line cannot follow it in the inbox list;
+  - offers a **Brand colour**: the accent, the emphasis colour and the button background move to
+    it, and the label on the button switches between black and white so a pale brand stays
+    readable. The same override is available to a host through `emailHTML(..., { palette })`;
+  - asks which layout to export when the document holds more than one `ad-email` block, naming the
+    choices after the page title, instead of silently taking the first one;
   - previews the document inside the dialog at **Phone** (320px) or **Desktop** (640px) width, so
-    the narrow rules can be seen without a mail client;
+    the narrow rules can be seen without a mail client. Remote images stay blocked until **Load
+    images** is ticked, so opening the preview does not fire the sender's tracking pixels;
   - reports images without a source or description, `data:` images (Gmail blocks them), links that
-    are not `http(s)`, `mailto` or `tel`, and the byte size, because Gmail clips past about 102 KB;
+    are not `http(s)`, `mailto` or `tel`, links and images that point at this computer or a private
+    network (a relative URL becomes a loopback address and works for nobody else), and the byte
+    size, because Gmail clips past about 102 KB;
   - copies the HTML, copies a plain-text part written as `Label: value` rows for tables, copies the
-    merge tags as CSV (`tag,"value typed"`) for the sending tool, downloads an `.html` file,
-    downloads an `.eml` that opens in a mail client, or shows the preview.
+    merge tags as CSV (`tag,"value typed"`) for the sending tool, downloads that list as a `.csv`
+    file, downloads an `.html` file, downloads an `.eml` that opens in a mail client, or shows the
+    preview. The `.eml` is a `multipart/alternative` message with the same plain-text part beside
+    the HTML, and a non-ASCII subject is encoded as an RFC 2047 word.
 
   It is still a snapshot: a client can drop what it does not support, so send it to yourself and
-  check it in the client you use. What each client keeps:
+  check it in the client you use. The dark rules are written for more than one client family, but
+  no rendering has been recorded from a real inbox; the table below describes what each client is
+  documented to keep, not what a test verified. What each client keeps:
 
   | Client | What survives | What degrades |
   | --- | --- | --- |
@@ -331,12 +361,14 @@ The plugin instance also exposes what the dialog uses: `placeholders(html)` retu
   names in order, `fill(html, values)` fills them with escaped values, and
   `emailHTML(html, name, options)` builds the document the **Email HTML** export shows, so a host
   page can produce the same output without opening the dialog. `options` takes `subject`,
-  `preheader` and `dark`, plus `stack: true` for a static single-column document instead of the
-  narrow-screen rules. `emailText(html)` returns the plain-text part, `emailReport(html)` the
-  leftover merge tags, images without a source or description, `data:` images, unsafe links and the
-  byte size, `emailTags(html, values)` the placeholders as `tag,"value"` CSV rows for the sending
-  tool, and `emailStyles(theme)` the declarations each part of a layout receives for `'light'` or
-  `'dark'`. `emailClasses` lists the `ad-` classes it styles.
+  `preheader`, `dark`, `lang` and `palette` (a map of hex overrides such as `{ accent: '#0f766e' }`), plus
+  `stack: true` for a static single-column document instead of the narrow-screen rules.
+  `emailText(html)` returns the plain-text part, `emailReport(html)` the leftover merge tags, images
+  without a source or description, `data:` images, unsafe links, links and images pointing at a
+  local or private address (`local`), and the byte size, `emailTags(html, values)` the placeholders
+  as `tag,"value"` CSV rows for the sending tool, and `emailStyles(theme, overrides)` the
+  declarations each part of a layout receives for `'light'` or `'dark'`, with the same hex
+  overrides. `emailClasses` lists the `ad-` classes it styles.
 
 ### Blocks plugin
 

@@ -1073,6 +1073,8 @@ code { overflow-wrap: anywhere; }
 .aurora-tpl-email-options input[type="text"] { padding: 6px 8px; border: 1px solid var(--aurora-border); border-radius: 6px; background: var(--aurora-bg); color: var(--aurora-fg); font: inherit; min-width: 0; }
 .aurora-tpl-email-check { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--aurora-fg); }
 .aurora-tpl-email-check input { margin: 0; }
+.aurora-tpl-email-layout { grid-column: 1 / -1; padding: 6px 8px; border: 1px solid var(--aurora-border); border-radius: 6px; background: var(--aurora-bg); color: var(--aurora-fg); font: inherit; min-width: 0; }
+.aurora-tpl-email-brand { width: 32px; height: 22px; padding: 0; border: 1px solid var(--aurora-border); border-radius: 4px; background: none; }
 .aurora-tpl-email-meta { margin: 6px 0 0; color: var(--aurora-muted, #5f6673); font-size: 13px; }
 .aurora-tpl-email-meta.aurora-tpl-email-warn { color: #b45309; }
 .aurora-dialog.aurora-theme-dark .aurora-tpl-email-meta.aurora-tpl-email-warn { color: #fbbf24; }

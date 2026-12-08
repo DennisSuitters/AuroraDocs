@@ -199,7 +199,14 @@ const exportDoc = await p.evaluate(async () => {
     src: img && img.getAttribute('src'),
     meta: meta && meta.textContent,
     optionFields: document.querySelectorAll('.aurora-tpl-email-options input').length,
+    brands: document.querySelectorAll('.aurora-tpl-email-brand').length,
+    imageToggle: document.querySelectorAll('.aurora-tpl-email-images').length,
     footerLink: footer && { parent: footer.parentElement.tagName, style: style(footer) },
+    // The shell and every layout table are presentational; the body carries the class the Gmail
+    // app's dark-mode marker selects.
+    bodyClass: doc.body.getAttribute('class') || '',
+    roles: Array.from(tables).map((el) => el.getAttribute('role')),
+    ogsc: /\[data-ogsc\]/.test(html), gmailDark: /u \+ \.body/.test(html),
   };
 });
 note('an email layout offers the Email HTML export', exportDoc.visible === true, String(exportDoc.visible));
@@ -208,10 +215,17 @@ note('the export is a complete document', exportDoc.doctype === '<!doctype html'
   JSON.stringify({ doctype: exportDoc.doctype, charset: exportDoc.charset, scheme: exportDoc.colourScheme }));
 note('the export keeps only the layout hooks and one style block',
   exportDoc.styles === 1
-    && exportDoc.classList.every((list) => list.split(/\s+/).every((c) => /^ad-(email|mail)/.test(c)))
+    && exportDoc.classList.every((list) => list.split(/\s+/).every((c) => c === 'body' || /^ad-(email|mail)/.test(c)))
     && exportDoc.classList.some((list) => list === 'ad-mail')
     && exportDoc.classList.some((list) => /ad-email-card/.test(list)),
   JSON.stringify({ classes: exportDoc.classList, styles: exportDoc.styles }));
+note('layout tables are presentational and the shell is marked too',
+  exportDoc.roles.length > 1 && exportDoc.roles.every((r) => r === 'presentation' || r === null)
+    && exportDoc.roles.filter((r) => r === 'presentation').length >= 3,
+  JSON.stringify(exportDoc.roles));
+note('the dark rules reach the attribute and marker transports as well',
+  exportDoc.ogsc === true && exportDoc.gmailDark === true && exportDoc.bodyClass === 'body',
+  JSON.stringify({ ogsc: exportDoc.ogsc, gmail: exportDoc.gmailDark, body: exportDoc.bodyClass }));
 note('the style block carries the narrow and the dark rules',
   exportDoc.cssMedia === true && exportDoc.cssDark === true,
   JSON.stringify({ media: exportDoc.cssMedia, dark: exportDoc.cssDark }));
@@ -246,10 +260,11 @@ note('the footer link keeps its plain text style',
     && /background-color:transparent/.test(exportDoc.footerLink.style)
     && /display:inline/.test(exportDoc.footerLink.style),
   JSON.stringify(exportDoc.footerLink));
-note('the export dialog offers subject, preview text and palette',
-  exportDoc.optionFields === 3 && exportDoc.subjectValue === 'New in store'
-    && exportDoc.previewHidden === true,
-  JSON.stringify({ options: exportDoc.optionFields, subject: exportDoc.subjectValue, preview: exportDoc.previewHidden }));
+note('the export dialog offers subject, preview text, palette, brand and image loading',
+  exportDoc.optionFields === 5 && exportDoc.subjectValue === 'New in store'
+    && exportDoc.previewHidden === true && exportDoc.brands === 1 && exportDoc.imageToggle === 1,
+  JSON.stringify({ options: exportDoc.optionFields, brand: exportDoc.brands,
+    images: exportDoc.imageToggle, preview: exportDoc.previewHidden }));
 
 // The export options rebuild the document: a dark palette, a subject and a preview-text line
 // before the shell, padded so the first body line cannot follow it in the inbox list.
@@ -300,6 +315,25 @@ note('the light export keeps the narrow rules and wins back from a dark client',
   exportOptions.media === true && exportOptions.darkRule === true && exportOptions.darkBlock === false,
   JSON.stringify({ media: exportOptions.media, darkRule: exportOptions.darkRule, inDarkDoc: exportOptions.darkBlock }));
 
+// The brand colour moves the accent and the call to action, and the text on the button follows so a
+// pale brand does not ship white on white.
+const brand = await p.evaluate(async () => {
+  const input = document.querySelector('.aurora-tpl-email-brand');
+  const area = document.querySelector('.aurora-tpl-email');
+  input.value = '#ffe600';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  const doc = new DOMParser().parseFromString(area.value, 'text/html');
+  const cta = doc.querySelector('a');
+  const cell = cta && cta.parentElement;
+  const out = { cell: cell && cell.getAttribute('style'), link: cta && cta.getAttribute('style') };
+  input.value = '#4f46e5';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  return out;
+});
+note('a brand colour repaints the button and keeps its label readable',
+  /background-color:#ffe600/.test(brand.cell || '') && /color:#111111/.test(brand.link || ''),
+  JSON.stringify(brand));
+
 // Download, the .eml and the merge-tag list hand the same document out in the shapes a sender
 // needs: a file, something a mail client opens, and the names to type into the sending tool.
 const delivery = await p.evaluate(async () => {
@@ -319,14 +353,15 @@ const delivery = await p.evaluate(async () => {
   const downloaded = click('Download');
   const mailed = click('Download .eml');
   const tagList = click('Merge tags');
+  const tagFile = click('Merge tags (CSV)');
   await new Promise((resolve) => setTimeout(resolve, 80));
   const texts = await Promise.all(made.map((blob) => blob.text()));
   URL.createObjectURL = original.create;
   HTMLAnchorElement.prototype.click = original.click;
   navigator.clipboard.writeText = original.write;
-  return { downloaded, mailed, tagList, names, blobCount: made.length,
+  return { downloaded, mailed, tagList, tagFile, names, blobCount: made.length,
     types: made.map((blob) => blob.type), header: (texts[1] || '').slice(0, 160),
-    tags: clips[0] || '' };
+    eml: texts[1] || '', csv: texts[2] || '', tags: clips[0] || '' };
 });
 note('the export downloads as an .html file', delivery.downloaded === true
   && delivery.names.indexOf('product-email.html') !== -1 && delivery.blobCount >= 1
@@ -337,6 +372,16 @@ note('the export also downloads an .eml a mail client can open', delivery.mailed
   && /message\/rfc822/.test(delivery.types[1] || '')
   && /^Subject: /m.test(delivery.header) && /MIME-Version: 1\.0/.test(delivery.header),
   JSON.stringify({ names: delivery.names, header: delivery.header }));
+note('the .eml is a multipart message with the plain-text part beside the HTML',
+  /Content-Type: multipart\/alternative; boundary="aurora-[^"\s]+"/.test(delivery.eml)
+    && /Content-Type: text\/plain; charset=utf-8/.test(delivery.eml)
+    && /Content-Type: text\/html; charset=utf-8/.test(delivery.eml)
+    && /--aurora-[^\s]+--\r\n$/.test(delivery.eml),
+  JSON.stringify(delivery.eml.slice(0, 220)));
+note('the merge tags also download as a CSV file', delivery.tagFile === true
+  && /text\/csv/.test(delivery.types[2] || '') && delivery.names.indexOf('product-email.csv') !== -1
+  && /^headline,"Live headline"$/m.test(delivery.csv),
+  JSON.stringify({ types: delivery.types, names: delivery.names }));
 note('the merge-tag list is CSV with the typed values', delivery.tagList === true
   && /^headline,"Live headline"$/m.test(delivery.tags)
   && /^cta_url,"\{\{cta_url\}\}"$/m.test(delivery.tags)
@@ -355,14 +400,26 @@ const previewPane = await p.evaluate(async () => {
   const phone = pane.querySelectorAll('.aurora-tpl-email-width')[0];
   const wide = { hidden: pane.hidden, width: frame.style.width, src: frame.getAttribute('srcdoc') };
   phone.click();
+  const csp = /Content-Security-Policy/.test(wide.src || '') && /img-src data:/.test(wide.src || '');
+  // The image toggle re-renders the frame: a message must not tell the sender it was opened.
+  const images = pane.parentNode.querySelector('.aurora-tpl-email-images');
+  images.checked = true;
+  images.dispatchEvent(new Event('change', { bubbles: true }));
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  const after = frame.getAttribute('srcdoc') || '';
+  images.checked = false;
+  images.dispatchEvent(new Event('change', { bubbles: true }));
   const out = { hidden: wide.hidden, desktop: wide.width, hasDoc: /<!doctype/i.test(wide.src || ''),
-    phone: frame.style.width, pressed: phone.getAttribute('aria-pressed') };
+    phone: frame.style.width, pressed: phone.getAttribute('aria-pressed'),
+    csp: csp, loaded: !/Content-Security-Policy/.test(after) };
   if (btn) btn.click();
   return out;
 });
 note('the preview renders in the dialog at a phone and a desktop width',
   previewPane.hidden === false && previewPane.desktop === '640px' && previewPane.phone === '320px'
     && previewPane.hasDoc === true && previewPane.pressed === 'true', JSON.stringify(previewPane));
+note('the preview blocks remote images until they are asked for',
+  previewPane.csp === true && previewPane.loaded === true, JSON.stringify(previewPane));
 
 // The plain-text part keeps the words and spells out where each link goes.
 const plain = await p.evaluate(async () => {
@@ -476,7 +533,10 @@ const otherLayouts = await p.evaluate(async () => {
     receiptTh: style(receiptTable && receiptTable.querySelector('th')),
     receiptStrong: style(receipt.querySelector('strong')),
     classOffenders: [grid, news, ann, receipt].reduce((n, doc) => n + Array.from(doc.querySelectorAll('[class]'))
-      .filter((el) => Array.from(el.classList).some((c) => !/^ad-(email|mail)/.test(c))).length, 0),
+      .filter((el) => Array.from(el.classList).some((c) => c !== 'body' && !/^ad-(email|mail)/.test(c))).length, 0),
+    detailsRole: (ann.querySelector('table.ad-email-details') || {}).getAttribute
+      ? ann.querySelector('table.ad-email-details').getAttribute('role') : 'missing',
+    detailsTh: !!ann.querySelector('table.ad-email-details th'),
   };
 });
 note('the product grid inlines its three-column cards and images',
@@ -502,6 +562,9 @@ note('the receipt layout exports its order, item and total tables and both butto
   JSON.stringify({ tables: otherLayouts.receiptTables, th: otherLayouts.receiptTh, total: otherLayouts.receiptStrong }));
 note('every layout keeps only its own classes in the export',
   otherLayouts.classOffenders === 0, String(otherLayouts.classOffenders));
+note('the details table keeps its header semantics while the layout is presentational',
+  otherLayouts.detailsRole === null && otherLayouts.detailsTh === true,
+  JSON.stringify({ role: otherLayouts.detailsRole, th: otherLayouts.detailsTh }));
 
 // Every layout, in both palettes, gets a recorded hash: a change to the grid or the receipt shows
 // up as a diff even though only the announcement keeps a full document snapshot.
@@ -1079,6 +1142,52 @@ const recorded = existsSync(snapshotFile) ? readFileSync(snapshotFile, 'utf8') :
 note('the announcement export matches its recorded snapshot', recorded !== '' && snapshotHTML === recorded,
   recorded === '' ? 'no snapshot yet: AD_WRITE_SNAPSHOT=1 node test/templates-regress.mjs'
     : (snapshotHTML === recorded ? '' : 'export changed'));
+
+// A document with more than one layout asks which one to export; the report names a link that only
+// works on the sender's machine, and the palette override reaches the API as well as the dialog.
+const extra = await p.evaluate(async () => {
+  const ed = window.auroraEditors.top;
+  const plugin = ed.getPlugin('templates');
+  const layouts = [
+    { name: 'First layout', html: '<div class="ad-email"><p>One</p><p><a href="https://example.test/go">Go</a></p></div>' },
+    { name: 'Second layout', html: '<div class="ad-email"><p>Two</p></div>' }
+  ];
+  ed.openModal('templates-email', { title: 'templatesEmailTitle', layouts: layouts });
+  const started = Date.now();
+  while (!document.querySelector('.aurora-tpl-email-layout') && Date.now() - started < 5000) {
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  const pick = document.querySelector('.aurora-tpl-email-layout');
+  const area = () => document.querySelector('.aurora-tpl-email');
+  const out = { options: pick ? pick.options.length : 0, first: /One/.test(area().value) };
+  if (pick) {
+    pick.value = '1';
+    pick.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  await new Promise((r) => setTimeout(r, 80));
+  out.second = /Two/.test(area().value);
+  const report = plugin.emailReport('<!doctype html><html><body>'
+    + '<img src="http://127.0.0.1/a.png" alt="x"><a href="/rel">r</a>'
+    + '<a href="https://example.test/x">ok</a></body></html>');
+  const branded = new DOMParser().parseFromString(
+    plugin.emailHTML(layouts[0].html, 'Brand', { palette: { accent: '#0055ff' } }), 'text/html');
+  const brandedCta = branded.querySelector('a');
+  out.local = report.local; out.links = report.links;
+  out.apiAccent = plugin.emailStyles('light', { accent: '#0055ff' }).cta['background-color'];
+  out.apiText = brandedCta ? brandedCta.getAttribute('style') : '';
+  const close = Array.from(document.querySelectorAll('.aurora-dialog-foot button'))
+    .find((b) => b.textContent.trim() === 'Close' && b.offsetParent !== null);
+  if (close) close.click();
+  return out;
+});
+note('a document with several layouts asks which one to export',
+  extra.options === 2 && extra.first === true && extra.second === true,
+  JSON.stringify({ options: extra.options, first: extra.first, second: extra.second }));
+note('the report names links and images a recipient cannot reach',
+  extra.local === 2 && extra.links === 1, JSON.stringify({ local: extra.local, links: extra.links }));
+note('the palette override reaches the API and the exported button',
+  /background-color:#0055ff/.test(extra.apiText || '') && extra.apiAccent === '#0055ff',
+  JSON.stringify({ accent: extra.apiAccent, link: extra.apiText }));
 
 note('no page errors', errs.length === 0, errs.join(' | '));
 console.log(ok ? 'PASS templates regression' : 'FAIL templates regression');

@@ -113,14 +113,29 @@ for (const e of entries.filter((x) => x.content)) {
         contentIndexProblems.push(e.content + '/' + item.id + ' -> ' + item[key] + ' is missing');
       }
     }
+    // A localised entry may name its own body; that file is as real as the English one.
+    if (item.lang && typeof item.lang === 'object') {
+      for (const code of Object.keys(item.lang)) {
+        const v = item.lang[code];
+        if (!/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(code)) {
+          contentIndexProblems.push(e.content + '/' + item.id + ': ' + code + ' is not a language subtag');
+        }
+        if (!v || typeof v !== 'object') { contentIndexProblems.push(e.content + '/' + item.id + ': lang.' + code + ' is not an object'); continue; }
+        if (v.file && !fs.existsSync(path.join(dir, v.file))) {
+          contentIndexProblems.push(e.content + '/' + item.id + ' -> lang.' + code + ' ' + v.file + ' is missing');
+        }
+      }
+    }
   }
 }
 check('every content index entry points at a file that exists', contentIndexProblems.length === 0, contentIndexProblems.slice(0, 6).join('; '));
 
-// A typo in a key is silently ignored by the picker, so the index entries are checked for shape
-// too: known keys only, one id each, and a mode the picker understands.
-const CONTENT_KEYS = new Set(['id', 'name', 'icon', 'thumb', 'file', 'mode', 'kind', 'subject', 'preheader']);
-const CONTENT_MODES = new Set(['locked', 'inline']);
+// A typo in a key is silently ignored by the picker, so the index entries are checked against the
+// schema both the docs and the pickers describe, rather than against a list kept here.
+const contentSchema = JSON.parse(fs.readFileSync(path.join(PLUGINS, 'content-index.schema.json'), 'utf8'));
+const CONTENT_FIELDS = contentSchema.items.properties;
+const CONTENT_KEYS = new Set(Object.keys(CONTENT_FIELDS));
+const CONTENT_REQUIRED = contentSchema.items.required || [];
 const contentShapeProblems = [];
 for (const e of entries.filter((x) => x.content)) {
   const indexPath = path.join(PLUGINS, e.content, 'index.json');
@@ -137,13 +152,34 @@ for (const e of entries.filter((x) => x.content)) {
     }
     if (ids.has(id)) contentShapeProblems.push(e.content + ': duplicate id ' + id);
     ids.add(id);
-    if (item.mode !== undefined && !CONTENT_MODES.has(item.mode)) {
-      contentShapeProblems.push(e.content + '/' + id + ': mode must be ' + [...CONTENT_MODES].join(' or '));
+    for (const key of CONTENT_REQUIRED) {
+      if (typeof item[key] !== 'string' || !item[key]) contentShapeProblems.push(e.content + '/' + id + ': missing ' + key);
+    }
+    for (const key of Object.keys(CONTENT_FIELDS)) {
+      const allowed = CONTENT_FIELDS[key].enum;
+      if (item[key] !== undefined && allowed && allowed.indexOf(item[key]) < 0) {
+        contentShapeProblems.push(e.content + '/' + id + ': ' + key + ' must be ' + allowed.join(' or '));
+      }
     }
   }
 }
 check('content index entries use known fields, unique ids and a known mode', contentShapeProblems.length === 0,
   contentShapeProblems.slice(0, 6).join('; '));
+
+// A shipped email layout is prose a German reader inserts into a German mail, so a new one without
+// an entry would put an English tile, subject and body in front of them.
+const untranslatedEmail = [];
+for (const e of entries.filter((x) => x.content === 'templates')) {
+  const indexPath = path.join(PLUGINS, e.content, 'index.json');
+  if (!fs.existsSync(indexPath)) continue;
+  let list; try { list = JSON.parse(fs.readFileSync(indexPath, 'utf8')); } catch { continue; }
+  for (const item of list) {
+    if (!item || item.kind !== 'email') continue;
+    if (!item.lang || !item.lang.de || !item.lang.de.name) untranslatedEmail.push(item.id || '(no id)');
+  }
+}
+check('every email layout in the template index has a German entry', untranslatedEmail.length === 0,
+  untranslatedEmail.join(', '));
 
 // A dependency must be listed before the entry that needs it, because the files load in order.
 let orderOk = true;
