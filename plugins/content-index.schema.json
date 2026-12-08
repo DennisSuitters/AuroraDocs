@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Plugin content index",
+  "description": "The array in a plugin's content/index.json. One object per item the plugin can insert. The check in test/plugin-manifest.mjs validates every declared content folder against this file, so a new field is added here once rather than in a test and again in the docs.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["id", "name", "file"],
+    "additionalProperties": false,
+    "properties": {
+      "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+      "name": { "type": "string", "minLength": 1 },
+      "file": { "type": "string", "minLength": 1 },
+      "icon": { "type": "string", "minLength": 1 },
+      "thumb": { "type": "string", "minLength": 1 },
+      "mode": { "type": "string", "enum": ["locked", "inline"] },
+      "kind": { "type": "string", "enum": ["document", "email"] },
+      "subject": { "type": "string" },
+      "preheader": { "type": "string" },
+      "lang": {
+        "type": "object",
+        "description": "Per-language overrides, keyed by a lower-case language subtag (de, fr, pt-br). A language may rename the tile, translate the subject and preview text, and name its own body file; a field it leaves out falls back to the English entry.",
+        "additionalProperties": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "file": { "type": "string", "minLength": 1 },
+            "subject": { "type": "string" },
+            "preheader": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}

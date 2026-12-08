@@ -289,6 +289,9 @@ run snip-caret           node snip-caret.mjs
 run snip-split           node split-check.mjs
 run templates-regress    node templates-regress.mjs
 run templates-fm-picker  node templates-fm-picker.mjs
+run templates-export     node templates-export.mjs
+run plugin-icons         node plugin-icons.mjs
+run plugin-strings       node plugin-strings.mjs
 run slot-sanitize        node slot-sanitize.mjs
 run image-slots          node image-slots.mjs
 run image-slots-unsafe   node image-slots-unsafe.mjs
