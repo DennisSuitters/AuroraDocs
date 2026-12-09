@@ -1,7 +1,7 @@
 {
   "generated": "scripts/build-icons.mjs",
-  "icons": 100,
-  "named": 84,
+  "icons": 101,
+  "named": 85,
   "table": 14,
   "sprite": "icons/sprite.svg",
   "names": [
@@ -78,6 +78,7 @@
     "map",
     "snippets",
     "toc",
+    "checklist",
     "revisions",
     "comment",
     "comment-list",

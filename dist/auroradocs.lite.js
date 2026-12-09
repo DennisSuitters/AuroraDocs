@@ -116,7 +116,7 @@
     // Plugin toolbar icons. Each was shipped in icons/ but never requested, so its button showed text.
     'a11y', 'dir-auto', 'dir-clear', 'dir-ltr', 'dir-rtl', 'footnote', 'linkcheck', 'templates', 'map',
     // Plugin icons added with the toolbar cleanup, one per plugin command.
-    'snippets', 'toc', 'revisions', 'comment', 'comment-list', 'markdown', 'spellcheck',
+    'snippets', 'toc', 'checklist', 'revisions', 'comment', 'comment-list', 'markdown', 'spellcheck',
     'google-fonts', 'seo', 'cell-style', 'track', 'theme-select', 'forms'
   ];
 
@@ -296,7 +296,7 @@
     sanitize: {},              // overrides for the sanitiser whitelist (see aurora-sanitize.js)
     codeView: { codeMirror: false, codeMirrorSrc: null, codeMirrorCss: null, mode: 'htmlmixed' },
     // submitBy: 'ajax' posts to url with fetch; 'button' fills field and submits the enclosing form instead.
-    save: { url: null, method: 'POST', field: 'content', markupField: null, submitBy: 'ajax', onSave: null, headers: null, etag: null, onConflict: null, ifNoneMatch: null, conflict: null, conflictUrl: null, crossTab: false, signal: null },
+    save: { url: null, method: 'POST', field: 'content', markupField: null, data: null, dataField: 'data', submitBy: 'ajax', onSave: null, headers: null, etag: null, onConflict: null, ifNoneMatch: null, conflict: null, conflictUrl: null, crossTab: false, signal: null },
     autosave: null,            // null: off. { interval: ms } saves changed content every interval
     print: null,               // null: browser defaults. { pageSize, margin, header, footer, pageNumbers, title } for print and print preview
     title: null,               // document title used by print headers/bookmarks; falls back to options.id
@@ -1953,6 +1953,28 @@
       if (!mf.isConnected) form.appendChild(mf);
       this._saveMarkupField = mf;
     }
+    // A native post carries the whole form, so the CMS data needs a field of its own. It follows
+    // the same rule as the document field: reuse a field the page already reads, and refuse a
+    // name that cannot hold the value instead of posting it twice.
+    var saveCfg = this.options.save || {};
+    if (saveCfg.data !== undefined) {
+      var payload = typeof saveCfg.data === 'function' ? saveCfg.data.call(this, html, this) : saveCfg.data;
+      var dataName = saveCfg.dataField || 'data';
+      var holder = form.elements ? form.elements.namedItem(dataName) : null;
+      var holdsText = holder && (holder.tagName === 'TEXTAREA'
+        || (holder.tagName === 'INPUT' && /^(hidden|text|search)$/.test(holder.type)));
+      if (holder && !holdsText) {
+        var dataClash = new Error(this.t('saveFieldClash'));
+        this.notify(this.t('saveFailed') + ': ' + dataClash.message, 'error');
+        throw dataClash;
+      }
+      if (!holder) {
+        holder = make('input', { type: 'hidden', name: dataName });
+        form.appendChild(holder);
+      }
+      holder.value = payload === undefined || payload === null ? '' : JSON.stringify(payload);
+      this._saveDataField = holder;
+    }
     return found;
   };
 
@@ -2297,6 +2319,11 @@
     // The server cannot tell plain or email HTML from rich HTML by looking at it: name the profile.
     if (cfg.markupField) body.append(cfg.markupField, this.markup);
     body.append('id', this.options.id);
+    // CMS data travels as JSON so one save carries the body and the `cms.*` keys.
+    if (cfg.data !== undefined) {
+      var payloadData = typeof cfg.data === 'function' ? cfg.data.call(self, html, self) : cfg.data;
+      if (payloadData !== undefined && payloadData !== null) body.append('data', JSON.stringify(payloadData));
+    }
     // Always name the profile in a header, even when the host has not configured a second field:
     // an endpoint can then reject content that does not match, and older endpoints ignore it.
     var headers = { 'X-Aurora-Markup': this.markup, 'X-Aurora-Markup-Version': '1' };

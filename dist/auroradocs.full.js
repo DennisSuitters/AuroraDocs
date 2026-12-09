@@ -116,7 +116,7 @@
     // Plugin toolbar icons. Each was shipped in icons/ but never requested, so its button showed text.
     'a11y', 'dir-auto', 'dir-clear', 'dir-ltr', 'dir-rtl', 'footnote', 'linkcheck', 'templates', 'map',
     // Plugin icons added with the toolbar cleanup, one per plugin command.
-    'snippets', 'toc', 'revisions', 'comment', 'comment-list', 'markdown', 'spellcheck',
+    'snippets', 'toc', 'checklist', 'revisions', 'comment', 'comment-list', 'markdown', 'spellcheck',
     'google-fonts', 'seo', 'cell-style', 'track', 'theme-select', 'forms'
   ];
 
@@ -296,7 +296,7 @@
     sanitize: {},              // overrides for the sanitiser whitelist (see aurora-sanitize.js)
     codeView: { codeMirror: false, codeMirrorSrc: null, codeMirrorCss: null, mode: 'htmlmixed' },
     // submitBy: 'ajax' posts to url with fetch; 'button' fills field and submits the enclosing form instead.
-    save: { url: null, method: 'POST', field: 'content', markupField: null, submitBy: 'ajax', onSave: null, headers: null, etag: null, onConflict: null, ifNoneMatch: null, conflict: null, conflictUrl: null, crossTab: false, signal: null },
+    save: { url: null, method: 'POST', field: 'content', markupField: null, data: null, dataField: 'data', submitBy: 'ajax', onSave: null, headers: null, etag: null, onConflict: null, ifNoneMatch: null, conflict: null, conflictUrl: null, crossTab: false, signal: null },
     autosave: null,            // null: off. { interval: ms } saves changed content every interval
     print: null,               // null: browser defaults. { pageSize, margin, header, footer, pageNumbers, title } for print and print preview
     title: null,               // document title used by print headers/bookmarks; falls back to options.id
@@ -1953,6 +1953,28 @@
       if (!mf.isConnected) form.appendChild(mf);
       this._saveMarkupField = mf;
     }
+    // A native post carries the whole form, so the CMS data needs a field of its own. It follows
+    // the same rule as the document field: reuse a field the page already reads, and refuse a
+    // name that cannot hold the value instead of posting it twice.
+    var saveCfg = this.options.save || {};
+    if (saveCfg.data !== undefined) {
+      var payload = typeof saveCfg.data === 'function' ? saveCfg.data.call(this, html, this) : saveCfg.data;
+      var dataName = saveCfg.dataField || 'data';
+      var holder = form.elements ? form.elements.namedItem(dataName) : null;
+      var holdsText = holder && (holder.tagName === 'TEXTAREA'
+        || (holder.tagName === 'INPUT' && /^(hidden|text|search)$/.test(holder.type)));
+      if (holder && !holdsText) {
+        var dataClash = new Error(this.t('saveFieldClash'));
+        this.notify(this.t('saveFailed') + ': ' + dataClash.message, 'error');
+        throw dataClash;
+      }
+      if (!holder) {
+        holder = make('input', { type: 'hidden', name: dataName });
+        form.appendChild(holder);
+      }
+      holder.value = payload === undefined || payload === null ? '' : JSON.stringify(payload);
+      this._saveDataField = holder;
+    }
     return found;
   };
 
@@ -2297,6 +2319,11 @@
     // The server cannot tell plain or email HTML from rich HTML by looking at it: name the profile.
     if (cfg.markupField) body.append(cfg.markupField, this.markup);
     body.append('id', this.options.id);
+    // CMS data travels as JSON so one save carries the body and the `cms.*` keys.
+    if (cfg.data !== undefined) {
+      var payloadData = typeof cfg.data === 'function' ? cfg.data.call(self, html, self) : cfg.data;
+      if (payloadData !== undefined && payloadData !== null) body.append('data', JSON.stringify(payloadData));
+    }
     // Always name the profile in a header, even when the host has not configured a second field:
     // an endpoint can then reject content that does not match, and older endpoints ignore it.
     var headers = { 'X-Aurora-Markup': this.markup, 'X-Aurora-Markup-Version': '1' };
@@ -13117,7 +13144,9 @@
  *
  * picker() options include `searchUrl`: a string with a {q} placeholder, or a function(q) that
  * returns a URL. When set and the query has two or more characters, the dialog asks that URL for
- * { items: [...] } and shows the reply. A failed request keeps the local rows.
+ * { items: [...] } and shows the reply. A failed request keeps the local rows. A reply is not
+ * trusted: a row that is not an object with a non-empty string id, or whose row builder throws,
+ * is skipped so one bad entry cannot break the dialog.
  */
 (function (AuroraDocs) {
   'use strict';
@@ -13239,13 +13268,14 @@
       placeholder: t(opts.placeholderKey), 'aria-label': t(opts.searchKey)
     });
     var msg = make('p', { class: opts.msgClass, role: 'status' });
-    var list = make('div', { class: opts.listClass, role: 'list' });
+    var list = make('div', { class: opts.listClass });
     var cancel = make('button', { type: 'button', class: 'aurora-secondary', text: t(opts.cancelKey) });
     var primary = make('button', { type: 'button', class: 'aurora-primary', text: t(opts.primaryKey) });
     var selected = null;
     var baseItems = [];
     var timer = null;
     var ticket = 0;
+    var remoteCtl = null;
     primary.disabled = true;
     api.body.appendChild(search);
     api.body.appendChild(msg);
@@ -13274,15 +13304,24 @@
       return '';
     }
 
-    /** Builds the rows without reading the box, so a filter can reuse them. */
+    /** A row the dialog can show: an object with a non-empty string id. */
+    function usable(item) {
+      return !!item && typeof item === 'object' && typeof item.id === 'string' && item.id.length > 0;
+    }
+
+    /** Builds the rows without reading the box, so a filter can reuse them. A bad row is skipped. */
     function fill(items) {
       selected = null;
       primary.disabled = true;
       list.textContent = '';
-      if (!items.length) { state(opts.emptyKey); return; }
+      var rows = (items || []).filter(usable);
+      if (!rows.length) { state(opts.emptyKey); return; }
       state('');
-      items.forEach(function (item) {
-        var button = opts.row(item, select);
+      rows.forEach(function (item) {
+        var button = null;
+        // A host's search reply is not trusted: a row builder that throws drops that row only.
+        try { button = opts.row(item, select); } catch (error) { return; }
+        if (!button) return;
         button._item = item;
         list.appendChild(button);
       });
@@ -13309,17 +13348,26 @@
     /** Shows rows from the server; a stale reply or a bad shape leaves the local rows in place. */
     function remote(url) {
       var mine = ++ticket;
-      fetch(url, { credentials: 'same-origin', cache: 'no-store' })
+      if (remoteCtl) remoteCtl.abort();
+      remoteCtl = typeof AbortController === 'function' ? new AbortController() : null;
+      if (opts.searchingKey) state(opts.searchingKey);
+      fetch(url, { credentials: 'same-origin', cache: 'no-store', signal: remoteCtl ? remoteCtl.signal : undefined })
         .then(function (response) {
           if (!response.ok) throw new Error('HTTP ' + response.status);
           return response.json();
         })
         .then(function (data) {
           if (mine !== ticket) return;
-          if (!data || !Array.isArray(data.items)) return;
+          if (!data || !Array.isArray(data.items)) {
+            if (opts.searchErrorKey) state(opts.searchErrorKey);
+            return;
+          }
           if (!data.items.length) { list.textContent = ''; state(opts.noResultsKey); return; }
           fill(data.items);
-        }, function () { /* keep the local rows */ });
+        }, function (error) {
+          if (mine !== ticket || (error && error.name === 'AbortError')) return;
+          if (opts.searchErrorKey) state(opts.searchErrorKey);
+        });
     }
 
     function filter() {
@@ -13328,6 +13376,7 @@
       applyLocal();
       if (timer) clearTimeout(timer);
       ticket++;
+      if (remoteCtl) { remoteCtl.abort(); remoteCtl = null; }
       var url = query.length >= 2 ? urlFor(query) : '';
       if (!url) return;
       timer = setTimeout(function () { remote(url); }, 250);
@@ -16204,6 +16253,205 @@
       };
     },
     destroy: function () { /* the toolbar button is removed with the editor */ }
+  });
+})(window.AuroraDocs);
+
+
+/* ===== plugins/checklist/aurora-checklist.js ===== */
+/* Plugin: checklist. Adds a Checklist button that inserts a task list, and turns a clicked box
+ * into the saved `checked` attribute.
+ *
+ * Markup: <ul class="ad-checklist"><li class="ad-checklist-item"><input type="checkbox"> Task</li></ul>
+ * The box is a real checkbox, so a published page needs no script. The editor draws it as an empty
+ * outline until it is ticked, in every theme: a native checkbox in a dark theme is a solid square.
+ * Load plugins/checklist/aurora-checklist.css where the saved HTML is shown.
+ *
+ * Options (pluginOptions.checklist): `items` (default 3) is how many empty items a new list starts
+ * with.
+ *
+ * API (editor.getPlugin('checklist')): insert() adds a list at the caret, addItem() adds one item
+ * after the current one, items() returns every box as [{ checked }].
+ * Event: `checklist:change` with { checked, total } when a box is ticked or cleared.
+ *
+ * Rich HTML only: the email profile strips the boxes and their classes, so the plugin is not
+ * initialised there and the button is not offered.
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  var strings = {
+    en: { checklist: 'Checklist' },
+    de: { checklist: 'Checkliste' }
+  };
+
+  var ITEM = 'li.ad-checklist-item';
+
+  function make(tag, attrs) {
+    var el = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (key) { el.setAttribute(key, attrs[key]); });
+    return el;
+  }
+
+  function blank() {
+    var p = make('p', {});
+    p.appendChild(make('br', {}));
+    return p;
+  }
+
+  AuroraDocs.registerPlugin({
+    name: 'checklist',
+    displayName: 'Checklist',
+    profiles: ['html'],
+    strings: strings,
+    init: function (ed, opts) {
+      var cfg = Object.assign({ items: 3 }, opts || {});
+      var start = Math.floor(Number(cfg.items));
+      if (!(start > 0)) start = 3;
+      start = Math.min(10, start);
+
+      function itemNode() {
+        var li = make('li', { class: 'ad-checklist-item' });
+        li.appendChild(make('input', { type: 'checkbox' }));
+        li.appendChild(document.createTextNode(' '));
+        return li;
+      }
+
+      function boxes() {
+        return ed.editable.querySelectorAll('.ad-checklist input[type="checkbox"]');
+      }
+
+      function checkedCount() {
+        var n = 0;
+        Array.prototype.forEach.call(boxes(), function (box) { if (box.checked) n++; });
+        return n;
+      }
+
+      function itemIn(node) {
+        var el = node && node.nodeType === 1 ? node : node && node.parentNode;
+        return el && el.closest ? el.closest(ITEM) : null;
+      }
+
+      function caretIn(node, atEnd) {
+        if (!node) return;
+        var range = document.createRange();
+        range.selectNodeContents(node);
+        range.collapse(!atEnd);
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        ed.editable.focus();
+      }
+
+      /** Puts the caret in a plain paragraph where the item was, and drops the empty list. */
+      function endList(li) {
+        var list = li.parentNode;
+        var p = blank();
+        if (list && list.parentNode) list.parentNode.insertBefore(p, list.nextSibling);
+        if (li.parentNode) li.parentNode.removeChild(li);
+        if (list && list.parentNode && !list.querySelector(ITEM)) list.parentNode.removeChild(list);
+        caretIn(p, false);
+        changed();
+      }
+
+      function removeItem(li) {
+        var prev = li.previousSibling;
+        var next = li.nextSibling;
+        var list = li.parentNode;
+        if (prev) {
+          list.removeChild(li);
+          caretIn(prev, true);
+          changed();
+          return;
+        }
+        if (next) {
+          list.removeChild(li);
+          caretIn(next, true);
+          changed();
+          return;
+        }
+        endList(li);
+      }
+
+      /** Records the change before the history entry is taken, then reports the edit once. */
+      function changed() {
+        if (typeof ed.afterEdit === 'function') ed.afterEdit();
+      }
+
+      function insert() {
+        var list = make('ul', { class: 'ad-checklist' });
+        for (var i = 0; i < start; i++) list.appendChild(itemNode());
+        ed.insertHTML(list.outerHTML);
+        var first = ed.editable.querySelector('.ad-checklist ' + ITEM);
+        if (first) caretIn(first, true);
+      }
+
+      function addItem(after) {
+        var li = after || itemIn(window.getSelection() && window.getSelection().anchorNode);
+        if (!li) { insert(); return; }
+        if (ed._pushHistory) ed._pushHistory();
+        var next = itemNode();
+        li.parentNode.insertBefore(next, li.nextSibling);
+        caretIn(next, true);
+        changed();
+      }
+
+      function onKeyDown(event) {
+        if (event.key !== 'Enter' && event.key !== 'Backspace') return;
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        var li = itemIn(event.target);
+        if (!li || ed.mode !== 'wysiwyg') return;
+        var text = (li.textContent || '').replace(/\u00a0/g, ' ').trim();
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          if (text) addItem(li); else endList(li);
+          return;
+        }
+        // Backspace with an empty item removes it; a text item is left to the browser.
+        if (text) return;
+        event.preventDefault();
+        removeItem(li);
+      }
+
+      /** A click on a box lives in the property, not the HTML: write it back as an attribute. */
+      function onChange(event) {
+        var box = event.target;
+        if (!box || box.nodeName !== 'INPUT' || box.type !== 'checkbox') return;
+        if (!box.closest || !box.closest('.ad-checklist')) return;
+        if (ed._pushHistory) ed._pushHistory();
+        if (box.checked) box.setAttribute('checked', ''); else box.removeAttribute('checked');
+        changed();
+        ed.emit('checklist:change', { checked: checkedCount(), total: boxes().length });
+      }
+
+      ed.addCommand({
+        name: 'checklist',
+        group: 'lists',
+        type: 'button',
+        label: 'checklist',
+        run: function () {
+          var li = itemIn(window.getSelection() && window.getSelection().anchorNode);
+          if (li) addItem(li); else insert();
+        },
+        active: function () {
+          return !!itemIn(window.getSelection() && window.getSelection().anchorNode);
+        }
+      });
+
+      ed.editable.addEventListener('keydown', onKeyDown, true);
+      ed.editable.addEventListener('change', onChange);
+      ed.on('destroy', function () {
+        ed.editable.removeEventListener('keydown', onKeyDown, true);
+        ed.editable.removeEventListener('change', onChange);
+      });
+
+      return {
+        insert: insert,
+        addItem: function () { addItem(null); },
+        items: function () {
+          return Array.prototype.map.call(boxes(), function (box) { return { checked: box.checked }; });
+        }
+      };
+    }
   });
 })(window.AuroraDocs);
 
@@ -24399,6 +24647,8 @@
  *   terms: []         initial shared terms, used only when cms.taxonomy is empty
  *   termsUrl: ''      same-origin JSON {terms:[...]} read once when cms.taxonomy is empty
  *
+ * Tags are capped at 50 and shared terms at 500, the limits the example host checks.
+ *
  * Public API (editor.getPlugin('content-meta')):
  *   get()             a copy of the stored metadata
  *   set(values)       validates and stores values; returns false when a value is invalid
@@ -24426,6 +24676,7 @@
       contentMetaSocialImage: 'Social image URL',
       contentMetaTags: 'Tags and categories',
       contentMetaTagsHint: 'Separate entries with commas. Suggestions come from the page.',
+      contentMetaTagsLimit: 'Only the first {max} tags are kept.',
       contentMetaInvalidSlug: 'Use lower-case letters and digits, with single hyphens between words.',
       contentMetaInvalidUrl: 'Enter a full http:// or https:// URL, or leave the field empty.',
       contentMetaSaved: 'Page metadata saved.',
@@ -24435,6 +24686,7 @@
       contentMetaPreviewHint: 'This is how the title, address and excerpt can appear.',
       contentMetaTerms: 'Shared terms',
       contentMetaTermsHint: 'These terms are offered on every page that uses this list.',
+      contentMetaTermsLimit: 'Only the first {max} terms are kept.',
       contentMetaTermAdd: 'Add term',
       contentMetaTermRemove: 'Remove',
       contentMetaTermPlaceholder: 'New term'
@@ -24449,6 +24701,7 @@
       contentMetaSocialImage: 'URL des Social-Media-Bildes',
       contentMetaTags: 'Schlagwörter und Kategorien',
       contentMetaTagsHint: 'Einträge durch Kommas trennen. Die Vorschläge stammen aus der Seite.',
+      contentMetaTagsLimit: 'Nur die ersten {max} Schlagwörter werden übernommen.',
       contentMetaInvalidSlug: 'Verwenden Sie Kleinbuchstaben und Ziffern, durch einzelne Bindestriche getrennt.',
       contentMetaInvalidUrl: 'Geben Sie eine vollständige http://- oder https://-URL ein, oder lassen Sie das Feld leer.',
       contentMetaSaved: 'Seiten-Metadaten gespeichert.',
@@ -24458,6 +24711,7 @@
       contentMetaPreviewHint: 'So können Titel, Adresse und Teaser erscheinen.',
       contentMetaTerms: 'Gemeinsame Begriffe',
       contentMetaTermsHint: 'Diese Begriffe werden auf jeder Seite mit dieser Liste angeboten.',
+      contentMetaTermsLimit: 'Nur die ersten {max} Begriffe werden übernommen.',
       contentMetaTermAdd: 'Begriff hinzufügen',
       contentMetaTermRemove: 'Entfernen',
       contentMetaTermPlaceholder: 'Neuer Begriff'
@@ -24467,7 +24721,8 @@
   var SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
   var KEY = 'cms.meta';
   var TERM_KEY = 'cms.taxonomy';
-  var TERM_MAX = 100;
+  var TAG_MAX = 50;
+  var TERM_MAX = 500;
 
   function isHttpUrl(value) {
     if (!value) return true;
@@ -24488,14 +24743,28 @@
   function tagsOf(value) {
     var list = Array.isArray(value) ? value : String(value == null ? '' : value).split(',');
     var seen = Object.create(null), out = [];
-    list.forEach(function (entry) {
-      var tag = text(entry, 64);
+    for (var i = 0; i < list.length && out.length < TAG_MAX; i++) {
+      var tag = text(list[i], 64);
       var key = tag.toLowerCase();
-      if (!tag || seen[key]) return;
+      if (!tag || seen[key]) continue;
       seen[key] = true;
       out.push(tag);
-    });
+    }
     return out;
+  }
+
+  /** How many distinct tags a typed value names, before the cap drops any. */
+  function tagCount(value) {
+    var list = String(value == null ? '' : value).split(',');
+    var seen = Object.create(null), count = 0;
+    for (var i = 0; i < list.length; i++) {
+      var tag = text(list[i], 64);
+      var key = tag.toLowerCase();
+      if (!tag || seen[key]) continue;
+      seen[key] = true;
+      count++;
+    }
+    return count;
   }
 
   /** A valid term list, trimmed and de-duplicated, or null when the value is not a list. */
@@ -24550,7 +24819,7 @@
       var all = (ed.options && ed.options.pluginOptions) || {};
       var cfg = Object.assign({ prefix: '', suggestions: [], terms: [], termsUrl: '' },
         all['content-meta'] || {}, all.contentMeta || {}, opts || {});
-      var t = function (key) { return ed.t(key); };
+      var t = function (key, vars) { return ed.t(key, vars); };
       var suggestions = (Array.isArray(cfg.suggestions) ? cfg.suggestions : [])
         .map(function (s) { return text(s, 64); }).filter(Boolean);
       var seq = 0;
@@ -24753,6 +25022,10 @@
         addTerm.type = 'button';
         addTerm.className = 'aurora-cm-term-add aurora-secondary';
         addTerm.textContent = t('contentMetaTermAdd');
+        var termError = document.createElement('p');
+        termError.className = 'aurora-cm-error';
+        termError.setAttribute('role', 'alert');
+        termError.hidden = true;
 
         function paintTerms() {
           termsList.textContent = '';
@@ -24779,7 +25052,16 @@
         function addTermNow() {
           var value = text(termInput.value, 64);
           if (!value) return;
-          if (setTerms(storedTerms().concat([value]))) {
+          var existing = storedTerms();
+          var known = existing.some(function (term) { return term.toLowerCase() === value.toLowerCase(); });
+          // A full list keeps what it has and says so, instead of dropping the new term unseen.
+          if (!known && existing.length >= TERM_MAX) {
+            termError.textContent = t('contentMetaTermsLimit', { max: TERM_MAX });
+            termError.hidden = false;
+            return;
+          }
+          termError.hidden = true;
+          if (setTerms(existing.concat([value]))) {
             termInput.value = '';
             paintTerms();
           }
@@ -24789,6 +25071,7 @@
         termInput.addEventListener('keydown', function (event) {
           if (event.key === 'Enter') { event.preventDefault(); addTermNow(); }
         });
+        termInput.addEventListener('input', function () { termError.hidden = true; });
         // The input takes the row, the button keeps its own width.
         var termRow = document.createElement('div');
         termRow.className = 'aurora-cm-term-row';
@@ -24799,6 +25082,7 @@
         termsBox.appendChild(termsHint);
         termsBox.appendChild(termsList);
         termsBox.appendChild(termRow);
+        termsBox.appendChild(termError);
         paintTerms();
 
         api.body.appendChild(preview);
@@ -24816,7 +25100,7 @@
         }
 
         function clearErrors() {
-          [slug, canonical, social].forEach(function (control) {
+          [slug, canonical, social, tagInput].forEach(function (control) {
             control._error.textContent = '';
             control._error.hidden = true;
             control.removeAttribute('aria-invalid');
@@ -24850,6 +25134,11 @@
             showError(social, t('contentMetaInvalidUrl'));
             bad = true;
           }
+          // tagsOf() keeps the first 50 tags; say so when the typed list names more.
+          if (tagCount(tagInput.value) > TAG_MAX) {
+            showError(tagInput, t('contentMetaTagsLimit', { max: TAG_MAX }));
+            bad = true;
+          }
           if (bad) {
             var first = api.body.querySelector('[aria-invalid="true"]');
             if (first) first.focus();
@@ -24876,6 +25165,7 @@
         slug.addEventListener('input', clearErrors);
         canonical.addEventListener('input', clearErrors);
         social.addEventListener('input', clearErrors);
+        tagInput.addEventListener('input', clearErrors);
         setTimeout(function () { slug.focus(); }, 0);
       });
 
@@ -25608,6 +25898,8 @@
       contentLinksSearch: 'Search pages',
       contentLinksSearchPlaceholder: 'Search by title or description',
       contentLinksLoading: 'Loading pages…',
+      contentLinksSearching: 'Searching the pages…',
+      contentLinksSearchError: 'Could not search the pages.',
       contentLinksEmpty: 'No pages are available.',
       contentLinksNoResults: 'No page matches your search.',
       contentLinksLoadError: 'Could not load the page list.',
@@ -25620,6 +25912,8 @@
       contentLinksSearch: 'Seiten durchsuchen',
       contentLinksSearchPlaceholder: 'Nach Titel oder Beschreibung suchen',
       contentLinksLoading: 'Seiten werden geladen…',
+      contentLinksSearching: 'Seiten werden durchsucht…',
+      contentLinksSearchError: 'Die Seitensuche ist fehlgeschlagen.',
       contentLinksEmpty: 'Es sind keine Seiten verfügbar.',
       contentLinksNoResults: 'Keine Seite passt zur Suche.',
       contentLinksLoadError: 'Die Seitenliste konnte nicht geladen werden.',
@@ -25711,6 +26005,8 @@
           searchKey: 'contentLinksSearch',
           placeholderKey: 'contentLinksSearchPlaceholder',
           loadingKey: 'contentLinksLoading',
+          searchingKey: 'contentLinksSearching',
+          searchErrorKey: 'contentLinksSearchError',
           emptyKey: 'contentLinksEmpty',
           noResultsKey: 'contentLinksNoResults',
           loadErrorKey: 'contentLinksLoadError',
@@ -25721,7 +26017,7 @@
           textOf: function (item) { return item.title + ' ' + (item.summary || '') + ' ' + item.path; },
           row: function (item, select) {
             var button = make('button', {
-              type: 'button', class: 'aurora-cl-item', role: 'listitem',
+              type: 'button', class: 'aurora-cl-item',
               'data-id': item.id, 'aria-pressed': 'false', 'aria-label': item.title
             });
             var title = make('span', { class: 'aurora-cl-title', text: item.title });
@@ -26629,7 +26925,7 @@
           placeholder: t('relationsSearchPlaceholder'), 'aria-label': t('relationsSearch') });
         var msg = make('p', { class: 'aurora-relations-msg', role: 'status' });
         var count = make('p', { class: 'aurora-relations-count', role: 'status' });
-        var grid = make('div', { class: 'aurora-relations-list', role: 'list' });
+        var grid = make('div', { class: 'aurora-relations-list' });
         var saveBtn = make('button', { type: 'button', class: 'aurora-primary aurora-relations-save',
           text: t('relationsSave') });
         var cancel = make('button', { type: 'button', class: 'aurora-secondary aurora-relations-cancel',
@@ -26659,7 +26955,7 @@
           msg.textContent = '';
           rows.forEach(function (item) {
             var button = make('button', { type: 'button', class: 'aurora-relations-item',
-              role: 'listitem', 'data-id': item.id, 'aria-pressed': chosen[item.id] ? 'true' : 'false' });
+              'data-id': item.id, 'aria-pressed': chosen[item.id] ? 'true' : 'false' });
             button.appendChild(make('span', { class: 'aurora-relations-item-title', text: item.title }));
             if (item.path) button.appendChild(make('span', { class: 'aurora-relations-item-path', text: item.path }));
             if (item.summary) button.appendChild(make('span', { class: 'aurora-relations-item-summary', text: item.summary }));
@@ -26753,6 +27049,10 @@
  * Index: [{ id, title, publishAt, status?, url? }]. `publishAt` is an ISO date-time; an entry
  * with a bad id, title, date or URL, or a duplicate id, is dropped. Unknown statuses are treated
  * as scheduled. Options (pluginOptions.publishQueue): `index`, `endpoint`.
+ *
+ * The notice carries no secret. A page and its script are public, so a bearer token in the
+ * options is readable by anyone. A host that needs one must authenticate the browser with a
+ * session cookie and add the token on its own server.
  *
  * API (editor.getPlugin('publish-queue')): list(), due(now?), refresh(), notify().
  * Event: publish-queue:notify.
@@ -27025,6 +27325,7 @@
  * Options (pluginOptions.preview):
  *   title: 'Preview'     the command and dialog label; also the preview document's title
  *   previewUrl: ''       when set, the dialog offers to open this URL in a new tab
+ *   baseUrl: ''          when set, relative links and images resolve against this URL
  *   styles: ''           extra CSS appended after the built-in reading styles
  *
  * Public API (editor.getPlugin('preview')):
@@ -27075,7 +27376,7 @@
     strings: strings,
     init: function (ed, opts) {
       var configured = (ed.options.pluginOptions && ed.options.pluginOptions.preview) || {};
-      var cfg = Object.assign({ title: '', previewUrl: '', styles: '' }, configured, opts || {});
+      var cfg = Object.assign({ title: '', previewUrl: '', baseUrl: '', styles: '' }, configured, opts || {});
       var t = function (key) { return ed.t(key); };
 
       function documentHTML() {
@@ -27085,7 +27386,9 @@
             .replace(/[^a-z0-9-]/gi, '') || 'en';
         }
         var title = cfg.title || t('previewTitle');
+        var base = String(cfg.baseUrl || '').trim();
         return '<!doctype html><html lang="' + lang + '"><head>'
+          + (base ? '<base href="' + escapeHtml(base) + '">' : '')
           + '<meta charset="utf-8">'
           + '<meta name="viewport" content="width=device-width, initial-scale=1">'
           + '<title>' + escapeHtml(title) + '</title>'
@@ -27174,6 +27477,8 @@
       mediaFilesSearch: 'Search files',
       mediaFilesSearchPlaceholder: 'Search by name or description',
       mediaFilesLoading: 'Loading files…',
+      mediaFilesSearching: 'Searching the files…',
+      mediaFilesSearchError: 'Could not search the files.',
       mediaFilesEmpty: 'No files are available.',
       mediaFilesNoResults: 'No file matches your search.',
       mediaFilesLoadError: 'Could not load the media files.',
@@ -27186,6 +27491,8 @@
       mediaFilesSearch: 'Dateien durchsuchen',
       mediaFilesSearchPlaceholder: 'Nach Name oder Beschreibung suchen',
       mediaFilesLoading: 'Dateien werden geladen…',
+      mediaFilesSearching: 'Dateien werden durchsucht…',
+      mediaFilesSearchError: 'Die Dateisuche ist fehlgeschlagen.',
       mediaFilesEmpty: 'Es sind keine Dateien verfügbar.',
       mediaFilesNoResults: 'Keine Datei passt zur Suche.',
       mediaFilesLoadError: 'Die Mediendateien konnten nicht geladen werden.',
@@ -27304,6 +27611,8 @@
           searchKey: 'mediaFilesSearch',
           placeholderKey: 'mediaFilesSearchPlaceholder',
           loadingKey: 'mediaFilesLoading',
+          searchingKey: 'mediaFilesSearching',
+          searchErrorKey: 'mediaFilesSearchError',
           emptyKey: 'mediaFilesEmpty',
           noResultsKey: 'mediaFilesNoResults',
           loadErrorKey: 'mediaFilesLoadError',
@@ -27314,7 +27623,7 @@
           textOf: function (item) { return item.name + ' ' + (item.description || ''); },
           row: function (item, select) {
             var button = make('button', {
-              type: 'button', class: 'aurora-mf-item', role: 'listitem',
+              type: 'button', class: 'aurora-mf-item',
               'data-id': item.id, 'data-kind': item.kind, 'aria-pressed': 'false',
               'aria-label': item.name
             });

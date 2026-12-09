@@ -180,7 +180,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           placeholder: t('relationsSearchPlaceholder'), 'aria-label': t('relationsSearch') });
         var msg = make('p', { class: 'aurora-relations-msg', role: 'status' });
         var count = make('p', { class: 'aurora-relations-count', role: 'status' });
-        var grid = make('div', { class: 'aurora-relations-list', role: 'list' });
+        var grid = make('div', { class: 'aurora-relations-list' });
         var saveBtn = make('button', { type: 'button', class: 'aurora-primary aurora-relations-save',
           text: t('relationsSave') });
         var cancel = make('button', { type: 'button', class: 'aurora-secondary aurora-relations-cancel',
@@ -210,7 +210,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           msg.textContent = '';
           rows.forEach(function (item) {
             var button = make('button', { type: 'button', class: 'aurora-relations-item',
-              role: 'listitem', 'data-id': item.id, 'aria-pressed': chosen[item.id] ? 'true' : 'false' });
+              'data-id': item.id, 'aria-pressed': chosen[item.id] ? 'true' : 'false' });
             button.appendChild(make('span', { class: 'aurora-relations-item-title', text: item.title }));
             if (item.path) button.appendChild(make('span', { class: 'aurora-relations-item-path', text: item.path }));
             if (item.summary) button.appendChild(make('span', { class: 'aurora-relations-item-summary', text: item.summary }));

@@ -28,6 +28,8 @@
       mediaFilesSearch: 'Search files',
       mediaFilesSearchPlaceholder: 'Search by name or description',
       mediaFilesLoading: 'Loading files…',
+      mediaFilesSearching: 'Searching the files…',
+      mediaFilesSearchError: 'Could not search the files.',
       mediaFilesEmpty: 'No files are available.',
       mediaFilesNoResults: 'No file matches your search.',
       mediaFilesLoadError: 'Could not load the media files.',
@@ -40,6 +42,8 @@
       mediaFilesSearch: 'Dateien durchsuchen',
       mediaFilesSearchPlaceholder: 'Nach Name oder Beschreibung suchen',
       mediaFilesLoading: 'Dateien werden geladen…',
+      mediaFilesSearching: 'Dateien werden durchsucht…',
+      mediaFilesSearchError: 'Die Dateisuche ist fehlgeschlagen.',
       mediaFilesEmpty: 'Es sind keine Dateien verfügbar.',
       mediaFilesNoResults: 'Keine Datei passt zur Suche.',
       mediaFilesLoadError: 'Die Mediendateien konnten nicht geladen werden.',
@@ -158,6 +162,8 @@
           searchKey: 'mediaFilesSearch',
           placeholderKey: 'mediaFilesSearchPlaceholder',
           loadingKey: 'mediaFilesLoading',
+          searchingKey: 'mediaFilesSearching',
+          searchErrorKey: 'mediaFilesSearchError',
           emptyKey: 'mediaFilesEmpty',
           noResultsKey: 'mediaFilesNoResults',
           loadErrorKey: 'mediaFilesLoadError',
@@ -168,7 +174,7 @@
           textOf: function (item) { return item.name + ' ' + (item.description || ''); },
           row: function (item, select) {
             var button = make('button', {
-              type: 'button', class: 'aurora-mf-item', role: 'listitem',
+              type: 'button', class: 'aurora-mf-item',
               'data-id': item.id, 'data-kind': item.kind, 'aria-pressed': 'false',
               'aria-label': item.name
             });

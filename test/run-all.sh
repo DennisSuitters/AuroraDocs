@@ -291,11 +291,14 @@ run templates-regress    node templates-regress.mjs
 run templates-fm-picker  node templates-fm-picker.mjs
 run templates-export     node templates-export.mjs
 run content-meta         node content-meta.mjs
+run checklist            node checklist.mjs
 run media-library        node media-library.mjs
 run workflow             node workflow.mjs
 run content-links        node content-links.mjs
+run content-index        node content-index.mjs
 run revisions            node revisions.mjs
 run cms-contract         node cms-contract.mjs
+run cms-e2e              node cms-e2e.mjs
 run cms-index            node cms-index.mjs
 run media-usage          node media-usage.mjs
 run publish-worker       node publish-worker.mjs

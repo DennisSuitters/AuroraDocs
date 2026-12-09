@@ -20,7 +20,9 @@
  *
  * picker() options include `searchUrl`: a string with a {q} placeholder, or a function(q) that
  * returns a URL. When set and the query has two or more characters, the dialog asks that URL for
- * { items: [...] } and shows the reply. A failed request keeps the local rows.
+ * { items: [...] } and shows the reply. A failed request keeps the local rows. A reply is not
+ * trusted: a row that is not an object with a non-empty string id, or whose row builder throws,
+ * is skipped so one bad entry cannot break the dialog.
  */
 (function (AuroraDocs) {
   'use strict';
@@ -142,13 +144,14 @@
       placeholder: t(opts.placeholderKey), 'aria-label': t(opts.searchKey)
     });
     var msg = make('p', { class: opts.msgClass, role: 'status' });
-    var list = make('div', { class: opts.listClass, role: 'list' });
+    var list = make('div', { class: opts.listClass });
     var cancel = make('button', { type: 'button', class: 'aurora-secondary', text: t(opts.cancelKey) });
     var primary = make('button', { type: 'button', class: 'aurora-primary', text: t(opts.primaryKey) });
     var selected = null;
     var baseItems = [];
     var timer = null;
     var ticket = 0;
+    var remoteCtl = null;
     primary.disabled = true;
     api.body.appendChild(search);
     api.body.appendChild(msg);
@@ -177,15 +180,24 @@
       return '';
     }
 
-    /** Builds the rows without reading the box, so a filter can reuse them. */
+    /** A row the dialog can show: an object with a non-empty string id. */
+    function usable(item) {
+      return !!item && typeof item === 'object' && typeof item.id === 'string' && item.id.length > 0;
+    }
+
+    /** Builds the rows without reading the box, so a filter can reuse them. A bad row is skipped. */
     function fill(items) {
       selected = null;
       primary.disabled = true;
       list.textContent = '';
-      if (!items.length) { state(opts.emptyKey); return; }
+      var rows = (items || []).filter(usable);
+      if (!rows.length) { state(opts.emptyKey); return; }
       state('');
-      items.forEach(function (item) {
-        var button = opts.row(item, select);
+      rows.forEach(function (item) {
+        var button = null;
+        // A host's search reply is not trusted: a row builder that throws drops that row only.
+        try { button = opts.row(item, select); } catch (error) { return; }
+        if (!button) return;
         button._item = item;
         list.appendChild(button);
       });
@@ -212,17 +224,26 @@
     /** Shows rows from the server; a stale reply or a bad shape leaves the local rows in place. */
     function remote(url) {
       var mine = ++ticket;
-      fetch(url, { credentials: 'same-origin', cache: 'no-store' })
+      if (remoteCtl) remoteCtl.abort();
+      remoteCtl = typeof AbortController === 'function' ? new AbortController() : null;
+      if (opts.searchingKey) state(opts.searchingKey);
+      fetch(url, { credentials: 'same-origin', cache: 'no-store', signal: remoteCtl ? remoteCtl.signal : undefined })
         .then(function (response) {
           if (!response.ok) throw new Error('HTTP ' + response.status);
           return response.json();
         })
         .then(function (data) {
           if (mine !== ticket) return;
-          if (!data || !Array.isArray(data.items)) return;
+          if (!data || !Array.isArray(data.items)) {
+            if (opts.searchErrorKey) state(opts.searchErrorKey);
+            return;
+          }
           if (!data.items.length) { list.textContent = ''; state(opts.noResultsKey); return; }
           fill(data.items);
-        }, function () { /* keep the local rows */ });
+        }, function (error) {
+          if (mine !== ticket || (error && error.name === 'AbortError')) return;
+          if (opts.searchErrorKey) state(opts.searchErrorKey);
+        });
     }
 
     function filter() {
@@ -231,6 +252,7 @@
       applyLocal();
       if (timer) clearTimeout(timer);
       ticket++;
+      if (remoteCtl) { remoteCtl.abort(); remoteCtl = null; }
       var url = query.length >= 2 ? urlFor(query) : '';
       if (!url) return;
       timer = setTimeout(function () { remote(url); }, 250);

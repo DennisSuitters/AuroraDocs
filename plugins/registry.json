@@ -56,13 +56,13 @@
       "contentFiles": [],
       "source": {
         "name": "content-index/aurora-content-index.js",
-        "bytes": 10772,
-        "sha256": "610dee0b797382bf44b16142f65db03358a518dd5cceb3f35363e7428eb189af"
+        "bytes": 11931,
+        "sha256": "621065141c99b024bec7cdeebb98f7d2084b312058c223f787d4990b985f4884"
       },
       "min": {
         "name": "content-index/aurora-content-index.min.js",
-        "bytes": 4263,
-        "sha256": "5d12f52dc3b43a75364ce87c36694bee7869ab7a17fe60c52f1d14db24d2e6e6"
+        "bytes": 4665,
+        "sha256": "b388a62b482f0e28fd6b9d9c739c38e43a039a09b3b7a01331e45a7a40f2bf8e"
       }
     },
     {
@@ -384,6 +384,25 @@
         "name": "toc/aurora-toc.min.js",
         "bytes": 2102,
         "sha256": "4945f35b272f21f4401453ba1bb663d9d96f1a0779a1be4a5b40aa16d3dc0dcc"
+      }
+    },
+    {
+      "name": "checklist",
+      "kind": "plugin",
+      "description": "Insert a task list whose boxes a reader can tick.",
+      "api": "checklist-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "checklist/aurora-checklist.js",
+        "bytes": 6907,
+        "sha256": "5ef2d0faae3ae24b6258266ef386d73f5ef8209b3c617d88e397363a63471d08"
+      },
+      "min": {
+        "name": "checklist/aurora-checklist.min.js",
+        "bytes": 3057,
+        "sha256": "5e2fc12a0767c3a82fc52efab23052fc1aae598b0cd7ebe26cf97c459c5f39ee"
       }
     },
     {
@@ -920,13 +939,13 @@
       "contentFiles": [],
       "source": {
         "name": "content-meta/aurora-content-meta.js",
-        "bytes": 20895,
-        "sha256": "e9bf80b6261359c89afdf28931b9b17b2624d6431fd179b1f5aed270cee9bd3c"
+        "bytes": 22907,
+        "sha256": "645190d540cba3be78b0b87abc5455d118fb15692a65a1b762967bda1b102f93"
       },
       "min": {
         "name": "content-meta/aurora-content-meta.min.js",
-        "bytes": 10529,
-        "sha256": "a1dcf73c4fe88f406e5a44218fc22ac8830890a515bbfc26304552fe4fdc1c89"
+        "bytes": 11459,
+        "sha256": "a2ecbeb616097f262aa35cb59eb3c1605c141d8a3a8955bd31d076504d6b00bc"
       }
     },
     {
@@ -1000,13 +1019,13 @@
       "contentFiles": [],
       "source": {
         "name": "content-links/aurora-content-links.js",
-        "bytes": 7396,
-        "sha256": "cd46ecab8ea3d8067bd9356ed4472f2c6bea6fe7f69723a803e5d73449045d62"
+        "bytes": 7727,
+        "sha256": "20bbaeb7b38a4b269252393ef528b3e78efbd10d00e86f848a3cbe6cf7bf34b1"
       },
       "min": {
         "name": "content-links/aurora-content-links.min.js",
-        "bytes": 3905,
-        "sha256": "6ed3d2d94ed3beab1da329d57b9094ab3a74208f45a6f09e10391dbc0eaa633a"
+        "bytes": 4182,
+        "sha256": "a43494754b376c59c3d3964784f3f1908419c725ef61682f05a9ae717d8cdbe8"
       }
     },
     {
@@ -1063,13 +1082,13 @@
       "contentFiles": [],
       "source": {
         "name": "relations/aurora-relations.js",
-        "bytes": 11534,
-        "sha256": "84008adaf6ff275953c34d1c3f35e460261f3bfd8b880b77516261e4712bf399"
+        "bytes": 11502,
+        "sha256": "e40455bdcbcd6be0611c0061f293143cdb1c4c4a84a0d6377af1b5b311874627"
       },
       "min": {
         "name": "relations/aurora-relations.min.js",
-        "bytes": 6027,
-        "sha256": "a98e7eb7797f8b105aa62838fee4cc835c49444656c8fa304050aae73b0f163b"
+        "bytes": 5999,
+        "sha256": "9bade000c8d0adfacc5bffd6cbfa1b0ee100647c50f13878fdd4c38920fd040f"
       }
     },
     {
@@ -1084,8 +1103,8 @@
       "contentFiles": [],
       "source": {
         "name": "publish-queue/aurora-publish-queue.js",
-        "bytes": 11324,
-        "sha256": "25f555ea2e4b6ee02ef55defc1bf4d44dd37344d320007bff6ff1eadc659888a"
+        "bytes": 11567,
+        "sha256": "6dd4775e1dac571367525225288126a992a3ee127ac5597c3afba95ba96f2964"
       },
       "min": {
         "name": "publish-queue/aurora-publish-queue.min.js",
@@ -1105,13 +1124,13 @@
       "contentFiles": [],
       "source": {
         "name": "preview/aurora-preview.js",
-        "bytes": 5262,
-        "sha256": "fe89dfd77e5cb3bb7913886e84d9d7ce3c3d4128aac19a7d2c997b945aa1a920"
+        "bytes": 5482,
+        "sha256": "f2f15dcf993b9b8ada023c7c443d791f60c503e088e70581db4093e6bda535df"
       },
       "min": {
         "name": "preview/aurora-preview.min.js",
-        "bytes": 3105,
-        "sha256": "ebb7bc35fba2d9d7a8e8d18b9f36d79e9c9910f2ee4e389e885ebda66e0ea577"
+        "bytes": 3208,
+        "sha256": "beeac526da33486b844584b1b959013bdd5857bc24c9c69b1210b670ab8b5a7f"
       }
     },
     {
@@ -1126,13 +1145,13 @@
       "contentFiles": [],
       "source": {
         "name": "media-files/aurora-media-files.js",
-        "bytes": 8473,
-        "sha256": "1db8fb7f0374ee41f31dc628b8d48d9cdd1f5a59532588c03bd2b7dedb3c61a6"
+        "bytes": 8792,
+        "sha256": "dd6a7c6b6408b9f6700a210e368aa52cc89af35b00e6d6f68293b309051c8ed6"
       },
       "min": {
         "name": "media-files/aurora-media-files.min.js",
-        "bytes": 4427,
-        "sha256": "9699ba20b571fb3f74e9f2fcbf08cf095a2836094798fede207fb5a67a9a5556"
+        "bytes": 4692,
+        "sha256": "2f3974e892b1ee40bf6ebd4f27001da46d92aacb1d4e02ad08a92b457fea4065"
       }
     },
     {

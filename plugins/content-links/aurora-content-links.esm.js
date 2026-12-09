@@ -34,6 +34,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       contentLinksSearch: 'Search pages',
       contentLinksSearchPlaceholder: 'Search by title or description',
       contentLinksLoading: 'Loading pages…',
+      contentLinksSearching: 'Searching the pages…',
+      contentLinksSearchError: 'Could not search the pages.',
       contentLinksEmpty: 'No pages are available.',
       contentLinksNoResults: 'No page matches your search.',
       contentLinksLoadError: 'Could not load the page list.',
@@ -46,6 +48,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       contentLinksSearch: 'Seiten durchsuchen',
       contentLinksSearchPlaceholder: 'Nach Titel oder Beschreibung suchen',
       contentLinksLoading: 'Seiten werden geladen…',
+      contentLinksSearching: 'Seiten werden durchsucht…',
+      contentLinksSearchError: 'Die Seitensuche ist fehlgeschlagen.',
       contentLinksEmpty: 'Es sind keine Seiten verfügbar.',
       contentLinksNoResults: 'Keine Seite passt zur Suche.',
       contentLinksLoadError: 'Die Seitenliste konnte nicht geladen werden.',
@@ -137,6 +141,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           searchKey: 'contentLinksSearch',
           placeholderKey: 'contentLinksSearchPlaceholder',
           loadingKey: 'contentLinksLoading',
+          searchingKey: 'contentLinksSearching',
+          searchErrorKey: 'contentLinksSearchError',
           emptyKey: 'contentLinksEmpty',
           noResultsKey: 'contentLinksNoResults',
           loadErrorKey: 'contentLinksLoadError',
@@ -147,7 +153,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           textOf: function (item) { return item.title + ' ' + (item.summary || '') + ' ' + item.path; },
           row: function (item, select) {
             var button = make('button', {
-              type: 'button', class: 'aurora-cl-item', role: 'listitem',
+              type: 'button', class: 'aurora-cl-item',
               'data-id': item.id, 'aria-pressed': 'false', 'aria-label': item.title
             });
             var title = make('span', { class: 'aurora-cl-title', text: item.title });

@@ -1,0 +1,137 @@
+// End to end: the real editor, a real CMS plugin and the example host, over HTTP.
+// The test serves the project files itself and forwards /api/* to the host, so the page and the
+// host share one origin and the browser makes the same request a deployed page would.
+import http from 'node:http';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+import { startServer } from '../examples/cms/server.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+let ok = 0, total = 0;
+const check = (name, pass, detail) => {
+  total++; if (pass) ok++;
+  console.log((pass ? 'PASS' : 'FAIL') + '  ' + name + (detail && !pass ? '  ' + String(detail).slice(0, 400) : ''));
+};
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png'
+};
+const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>cms e2e</title>
+<link rel="stylesheet" href="/css/auroradocs.css"></head><body>
+<div id="editor"><p>E2E start</p></div>
+<script src="/js/auroradocs.js"></script><script src="/js/aurora-format.js"></script>
+<script src="/js/aurora-sanitize.js"></script><script src="/js/aurora-tables.js"></script>
+<script src="/js/aurora-col-resize.js"></script><script src="/js/aurora-ui.js"></script>
+<script src="/js/aurora-modals.js"></script><script src="/js/aurora-commands.js"></script>
+<script src="/js/aurora-extras.js"></script>
+<script src="/plugins/content-meta/aurora-content-meta.js"></script>
+<script>
+window.ready = AuroraDocs.create('#editor', {
+  id: 'e2e-page', plugins: ['content-meta'], iconPath: '/icons/', langPath: '/lang/',
+  save: { url: '/api/pages/e2e-page', data: function (html, editor) { return editor.getData(); } }
+}).then(function (ed) {
+  window.ed = ed;
+  window.readyEd = true;
+  return ed;
+});
+</script></body></html>`;
+
+const cmsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aurora-cms-e2e-'));
+const cms = await startServer({ root: cmsDir, port: 0 });
+const DEMO = '/_cms-e2e.html';
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  if (url.pathname.startsWith('/api/')) {
+    // The page and the host are one site, so the proxy is the site's own backend: no Origin.
+    const headers = Object.assign({}, req.headers);
+    delete headers.origin;
+    delete headers.host;
+    delete headers.connection;
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const upstream = await fetch(cms.url + req.url, {
+      method: req.method, headers, body: chunks.length ? Buffer.concat(chunks) : undefined
+    });
+    const body = Buffer.from(await upstream.arrayBuffer());
+    const out = { 'content-type': upstream.headers.get('content-type') || 'application/json' };
+    if (upstream.headers.get('etag')) out.etag = upstream.headers.get('etag');
+    res.writeHead(upstream.status, out);
+    res.end(body);
+    return;
+  }
+  if (url.pathname === DEMO) {
+    res.writeHead(200, { 'content-type': MIME['.html'] });
+    res.end(PAGE);
+    return;
+  }
+  const file = path.join(ROOT, path.normalize(url.pathname));
+  if (!file.startsWith(ROOT + path.sep)) { res.writeHead(403); res.end(); return; }
+  let body;
+  try { body = await fs.readFile(file); } catch (e) { res.writeHead(404); res.end(); return; }
+  res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream' });
+  res.end(body);
+});
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const base = 'http://127.0.0.1:' + server.address().port;
+
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME || '/usr/bin/chromium', args: ['--no-sandbox']
+});
+const page = await browser.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+
+const stored = async () => {
+  const res = await fetch(cms.url + '/api/pages/e2e-page');
+  return { res, json: await res.json() };
+};
+
+try {
+  await page.goto(base + DEMO, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.readyEd, null, { timeout: 20000 });
+
+  const created = await page.evaluate(async () => {
+    window.ed.getPlugin('content-meta').set({
+      slug: 'e2e-page', excerpt: 'Saved from the editor', tags: ['News', 'Guide']
+    });
+    await window.ed.save();
+    return { state: window.ed._saveState, etag: window.ed._saveETag };
+  });
+  check('the editor saves without an error', created.state === 'saved' && !!created.etag, JSON.stringify(created));
+
+  const first = await stored();
+  check('the host stored the editor HTML',
+    first.res.status === 200 && /E2E start/.test(first.json.page.html), JSON.stringify(first.json).slice(0, 240));
+  check('the host stored the CMS data from the same save',
+    first.json.page.data && first.json.page.data['cms.meta']
+      && first.json.page.data['cms.meta'].slug === 'e2e-page'
+      && first.json.page.data['cms.meta'].excerpt === 'Saved from the editor'
+      && first.json.page.data['cms.meta'].tags.join(',') === 'News,Guide',
+    JSON.stringify(first.json.page.data));
+
+  const second = await page.evaluate(async () => {
+    window.ed.setHTML('<p>Second body</p>');
+    await window.ed.save();
+    return { state: window.ed._saveState, etag: window.ed._saveETag };
+  });
+  const after = await stored();
+  check('a second save replaces the page and keeps its data',
+    second.state === 'saved' && /Second body/.test(after.json.page.html)
+      && after.json.page.data['cms.meta'].slug === 'e2e-page'
+      && after.json.page.updatedAt !== first.json.page.updatedAt,
+    JSON.stringify(after.json).slice(0, 240));
+  check('the page made no script error', errors.length === 0, errors.join(' | '));
+} finally {
+  await browser.close();
+  await new Promise((resolve) => server.close(resolve));
+  await cms.close();
+  await fs.rm(cmsDir, { recursive: true, force: true });
+}
+
+console.log(ok + '/' + total + ' CMS end-to-end checks pass');
+process.exit(ok === total ? 0 : 1);

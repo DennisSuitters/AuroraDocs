@@ -1,0 +1,89 @@
+// Checks the shared index cache in plugins/content-index: a failed read is not cached and is
+// retried, load() reuses the parsed list, rows() returns it, and refresh() reads again.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { JSDOM } from 'jsdom';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const { window } = new JSDOM('<!doctype html><html><body></body></html>', { runScripts: 'outside-only' });
+window.AuroraDocs = { escapeText: (value) => String(value) };
+window.eval(fs.readFileSync(path.join(ROOT, 'plugins/content-index/aurora-content-index.js'), 'utf8'));
+const index = window.AuroraContentIndex;
+
+let ok = true;
+const note = (name, pass, extra = '') => {
+  if (!pass) { ok = false; process.exitCode = 1; }
+  console.log((pass ? 'PASS' : 'FAIL') + '  ' + name + (extra ? '  ' + extra : ''));
+};
+
+let reads = 0;
+let fail = true;
+const src = index.source(
+  () => {
+    reads++;
+    return fail ? Promise.resolve(null) : Promise.resolve({ items: [{ id: 'a' }] });
+  },
+  (data) => data.items
+);
+
+const failed = await src.load();
+note('a failed read resolves null and is not cached',
+  failed === null && src.rows() === null && reads === 1, 'reads=' + reads);
+
+fail = false;
+const loaded = await src.load();
+note('the next call retries the read', Array.isArray(loaded) && loaded.length === 1 && reads === 2,
+  'reads=' + reads);
+
+const again = await src.load();
+note('load() reuses the cached list', again === loaded && reads === 2, 'reads=' + reads);
+note('rows() returns the cached list', src.rows() === loaded);
+
+const refreshed = await src.refresh();
+note('refresh() reads again', refreshed !== loaded && refreshed.length === 1 && reads === 3,
+  'reads=' + reads);
+note('rows() returns the refreshed list', src.rows() === refreshed);
+
+// A host search reply is not trusted: bad or throwing rows must not break the dialog.
+const remoteRows = [
+  null, 'text', { id: '' }, { id: 'ok', title: 'Fine' }, { id: 'boom', title: 'boom' }
+];
+window.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve({ items: remoteRows }) });
+const api = {
+  body: window.document.createElement('div'),
+  foot: window.document.createElement('div'),
+  close: () => {}
+};
+index.picker(api, {
+  t: (key) => key,
+  searchClass: 's', msgClass: 'm', listClass: 'l',
+  placeholderKey: 'p', searchKey: 's2', cancelKey: 'c', primaryKey: 'ok',
+  emptyKey: 'empty', noResultsKey: 'none', loadingKey: 'loading', loadErrorKey: 'error',
+  searchingKey: 'searching',
+  row: (item) => {
+    if (item.title === 'boom') throw new Error('bad row');
+    const button = window.document.createElement('button');
+    button.setAttribute('data-id', item.id);
+    button.textContent = item.title || item.id;
+    return button;
+  },
+  textOf: (item) => String((item && item.title) || (item && item.id) || ''),
+  load: () => Promise.resolve([]),
+  searchUrl: (query) => '/search?q=' + query
+});
+let shown = null;
+try {
+  const search = api.body.querySelector('input');
+  search.value = 'ok';
+  search.dispatchEvent(new window.Event('input'));
+  await new Promise((resolve) => setTimeout(resolve, 450));
+  shown = Array.prototype.map.call(api.body.querySelectorAll('.l > button'),
+    (button) => button.getAttribute('data-id'));
+} catch (error) {
+  shown = ['threw: ' + error.message];
+}
+note('bad and throwing remote rows are skipped, the good one is shown',
+  JSON.stringify(shown) === JSON.stringify(['ok']), JSON.stringify(shown));
+
+console.log(ok ? 'PASS  content index cache' : 'FAIL  content index cache');

@@ -37,6 +37,10 @@ export interface AuroraSaveOptions {
   field?: string;
   /** A second form field carrying the markup profile (`'html'`, `'plain'` or `'email'`). */
   markupField?: string | null;
+  /** CMS data sent as a JSON `data` field, or a function `(html, editor)` returning it. */
+  data?: Record<string, any> | ((html: string, editor: AuroraDocs) => Record<string, any> | null) | null;
+  /** Form field that carries `data` in button mode. Default `'data'`. */
+  dataField?: string | null;
   /** `'ajax'` (the default) posts to `url`; `'button'` writes `field` and submits the enclosing form. */
   submitBy?: 'ajax' | 'button';
   /** Extra request headers, or a function returning them. A host `If-Match` wins. */

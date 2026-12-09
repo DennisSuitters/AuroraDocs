@@ -92,7 +92,7 @@
 <main id="main">
 
 <h1>Build a CMS with AuroraDocs</h1>
-<nav class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li><a href="#the-saved-payload">The saved payload</a></li><li><a href="#a-reference-host">A reference host</a></li><li><a href="#build-the-page-and-media-indexes">Build the page and media indexes</a></li><li><a href="#apply-the-redirects">Apply the redirects</a></li><li><a href="#publish-on-schedule">Publish on schedule</a></li><li><a href="#keep-a-page-under-review">Keep a page under review</a></li><li><a href="#check-links-against-the-index">Check links against the index</a></li><li><a href="#compare-language-versions">Compare language versions</a></li><li><a href="#checklist">Checklist</a></li></ol></nav>
+<nav class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li><a href="#the-saved-payload">The saved payload</a></li><li><a href="#a-reference-host">A reference host</a></li><li class="toc-sub"><a href="#save-from-the-editor">Save from the editor</a></li><li><a href="#build-the-page-and-media-indexes">Build the page and media indexes</a></li><li><a href="#apply-the-redirects">Apply the redirects</a></li><li><a href="#publish-on-schedule">Publish on schedule</a></li><li><a href="#keep-a-page-under-review">Keep a page under review</a></li><li><a href="#check-links-against-the-index">Check links against the index</a></li><li><a href="#compare-language-versions">Compare language versions</a></li><li><a href="#checklist">Checklist</a></li></ol></nav>
 <p>The CMS plugins keep page data beside the body, never inside it. A host saves two things for each page: the HTML from <code>editor.getHTML()</code> and the CMS data from <code>editor.getData()</code>. This guide shows the payload, a reference host, and the small jobs that make the plugins useful in a real CMS.</p>
 <h2 id="the-saved-payload">The saved payload</h2>
 <p>Save the page as one JSON record:</p>
@@ -119,12 +119,28 @@
 curl -s http://127.0.0.1:8820/api/pages/about-the-team
 curl -s -X PUT http://127.0.0.1:8820/api/pages/about-the-team \
   -H 'Content-Type: application/json' --data @page.json</code></pre>
-<p>It has <strong>no authentication</strong>. Put it behind your own sign-in and permissions before you use it.</p>
+<p>It has no accounts or sessions. <code>--token</code> puts one shared secret in front of every write; put real sign-in and permissions in front of it before you use it.</p>
+<h3 id="save-from-the-editor">Save from the editor</h3>
+<p>The editor's own save posts multipart <code>content</code> to the URL you give it. Add <code>save.data</code> and it sends the <code>cms.*</code> keys as a JSON <code>data</code> field in the same request:</p>
+<pre tabindex="0"><code class="language-js">AuroraDocs.create('#editor', {
+  id: 'about',
+  plugins: ['content-meta', 'workflow'],
+  save: {
+    url: '/api/pages/about',
+    method: 'POST',
+    etag: etagFromYourGet, // the ETag from GET /api/pages/about
+    data: function (html, editor) { return editor.getData(); }
+  }
+});</code></pre>
+<p>The host keeps the stored <code>data</code> when the field is absent, validates the field when it is present, and returns a new <code>ETag</code>. A stale <code>If-Match</code> gets <code>412</code>, so the editor's conflict panel works. A save with no token on an existing page also gets <code>412</code>; a new page needs no token.</p>
+<p>A create-only save sends <code>If-None-Match: '*'</code> (<code>save.ifNoneMatch</code>): the host saves a free id and answers <code>412</code> for an id that already exists. A <code>GET</code> with the current <code>ETag</code> in <code>If-None-Match</code> gets <code>304</code> and no body.</p>
+<p>With <code>save.submitBy: 'button'</code> the form posts the document, so <code>save.data</code> goes into a hidden field instead. Set <code>save.dataField</code> to name it (default <code>data</code>); the editor reuses a field the form already has and refuses a name that cannot hold the value.</p>
+<p>Start the example with <code>--token SECRET</code> and every write needs <code>Authorization: Bearer SECRET</code>. A write whose <code>Origin</code> is another site is refused with <code>403</code> even without a token. Read routes stay open. A page file that is not valid JSON is left out of <code>GET /api/pages</code> and listed in its <code>skipped</code> array with the reason.</p>
 <h2 id="build-the-page-and-media-indexes">Build the page and media indexes</h2>
 <p>Every picker reads a JSON index. Write it from the content folder instead of by hand:</p>
 <pre tabindex="0"><code class="language-bash">node scripts/cms-index.mjs --root content/pages --out content/pages.json \
   --media content/media --media-out content/media.json --base /</code></pre>
-<p>A page is an HTML file plus an optional sidecar <code>&lt;name&gt;.json</code> with <code>slug</code>, <code>title</code>, <code>excerpt</code>, <code>status</code>, <code>lang</code> and <code>updatedAt</code>. Missing values fall back to the heading, the first paragraph and <code>draft</code>. Media files become <code>{ items: [...] }</code> rows for <code>media-files</code> (PDF, video, audio) and images.</p>
+<p>A page is an HTML file plus an optional sidecar <code>&lt;name&gt;.json</code> with <code>slug</code>, <code>title</code>, <code>excerpt</code>, <code>status</code>, <code>lang</code> and <code>updatedAt</code>. Missing values fall back to the heading, the <code>&lt;meta name=&quot;description&quot;&gt;</code>, the first paragraph and <code>draft</code>. <code>lastmod</code> comes only from the sidecar <code>updatedAt</code>; a page without one has no date, so a rebuild does not invent a new one. Media rows carry <code>src</code> relative to the index file, which is the rule <code>media-files</code> uses, and each path segment is URL-encoded, so a space or <code>#</code> in a file name still makes a working link.</p>
 <p>Point the plugins at the result:</p>
 <pre tabindex="0"><code class="language-js">pluginOptions: {
   contentLinks: { url: '/content/pages.json' },
@@ -136,6 +152,7 @@ curl -s -X PUT http://127.0.0.1:8820/api/pages/about-the-team \
 }</code></pre>
 <p>Check which files no page uses, and which page points at a file that is gone:</p>
 <pre tabindex="0"><code class="language-bash">node scripts/media-usage.mjs --root content/pages --media content/media.json</code></pre>
+<p>It reads <code>src</code>, <code>srcset</code>, <code>poster</code>, media links and <code>url(...)</code> in <code>style</code> attributes and <code>&lt;style&gt;</code> blocks. Add <code>--fail-on-missing</code>, <code>--fail-on-unused</code>, or both, to make the check exit 1 when it finds one. <code>--ignore 'placeholder-*,drafts/*'</code> takes a comma-separated list of glob patterns (repeatable) and leaves a matching file out of both reports, for a file that is unused on purpose.</p>
 <h2 id="apply-the-redirects">Apply the redirects</h2>
 <p><code>slug-history</code> collects old and new slugs. Write server rules from them:</p>
 <pre tabindex="0"><code class="language-js">const rules = editor.getPlugin('slug-history').rules('htaccess'); // or 'nginx' or 'json'</code></pre>
@@ -144,7 +161,9 @@ curl -s -X PUT http://127.0.0.1:8820/api/pages/about-the-team \
 <p><code>publish-queue</code> shows what is due and can notify one endpoint. A cron job can do the publishing:</p>
 <pre tabindex="0"><code class="language-bash">node scripts/publish-worker.mjs --queue queue.json \
   --endpoint https://cms.example.com/api/publish --token &quot;$TOKEN&quot; --state .publish-state.json</code></pre>
-<p>The worker sends only <code>scheduled</code> items whose time has passed, one at a time, and records each success so a rerun does not publish twice. A failed item is retried on the next run.</p>
+<p>The worker sends only <code>scheduled</code> items whose time has passed, one at a time, and records each success so a rerun does not publish twice. A lock file (<code>&lt;state&gt;.lock</code>) stops two writes from overlapping, and a stale lock from a dead process is cleared. <code>--dry-run</code> reads only, so it needs no lock. A failed item is retried on the next run until <code>--max-attempts</code> (default 5); after that it is skipped and reported as given up.</p>
+<p>A permanent reply stops an item at once: any <code>4xx</code> except <code>408</code> and <code>429</code> means the request will never succeed, so the worker prints <code>STOP</code>, records the reason under <code>stopped</code> in the state file and never sends that id again. A network error, <code>408</code>, <code>429</code> or a <code>5xx</code> is retried as before.</p>
+<p>A run exits <code>0</code> when every due item is published, <code>1</code> when a request failed (it retries next run), <code>2</code> on a usage or lock error, and <code>3</code> when it gave up on an item, either at the attempt cap or with a permanent reply. Code <code>3</code> wins over <code>1</code>, so a cron alarm tells an abandoned post apart from a temporary failure. A dry run also exits <code>3</code> when an item is already given up.</p>
 <h2 id="keep-a-page-under-review">Keep a page under review</h2>
 <p>Set <code>pluginOptions.workflow.lockStatuses</code> (default <code>['in-review']</code>) and the editor becomes read-only while the page waits for approval. The workflow command still opens, so an editor can move the page to <code>published</code>; leaving the locked status releases the editor. <code>locked()</code> tells you whether the workflow holds the lock.</p>
 <h2 id="check-links-against-the-index">Check links against the index</h2>

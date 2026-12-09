@@ -344,7 +344,7 @@
         ]
       },
       "raw": {
-        "ceiling": 288.4,
+        "ceiling": 289.4,
         "floor": 2,
         "history": [
           {
@@ -579,6 +579,12 @@
             "ceiling": 288.4,
             "measured": 285.5,
             "reason": "the fullscreen style context preservation"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 289.4,
+            "measured": 286.89,
+            "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
           }
         ]
       },
@@ -1045,7 +1051,7 @@
         ]
       },
       "raw": {
-        "ceiling": 270.4,
+        "ceiling": 271.4,
         "floor": 1.5,
         "history": [
           {
@@ -1274,6 +1280,12 @@
             "ceiling": 270.4,
             "measured": 268,
             "reason": "the fullscreen style context preservation"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 271.4,
+            "measured": 269.38,
+            "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
           }
         ]
       },
@@ -1424,7 +1436,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 191.3,
+        "ceiling": 192.2,
         "floor": 2,
         "history": [
           {
@@ -1647,11 +1659,17 @@
             "ceiling": 191.3,
             "measured": 188.4,
             "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 192.2,
+            "measured": 189.65,
+            "reason": "Checklist plugin and the full toolbar name list in the docs"
           }
         ]
       },
       "brotli": {
-        "ceiling": 154.4,
+        "ceiling": 155,
         "floor": 2,
         "history": [
           {
@@ -1868,11 +1886,17 @@
             "ceiling": 154.4,
             "measured": 151.5,
             "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 155,
+            "measured": 152.42,
+            "reason": "Checklist plugin and the full toolbar name list in the docs"
           }
         ]
       },
       "raw": {
-        "ceiling": 664.1,
+        "ceiling": 669,
         "floor": 4,
         "history": [
           {
@@ -2191,11 +2215,23 @@
             "ceiling": 664.1,
             "measured": 659.2,
             "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 665.8,
+            "measured": 661.34,
+            "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 669,
+            "measured": 664.31,
+            "reason": "Checklist plugin and the full toolbar name list in the docs"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 166.2,
+        "ceiling": 167,
         "floor": 2,
         "history": [
           {
@@ -2394,6 +2430,12 @@
             "ceiling": 166.2,
             "measured": 163.3,
             "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 167,
+            "measured": 164.37,
+            "reason": "Checklist plugin and the full toolbar name list in the docs"
           }
         ]
       }
@@ -2682,7 +2724,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 151,
+        "ceiling": 151.6,
         "floor": 1,
         "history": [
           {
@@ -2887,6 +2929,12 @@
             "ceiling": 151,
             "measured": 149.1,
             "reason": "the fullscreen style context preservation"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 151.6,
+            "measured": 150.14,
+            "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
           }
         ]
       },
@@ -3088,7 +3136,7 @@
         ]
       },
       "raw": {
-        "ceiling": 563.8,
+        "ceiling": 565.6,
         "floor": 2,
         "history": [
           {
@@ -3419,6 +3467,18 @@
             "ceiling": 563.8,
             "measured": 561.3,
             "reason": "the German template language, layout identity and export-dialog batch"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 563.9,
+            "measured": 561.87,
+            "reason": "send CMS data with the editor save"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 565.6,
+            "measured": 563.08,
+            "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
           }
         ]
       },
@@ -3635,7 +3695,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 151,
+        "ceiling": 151.6,
         "floor": 1,
         "history": [
           {
@@ -3834,6 +3894,12 @@
             "ceiling": 151,
             "measured": 149.1,
             "reason": "the fullscreen style context preservation"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 151.6,
+            "measured": 150.14,
+            "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
           }
         ]
       },
@@ -4035,7 +4101,7 @@
         ]
       },
       "raw": {
-        "ceiling": 563.5,
+        "ceiling": 565.5,
         "floor": 2,
         "history": [
           {
@@ -4372,6 +4438,24 @@
             "ceiling": 563.5,
             "measured": 560.6,
             "reason": "the dialog field observer for late controls"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 563.8,
+            "measured": 561.82,
+            "reason": "send CMS data with the editor save"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 563.9,
+            "measured": 561.82,
+            "reason": "record the save data sizes and docs"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 565.5,
+            "measured": 563.02,
+            "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
           }
         ]
       },
@@ -4588,7 +4672,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 143.2,
+        "ceiling": 143.8,
         "floor": 1,
         "history": [
           {
@@ -4787,6 +4871,12 @@
             "ceiling": 143.2,
             "measured": 141.3,
             "reason": "the fullscreen style context preservation"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 143.8,
+            "measured": 142.31,
+            "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
           }
         ]
       },
@@ -4988,7 +5078,7 @@
         ]
       },
       "raw": {
-        "ceiling": 530.2,
+        "ceiling": 532,
         "floor": 2,
         "history": [
           {
@@ -5349,6 +5439,18 @@
             "ceiling": 530.2,
             "measured": 527.71,
             "reason": "the German template language, layout identity and export-dialog batch"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 530.3,
+            "measured": 528.27,
+            "reason": "send CMS data with the editor save"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 532,
+            "measured": 529.48,
+            "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
           }
         ]
       },
@@ -5565,7 +5667,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 335.8,
+        "ceiling": 339,
         "floor": 2,
         "history": [
           {
@@ -5830,11 +5932,23 @@
             "ceiling": 335.8,
             "measured": 332.9,
             "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 337,
+            "measured": 334.55,
+            "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 339,
+            "measured": 336.24,
+            "reason": "Checklist plugin and the full toolbar name list in the docs"
           }
         ]
       },
       "brotli": {
-        "ceiling": 260.5,
+        "ceiling": 263,
         "floor": 2,
         "history": [
           {
@@ -6117,11 +6231,23 @@
             "ceiling": 260.5,
             "measured": 257.6,
             "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 261.6,
+            "measured": 259.05,
+            "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 263,
+            "measured": 260.21,
+            "reason": "Checklist plugin and the full toolbar name list in the docs"
           }
         ]
       },
       "raw": {
-        "ceiling": 1281.2,
+        "ceiling": 1292,
         "floor": 4,
         "history": [
           {
@@ -6530,11 +6656,23 @@
             "ceiling": 1281.2,
             "measured": 1276.3,
             "reason": "the CMS follow-up batch: revision data, review lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 1285,
+            "measured": 1280.5,
+            "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 1292,
+            "measured": 1287.14,
+            "reason": "Checklist plugin and the full toolbar name list in the docs"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 287.4,
+        "ceiling": 289.9,
         "floor": 2,
         "history": [
           {
@@ -6787,6 +6925,24 @@
             "ceiling": 287.4,
             "measured": 284.5,
             "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 288.7,
+            "measured": 286.12,
+            "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 289,
+            "measured": 287.35,
+            "reason": "Checklist plugin and the full toolbar name list in the docs"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 289.9,
+            "measured": 287.35,
+            "reason": "Checklist plugin and the full toolbar name list in the docs"
           }
         ]
       }
@@ -6795,7 +6951,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 184,
+        "ceiling": 184.6,
         "floor": 2,
         "history": [
           {
@@ -6982,6 +7138,12 @@
             "ceiling": 184,
             "measured": 181.1,
             "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 184.6,
+            "measured": 182.1,
+            "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
           }
         ]
       },
@@ -8005,9 +8167,9 @@
     "maxMB": 4,
     "maxFiles": 330,
     "pluginPages": {
-      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, and to 545 KB for their new options and API notes.",
+      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, and to 552 KB for the checklist page.",
       "maxPageKB": 12.3,
-      "maxTotalKB": 545,
+      "maxTotalKB": 552.5,
       "maxFiles": 6,
       "wireKB": 136
     },
@@ -8119,7 +8281,7 @@
       },
       "api.html": {
         "htmlKB": {
-          "ceiling": 119.2,
+          "ceiling": 129.4,
           "floor": 0.5,
           "history": [
             {
@@ -8373,13 +8535,25 @@
               "ceiling": 119.2,
               "measured": 117.8,
               "reason": "the eight CMS follow-up plugins, their pages and docs"
+            },
+            {
+              "date": "2026-12-09",
+              "ceiling": 119.8,
+              "measured": 118.83,
+              "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
+            },
+            {
+              "date": "2026-12-09",
+              "ceiling": 129.4,
+              "measured": 127.88,
+              "reason": "Checklist plugin and the full toolbar name list in the docs"
             }
           ]
         }
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 139.5,
+          "ceiling": 142.5,
           "floor": 0.5,
           "history": [
             {
@@ -8609,6 +8783,30 @@
               "ceiling": 139.5,
               "measured": 138.1,
               "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
+            },
+            {
+              "date": "2026-12-09",
+              "ceiling": 139.6,
+              "measured": 139,
+              "reason": "record the save data sizes and docs"
+            },
+            {
+              "date": "2026-12-09",
+              "ceiling": 140.1,
+              "measured": 139.13,
+              "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
+            },
+            {
+              "date": "2026-12-09",
+              "ceiling": 142,
+              "measured": 140.67,
+              "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
+            },
+            {
+              "date": "2026-12-09",
+              "ceiling": 142.5,
+              "measured": 141.52,
+              "reason": "Checklist plugin and the full toolbar name list in the docs"
             }
           ]
         }
@@ -9027,7 +9225,7 @@
       },
       "save.html": {
         "htmlKB": {
-          "ceiling": 20.4,
+          "ceiling": 21,
           "floor": 0.2,
           "history": [
             {
@@ -9089,6 +9287,12 @@
               "ceiling": 20.4,
               "measured": 20.2,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-09",
+              "ceiling": 21,
+              "measured": 20.46,
+              "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
             }
           ]
         }
@@ -9267,7 +9471,7 @@
       },
       "options.html": {
         "htmlKB": {
-          "ceiling": 52.4,
+          "ceiling": 53,
           "floor": 0.5,
           "history": [
             {
@@ -9389,6 +9593,12 @@
               "ceiling": 52.4,
               "measured": 51,
               "reason": "the prefetch gate waits for a click or key press and the size tooling gains a duration gate"
+            },
+            {
+              "date": "2026-12-09",
+              "ceiling": 53,
+              "measured": 52.12,
+              "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
             }
           ]
         }
@@ -9477,7 +9687,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 293.7,
+          "ceiling": 301.5,
           "floor": 0.5,
           "history": [
             {
@@ -10007,6 +10217,24 @@
               "ceiling": 293.7,
               "measured": 292.3,
               "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
+            },
+            {
+              "date": "2026-12-09",
+              "ceiling": 294.4,
+              "measured": 293.82,
+              "reason": "record the save data sizes and docs"
+            },
+            {
+              "date": "2026-12-09",
+              "ceiling": 299.6,
+              "measured": 298.1,
+              "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
+            },
+            {
+              "date": "2026-12-09",
+              "ceiling": 301.5,
+              "measured": 300.52,
+              "reason": "Checklist plugin and the full toolbar name list in the docs"
             }
           ]
         }
@@ -10119,7 +10347,7 @@
       },
       "search.html": {
         "htmlKB": {
-          "ceiling": 154.6,
+          "ceiling": 156.4,
           "floor": 0.5,
           "history": [
             {
@@ -10259,13 +10487,19 @@
               "ceiling": 154.6,
               "measured": 153.2,
               "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
+            },
+            {
+              "date": "2026-12-09",
+              "ceiling": 156.4,
+              "measured": 154.95,
+              "reason": "Checklist plugin and the full toolbar name list in the docs"
             }
           ]
         }
       },
       "plugin-reference.html": {
         "htmlKB": {
-          "ceiling": 136.8,
+          "ceiling": 138.7,
           "floor": 0.5,
           "history": [
             {
@@ -10405,6 +10639,12 @@
               "ceiling": 136.8,
               "measured": 135.4,
               "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
+            },
+            {
+              "date": "2026-12-09",
+              "ceiling": 138.7,
+              "measured": 137.21,
+              "reason": "Checklist plugin and the full toolbar name list in the docs"
             }
           ]
         }
@@ -10535,7 +10775,7 @@
     },
     "docs/API.md": {
       "raw": {
-        "ceiling": 80.9,
+        "ceiling": 86,
         "floor": 1.5,
         "history": [
           {
@@ -10783,6 +11023,12 @@
             "ceiling": 80.9,
             "measured": 78.5,
             "reason": "CMS dialog review: phone-width field layout, picker and compare styles, and the workflow panel in read-only"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 86,
+            "measured": 83.86,
+            "reason": "Checklist plugin and the full toolbar name list in the docs"
           }
         ]
       }
@@ -10869,7 +11115,7 @@
     },
     "docs/PLUGIN-REFERENCE.md": {
       "raw": {
-        "ceiling": 100.4,
+        "ceiling": 102,
         "floor": 1.5,
         "history": [
           {
@@ -10985,18 +11231,24 @@
             "ceiling": 100.4,
             "measured": 98,
             "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 102,
+            "measured": 99.49,
+            "reason": "Checklist plugin and the full toolbar name list in the docs"
           }
         ]
       }
     }
   },
   "plugins": {
-    "$comment": "The forms plugin carries a builder, an element editor, validation, conditional fields and draft storage, at 44.3 KB minified. The totals include the standalone forms-runtime module that published pages use without the editor. The total moved to 268 KB minified and 85.5 KB brotli for the picker and first export, then to 280 KB and 88.5 KB for the export rewrite for the template picker's search, thumbnail preview, alt wiring, localised labels and the email export with its copy dialog, and to 288 KB and 91 KB for the export's brand palette, layout chooser, multipart `.eml`, image-blocked preview and CSV download, to 360 KB and 116 KB for the eight CMS follow-up plugins, and to 366 KB and 117 KB for their revision data, review lock, redirect rules, index link check, term list, compare and server search.",
+    "$comment": "The forms plugin carries a builder, an element editor, validation, conditional fields and draft storage, at 44.3 KB minified. The totals include the standalone forms-runtime module that published pages use without the editor. The total moved to 268 KB minified and 85.5 KB brotli for the picker and first export, then to 280 KB and 88.5 KB for the export rewrite for the template picker's search, thumbnail preview, alt wiring, localised labels and the email export with its copy dialog, and to 288 KB and 91 KB for the export's brand palette, layout chooser, multipart `.eml`, image-blocked preview and CSV download, to 360 KB and 116 KB for the eight CMS follow-up plugins, to 366 KB and 117 KB for their revision data, review lock, redirect rules, index link check, term list, compare and server search. , and to 367 KB for the picker row guard, the tag and term limits and the notice that carries no token. The checklist plugin takes the set to 370 KB and 118 KB brotli.",
     "maxEachKB": 47,
     "growthKB": 2,
     "maxEachBrotliKB": 12.5,
-    "totalMinifiedKB": 366,
-    "totalBrotliKB": 117
+    "totalMinifiedKB": 370,
+    "totalBrotliKB": 118
   },
   "pack": {
     "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes.",
@@ -11048,7 +11300,7 @@
   },
   "types": {
     "$comment": "index.d.ts, the declarations a TypeScript user downloads. One cap rather than a ceiling and a floor, because the file is too small for a floor to be a meaningful part of it; scripts/file-caps.mjs measures this and the files the `styles` and `icons` sections cap.",
-    "maxKB": 51.2,
+    "maxKB": 52,
     "history": [
       {
         "date": "2026-12-08",
@@ -11067,6 +11319,18 @@
         "maxKB": 51.2,
         "measured": 51.2,
         "reason": "declare the shared AuroraDocs.escapeText helper the plugins call"
+      },
+      {
+        "date": "2026-12-09",
+        "maxKB": 51.4,
+        "measured": 51.39,
+        "reason": "send CMS data with the editor save"
+      },
+      {
+        "date": "2026-12-09",
+        "maxKB": 52,
+        "measured": 51.49,
+        "reason": "save.dataField in the type surface"
       }
     ]
   },

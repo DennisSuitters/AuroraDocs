@@ -21,11 +21,13 @@ const index = [
 await p.route('**/links-fixture/index.json', (route) => route.fulfill({
   status: 200, contentType: 'application/json', body: JSON.stringify(index)
 }));
-await p.route('**/search-pages*', (route) => {
+await p.route('**/search-pages*', async (route) => {
   const q = new URL(route.request().url()).searchParams.get('q') || '';
-  const items = /remote/i.test(q)
+  if (/fail/i.test(q)) return route.fulfill({ status: 500, body: 'no' });
+  const items = /remote|slow/i.test(q)
     ? [{ id: 'remote', title: 'Remote page', path: '/remote/', status: 'published', summary: 'From the server' }]
     : [];
+  if (/slow/i.test(q)) await new Promise((resolve) => setTimeout(resolve, 400));
   return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items }) });
 });
 
@@ -91,6 +93,23 @@ await p.waitForFunction(() => !document.querySelector('.aurora-cl-item[data-id="
 const restored = await p.evaluate(() => Array.from(document.querySelectorAll('.aurora-cl-item'))
   .filter((n) => !n.hidden).map((n) => n.getAttribute('data-id')));
 note('clearing the search restores the loaded rows', restored.join(',') === 'pricing,docs', JSON.stringify(restored));
+
+await p.fill('.aurora-cl-search', 'slow');
+await p.waitForFunction(() => /searching/i.test((document.querySelector('.aurora-cl-msg') || {}).textContent || ''),
+  null, { timeout: 3000 });
+note('a remote search shows a searching message', true);
+await p.waitForSelector('.aurora-cl-item[data-id="remote"]', { timeout: 5000 });
+
+await p.fill('.aurora-cl-search', 'fail');
+await p.waitForFunction(() => /could not search/i.test((document.querySelector('.aurora-cl-msg') || {}).textContent || ''),
+  null, { timeout: 5000 });
+const failedSearch = await p.evaluate(() => ({
+  rows: document.querySelectorAll('.aurora-cl-item').length,
+  status: (document.querySelector('.aurora-cl-msg') || {}).textContent || ''
+}));
+note('a failed remote search says so and keeps the loaded rows',
+  failedSearch.rows === 2 && /could not search/i.test(failedSearch.status), JSON.stringify(failedSearch));
+await p.fill('.aurora-cl-search', '');
 
 await p.click('.aurora-cl-item[data-id="pricing"]');
 const disabledAfter = await p.$eval('.aurora-dialog-foot .aurora-primary', (b) => b.disabled);

@@ -102,6 +102,13 @@
       "api": "table-of-contents-plugin"
     },
     {
+      "name": "checklist",
+      "file": "checklist/aurora-checklist.js",
+      "requires": [],
+      "description": "Insert a task list whose boxes a reader can tick.",
+      "api": "checklist-plugin"
+    },
+    {
       "name": "outline",
       "file": "outline/aurora-outline.js",
       "requires": [],

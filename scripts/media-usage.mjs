@@ -4,12 +4,19 @@
  *
  * Usage:
  *   node scripts/media-usage.mjs --root pages --media media.json [--json report.json] \
- *     [--fail-on-missing]
+ *     [--ignore GLOBS] [--fail-on-missing] [--fail-on-unused]
  *
- * It reads <img src>, <source src>, <video src|poster>, <a href> to a media file, and
- * url(...) inside style attributes. Absolute URLs are ignored: this checks the local index.
+ * --ignore takes a comma-separated list of glob patterns (`.` is literal, `*` and `?` are
+ * wildcards), matched against the normalised src and case-sensitive; repeat the option to add
+ * more. An ignored src is left out of both the unused and the missing list, so a known-but-odd
+ * file can stay in the index without failing a check.
+ *
+ * It reads <img src|srcset>, <source src|srcset>, <video src|poster>, <a href> to a media
+ * file, and url(...) inside style attributes and <style> blocks. Absolute URLs are ignored:
+ * this checks the local index.
  * Output: { used: [{ src, pages[] }], unused: [src], missing: [{ src, pages[] }] }
- * Exit 1 only with --fail-on-missing and at least one missing file; 0 otherwise.
+ * Exit 1 with --fail-on-missing and a missing file, or with --fail-on-unused and an unused
+ * file; 0 otherwise.
  */
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -22,10 +29,11 @@ function fail(message) {
 }
 
 function parseArgs(argv) {
-  const out = { failOnMissing: false, json: '' };
+  const out = { failOnMissing: false, failOnUnused: false, json: '', ignore: [] };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--fail-on-missing') { out.failOnMissing = true; continue; }
+    if (arg === '--fail-on-unused') { out.failOnUnused = true; continue; }
     if (!arg.startsWith('--')) fail('unknown argument: ' + arg);
     const eq = arg.indexOf('=');
     const key = eq < 0 ? arg.slice(2) : arg.slice(2, eq);
@@ -34,6 +42,7 @@ function parseArgs(argv) {
     if (key === 'root') out.root = value;
     else if (key === 'media') out.media = value;
     else if (key === 'json') out.json = value;
+    else if (key === 'ignore') out.ignore.push(...value.split(',').map((part) => part.trim()).filter(Boolean));
     else fail('unknown option: --' + key);
   }
   if (!out.root) fail('--root is required');
@@ -77,21 +86,43 @@ function attr(html, tag, name) {
   return out;
 }
 
+/** One glob: every character is literal except `*` (any run) and `?` (one character). */
+function globOf(pattern) {
+  let out = '';
+  for (const ch of pattern) {
+    if (ch === '*') out += '.*';
+    else if (ch === '?') out += '.';
+    else out += ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+  return new RegExp('^' + out + '$');
+}
+
+/** Each URL in a srcset, without its width or density descriptor. */
+function srcsetUrls(value) {
+  return String(value).split(',').map((part) => part.trim().split(/\s+/)[0]).filter(Boolean);
+}
+
+/** Every url(...) in a CSS string that names a media file. */
+function cssUrls(css, refs) {
+  const url = /url\(\s*['"]?([^'")]+)['"]?\s*\)/gi;
+  let item;
+  while ((item = url.exec(css))) if (MEDIA_EXT.test(item[1])) refs.push(item[1]);
+}
+
 function refsOf(html) {
   const refs = [];
   refs.push(...attr(html, 'img', 'src'));
   refs.push(...attr(html, 'source', 'src'));
   refs.push(...attr(html, 'video', 'src'));
   refs.push(...attr(html, 'video', 'poster'));
+  attr(html, 'img', 'srcset').forEach((value) => refs.push(...srcsetUrls(value)));
+  attr(html, 'source', 'srcset').forEach((value) => refs.push(...srcsetUrls(value)));
   attr(html, 'a', 'href').forEach((href) => { if (MEDIA_EXT.test(href)) refs.push(href); });
   const style = /style\s*=\s*("([^"]*)"|'([^']*)')/gi;
   let match;
-  while ((match = style.exec(html))) {
-    const css = match[2] !== undefined ? match[2] : match[3];
-    const url = /url\(\s*['"]?([^'")]+)['"]?\s*\)/gi;
-    let item;
-    while ((item = url.exec(css))) if (MEDIA_EXT.test(item[1])) refs.push(item[1]);
-  }
+  while ((match = style.exec(html))) cssUrls(match[2] !== undefined ? match[2] : match[3], refs);
+  const block = /<style[^>]*>([\s\S]*?)<\/style>/gi;
+  while ((match = block.exec(html))) cssUrls(match[1], refs);
   return refs;
 }
 
@@ -104,6 +135,8 @@ async function main() {
     fail('cannot read --media ' + args.media + ': ' + err.message);
   }
   const rows = Array.isArray(data) ? data : data && Array.isArray(data.items) ? data.items : [];
+  const ignores = args.ignore.map(globOf);
+  const ignored = (src) => ignores.some((re) => re.test(src));
 
   // An index stores srcs relative to the media folder; a page may write them with a prefix
   // such as media/ or /media/. Exact matches win, then a unique suffix match is accepted.
@@ -140,7 +173,7 @@ async function main() {
       if (match) {
         if (!used.has(match)) used.set(match, []);
         if (!used.get(match).includes(page)) used.get(match).push(page);
-      } else if (MEDIA_EXT.test(src)) {
+      } else if (MEDIA_EXT.test(src) && !ignored(src)) {
         if (!missing.has(src)) missing.set(src, []);
         if (!missing.get(src).includes(page)) missing.get(src).push(page);
       }
@@ -149,7 +182,7 @@ async function main() {
 
   const usedRows = [...used].map(([src, pages]) => ({ src, pages: pages.sort() }))
     .sort((a, b) => (a.src < b.src ? -1 : 1));
-  const unused = [...known.keys()].filter((src) => !used.has(src)).sort();
+  const unused = [...known.keys()].filter((src) => !used.has(src) && !ignored(src)).sort();
   const missingRows = [...missing].map(([src, pages]) => ({ src, pages: pages.sort() }))
     .sort((a, b) => (a.src < b.src ? -1 : 1));
   const report = { used: usedRows, unused, missing: missingRows };
@@ -164,6 +197,7 @@ async function main() {
     }
   }
   if (args.failOnMissing && missingRows.length) process.exit(1);
+  if (args.failOnUnused && unused.length) process.exit(1);
 }
 
 main().catch((err) => fail(err && err.message ? err.message : String(err)));

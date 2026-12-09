@@ -49,29 +49,29 @@ or in the CHANGELOG is stale. Minified, before compression:
 
 | File | Size |
 | --- | --- |
-| `dist/auroradocs.min.js` | 286.3 KB (79.7 KB gzip, 66.2 KB brotli) |
-| `dist/auroradocs.lite.min.js` | 268.7 KB (75.1 KB gzip, 62.4 KB brotli) |
-| `dist/auroradocs.full.min.js` | 658.8 KB (188.2 KB gzip, 151.4 KB brotli) |
-| `dist/auroradocs.min.css` | 100.1 KB (16.0 KB gzip, 13.8 KB brotli) |
-| `dist/auroradocs.js` | 561.5 KB (149.8 KB gzip, 120.7 KB brotli) |
-| `dist/auroradocs.esm.js` | 561.5 KB (149.8 KB gzip, 120.7 KB brotli) |
-| `dist/auroradocs.lite.js` | 527.9 KB (141.9 KB gzip, 114.4 KB brotli) |
-| `dist/auroradocs.full.js` | 1274.8 KB (333.1 KB gzip, 258.0 KB brotli) |
-| all 47 plugin files | 694.3 KB (364.6 KB minified) |
+| `dist/auroradocs.min.js` | 286.9 KB (79.9 KB gzip, 66.3 KB brotli) |
+| `dist/auroradocs.lite.min.js` | 269.4 KB (75.3 KB gzip, 62.5 KB brotli) |
+| `dist/auroradocs.full.min.js` | 664.3 KB (189.7 KB gzip, 152.4 KB brotli) |
+| `dist/auroradocs.min.css` | 100.5 KB (16.1 KB gzip, 13.8 KB brotli) |
+| `dist/auroradocs.js` | 563.1 KB (150.1 KB gzip, 121.1 KB brotli) |
+| `dist/auroradocs.esm.js` | 563.0 KB (150.1 KB gzip, 121.0 KB brotli) |
+| `dist/auroradocs.lite.js` | 529.5 KB (142.3 KB gzip, 114.7 KB brotli) |
+| `dist/auroradocs.full.js` | 1287.3 KB (336.3 KB gzip, 260.3 KB brotli) |
+| all 48 plugin files | 705.2 KB (369.5 KB minified) |
 
 **Lower-effort encodings.** Quality 11 is the like-for-like baseline; a host that does not spend
 maximum effort serves more. `gzip -6` and brotli quality 9 are what those users download:
 
 | File | gzip 6 | brotli q9 |
 | --- | --- | --- |
-| `dist/auroradocs.min.js` | 80.1 KB | 71.2 KB |
-| `dist/auroradocs.lite.min.js` | 75.4 KB | 67.1 KB |
-| `dist/auroradocs.full.min.js` | 189.0 KB | 163.2 KB |
-| `dist/auroradocs.min.css` | 16.2 KB | 14.7 KB |
-| `dist/auroradocs.js` | 150.3 KB | 131.9 KB |
-| `dist/auroradocs.esm.js` | 150.3 KB | 131.9 KB |
-| `dist/auroradocs.lite.js` | 142.4 KB | 125.0 KB |
-| `dist/auroradocs.full.js` | 334.6 KB | 284.8 KB |
+| `dist/auroradocs.min.js` | 80.3 KB | 71.4 KB |
+| `dist/auroradocs.lite.min.js` | 75.6 KB | 67.3 KB |
+| `dist/auroradocs.full.min.js` | 190.4 KB | 164.4 KB |
+| `dist/auroradocs.min.css` | 16.3 KB | 14.8 KB |
+| `dist/auroradocs.js` | 150.7 KB | 132.2 KB |
+| `dist/auroradocs.esm.js` | 150.7 KB | 132.3 KB |
+| `dist/auroradocs.lite.js` | 142.8 KB | 125.3 KB |
+| `dist/auroradocs.full.js` | 337.8 KB | 287.4 KB |
 
 ### Ceilings and caps
 
@@ -85,44 +85,44 @@ the same file.
 
 | File | Metric | Ceiling | Floor | Headroom | Since |
 | --- | --- | --- | --- | --- | --- |
-| `dist/auroradocs.min.js` | gzip | 81.9 KB | 1.5 KB | 0.7 KB | 2026-12-07 |
-| `dist/auroradocs.min.js` | brotli | 67.1 KB | 0.2 KB | 0.7 KB | 2026-12-07 |
-| `dist/auroradocs.min.js` | raw | 288.4 KB | 2 KB | 0.1 KB | 2026-12-07 |
-| `dist/auroradocs.min.js` | brotli9 | 73.0 KB | 1 KB | 0.8 KB | 2026-12-07 |
-| `dist/auroradocs.lite.min.js` | gzip | 76.8 KB | 1 KB | 0.7 KB | 2026-12-07 |
-| `dist/auroradocs.lite.min.js` | brotli | 63.6 KB | 0.5 KB | 0.7 KB | 2026-12-07 |
-| `dist/auroradocs.lite.min.js` | raw | 270.4 KB | 1.5 KB | 0.2 KB | 2026-12-07 |
-| `dist/auroradocs.lite.min.js` | brotli9 | 68.9 KB | 0.75 KB | 1.0 KB | 2026-12-08 |
-| `dist/auroradocs.full.min.js` | gzip | 191.3 KB | 2 KB | 1.1 KB | 2026-12-09 |
-| `dist/auroradocs.full.min.js` | brotli | 154.4 KB | 2 KB | 1.0 KB | 2026-12-09 |
-| `dist/auroradocs.full.min.js` | raw | 664.1 KB | 4 KB | 1.3 KB | 2026-12-09 |
-| `dist/auroradocs.full.min.js` | brotli9 | 166.2 KB | 2 KB | 1.0 KB | 2026-12-09 |
-| `dist/auroradocs.min.css` | gzip | 17.4 KB | 0.5 KB | 0.9 KB | 2026-12-09 |
+| `dist/auroradocs.min.js` | gzip | 81.9 KB | 1.5 KB | 0.5 KB | 2026-12-07 |
+| `dist/auroradocs.min.js` | brotli | 67.1 KB | 0.2 KB | 0.6 KB | 2026-12-07 |
+| `dist/auroradocs.min.js` | raw | 289.4 KB | 2 KB | 0.5 KB | 2026-12-09 |
+| `dist/auroradocs.min.js` | brotli9 | 73.0 KB | 1 KB | 0.6 KB | 2026-12-07 |
+| `dist/auroradocs.lite.min.js` | gzip | 76.8 KB | 1 KB | 0.5 KB | 2026-12-07 |
+| `dist/auroradocs.lite.min.js` | brotli | 63.6 KB | 0.5 KB | 0.6 KB | 2026-12-07 |
+| `dist/auroradocs.lite.min.js` | raw | 271.4 KB | 1.5 KB | 0.5 KB | 2026-12-09 |
+| `dist/auroradocs.lite.min.js` | brotli9 | 68.9 KB | 0.75 KB | 0.9 KB | 2026-12-08 |
+| `dist/auroradocs.full.min.js` | gzip | 192.2 KB | 2 KB | 0.5 KB | 2026-12-09 |
+| `dist/auroradocs.full.min.js` | brotli | 155.0 KB | 2 KB | 0.6 KB | 2026-12-09 |
+| `dist/auroradocs.full.min.js` | raw | 669.0 KB | 4 KB | 0.7 KB | 2026-12-09 |
+| `dist/auroradocs.full.min.js` | brotli9 | 167.0 KB | 2 KB | 0.6 KB | 2026-12-09 |
+| `dist/auroradocs.min.css` | gzip | 17.4 KB | 0.5 KB | 0.8 KB | 2026-12-09 |
 | `dist/auroradocs.min.css` | brotli | 15.2 KB | 0.5 KB | 0.9 KB | 2026-12-09 |
-| `dist/auroradocs.min.css` | raw | 102.0 KB | 1 KB | 0.9 KB | 2026-12-09 |
-| `dist/auroradocs.min.css` | brotli9 | 16.0 KB | 0.4 KB | 0.9 KB | 2026-12-09 |
-| `dist/auroradocs.js` | gzip | 151.0 KB | 1 KB | 0.2 KB | 2026-12-07 |
-| `dist/auroradocs.js` | brotli | 122.2 KB | 1 KB | 0.5 KB | 2026-12-07 |
-| `dist/auroradocs.js` | raw | 563.8 KB | 2 KB | 0.3 KB | 2026-12-08 |
-| `dist/auroradocs.js` | brotli9 | 133.3 KB | 1 KB | 0.4 KB | 2026-12-07 |
-| `dist/auroradocs.esm.js` | gzip | 151.0 KB | 1 KB | 0.2 KB | 2026-12-07 |
-| `dist/auroradocs.esm.js` | brotli | 122.1 KB | 1 KB | 0.4 KB | 2026-12-07 |
-| `dist/auroradocs.esm.js` | raw | 563.5 KB | 2 KB | 0.0 KB | 2026-12-07 |
-| `dist/auroradocs.esm.js` | brotli9 | 133.3 KB | 1 KB | 0.4 KB | 2026-12-07 |
-| `dist/auroradocs.lite.js` | gzip | 143.2 KB | 1 KB | 0.3 KB | 2026-12-07 |
-| `dist/auroradocs.lite.js` | brotli | 115.9 KB | 1 KB | 0.5 KB | 2026-12-07 |
-| `dist/auroradocs.lite.js` | raw | 530.2 KB | 2 KB | 0.3 KB | 2026-12-08 |
-| `dist/auroradocs.lite.js` | brotli9 | 126.4 KB | 1 KB | 0.4 KB | 2026-12-07 |
-| `dist/auroradocs.full.js` | gzip | 335.8 KB | 2 KB | 0.7 KB | 2026-12-09 |
-| `dist/auroradocs.full.js` | brotli | 260.5 KB | 2 KB | 0.5 KB | 2026-12-09 |
-| `dist/auroradocs.full.js` | raw | 1281.2 KB | 4 KB | 2.4 KB | 2026-12-09 |
-| `dist/auroradocs.full.js` | brotli9 | 287.4 KB | 2 KB | 0.6 KB | 2026-12-09 |
-| `playground.html` | gzip | 184.0 KB | 2 KB | 0.3 KB | 2026-12-09 |
-| `playground.html` | brotli | 158.2 KB | 2 KB | 0.4 KB | 2026-12-09 |
-| `core` | gzip | 98.1 KB | 1.5 KB | 0.8 KB | 2026-12-09 |
-| `core` | brotli | 82.4 KB | 1.5 KB | 0.9 KB | 2026-12-09 |
-| `common` | gzip | 137.8 KB | 2 KB | 0.9 KB | 2026-12-09 |
-| `common` | brotli | 117.7 KB | 2 KB | 0.9 KB | 2026-12-09 |
+| `dist/auroradocs.min.css` | raw | 102.0 KB | 1 KB | 0.5 KB | 2026-12-09 |
+| `dist/auroradocs.min.css` | brotli9 | 16.0 KB | 0.4 KB | 0.8 KB | 2026-12-09 |
+| `dist/auroradocs.js` | gzip | 151.6 KB | 1 KB | 0.5 KB | 2026-12-09 |
+| `dist/auroradocs.js` | brotli | 122.2 KB | 1 KB | 0.1 KB | 2026-12-07 |
+| `dist/auroradocs.js` | raw | 565.6 KB | 2 KB | 0.5 KB | 2026-12-09 |
+| `dist/auroradocs.js` | brotli9 | 133.3 KB | 1 KB | 0.1 KB | 2026-12-07 |
+| `dist/auroradocs.esm.js` | gzip | 151.6 KB | 1 KB | 0.5 KB | 2026-12-09 |
+| `dist/auroradocs.esm.js` | brotli | 122.1 KB | 1 KB | 0.1 KB | 2026-12-07 |
+| `dist/auroradocs.esm.js` | raw | 565.5 KB | 2 KB | 0.5 KB | 2026-12-09 |
+| `dist/auroradocs.esm.js` | brotli9 | 133.3 KB | 1 KB | 0.0 KB | 2026-12-07 |
+| `dist/auroradocs.lite.js` | gzip | 143.8 KB | 1 KB | 0.5 KB | 2026-12-09 |
+| `dist/auroradocs.lite.js` | brotli | 115.9 KB | 1 KB | 0.2 KB | 2026-12-07 |
+| `dist/auroradocs.lite.js` | raw | 532.0 KB | 2 KB | 0.5 KB | 2026-12-09 |
+| `dist/auroradocs.lite.js` | brotli9 | 126.4 KB | 1 KB | 0.1 KB | 2026-12-07 |
+| `dist/auroradocs.full.js` | gzip | 339.0 KB | 2 KB | 0.7 KB | 2026-12-09 |
+| `dist/auroradocs.full.js` | brotli | 263.0 KB | 2 KB | 0.7 KB | 2026-12-09 |
+| `dist/auroradocs.full.js` | raw | 1292.0 KB | 4 KB | 0.7 KB | 2026-12-09 |
+| `dist/auroradocs.full.js` | brotli9 | 289.9 KB | 2 KB | 0.5 KB | 2026-12-09 |
+| `playground.html` | gzip | 184.6 KB | 2 KB | 0.4 KB | 2026-12-09 |
+| `playground.html` | brotli | 158.2 KB | 2 KB | 0.1 KB | 2026-12-09 |
+| `core` | gzip | 98.1 KB | 1.5 KB | 0.6 KB | 2026-12-09 |
+| `core` | brotli | 82.4 KB | 1.5 KB | 0.7 KB | 2026-12-09 |
+| `common` | gzip | 137.8 KB | 2 KB | 0.6 KB | 2026-12-09 |
+| `common` | brotli | 117.7 KB | 2 KB | 0.7 KB | 2026-12-09 |
 
 Ceilings and caps raised since the budgets were introduced:
 
@@ -250,6 +250,7 @@ Ceilings and caps raised since the budgets were introduced:
 | `dist/auroradocs.full.min.js` | gzip | 169.6 KB | 176 KB | 2026-12-08 | the CMS plugins, grouped builder and email-export follow-ups |
 | `dist/auroradocs.full.min.js` | gzip | 176 KB | 187.2 KB | 2026-12-09 | the eight CMS follow-up plugins, their pages and docs |
 | `dist/auroradocs.full.min.js` | gzip | 187.2 KB | 191.3 KB | 2026-12-09 | CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides |
+| `dist/auroradocs.full.min.js` | gzip | 191.3 KB | 192.2 KB | 2026-12-09 | Checklist plugin and the full toolbar name list in the docs |
 | `dist/auroradocs.full.min.js` | brotli | 102 KB | 103 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
 | `dist/auroradocs.full.min.js` | brotli | 103 KB | 103.3 KB | 2026-12-02 | the built-in toolbar now declares its group order |
 | `dist/auroradocs.full.min.js` | brotli | 103.3 KB | 106.4 KB | 2026-12-02 | flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools |
@@ -282,6 +283,7 @@ Ceilings and caps raised since the budgets were introduced:
 | `dist/auroradocs.full.min.js` | brotli | 138 KB | 142.5 KB | 2026-12-08 | the CMS plugins, grouped builder and email-export follow-ups |
 | `dist/auroradocs.full.min.js` | brotli | 142.5 KB | 151.5 KB | 2026-12-09 | the eight CMS follow-up plugins, their pages and docs |
 | `dist/auroradocs.full.min.js` | brotli | 151.5 KB | 154.4 KB | 2026-12-09 | CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides |
+| `dist/auroradocs.full.min.js` | brotli | 154.4 KB | 155 KB | 2026-12-09 | Checklist plugin and the full toolbar name list in the docs |
 | `dist/auroradocs.min.css` | gzip | 12 KB | 12.5 KB | 2026-12-01 | host-isolation layer for CMS embedding, including image resize chrome |
 | `dist/auroradocs.min.css` | gzip | 12.5 KB | 13.2 KB | 2026-12-02 | flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools |
 | `dist/auroradocs.min.css` | gzip | 13.2 KB | 14.1 KB | 2026-12-05 | the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout |
@@ -327,6 +329,7 @@ Ceilings and caps raised since the budgets were introduced:
 | `dist/auroradocs.js` | gzip | 146.4 KB | 147.5 KB | 2026-12-06 | the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes |
 | `dist/auroradocs.js` | gzip | 147.5 KB | 148.6 KB | 2026-12-07 | the templates, dialog fallback and wire history batch |
 | `dist/auroradocs.js` | gzip | 148.6 KB | 151 KB | 2026-12-07 | the fullscreen style context preservation |
+| `dist/auroradocs.js` | gzip | 151 KB | 151.6 KB | 2026-12-09 | CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data |
 | `dist/auroradocs.js` | brotli | 71 KB | 73 KB | 2026-12-01 | image dialog rewrite, figure/caption ownership and caret handling |
 | `dist/auroradocs.js` | brotli | 73 KB | 76 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
 | `dist/auroradocs.js` | brotli | 76 KB | 77 KB | 2026-12-02 | form textareas beside the editor seed and sync the document |
@@ -387,6 +390,7 @@ Ceilings and caps raised since the budgets were introduced:
 | `dist/auroradocs.esm.js` | gzip | 146.4 KB | 147.5 KB | 2026-12-06 | the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes |
 | `dist/auroradocs.esm.js` | gzip | 147.5 KB | 148.6 KB | 2026-12-07 | the templates, dialog fallback and wire history batch |
 | `dist/auroradocs.esm.js` | gzip | 148.6 KB | 151 KB | 2026-12-07 | the fullscreen style context preservation |
+| `dist/auroradocs.esm.js` | gzip | 151 KB | 151.6 KB | 2026-12-09 | CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data |
 | `dist/auroradocs.esm.js` | brotli | 71 KB | 73 KB | 2026-12-01 | image dialog rewrite, figure/caption ownership and caret handling |
 | `dist/auroradocs.esm.js` | brotli | 73 KB | 76 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
 | `dist/auroradocs.esm.js` | brotli | 76 KB | 77 KB | 2026-12-02 | form textareas beside the editor seed and sync the document |
@@ -447,6 +451,7 @@ Ceilings and caps raised since the budgets were introduced:
 | `dist/auroradocs.lite.js` | gzip | 138.5 KB | 139.6 KB | 2026-12-06 | the saved-link picker's grouping and announcement, the icon transport caps and the size-tooling notes |
 | `dist/auroradocs.lite.js` | gzip | 139.6 KB | 140.8 KB | 2026-12-07 | the templates, dialog fallback and wire history batch |
 | `dist/auroradocs.lite.js` | gzip | 140.8 KB | 143.2 KB | 2026-12-07 | the fullscreen style context preservation |
+| `dist/auroradocs.lite.js` | gzip | 143.2 KB | 143.8 KB | 2026-12-09 | CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data |
 | `dist/auroradocs.lite.js` | brotli | 66 KB | 66.5 KB | 2026-12-01 | image dialog rewrite, figure/caption ownership and caret handling |
 | `dist/auroradocs.lite.js` | brotli | 66.5 KB | 67 KB | 2026-12-02 | form controls in the editor container survive button-mode init |
 | `dist/auroradocs.lite.js` | brotli | 67 KB | 70 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
@@ -517,6 +522,8 @@ Ceilings and caps raised since the budgets were introduced:
 | `dist/auroradocs.full.js` | gzip | 299.9 KB | 310.4 KB | 2026-12-08 | the CMS plugins, grouped builder and email-export follow-ups |
 | `dist/auroradocs.full.js` | gzip | 310.4 KB | 327.6 KB | 2026-12-09 | the eight CMS follow-up plugins, their pages and docs |
 | `dist/auroradocs.full.js` | gzip | 327.6 KB | 335.8 KB | 2026-12-09 | CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides |
+| `dist/auroradocs.full.js` | gzip | 335.8 KB | 337 KB | 2026-12-09 | CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data |
+| `dist/auroradocs.full.js` | gzip | 337 KB | 339 KB | 2026-12-09 | Checklist plugin and the full toolbar name list in the docs |
 | `dist/auroradocs.full.js` | brotli | 158 KB | 159 KB | 2026-12-02 | form controls in the editor container survive button-mode init |
 | `dist/auroradocs.full.js` | brotli | 159 KB | 161 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
 | `dist/auroradocs.full.js` | brotli | 161 KB | 162 KB | 2026-12-02 | textarea targets are mounted beside the hidden form field |
@@ -560,6 +567,8 @@ Ceilings and caps raised since the budgets were introduced:
 | `dist/auroradocs.full.js` | brotli | 242.9 KB | 254.7 KB | 2026-12-09 | the eight CMS follow-up plugins, their pages and docs |
 | `dist/auroradocs.full.js` | brotli | 254.7 KB | 255.6 KB | 2026-12-09 | the shared content-index module and its thin plugin wrappers |
 | `dist/auroradocs.full.js` | brotli | 255.6 KB | 260.5 KB | 2026-12-09 | CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides |
+| `dist/auroradocs.full.js` | brotli | 260.5 KB | 261.6 KB | 2026-12-09 | CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data |
+| `dist/auroradocs.full.js` | brotli | 261.6 KB | 263 KB | 2026-12-09 | Checklist plugin and the full toolbar name list in the docs |
 | `playground.html` | gzip | 142 KB | 143 KB | 2026-12-02 | mount on a form target beside its data textarea |
 | `playground.html` | gzip | 143 KB | 146.9 KB | 2026-12-02 | flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools |
 | `playground.html` | gzip | 142.3 KB | 143.2 KB | 2026-12-03 | the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor |
@@ -587,6 +596,7 @@ Ceilings and caps raised since the budgets were introduced:
 | `playground.html` | gzip | 173 KB | 174.2 KB | 2026-12-08 | the template picker's per-language index entries and German bodies |
 | `playground.html` | gzip | 174.2 KB | 181 KB | 2026-12-08 | the CMS plugins, grouped builder and email-export follow-ups |
 | `playground.html` | gzip | 181 KB | 184 KB | 2026-12-09 | CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides |
+| `playground.html` | gzip | 184 KB | 184.6 KB | 2026-12-09 | CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data |
 | `playground.html` | brotli | 124 KB | 125 KB | 2026-12-02 | textarea field detection beside and under another name |
 | `playground.html` | brotli | 125 KB | 128.1 KB | 2026-12-02 | flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools |
 | `playground.html` | brotli | 123 KB | 123.9 KB | 2026-12-03 | the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor |
@@ -615,6 +625,8 @@ Ceilings and caps raised since the budgets were introduced:
 | `playground.html` | brotli | 155.5 KB | 158.2 KB | 2026-12-09 | CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides |
 | `index.d.ts` | maxKB | 47.5 KB | 51.1 KB | 2026-12-09 | the eight CMS follow-up plugins, their pages and docs |
 | `index.d.ts` | maxKB | 51.1 KB | 51.2 KB | 2026-12-09 | declare the shared AuroraDocs.escapeText helper the plugins call |
+| `index.d.ts` | maxKB | 51.2 KB | 51.4 KB | 2026-12-09 | send CMS data with the editor save |
+| `index.d.ts` | maxKB | 51.4 KB | 52 KB | 2026-12-09 | save.dataField in the type surface |
 
 #### File caps
 
@@ -625,11 +637,11 @@ is the whole limit.
 
 | File | Used | Cap | Free |
 | --- | --- | --- | --- |
-| `index.d.ts` | 51.2 KB | 51.2 KB | 0.0 KB |
+| `index.d.ts` | 51.5 KB | 52 KB | 0.5 KB |
 | `examples/options.css` | 1.0 KB | 1.5 KB | 0.5 KB |
 | `examples/shell.css` | 3.3 KB | 3.4 KB | 0.1 KB |
-| `icons/sprite.svg` | 23.8 KB | 26 KB | 2.2 KB |
-| `icons/inline.js` | 31.6 KB | 34 KB | 2.4 KB |
+| `icons/sprite.svg` | 24.2 KB | 26 KB | 1.8 KB |
+| `icons/inline.js` | 32.0 KB | 34 KB | 2.0 KB |
 
 ### Reference configurations
 
@@ -638,8 +650,8 @@ full bundle. These named sets are budgeted so the common choice cannot drift unn
 
 | Configuration | Files | gzip | brotli |
 | --- | --- | --- | --- |
-| `core` | 2 | 95.8 KB (0.8 KB free) | 80.0 KB (0.9 KB free) |
-| `common` | 9 | 134.9 KB (0.9 KB free) | 114.8 KB (0.9 KB free) |
+| `core` | 2 | 96.0 KB (0.6 KB free) | 80.2 KB (0.7 KB free) |
+| `common` | 9 | 135.2 KB (0.6 KB free) | 115.0 KB (0.7 KB free) |
 
 ### Page payloads
 
@@ -649,7 +661,7 @@ loads the core, the stylesheet, every plugin and AuroraBox.
 
 | Page | Files | gzip | brotli |
 | --- | --- | --- | --- |
-| `playground.html` | 35 | 181.7 KB (184 KB ceiling) | 155.8 KB (158.2 KB ceiling) |
+| `playground.html` | 35 | 182.2 KB (184.6 KB ceiling) | 156.1 KB (158.2 KB ceiling) |
 
 ### Asset payloads
 
@@ -673,12 +685,12 @@ add up exactly, but it ranks them honestly:
 
 | Source file | Compressed cost | Share of the core |
 | --- | --- | --- |
-| `js/auroradocs.js` | 22.1 KB | 32% |
+| `js/auroradocs.js` | 22.2 KB | 32% |
 | `js/aurora-ui.js` | 17.0 KB | 24% |
-| `js/aurora-modals.js` | 6.9 KB | 10% |
-| `js/aurora-extras.js` | 4.8 KB | 7% |
-| `js/aurora-tables.js` | 3.2 KB | 5% |
-| `js/aurora-sanitize.js` | 2.6 KB | 4% |
+| `js/aurora-modals.js` | 6.8 KB | 10% |
+| `js/aurora-extras.js` | 4.6 KB | 7% |
+| `js/aurora-tables.js` | 3.1 KB | 4% |
+| `js/aurora-format.js` | 2.5 KB | 4% |
 
 #### Where the stylesheet's bytes go
 
@@ -687,8 +699,8 @@ stylesheet already marks with comments:
 
 | Section | Compressed cost | Share of the CSS |
 | --- | --- | --- |
-| CMS plugin dialogs: page picker, media files, slug history, language versions, the publishing workflow and page metadata. Their field skins sit in the aurora.fields layer. | 2.7 KB | 20% |
-| page breaks, imported Word parts and equations | 1.7 KB | 13% |
+| CMS plugin dialogs: page picker, media files, slug history, language versions, the publishing workflow and page metadata. Their field skins sit in the aurora.fields layer. | 2.7 KB | 19% |
+| page breaks, imported Word parts and equations | 1.8 KB | 13% |
 | Dialogs (native <dialog>, created and removed on demand) | 1.4 KB | 10% |
 | Revision diff | 1.3 KB | 9% |
 | Ribbon (options.ribbon: true): a tabbed Office-style bar | 1.2 KB | 9% |
@@ -698,20 +710,21 @@ stylesheet already marks with comments:
 
 Source, minified, and what a page downloads for that script alone. A plugin
 over 47 KB minified or 12.5 KB brotli fails the budget, and so
-does the set over 366 KB minified or 117 KB brotli.
+does the set over 370 KB minified or 118 KB brotli.
 
 | Plugin | Source | Minified | gzip | brotli |
 | --- | --- | --- | --- | --- |
 | `a11y-check/aurora-a11y-check.js` | 7.3 KB | 3.7 KB | 1.6 KB | 1.4 KB |
 | `blocks/aurora-blocks.js` | 3.9 KB | 1.7 KB | 0.8 KB | 0.7 KB |
 | `cell-style/aurora-cell-style.js` | 6.3 KB | 3.6 KB | 1.3 KB | 1.1 KB |
+| `checklist/aurora-checklist.js` | 6.7 KB | 3.0 KB | 1.3 KB | 1.1 KB |
 | `class-menu/aurora-class-menu.js` | 2.3 KB | 1.2 KB | 0.6 KB | 0.5 KB |
 | `code-lang/aurora-code-lang.js` | 5.2 KB | 2.7 KB | 1.1 KB | 1.0 KB |
 | `collab/aurora-collab.js` | 25.0 KB | 11.1 KB | 3.9 KB | 3.5 KB |
 | `comments/aurora-comments.js` | 7.9 KB | 4.2 KB | 1.6 KB | 1.4 KB |
-| `content-index/aurora-content-index.js` | 10.5 KB | 4.2 KB | 1.7 KB | 1.5 KB |
-| `content-links/aurora-content-links.js` | 7.2 KB | 3.8 KB | 1.5 KB | 1.3 KB |
-| `content-meta/aurora-content-meta.js` | 20.4 KB | 10.3 KB | 3.5 KB | 3.0 KB |
+| `content-index/aurora-content-index.js` | 11.7 KB | 4.6 KB | 1.8 KB | 1.6 KB |
+| `content-links/aurora-content-links.js` | 7.5 KB | 4.1 KB | 1.5 KB | 1.4 KB |
+| `content-meta/aurora-content-meta.js` | 22.4 KB | 11.2 KB | 3.7 KB | 3.2 KB |
 | `direction/aurora-direction.js` | 4.7 KB | 1.7 KB | 0.8 KB | 0.7 KB |
 | `docx/aurora-docx.js` | 55.9 KB | 34.6 KB | 10.9 KB | 9.7 KB |
 | `example/aurora-example-full.js` | 8.3 KB | 4.0 KB | 1.7 KB | 1.4 KB |
@@ -726,15 +739,15 @@ does the set over 366 KB minified or 117 KB brotli.
 | `markdown-core/aurora-markdown-core.js` | 19.1 KB | 8.8 KB | 3.5 KB | 3.2 KB |
 | `markdown/aurora-markdown.js` | 22.9 KB | 11.9 KB | 4.4 KB | 3.9 KB |
 | `math/aurora-math.js` | 14.2 KB | 7.7 KB | 3.1 KB | 2.7 KB |
-| `media-files/aurora-media-files.js` | 8.3 KB | 4.3 KB | 1.6 KB | 1.4 KB |
+| `media-files/aurora-media-files.js` | 8.6 KB | 4.6 KB | 1.7 KB | 1.5 KB |
 | `media-library/aurora-media-library.js` | 12.3 KB | 6.3 KB | 2.4 KB | 2.1 KB |
 | `mention/aurora-mention.js` | 8.0 KB | 3.9 KB | 1.7 KB | 1.5 KB |
 | `office-paste/aurora-office-paste.js` | 13.6 KB | 8.2 KB | 3.0 KB | 2.7 KB |
 | `offline/aurora-offline.js` | 11.9 KB | 6.4 KB | 2.4 KB | 2.2 KB |
 | `outline/aurora-outline.js` | 3.8 KB | 2.3 KB | 1.0 KB | 0.9 KB |
-| `preview/aurora-preview.js` | 5.1 KB | 3.0 KB | 1.4 KB | 1.2 KB |
-| `publish-queue/aurora-publish-queue.js` | 11.1 KB | 6.7 KB | 2.5 KB | 2.2 KB |
-| `relations/aurora-relations.js` | 11.3 KB | 5.9 KB | 2.1 KB | 1.8 KB |
+| `preview/aurora-preview.js` | 5.4 KB | 3.1 KB | 1.5 KB | 1.2 KB |
+| `publish-queue/aurora-publish-queue.js` | 11.3 KB | 6.7 KB | 2.5 KB | 2.2 KB |
+| `relations/aurora-relations.js` | 11.2 KB | 5.9 KB | 2.1 KB | 1.8 KB |
 | `revisions/aurora-revisions.js` | 15.8 KB | 7.3 KB | 2.6 KB | 2.3 KB |
 | `seo/aurora-seo.js` | 16.2 KB | 7.2 KB | 3.1 KB | 2.8 KB |
 | `sitemap/aurora-sitemap.js` | 10.6 KB | 6.6 KB | 2.6 KB | 2.2 KB |
@@ -775,14 +788,14 @@ version and commit that produced it, and the tarball it packed.
 
 | Date | Version | Node | Core brotli | Lite brotli | Full brotli | CSS brotli | Playground brotli | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-09 | 1.0.0 | 22.23.5 | 66.2 KB | 62.4 KB | 151.5 KB | 13.2 KB | 155.3 KB | — |
-| 2026-12-09 | 1.0.0 | 22.23.5 | 66.2 KB | 62.4 KB | 151.5 KB | 13.2 KB | 155.3 KB | — |
-| 2026-12-09 | 1.0.0 | 22.23.5 | 66.2 KB | 62.4 KB | 151.5 KB | 13.2 KB | 155.3 KB | — |
-| 2026-12-09 | 1.0.0 | 22.23.5 | 66.2 KB | 62.4 KB | 151.4 KB | 13.8 KB | 155.9 KB | — |
-| 2026-12-09 | 1.0.0 | 22.23.5 | 66.2 KB | 62.4 KB | 151.4 KB | 13.8 KB | 155.9 KB | — |
 | 2026-12-09 | 1.0.0 | 22.23.5 | 66.2 KB | 62.4 KB | 151.4 KB | 13.8 KB | 155.8 KB | — |
 | 2026-12-09 | 1.0.0 | 22.23.5 | 66.2 KB | 62.4 KB | 151.4 KB | 13.8 KB | 155.8 KB | — |
 | 2026-12-09 | 1.0.0 | 22.23.5 | 66.2 KB | 62.4 KB | 151.4 KB | 13.8 KB | 155.8 KB | — |
+| 2026-12-09 | 1.0.0 | 22.23.5 | 66.3 KB | 62.4 KB | 151.6 KB | 13.8 KB | 155.8 KB | — |
+| 2026-12-09 | 1.0.0 | 22.23.5 | 66.3 KB | 62.6 KB | 151.9 KB | 13.8 KB | 156.1 KB | — |
+| 2026-12-09 | 1.0.0 | 22.23.5 | 66.3 KB | 62.6 KB | 151.9 KB | 13.8 KB | 156.1 KB | — |
+| 2026-12-09 | 1.0.0 | 22.23.5 | 66.3 KB | 62.5 KB | 152.4 KB | 13.8 KB | 156.1 KB | — |
+| 2026-12-09 | 1.0.0 | 22.23.5 | 66.3 KB | 62.5 KB | 152.4 KB | 13.8 KB | 156.1 KB | — |
 
 `npm run sizes:check` also compares `size-baseline.json`, a committed snapshot of these numbers
 taken in the recorded environment (Node 22.23.5, zlib 1.3.1-e00f703, linux-x64, esbuild 0.25.0 --minify), so a different zlib build

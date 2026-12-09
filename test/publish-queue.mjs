@@ -26,8 +26,10 @@ await p.route('**/pq-fixture/index.json', (route) => route.fulfill({
   status: 200, contentType: 'application/json', body: JSON.stringify(index)
 }));
 let posts = 0;
+let lastAuth = '';
 await p.route('**/pq-endpoint', (route) => {
   posts++;
+  lastAuth = route.request().headers().authorization || '';
   route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
 });
 
@@ -124,6 +126,8 @@ note('notify() posts the due entries and emits the event',
   sent.result === true && sent.events === 1 && JSON.stringify(sent.due) === JSON.stringify(['past']),
   JSON.stringify(sent));
 note('the notice sent one POST', posts === 1, 'posts=' + posts);
+note('the notice carries no authorization header, so no secret is in the page',
+  lastAuth === '', lastAuth || '(none)');
 
 note('no page errors', errs.length === 0, errs.join(' | '));
 console.log(ok ? 'PASS publish queue' : 'FAIL publish queue');

@@ -1,0 +1,11 @@
+/* Checklist content for a published page. The editor carries the same rules in
+   dist/auroradocs.css; load this file where the saved HTML is shown outside the editor.
+   The box is a real checkbox. `color-scheme: light` keeps it an empty white outline when it is
+   not ticked: a native checkbox inherits a dark page scheme and paints as a solid block. */
+.ad-checklist { list-style: none; margin: 6px 0; padding-left: 0; }
+.ad-checklist-item { margin: 3px 0; }
+.ad-checklist input[type="checkbox"] {
+  accent-color: #4f46e5;
+  color-scheme: light;
+  width: 1em; height: 1em; margin: 0 .45em 0 0; padding: 0; vertical-align: -0.08em;
+}

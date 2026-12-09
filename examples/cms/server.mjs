@@ -3,7 +3,10 @@
 //
 //   node examples/cms/server.mjs --root ./data --port 8820
 //
-// Routes: GET /api/pages, GET|PUT /api/pages/:id, GET /api/redirects?format=json|htaccess|nginx.
+// Routes: GET /api/pages, GET|PUT|POST /api/pages/:id, GET /api/redirects?format=json|htaccess|nginx.
+// POST takes the editor's multipart save (`content` field); PUT takes the JSON record. A write
+// needs `--token` as `Authorization: Bearer <token>` when that flag is set, and a write whose
+// Origin is another site is refused. GET routes stay open.
 // This is an example, not a production server: it has no accounts, sessions or rate limits.
 import http from 'node:http';
 import path from 'node:path';
@@ -11,6 +14,8 @@ import fs from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
 const MAX_BODY = 5 * 1024 * 1024, MAX_HTML = 2000000;
+/** Limits a test can compare with examples/cms/schema.json. */
+export const LIMITS = { html: MAX_HTML, tags: 50, terms: 500 };
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/, SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const LOCALE = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/, UNSAFE = ['__proto__', 'constructor', 'prototype'];
 const STATUSES = ['draft', 'in-review', 'published', 'scheduled'];
@@ -44,7 +49,7 @@ function checkData(data) {
       if (!slug(v.slug)) return 'cms.meta.slug is not a valid slug';
       if (!str(v.excerpt, 500)) return 'cms.meta.excerpt is too long';
       if (!httpUrl(v.canonical) || !httpUrl(v.socialImage)) return 'cms.meta URLs must be absolute http(s) or empty';
-      if (!list(v.tags, 50) || v.tags.some((tag) => !str(tag, 64, 1))) return 'cms.meta.tags must be at most 50 short strings';
+      if (!list(v.tags, LIMITS.tags) || v.tags.some((tag) => !str(tag, 64, 1))) return 'cms.meta.tags must be at most ' + LIMITS.tags + ' short strings';
     } else if (key === 'cms.workflow') {
       if (!isObject(v) || !keysOk(v, WORKFLOW_KEYS)) return 'cms.workflow must be an object with only the documented fields';
       if (!STATUSES.includes(v.status)) return 'cms.workflow.status is unknown';
@@ -78,7 +83,7 @@ function checkData(data) {
       }
     } else {
       if (!isObject(v) || !keysOk(v, ['terms'])) return 'cms.taxonomy must be an object with only terms';
-      if (!list(v.terms, 500) || v.terms.some((term) => !str(term, 64, 1))) return 'cms.taxonomy.terms must be at most 500 short strings';
+      if (!list(v.terms, LIMITS.terms) || v.terms.some((term) => !str(term, 64, 1))) return 'cms.taxonomy.terms must be at most ' + LIMITS.terms + ' short strings';
     }
   }
   return '';
@@ -123,8 +128,112 @@ function readBody(req) {
     req.on('error', reject);
   });
 }
+/** The editor's default save posts multipart/form-data; Node parses it through Request. */
+function readForm(req) {
+  const request = new Request('http://localhost' + req.url, {
+    method: 'POST',
+    headers: req.headers,
+    body: req,
+    duplex: 'half'
+  });
+  return request.formData();
+}
 async function readStored(dir, id) {
-  try { return JSON.parse(await fs.readFile(path.join(dir, id + '.json'), 'utf8')); } catch (e) { return null; }
+  let raw;
+  try { raw = await fs.readFile(path.join(dir, id + '.json'), 'utf8'); }
+  catch (e) { if (e.code === 'ENOENT') return null; throw e; }
+  try { return JSON.parse(raw); }
+  catch (e) {
+    const error = new Error('page ' + id + ' is not valid JSON');
+    error.corrupt = true;
+    throw error;
+  }
+}
+
+/** The version token the editor sends back as If-Match. */
+function etagOf(page) { return '"' + (page && page.updatedAt ? page.updatedAt : '') + '"'; }
+
+/** True when an If-None-Match value names this token, or is '*' for any copy. */
+function namesTag(value, etag) {
+  return String(value).split(',').some((part) => {
+    const tag = part.trim();
+    return tag === '*' || tag === etag;
+  });
+}
+
+/** 304: the stored copy is the one the client holds. A 304 has no body, type or length. */
+function notModified(res, page) {
+  res.writeHead(304, { etag: etagOf(page) });
+  res.end();
+}
+
+/** The request's own origin. This example serves plain HTTP, so a TLS proxy needs its own rule. */
+function ownOrigin(req) { return 'http://' + (req.headers.host || ''); }
+
+/** True when the write may go ahead; otherwise sends 401 or 403 and returns false. */
+function checkAccess(req, res, token) {
+  if (token && req.headers.authorization !== 'Bearer ' + token) {
+    send(res, 401, { ok: false, error: 'missing or bad token' });
+    return false;
+  }
+  const origin = req.headers.origin;
+  if (origin && origin !== ownOrigin(req)) {
+    send(res, 403, { ok: false, error: 'cross-origin write refused' });
+    return false;
+  }
+  return true;
+}
+
+/** A stale precondition: 412, with the current token so the editor can reload. */
+function conflict(res, page) {
+  if (page) res.setHeader('ETag', etagOf(page));
+  return send(res, 412, {
+    ok: false,
+    error: 'the page changed since it was loaded',
+    updatedAt: page ? page.updatedAt || '' : ''
+  });
+}
+
+/** True when the write may go ahead; otherwise sends a conflict reply and returns false. */
+function checkWrite(req, res, stored, updatedAt) {
+  const match = req.headers['if-match'];
+  const none = req.headers['if-none-match'];
+  if (match && none) {
+    send(res, 400, { ok: false, error: 'send If-Match or If-None-Match, not both' });
+    return false;
+  }
+  // Create-only: the editor's save.ifNoneMatch sends '*' for a new page.
+  if (none) {
+    if (!stored) return true;
+    conflict(res, stored);
+    return false;
+  }
+  if (match) {
+    if (stored && match === etagOf(stored)) return true;
+    conflict(res, stored);
+    return false;
+  }
+  if (!stored) return true;
+  if (updatedAt === null) {
+    conflict(res, stored);
+    return false;
+  }
+  if (!updatedAt) {
+    send(res, 409, { ok: false, error: 'replacing a page needs its updatedAt', updatedAt: stored.updatedAt || '' });
+    return false;
+  }
+  if (updatedAt !== stored.updatedAt) {
+    send(res, 409, { ok: false, error: 'the page changed since it was loaded', updatedAt: stored.updatedAt || '' });
+    return false;
+  }
+  return true;
+}
+
+async function writePage(res, dir, id, html, data) {
+  const next = { id, html, data, updatedAt: new Date().toISOString() };
+  await writeStored(dir, id, next);
+  res.setHeader('ETag', etagOf(next));
+  return send(res, 200, { ok: true, page: { id, updatedAt: next.updatedAt } });
 }
 
 async function writeStored(dir, id, value) {
@@ -139,15 +248,20 @@ function titleOf(page) {
   return match ? match[1].replace(/<[^>]+>/g, '').trim().slice(0, 200) || page.id : page.id;
 }
 
+/** Every readable page, plus the files that could not be read or parsed. */
 async function allPages(dir) {
   let names = [];
-  try { names = await fs.readdir(dir); } catch (e) { return []; }
-  const pages = [];
+  try { names = await fs.readdir(dir); } catch (e) { return { pages: [], skipped: [] }; }
+  const pages = [], skipped = [];
   for (const name of names.filter((n) => n.endsWith('.json'))) {
-    const page = await readStored(dir, name.slice(0, -5));
+    let page;
+    try { page = await readStored(dir, name.slice(0, -5)); }
+    catch (e) { skipped.push({ id: name.slice(0, -5), error: e.message }); continue; }
     if (page && typeof page.id === 'string') pages.push(page);
   }
-  return pages.sort((a, b) => a.id.localeCompare(b.id));
+  pages.sort((a, b) => a.id.localeCompare(b.id));
+  skipped.sort((a, b) => a.id.localeCompare(b.id));
+  return { pages, skipped };
 }
 
 function redirectsOf(pages) {
@@ -171,7 +285,7 @@ function redirectText(rows, format) {
   return rows.map((r) => 'rewrite ^' + escape(r.from) + '/?$ ' + r.to + ' permanent;').join('\n');
 }
 
-async function handle(req, res, dir) {
+async function handle(req, res, dir, token) {
   const url = new URL(req.url, 'http://localhost');
   const parts = url.pathname.split('/').filter(Boolean).map((part) => {
     try { return decodeURIComponent(part); } catch (e) { return null; }
@@ -180,10 +294,11 @@ async function handle(req, res, dir) {
 
   if (parts[0] === 'api' && parts[1] === 'pages' && parts.length === 2) {
     if (req.method !== 'GET') return send(res, 405, { ok: false, error: 'use GET' });
-    const pages = await allPages(dir);
+    const all = await allPages(dir);
     return send(res, 200, {
       ok: true,
-      pages: pages.map((page) => ({
+      skipped: all.skipped,
+      pages: all.pages.map((page) => ({
         id: page.id,
         title: titleOf(page),
         slug: (page.data && page.data['cms.meta'] && page.data['cms.meta'].slug) || '',
@@ -197,7 +312,7 @@ async function handle(req, res, dir) {
     if (req.method !== 'GET') return send(res, 405, { ok: false, error: 'use GET' });
     const format = url.searchParams.get('format') || 'json';
     if (['json', 'htaccess', 'nginx'].indexOf(format) < 0) return send(res, 400, { ok: false, error: 'format must be json, htaccess or nginx' });
-    const rows = redirectsOf(await allPages(dir));
+    const rows = redirectsOf((await allPages(dir)).pages);
     return format === 'json' ? send(res, 200, { ok: true, redirects: rows }) : send(res, 200, redirectText(rows, format), 'text/plain');
   }
 
@@ -205,11 +320,41 @@ async function handle(req, res, dir) {
   const id = parts[2];
   if (!ID.test(id)) return send(res, 400, { ok: false, error: 'bad page id' });
   if (req.method === 'GET') {
-    const page = await readStored(dir, id);
+    let page;
+    try { page = await readStored(dir, id); }
+    catch (e) { return send(res, 500, { ok: false, error: e.corrupt ? 'the page file is not valid JSON' : 'could not read the page' }); }
     if (!page) return send(res, 404, { ok: false, error: 'no such page' });
+    if (req.headers['if-none-match'] && namesTag(req.headers['if-none-match'], etagOf(page))) {
+      return notModified(res, page);
+    }
+    res.setHeader('ETag', etagOf(page));
     return send(res, 200, { ok: true, page: { id: page.id, html: page.html, data: page.data, updatedAt: page.updatedAt || '' } });
   }
-  if (req.method !== 'PUT') return send(res, 405, { ok: false, error: 'use GET or PUT' });
+  if (!checkAccess(req, res, token)) return;
+  if (req.method === 'POST') {
+    if (Number(req.headers['content-length']) > MAX_BODY) {
+      return send(res, 413, { ok: false, error: 'body is larger than 5 MB' });
+    }
+    let form;
+    try { form = await readForm(req); }
+    catch (e) { return send(res, 400, { ok: false, error: 'body must be multipart/form-data' }); }
+    const html = form.get('content');
+    if (typeof html !== 'string') return send(res, 400, { ok: false, error: 'content field is required' });
+    let stored;
+    try { stored = await readStored(dir, id); }
+    catch (e) { return send(res, 500, { ok: false, error: 'the page file is not valid JSON' }); }
+    let data = stored && isObject(stored.data) ? stored.data : {};
+    const rawData = form.get('data');
+    if (typeof rawData === 'string') {
+      try { data = JSON.parse(rawData); } catch (e) { return send(res, 400, { ok: false, error: 'data is not JSON' }); }
+    }
+    const checked = checkPayload({ id, html, data }, id);
+    if (checked.error) return send(res, 400, { ok: false, error: checked.error });
+    // POST passes null: an existing page needs a token, not an updatedAt stamp.
+    if (!checkWrite(req, res, stored, null)) return;
+    return writePage(res, dir, id, checked.value.html, checked.value.data);
+  }
+  if (req.method !== 'PUT') return send(res, 405, { ok: false, error: 'use GET, PUT or POST' });
   let raw;
   try { raw = await readBody(req); } catch (e) {
     return send(res, e.tooLarge ? 413 : 400, { ok: false, error: e.tooLarge ? 'body is larger than 5 MB' : 'could not read the body' });
@@ -218,22 +363,19 @@ async function handle(req, res, dir) {
   try { body = JSON.parse(raw); } catch (e) { return send(res, 400, { ok: false, error: 'body is not JSON' }); }
   const checked = checkPayload(body, id);
   if (checked.error) return send(res, 400, { ok: false, error: checked.error });
-  const stored = await readStored(dir, id);
-  if (stored) {
-    if (!body.updatedAt) return send(res, 409, { ok: false, error: 'replacing a page needs its updatedAt', updatedAt: stored.updatedAt || '' });
-    if (body.updatedAt !== stored.updatedAt) return send(res, 409, { ok: false, error: 'the page changed since it was loaded', updatedAt: stored.updatedAt || '' });
-  }
-  const next = { id, html: checked.value.html, data: checked.value.data, updatedAt: new Date().toISOString() };
-  await writeStored(dir, id, next);
-  return send(res, 200, { ok: true, page: { id, updatedAt: next.updatedAt } });
+  let stored;
+  try { stored = await readStored(dir, id); }
+  catch (e) { return send(res, 500, { ok: false, error: 'the page file is not valid JSON' }); }
+  if (!checkWrite(req, res, stored, body.updatedAt)) return;
+  return writePage(res, dir, id, checked.value.html, checked.value.data);
 }
 /** Starts the host. Resolves to { server, url, close }; port 0 picks a free port for a test. */
-export async function startServer({ root, port = 8820, host = '127.0.0.1' } = {}) {
+export async function startServer({ root, port = 8820, host = '127.0.0.1', token = '' } = {}) {
   if (!root) throw new Error('startServer needs a root folder');
   const dir = path.resolve(root);
   await fs.mkdir(path.join(dir, 'pages'), { recursive: true });
   const server = http.createServer((req, res) => {
-    handle(req, res, path.join(dir, 'pages')).catch(() => {
+    handle(req, res, path.join(dir, 'pages'), token).catch(() => {
       if (!res.headersSent) send(res, 500, { ok: false, error: 'server error' });
     });
   });
@@ -249,10 +391,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   const flag = (name) => { const i = args.indexOf('--' + name); return i >= 0 ? args[i + 1] : undefined; };
   const root = flag('root');
   if (!root) {
-    console.error('Usage: node examples/cms/server.mjs --root DIR [--port 8820] [--host 127.0.0.1]');
+    console.error('Usage: node examples/cms/server.mjs --root DIR [--port 8820] [--host 127.0.0.1] [--token STR]');
     process.exit(2);
   }
-  const started = await startServer({ root, port: Number(flag('port') || 8820), host: flag('host') || '127.0.0.1' });
-  console.log('CMS host: ' + started.url + '  (root ' + root + ')');
-  console.log('  GET /api/pages   GET /api/pages/:id   PUT /api/pages/:id   GET /api/redirects?format=json');
+  const token = flag('token') || '';
+  const started = await startServer({ root, port: Number(flag('port') || 8820), host: flag('host') || '127.0.0.1', token });
+  console.log('CMS host: ' + started.url + '  (root ' + root + ')' + (token ? '  writes need a bearer token' : '  writes need no token'));
+  console.log('  GET /api/pages   GET|PUT|POST /api/pages/:id   GET /api/redirects?format=json');
 }

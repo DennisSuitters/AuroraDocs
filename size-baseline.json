@@ -10,79 +10,79 @@
   },
   "artifacts": {
     "dist/auroradocs.min.js": {
-      "raw": 293128,
-      "gzip": 81644,
-      "gzip6": 82022,
-      "brotli": 67803,
-      "brotli9": 72914
+      "raw": 293789,
+      "gzip": 81826,
+      "gzip6": 82200,
+      "brotli": 67923,
+      "brotli9": 73084
     },
     "dist/auroradocs.lite.min.js": {
-      "raw": 275198,
-      "gzip": 76892,
-      "gzip6": 77229,
-      "brotli": 63903,
-      "brotli9": 68737
+      "raw": 275859,
+      "gzip": 77081,
+      "gzip6": 77417,
+      "brotli": 64042,
+      "brotli9": 68880
     },
     "dist/auroradocs.full.min.js": {
-      "raw": 674610,
-      "gzip": 192746,
-      "gzip6": 193523,
-      "brotli": 155040,
-      "brotli9": 167160
+      "raw": 680276,
+      "gzip": 194216,
+      "gzip6": 194997,
+      "brotli": 156104,
+      "brotli9": 168318
     },
     "dist/auroradocs.min.css": {
-      "raw": 102532,
-      "gzip": 16416,
-      "gzip6": 16595,
-      "brotli": 14106,
-      "brotli9": 15075
+      "raw": 102938,
+      "gzip": 16499,
+      "gzip6": 16678,
+      "brotli": 14157,
+      "brotli9": 15153
     },
     "dist/auroradocs.js": {
-      "raw": 575019,
-      "gzip": 153349,
-      "gzip6": 153916,
-      "brotli": 123575,
-      "brotli9": 135056
+      "raw": 576602,
+      "gzip": 153750,
+      "gzip6": 154311,
+      "brotli": 123978,
+      "brotli9": 135375
     },
     "dist/auroradocs.esm.js": {
-      "raw": 574966,
-      "gzip": 153348,
-      "gzip6": 153911,
-      "brotli": 123623,
-      "brotli9": 135064
+      "raw": 576549,
+      "gzip": 153747,
+      "gzip6": 154307,
+      "brotli": 123947,
+      "brotli9": 135430
     },
     "dist/auroradocs.lite.js": {
-      "raw": 540616,
-      "gzip": 145323,
-      "gzip6": 145821,
-      "brotli": 117146,
-      "brotli9": 127994
+      "raw": 542199,
+      "gzip": 145725,
+      "gzip6": 146217,
+      "brotli": 117452,
+      "brotli9": 128338
     },
     "dist/auroradocs.full.js": {
-      "raw": 1305407,
-      "gzip": 341141,
-      "gzip6": 342636,
-      "brotli": 264192,
-      "brotli9": 291676
+      "raw": 1318207,
+      "gzip": 344379,
+      "gzip6": 345903,
+      "brotli": 266530,
+      "brotli9": 294325
     }
   },
   "modules": {
-    "js/auroradocs.js": 22654,
-    "js/aurora-sanitize.js": 2629,
-    "js/aurora-format.js": 2451,
-    "js/aurora-tables.js": 3271,
-    "js/aurora-col-resize.js": 843,
-    "js/aurora-search.js": 1470,
-    "js/aurora-wordcount.js": 337,
-    "js/aurora-image-resize.js": 1514,
-    "js/aurora-image-slots.js": 799,
-    "js/aurora-alt-prompt.js": 563,
-    "js/aurora-ui.js": 17394,
-    "js/aurora-modals.js": 7104,
-    "js/aurora-commands.js": 1212,
-    "js/aurora-extras.js": 4946,
-    "js/aurora-field.js": 604,
-    "js/aurora-diff.js": 553
+    "js/auroradocs.js": 22707,
+    "js/aurora-sanitize.js": 2494,
+    "js/aurora-format.js": 2518,
+    "js/aurora-tables.js": 3139,
+    "js/aurora-col-resize.js": 683,
+    "js/aurora-search.js": 1422,
+    "js/aurora-wordcount.js": 188,
+    "js/aurora-image-resize.js": 1404,
+    "js/aurora-image-slots.js": 695,
+    "js/aurora-alt-prompt.js": 435,
+    "js/aurora-ui.js": 17410,
+    "js/aurora-modals.js": 7007,
+    "js/aurora-commands.js": 1068,
+    "js/aurora-extras.js": 4685,
+    "js/aurora-field.js": 438,
+    "js/aurora-diff.js": 418
   },
   "plugins": {
     "a11y-check/aurora-a11y-check.js": {
@@ -99,6 +99,11 @@
       "minified": 3658,
       "gzip": 1309,
       "brotli": 1139
+    },
+    "checklist/aurora-checklist.js": {
+      "minified": 3057,
+      "gzip": 1283,
+      "brotli": 1103
     },
     "class-menu/aurora-class-menu.js": {
       "minified": 1181,
@@ -121,19 +126,19 @@
       "brotli": 1414
     },
     "content-index/aurora-content-index.js": {
-      "minified": 4263,
-      "gzip": 1752,
-      "brotli": 1519
+      "minified": 4665,
+      "gzip": 1892,
+      "brotli": 1659
     },
     "content-links/aurora-content-links.js": {
-      "minified": 3905,
-      "gzip": 1521,
-      "brotli": 1327
+      "minified": 4182,
+      "gzip": 1571,
+      "brotli": 1386
     },
     "content-meta/aurora-content-meta.js": {
-      "minified": 10529,
-      "gzip": 3549,
-      "brotli": 3103
+      "minified": 11459,
+      "gzip": 3759,
+      "brotli": 3298
     },
     "direction/aurora-direction.js": {
       "minified": 1773,
@@ -206,9 +211,9 @@
       "brotli": 2756
     },
     "media-files/aurora-media-files.js": {
-      "minified": 4427,
-      "gzip": 1684,
-      "brotli": 1473
+      "minified": 4692,
+      "gzip": 1737,
+      "brotli": 1526
     },
     "media-library/aurora-media-library.js": {
       "minified": 6408,
@@ -236,9 +241,9 @@
       "brotli": 902
     },
     "preview/aurora-preview.js": {
-      "minified": 3105,
-      "gzip": 1475,
-      "brotli": 1198
+      "minified": 3208,
+      "gzip": 1518,
+      "brotli": 1235
     },
     "publish-queue/aurora-publish-queue.js": {
       "minified": 6872,
@@ -246,9 +251,9 @@
       "brotli": 2233
     },
     "relations/aurora-relations.js": {
-      "minified": 6027,
-      "gzip": 2121,
-      "brotli": 1884
+      "minified": 5999,
+      "gzip": 2114,
+      "brotli": 1877
     },
     "revisions/aurora-revisions.js": {
       "minified": 7486,
@@ -324,25 +329,25 @@
   "pages": {
     "playground.html": {
       "files": 35,
-      "raw": 636285,
-      "gzip": 186081,
-      "brotli": 159531
+      "raw": 638282,
+      "gzip": 186556,
+      "brotli": 159897
     }
   },
   "configs": {
     "core": {
       "files": 2,
-      "raw": 395660,
-      "gzip": 98060,
-      "brotli": 81909,
-      "wire": 98660
+      "raw": 396727,
+      "gzip": 98325,
+      "brotli": 82080,
+      "wire": 98925
     },
     "common": {
       "files": 9,
-      "raw": 514954,
-      "gzip": 138148,
-      "brotli": 117543,
-      "wire": 140848
+      "raw": 516021,
+      "gzip": 138413,
+      "brotli": 117714,
+      "wire": 141113
     }
   }
 }

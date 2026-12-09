@@ -1,5 +1,5 @@
 // Checks scripts/publish-worker.mjs against a local endpoint: due items only, one request
-// each, a ledger that makes a rerun idempotent, failures reported without stopping, auth.
+// each, a ledger that makes a rerun idempotent, retryable and permanent failures, auth.
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
@@ -23,13 +23,10 @@ const server = createServer((req, res) => {
     let body = {};
     try { body = JSON.parse(raw); } catch (error) { body = {}; }
     posts.push({ url: req.url, authorization: req.headers.authorization, body });
-    if (body.id === 'fail') {
-      res.writeHead(500, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ ok: false, error: 'nope' }));
-    } else {
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ ok: true }));
-    }
+    // A 422 is permanent (the endpoint will refuse it again); a 503 is worth a retry.
+    const status = body.id === 'bad' ? 422 : body.id === 'flaky' ? 503 : body.id.indexOf('fail') === 0 ? 500 : 200;
+    res.writeHead(status, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(status === 200 ? { ok: true } : { ok: false, error: 'nope' }));
   });
 });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -41,6 +38,8 @@ const statePath = path.join(dir, 'state.json');
 const queue = [
   { id: 'due', title: 'Due page', publishAt: '2020-01-01T00:00:00Z', status: 'scheduled', url: '/due/' },
   { id: 'fail', title: 'Failing page', publishAt: '2020-02-01T00:00:00Z', status: 'scheduled', url: '/fail/' },
+  { id: 'bad', title: 'Bad payload', publishAt: '2020-03-01T00:00:00Z', status: 'scheduled', url: '/bad/' },
+  { id: 'flaky', title: 'Flaky page', publishAt: '2020-04-01T00:00:00Z', status: 'scheduled', url: '/flaky/' },
   { id: 'future', title: 'Future page', publishAt: '2035-01-01T00:00:00Z', status: 'scheduled', url: '/future/' },
   { id: 'published', title: 'Old page', publishAt: '2020-01-01T00:00:00Z', status: 'published', url: '/old/' },
   { id: 'Bad Id', title: 'Bad id', publishAt: '2020-01-01T00:00:00Z', status: 'scheduled' }
@@ -66,34 +65,85 @@ function run(extra) {
 
 const first = await run([]);
 const firstIds = posts.map((post) => post.body.id);
-note('the first run publishes the due item and reports the failing one', first.status === 1
-  && firstIds.indexOf('due') >= 0 && firstIds.indexOf('fail') >= 0, 'exit=' + first.status);
+note('the first run publishes the due item and reports the failures',
+  firstIds.indexOf('due') >= 0 && firstIds.indexOf('fail') >= 0
+  && firstIds.indexOf('flaky') >= 0 && firstIds.indexOf('bad') >= 0, JSON.stringify(firstIds));
+note('a permanent reply stops the item and the run exits 3',
+  first.status === 3 && /STOP  bad  HTTP 422/.test(first.stdout), 'exit=' + first.status + ' ' + first.stdout.trim());
 note('future, published and invalid entries are not sent',
   firstIds.indexOf('future') < 0 && firstIds.indexOf('published') < 0 && firstIds.indexOf('Bad Id') < 0,
   JSON.stringify(firstIds));
 note('the request carries the bearer token and a publish time',
-  posts.length === 2 && posts.every((post) => post.authorization === 'Bearer secret')
+  posts.length === 4 && posts.every((post) => post.authorization === 'Bearer secret')
   && posts.every((post) => post.body.publishedAt === '2026-01-01T00:00:00.000Z'),
   JSON.stringify(posts.map((post) => post.authorization)));
 const saved = JSON.parse(await readFile(statePath, 'utf8'));
-note('the ledger records the successful id and not the failed one',
-  !!saved.published.due && !saved.published.fail && saved.published.due === '2026-01-01T00:00:00.000Z',
-  JSON.stringify(saved));
+note('the ledger records the success, the retryable failures and the stopped item',
+  !!saved.published.due && !saved.published.fail && saved.attempts.fail === 1
+  && saved.attempts.flaky === 1 && !('bad' in saved.attempts)
+  && saved.stopped.bad === 'HTTP 422 nope', JSON.stringify(saved));
 
-// The second run uses the object form of the queue. Only the failed item is retried.
+// The second run uses the object form of the queue. Only the retryable items are sent again.
 await writeFile(queuePath, JSON.stringify({ items: queue }));
 const before = posts.length;
 const second = await run([]);
 const secondIds = posts.slice(before).map((post) => post.body.id);
-note('a rerun skips the published item and retries only the failure',
-  second.status === 1 && secondIds.length === 1 && secondIds[0] === 'fail',
-  JSON.stringify(secondIds));
-note('the due item was posted exactly once across both runs',
-  posts.filter((post) => post.body.id === 'due').length === 1);
+note('a rerun skips the published and stopped items and retries the failures',
+  JSON.stringify(secondIds) === JSON.stringify(['fail', 'flaky']), JSON.stringify(secondIds));
+note('a stopped item is reported with its reason',
+  /SKIP  bad  stopped: HTTP 422 nope/.test(second.stdout), second.stdout.trim());
+note('the due item was posted exactly once and the stopped item once',
+  posts.filter((post) => post.body.id === 'due').length === 1
+  && posts.filter((post) => post.body.id === 'bad').length === 1);
+const afterSecond = JSON.parse(await readFile(statePath, 'utf8'));
+note('a retryable attempt is counted in the ledger',
+  afterSecond.attempts && afterSecond.attempts.fail === 2 && afterSecond.attempts.flaky === 2,
+  JSON.stringify(afterSecond.attempts));
+
+// A fresh state with the same queue has nothing stopped, so a dry run exits zero.
+const freshState = path.join(dir, 'fresh-state.json');
+const dryFresh = await run(['--dry-run', '--state', freshState]);
+note('a dry run makes no request and exits zero', dryFresh.status === 0
+  && posts.length === before + 2 && /would publish/.test(dryFresh.stdout), 'exit=' + dryFresh.status);
 
 const dry = await run(['--dry-run']);
-note('a dry run makes no request and exits zero', dry.status === 0 && posts.length === before + 1
-  && /would publish/.test(dry.stdout), 'exit=' + dry.status);
+note('a dry run with a stopped item exits 3 and sends nothing',
+  dry.status === 3 && posts.length === before + 2 && /stopped: HTTP 422 nope/.test(dry.stdout),
+  'exit=' + dry.status);
+
+// A queue whose only failure is retryable keeps exit code 1.
+const retryQueue = path.join(dir, 'retry-queue.json');
+await writeFile(retryQueue, JSON.stringify([queue[1]]));
+const retryOnly = await run(['--queue', retryQueue, '--state', path.join(dir, 'retry-state.json')]);
+note('a retryable failure alone exits 1', retryOnly.status === 1, 'exit=' + retryOnly.status);
+
+const unknown = await run(['--bogus']);
+note('an unknown option is refused', unknown.status === 2 && /unknown option/.test(unknown.stderr),
+  'exit=' + unknown.status + ' ' + unknown.stderr.trim());
+
+const capped = await run(['--max-attempts', '1']);
+note('items at the attempt cap are skipped and the run exits 3',
+  capped.status === 3 && /gave up after 2 attempts/.test(capped.stdout)
+  && posts.length === before + 3, 'exit=' + capped.status + ' ' + capped.stdout.trim());
+
+// One new item fails and the capped items are given up in the same run: code 3 must win.
+await writeFile(queuePath, JSON.stringify({ items: [...queue,
+  { id: 'fail2', title: 'Second failure', publishAt: '2020-05-01T00:00:00Z', status: 'scheduled' }] }));
+const mixed = await run(['--max-attempts', '1']);
+note('a run with a failure and a given-up item exits 3 and reports both',
+  mixed.status === 3 && /FAIL  fail2/.test(mixed.stdout) && /gave up/.test(mixed.stdout),
+  'exit=' + mixed.status + ' ' + mixed.stdout.trim());
+
+await writeFile(statePath + '.lock', String(process.pid));
+const locked = await run([]);
+const dryLocked = await run(['--dry-run']);
+await rm(statePath + '.lock', { force: true });
+note('a live lock stops a second run', locked.status === 2 && /another publish run/.test(locked.stderr),
+  'exit=' + locked.status + ' ' + locked.stderr.trim());
+// Status 3 here is the stopped item, not the lock: a held lock would be status 2.
+note('a dry run ignores the lock', dryLocked.status === 3 && /dry run/.test(dryLocked.stdout)
+  && !/another publish run/.test(dryLocked.stderr),
+  'exit=' + dryLocked.status + ' ' + dryLocked.stdout.trim());
 
 await new Promise((resolve) => server.close(resolve));
 await rm(dir, { recursive: true, force: true });
