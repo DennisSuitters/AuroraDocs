@@ -102,6 +102,20 @@ note('set() refuses invalid values and accepts valid ones',
   api.bad === false && api.good === true && api.slug === 'second-page'
   && JSON.stringify(api.tags) === JSON.stringify(['One', 'two']), JSON.stringify(api));
 
+const tagCap = await p.evaluate(() => {
+  const plugin = window.__metaEd.getPlugin('content-meta');
+  const current = plugin.get();
+  const many = Array.from({ length: 51 }, (_, i) => 'tag-' + i);
+  const ok = plugin.set({
+    slug: current.slug, excerpt: current.excerpt, canonical: current.canonical,
+    socialImage: current.socialImage, tags: many
+  });
+  const tags = plugin.get().tags;
+  return { ok, count: tags.length, last: tags[49] };
+});
+note('tags are capped at 50', tagCap.ok === true && tagCap.count === 50 && tagCap.last === 'tag-49',
+  JSON.stringify(tagCap));
+
 // The shared term list is validated as a whole and stored beside the metadata.
 const terms = await p.evaluate(() => {
   const plugin = window.__metaEd.getPlugin('content-meta');
@@ -127,14 +141,14 @@ note('the shared terms are stored in cms.taxonomy and announced',
 
 const capped = await p.evaluate(() => {
   const plugin = window.__metaEd.getPlugin('content-meta');
-  const many = Array.from({ length: 120 }, (_, i) => 'term-' + i);
+  const many = Array.from({ length: 501 }, (_, i) => 'term-' + i);
   const ok = plugin.setTerms(many);
   const list = plugin.terms();
   plugin.setTerms(['News', 'Guide']);
-  return { ok, count: list.length, last: list[99] };
+  return { ok, count: list.length, last: list[499] };
 });
-note('the shared term list is capped at 100 entries',
-  capped.ok === true && capped.count === 100 && capped.last === 'term-99', JSON.stringify(capped));
+note('the shared term list is capped at 500 entries',
+  capped.ok === true && capped.count === 500 && capped.last === 'term-499', JSON.stringify(capped));
 
 // The dialog shows the preview and the term manager, and both follow live edits.
 await p.click('[data-cmd="contentMeta"]');
@@ -188,6 +202,45 @@ const removed = await p.evaluate(() => ({
 note('Remove deletes one term from the shared list',
   JSON.stringify(removed.terms) === JSON.stringify(['Guide', 'Errata']) && removed.rows === 2,
   JSON.stringify(removed));
+
+// Over the tag cap: the dialog names the cap, stays open and keeps the stored tags.
+await p.fill('.aurora-cm-tags', Array.from({ length: 51 }, (_, i) => 'over-' + i).join(', '));
+await p.click('.aurora-dialog-foot .aurora-primary');
+const tagLimit = await p.evaluate(() => {
+  const field = document.querySelector('.aurora-cm-tags');
+  return {
+    open: !!field,
+    shown: field ? !field._error.hidden : false,
+    text: field ? field._error.textContent : '',
+    invalid: field ? field.getAttribute('aria-invalid') : null
+  };
+});
+note('more tags than the cap keeps the dialog open with a message',
+  tagLimit.open && tagLimit.shown && /50/.test(tagLimit.text) && tagLimit.invalid === 'true',
+  JSON.stringify(tagLimit));
+await p.fill('.aurora-cm-tags', 'News, Guide');
+note('editing the tags clears the cap message',
+  await p.evaluate(() => document.querySelector('.aurora-cm-tags')._error.hidden) === true);
+
+// A full term list refuses a new term and says so instead of dropping it unseen.
+const fullList = await p.evaluate(() => {
+  const plugin = window.__metaEd.getPlugin('content-meta');
+  plugin.setTerms(Array.from({ length: 500 }, (_, i) => 'full-' + i));
+  return plugin.terms().length;
+});
+await p.fill('.aurora-cm-term-input', 'One too many');
+await p.click('.aurora-cm-term-add');
+const termLimit = await p.evaluate(() => {
+  const status = document.querySelector('.aurora-cm-terms .aurora-cm-error');
+  return {
+    count: window.__metaEd.getPlugin('content-meta').terms().length,
+    shown: status ? !status.hidden : false,
+    text: status ? status.textContent : ''
+  };
+});
+note('a term over the 500 cap is refused with a visible message',
+  fullList === 500 && termLimit.count === 500 && termLimit.shown && /500/.test(termLimit.text),
+  JSON.stringify(termLimit));
 
 note('no page errors', errs.length === 0, errs.join(' | '));
 console.log(ok ? 'PASS content metadata' : 'FAIL content metadata');

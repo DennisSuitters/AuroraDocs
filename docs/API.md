@@ -169,7 +169,7 @@ These are the methods on an editor instance, grouped by what they act on:
 
 | Method | Returns | Description |
 | --- | --- | --- |
-| `save(options?)` | Promise | Saves the HTML: it POSTs `content`, `id` and, with `save.markupField`, the profile to `save.url` when set, else resolves with the HTML. With `save.submitBy: 'button'` it submits the enclosing form instead, after validation; `{ submitter }` carries an action button. See below. |
+| `save(options?)` | Promise | Saves the HTML: it POSTs `content`, `id`, with `save.markupField` the profile and with `save.data` the CMS data as JSON to `save.url` when set, else resolves with the HTML. With `save.submitBy: 'button'` it submits the enclosing form instead, after validation; `{ submitter }` carries an action button. See below. |
 | `isDirty()` | boolean | True when there are unsaved changes. |
 | `draft()` | object or null | The stored draft as `{ html, at }`, or `null`. See [Draft recovery](#draft-recovery). |
 | `saveDraft()` | boolean | Writes the draft now. `false` when drafts are off, the copy is over `maxBytes`, or storage refuses the write. |
@@ -205,6 +205,10 @@ These are the methods on an editor instance, grouped by what they act on:
 
 `save.markupField` writes the profile (`'html'`, `'plain'` or `'email'`) into a second hidden form
   field, and the ajax save posts it beside the content, so a server can tell what it received.
+  `save.data` adds a `data` field holding JSON, from an object or `function(html, editor)`; use it
+  to save the `cms.*` keys with the body in one request. The reference CMS host stores that field.
+  In button mode the same JSON goes into a hidden form field named by `save.dataField` (default
+  `data`), so a native post carries the page and its metadata together.
 
 **Optimistic concurrency.** `save.etag` seeds the version token, for example the `ETag` from the
   initial `GET`. A successful ajax save adopts the response's `ETag`, and the next save sends it as
@@ -535,6 +539,121 @@ A plugin command can place itself on the flat bar with `toolbarGroup` (a command
 An explicit layout replaces the built-in order and takes precedence over `toolbarMenus`; it does not
   hide shortcuts or API methods. The ribbon has its own tabs and ignores `toolbar`, and
   `addCommand()` still re-renders the bar so a listed command appears when it is registered.
+
+### Every button name
+
+The `toolbar` option takes these names. They are case-sensitive, and a plugin button only exists
+  when its plugin is loaded. A name that is not in the list is skipped without a message.
+
+**Core buttons, with only the core loaded**
+
+| Name | Button | Notes |
+| --- | --- | --- |
+| `undo` | Undo | — |
+| `redo` | Redo | — |
+| `blockType` | Paragraph style | — |
+| `font` | Font | — |
+| `fontSize` | Font size | — |
+| `bold` | Bold | — |
+| `italic` | Italic | — |
+| `underline` | Underline | — |
+| `strike` | Strikethrough | — |
+| `clear` | Remove formatting | — |
+| `foreColor` | Text colour | — |
+| `backColor` | Background colour | — |
+| `ul` | Bullet list | — |
+| `ol` | Numbered list | — |
+| `indent` | Indent | — |
+| `outdent` | Outdent | — |
+| `table` | Insert table | — |
+| `image` | Insert / edit image | — |
+| `link` | Insert / edit link | — |
+| `video` | Insert / edit video | — |
+| `audio` | Insert / edit audio | — |
+| `code` | Code view | — |
+| `save` | Save | — |
+| `help` | Keyboard shortcuts | — |
+| `about` | About AuroraDocs | — |
+| `sub` | Subscript | — |
+| `sup` | Superscript | — |
+| `hr` | Horizontal rule | — |
+| `pageBreak` | Page break | — |
+| `codeBlock` | Code block | — |
+| `quote` | Quote | — |
+| `justify` | Justify | — |
+| `fullscreen` | Fullscreen | — |
+| `print` | Print | — |
+| `commandPalette` | Search commands | — |
+| `customizeToolbar` | — | not on the bar by default |
+| `customizeRibbon` | Customize ribbon | not on the bar by default |
+| `linkEdit` | Insert / edit link | context menu only (link); not on the bar by default |
+| `unlink` | Remove link | context menu only (link); not on the bar by default |
+| `imageEdit` | Edit image | context menu only (image); not on the bar by default |
+| `imageRemove` | Remove element | context menu only (image); not on the bar by default |
+| `readOnly` | Read-only | — |
+| `emoji` | Emoji | — |
+| `tableRowAbove` | Insert row above | context menu only (table) |
+| `tableRowBelow` | Insert row below | context menu only (table) |
+| `tableColLeft` | Insert column left | context menu only (table) |
+| `tableColRight` | Insert column right | context menu only (table) |
+| `tableRowDelete` | Delete row | context menu only (table) |
+| `tableColDelete` | Delete column | context menu only (table) |
+| `tableMergeRight` | Merge with cell right | context menu only (table) |
+| `tableMergeDown` | Merge with cell below | context menu only (table) |
+| `tableMergeSelection` | Merge selected cells | context menu only (table) |
+| `tableSplitCell` | Split cell | context menu only (table) |
+| `tableHeaderRow` | Header row (thead) | context menu only (table) |
+| `tableCaption` | Table caption | context menu only (table) |
+| `tableScope` | Header scope | context menu only (table) |
+| `tableDeleteTable` | Delete table | context menu only (table) |
+| `search` | Find and replace | — |
+
+**Plugin buttons**
+
+| Name | Plugin | Button | Notes |
+| --- | --- | --- | --- |
+| `templates` | templates | Templates | — |
+| `templatesEmailExport` | templates | Email HTML | — |
+| `exampleNote` | example | Highlight note | — |
+| `exampleStyle` | example | Example plugin | — |
+| `theme-select` | theme-select | Theme | — |
+| `code-lang` | code-lang | Code language | — |
+| `cell-style` | cell-style | Cell style | — |
+| `toc` | toc | Table of contents | — |
+| `checklist` | checklist | Checklist | — |
+| `outline` | outline | Document outline | — |
+| `revisions` | revisions | Revision history | — |
+| `trackChanges` | track-changes | Track changes | — |
+| `comment` | comments | Add comment | — |
+| `commentList` | comments | Comments | — |
+| `markdown` | markdown | Markdown | — |
+| `docx` | docx | Word document | — |
+| `spellcheck` | spellcheck | Spell check | — |
+| `blocks` | blocks | Block outlines | — |
+| `snippets` | snippets | Blocks | — |
+| `map` | map | Map | — |
+| `seo` | seo | SEO check | — |
+| `footnote` | footnotes | Footnote | — |
+| `math` | math | Equation | — |
+| `linkCheck` | link-check | Check links | — |
+| `a11yCheck` | a11y-check | Accessibility check | — |
+| `direction` | direction | Text direction | — |
+| `google-fonts` | google-fonts | Google Fonts | — |
+| `forms` | forms | Forms | — |
+| `contentMeta` | content-meta | Page metadata | — |
+| `mediaLibrary` | media-library | Media library | — |
+| `workflow` | workflow | Workflow | stays on while read-only |
+| `contentLinks` | content-links | Link to page | — |
+| `slugHistory` | slug-history | Slug history | — |
+| `translations` | translations | Language versions | — |
+| `relations` | relations | Related pages | — |
+| `publishQueue` | publish-queue | Publish queue | — |
+| `preview` | preview | Preview | — |
+| `mediaFiles` | media-files | Media files | — |
+| `sitemap` | sitemap | Sitemap | — |
+
+A plugin command joins the trailing **Plugins** group unless it sets `toolbarGroup`. The
+  [plugin reference](PLUGIN-REFERENCE.md) names the button each plugin adds.
 
 ### Side toolbar
 

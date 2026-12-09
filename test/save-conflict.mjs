@@ -25,6 +25,7 @@ fs.writeFileSync(pageFile, `<!doctype html><html lang="en"><head><meta charset="
 <div id="panel"><p>Panel local</p></div>
 <div id="cross"><p>Cross tab</p></div>
 <div id="create"><p>Create only</p></div>
+<div id="data"><p>Data save</p></div>
 <form id="form" method="post" action="/nowhere"><div id="button"><p>Button body</p></div><textarea name="doc"></textarea><button type="submit" name="send">Send</button></form>
 <script src="/js/auroradocs.js"></script><script src="/js/aurora-format.js"></script><script src="/js/aurora-sanitize.js"></script>
 <script src="/js/aurora-tables.js"></script><script src="/js/aurora-col-resize.js"></script><script src="/js/aurora-ui.js"></script>
@@ -40,7 +41,9 @@ window.panelSaveEvents = [];
 document.getElementById('form').addEventListener('submit', function (event) {
   event.preventDefault();
   var field = event.target.querySelector('[name="doc"]');
-  window.buttonSubmit = { value: field ? field.value : null, action: event.submitter ? event.submitter.value : null };
+  var cmsField = event.target.querySelector('[name="cmsdata"]');
+  window.buttonSubmit = { value: field ? field.value : null, action: event.submitter ? event.submitter.value : null,
+    data: cmsField ? cmsField.value : null };
 });
 window.ready = Promise.all([
   AuroraDocs.create('#ajax', {
@@ -60,7 +63,8 @@ window.ready = Promise.all([
   }),
   AuroraDocs.create('#button', {
     id: 'conflictButton', iconPath: '/icons/', langPath: '/lang/',
-    save: { submitBy: 'button', field: 'doc', etag: '"button"' }
+    save: { submitBy: 'button', field: 'doc', etag: '"button"', dataField: 'cmsdata',
+      data: function () { return { 'cms.meta': { slug: 'button-page' } }; } }
   }),
   AuroraDocs.create('#reject', {
     id: 'reject', iconPath: '/icons/', langPath: '/lang/',
@@ -85,6 +89,13 @@ window.ready = Promise.all([
   AuroraDocs.create('#create', {
     id: 'create', iconPath: '/icons/', langPath: '/lang/',
     save: { url: '/save-create', ifNoneMatch: '*', etag: '"unused"' }
+  }),
+  AuroraDocs.create('#data', {
+    id: 'dataSave', iconPath: '/icons/', langPath: '/lang/',
+    save: {
+      url: '/save-data', etag: '"d1"',
+      data: function () { return { 'cms.meta': { slug: 'data-page' } }; }
+    }
   })
 ]).then(function (eds) {
   window.ajax = eds[0];
@@ -96,6 +107,7 @@ window.ready = Promise.all([
   window.panel = eds[6];
   window.cross = eds[7];
   window.create = eds[8];
+  window.dataEd = eds[9];
   window.ajax.on('saveconflict', function (event) { window.conflictEvents.push(event); });
   window.cross.on('remotesave', function (event) { window.remoteEvents.push(event); });
   window.reject.on('save', function () { window.saveEvents.push('reject'); });
@@ -122,6 +134,7 @@ let panelSaves = 0;
 let panelReloads = 0;
 let crossSaves = 0;
 let createSaves = 0;
+let dataBody = '';
 const conflictRequests = [];
 const customRequests = [];
 const queueRequests = [];
@@ -189,6 +202,10 @@ await p.route('**/save-create', async (route) => {
   createRequests.push(route.request().headers());
   return route.fulfill({ status: 200, headers: { 'Content-Type': 'application/json', 'ETag': '"new1"' }, body: '{}' });
 });
+await p.route('**/save-data', async (route) => {
+  dataBody = route.request().postData() || '';
+  return route.fulfill({ status: 200, headers: { 'Content-Type': 'application/json', 'ETag': '"d2"' }, body: '{}' });
+});
 
 try {
   await p.goto(BASE + '/_save-conflict-test.html', { waitUntil: 'load' });
@@ -241,6 +258,14 @@ try {
   check('a host If-Match wins over save.etag', custom.etag === '"v4"'
     && customRequests[0] && customRequests[0]['if-match'] === '"custom"', JSON.stringify(customRequests[0]));
 
+  const dataSaved = await p.evaluate(async () => {
+    await window.dataEd.save();
+    return { etag: window.dataEd._saveETag };
+  });
+  check('save.data sends the CMS data as a JSON field',
+    /name="data"/.test(dataBody) && /"cms.meta"/.test(dataBody) && /"slug":"data-page"/.test(dataBody)
+      && dataSaved.etag === '"d2"', dataBody.slice(0, 240));
+
   const button = await p.evaluate(async () => {
     await window.button.save();
     return { submit: window.buttonSubmit, state: window.button._saveState };
@@ -249,6 +274,9 @@ try {
     button.submit && /Button body/.test(button.submit.value || '') && button.state === 'saved'
       && (button.submit.action === 'send' || button.submit.action === null),
     JSON.stringify(button));
+  check('a button save writes the CMS data into its form field',
+    button.submit && /"cms.meta"/.test(button.submit.data || '')
+      && /"slug":"button-page"/.test(button.submit.data || ''), JSON.stringify(button.submit));
   check('button saves do not call the save endpoint', customSaves === 1 && conflictSaves === 3,
     'custom=' + customSaves + ' conflict=' + conflictSaves);
 

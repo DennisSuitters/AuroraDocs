@@ -148,10 +148,10 @@ instead of the `js/aurora-*.js` list above, then add the plugins you use. See [B
 
 Two more bundles cover the common cases:
 
-- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (658.8 KB, 188.2 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
+- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (664.3 KB, 189.7 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
   [builder.html](builder.html) shows the real size of each plugin and copies the script tags for
   just the set you choose.
-- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (268.7 KB, 75.1 KB gzip, against 79.7 KB for the full core). Tables already in the content still load, sanitise
+- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (269.4 KB, 75.3 KB gzip, against 79.9 KB for the full core). Tables already in the content still load, sanitise
   and save; the table button and dialog are simply absent.
 
 ### Loading plugins without script tags
@@ -306,7 +306,7 @@ server: open `docs.html` through your existing Apache 2 and PHP setup, for examp
 <http://localhost/docs.html> when the project root is the document root. `npm run docs:build` is the
 same build command.
 
-`playground.html` is a separate local demo: all 47 plugins, no backend, nothing saved. Open it with
+`playground.html` is a separate local demo: all 48 plugins, no backend, nothing saved. Open it with
 `npm run serve` (<http://127.0.0.1:8080/playground.html>). It is not part of the documentation pages.
 
 The editor's sanitiser policy — allowed tags, attributes, CSS properties, URL schemes, the YouTube

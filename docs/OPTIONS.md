@@ -265,6 +265,9 @@ would have to strip.
 | `method` | `'POST'` | HTTP method used for the AJAX request. |
 | `field` | `'content'` | Form-data field name for the HTML, and the form field name in button mode. The editor prefers a field with this name when it finds a `<textarea>` target, and labels the generated hidden input. |
 | `markupField` | `null` | A second form field (hidden input in button mode, form-data entry in ajax mode) carrying `'html'`, `'plain'` or `'email'`, so the server knows which profile the content is in. |
+| `markupField` | `null` | A second form field (hidden input in button mode, form-data entry in ajax mode) carrying `'html'`, `'plain'` or `'email'`, so the server knows which profile the content is in. |
+| `data` | `null` | CMS data sent as a JSON `data` form field in ajax mode and a hidden form field in button mode, from an object or `function(html, editor)`. The reference CMS host stores it beside the HTML. |
+| `dataField` | `'data'` | Form field that carries `data` in button mode. The editor reuses a text field the form already has with that name. |
 | `submitBy` | `'ajax'` | `'ajax'` posts to `url`; `'button'` writes the sanitised HTML into the form field and submits the enclosing `<form>` with `requestSubmit()`. Button mode validates the form, carries the clicked submitter, and writes the current document on every submit path (toolbar, native submit, Enter or script). No `url` and no autosave in this mode. |
 | `onSave` | `null` | `function(html, editor)` called after a successful save, in addition to the editor-level `onSave`. |
 | `headers` | `null` | An object or `function(html, editor)` adding request headers. A host `If-Match`/`If-None-Match` wins over the editor's precondition. |

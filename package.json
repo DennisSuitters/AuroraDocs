@@ -50,6 +50,8 @@
     "./plugins/cell-style/esm": "./plugins/cell-style/aurora-cell-style.esm.js",
     "./plugins/toc": "./plugins/toc/aurora-toc.min.js",
     "./plugins/toc/esm": "./plugins/toc/aurora-toc.esm.js",
+    "./plugins/checklist": "./plugins/checklist/aurora-checklist.min.js",
+    "./plugins/checklist/esm": "./plugins/checklist/aurora-checklist.esm.js",
     "./plugins/outline": "./plugins/outline/aurora-outline.min.js",
     "./plugins/outline/esm": "./plugins/outline/aurora-outline.esm.js",
     "./plugins/offline": "./plugins/offline/aurora-offline.min.js",

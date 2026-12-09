@@ -11,6 +11,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  * with a bad id, title, date or URL, or a duplicate id, is dropped. Unknown statuses are treated
  * as scheduled. Options (pluginOptions.publishQueue): `index`, `endpoint`.
  *
+ * The notice carries no secret. A page and its script are public, so a bearer token in the
+ * options is readable by anyone. A host that needs one must authenticate the browser with a
+ * session cookie and add the token on its own server.
+ *
  * API (editor.getPlugin('publish-queue')): list(), due(now?), refresh(), notify().
  * Event: publish-queue:notify.
  */

@@ -6,12 +6,15 @@
  *
  * Pages are .html files with an optional <name>.json sidecar { id, slug, title, excerpt,
  * status, lang, updatedAt }. Missing fields fall back to the file, the HTML or a default.
+ * updatedAt comes from the sidecar; without one the row has no date and no lastmod.
  * Output: { pages: [{ id, title, slug, url, path, status, lang, excerpt, summary,
- * updatedAt, lastmod }] }, sorted by title.
+ * updatedAt, lastmod? }] }, sorted by title.
  *
  * Media output keeps the shape plugins/media-files reads: { items: [{ id, name, title,
- * src, kind, label, size }] }. src is relative to the media folder. A bad page is warned
- * about and skipped. Exit 1 only for bad arguments or an output file it cannot write.
+ * src, kind, label, size }] }. src is relative to the folder of --media-out and each of its
+ * path segments is URL-encoded, so a file name with a space, '#', '?' or umlaut stays a working
+ * link. A bad page is warned about and skipped. Exit 1 only for bad arguments or an output file
+ * it cannot write.
  */
 import { readdir, readFile, stat, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -85,10 +88,16 @@ function plain(html, max) {
 function clean(value, max) { return typeof value === 'string' ? value.trim().slice(0, max) : ''; }
 function between(html, re) { const match = re.exec(html); return match ? match[1] : ''; }
 
-/** A valid sidecar date, else the file's mtime, as ISO. */
-function dateOf(value, mtime) {
+/** A valid sidecar date as ISO, or '' when the sidecar has none. */
+function dateOf(value) {
   const at = typeof value === 'string' ? Date.parse(value) : NaN;
-  return (isNaN(at) ? mtime : new Date(at)).toISOString();
+  return isNaN(at) ? '' : new Date(at).toISOString();
+}
+
+/** The content of <meta name="description">, in either attribute order. */
+function metaDescription(html) {
+  return between(html, /<meta[^>]+name=["']description["'][^>]*content=["']([^"']*)["'][^>]*>/i)
+    || between(html, /<meta[^>]+content=["']([^"']*)["'][^>]*name=["']description["'][^>]*>/i);
 }
 
 async function page(file, base) {
@@ -109,20 +118,22 @@ async function page(file, base) {
   const slug = clean(meta.slug, 200) || id;
   if (!SLUG.test(slug)) { warn(path.basename(file) + ': slug "' + slug + '" is not a safe slug, page skipped'); return null; }
   const html = await readFile(file, 'utf8');
-  const info = await stat(file);
   const title = clean(meta.title, 120)
     || plain(between(html, /<title[^>]*>([\s\S]*?)<\/title>/i), 120)
     || plain(between(html, /<h1[^>]*>([\s\S]*?)<\/h1>/i), 120)
     || name;
-  const excerpt = clean(meta.excerpt, 200) || plain(between(html, /<p[^>]*>([\s\S]*?)<\/p>/i), 200);
-  const updatedAt = dateOf(meta.updatedAt, info.mtime);
+  const excerpt = clean(meta.excerpt, 200) || plain(metaDescription(html), 200)
+    || plain(between(html, /<p[^>]*>([\s\S]*?)<\/p>/i), 200);
+  const updatedAt = dateOf(meta.updatedAt);
   const status = STATUSES.includes(meta.status) ? meta.status : 'draft';
   if (meta.status !== undefined && !STATUSES.includes(meta.status)) {
     warn(path.basename(file) + ': unknown status "' + meta.status + '", using draft');
   }
   const url = base + slug;
-  return { id, title, slug, url, path: url, status, lang: clean(meta.lang, 32),
-    excerpt, summary: excerpt, updatedAt, lastmod: updatedAt.slice(0, 10) };
+  const row = { id, title, slug, url, path: url, status, lang: clean(meta.lang, 32),
+    excerpt, summary: excerpt, updatedAt };
+  if (updatedAt) row.lastmod = updatedAt.slice(0, 10);
+  return row;
 }
 
 function mediaId(name, seen) {
@@ -134,15 +145,19 @@ function mediaId(name, seen) {
   return id;
 }
 
-async function media(dir) {
+async function media(dir, baseDir) {
   const files = await walk(dir, (name) => !!KIND[path.extname(name).slice(1).toLowerCase()]);
   const seen = new Set();
   const rows = await Promise.all(files.map(async (file) => {
     const ext = path.extname(file).slice(1).toLowerCase();
     const stem = path.basename(file).replace(/\.[^.]+$/, '');
+    // Each segment is encoded, so a space, '#', '?' or umlaut in a file name cannot break the
+    // link. The '/' separators stay, and src stays relative to the media index folder.
+    const src = path.relative(baseDir, file).split(path.sep).join('/')
+      .split('/').map(encodeURIComponent).join('/');
     return {
       id: mediaId(stem, seen), name: stem, title: stem,
-      src: path.relative(dir, file).split(path.sep).join('/'),
+      src,
       kind: KIND[ext], label: LABEL[KIND[ext]], size: (await stat(file)).size
     };
   }));
@@ -178,8 +193,14 @@ async function main() {
   pages.sort((a, b) => (a.title < b.title ? -1 : a.title > b.title ? 1 : a.id < b.id ? -1 : 1));
   await writeJson(cfg.out, { pages }, pages.length + ' page' + (pages.length === 1 ? '' : 's'));
   if (!cfg.media) return;
+  const mediaRoot = path.resolve(cfg.media);
+  const mediaBase = path.dirname(path.resolve(cfg.mediaOut));
+  const under = path.relative(mediaBase, mediaRoot);
+  if (under === '..' || under.startsWith('..' + path.sep) || path.isAbsolute(under)) {
+    fail('--media-out must be inside or above the media folder, so src has no parent segment');
+  }
   let items;
-  try { items = await media(path.resolve(cfg.media)); }
+  try { items = await media(mediaRoot, mediaBase); }
   catch (err) { fail('cannot read --media ' + cfg.media + ': ' + err.message); }
   await writeJson(cfg.mediaOut, { items }, items.length + ' media item' + (items.length === 1 ? '' : 's'));
 }

@@ -37,6 +37,7 @@ note('the preview document carries a title and the reading styles',
   && created.html.includes('max-width:46rem'), created.html.slice(0, 200));
 note('the saved content is included unchanged', created.html.includes('<h2>Published heading</h2>')
   && created.html.includes('<table>') && created.html.includes('<img'), 'content missing');
+note('the default preview has no base tag', !created.html.includes('<base '), created.html.slice(0, 200));
 
 await p.evaluate(() => window.pvEd.runCommand('preview'));
 await p.waitForSelector('.aurora-preview-frame', { timeout: 5000 });
@@ -79,6 +80,24 @@ const withUrl = await p.evaluate(async (base) => {
 }, BASE);
 note('previewUrl adds the Open in new tab button',
   withUrl.some((text) => /new tab|neuem tab/i.test(text)), JSON.stringify(withUrl));
+
+// A base URL makes relative images and links resolve against the page, not the editor.
+const withBase = await p.evaluate(async (base) => {
+  const host = document.createElement('div');
+  host.id = 'pv-base';
+  document.body.appendChild(host);
+  const ed = await AuroraDocs.create(host, {
+    id: 'pv-base',
+    plugins: ['preview'],
+    iconPath: base + '/icons/',
+    langPath: base + '/lang/',
+    initialContent: '<p><img src="pic.png" alt="Picture"></p>',
+    pluginOptions: { preview: { baseUrl: base + '/docs/' } }
+  });
+  return { html: ed.getPlugin('preview').html() };
+}, BASE);
+note('baseUrl adds a base tag for relative links',
+  withBase.html.includes('<base href="' + BASE + '/docs/">'), withBase.html.slice(0, 200));
 
 note('no page errors', errs.length === 0, errs.join(' | '));
 console.log(ok ? 'PASS preview' : 'FAIL preview');

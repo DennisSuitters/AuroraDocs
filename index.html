@@ -237,6 +237,8 @@
     method: 'POST',               // HTTP method used for the AJAX request
     field: 'content',             // form-data field name, and the form field written in button mode
     markupField: null,            // optional second field carrying 'html', 'plain' or 'email'
+    data: null,                   // CMS data sent as JSON, or function(html, editor) returning it
+    dataField: 'data',            // form field that carries data in button mode
     submitBy: 'ajax',             // 'ajax' posts to url; 'button' writes field and submits the enclosing &lt;form&gt;
     onSave: null,                 // function(html, editor) after a successful save
     headers: null,                // extra headers, or function(html, editor) returning them
@@ -325,6 +327,7 @@
 <script src="js/aurora-commands.js"></script>
 <script src="js/aurora-extras.js"></script>
 <script src="plugins/spreadsheet-paste/aurora-spreadsheet-paste.js"></script>
+<script src="plugins/checklist/aurora-checklist.js"></script>
 <script src="plugins/office-paste/aurora-office-paste.js"></script>
 <script src="plugins/class-menu/aurora-class-menu.js"></script>
 <script src="plugins/mention/aurora-mention.js"></script>

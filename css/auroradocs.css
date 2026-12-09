@@ -1825,6 +1825,18 @@ code { overflow-wrap: anywhere; }
   .ad-form-modal-foot { position: sticky; bottom: 0; padding: 8px 0 max(8px, env(safe-area-inset-bottom)); background: var(--aurora-bg); }
   .ad-form-modal-foot .aurora-btn, .ad-form-modal-foot .aurora-primary { flex: 1 1 auto; min-height: 42px; }
 }
+/* Checklists (the checklist plugin) and form choices. The box is a real checkbox, so a dark page
+   scheme would paint an empty one as a solid square: `color-scheme: light` keeps it a white
+   outline in every theme, and the accent colour fills it when it is ticked. */
+.aurora-editable .ad-checklist { list-style: none; margin: 6px 0; padding-left: 0; }
+.aurora-editable .ad-checklist-item { margin: 3px 0; }
+.aurora-editable .ad-checklist input[type="checkbox"],
+.aurora-editable .ad-form-choice input[type="checkbox"],
+.aurora-editable .ad-form-choice input[type="radio"] {
+  accent-color: var(--aurora-accent);
+  color-scheme: light;
+  width: 1em; height: 1em; margin: 0 .45em 0 0; padding: 0; vertical-align: -0.08em;
+}
 .aurora-editable .ad-form { border: 1px solid var(--aurora-border); border-radius: 8px; padding: 12px; margin: 8px 0; }
 .aurora-editable .ad-form-field { margin: 0 0 10px; }
 .aurora-editable .ad-form-field > label, .aurora-editable .ad-form-field > legend { display: block; font-weight: 600; margin-bottom: 3px; }

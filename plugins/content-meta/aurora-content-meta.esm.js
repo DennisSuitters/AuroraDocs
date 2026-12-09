@@ -17,6 +17,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  *   terms: []         initial shared terms, used only when cms.taxonomy is empty
  *   termsUrl: ''      same-origin JSON {terms:[...]} read once when cms.taxonomy is empty
  *
+ * Tags are capped at 50 and shared terms at 500, the limits the example host checks.
+ *
  * Public API (editor.getPlugin('content-meta')):
  *   get()             a copy of the stored metadata
  *   set(values)       validates and stores values; returns false when a value is invalid
@@ -44,6 +46,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       contentMetaSocialImage: 'Social image URL',
       contentMetaTags: 'Tags and categories',
       contentMetaTagsHint: 'Separate entries with commas. Suggestions come from the page.',
+      contentMetaTagsLimit: 'Only the first {max} tags are kept.',
       contentMetaInvalidSlug: 'Use lower-case letters and digits, with single hyphens between words.',
       contentMetaInvalidUrl: 'Enter a full http:// or https:// URL, or leave the field empty.',
       contentMetaSaved: 'Page metadata saved.',
@@ -53,6 +56,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       contentMetaPreviewHint: 'This is how the title, address and excerpt can appear.',
       contentMetaTerms: 'Shared terms',
       contentMetaTermsHint: 'These terms are offered on every page that uses this list.',
+      contentMetaTermsLimit: 'Only the first {max} terms are kept.',
       contentMetaTermAdd: 'Add term',
       contentMetaTermRemove: 'Remove',
       contentMetaTermPlaceholder: 'New term'
@@ -67,6 +71,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       contentMetaSocialImage: 'URL des Social-Media-Bildes',
       contentMetaTags: 'Schlagwörter und Kategorien',
       contentMetaTagsHint: 'Einträge durch Kommas trennen. Die Vorschläge stammen aus der Seite.',
+      contentMetaTagsLimit: 'Nur die ersten {max} Schlagwörter werden übernommen.',
       contentMetaInvalidSlug: 'Verwenden Sie Kleinbuchstaben und Ziffern, durch einzelne Bindestriche getrennt.',
       contentMetaInvalidUrl: 'Geben Sie eine vollständige http://- oder https://-URL ein, oder lassen Sie das Feld leer.',
       contentMetaSaved: 'Seiten-Metadaten gespeichert.',
@@ -76,6 +81,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       contentMetaPreviewHint: 'So können Titel, Adresse und Teaser erscheinen.',
       contentMetaTerms: 'Gemeinsame Begriffe',
       contentMetaTermsHint: 'Diese Begriffe werden auf jeder Seite mit dieser Liste angeboten.',
+      contentMetaTermsLimit: 'Nur die ersten {max} Begriffe werden übernommen.',
       contentMetaTermAdd: 'Begriff hinzufügen',
       contentMetaTermRemove: 'Entfernen',
       contentMetaTermPlaceholder: 'Neuer Begriff'
@@ -85,7 +91,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
   var SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
   var KEY = 'cms.meta';
   var TERM_KEY = 'cms.taxonomy';
-  var TERM_MAX = 100;
+  var TAG_MAX = 50;
+  var TERM_MAX = 500;
 
   function isHttpUrl(value) {
     if (!value) return true;
@@ -106,14 +113,28 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
   function tagsOf(value) {
     var list = Array.isArray(value) ? value : String(value == null ? '' : value).split(',');
     var seen = Object.create(null), out = [];
-    list.forEach(function (entry) {
-      var tag = text(entry, 64);
+    for (var i = 0; i < list.length && out.length < TAG_MAX; i++) {
+      var tag = text(list[i], 64);
       var key = tag.toLowerCase();
-      if (!tag || seen[key]) return;
+      if (!tag || seen[key]) continue;
       seen[key] = true;
       out.push(tag);
-    });
+    }
     return out;
+  }
+
+  /** How many distinct tags a typed value names, before the cap drops any. */
+  function tagCount(value) {
+    var list = String(value == null ? '' : value).split(',');
+    var seen = Object.create(null), count = 0;
+    for (var i = 0; i < list.length; i++) {
+      var tag = text(list[i], 64);
+      var key = tag.toLowerCase();
+      if (!tag || seen[key]) continue;
+      seen[key] = true;
+      count++;
+    }
+    return count;
   }
 
   /** A valid term list, trimmed and de-duplicated, or null when the value is not a list. */
@@ -168,7 +189,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       var all = (ed.options && ed.options.pluginOptions) || {};
       var cfg = Object.assign({ prefix: '', suggestions: [], terms: [], termsUrl: '' },
         all['content-meta'] || {}, all.contentMeta || {}, opts || {});
-      var t = function (key) { return ed.t(key); };
+      var t = function (key, vars) { return ed.t(key, vars); };
       var suggestions = (Array.isArray(cfg.suggestions) ? cfg.suggestions : [])
         .map(function (s) { return text(s, 64); }).filter(Boolean);
       var seq = 0;
@@ -371,6 +392,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         addTerm.type = 'button';
         addTerm.className = 'aurora-cm-term-add aurora-secondary';
         addTerm.textContent = t('contentMetaTermAdd');
+        var termError = document.createElement('p');
+        termError.className = 'aurora-cm-error';
+        termError.setAttribute('role', 'alert');
+        termError.hidden = true;
 
         function paintTerms() {
           termsList.textContent = '';
@@ -397,7 +422,16 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         function addTermNow() {
           var value = text(termInput.value, 64);
           if (!value) return;
-          if (setTerms(storedTerms().concat([value]))) {
+          var existing = storedTerms();
+          var known = existing.some(function (term) { return term.toLowerCase() === value.toLowerCase(); });
+          // A full list keeps what it has and says so, instead of dropping the new term unseen.
+          if (!known && existing.length >= TERM_MAX) {
+            termError.textContent = t('contentMetaTermsLimit', { max: TERM_MAX });
+            termError.hidden = false;
+            return;
+          }
+          termError.hidden = true;
+          if (setTerms(existing.concat([value]))) {
             termInput.value = '';
             paintTerms();
           }
@@ -407,6 +441,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         termInput.addEventListener('keydown', function (event) {
           if (event.key === 'Enter') { event.preventDefault(); addTermNow(); }
         });
+        termInput.addEventListener('input', function () { termError.hidden = true; });
         // The input takes the row, the button keeps its own width.
         var termRow = document.createElement('div');
         termRow.className = 'aurora-cm-term-row';
@@ -417,6 +452,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         termsBox.appendChild(termsHint);
         termsBox.appendChild(termsList);
         termsBox.appendChild(termRow);
+        termsBox.appendChild(termError);
         paintTerms();
 
         api.body.appendChild(preview);
@@ -434,7 +470,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         }
 
         function clearErrors() {
-          [slug, canonical, social].forEach(function (control) {
+          [slug, canonical, social, tagInput].forEach(function (control) {
             control._error.textContent = '';
             control._error.hidden = true;
             control.removeAttribute('aria-invalid');
@@ -468,6 +504,11 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             showError(social, t('contentMetaInvalidUrl'));
             bad = true;
           }
+          // tagsOf() keeps the first 50 tags; say so when the typed list names more.
+          if (tagCount(tagInput.value) > TAG_MAX) {
+            showError(tagInput, t('contentMetaTagsLimit', { max: TAG_MAX }));
+            bad = true;
+          }
           if (bad) {
             var first = api.body.querySelector('[aria-invalid="true"]');
             if (first) first.focus();
@@ -494,6 +535,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         slug.addEventListener('input', clearErrors);
         canonical.addEventListener('input', clearErrors);
         social.addEventListener('input', clearErrors);
+        tagInput.addEventListener('input', clearErrors);
         setTimeout(function () { slug.focus(); }, 0);
       });
 

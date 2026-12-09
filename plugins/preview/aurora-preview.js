@@ -7,6 +7,7 @@
  * Options (pluginOptions.preview):
  *   title: 'Preview'     the command and dialog label; also the preview document's title
  *   previewUrl: ''       when set, the dialog offers to open this URL in a new tab
+ *   baseUrl: ''          when set, relative links and images resolve against this URL
  *   styles: ''           extra CSS appended after the built-in reading styles
  *
  * Public API (editor.getPlugin('preview')):
@@ -57,7 +58,7 @@
     strings: strings,
     init: function (ed, opts) {
       var configured = (ed.options.pluginOptions && ed.options.pluginOptions.preview) || {};
-      var cfg = Object.assign({ title: '', previewUrl: '', styles: '' }, configured, opts || {});
+      var cfg = Object.assign({ title: '', previewUrl: '', baseUrl: '', styles: '' }, configured, opts || {});
       var t = function (key) { return ed.t(key); };
 
       function documentHTML() {
@@ -67,7 +68,9 @@
             .replace(/[^a-z0-9-]/gi, '') || 'en';
         }
         var title = cfg.title || t('previewTitle');
+        var base = String(cfg.baseUrl || '').trim();
         return '<!doctype html><html lang="' + lang + '"><head>'
+          + (base ? '<base href="' + escapeHtml(base) + '">' : '')
           + '<meta charset="utf-8">'
           + '<meta name="viewport" content="width=device-width, initial-scale=1">'
           + '<title>' + escapeHtml(title) + '</title>'

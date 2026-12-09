@@ -306,6 +306,50 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `docs/MIGRATING.md` and `examples/web-component.html`.
 
 ### Build and tests
+- Size budget: `files.html` htmlKB ceiling raised to 142.5 KB (Checklist plugin and the full toolbar name list in the docs).
+- Size budget: `changelog.html` htmlKB ceiling raised to 301.5 KB (Checklist plugin and the full toolbar name list in the docs).
+- Size budget: `dist/auroradocs.full.js` brotli9 ceiling raised to 289.9 KB (Checklist plugin and the full toolbar name list in the docs).
+- Size budget: `plugin-reference.html` htmlKB ceiling raised to 138.7 KB (Checklist plugin and the full toolbar name list in the docs).
+- Size budget: `search.html` htmlKB ceiling raised to 156.4 KB (Checklist plugin and the full toolbar name list in the docs).
+- Size budget: `api.html` htmlKB ceiling raised to 129.4 KB (Checklist plugin and the full toolbar name list in the docs).
+- Size budget: `docs/PLUGIN-REFERENCE.md` raw ceiling raised to 102 KB (Checklist plugin and the full toolbar name list in the docs).
+- Size budget: `docs/API.md` raw ceiling raised to 86 KB (Checklist plugin and the full toolbar name list in the docs).
+- Size budget: `dist/auroradocs.full.js` brotli9 ceiling raised to 289 KB (Checklist plugin and the full toolbar name list in the docs).
+- Size budget: `dist/auroradocs.full.js` raw ceiling raised to 1292 KB (Checklist plugin and the full toolbar name list in the docs).
+- Size budget: `dist/auroradocs.full.js` brotli ceiling raised to 263 KB (Checklist plugin and the full toolbar name list in the docs).
+- Size budget: `dist/auroradocs.full.js` gzip ceiling raised to 339 KB (Checklist plugin and the full toolbar name list in the docs).
+- Size budget: `dist/auroradocs.full.min.js` brotli9 ceiling raised to 167 KB (Checklist plugin and the full toolbar name list in the docs).
+- Size budget: `dist/auroradocs.full.min.js` raw ceiling raised to 669 KB (Checklist plugin and the full toolbar name list in the docs).
+- Size budget: `dist/auroradocs.full.min.js` brotli ceiling raised to 155 KB (Checklist plugin and the full toolbar name list in the docs).
+- Size budget: `dist/auroradocs.full.min.js` gzip ceiling raised to 192.2 KB (Checklist plugin and the full toolbar name list in the docs).
+- Size budget: `files.html` htmlKB ceiling raised to 142 KB (CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data).
+- Size budget: `changelog.html` htmlKB ceiling raised to 299.6 KB (CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data).
+- Size budget: `index.d.ts` maxKB cap raised to 52 KB (save.dataField in the type surface).
+- Size budget: `options.html` htmlKB ceiling raised to 53 KB (CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data).
+- Size budget: `save.html` htmlKB ceiling raised to 21 KB (CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data).
+- Size budget: `files.html` htmlKB ceiling raised to 140.1 KB (CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data).
+- Size budget: `api.html` htmlKB ceiling raised to 119.8 KB (CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data).
+- Size budget: `playground.html` gzip ceiling raised to 184.6 KB (CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data).
+- Size budget: `dist/auroradocs.full.js` brotli9 ceiling raised to 288.7 KB (CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data).
+- Size budget: `dist/auroradocs.full.js` raw ceiling raised to 1285 KB (CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data).
+- Size budget: `dist/auroradocs.full.js` brotli ceiling raised to 261.6 KB (CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data).
+- Size budget: `dist/auroradocs.full.js` gzip ceiling raised to 337 KB (CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data).
+- Size budget: `dist/auroradocs.lite.js` raw ceiling raised to 532 KB (CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data).
+- Size budget: `dist/auroradocs.lite.js` gzip ceiling raised to 143.8 KB (CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data).
+- Size budget: `dist/auroradocs.esm.js` raw ceiling raised to 565.5 KB (CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data).
+- Size budget: `dist/auroradocs.esm.js` gzip ceiling raised to 151.6 KB (CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data).
+- Size budget: `dist/auroradocs.js` raw ceiling raised to 565.6 KB (CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data).
+- Size budget: `dist/auroradocs.js` gzip ceiling raised to 151.6 KB (CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data).
+- Size budget: `dist/auroradocs.full.min.js` raw ceiling raised to 665.8 KB (CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data).
+- Size budget: `dist/auroradocs.lite.min.js` raw ceiling raised to 271.4 KB (CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data).
+- Size budget: `dist/auroradocs.min.js` raw ceiling raised to 289.4 KB (CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data).
+- Size budget: `changelog.html` htmlKB ceiling raised to 294.4 KB (record the save data sizes and docs).
+- Size budget: `files.html` htmlKB ceiling raised to 139.6 KB (record the save data sizes and docs).
+- Size budget: `dist/auroradocs.esm.js` raw ceiling raised to 563.9 KB (record the save data sizes and docs).
+- Size budget: `dist/auroradocs.lite.js` raw ceiling raised to 530.3 KB (send CMS data with the editor save).
+- Size budget: `dist/auroradocs.esm.js` raw ceiling raised to 563.8 KB (send CMS data with the editor save).
+- Size budget: `dist/auroradocs.js` raw ceiling raised to 563.9 KB (send CMS data with the editor save).
+- Size budget: `index.d.ts` maxKB cap raised to 51.4 KB (send CMS data with the editor save).
 - Size budget: `index.d.ts` maxKB cap raised to 51.2 KB (declare the shared AuroraDocs.escapeText helper the plugins call).
 - Reconciled size ceilings: CMS dialog review: phone-width field layout, picker and compare styles, and the workflow panel in read-only; the builder page's wire budget follows the larger stylesheet.
 - Reconciled size ceilings: the CMS follow-up batch: revision data, review lock, redirect rules, index link check, term list, compare, server search, CMS host and guides.
@@ -1593,8 +1637,8 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `index.d.ts` declares the options, every documented method, the built-in events and the plugin
   API. `package.json` gains `types`, an `exports` map, `unpkg`/`jsdelivr`, `homepage` and `author`;
   `test/types.mjs` compiles a usage fixture with `tsc --strict`.
-- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (75.1 KB
-  gzip against 79.7 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (188.2 KB
+- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (75.3 KB
+  gzip against 79.9 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (189.7 KB
   gzip). Both ship readable twins and source maps, and `build-min.mjs --check` covers all 39
   outputs. `test/build-variants.mjs` loads each bundle alone.
 - `AuroraDocs.loadPlugins(names, opts)` reads `plugins/manifest.json`, resolves `requires` and

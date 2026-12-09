@@ -53,7 +53,43 @@ curl -s -X PUT http://127.0.0.1:8820/api/pages/about-the-team \
   -H 'Content-Type: application/json' --data @page.json
 ```
 
-It has **no authentication**. Put it behind your own sign-in and permissions before you use it.
+It has no accounts or sessions. `--token` puts one shared secret in front of every write; put real
+sign-in and permissions in front of it before you use it.
+
+### Save from the editor
+
+The editor's own save posts multipart `content` to the URL you give it. Add `save.data` and it
+sends the `cms.*` keys as a JSON `data` field in the same request:
+
+```js
+AuroraDocs.create('#editor', {
+  id: 'about',
+  plugins: ['content-meta', 'workflow'],
+  save: {
+    url: '/api/pages/about',
+    method: 'POST',
+    etag: etagFromYourGet, // the ETag from GET /api/pages/about
+    data: function (html, editor) { return editor.getData(); }
+  }
+});
+```
+
+The host keeps the stored `data` when the field is absent, validates the field when it is present,
+and returns a new `ETag`. A stale `If-Match` gets `412`, so the editor's conflict panel works. A save
+with no token on an existing page also gets `412`; a new page needs no token.
+
+A create-only save sends `If-None-Match: '*'` (`save.ifNoneMatch`): the host saves a free id and
+answers `412` for an id that already exists. A `GET` with the current `ETag` in `If-None-Match` gets
+`304` and no body.
+
+With `save.submitBy: 'button'` the form posts the document, so `save.data` goes into a hidden field
+instead. Set `save.dataField` to name it (default `data`); the editor reuses a field the form already
+has and refuses a name that cannot hold the value.
+
+Start the example with `--token SECRET` and every write needs `Authorization: Bearer SECRET`. A
+write whose `Origin` is another site is refused with `403` even without a token. Read routes stay
+open. A page file that is not valid JSON is left out of `GET /api/pages` and listed in its `skipped`
+array with the reason.
 
 ## Build the page and media indexes
 
@@ -65,8 +101,11 @@ node scripts/cms-index.mjs --root content/pages --out content/pages.json \
 ```
 
 A page is an HTML file plus an optional sidecar `<name>.json` with `slug`, `title`, `excerpt`,
-`status`, `lang` and `updatedAt`. Missing values fall back to the heading, the first paragraph and
-`draft`. Media files become `{ items: [...] }` rows for `media-files` (PDF, video, audio) and images.
+`status`, `lang` and `updatedAt`. Missing values fall back to the heading, the `<meta
+name="description">`, the first paragraph and `draft`. `lastmod` comes only from the sidecar
+`updatedAt`; a page without one has no date, so a rebuild does not invent a new one. Media rows carry
+`src` relative to the index file, which is the rule `media-files` uses, and each path segment is
+URL-encoded, so a space or `#` in a file name still makes a working link.
 
 Point the plugins at the result:
 
@@ -86,6 +125,11 @@ Check which files no page uses, and which page points at a file that is gone:
 ```bash
 node scripts/media-usage.mjs --root content/pages --media content/media.json
 ```
+
+It reads `src`, `srcset`, `poster`, media links and `url(...)` in `style` attributes and `<style>`
+blocks. Add `--fail-on-missing`, `--fail-on-unused`, or both, to make the check exit 1 when it finds
+one. `--ignore 'placeholder-*,drafts/*'` takes a comma-separated list of glob patterns (repeatable)
+and leaves a matching file out of both reports, for a file that is unused on purpose.
 
 ## Apply the redirects
 
@@ -108,7 +152,19 @@ node scripts/publish-worker.mjs --queue queue.json \
 ```
 
 The worker sends only `scheduled` items whose time has passed, one at a time, and records each
-success so a rerun does not publish twice. A failed item is retried on the next run.
+success so a rerun does not publish twice. A lock file (`<state>.lock`) stops two writes from
+overlapping, and a stale lock from a dead process is cleared. `--dry-run` reads only, so it needs
+no lock. A failed item is retried on the next run until `--max-attempts` (default 5); after that it
+is skipped and reported as given up.
+
+A permanent reply stops an item at once: any `4xx` except `408` and `429` means the request will
+never succeed, so the worker prints `STOP`, records the reason under `stopped` in the state file and
+never sends that id again. A network error, `408`, `429` or a `5xx` is retried as before.
+
+A run exits `0` when every due item is published, `1` when a request failed (it retries next run),
+`2` on a usage or lock error, and `3` when it gave up on an item, either at the attempt cap or with
+a permanent reply. Code `3` wins over `1`, so a cron alarm tells an abandoned post apart from a
+temporary failure. A dry run also exits `3` when an item is already given up.
 
 ## Keep a page under review
 

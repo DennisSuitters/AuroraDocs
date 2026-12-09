@@ -56,6 +56,7 @@ The Blocks picker is the `snippets` plugin, not the `blocks` plugin: its source 
 | `code-lang` | `plugins/code-lang/aurora-code-lang.js` | — | `markdown-reference-de`, `new-plugins` |
 | `cell-style` | `plugins/cell-style/aurora-cell-style.js` | — | `markdown-reference-de`, `new-plugins` |
 | `toc` | `plugins/toc/aurora-toc.js` | — | `markdown-reference-de`, `new-plugins` |
+| `checklist` | `plugins/checklist/aurora-checklist.js` | — | — |
 | `outline` | `plugins/outline/aurora-outline.js` | — | — |
 | `offline` | `plugins/offline/aurora-offline.js` | — | — |
 | `revisions` | `plugins/revisions/aurora-revisions.js` | — | `markdown-reference-de`, `new-plugins`, `revisions-server` |
@@ -610,6 +611,22 @@ AuroraDocs.create('#editor', {
 
 Plugin methods: `toMarkdown()` returns the content as Markdown, `fromMarkdown(md)` returns HTML, and
   `importMarkdown(md)` replaces the content.
+
+### Checklist plugin
+
+`checklist` adds a **Checklist** button. It inserts a task list of three empty items, each with a
+  real checkbox. Enter inside an item adds the next one, Backspace in an empty item removes it, and
+  a tick is written back to the saved HTML as `checked`:
+
+```html
+<ul class="ad-checklist"><li class="ad-checklist-item"><input type="checkbox" checked> Draft</li></ul>
+```
+
+A published page needs `plugins/checklist/aurora-checklist.css` for the box; the editor carries the
+  same rules, so an empty box is a white outline and not a filled square. Set
+  `pluginOptions.checklist.items` to change how many items a new list starts with. The API is
+  `insert()`, `addItem()` and `items()`, and a tick emits `checklist:change`. The plugin runs in rich
+  HTML only: the email profile strips the boxes, so the button is not offered there.
 
 ### Table of contents plugin
 
@@ -1401,8 +1418,10 @@ The dialog also shows a search and share preview: the title (from `options.title
 
 A shared term list lives in `cms.taxonomy` (`{ terms: [...] }`). The dialog lists the terms with an
   Add field and a Remove button on each; the tag datalist offers the terms beside the configured
-  suggestions. `terms()` returns the list and `setTerms(list)` replaces it (up to 100 terms of 64
-  characters, case-insensitive duplicates removed); a change emits `taxonomy:change`. Pass
+  suggestions. `terms()` returns the list and `setTerms(list)` replaces it (up to 500 terms of 64
+  characters, case-insensitive duplicates removed); a change emits `taxonomy:change`. Tags are
+  capped at 50 and terms at 500, the same limits the example host checks; when the cap drops an
+  entry the dialog says so and stays open instead of cutting the list without a word. Pass
   `pluginOptions.contentMeta.terms` to seed the list, or `termsUrl` for a same-origin JSON file
   `{ terms: [...] }` read once when the stored list is empty.
 
@@ -1446,8 +1465,9 @@ With `pluginOptions.workflow.lockStatuses` (default `['in-review']`), the editor
   folder from a URL (`folderOf`), and draws a single-select list dialog with its search box, status
   line, arrow keys and pick button (`picker`). The picker also accepts `searchUrl` — a URL template
   with `{q}`, or a function that returns a URL — and then asks a server for `{ items: [...] }` when
-  the query has two or more characters; a failed request keeps the local rows. It has no command,
-  no per-editor API and no options, so it adds no UI of its own.
+  the query has two or more characters; a failed request keeps the local rows. A reply row that is
+  not an object with an id, or whose row builder throws, is skipped, so a bad server row cannot
+  break the dialog. It has no command, no per-editor API and no options, so it adds no UI of its own.
 
 ### Content links plugin
 
@@ -1502,8 +1522,9 @@ With `pluginOptions.workflow.lockStatuses` (default `['in-review']`), the editor
   `plugins/publish-queue/content/index.json`), sorts them by time and marks a `scheduled` entry as
   due when its `publishAt` has passed. The dialog shows the due count and a searchable list. Its
   **Notify next step** button is enabled only when `pluginOptions.publishQueue.endpoint` is set and
-  something is due; it then POSTs `{ due: [...] }` as JSON. The plugin never publishes anything
-  itself. The API is `list()`, `due(now?)`, `refresh()` and `notify()`, and a successful POST emits
+  something is due; it then POSTs `{ due: [...] }` as JSON. The request carries no secret: the page
+  is public, so authenticate the browser with a session cookie and add any bearer token on your
+  server. The plugin never publishes anything itself. The API is `list()`, `due(now?)`, `refresh()` and `notify()`, and a successful POST emits
   `publish-queue:notify`.
 
 ### Preview plugin
@@ -1511,7 +1532,8 @@ With `pluginOptions.workflow.lockStatuses` (default `['in-review']`), the editor
 `preview` shows the sanitised `getHTML()` in a sandboxed iframe with its own reading styles, so the
   author sees the page without the toolbar and field outlines. The iframe has `sandbox=""`: links
   are not followed and scripts do not run. `previewUrl` adds an **Open in new tab** button for a
-  live page, and `styles` appends CSS to the built-in sheet. The API is `html()` (the full document
+  live page, `baseUrl` sets a `<base href>` so relative images and links resolve against the page
+  instead of the editor, and `styles` appends CSS to the built-in sheet. The API is `html()` (the full document
   string) and `open()`.
 
 ### Media files plugin

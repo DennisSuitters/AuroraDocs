@@ -33,6 +33,7 @@ The editor sends `multipart/form-data`:
 | `X-Aurora-Markup-Version` header | The sidecar schema version, currently `1`. Reject an unsupported value with 400 instead of guessing how a future sidecar should be read. |
 | `markup` | With `save.markupField: 'markup'`: the same profile as a form field, for a native form post or an endpoint that reads fields only. |
 | `id` | The editor's `id` option, or the container id. |
+| `data` | With `save.data`: the CMS data as JSON, so one request carries the body and the `cms.*` keys. A native form post puts it in the field named by `save.dataField` (default `data`). |
 
 Both reference endpoints accept the header or the field, reject any value other than `html`,
 `plain` or `email`, and write `<id>.markup` beside `<id>.html`. The reference endpoints also write

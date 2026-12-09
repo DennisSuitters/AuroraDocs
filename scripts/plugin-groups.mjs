@@ -23,7 +23,7 @@ export const GROUPS = [
     name: 'Editing tools',
     about: 'Formatting, pasting and small authoring helpers.',
     plugins: ['office-paste', 'spreadsheet-paste', 'class-menu', 'cell-style', 'direction',
-      'google-fonts', 'code-lang', 'footnotes', 'math', 'mention', 'markdown', 'docx'],
+      'google-fonts', 'code-lang', 'footnotes', 'math', 'mention', 'markdown', 'docx', 'checklist'],
   },
   {
     name: 'Publishing and collaboration',

@@ -236,6 +236,11 @@ export const DEMOS = {
     html: '<h2>Forms</h2><p>Use the <strong>Forms</strong> button to build a form: choose its action, ' +
       'method and target, then add fields. Right-click a field to edit, duplicate or remove it.</p>',
   },
+  checklist: {
+    html: '<h2>Checklist</h2><p>Use the <strong>Checklist</strong> button to start a task list. ' +
+      'Click a box to tick it; Enter adds the next item and Backspace removes an empty one.</p>',
+    interact: 'checklist',
+  },
 };
 
 /**
