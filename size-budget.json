@@ -1424,7 +1424,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 187.2,
+        "ceiling": 191.3,
         "floor": 2,
         "history": [
           {
@@ -1641,11 +1641,17 @@
             "ceiling": 187.2,
             "measured": 184.3,
             "reason": "the eight CMS follow-up plugins, their pages and docs"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 191.3,
+            "measured": 188.4,
+            "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
           }
         ]
       },
       "brotli": {
-        "ceiling": 151.5,
+        "ceiling": 154.4,
         "floor": 2,
         "history": [
           {
@@ -1856,11 +1862,17 @@
             "ceiling": 151.5,
             "measured": 148.6,
             "reason": "the eight CMS follow-up plugins, their pages and docs"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 154.4,
+            "measured": 151.5,
+            "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
           }
         ]
       },
       "raw": {
-        "ceiling": 653.9,
+        "ceiling": 664.1,
         "floor": 4,
         "history": [
           {
@@ -2173,11 +2185,17 @@
             "ceiling": 653.9,
             "measured": 649,
             "reason": "the eight CMS follow-up plugins, their pages and docs"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 664.1,
+            "measured": 659.2,
+            "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 163,
+        "ceiling": 166.2,
         "floor": 2,
         "history": [
           {
@@ -2370,6 +2388,12 @@
             "ceiling": 163,
             "measured": 160.1,
             "reason": "the eight CMS follow-up plugins, their pages and docs"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 166.2,
+            "measured": 163.3,
+            "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
           }
         ]
       }
@@ -2377,7 +2401,7 @@
     "dist/auroradocs.min.css": {
       "maxBrotliRatio": 0.22,
       "gzip": {
-        "ceiling": 16.4,
+        "ceiling": 17.4,
         "floor": 0.5,
         "history": [
           {
@@ -2426,11 +2450,17 @@
             "ceiling": 16.4,
             "measured": 15,
             "reason": "templates: network-first content, narrow/print rules, image preview, search and labels"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 17.4,
+            "measured": 16,
+            "reason": "CMS dialog review: phone-width field layout, picker and compare styles, and the workflow panel in read-only"
           }
         ]
       },
       "brotli": {
-        "ceiling": 14.2,
+        "ceiling": 15.2,
         "floor": 0.5,
         "history": [
           {
@@ -2473,11 +2503,17 @@
             "ceiling": 14.2,
             "measured": 12.8,
             "reason": "templates: network-first content, narrow/print rules, image preview, search and labels"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 15.2,
+            "measured": 13.8,
+            "reason": "CMS dialog review: phone-width field layout, picker and compare styles, and the workflow panel in read-only"
           }
         ]
       },
       "raw": {
-        "ceiling": 97.8,
+        "ceiling": 102,
         "floor": 1,
         "history": [
           {
@@ -2580,11 +2616,17 @@
             "ceiling": 97.8,
             "measured": 95.81,
             "reason": "the export's brand palette, layout choice, multipart .eml and image-blocked preview"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 102,
+            "measured": 100.1,
+            "reason": "CMS dialog review: phone-width field layout, picker and compare styles, and the workflow panel in read-only"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 15.1,
+        "ceiling": 16,
         "floor": 0.4,
         "history": [
           {
@@ -2627,6 +2669,12 @@
             "ceiling": 15.1,
             "measured": 13.8,
             "reason": "templates: network-first content, narrow/print rules, image preview, search and labels"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 16,
+            "measured": 14.7,
+            "reason": "CMS dialog review: phone-width field layout, picker and compare styles, and the workflow panel in read-only"
           }
         ]
       }
@@ -5517,7 +5565,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 327.6,
+        "ceiling": 335.8,
         "floor": 2,
         "history": [
           {
@@ -5776,11 +5824,17 @@
             "ceiling": 327.6,
             "measured": 324.7,
             "reason": "the eight CMS follow-up plugins, their pages and docs"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 335.8,
+            "measured": 332.9,
+            "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
           }
         ]
       },
       "brotli": {
-        "ceiling": 255.6,
+        "ceiling": 260.5,
         "floor": 2,
         "history": [
           {
@@ -6057,11 +6111,17 @@
             "ceiling": 255.6,
             "measured": 252.7,
             "reason": "the shared content-index module and its thin plugin wrappers"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 260.5,
+            "measured": 257.6,
+            "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
           }
         ]
       },
       "raw": {
-        "ceiling": 1256.3,
+        "ceiling": 1281.2,
         "floor": 4,
         "history": [
           {
@@ -6458,11 +6518,23 @@
             "ceiling": 1256.3,
             "measured": 1251.4,
             "reason": "the eight CMS follow-up plugins, their pages and docs"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 1280,
+            "measured": 1275.1,
+            "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 1281.2,
+            "measured": 1276.3,
+            "reason": "the CMS follow-up batch: revision data, review lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 281.8,
+        "ceiling": 287.4,
         "floor": 2,
         "history": [
           {
@@ -6709,6 +6781,12 @@
             "ceiling": 281.8,
             "measured": 278.9,
             "reason": "the shared content-index module and its thin plugin wrappers"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 287.4,
+            "measured": 284.5,
+            "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
           }
         ]
       }
@@ -6717,7 +6795,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 181,
+        "ceiling": 184,
         "floor": 2,
         "history": [
           {
@@ -6898,11 +6976,17 @@
             "ceiling": 181,
             "measured": 178.7,
             "reason": "the CMS plugins, grouped builder and email-export follow-ups"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 184,
+            "measured": 181.1,
+            "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
           }
         ]
       },
       "brotli": {
-        "ceiling": 155.5,
+        "ceiling": 158.2,
         "floor": 2,
         "history": [
           {
@@ -7071,6 +7155,12 @@
             "ceiling": 155.5,
             "measured": 153.08,
             "reason": "the CMS plugins, grouped builder and email-export follow-ups"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 158.2,
+            "measured": 155.3,
+            "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
           }
         ]
       }
@@ -7083,7 +7173,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 97,
+        "ceiling": 98.1,
         "floor": 1.5,
         "history": [
           {
@@ -7240,11 +7330,17 @@
             "ceiling": 97,
             "measured": 94.6,
             "reason": "templates: network-first content, narrow/print rules, image preview, search and labels"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 98.1,
+            "measured": 95.7,
+            "reason": "CMS dialog review: phone-width field layout, picker and compare styles, and the workflow panel in read-only"
           }
         ]
       },
       "brotli": {
-        "ceiling": 81.1,
+        "ceiling": 82.4,
         "floor": 1.5,
         "history": [
           {
@@ -7383,12 +7479,18 @@
             "ceiling": 81.1,
             "measured": 78.7,
             "reason": "email template cards and the image picker"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 82.4,
+            "measured": 80,
+            "reason": "CMS dialog review: phone-width field layout, picker and compare styles, and the workflow panel in read-only"
           }
         ]
       },
       "maxFiles": 2,
       "wire": {
-        "ceiling": 96.2,
+        "ceiling": 97.3,
         "floor": 0.1,
         "history": [
           {
@@ -7414,6 +7516,12 @@
             "ceiling": 96.2,
             "measured": 95.2,
             "reason": "templates: network-first content, narrow/print rules, image preview, search and labels"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 97.3,
+            "measured": 96.3,
+            "reason": "CMS dialog review: phone-width field layout, picker and compare styles, and the workflow panel in read-only"
           }
         ]
       }
@@ -7431,7 +7539,7 @@
         "plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
-        "ceiling": 136.5,
+        "ceiling": 137.8,
         "floor": 2,
         "history": [
           {
@@ -7618,11 +7726,17 @@
             "ceiling": 136.5,
             "measured": 133.52,
             "reason": "the template picker's per-language index entries and German bodies"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 137.8,
+            "measured": 134.9,
+            "reason": "CMS dialog review: phone-width field layout, picker and compare styles, and the workflow panel in read-only"
           }
         ]
       },
       "brotli": {
-        "ceiling": 116.5,
+        "ceiling": 117.7,
         "floor": 2,
         "history": [
           {
@@ -7797,12 +7911,18 @@
             "ceiling": 116.5,
             "measured": 113.54,
             "reason": "the template picker's per-language index entries and German bodies"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 117.7,
+            "measured": 114.8,
+            "reason": "CMS dialog review: phone-width field layout, picker and compare styles, and the workflow panel in read-only"
           }
         ]
       },
       "maxFiles": 10,
       "wire": {
-        "ceiling": 137.3,
+        "ceiling": 138.5,
         "floor": 0.1,
         "history": [
           {
@@ -7870,6 +7990,12 @@
             "ceiling": 137.3,
             "measured": 136.15,
             "reason": "the template picker's per-language index entries and German bodies"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 138.5,
+            "measured": 137.5,
+            "reason": "CMS dialog review: phone-width field layout, picker and compare styles, and the workflow panel in read-only"
           }
         ]
       }
@@ -7879,9 +8005,9 @@
     "maxMB": 4,
     "maxFiles": 330,
     "pluginPages": {
-      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages.",
+      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, and to 545 KB for their new options and API notes.",
       "maxPageKB": 12.3,
-      "maxTotalKB": 540,
+      "maxTotalKB": 545,
       "maxFiles": 6,
       "wireKB": 136
     },
@@ -8253,7 +8379,7 @@
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 137.7,
+          "ceiling": 139.5,
           "floor": 0.5,
           "history": [
             {
@@ -8477,6 +8603,12 @@
               "ceiling": 137.7,
               "measured": 136.3,
               "reason": "the shared content-index module and its thin plugin wrappers"
+            },
+            {
+              "date": "2026-12-09",
+              "ceiling": 139.5,
+              "measured": 138.1,
+              "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
             }
           ]
         }
@@ -8665,7 +8797,7 @@
       },
       "plugins.html": {
         "htmlKB": {
-          "ceiling": 26.1,
+          "ceiling": 27,
           "floor": 0.2,
           "history": [
             {
@@ -8757,6 +8889,12 @@
               "ceiling": 26.1,
               "measured": 25,
               "reason": "the eight CMS follow-up plugins, their pages and docs"
+            },
+            {
+              "date": "2026-12-09",
+              "ceiling": 27,
+              "measured": 25.9,
+              "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
             }
           ]
         }
@@ -9087,7 +9225,7 @@
           ]
         },
         "maxFiles": 3,
-        "wireKB": 16
+        "wireKB": 17
       },
       "features.html": {
         "htmlKB": {
@@ -9339,7 +9477,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 292,
+          "ceiling": 293.7,
           "floor": 0.5,
           "history": [
             {
@@ -9863,6 +10001,12 @@
               "ceiling": 292,
               "measured": 287.07,
               "reason": "the CMS plugins, grouped builder and email-export follow-ups (room for the raise record itself)"
+            },
+            {
+              "date": "2026-12-09",
+              "ceiling": 293.7,
+              "measured": 292.3,
+              "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
             }
           ]
         }
@@ -9975,7 +10119,7 @@
       },
       "search.html": {
         "htmlKB": {
-          "ceiling": 151.7,
+          "ceiling": 154.6,
           "floor": 0.5,
           "history": [
             {
@@ -10109,13 +10253,19 @@
               "ceiling": 151.7,
               "measured": 150.3,
               "reason": "the shared content-index module and its thin plugin wrappers"
+            },
+            {
+              "date": "2026-12-09",
+              "ceiling": 154.6,
+              "measured": 153.2,
+              "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
             }
           ]
         }
       },
       "plugin-reference.html": {
         "htmlKB": {
-          "ceiling": 133,
+          "ceiling": 136.8,
           "floor": 0.5,
           "history": [
             {
@@ -10249,13 +10399,19 @@
               "ceiling": 133,
               "measured": 131.6,
               "reason": "the shared content-index module and its thin plugin wrappers"
+            },
+            {
+              "date": "2026-12-09",
+              "ceiling": 136.8,
+              "measured": 135.4,
+              "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
             }
           ]
         }
       }
     },
-    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page.",
-    "exampleMaxKB": 264,
+    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page.",
+    "exampleMaxKB": 266,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,
@@ -10379,7 +10535,7 @@
     },
     "docs/API.md": {
       "raw": {
-        "ceiling": 79.8,
+        "ceiling": 80.9,
         "floor": 1.5,
         "history": [
           {
@@ -10621,6 +10777,12 @@
             "ceiling": 79.8,
             "measured": 77.4,
             "reason": "the templates, dialog fallback and wire history batch"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 80.9,
+            "measured": 78.5,
+            "reason": "CMS dialog review: phone-width field layout, picker and compare styles, and the workflow panel in read-only"
           }
         ]
       }
@@ -10707,7 +10869,7 @@
     },
     "docs/PLUGIN-REFERENCE.md": {
       "raw": {
-        "ceiling": 96.5,
+        "ceiling": 100.4,
         "floor": 1.5,
         "history": [
           {
@@ -10817,18 +10979,24 @@
             "ceiling": 96.5,
             "measured": 94.1,
             "reason": "the eight CMS follow-up plugins, their pages and docs"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 100.4,
+            "measured": 98,
+            "reason": "CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides"
           }
         ]
       }
     }
   },
   "plugins": {
-    "$comment": "The forms plugin carries a builder, an element editor, validation, conditional fields and draft storage, at 44.3 KB minified. The totals include the standalone forms-runtime module that published pages use without the editor. The total moved to 268 KB minified and 85.5 KB brotli for the picker and first export, then to 280 KB and 88.5 KB for the export rewrite for the template picker's search, thumbnail preview, alt wiring, localised labels and the email export with its copy dialog, and to 288 KB and 91 KB for the export's brand palette, layout chooser, multipart `.eml`, image-blocked preview and CSV download, and to 360 KB and 116 KB for the eight CMS follow-up plugins.",
+    "$comment": "The forms plugin carries a builder, an element editor, validation, conditional fields and draft storage, at 44.3 KB minified. The totals include the standalone forms-runtime module that published pages use without the editor. The total moved to 268 KB minified and 85.5 KB brotli for the picker and first export, then to 280 KB and 88.5 KB for the export rewrite for the template picker's search, thumbnail preview, alt wiring, localised labels and the email export with its copy dialog, and to 288 KB and 91 KB for the export's brand palette, layout chooser, multipart `.eml`, image-blocked preview and CSV download, to 360 KB and 116 KB for the eight CMS follow-up plugins, and to 366 KB and 117 KB for their revision data, review lock, redirect rules, index link check, term list, compare and server search.",
     "maxEachKB": 47,
     "growthKB": 2,
     "maxEachBrotliKB": 12.5,
-    "totalMinifiedKB": 360,
-    "totalBrotliKB": 116
+    "totalMinifiedKB": 366,
+    "totalBrotliKB": 117
   },
   "pack": {
     "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes.",
@@ -10855,7 +11023,7 @@
     "maxTotalBytes": 28000,
     "maxRunTokens": 90,
     "maxPairBytes": 300,
-    "$comment": "Total shared bytes between any two files. Raised from 15500 B to 18500 B for the three CMS plugins, which share panel and dialog scaffolding. The eight CMS follow-up plugins repeated that pattern, which first needed 36500 B; the `content-index` module now holds the index loading, validation, element, search and single-select picker code they shared, so the cap is back to 28000 B and the original 90-token run. The remaining shared bytes are small generic dialog runs across the older plugin set, not the repeated page-index code."
+    "$comment": "Total shared bytes between any two files. Raised from 15500 B to 18500 B for the three CMS plugins, which share panel and dialog scaffolding. The eight CMS follow-up plugins repeated that pattern, which first needed 36500 B; the `content-index` module now holds the index loading, validation, element, search and single-select picker code they shared, so the cap is back to 28000 B and the original 90-token run. The CMS follow-ups then copied the escaping helper, the index row read and the index fetch, which took the total to 29000 B. The core now exposes one `escapeText`, `content-index` one `rows`, and link-check reads the index through `content-index.load`, so those copies are gone and the total is back under 28000 B. The remaining shared bytes are small generic dialog runs across the older plugin set, not the repeated page-index code."
   },
   "runtime": {
     "startupMaxRequests": 110,
@@ -10880,7 +11048,7 @@
   },
   "types": {
     "$comment": "index.d.ts, the declarations a TypeScript user downloads. One cap rather than a ceiling and a floor, because the file is too small for a floor to be a meaningful part of it; scripts/file-caps.mjs measures this and the files the `styles` and `icons` sections cap.",
-    "maxKB": 51.1,
+    "maxKB": 51.2,
     "history": [
       {
         "date": "2026-12-08",
@@ -10893,6 +11061,12 @@
         "maxKB": 51.1,
         "measured": 50.1,
         "reason": "the eight CMS follow-up plugins, their pages and docs"
+      },
+      {
+        "date": "2026-12-09",
+        "maxKB": 51.2,
+        "measured": 51.2,
+        "reason": "declare the shared AuroraDocs.escapeText helper the plugins call"
       }
     ]
   },

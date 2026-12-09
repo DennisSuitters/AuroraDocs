@@ -294,6 +294,11 @@ run content-meta         node content-meta.mjs
 run media-library        node media-library.mjs
 run workflow             node workflow.mjs
 run content-links        node content-links.mjs
+run revisions            node revisions.mjs
+run cms-contract         node cms-contract.mjs
+run cms-index            node cms-index.mjs
+run media-usage          node media-usage.mjs
+run publish-worker       node publish-worker.mjs
 run slug-history         node slug-history.mjs
 run translations         node translations.mjs
 run relations            node relations.mjs

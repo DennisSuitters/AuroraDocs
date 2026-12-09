@@ -1,0 +1,258 @@
+// Example CMS host for AuroraDocs: one JSON file per page, holding the HTML and the `cms.*`
+// data the plugins keep beside it. No dependencies, Node 22.
+//
+//   node examples/cms/server.mjs --root ./data --port 8820
+//
+// Routes: GET /api/pages, GET|PUT /api/pages/:id, GET /api/redirects?format=json|htaccess|nginx.
+// This is an example, not a production server: it has no accounts, sessions or rate limits.
+import http from 'node:http';
+import path from 'node:path';
+import fs from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+
+const MAX_BODY = 5 * 1024 * 1024, MAX_HTML = 2000000;
+const ID = /^[a-z0-9][a-z0-9-]{0,63}$/, SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const LOCALE = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/, UNSAFE = ['__proto__', 'constructor', 'prototype'];
+const STATUSES = ['draft', 'in-review', 'published', 'scheduled'];
+const CMS_KEYS = ['cms.meta', 'cms.workflow', 'cms.slugHistory', 'cms.translations', 'cms.relations', 'cms.taxonomy'];
+const META_KEYS = ['slug', 'excerpt', 'canonical', 'socialImage', 'tags'];
+const WORKFLOW_KEYS = ['status', 'publishAt', 'reviewer', 'note', 'audit'];
+const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const str = (v, max, min = 0) => typeof v === 'string' && v.length >= min && v.length <= max;
+const list = (v, max) => Array.isArray(v) && v.length <= max;
+const slug = (v) => str(v, 200) && (v === '' || SLUG.test(v));
+const keysOk = (v, allowed) => Object.keys(v).every((k) => allowed.includes(k) && !UNSAFE.includes(k));
+const httpUrl = (v) => {
+  if (v === '') return true;
+  if (!str(v, 500)) return false;
+  try { const url = new URL(v); return url.protocol === 'http:' || url.protocol === 'https:'; } catch (e) { return false; }
+};
+const sitePath = (v) => {
+  if (v === '') return true;
+  if (!str(v, 500) || /[\s\\"'<>]/.test(v) || v.includes('..') || v.slice(0, 2) === '//') return false;
+  return v.charAt(0) === '/' || /^https?:\/\/[^/\s]+/i.test(v);
+};
+/** Validates one `cms.*` value. Returns '' when it is fine, else a message. */
+function checkData(data) {
+  if (!isObject(data)) return 'data must be an object';
+  for (const key of Object.keys(data)) {
+    if (UNSAFE.includes(key)) return 'data has an unsafe key';
+    if (!CMS_KEYS.includes(key)) return 'unknown data key: ' + key;
+    const v = data[key];
+    if (key === 'cms.meta') {
+      if (!isObject(v) || !keysOk(v, META_KEYS)) return 'cms.meta must be an object with only the documented fields';
+      if (!slug(v.slug)) return 'cms.meta.slug is not a valid slug';
+      if (!str(v.excerpt, 500)) return 'cms.meta.excerpt is too long';
+      if (!httpUrl(v.canonical) || !httpUrl(v.socialImage)) return 'cms.meta URLs must be absolute http(s) or empty';
+      if (!list(v.tags, 50) || v.tags.some((tag) => !str(tag, 64, 1))) return 'cms.meta.tags must be at most 50 short strings';
+    } else if (key === 'cms.workflow') {
+      if (!isObject(v) || !keysOk(v, WORKFLOW_KEYS)) return 'cms.workflow must be an object with only the documented fields';
+      if (!STATUSES.includes(v.status)) return 'cms.workflow.status is unknown';
+      if (!str(v.publishAt, 40) || !str(v.reviewer, 120) || !str(v.note, 1000)) return 'cms.workflow has a bad field';
+      if (!list(v.audit, 50)) return 'cms.workflow.audit must be at most 50 rows';
+      for (const row of v.audit) {
+        if (!isObject(row) || !keysOk(row, ['at', 'from', 'to', 'note'])) return 'cms.workflow.audit has a bad row';
+        if (!str(row.at, 40) || !STATUSES.includes(row.from) || !STATUSES.includes(row.to) || !str(row.note, 500)) return 'cms.workflow.audit has a bad row';
+      }
+    } else if (key === 'cms.slugHistory') {
+      if (!isObject(v) || !keysOk(v, ['current', 'entries'])) return 'cms.slugHistory must be an object with only the documented fields';
+      if (!slug(v.current)) return 'cms.slugHistory.current is not a valid slug';
+      if (!list(v.entries, 500)) return 'cms.slugHistory.entries must be at most 500 rows';
+      for (const row of v.entries) {
+        if (!isObject(row) || !keysOk(row, ['from', 'to', 'at'])) return 'cms.slugHistory.entries has a bad row';
+        if (!str(row.from, 200) || !SLUG.test(row.from) || !str(row.to, 200) || !SLUG.test(row.to) || !str(row.at, 40)) return 'cms.slugHistory.entries has a bad row';
+      }
+    } else if (key === 'cms.translations') {
+      if (!isObject(v) || !keysOk(v, ['source', 'versions'])) return 'cms.translations must be an object with only the documented fields';
+      if (!str(v.source, 32) || !LOCALE.test(v.source)) return 'cms.translations.source is not a language tag';
+      if (!list(v.versions, 20)) return 'cms.translations.versions must be at most 20 rows';
+      for (const row of v.versions) {
+        if (!isObject(row) || !keysOk(row, ['locale', 'id', 'title', 'url'])) return 'cms.translations.versions has a bad row';
+        if (!str(row.locale, 32) || !LOCALE.test(row.locale) || !str(row.id, 64) || !str(row.title, 200, 1) || !sitePath(row.url)) return 'cms.translations.versions has a bad row';
+      }
+    } else if (key === 'cms.relations') {
+      if (!list(v, 20)) return 'cms.relations must be an array of at most 20 rows';
+      for (const row of v) {
+        if (!isObject(row) || !keysOk(row, ['id', 'title', 'path'])) return 'cms.relations has a bad row';
+        if (!str(row.id, 64, 1) || !ID.test(row.id) || !str(row.title, 200, 1) || !sitePath(row.path)) return 'cms.relations has a bad row';
+      }
+    } else {
+      if (!isObject(v) || !keysOk(v, ['terms'])) return 'cms.taxonomy must be an object with only terms';
+      if (!list(v.terms, 500) || v.terms.some((term) => !str(term, 64, 1))) return 'cms.taxonomy.terms must be at most 500 short strings';
+    }
+  }
+  return '';
+}
+/** Validates the whole request body against the URL id. Returns { error } or { value }. */
+function checkPayload(body, id) {
+  if (!isObject(body)) return { error: 'body must be a JSON object' };
+  const extra = Object.keys(body).filter((k) => ['id', 'html', 'data', 'updatedAt'].indexOf(k) < 0);
+  if (extra.length) return { error: 'unknown field: ' + extra[0] };
+  if (body.id !== id || !ID.test(id)) return { error: 'id must match the address and use lower-case letters, digits and hyphens' };
+  if (!str(body.html, MAX_HTML)) return { error: 'html must be a string of at most 2,000,000 characters' };
+  if (body.updatedAt !== undefined && !(str(body.updatedAt, 40) && !Number.isNaN(Date.parse(body.updatedAt)))) return { error: 'updatedAt must be a date-time string' };
+  const problem = checkData(body.data);
+  if (problem) return { error: problem };
+  return { value: { id, html: body.html, data: body.data } };
+}
+function send(res, status, body, type = 'application/json') {
+  const json = type === 'application/json';
+  const text = json ? JSON.stringify(body) : String(body);
+  res.writeHead(status, {
+    'content-type': (json ? 'application/json' : type) + '; charset=utf-8',
+    'content-length': Buffer.byteLength(text),
+    'content-security-policy': "default-src 'none'",
+    'x-content-type-options': 'nosniff',
+    'cache-control': 'no-store'
+  });
+  res.end(text);
+}
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0, tooLarge = false;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      // Keep reading (without storing) so the 413 can still reach the client.
+      if (size > MAX_BODY) { tooLarge = true; chunks.length = 0; return; }
+      if (!tooLarge) chunks.push(chunk);
+    });
+    req.on('end', () => tooLarge
+      ? reject(Object.assign(new Error('body is too large'), { tooLarge: true }))
+      : resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+async function readStored(dir, id) {
+  try { return JSON.parse(await fs.readFile(path.join(dir, id + '.json'), 'utf8')); } catch (e) { return null; }
+}
+
+async function writeStored(dir, id, value) {
+  const file = path.join(dir, id + '.json');
+  const tmp = file + '.' + process.pid + '.' + Math.random().toString(36).slice(2) + '.tmp';
+  await fs.writeFile(tmp, JSON.stringify(value, null, 2));
+  await fs.rename(tmp, file);
+}
+
+function titleOf(page) {
+  const match = /<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(page.html || '') || /<title[^>]*>([\s\S]*?)<\/title>/i.exec(page.html || '');
+  return match ? match[1].replace(/<[^>]+>/g, '').trim().slice(0, 200) || page.id : page.id;
+}
+
+async function allPages(dir) {
+  let names = [];
+  try { names = await fs.readdir(dir); } catch (e) { return []; }
+  const pages = [];
+  for (const name of names.filter((n) => n.endsWith('.json'))) {
+    const page = await readStored(dir, name.slice(0, -5));
+    if (page && typeof page.id === 'string') pages.push(page);
+  }
+  return pages.sort((a, b) => a.id.localeCompare(b.id));
+}
+
+function redirectsOf(pages) {
+  const seen = new Set(), rows = [];
+  for (const page of pages) {
+    const history = page.data && page.data['cms.slugHistory'];
+    if (!isObject(history) || !Array.isArray(history.entries)) continue;
+    for (const row of history.entries) {
+      if (!isObject(row) || !str(row.from, 200) || !SLUG.test(row.from) || seen.has(row.from)) continue;
+      const to = str(row.to, 200) && SLUG.test(row.to) ? row.to : (slug(history.current) ? history.current : '');
+      if (!to || to === row.from) continue;
+      seen.add(row.from);
+      rows.push({ from: '/' + row.from, to: '/' + to });
+    }
+  }
+  return rows.sort((a, b) => a.from.localeCompare(b.from));
+}
+function redirectText(rows, format) {
+  const escape = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (format === 'htaccess') return rows.map((r) => 'Redirect 301 ' + r.from + ' ' + r.to).join('\n');
+  return rows.map((r) => 'rewrite ^' + escape(r.from) + '/?$ ' + r.to + ' permanent;').join('\n');
+}
+
+async function handle(req, res, dir) {
+  const url = new URL(req.url, 'http://localhost');
+  const parts = url.pathname.split('/').filter(Boolean).map((part) => {
+    try { return decodeURIComponent(part); } catch (e) { return null; }
+  });
+  if (parts.includes(null)) return send(res, 400, { ok: false, error: 'bad path' });
+
+  if (parts[0] === 'api' && parts[1] === 'pages' && parts.length === 2) {
+    if (req.method !== 'GET') return send(res, 405, { ok: false, error: 'use GET' });
+    const pages = await allPages(dir);
+    return send(res, 200, {
+      ok: true,
+      pages: pages.map((page) => ({
+        id: page.id,
+        title: titleOf(page),
+        slug: (page.data && page.data['cms.meta'] && page.data['cms.meta'].slug) || '',
+        status: (page.data && page.data['cms.workflow'] && page.data['cms.workflow'].status) || 'draft',
+        updatedAt: page.updatedAt || ''
+      }))
+    });
+  }
+
+  if (parts[0] === 'api' && parts[1] === 'redirects' && parts.length === 2) {
+    if (req.method !== 'GET') return send(res, 405, { ok: false, error: 'use GET' });
+    const format = url.searchParams.get('format') || 'json';
+    if (['json', 'htaccess', 'nginx'].indexOf(format) < 0) return send(res, 400, { ok: false, error: 'format must be json, htaccess or nginx' });
+    const rows = redirectsOf(await allPages(dir));
+    return format === 'json' ? send(res, 200, { ok: true, redirects: rows }) : send(res, 200, redirectText(rows, format), 'text/plain');
+  }
+
+  if (parts[0] !== 'api' || parts[1] !== 'pages' || parts.length !== 3) return send(res, 404, { ok: false, error: 'not found' });
+  const id = parts[2];
+  if (!ID.test(id)) return send(res, 400, { ok: false, error: 'bad page id' });
+  if (req.method === 'GET') {
+    const page = await readStored(dir, id);
+    if (!page) return send(res, 404, { ok: false, error: 'no such page' });
+    return send(res, 200, { ok: true, page: { id: page.id, html: page.html, data: page.data, updatedAt: page.updatedAt || '' } });
+  }
+  if (req.method !== 'PUT') return send(res, 405, { ok: false, error: 'use GET or PUT' });
+  let raw;
+  try { raw = await readBody(req); } catch (e) {
+    return send(res, e.tooLarge ? 413 : 400, { ok: false, error: e.tooLarge ? 'body is larger than 5 MB' : 'could not read the body' });
+  }
+  let body;
+  try { body = JSON.parse(raw); } catch (e) { return send(res, 400, { ok: false, error: 'body is not JSON' }); }
+  const checked = checkPayload(body, id);
+  if (checked.error) return send(res, 400, { ok: false, error: checked.error });
+  const stored = await readStored(dir, id);
+  if (stored) {
+    if (!body.updatedAt) return send(res, 409, { ok: false, error: 'replacing a page needs its updatedAt', updatedAt: stored.updatedAt || '' });
+    if (body.updatedAt !== stored.updatedAt) return send(res, 409, { ok: false, error: 'the page changed since it was loaded', updatedAt: stored.updatedAt || '' });
+  }
+  const next = { id, html: checked.value.html, data: checked.value.data, updatedAt: new Date().toISOString() };
+  await writeStored(dir, id, next);
+  return send(res, 200, { ok: true, page: { id, updatedAt: next.updatedAt } });
+}
+/** Starts the host. Resolves to { server, url, close }; port 0 picks a free port for a test. */
+export async function startServer({ root, port = 8820, host = '127.0.0.1' } = {}) {
+  if (!root) throw new Error('startServer needs a root folder');
+  const dir = path.resolve(root);
+  await fs.mkdir(path.join(dir, 'pages'), { recursive: true });
+  const server = http.createServer((req, res) => {
+    handle(req, res, path.join(dir, 'pages')).catch(() => {
+      if (!res.headersSent) send(res, 500, { ok: false, error: 'server error' });
+    });
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, host, resolve);
+  });
+  return { server, url: 'http://' + host + ':' + server.address().port, close: () => new Promise((resolve) => server.close(() => resolve())) };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  const args = process.argv.slice(2);
+  const flag = (name) => { const i = args.indexOf('--' + name); return i >= 0 ? args[i + 1] : undefined; };
+  const root = flag('root');
+  if (!root) {
+    console.error('Usage: node examples/cms/server.mjs --root DIR [--port 8820] [--host 127.0.0.1]');
+    process.exit(2);
+  }
+  const started = await startServer({ root, port: Number(flag('port') || 8820), host: flag('host') || '127.0.0.1' });
+  console.log('CMS host: ' + started.url + '  (root ' + root + ')');
+  console.log('  GET /api/pages   GET /api/pages/:id   PUT /api/pages/:id   GET /api/redirects?format=json');
+}

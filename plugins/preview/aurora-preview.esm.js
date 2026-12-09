@@ -54,7 +54,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     + '@media (prefers-color-scheme:dark){body{color:#e6e8ec;background:#1b1e24}'
     + 'th,td{border-color:#3a4150}pre,blockquote{background:#242932;border-color:#3a4150}}';
 
-  function make(tag, attrs, children) { return AuroraContentIndex.make(tag, attrs, children); }
+  function make(tag, attrs) { return AuroraContentIndex.make(tag, attrs); }
   function escapeHtml(value) { return AuroraContentIndex.escapeHtml(value); }
 
   AuroraDocs.registerPlugin({

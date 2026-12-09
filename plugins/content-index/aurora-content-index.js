@@ -6,6 +6,8 @@
  * `requires` and calls the global:
  *
  *   AuroraContentIndex.load(url)        Promise of parsed JSON, or null on any failure
+ *   AuroraContentIndex.rows(data, key)  the array in an index reply: data itself, or data[key]
+ *   AuroraContentIndex.source(read, parse)  one cached index read; a failed read is not cached
  *   AuroraContentIndex.text(v, max)     trimmed string, capped at max characters
  *   AuroraContentIndex.id(v)            true for a simple id: a-z, 0-9, _ and -
  *   AuroraContentIndex.sitePath(v, okEmpty)  a /path or an absolute http(s) URL
@@ -15,6 +17,10 @@
  *   AuroraContentIndex.make(tag, attrs, text)  an element; attrs may carry `text` and `hidden`
  *   AuroraContentIndex.escapeHtml(v)    & < > " escaped for an attribute or text node
  *   AuroraContentIndex.picker(api, opts)  a single-select list dialog: search, list, arrows, pick
+ *
+ * picker() options include `searchUrl`: a string with a {q} placeholder, or a function(q) that
+ * returns a URL. When set and the query has two or more characters, the dialog asks that URL for
+ * { items: [...] } and shows the reply. A failed request keeps the local rows.
  */
 (function (AuroraDocs) {
   'use strict';
@@ -36,6 +42,12 @@
 
   function text(value, max) {
     return String(value == null ? '' : value).trim().slice(0, max);
+  }
+
+  /** An index reply is either the row array or an object with the rows under one key. */
+  function rows(data, key) {
+    if (Array.isArray(data)) return data;
+    return data && Array.isArray(data[key]) ? data[key] : [];
   }
 
   function id(value) {
@@ -81,10 +93,9 @@
     return at < 0 ? '' : clean.slice(0, at + 1);
   }
 
+  /** The editor's one escaping helper; `escapeHtml` stays the name the CMS plugins call. */
   function escapeHtml(value) {
-    return String(value).replace(/[&<>"]/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
-    });
+    return AuroraDocs.escapeText(value);
   }
 
   /** Reads one same-origin JSON file; a network, status or parse failure resolves to null. */
@@ -94,7 +105,30 @@
         if (!response.ok) throw new Error('HTTP ' + response.status);
         return response.json();
       })
-      .then(function (data) { return data; }, function () { return null; });
+      .catch(function () { return null; });
+  }
+
+  /**
+   * One cached read of an index. `read` resolves the reply and `parse` turns it into rows; a
+   * failed read (`null`) is not cached, so the next open tries again.
+   */
+  function source(read, parse) {
+    var list = null, loading = null;
+    function load() {
+      if (list) return Promise.resolve(list);
+      if (loading) return loading;
+      loading = read().then(function (data) {
+        if (data === null) { loading = null; return null; }
+        list = parse(data);
+        return list;
+      });
+      return loading;
+    }
+    return {
+      load: load,
+      rows: function () { return list; },
+      refresh: function () { list = null; loading = null; return load(); }
+    };
   }
 
   /**
@@ -109,10 +143,12 @@
     });
     var msg = make('p', { class: opts.msgClass, role: 'status' });
     var list = make('div', { class: opts.listClass, role: 'list' });
-    if (opts.listStyle) list.style.cssText = opts.listStyle;
     var cancel = make('button', { type: 'button', class: 'aurora-secondary', text: t(opts.cancelKey) });
     var primary = make('button', { type: 'button', class: 'aurora-primary', text: t(opts.primaryKey) });
     var selected = null;
+    var baseItems = [];
+    var timer = null;
+    var ticket = 0;
     primary.disabled = true;
     api.body.appendChild(search);
     api.body.appendChild(msg);
@@ -131,7 +167,38 @@
       primary.disabled = false;
     }
 
-    function filter() {
+    /** The URL for a query, or '' when remote search is not configured. */
+    function urlFor(query) {
+      if (typeof opts.searchUrl === 'function') return opts.searchUrl(query) || '';
+      if (typeof opts.searchUrl === 'string' && opts.searchUrl) {
+        if (opts.searchUrl.indexOf('{q}') >= 0) return opts.searchUrl.replace('{q}', encodeURIComponent(query));
+        return opts.searchUrl + (opts.searchUrl.indexOf('?') >= 0 ? '&q=' : '?q=') + encodeURIComponent(query);
+      }
+      return '';
+    }
+
+    /** Builds the rows without reading the box, so a filter can reuse them. */
+    function fill(items) {
+      selected = null;
+      primary.disabled = true;
+      list.textContent = '';
+      if (!items.length) { state(opts.emptyKey); return; }
+      state('');
+      items.forEach(function (item) {
+        var button = opts.row(item, select);
+        button._item = item;
+        list.appendChild(button);
+      });
+    }
+
+    function render(items) {
+      baseItems = items;
+      fill(items);
+      search.focus();
+    }
+
+    /** Hides the rows that do not match the current query. */
+    function applyLocal() {
       var query = search.value.trim().toLowerCase(), shown = 0;
       Array.prototype.forEach.call(list.children, function (button) {
         var match = !query || opts.textOf(button._item).toLowerCase().indexOf(query) >= 0;
@@ -142,26 +209,41 @@
       else if (list.children.length) state('');
     }
 
-    function render(items) {
-      list.textContent = '';
-      if (!items.length) { state(opts.emptyKey); return; }
-      state('');
-      items.forEach(function (item) {
-        var button = opts.row(item, select);
-        button._item = item;
-        list.appendChild(button);
-      });
-      search.focus();
+    /** Shows rows from the server; a stale reply or a bad shape leaves the local rows in place. */
+    function remote(url) {
+      var mine = ++ticket;
+      fetch(url, { credentials: 'same-origin', cache: 'no-store' })
+        .then(function (response) {
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          return response.json();
+        })
+        .then(function (data) {
+          if (mine !== ticket) return;
+          if (!data || !Array.isArray(data.items)) return;
+          if (!data.items.length) { list.textContent = ''; state(opts.noResultsKey); return; }
+          fill(data.items);
+        }, function () { /* keep the local rows */ });
+    }
+
+    function filter() {
+      var query = search.value.trim();
+      fill(baseItems);
+      applyLocal();
+      if (timer) clearTimeout(timer);
+      ticket++;
+      var url = query.length >= 2 ? urlFor(query) : '';
+      if (!url) return;
+      timer = setTimeout(function () { remote(url); }, 250);
     }
 
     function loadInto() {
       search.disabled = true;
       primary.disabled = true;
       state(opts.loadingKey);
-      opts.load().then(function (items) {
+      opts.load().then(function (rows) {
         search.disabled = false;
-        if (!items) { state(opts.loadErrorKey); return; }
-        render(items);
+        if (!rows) { state(opts.loadErrorKey); return; }
+        render(rows);
       });
     }
 
@@ -182,6 +264,7 @@
   window.AuroraContentIndex = {
     make: make,
     text: text,
+    rows: rows,
     id: id,
     assetSrc: assetSrc,
     sitePath: sitePath,
@@ -189,6 +272,7 @@
     folderOf: folderOf,
     escapeHtml: escapeHtml,
     load: load,
+    source: source,
     picker: picker
   };
 })(window.AuroraDocs);

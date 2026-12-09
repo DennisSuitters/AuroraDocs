@@ -961,6 +961,22 @@ dialog.aurorabox .aurora-dialog[data-open-transition] .aurora-dialog-box {
   .aurora-img-source input { flex: 1 1 0; min-width: 0; }
   .aurora-link-suggest-box input[type="search"] { width: 100%; box-sizing: border-box; min-height: 30px; padding: 4px 8px; border: 1px solid var(--aurora-border); border-radius: 4px; background: inherit; color: inherit; font: inherit; }
   .aurora-tpl-mode-opt input, .aurora-snippets-mode-opt input { width: 16px; height: 16px; margin: 0; cursor: pointer; }
+  /* The CMS dialogs' search boxes, term input and slug rules box are controls outside a
+     .aurora-field wrapper; they take the same low-priority skin, so a host form stylesheet still
+     owns them. */
+  :where(.aurora-cl-search, .aurora-mf-search, .aurora-sh-rules, .aurora-cm-term-input) {
+    box-sizing: border-box; width: 100%; font: inherit; padding: 5px 7px;
+    border: 1px solid var(--aurora-border); border-radius: 4px;
+    background: var(--aurora-bg); color: var(--aurora-fg);
+  }
+  .aurora-sh-rules { display: block; min-height: 5.5rem; resize: vertical; }
+  .aurora-cm-term-row .aurora-cm-term-input { flex: 1 1 auto; min-width: 0; width: auto; }
+  /* At phone width a 150px label column leaves too little room for a URL, a date or a textarea,
+     so the label goes above the control. */
+  @media (max-width: 560px) {
+    .aurora-field { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+    .aurora-field-check { grid-column: 1; }
+  }
   @media (pointer: coarse) {
     .ad-form-builder .ad-form-input, .ad-form-element-modal .ad-form-input { min-height: 44px; font-size: 16px; }
   }
@@ -979,6 +995,51 @@ dialog.aurorabox .aurora-dialog[data-open-transition] .aurora-dialog-box {
 @media (max-width: 640px) { .aurora-yt-actions { padding-left: 0; } }
 .aurora-yt-status { margin: 0; font-size: 13px; color: var(--aurora-muted, #5f6673); min-height: 1em; }
 .aurora-yt-insert { font: inherit; padding: 5px 12px; border: 1px solid var(--aurora-border); border-radius: 4px; background: var(--aurora-bg); color: inherit; cursor: pointer; }
+
+/* ---------- CMS plugin dialogs: page picker, media files, slug history, language versions, the
+   publishing workflow and page metadata. Their field skins sit in the aurora.fields layer. ---------- */
+.aurora-cl-search, .aurora-mf-search { display: block; margin: 0 0 .5rem; }
+.aurora-cl-list, .aurora-mf-list { margin: .75rem 0; }
+.aurora-cl-item, .aurora-mf-item { display: block; width: 100%; text-align: left; margin: 0 0 .35rem; }
+/* The dialog's generic button rule carries four classes, so the chosen row marks itself with a
+   ring rather than a border colour it cannot win. */
+.aurora-dialog button.aurora-cl-item[aria-pressed="true"], .aurora-dialog button.aurora-mf-item[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--aurora-accent); }
+.aurora-cl-title, .aurora-mf-name { font-weight: 600; }
+.aurora-cl-meta, .aurora-mf-description { display: block; margin-top: .1rem; font-size: 12px; color: var(--aurora-muted); }
+.aurora-mf-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem; }
+.aurora-mf-kind { padding: 0 .3rem; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--aurora-muted); border: 1px solid var(--aurora-border); border-radius: 3px; }
+.aurora-sh-current { margin: 0 0 .5rem; font-weight: 600; }
+.aurora-sh-list { margin: .25rem 0 .75rem; padding-left: 1.1rem; font-size: 14px; }
+.aurora-sh-at { color: var(--aurora-muted); }
+.aurora-sh-rules-hint { margin: .25rem 0 .5rem; font-size: 13px; color: var(--aurora-muted); }
+.aurora-translations-list { margin: .25rem 0 .75rem; }
+.aurora-translations-row { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; padding: .4rem 0; border-bottom: 1px solid var(--aurora-border); }
+.aurora-translations-code { padding: 0 .3rem; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--aurora-muted); border: 1px solid var(--aurora-border); border-radius: 3px; }
+.aurora-translations-row-url { font-size: 12px; color: var(--aurora-muted); overflow-wrap: anywhere; }
+.aurora-translations-row .aurora-tr-compare { margin-inline-start: auto; }
+.aurora-translations-empty { margin: .25rem 0 .75rem; font-size: 14px; color: var(--aurora-muted); }
+.aurora-tr-compare-panel { margin: .25rem 0 .75rem; padding: .5rem .65rem; border: 1px solid var(--aurora-border); border-radius: 6px; background: rgba(127, 127, 127, .06); }
+.aurora-tr-compare-status { margin: 0 0 .35rem; font-size: 13px; color: var(--aurora-muted); }
+.aurora-tr-compare-body { max-height: 12rem; overflow: auto; margin: 0 0 .5rem; font-size: 14px; overflow-wrap: anywhere; }
+.aurora-tr-compare-body ins { background: rgba(22, 163, 74, .16); text-decoration: none; }
+.aurora-tr-compare-body del { background: rgba(220, 38, 38, .12); }
+.aurora-workflow-current { margin: 0 0 .35rem; font-weight: 600; }
+.aurora-workflow-locked { margin: .35rem 0 .75rem; padding: .45rem .6rem; border: 1px solid var(--aurora-border); border-inline-start: 3px solid #b45309; border-radius: 4px; background: rgba(180, 83, 9, .08); }
+.aurora-workflow-audit { margin: .25rem 0 .75rem; padding-left: 1.1rem; font-size: 13px; }
+.aurora-workflow-when { color: var(--aurora-muted); }
+.aurora-workflow-msg { min-height: 1em; margin: .25rem 0; font-size: 13px; color: #b42318; }
+.aurora-cm-preview { margin-top: .75rem; padding: .5rem .75rem; border: 1px solid var(--aurora-border); border-radius: 6px; }
+.aurora-cm-preview h3, .aurora-cm-terms h3 { margin: 0 0 .25rem; font-size: 15px; }
+.aurora-cm-preview-title { font-weight: 600; }
+.aurora-cm-preview-url { opacity: .75; }
+.aurora-cm-hint { grid-column: 1 / -1; margin: 0; font-size: 12.5px; color: var(--aurora-muted); }
+.aurora-cm-error { grid-column: 1 / -1; margin: 0; font-size: 13px; color: #b42318; }
+.aurora-cm-terms { margin-top: 1rem; }
+.aurora-cm-terms-list { list-style: none; margin: .25rem 0 .5rem; padding: 0; }
+.aurora-cm-terms-list li { display: flex; align-items: center; gap: .5rem; padding: .25rem 0; border-bottom: 1px solid var(--aurora-border); }
+.aurora-cm-term-remove { margin-inline-start: auto; }
+.aurora-cm-term-row { display: flex; align-items: center; gap: .5rem; }
+.aurora-cm-term-add { flex: 0 0 auto; }
 .aurora-field-check { display: flex; gap: 6px; align-items: center; }
 .aurora-help-table { width: 100%; border-collapse: collapse; }
 .aurora-help-table td { padding: 4px 6px; border-bottom: 1px solid var(--aurora-border); }
@@ -1592,6 +1653,10 @@ code { overflow-wrap: anywhere; }
   width: auto !important; height: auto !important; margin: 0 !important; padding: 0 !important;
   float: none !important; box-shadow: none !important;
 }
+@media (max-width: 560px) {
+  .aurora-form-styles-editor .aurora-field { grid-template-columns: minmax(0, 1fr) !important; }
+  .aurora-form-styles-editor .aurora-field-check { grid-column: 1 !important; }
+}
 @media (max-width: 640px) {
   .aurora-form-styles-editor .aurora-dialog-body :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { font-size: 16px !important; }
 }
@@ -1610,6 +1675,10 @@ code { overflow-wrap: anywhere; }
 .aurora-no-layers .aurora-field-row > input, .aurora-no-layers .aurora-field-row > select, .aurora-no-layers .aurora-field-row > textarea { width: auto; flex: 1 1 auto; }
 .aurora-no-layers .aurora-field-check { grid-column: 2; }
 .aurora-no-layers .aurora-field-check input { width: auto; height: auto; margin: 0; padding: 0; }
+@media (max-width: 560px) {
+  .aurora-no-layers .aurora-field { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .aurora-no-layers .aurora-field-check { grid-column: 1; }
+}
 
 /* ---------- Host isolation (embedding in a CMS) ----------
    A host stylesheet often targets bare elements (input, button, div, img) and loads after this

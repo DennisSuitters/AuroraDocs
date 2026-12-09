@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
+const BASE = process.env.AD_BASE || 'http://127.0.0.1:8765';
 const b = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
 const errs = [];
@@ -13,8 +14,13 @@ const note = (name, pass, x = '') => {
   console.log((pass ? 'PASS' : 'FAIL') + '  ' + name + (x ? '  ' + x : ''));
 };
 
-await p.setContent('<!doctype html><html lang="en"><head><meta charset="utf-8"></head>' +
-  '<body><div id="ad-tr-editor"></div></body></html>');
+// A real origin is needed: the compare panel reads the linked page with fetch.
+await p.goto(`${BASE}/test/fixtures/translations-compare.html`, { waitUntil: 'load' });
+await p.evaluate(() => {
+  const host = document.createElement('div');
+  host.id = 'ad-tr-editor';
+  document.body.appendChild(host);
+});
 await p.addScriptTag({ path: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist/auroradocs.min.js') });
 await p.addScriptTag({ path: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'plugins/content-index/aurora-content-index.js') });
 await p.addScriptTag({ path: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'plugins/translations/aurora-translations.js') });
@@ -151,6 +157,41 @@ const rejected = await p.evaluate(() => ({
 note('an unsafe URL shows an inline error and the dialog stays open',
   rejected.visible && /path|http/i.test(rejected.text) && rejected.rows === 1 && rejected.stillOpen,
   JSON.stringify(rejected));
+
+// Compare a linked version with the current document.
+await p.keyboard.press('Escape');
+await p.waitForFunction(() => !document.querySelector('.aurora-translations-add'), null, { timeout: 5000 });
+await p.evaluate((BASE) => {
+  window.__tr.link({ locale: 'de', title: 'Startseite', url: BASE + '/test/fixtures/translations-compare.html' });
+  window.__tr.link({ locale: 'es', title: 'Inicio', url: '' });
+  window.__trEd.runCommand('translations');
+}, BASE);
+await p.waitForFunction(() => document.querySelectorAll('.aurora-translations-row').length === 2, null, { timeout: 5000 });
+const disabledCompare = await p.evaluate(() => {
+  const row = document.querySelector('.aurora-translations-row[data-locale="es"]');
+  return row ? row.querySelector('.aurora-tr-compare').disabled : null;
+});
+note('a version with no address cannot be compared', disabledCompare === true, String(disabledCompare));
+
+await p.click('.aurora-translations-row[data-locale="de"] .aurora-tr-compare');
+await p.waitForSelector('.aurora-tr-compare-panel ins, .aurora-tr-compare-panel del', { timeout: 5000 });
+const compared = await p.evaluate(() => ({
+  text: document.querySelector('.aurora-tr-compare-body').textContent,
+  status: document.querySelector('.aurora-tr-compare-status').textContent,
+  added: document.querySelectorAll('.aurora-tr-compare-body ins').length,
+  removed: document.querySelectorAll('.aurora-tr-compare-body del').length
+}));
+note('Compare shows added and removed text with counts',
+  compared.added > 0 && compared.removed > 0
+  && /zusätzlichen/.test(compared.text) && /\d+/.test(compared.status),
+  JSON.stringify(compared).slice(0, 220));
+await p.click('.aurora-tr-compare-close');
+const panelGone = await p.evaluate(() => ({
+  panel: !document.querySelector('.aurora-tr-compare-panel'),
+  dialog: !!document.querySelector('.aurora-translations-add')
+}));
+note('the compare panel closes without closing the dialog',
+  panelGone.panel && panelGone.dialog, JSON.stringify(panelGone));
 
 note('no page errors', errs.length === 0, errs.join(' | '));
 console.log(ok ? 'PASS language versions' : 'FAIL language versions');

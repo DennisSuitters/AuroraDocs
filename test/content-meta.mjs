@@ -102,6 +102,93 @@ note('set() refuses invalid values and accepts valid ones',
   api.bad === false && api.good === true && api.slug === 'second-page'
   && JSON.stringify(api.tags) === JSON.stringify(['One', 'two']), JSON.stringify(api));
 
+// The shared term list is validated as a whole and stored beside the metadata.
+const terms = await p.evaluate(() => {
+  const plugin = window.__metaEd.getPlugin('content-meta');
+  window.__taxChanges = [];
+  window.__metaEd.on('taxonomy:change', (v) => window.__taxChanges.push(v));
+  const bad = plugin.setTerms('News');
+  const badRow = plugin.setTerms(['News', 42]);
+  const good = plugin.setTerms(['News', ' news ', 'Guide', '']);
+  return {
+    bad, badRow, good,
+    terms: plugin.terms(),
+    stored: window.__metaEd.getData('cms.taxonomy'),
+    events: window.__taxChanges.length
+  };
+});
+note('setTerms() refuses a value that is not a list of strings',
+  terms.bad === false && terms.badRow === false, JSON.stringify(terms));
+note('setTerms() trims and de-duplicates the list', terms.good === true
+  && JSON.stringify(terms.terms) === JSON.stringify(['News', 'Guide']), JSON.stringify(terms.terms));
+note('the shared terms are stored in cms.taxonomy and announced',
+  JSON.stringify(terms.stored.terms) === JSON.stringify(['News', 'Guide']) && terms.events === 1,
+  JSON.stringify(terms.stored));
+
+const capped = await p.evaluate(() => {
+  const plugin = window.__metaEd.getPlugin('content-meta');
+  const many = Array.from({ length: 120 }, (_, i) => 'term-' + i);
+  const ok = plugin.setTerms(many);
+  const list = plugin.terms();
+  plugin.setTerms(['News', 'Guide']);
+  return { ok, count: list.length, last: list[99] };
+});
+note('the shared term list is capped at 100 entries',
+  capped.ok === true && capped.count === 100 && capped.last === 'term-99', JSON.stringify(capped));
+
+// The dialog shows the preview and the term manager, and both follow live edits.
+await p.click('[data-cmd="contentMeta"]');
+await p.waitForSelector('.aurora-cm-preview');
+const preview = await p.evaluate(() => ({
+  title: document.querySelector('.aurora-cm-preview-title').textContent,
+  url: document.querySelector('.aurora-cm-preview-url').textContent,
+  excerpt: document.querySelector('.aurora-cm-preview-excerpt').textContent
+}));
+note('the preview starts from the stored metadata',
+  preview.title === 'second-page' && preview.url === 'https://example.com/second-page'
+  && preview.excerpt.length > 0, JSON.stringify(preview));
+
+await p.fill('.aurora-cm-slug', 'preview-page');
+await p.fill('.aurora-cm-excerpt', 'A short teaser.');
+const updated = await p.evaluate(() => ({
+  title: document.querySelector('.aurora-cm-preview-title').textContent,
+  url: document.querySelector('.aurora-cm-preview-url').textContent,
+  excerpt: document.querySelector('.aurora-cm-preview-excerpt').textContent
+}));
+note('the preview follows the fields as they change',
+  updated.title === 'preview-page' && updated.url === 'https://example.com/preview-page'
+  && updated.excerpt === 'A short teaser.', JSON.stringify(updated));
+
+const termsUi = await p.evaluate(() => ({
+  rows: document.querySelectorAll('.aurora-cm-terms-list li').length,
+  datalist: Array.from(document.querySelectorAll('datalist option')).map((o) => o.value)
+}));
+note('the dialog lists the shared terms and offers them as tag suggestions',
+  termsUi.rows === 2 && termsUi.datalist.indexOf('News') >= 0, JSON.stringify(termsUi));
+
+await p.fill('.aurora-cm-term-input', 'Errata');
+await p.click('.aurora-cm-term-add');
+const added = await p.evaluate(() => {
+  const plugin = window.__metaEd.getPlugin('content-meta');
+  return {
+    terms: plugin.terms(),
+    rows: document.querySelectorAll('.aurora-cm-terms-list li').length,
+    datalist: Array.from(document.querySelectorAll('datalist option')).map((o) => o.value)
+  };
+});
+note('Add term saves the term and offers it in the datalist',
+  JSON.stringify(added.terms) === JSON.stringify(['News', 'Guide', 'Errata'])
+  && added.rows === 3 && added.datalist.indexOf('Errata') >= 0, JSON.stringify(added));
+
+await p.click('.aurora-cm-terms-list li .aurora-cm-term-remove');
+const removed = await p.evaluate(() => ({
+  terms: window.__metaEd.getPlugin('content-meta').terms(),
+  rows: document.querySelectorAll('.aurora-cm-terms-list li').length
+}));
+note('Remove deletes one term from the shared list',
+  JSON.stringify(removed.terms) === JSON.stringify(['Guide', 'Errata']) && removed.rows === 2,
+  JSON.stringify(removed));
+
 note('no page errors', errs.length === 0, errs.join(' | '));
 console.log(ok ? 'PASS content metadata' : 'FAIL content metadata');
 await b.close();

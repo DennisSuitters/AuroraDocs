@@ -24,8 +24,15 @@ const index = [
 await p.route('**/media-files-fixture/index.json', (route) => route.fulfill({
   status: 200, contentType: 'application/json', body: JSON.stringify(index)
 }));
+await p.route('**/search-media*', (route) => {
+  const q = new URL(route.request().url()).searchParams.get('q') || '';
+  const items = /remote/i.test(q)
+    ? [{ id: 'remote-audio', name: 'Remote tone', src: 'https://media.example.com/tone.wav', kind: 'audio' }]
+    : [];
+  return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items }) });
+});
 
-await p.evaluate(async (indexUrl) => {
+await p.evaluate(async ({ indexUrl, searchUrl }) => {
   const host = document.createElement('div');
   host.id = 'mf-test';
   host.style.margin = '1rem';
@@ -35,7 +42,7 @@ await p.evaluate(async (indexUrl) => {
     plugins: ['media-files'],
     iconPath: '/icons/',
     langPath: '/lang/',
-    pluginOptions: { mediaFiles: { index: indexUrl } },
+    pluginOptions: { mediaFiles: { index: indexUrl, searchUrl: searchUrl } },
     initialContent: '<p>Before the file.</p><p>After it.</p>'
   });
   window.mfEd.focus();
@@ -44,7 +51,7 @@ await p.evaluate(async (indexUrl) => {
   range.setStart(para.firstChild, para.firstChild.length);
   range.collapse(true);
   window.mfEd._setSelectionRange(range);
-}, `${BASE}/media-files-fixture/index.json`);
+}, { indexUrl: `${BASE}/media-files-fixture/index.json`, searchUrl: `${BASE}/search-media?q={q}` });
 
 const items = await p.evaluate(() => window.mfEd.getPlugin('media-files').items());
 note('the index is normalised, unsafe and duplicate entries are dropped',
@@ -115,6 +122,18 @@ await p.fill('.aurora-mf-search', 'tone');
 const found = await p.evaluate(() => Array.from(document.querySelectorAll('.aurora-mf-item'))
   .filter((n) => !n.hidden).map((n) => n.getAttribute('data-id')));
 note('a search matches the description as well as the name', found.length === 1 && found[0] === 'audio', JSON.stringify(found));
+
+await p.fill('.aurora-mf-search', 'remote');
+await p.waitForSelector('.aurora-mf-item[data-id="remote-audio"]', { timeout: 5000 });
+const remoteRows = await p.evaluate(() => Array.from(document.querySelectorAll('.aurora-mf-item'))
+  .filter((n) => !n.hidden).map((n) => n.getAttribute('data-id')));
+note('a server search adds a file outside the loaded index',
+  remoteRows.length === 1 && remoteRows[0] === 'remote-audio', JSON.stringify(remoteRows));
+await p.fill('.aurora-mf-search', '');
+await p.waitForFunction(() => !document.querySelector('.aurora-mf-item[data-id="remote-audio"]'), null, { timeout: 5000 });
+const restored = await p.evaluate(() => Array.from(document.querySelectorAll('.aurora-mf-item'))
+  .filter((n) => !n.hidden).map((n) => n.getAttribute('data-id')));
+note('clearing the search restores the loaded files', restored.join(',') === 'pdf,video,audio', JSON.stringify(restored));
 
 note('no page errors', errs.length === 0, errs.join(' | '));
 console.log(ok ? 'PASS media files' : 'FAIL media files');

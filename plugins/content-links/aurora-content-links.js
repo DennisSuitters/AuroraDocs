@@ -10,6 +10,8 @@
  *
  * Options (pluginOptions.contentLinks):
  *   url: 'plugins/content-links/content/index.json'
+ *   searchUrl: ''   optional server search for large sites; {q} is replaced by the query, or
+ *                   '?q=' is appended. The reply is { items: [...] } with the same rows.
  *
  * Public API (editor.getPlugin('content-links')):
  *   pages()      Promise of the normalised entries
@@ -60,26 +62,13 @@
     strings: strings,
     init: function (ed, opts) {
       var all = (ed.options && ed.options.pluginOptions) || {};
-      var cfg = Object.assign({ url: DEFAULT_INDEX }, all.contentLinks || {}, all['content-links'] || {}, opts || {});
+      var cfg = Object.assign({ url: DEFAULT_INDEX, searchUrl: '' }, all.contentLinks || {}, all['content-links'] || {}, opts || {});
       var t = function (key) { return ed.t(key); };
-      var list = null;
-      var loading = null;
-
-      /** Reads the index once; a failed read resolves to null and is retried on the next open. */
-      function load() {
-        if (list) return Promise.resolve(list);
-        if (loading) return loading;
-        loading = AuroraContentIndex.load(cfg.url).then(function (data) {
-          if (data === null) { loading = null; return null; }
-          list = normalise(data);
-          return list;
-        });
-        return loading;
-      }
+      var index = AuroraContentIndex.source(function () { return AuroraContentIndex.load(cfg.url); }, normalise);
 
       /** Keeps only entries a CMS can link to, with one entry per id. */
       function normalise(data) {
-        var rows = Array.isArray(data) ? data : (data && Array.isArray(data.pages) ? data.pages : []);
+        var rows = AuroraContentIndex.rows(data, 'pages');
         var seen = Object.create(null);
         return rows.filter(function (row) {
           if (!row || typeof row !== 'object') return false;
@@ -101,22 +90,27 @@
         });
       }
 
+      /** Inserts one entry; a remote search result is checked as strictly as a loaded one. */
+      function insertItem(item) {
+        if (!item || typeof item !== 'object') return false;
+        if (!AuroraContentIndex.id(item.id) || typeof item.title !== 'string' || !item.title.trim()) return false;
+        if (!AuroraContentIndex.sitePath(item.path, false)) return false;
+        if (typeof ed._restoreRange === 'function') ed._restoreRange();
+        ed.insertHTML('<a href="' + escapeHtml(text(item.path, 500)) + '">' + escapeHtml(text(item.title, 120)) + '</a>');
+        ed.emit('content-links:insert', { id: item.id, path: item.path });
+        return true;
+      }
+
       function insert(id) {
-        return load().then(function (items) {
+        return index.load().then(function (items) {
           var wanted = String(id == null ? '' : id).toLowerCase();
           var item = (items || []).filter(function (page) { return page.id.toLowerCase() === wanted; })[0];
-          if (!item) return false;
-          if (typeof ed._restoreRange === 'function') ed._restoreRange();
-          ed.insertHTML('<a href="' + escapeHtml(item.path) + '">' + escapeHtml(item.title) + '</a>');
-          ed.emit('content-links:insert', { id: item.id, path: item.path });
-          return true;
+          return item ? insertItem(item) : false;
         });
       }
 
       function refresh() {
-        list = null;
-        loading = null;
-        return load().then(function (items) { return items ? items.slice() : []; });
+        return index.refresh().then(function (items) { return items ? items.slice() : []; });
       }
 
       ed.addCommand({
@@ -134,7 +128,6 @@
           searchClass: 'aurora-cl-search',
           msgClass: 'aurora-cl-msg',
           listClass: 'aurora-cl-list',
-          listStyle: 'margin:.75rem 0',
           searchKey: 'contentLinksSearch',
           placeholderKey: 'contentLinksSearchPlaceholder',
           loadingKey: 'contentLinksLoading',
@@ -143,32 +136,30 @@
           loadErrorKey: 'contentLinksLoadError',
           cancelKey: 'contentLinksCancel',
           primaryKey: 'contentLinksInsert',
-          load: load,
+          searchUrl: cfg.searchUrl || '',
+          load: index.load,
           textOf: function (item) { return item.title + ' ' + (item.summary || '') + ' ' + item.path; },
           row: function (item, select) {
             var button = make('button', {
               type: 'button', class: 'aurora-cl-item', role: 'listitem',
               'data-id': item.id, 'aria-pressed': 'false', 'aria-label': item.title
             });
-            button.style.cssText = 'display:block;width:100%;text-align:left;margin:0 0 .35rem';
             var title = make('span', { class: 'aurora-cl-title', text: item.title });
-            title.style.cssText = 'display:block;font-weight:600';
             var meta = make('span', { class: 'aurora-cl-meta', text: item.path + ' · ' + item.status });
-            meta.style.cssText = 'display:block;font-size:12px';
             button.appendChild(title);
             button.appendChild(meta);
             button.addEventListener('click', function () { select(item); });
             return button;
           },
           pick: function (item, dlg) {
-            insert(item.id).then(function (ok) { if (ok) dlg.close(); });
+            if (insertItem(item)) dlg.close();
           }
         });
       });
 
       return {
         pages: function () {
-          return load().then(function (items) { return items ? items.slice() : []; });
+          return index.load().then(function (items) { return items ? items.slice() : []; });
         },
         insert: insert,
         refresh: refresh

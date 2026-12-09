@@ -45,6 +45,61 @@ await p.evaluate((base) => window.auroraEditors.top.setHTML('<p><a href="' + bas
 await p.waitForTimeout(150);
 const rem = await p.evaluate(() => window.auroraEditors.top.getPlugin('link-check').run({ remote: true }));
 note('remote check: a live page is ok and a 404 is broken', rem.ok === 1 && rem.broken.length === 1 && rem.broken[0].reason === 'http', JSON.stringify(rem));
+
+// An optional page index: a draft target and a page that is not in the index are reported,
+// a published page counts as ok, a PDF link is not treated as a page, and no index keeps the
+// old behaviour (site links are not reported at all).
+const indexed = await p.evaluate(async () => {
+  const host = document.createElement('div');
+  host.id = 'link-index-host';
+  document.body.appendChild(host);
+  const ed = await AuroraDocs.create(host, {
+    id: 'link-index-test',
+    plugins: ['link-check'],
+    pluginOptions: { 'link-check': { index: [
+      { title: 'Guide', url: '/guide/', status: 'published' },
+      { title: 'Secret', slug: 'secret', status: 'draft' }
+    ] } },
+    initialContent: '<p><a href="/guide/">Guide</a> <a href="/secret">Secret</a> ' +
+      '<a href="/missing-page">Missing</a> <a href="/manual.pdf">PDF</a></p>'
+  });
+  const report = await ed.getPlugin('link-check').run({ remote: false });
+  const marks = Array.from(ed.editable.querySelectorAll('[data-aurora-link]')).map((a) => ({
+    href: a.getAttribute('href'),
+    kind: a.getAttribute('data-aurora-link'),
+    message: a.getAttribute('data-aurora-link-msg')
+  }));
+
+  const plainHost = document.createElement('div');
+  plainHost.id = 'link-no-index-host';
+  document.body.appendChild(plainHost);
+  const plain = await AuroraDocs.create(plainHost, {
+    id: 'link-no-index-test',
+    plugins: ['link-check'],
+    initialContent: '<p><a href="/secret">Secret</a> <a href="/missing-page">Missing</a></p>'
+  });
+  const plainReport = await plain.getPlugin('link-check').run({ remote: false });
+  return { report, marks, plainReport };
+});
+const indexedReport = indexed.report;
+note('a published page in the index counts as ok', indexedReport.ok === 1, JSON.stringify(indexedReport.ok));
+note('a link to a draft page is reported as a draft link',
+  indexedReport.draft.length === 1 && indexedReport.draft[0].href === '/secret'
+  && indexedReport.draft[0].status === 'draft' && indexedReport.draft[0].title === 'Secret',
+  JSON.stringify(indexedReport.draft));
+note('a site path with no page in the index is reported as missing',
+  indexedReport.missing.length === 1 && indexedReport.missing[0].href === '/missing-page'
+  && indexedReport.broken.length === 0, JSON.stringify(indexedReport.missing));
+note('a file link is not checked against the page index',
+  ![...indexedReport.draft, ...indexedReport.missing].some((row) => /\.pdf$/.test(row.href)),
+  JSON.stringify([...indexedReport.draft, ...indexedReport.missing]));
+note('draft and missing links are marked in place with a message',
+  indexed.marks.length === 2 && indexed.marks.some((m) => m.kind === 'draft')
+  && indexed.marks.some((m) => m.kind === 'missing')
+  && indexed.marks.every((m) => !!m.message), JSON.stringify(indexed.marks));
+note('without an index the same links are not reported',
+  indexed.plainReport.draft.length === 0 && indexed.plainReport.missing.length === 0
+  && indexed.plainReport.broken.length === 0, JSON.stringify(indexed.plainReport));
 note('no page errors', errs.length === 0, errs.join(' | '));
 console.log(ok ? 'PASS link checker' : 'FAIL link checker');
 await b.close(); process.exit(ok ? 0 : 1);

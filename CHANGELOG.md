@@ -8,6 +8,7 @@ First complete version. A plain JavaScript WYSIWYG editor with no `document.exec
 isolated instances, and a plugin API. Built up in these areas:
 
 ### Editing
+- The CMS plugins now close the loop with a host. A revision snapshot stores the `cms.*` data with the body and restores both, locally and through the `dd` field of the PHP endpoint. `workflow` locks editing while a page is in review (`lockStatuses`, `locked()`). `slug-history.rules()` writes htaccess, nginx or JSON redirect rules. `link-check` reads an optional page index and reports links to draft or missing pages. `content-meta` adds a search and share preview and a shared term list in `cms.taxonomy` (`terms()`, `setTerms()`, `termsUrl`). `translations` compares a linked version with the current page. `content-links` and `media-files` accept a `searchUrl` for a server search. A reference CMS host saves and validates the whole payload (`examples/cms/server.mjs` and `schema.json`), and `scripts/cms-index.mjs`, `scripts/media-usage.mjs` and `scripts/publish-worker.mjs` build the indexes, find unused or missing media and publish due pages. `docs/CMS.md` describes the payload and each job.
 - Eight CMS plugins join the set. **Link to page** inserts a link from a page index instead of a pasted URL; **Slug history** records every slug change and lists the redirects a host writes; **Language versions** links the translated pages beside the body; **Related pages** stores a picked page list; **Publish queue** lists scheduled documents, marks the due ones and can POST them to one endpoint; **Preview** shows the saved HTML in a sandboxed frame; **Media files** inserts PDF, video and audio assets; **Sitemap** builds `sitemap.xml` and an RSS feed. All eight keep their data in `cms.*` keys except the two that insert content, and the builder's CMS group lists them together without merging their code. Their shared index loading, validation, element, search and single-select picker code lives in one `content-index` module that they declare in `requires`, so the eight files stay separate without repeating it.
 - Fullscreen now covers the whole browser window when the editor sits inside a transformed, filtered, contained or otherwise fixed-containing parent: the root moves to `<body>` for the duration and returns to its original place on exit, instead of covering only that parent and being clipped by its overflow. The move preserves the host's CSS custom properties through a `display:contents` host and re-applies the root, chrome and content styles that ancestor-scoped rules gave them, so a themed parent stays themed in fullscreen. The fullscreen view also uses `100dvh` where supported.
 - The Templates plugin has a working picker layout: the grid container now lays its thumbnails out as a responsive grid instead of a row of unspaced inline buttons, and the placeholder form stacks each label above its control instead of inheriting the host's two-column field grid. Four email/newsletter layouts join the four office templates: a product email with a product card, a newsletter with a lead story and two side-by-side stories, a three-column product grid, and an announcement with an event details table. The regression check covers the grid geometry, the stacked form and the new content.
@@ -305,6 +306,10 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `docs/MIGRATING.md` and `examples/web-component.html`.
 
 ### Build and tests
+- Size budget: `index.d.ts` maxKB cap raised to 51.2 KB (declare the shared AuroraDocs.escapeText helper the plugins call).
+- Reconciled size ceilings: CMS dialog review: phone-width field layout, picker and compare styles, and the workflow panel in read-only; the builder page's wire budget follows the larger stylesheet.
+- Reconciled size ceilings: the CMS follow-up batch: revision data, review lock, redirect rules, index link check, term list, compare, server search, CMS host and guides.
+- Reconciled size ceilings: CMS follow-up batch: revision data, workflow lock, redirect rules, index link check, term list, compare, server search, CMS host and guides.
 - Reconciled size ceilings: the shared content-index module and its thin plugin wrappers.
 - Reconciled size ceilings: the eight CMS follow-up plugins, their pages and docs.
 - Size budget: `plugin-reference.html` htmlKB ceiling raised to 124.2 KB (the CMS plugin catalog rows and sections).
@@ -1589,7 +1594,7 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
   API. `package.json` gains `types`, an `exports` map, `unpkg`/`jsdelivr`, `homepage` and `author`;
   `test/types.mjs` compiles a usage fixture with `tsc --strict`.
 - `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (75.1 KB
-  gzip against 79.7 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (184.7 KB
+  gzip against 79.7 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (188.2 KB
   gzip). Both ship readable twins and source maps, and `build-min.mjs --check` covers all 39
   outputs. `test/build-variants.mjs` loads each bundle alone.
 - `AuroraDocs.loadPlugins(names, opts)` reads `plugins/manifest.json`, resolves `requires` and

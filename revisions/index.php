@@ -9,7 +9,11 @@
  *   da  for 'save': the revision HTML.
  *       for 'get' and 'remove': the revision's id (the id in the revisions table).
  *       for 'list': empty.
+ *   dd  for 'save': the CMS data beside the HTML, as a JSON object of 'cms.' keys. Optional.
  *   a   the action: 'list', 'get', 'save' or 'remove'.
+ *
+ * The dd column is created on first use and added to an older revisions table automatically.
+ * A row saved before this column existed returns no dd, so the browser restores its HTML only.
  *
  * Revisions are stored in the revisions table. Its rid column holds the content row's id,
  * so a revision points back to the content row it belongs to. Its own id is the value used
@@ -76,6 +80,7 @@ $id = (string)($_POST['id'] ?? '');
 $t = (string)($_POST['t'] ?? '');
 $c = (string)($_POST['c'] ?? '');
 $da = (string)($_POST['da'] ?? '');
+$dd = (string)($_POST['dd'] ?? '');
 $a = (string)($_POST['a'] ?? '');
 
 // The content row id: digits only.
@@ -112,6 +117,20 @@ if ($a === 'save') {
     if (strlen($da) > $cfg['maxContentBytes']) {
         rv_fail('Content too large.', 413);
     }
+    if (strlen($dd) > 262144) {
+        rv_fail('Revision data too large.', 413);
+    }
+    if ($dd !== '') {
+        $decoded = json_decode($dd, true);
+        if (!is_array($decoded)) {
+            rv_fail('Invalid revision data in dd.');
+        }
+        foreach (array_keys($decoded) as $key) {
+            if (!is_string($key) || strpos($key, 'cms.') !== 0) {
+                rv_fail('Revision data may only hold cms. keys.');
+            }
+        }
+    }
 }
 
 try {
@@ -141,6 +160,7 @@ try {
             c VARCHAR(100) NOT NULL,
             label VARCHAR(200) NOT NULL,
             da LONGTEXT NOT NULL,
+            dd LONGTEXT NULL,
             created_at INT UNSIGNED NOT NULL,
             KEY idx_{$rt}_ref (rid, t, c, id)
         ) DEFAULT CHARSET=utf8mb4");
@@ -152,6 +172,7 @@ try {
             c VARCHAR(100) NOT NULL,
             label VARCHAR(200) NOT NULL,
             da TEXT NOT NULL,
+            dd TEXT NULL,
             created_at INTEGER NOT NULL
         )");
         $pdo->exec("CREATE INDEX IF NOT EXISTS idx_{$rt}_ref ON {$rt} (rid, t, c, id)");
@@ -161,6 +182,35 @@ try {
 } catch (PDOException $e) {
     error_log('AuroraDocs revisions: schema failed: ' . $e->getMessage());
     rv_fail('Could not prepare the revisions table.', 500);
+}
+
+/** True when the revisions table has the dd column. Older installs may not, until the ALTER below. */
+function rv_has_dd(PDO $pdo, string $driver, string $table): bool {
+    try {
+        if ($driver === 'sqlite') {
+            $st = $pdo->query("PRAGMA table_info({$table})");
+            foreach ($st->fetchAll() as $row) {
+                if (isset($row['name']) && $row['name'] === 'dd') return true;
+            }
+            return false;
+        }
+        $st = $pdo->query("SHOW COLUMNS FROM {$table} LIKE 'dd'");
+        return (bool)$st->fetch();
+    } catch (Throwable $e) {
+        return false;
+    }
+}
+
+$hasDd = rv_has_dd($pdo, $driver, $rt);
+if (!$hasDd) {
+    // Add the column in place, so an install from before revision data keeps its rows.
+    try {
+        $pdo->exec("ALTER TABLE {$rt} ADD COLUMN dd " . ($driver === 'mysql' ? 'LONGTEXT NULL' : 'TEXT NULL'));
+        $hasDd = true;
+    } catch (PDOException $e) {
+        // A concurrent request may have added it; re-check before falling back to HTML-only saves.
+        $hasDd = rv_has_dd($pdo, $driver, $rt);
+    }
 }
 
 /** The content row must exist, so revisions are only kept for real content. */
@@ -188,18 +238,22 @@ switch ($a) {
         rv_ok(['revisions' => rv_list($pdo, $rt, $contentId, $t, $c)]);
 
     case 'get':
-        $st = $pdo->prepare("SELECT id, label, da, created_at FROM {$rt} WHERE id = :rev AND rid = :cid AND t = :t AND c = :c");
+        $st = $pdo->prepare("SELECT id, label, da, " . ($hasDd ? 'dd, ' : '') . "created_at FROM {$rt} WHERE id = :rev AND rid = :cid AND t = :t AND c = :c");
         $st->execute([':rev' => $revId, ':cid' => $contentId, ':t' => $t, ':c' => $c]);
         $row = $st->fetch();
         if (!$row) {
             rv_fail('Revision not found.', 404);
         }
-        rv_ok([
+        $out = [
             'id' => (int)$row['id'],
             'label' => (string)$row['label'],
             'at' => (int)$row['created_at'] * 1000,
             'da' => (string)$row['da'],
-        ]);
+        ];
+        if ($hasDd && isset($row['dd']) && $row['dd'] !== null && $row['dd'] !== '') {
+            $out['dd'] = (string)$row['dd'];
+        }
+        rv_ok($out);
 
     case 'save':
         $label = gmdate('Y-m-d H:i');
@@ -207,8 +261,14 @@ switch ($a) {
 
         $pdo->beginTransaction();
         try {
-            $st = $pdo->prepare("INSERT INTO {$rt} (rid, t, c, label, da, created_at) VALUES (:cid, :t, :c, :label, :da, :at)");
-            $st->execute([':cid' => $contentId, ':t' => $t, ':c' => $c, ':label' => $label, ':da' => $clean, ':at' => time()]);
+            $cols = 'rid, t, c, label, da, created_at' . ($hasDd ? ', dd' : '');
+            $vals = ':cid, :t, :c, :label, :da, :at' . ($hasDd ? ', :dd' : '');
+            $st = $pdo->prepare("INSERT INTO {$rt} ({$cols}) VALUES ({$vals})");
+            $params = [':cid' => $contentId, ':t' => $t, ':c' => $c, ':label' => $label, ':da' => $clean, ':at' => time()];
+            if ($hasDd) {
+                $params[':dd'] = $dd === '' ? null : $dd;
+            }
+            $st->execute($params);
             $newId = (int)$pdo->lastInsertId();
 
             // Keep only the newest 'max' revisions for this content cell.

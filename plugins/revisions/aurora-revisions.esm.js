@@ -21,9 +21,16 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  *                              token: sent as X-Revisions-Token when the endpoint requires one
  *                              headers: extra request headers
  *
- * Server requests are POSTs with four fields: id (row id), t (table), c (column) and
- * da (for save: the revision HTML; for get and remove: the revision's id). The action goes
- * in a fifth field, a: list, get, save or remove.
+ * A snapshot also keeps the CMS data beside the HTML: every editor data key that starts with
+ * 'cms.' (page metadata, workflow, slug history, translations, relations). Restoring a snapshot
+ * puts that data back and clears CMS keys the snapshot did not have, so an old body cannot end
+ * up with a newer slug, tags or workflow state. Other data keys are never touched. A revision
+ * saved before this change has no data and restores the HTML only.
+ *
+ * Server requests are POSTs with these fields: id (row id), t (table), c (column),
+ * da (for save: the revision HTML; for get and remove: the revision's id) and a, the action:
+ * list, get, save or remove. A save also sends dd: the CMS data as a JSON object. Get returns
+ * dd when the row has it; an old row without dd restores the HTML only.
  *
  * Also exposes api.snapshot(label), api.list(), api.restore(id), api.remove(id),
  * api.refresh() (server mode: reload the list) and api.ready (a Promise, resolved once the
@@ -108,14 +115,47 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         seq = list.reduce(function (m, r) { return Math.max(m, r.id); }, seq);
       }
 
-      // Posts id, t, c, da and the action a to the server. Resolves with the parsed JSON, or rejects.
+      /** Deep copy of the editor data keys a snapshot should carry: the CMS keys only. */
+      function cmsData() {
+        var out = {};
+        var all = {};
+        try { all = ed.getData() || {}; } catch (e) { return out; }
+        Object.keys(all).forEach(function (key) {
+          if (key.indexOf('cms.') !== 0) return;
+          try { out[key] = JSON.parse(JSON.stringify(all[key])); } catch (e) { /* skip a value JSON cannot hold */ }
+        });
+        return out;
+      }
+
+      /**
+       * Puts snapshot CMS data back. A CMS key the snapshot did not have is set to null, so data
+       * added after the snapshot does not survive the restore. Non-CMS keys are left alone.
+       */
+      function applyData(data) {
+        if (!data || typeof data !== 'object') return;
+        try {
+          var current = ed.getData() || {};
+          Object.keys(current).forEach(function (key) {
+            if (key.indexOf('cms.') === 0 && !Object.prototype.hasOwnProperty.call(data, key)) ed.setData(key, null);
+          });
+          Object.keys(data).forEach(function (key) {
+            if (key.indexOf('cms.') !== 0) return;
+            var value;
+            try { value = JSON.parse(JSON.stringify(data[key])); } catch (e) { return; }
+            ed.setData(key, value);
+          });
+        } catch (e) { /* a host data setter must not break the restore */ }
+      }
+
+      // Posts id, t, c, da, dd and the action a to the server. Resolves with the parsed JSON, or rejects.
       // da is the revision HTML for save, the revision id for get and remove, and empty for list.
-      function call(action, da) {
+      function call(action, da, dd) {
         var body = new FormData();
         body.append('id', srv.id);
         body.append('t', srv.table);
         body.append('c', srv.column);
         body.append('da', da === undefined || da === null ? '' : String(da));
+        if (dd !== undefined) body.append('dd', dd);
         body.append('a', action);
         var headers = Object.assign({}, srv.headers);
         if (srv.token) headers['X-Revisions-Token'] = srv.token;
@@ -160,14 +200,14 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         if (srv) {
           // The server sets the label from the save time and applies the revision limit.
           // Reload the list after saving so the page shows what the database holds.
-          call('save', html).then(function (data) {
+          call('save', html, JSON.stringify(cmsData())).then(function (data) {
             lastSaved = html;
             setList(data.revisions || list);
             ed.emit('revision', { id: data.id, label: data.label });
           }).catch(failed);
           return { id: null, label: text, pending: true };
         }
-        var rev = { id: ++seq, label: text, at: Date.now(), html: html };
+        var rev = { id: ++seq, label: text, at: Date.now(), html: html, data: cmsData() };
         list.unshift(rev);
         if (list.length > cfg.max) list.length = cfg.max;
         lastSaved = html;
@@ -221,6 +261,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             ed._pushHistory();
             ed.setHTML(data.da || '');
             ed.afterEdit();
+            if (data.dd) {
+              try { applyData(typeof data.dd === 'string' ? JSON.parse(data.dd) : data.dd); }
+              catch (e) { /* an old or broken row restores the HTML only */ }
+            }
             ed.notify(ed.t('revRestored'), 'info');
             return true;
           }).catch(function (err) { failed(err); return false; });
@@ -230,6 +274,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         ed._pushHistory();
         ed.setHTML(rev.html);
         ed.afterEdit();
+        applyData(rev.data);
         ed.notify(ed.t('revRestored'), 'info');
         return true;
       }

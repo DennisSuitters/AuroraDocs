@@ -95,6 +95,7 @@ server: the local Apache vhost (or any static file server) serves the repository
 | `developing.html` | `docs/DEVELOPING.md` (this page) |
 | `plugins.html`, `plugins/<name>/index.html` | `plugins/manifest.json` and the files on disk |
 | `plugin-guide.html`, `plugin-reference.html` | `docs/PLUGINS.md`, `docs/PLUGIN-REFERENCE.md` |
+| `cms.html` | `docs/CMS.md` |
 | `examples.html` | the curated example list in `index.html` |
 | `builder.html` | `scripts/build-builder.mjs` |
 | `search.html` | the search index collected while building the other pages |

@@ -74,21 +74,10 @@
       var cfg = Object.assign({ siteUrl: '', index: DEFAULT_INDEX, title: 'Sitemap' },
         all.sitemap || {}, opts || {});
       var t = function (key) { return ed.t(key); };
-      var state = { list: null, loading: null };
-
-      function load() {
-        if (state.list) return Promise.resolve(state.list);
-        if (state.loading) return state.loading;
-        state.loading = AuroraContentIndex.load(cfg.index).then(function (data) {
-          if (data === null) { state.loading = null; return null; }
-          state.list = normalise(data);
-          return state.list;
-        });
-        return state.loading;
-      }
+      var index = AuroraContentIndex.source(function () { return AuroraContentIndex.load(cfg.index); }, normalise);
 
       function normalise(data) {
-        var rows = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : []);
+        var rows = AuroraContentIndex.rows(data, 'items');
         var seen = Object.create(null);
         return rows.filter(function (row) {
           if (!row || typeof row !== 'object' || !safePath(row.path) || seen[row.path]) return false;
@@ -151,9 +140,7 @@
       }
 
       function refresh() {
-        state.list = null;
-        state.loading = null;
-        return load();
+        return index.refresh();
       }
 
       ed.addCommand({
@@ -199,7 +186,7 @@
           error.textContent = valid ? '' : t('sitemapInvalidUrl');
           site.setAttribute('aria-invalid', valid ? 'false' : 'true');
           if (valid) lastValid = value;
-          pre.textContent = xmlFor(state.list || [], lastValid);
+          pre.textContent = xmlFor(index.rows() || [], lastValid);
           copy.disabled = !valid;
           download.disabled = !valid;
         }
@@ -231,7 +218,7 @@
         msg.textContent = t('sitemapEmpty');
         copy.disabled = true;
         download.disabled = true;
-        load().then(function (rows) {
+        index.load().then(function (rows) {
           msg.textContent = !rows ? t('sitemapLoadError') : (rows.length ? '' : t('sitemapEmpty'));
           render();
         });
@@ -240,11 +227,11 @@
 
       return {
         pages: function () {
-          return load().then(function (rows) { return rows ? rows.slice() : []; });
+          return index.load().then(function (rows) { return rows ? rows.slice() : []; });
         },
-        xml: function (siteUrl) { return xmlFor(state.list || [], siteUrl === undefined ? cfg.siteUrl : siteUrl); },
+        xml: function (siteUrl) { return xmlFor(index.rows() || [], siteUrl === undefined ? cfg.siteUrl : siteUrl); },
         rss: function (siteUrl) {
-          return rssFor(state.list || [], siteUrl === undefined ? cfg.siteUrl : siteUrl, cfg.title);
+          return rssFor(index.rows() || [], siteUrl === undefined ? cfg.siteUrl : siteUrl, cfg.title);
         },
         refresh: refresh
       };

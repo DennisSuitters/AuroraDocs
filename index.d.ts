@@ -458,6 +458,12 @@ export interface AuroraCommand {
   hidden?: boolean;
   handlesCode?: boolean;
   /**
+   * Keep this command on while the editor is read-only. Use it for a panel that can move the
+   * document out of the locked state, such as the workflow commands. Off by default: read-only
+   * disables every command except the view-only ones.
+   */
+  keepWhenReadOnly?: boolean;
+  /**
    * Keep this command available in `markup: 'plain'`. Plain text runs only commands that opt in
    * this way, so a plugin command that inserts markup stays off unless it says otherwise.
    */
@@ -760,6 +766,12 @@ export interface AuroraLinkCheckReport {
   broken: any[];
   unsafe: any[];
   unknown: any[];
+  /** Links whose type the markup profile cannot carry. */
+  policy: any[];
+  /** Site links to a page the index shows as not published. */
+  draft: any[];
+  /** Site links whose address has no page in the index. */
+  missing: any[];
   /** How many links passed. */
   ok: number;
 }
@@ -815,6 +827,10 @@ export interface AuroraContentMetaPluginApi {
   get(): AuroraContentMeta;
   set(values: Partial<AuroraContentMeta>): boolean;
   asJSON(): AuroraContentMeta;
+  /** The shared term list from cms.taxonomy, merged with the configured terms. */
+  terms(): string[];
+  /** Replaces cms.taxonomy.terms; false for a value that is not a list of up to 100 strings. */
+  setTerms(values: string[]): boolean;
 }
 
 export interface AuroraMediaLibraryItem {
@@ -854,6 +870,8 @@ export interface AuroraWorkflowPluginApi {
   status(): AuroraWorkflowState['status'];
   publish(): boolean;
   history(): AuroraWorkflowEntry[];
+  /** True while the workflow holds the editor read-only for a status such as in-review. */
+  locked(): boolean;
 }
 
 export interface AuroraContentLinksPage {
@@ -885,6 +903,8 @@ export interface AuroraSlugHistoryPluginApi {
   current(): string;
   history(): AuroraSlugHistoryEntry[];
   redirects(): Array<{ from: string; to: string }>;
+  /** Server redirect rules in the given format; 'htaccess' is the default. */
+  rules(format?: 'htaccess' | 'nginx' | 'json'): string;
   reset(): void;
 }
 
@@ -1357,6 +1377,8 @@ export interface AuroraDocsStatic {
   /** Defines <aurora-docs> (or another tag) from adapters/element.js. */
   defineElement?(name?: string): string;
   make(tag: string, attrs?: Record<string, any> | null, children?: Node[]): HTMLElement;
+  /** Escapes `&`, `<`, `>` and `"` for an HTML attribute or a text node. */
+  escapeText(value: any): string;
   isBlockTag(node: Node | string): boolean;
   unwrap(node: Node): void;
   merge(from: Node, to: Node): void;
