@@ -144,7 +144,9 @@ server does exactly that.
 
 ## Publish on schedule
 
-`publish-queue` shows what is due and can notify one endpoint. A cron job can do the publishing:
+`publish-queue` shows what is due and can notify one endpoint. The page sends its due list once and
+not again until the list changes, and each notice carries a `noticeId`, so the host can ignore a
+retry of a notice it already handled. A cron job can do the publishing:
 
 ```bash
 node scripts/publish-worker.mjs --queue queue.json \
