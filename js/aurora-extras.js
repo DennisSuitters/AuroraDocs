@@ -816,5 +816,6 @@
     var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
   };
 
+  AuroraDocs.escapeText = escapeText;
   AuroraDocs.EXTRA_FEATURES = EXTRA_FEATURES;
 })(window.AuroraDocs);

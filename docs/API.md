@@ -474,6 +474,18 @@ editor.addCommand({
 });
 ```
 
+Read-only mode turns off every toolbar command except the view-only ones (`readOnly`, `print`,
+  `fullscreen`, `save`). A command that must still open, for example a review panel that can move a
+  page out of a locked state, opts in with `keepWhenReadOnly: true`:
+
+```js
+editor.addCommand({
+  name: 'review',
+  keepWhenReadOnly: true,   // still available while the page is read-only
+  run: function (ed) { ed.openModal('workflow'); }
+});
+```
+
 A button shows the icon named by its `icon` field, from `iconPath`, when one is given. Otherwise it
   uses the command's own name, so a command called `templates` shows `icons/templates.svg`. A
   command with no matching file shows its text label instead. An icon is fetched the first time a

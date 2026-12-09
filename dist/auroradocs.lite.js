@@ -7958,7 +7958,10 @@
         else btn.classList.toggle('aurora-on', on);
       }
       var blocked = self.mode === 'code' && !cmd.handlesCode && !cmd.codeFallback;
-      var keep = cmd.name === 'readOnly' || cmd.name === 'print' || cmd.name === 'fullscreen' || cmd.name === 'save';
+      // A command that can move a locked page out of its state, such as the workflow panel in
+      // review, opts in; every other command is off while read-only.
+      var keep = cmd.name === 'readOnly' || cmd.name === 'print' || cmd.name === 'fullscreen'
+        || cmd.name === 'save' || cmd.keepWhenReadOnly === true;
       if (blocked || (self._readOnly && !keep)) btn.disabled = true;
       else if (cmd.enabled) {
         var ok = true;
@@ -11157,6 +11160,7 @@
     var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
   };
 
+  AuroraDocs.escapeText = escapeText;
   AuroraDocs.EXTRA_FEATURES = EXTRA_FEATURES;
 })(window.AuroraDocs);
 

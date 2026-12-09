@@ -8724,7 +8724,10 @@
         else btn.classList.toggle('aurora-on', on);
       }
       var blocked = self.mode === 'code' && !cmd.handlesCode && !cmd.codeFallback;
-      var keep = cmd.name === 'readOnly' || cmd.name === 'print' || cmd.name === 'fullscreen' || cmd.name === 'save';
+      // A command that can move a locked page out of its state, such as the workflow panel in
+      // review, opts in; every other command is off while read-only.
+      var keep = cmd.name === 'readOnly' || cmd.name === 'print' || cmd.name === 'fullscreen'
+        || cmd.name === 'save' || cmd.keepWhenReadOnly === true;
       if (blocked || (self._readOnly && !keep)) btn.disabled = true;
       else if (cmd.enabled) {
         var ok = true;
@@ -11923,6 +11926,7 @@
     var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
   };
 
+  AuroraDocs.escapeText = escapeText;
   AuroraDocs.EXTRA_FEATURES = EXTRA_FEATURES;
 })(window.AuroraDocs);
 
@@ -13099,6 +13103,8 @@
  * `requires` and calls the global:
  *
  *   AuroraContentIndex.load(url)        Promise of parsed JSON, or null on any failure
+ *   AuroraContentIndex.rows(data, key)  the array in an index reply: data itself, or data[key]
+ *   AuroraContentIndex.source(read, parse)  one cached index read; a failed read is not cached
  *   AuroraContentIndex.text(v, max)     trimmed string, capped at max characters
  *   AuroraContentIndex.id(v)            true for a simple id: a-z, 0-9, _ and -
  *   AuroraContentIndex.sitePath(v, okEmpty)  a /path or an absolute http(s) URL
@@ -13108,6 +13114,10 @@
  *   AuroraContentIndex.make(tag, attrs, text)  an element; attrs may carry `text` and `hidden`
  *   AuroraContentIndex.escapeHtml(v)    & < > " escaped for an attribute or text node
  *   AuroraContentIndex.picker(api, opts)  a single-select list dialog: search, list, arrows, pick
+ *
+ * picker() options include `searchUrl`: a string with a {q} placeholder, or a function(q) that
+ * returns a URL. When set and the query has two or more characters, the dialog asks that URL for
+ * { items: [...] } and shows the reply. A failed request keeps the local rows.
  */
 (function (AuroraDocs) {
   'use strict';
@@ -13129,6 +13139,12 @@
 
   function text(value, max) {
     return String(value == null ? '' : value).trim().slice(0, max);
+  }
+
+  /** An index reply is either the row array or an object with the rows under one key. */
+  function rows(data, key) {
+    if (Array.isArray(data)) return data;
+    return data && Array.isArray(data[key]) ? data[key] : [];
   }
 
   function id(value) {
@@ -13174,10 +13190,9 @@
     return at < 0 ? '' : clean.slice(0, at + 1);
   }
 
+  /** The editor's one escaping helper; `escapeHtml` stays the name the CMS plugins call. */
   function escapeHtml(value) {
-    return String(value).replace(/[&<>"]/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
-    });
+    return AuroraDocs.escapeText(value);
   }
 
   /** Reads one same-origin JSON file; a network, status or parse failure resolves to null. */
@@ -13187,7 +13202,30 @@
         if (!response.ok) throw new Error('HTTP ' + response.status);
         return response.json();
       })
-      .then(function (data) { return data; }, function () { return null; });
+      .catch(function () { return null; });
+  }
+
+  /**
+   * One cached read of an index. `read` resolves the reply and `parse` turns it into rows; a
+   * failed read (`null`) is not cached, so the next open tries again.
+   */
+  function source(read, parse) {
+    var list = null, loading = null;
+    function load() {
+      if (list) return Promise.resolve(list);
+      if (loading) return loading;
+      loading = read().then(function (data) {
+        if (data === null) { loading = null; return null; }
+        list = parse(data);
+        return list;
+      });
+      return loading;
+    }
+    return {
+      load: load,
+      rows: function () { return list; },
+      refresh: function () { list = null; loading = null; return load(); }
+    };
   }
 
   /**
@@ -13202,10 +13240,12 @@
     });
     var msg = make('p', { class: opts.msgClass, role: 'status' });
     var list = make('div', { class: opts.listClass, role: 'list' });
-    if (opts.listStyle) list.style.cssText = opts.listStyle;
     var cancel = make('button', { type: 'button', class: 'aurora-secondary', text: t(opts.cancelKey) });
     var primary = make('button', { type: 'button', class: 'aurora-primary', text: t(opts.primaryKey) });
     var selected = null;
+    var baseItems = [];
+    var timer = null;
+    var ticket = 0;
     primary.disabled = true;
     api.body.appendChild(search);
     api.body.appendChild(msg);
@@ -13224,7 +13264,38 @@
       primary.disabled = false;
     }
 
-    function filter() {
+    /** The URL for a query, or '' when remote search is not configured. */
+    function urlFor(query) {
+      if (typeof opts.searchUrl === 'function') return opts.searchUrl(query) || '';
+      if (typeof opts.searchUrl === 'string' && opts.searchUrl) {
+        if (opts.searchUrl.indexOf('{q}') >= 0) return opts.searchUrl.replace('{q}', encodeURIComponent(query));
+        return opts.searchUrl + (opts.searchUrl.indexOf('?') >= 0 ? '&q=' : '?q=') + encodeURIComponent(query);
+      }
+      return '';
+    }
+
+    /** Builds the rows without reading the box, so a filter can reuse them. */
+    function fill(items) {
+      selected = null;
+      primary.disabled = true;
+      list.textContent = '';
+      if (!items.length) { state(opts.emptyKey); return; }
+      state('');
+      items.forEach(function (item) {
+        var button = opts.row(item, select);
+        button._item = item;
+        list.appendChild(button);
+      });
+    }
+
+    function render(items) {
+      baseItems = items;
+      fill(items);
+      search.focus();
+    }
+
+    /** Hides the rows that do not match the current query. */
+    function applyLocal() {
       var query = search.value.trim().toLowerCase(), shown = 0;
       Array.prototype.forEach.call(list.children, function (button) {
         var match = !query || opts.textOf(button._item).toLowerCase().indexOf(query) >= 0;
@@ -13235,26 +13306,41 @@
       else if (list.children.length) state('');
     }
 
-    function render(items) {
-      list.textContent = '';
-      if (!items.length) { state(opts.emptyKey); return; }
-      state('');
-      items.forEach(function (item) {
-        var button = opts.row(item, select);
-        button._item = item;
-        list.appendChild(button);
-      });
-      search.focus();
+    /** Shows rows from the server; a stale reply or a bad shape leaves the local rows in place. */
+    function remote(url) {
+      var mine = ++ticket;
+      fetch(url, { credentials: 'same-origin', cache: 'no-store' })
+        .then(function (response) {
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          return response.json();
+        })
+        .then(function (data) {
+          if (mine !== ticket) return;
+          if (!data || !Array.isArray(data.items)) return;
+          if (!data.items.length) { list.textContent = ''; state(opts.noResultsKey); return; }
+          fill(data.items);
+        }, function () { /* keep the local rows */ });
+    }
+
+    function filter() {
+      var query = search.value.trim();
+      fill(baseItems);
+      applyLocal();
+      if (timer) clearTimeout(timer);
+      ticket++;
+      var url = query.length >= 2 ? urlFor(query) : '';
+      if (!url) return;
+      timer = setTimeout(function () { remote(url); }, 250);
     }
 
     function loadInto() {
       search.disabled = true;
       primary.disabled = true;
       state(opts.loadingKey);
-      opts.load().then(function (items) {
+      opts.load().then(function (rows) {
         search.disabled = false;
-        if (!items) { state(opts.loadErrorKey); return; }
-        render(items);
+        if (!rows) { state(opts.loadErrorKey); return; }
+        render(rows);
       });
     }
 
@@ -13275,6 +13361,7 @@
   window.AuroraContentIndex = {
     make: make,
     text: text,
+    rows: rows,
     id: id,
     assetSrc: assetSrc,
     sitePath: sitePath,
@@ -13282,6 +13369,7 @@
     folderOf: folderOf,
     escapeHtml: escapeHtml,
     load: load,
+    source: source,
     picker: picker
   };
 })(window.AuroraDocs);
@@ -16476,9 +16564,16 @@
  *                              token: sent as X-Revisions-Token when the endpoint requires one
  *                              headers: extra request headers
  *
- * Server requests are POSTs with four fields: id (row id), t (table), c (column) and
- * da (for save: the revision HTML; for get and remove: the revision's id). The action goes
- * in a fifth field, a: list, get, save or remove.
+ * A snapshot also keeps the CMS data beside the HTML: every editor data key that starts with
+ * 'cms.' (page metadata, workflow, slug history, translations, relations). Restoring a snapshot
+ * puts that data back and clears CMS keys the snapshot did not have, so an old body cannot end
+ * up with a newer slug, tags or workflow state. Other data keys are never touched. A revision
+ * saved before this change has no data and restores the HTML only.
+ *
+ * Server requests are POSTs with these fields: id (row id), t (table), c (column),
+ * da (for save: the revision HTML; for get and remove: the revision's id) and a, the action:
+ * list, get, save or remove. A save also sends dd: the CMS data as a JSON object. Get returns
+ * dd when the row has it; an old row without dd restores the HTML only.
  *
  * Also exposes api.snapshot(label), api.list(), api.restore(id), api.remove(id),
  * api.refresh() (server mode: reload the list) and api.ready (a Promise, resolved once the
@@ -16563,14 +16658,47 @@
         seq = list.reduce(function (m, r) { return Math.max(m, r.id); }, seq);
       }
 
-      // Posts id, t, c, da and the action a to the server. Resolves with the parsed JSON, or rejects.
+      /** Deep copy of the editor data keys a snapshot should carry: the CMS keys only. */
+      function cmsData() {
+        var out = {};
+        var all = {};
+        try { all = ed.getData() || {}; } catch (e) { return out; }
+        Object.keys(all).forEach(function (key) {
+          if (key.indexOf('cms.') !== 0) return;
+          try { out[key] = JSON.parse(JSON.stringify(all[key])); } catch (e) { /* skip a value JSON cannot hold */ }
+        });
+        return out;
+      }
+
+      /**
+       * Puts snapshot CMS data back. A CMS key the snapshot did not have is set to null, so data
+       * added after the snapshot does not survive the restore. Non-CMS keys are left alone.
+       */
+      function applyData(data) {
+        if (!data || typeof data !== 'object') return;
+        try {
+          var current = ed.getData() || {};
+          Object.keys(current).forEach(function (key) {
+            if (key.indexOf('cms.') === 0 && !Object.prototype.hasOwnProperty.call(data, key)) ed.setData(key, null);
+          });
+          Object.keys(data).forEach(function (key) {
+            if (key.indexOf('cms.') !== 0) return;
+            var value;
+            try { value = JSON.parse(JSON.stringify(data[key])); } catch (e) { return; }
+            ed.setData(key, value);
+          });
+        } catch (e) { /* a host data setter must not break the restore */ }
+      }
+
+      // Posts id, t, c, da, dd and the action a to the server. Resolves with the parsed JSON, or rejects.
       // da is the revision HTML for save, the revision id for get and remove, and empty for list.
-      function call(action, da) {
+      function call(action, da, dd) {
         var body = new FormData();
         body.append('id', srv.id);
         body.append('t', srv.table);
         body.append('c', srv.column);
         body.append('da', da === undefined || da === null ? '' : String(da));
+        if (dd !== undefined) body.append('dd', dd);
         body.append('a', action);
         var headers = Object.assign({}, srv.headers);
         if (srv.token) headers['X-Revisions-Token'] = srv.token;
@@ -16615,14 +16743,14 @@
         if (srv) {
           // The server sets the label from the save time and applies the revision limit.
           // Reload the list after saving so the page shows what the database holds.
-          call('save', html).then(function (data) {
+          call('save', html, JSON.stringify(cmsData())).then(function (data) {
             lastSaved = html;
             setList(data.revisions || list);
             ed.emit('revision', { id: data.id, label: data.label });
           }).catch(failed);
           return { id: null, label: text, pending: true };
         }
-        var rev = { id: ++seq, label: text, at: Date.now(), html: html };
+        var rev = { id: ++seq, label: text, at: Date.now(), html: html, data: cmsData() };
         list.unshift(rev);
         if (list.length > cfg.max) list.length = cfg.max;
         lastSaved = html;
@@ -16676,6 +16804,10 @@
             ed._pushHistory();
             ed.setHTML(data.da || '');
             ed.afterEdit();
+            if (data.dd) {
+              try { applyData(typeof data.dd === 'string' ? JSON.parse(data.dd) : data.dd); }
+              catch (e) { /* an old or broken row restores the HTML only */ }
+            }
             ed.notify(ed.t('revRestored'), 'info');
             return true;
           }).catch(function (err) { failed(err); return false; });
@@ -16685,6 +16817,7 @@
         ed._pushHistory();
         ed.setHTML(rev.html);
         ed.afterEdit();
+        applyData(rev.data);
         ed.notify(ed.t('revRestored'), 'info');
         return true;
       }
@@ -21686,12 +21819,19 @@
  * Problems are marked in place with an outline and a tip, the same way the SEO plugin marks
  * its findings. The marks are never saved: getHTML() returns the content without them.
  *
+ * With an index, each site link is compared with the pages in the CMS index. A link to a page
+ * whose status is not in indexStatuses is reported as a draft link, and a site path with no page
+ * in the index is reported as missing. A published match counts in report.ok. File links, external
+ * addresses and in-page anchors are not compared with the index.
+ *
  * Options:
  *   checkRemote: false   also request http(s) links (off by default)
  *   maxRemote: 25        most links requested in one run
  *   timeoutMs: 6000      how long each request may take
  *   checkPolicy: true    report links the current markup profile cannot carry
- *   onReport: fn(report) called with { broken, unsafe, unknown, policy, ok } after each run
+ *   onReport: fn(report) called with { broken, unsafe, unknown, policy, draft, missing, ok }
+ *   index: null          a page-index URL, or an array of { title, slug, url, path, status }
+ *   indexStatuses: ['published']  statuses a linked page may have
  *
  * Public API (editor.getPlugin('link-check')):
  *   run(options)  checks now; options.remote overrides checkRemote; resolves to the report
@@ -21712,7 +21852,9 @@
       linkCheckChecking: 'Checking links…',
       linkCheckDone: 'Link check finished',
       linkCheckNone: 'No problems found',
-      linkCheckPolicy: 'This {type} link is not available in {markup} markup'
+      linkCheckPolicy: 'This {type} link is not available in {markup} markup',
+      linkCheckDraft: 'This page links to a {status} page',
+      linkCheckMissingPage: 'No page in the index has this address'
     },
     de: {
       linkCheckButton: 'Links prüfen',
@@ -21725,7 +21867,9 @@
       linkCheckChecking: 'Links werden geprüft…',
       linkCheckDone: 'Linkprüfung abgeschlossen',
       linkCheckNone: 'Keine Probleme gefunden',
-      linkCheckPolicy: 'Dieser Linktyp ({type}) ist in {markup}-Markup nicht verfügbar'
+      linkCheckPolicy: 'Dieser Linktyp ({type}) ist in {markup}-Markup nicht verfügbar',
+      linkCheckDraft: 'Diese Seite verlinkt auf eine Seite mit Status {status}',
+      linkCheckMissingPage: 'Keine Seite im Index hat diese Adresse'
     }
   };
 
@@ -21777,14 +21921,102 @@
     return allowed.indexOf(type) < 0 ? type : null;
   }
 
+  /** One path form for a link and an index page: no query, no hash, no trailing slash. */
+  function normalisePath(path) {
+    var clean = String(path).replace(/\/{2,}/g, '/').replace(/\/+$/, '');
+    return clean || '/';
+  }
+
+  /** A site path from a link, or null for an external address, an anchor or a file. */
+  function sitePath(href) {
+    var value = String(href || '').trim();
+    if (!value || value.charAt(0) === '#' || value.slice(0, 2) === '//') return null;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return null;
+    var path = value.split('#')[0].split('?')[0];
+    if (!path) return null;
+    if (path.charAt(0) !== '/') {
+      if (path.slice(0, 2) !== './') return null;
+      path = '/' + path.slice(2);
+    }
+    if (/\.[a-z0-9]{1,8}$/i.test(path)) return null;
+    return normalisePath(path);
+  }
+
+  /** One path form for a page value that may be a slug, a path or an absolute URL. */
+  function pagePath(value) {
+    if (typeof value !== 'string' || !value) return null;
+    var path = value;
+    if (/^https?:\/\//i.test(path)) {
+      try { path = new URL(path).pathname; } catch (e) { return null; }
+    }
+    if (path.charAt(0) !== '/') path = '/' + path;
+    return normalisePath(path);
+  }
+
+  /** Page lookup by path. A slug, a url and a path all map to the same page. */
+  function pageMap(pages) {
+    var map = Object.create(null);
+    pages.forEach(function (page) {
+      if (!page || typeof page !== 'object') return;
+      ['url', 'path', 'slug'].forEach(function (key) {
+        var path = pagePath(page[key]);
+        if (path && !map[path]) map[path] = page;
+      });
+    });
+    return map;
+  }
+
   AuroraDocs.registerPlugin({
     name: 'link-check',
     displayName: 'Link checker',
     strings: strings,
     init: function (ed, opts) {
-      var cfg = Object.assign({ checkRemote: false, maxRemote: 25, timeoutMs: 6000, checkPolicy: true, onReport: null }, opts || {});
+      var cfg = Object.assign({ checkRemote: false, maxRemote: 25, timeoutMs: 6000, checkPolicy: true,
+        onReport: null, index: null, indexStatuses: ['published'] }, opts || {});
       var t = function (k, v) { return ed.t(k, v); };
       var running = false;
+      var indexPromise = null;
+
+      /** The index as an array, loaded once. A failure resolves to null and sends no toast. */
+      function indexPages() {
+        if (Array.isArray(cfg.index)) return Promise.resolve(cfg.index);
+        if (!cfg.index) return Promise.resolve(null);
+        if (!indexPromise) {
+          // The manifest makes content-index a requirement, so its read is the only one used.
+          indexPromise = AuroraContentIndex.load(String(cfg.index)).then(function (data) {
+            return data == null ? null : AuroraContentIndex.rows(data, 'pages');
+          });
+        }
+        return indexPromise;
+      }
+
+      /** Compares every site link with the index and marks drafts and missing pages. */
+      function checkIndex(pages, all, ids, report) {
+        var map = pageMap(pages);
+        var allowed = (Array.isArray(cfg.indexStatuses) ? cfg.indexStatuses : ['published'])
+          .map(function (value) { return String(value).toLowerCase(); });
+        all.forEach(function (a) {
+          var href = a.getAttribute('href') || '';
+          if (localProblem(a, ids)) return;
+          var path = sitePath(href);
+          if (!path) return;
+          var page = map[path];
+          if (!page) {
+            mark(a, 'missing', t('linkCheckMissingPage'));
+            report.missing.push({ text: a.textContent.trim().slice(0, 80), href: href });
+            return;
+          }
+          var status = String(page.status || 'published').toLowerCase();
+          if (allowed.indexOf(status) >= 0) { report.ok++; return; }
+          mark(a, 'draft', t('linkCheckDraft', { status: status }));
+          report.draft.push({
+            text: a.textContent.trim().slice(0, 80),
+            href: href,
+            title: typeof page.title === 'string' ? page.title : '',
+            status: status
+          });
+        });
+      }
 
       function links() { return Array.prototype.slice.call(ed.editable.querySelectorAll('a')); }
       function idList() {
@@ -21835,7 +22067,7 @@
         running = true;
         clear();
         var remote = options && typeof options.remote === 'boolean' ? options.remote : cfg.checkRemote;
-        var report = { broken: [], unsafe: [], unknown: [], policy: [], ok: 0 };
+        var report = { broken: [], unsafe: [], unknown: [], policy: [], draft: [], missing: [], ok: 0 };
         var ids = idList();
         var all = links();
 
@@ -21866,8 +22098,14 @@
             && !(cfg.checkPolicy && policyProblem((a.getAttribute('href') || '').trim(), ed));
         }).slice(0, cfg.maxRemote) : [];
 
-        // Remote checks run one at a time, so a slow site cannot flood the page with requests.
+        // The index checks run first; remote requests then run one at a time, so a slow site
+        // cannot flood the page with requests.
         var chain = Promise.resolve();
+        if (cfg.index && all.length) {
+          chain = indexPages().then(function (pages) {
+            if (pages) checkIndex(pages, all, ids, report);
+          });
+        }
         remoteLinks.forEach(function (a) {
           chain = chain.then(function () {
             return probe(a.getAttribute('href').trim()).then(function (state) {
@@ -21886,7 +22124,7 @@
         });
 
         return chain.then(function () {
-          if (remoteLinks.length || all.length) ed.editable.classList.add('aurora-link-marks-on');
+          if (remoteLinks.length || all.length || report.draft.length || report.missing.length) ed.editable.classList.add('aurora-link-marks-on');
           running = false;
           if (typeof cfg.onReport === 'function') cfg.onReport.call(ed, report);
           return report;
@@ -24158,14 +24396,21 @@
  * Options (pluginOptions.contentMeta):
  *   suggestions: []   tag suggestions shown in a datalist; no network request is made
  *   prefix: ''        reserved for a host that prefixes slugs; this plugin does not apply it
+ *   terms: []         initial shared terms, used only when cms.taxonomy is empty
+ *   termsUrl: ''      same-origin JSON {terms:[...]} read once when cms.taxonomy is empty
  *
  * Public API (editor.getPlugin('content-meta')):
  *   get()             a copy of the stored metadata
  *   set(values)       validates and stores values; returns false when a value is invalid
  *   asJSON()          { slug, excerpt, canonical, socialImage, tags: [] }
+ *   terms()           a copy of the shared term list
+ *   setTerms(values)  validates and stores the whole term list; false when it is invalid
  *
  * The dialog validates a slug as lower-case words joined by single hyphens, and both URLs as
- * absolute http(s). An empty value is allowed for every field.
+ * absolute http(s). An empty value is allowed for every field. It also shows a search and share
+ * preview and manages the shared term list stored in cms.taxonomy.
+ *
+ * Events: `contentmeta:change` with the new metadata, `taxonomy:change` with {terms}.
  */
 (function (AuroraDocs) {
   'use strict';
@@ -24185,7 +24430,14 @@
       contentMetaInvalidUrl: 'Enter a full http:// or https:// URL, or leave the field empty.',
       contentMetaSaved: 'Page metadata saved.',
       contentMetaSave: 'Save',
-      contentMetaCancel: 'Cancel'
+      contentMetaCancel: 'Cancel',
+      contentMetaPreview: 'Search and share preview',
+      contentMetaPreviewHint: 'This is how the title, address and excerpt can appear.',
+      contentMetaTerms: 'Shared terms',
+      contentMetaTermsHint: 'These terms are offered on every page that uses this list.',
+      contentMetaTermAdd: 'Add term',
+      contentMetaTermRemove: 'Remove',
+      contentMetaTermPlaceholder: 'New term'
     },
     de: {
       contentMetaBtn: 'Seiten-Metadaten',
@@ -24201,12 +24453,21 @@
       contentMetaInvalidUrl: 'Geben Sie eine vollständige http://- oder https://-URL ein, oder lassen Sie das Feld leer.',
       contentMetaSaved: 'Seiten-Metadaten gespeichert.',
       contentMetaSave: 'Speichern',
-      contentMetaCancel: 'Abbrechen'
+      contentMetaCancel: 'Abbrechen',
+      contentMetaPreview: 'Such- und Teilen-Vorschau',
+      contentMetaPreviewHint: 'So können Titel, Adresse und Teaser erscheinen.',
+      contentMetaTerms: 'Gemeinsame Begriffe',
+      contentMetaTermsHint: 'Diese Begriffe werden auf jeder Seite mit dieser Liste angeboten.',
+      contentMetaTermAdd: 'Begriff hinzufügen',
+      contentMetaTermRemove: 'Entfernen',
+      contentMetaTermPlaceholder: 'Neuer Begriff'
     }
   };
 
   var SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
   var KEY = 'cms.meta';
+  var TERM_KEY = 'cms.taxonomy';
+  var TERM_MAX = 100;
 
   function isHttpUrl(value) {
     if (!value) return true;
@@ -24234,6 +24495,22 @@
       seen[key] = true;
       out.push(tag);
     });
+    return out;
+  }
+
+  /** A valid term list, trimmed and de-duplicated, or null when the value is not a list. */
+  function termsOf(value) {
+    var list = Array.isArray(value) ? value : (value && typeof value === 'object' && Array.isArray(value.terms) ? value.terms : null);
+    if (!list) return null;
+    var seen = Object.create(null), out = [];
+    for (var i = 0; i < list.length && out.length < TERM_MAX; i++) {
+      if (typeof list[i] !== 'string') return null;
+      var term = text(list[i], 64);
+      var key = term.toLowerCase();
+      if (!term || seen[key]) continue;
+      seen[key] = true;
+      out.push(term);
+    }
     return out;
   }
 
@@ -24271,7 +24548,8 @@
       // The core passes pluginOptions['content-meta']; the documented camelCase key is accepted
       // too, so a host can keep option names in the style of the plugin's public name.
       var all = (ed.options && ed.options.pluginOptions) || {};
-      var cfg = Object.assign({ prefix: '', suggestions: [] }, all['content-meta'] || {}, all.contentMeta || {}, opts || {});
+      var cfg = Object.assign({ prefix: '', suggestions: [], terms: [], termsUrl: '' },
+        all['content-meta'] || {}, all.contentMeta || {}, opts || {});
       var t = function (key) { return ed.t(key); };
       var suggestions = (Array.isArray(cfg.suggestions) ? cfg.suggestions : [])
         .map(function (s) { return text(s, 64); }).filter(Boolean);
@@ -24286,6 +24564,29 @@
         ed.setData(KEY, clean);
         ed.emit('contentmeta:change', copy(clean));
         return true;
+      }
+
+      function storedTerms() { return termsOf(ed.getData(TERM_KEY)) || []; }
+
+      function setTerms(values) {
+        var list = termsOf(values);
+        if (!list) return false;
+        ed.setData(TERM_KEY, { terms: list });
+        ed.emit('taxonomy:change', { terms: list.slice() });
+        return true;
+      }
+
+      // A host may pass the shared list as an option or point at a JSON file. Both only fill an
+      // empty store, so a list the editor already saved always wins.
+      var optionTerms = termsOf(cfg.terms);
+      if (!storedTerms().length && optionTerms && optionTerms.length) setTerms(optionTerms);
+      if (!storedTerms().length && cfg.termsUrl) {
+        fetch(String(cfg.termsUrl), { credentials: 'same-origin', cache: 'no-cache' })
+          .then(function (response) { return response.ok ? response.json() : null; })
+          .then(function (data) {
+            if (!storedTerms().length) setTerms(data && data.terms);
+          })
+          .catch(function () { /* an unavailable term list leaves the stored list alone */ });
       }
 
       ed.addCommand({
@@ -24356,17 +24657,33 @@
         tagInput.className = 'aurora-cm-tags';
         tagInput.value = values.tags.join(', ');
         tagInput.autocomplete = 'off';
-        if (suggestions.length) {
-          var listId = 'aurora-cm-tags-' + n;
-          var list = document.createElement('datalist');
-          list.id = listId;
-          suggestions.forEach(function (s) {
-            var option = document.createElement('option');
-            option.value = s;
-            list.appendChild(option);
+
+        // The datalist offers the host suggestions plus the shared terms. It grows when a term is
+        // added in the same dialog, so the tag field always sees the current list.
+        var datalist = null;
+        function renderTermList() {
+          var names = suggestions.slice();
+          var seen = Object.create(null);
+          names.forEach(function (name) { seen[name.toLowerCase()] = true; });
+          storedTerms().forEach(function (term) {
+            if (seen[term.toLowerCase()]) return;
+            seen[term.toLowerCase()] = true;
+            names.push(term);
           });
-          tagInput.setAttribute('list', listId);
-          api.body.appendChild(list);
+          if (!datalist) {
+            if (!names.length) return;
+            var listId = 'aurora-cm-tags-' + n;
+            datalist = document.createElement('datalist');
+            datalist.id = listId;
+            tagInput.setAttribute('list', listId);
+            api.body.appendChild(datalist);
+          }
+          datalist.textContent = '';
+          names.forEach(function (name) {
+            var option = document.createElement('option');
+            option.value = name;
+            datalist.appendChild(option);
+          });
         }
 
         api.body.appendChild(field('contentMetaSlug', 'contentMetaSlugHint', slug));
@@ -24374,6 +24691,118 @@
         api.body.appendChild(field('contentMetaCanonical', null, canonical));
         api.body.appendChild(field('contentMetaSocialImage', null, social));
         api.body.appendChild(field('contentMetaTags', 'contentMetaTagsHint', tagInput));
+        renderTermList();
+
+        // A small preview of the search result or share card, so bad metadata is visible before save.
+        var preview = document.createElement('section');
+        preview.className = 'aurora-cm-preview';
+        var previewLabel = document.createElement('h3');
+        previewLabel.textContent = t('contentMetaPreview');
+        var previewTitle = document.createElement('div');
+        previewTitle.className = 'aurora-cm-preview-title';
+        var previewUrl = document.createElement('div');
+        previewUrl.className = 'aurora-cm-preview-url';
+        var previewExcerpt = document.createElement('div');
+        previewExcerpt.className = 'aurora-cm-preview-excerpt';
+        var previewHint = document.createElement('p');
+        previewHint.className = 'aurora-cm-hint';
+        previewHint.textContent = t('contentMetaPreviewHint');
+        preview.appendChild(previewLabel);
+        preview.appendChild(previewTitle);
+        preview.appendChild(previewUrl);
+        preview.appendChild(previewExcerpt);
+        preview.appendChild(previewHint);
+
+        function previewTitleText() {
+          var own = String((ed.options && ed.options.title) || '').trim();
+          var heading = ed.editable.querySelector('h1');
+          var headingText = heading ? heading.textContent.trim() : '';
+          return own || headingText || String(slug.value).trim() || 'Untitled';
+        }
+
+        function paintPreview() {
+          previewTitle.textContent = previewTitleText();
+          previewUrl.textContent = canonical.value.trim() && isHttpUrl(canonical.value.trim())
+            ? canonical.value.trim()
+            : 'https://example.com/' + text(slug.value, 200);
+          var summary = excerpt.value.trim() || ed.getText().replace(/\s+/g, ' ').trim();
+          previewExcerpt.textContent = summary.slice(0, 160);
+        }
+
+        slug.addEventListener('input', paintPreview);
+        excerpt.addEventListener('input', paintPreview);
+        canonical.addEventListener('input', paintPreview);
+        paintPreview();
+
+        // The shared term list is saved at once, so it is available on other pages without a save.
+        var termsBox = document.createElement('section');
+        termsBox.className = 'aurora-cm-terms';
+        var termsTitle = document.createElement('h3');
+        termsTitle.textContent = t('contentMetaTerms');
+        var termsHint = document.createElement('p');
+        termsHint.className = 'aurora-cm-hint';
+        termsHint.textContent = t('contentMetaTermsHint');
+        var termsList = document.createElement('ul');
+        termsList.className = 'aurora-cm-terms-list';
+        var termInput = document.createElement('input');
+        termInput.type = 'text';
+        termInput.className = 'aurora-cm-term-input';
+        termInput.placeholder = t('contentMetaTermPlaceholder');
+        termInput.setAttribute('aria-label', t('contentMetaTermPlaceholder'));
+        var addTerm = document.createElement('button');
+        addTerm.type = 'button';
+        addTerm.className = 'aurora-cm-term-add aurora-secondary';
+        addTerm.textContent = t('contentMetaTermAdd');
+
+        function paintTerms() {
+          termsList.textContent = '';
+          storedTerms().forEach(function (term) {
+            var item = document.createElement('li');
+            var name = document.createElement('span');
+            name.textContent = term;
+            var remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'aurora-cm-term-remove aurora-secondary';
+            remove.textContent = t('contentMetaTermRemove');
+            remove.setAttribute('aria-label', t('contentMetaTermRemove') + ': ' + term);
+            remove.addEventListener('click', function () {
+              setTerms(storedTerms().filter(function (value) { return value !== term; }));
+              paintTerms();
+            });
+            item.appendChild(name);
+            item.appendChild(remove);
+            termsList.appendChild(item);
+          });
+          renderTermList();
+        }
+
+        function addTermNow() {
+          var value = text(termInput.value, 64);
+          if (!value) return;
+          if (setTerms(storedTerms().concat([value]))) {
+            termInput.value = '';
+            paintTerms();
+          }
+        }
+
+        addTerm.addEventListener('click', addTermNow);
+        termInput.addEventListener('keydown', function (event) {
+          if (event.key === 'Enter') { event.preventDefault(); addTermNow(); }
+        });
+        // The input takes the row, the button keeps its own width.
+        var termRow = document.createElement('div');
+        termRow.className = 'aurora-cm-term-row';
+        termRow.appendChild(termInput);
+        termRow.appendChild(addTerm);
+
+        termsBox.appendChild(termsTitle);
+        termsBox.appendChild(termsHint);
+        termsBox.appendChild(termsList);
+        termsBox.appendChild(termRow);
+        paintTerms();
+
+        api.body.appendChild(preview);
+        api.body.appendChild(termsBox);
 
         var status = document.createElement('p');
         status.className = 'aurora-tpl-status';
@@ -24457,7 +24886,9 @@
           if (!valid(next)) return false;
           return save(next);
         },
-        asJSON: function () { return copy(stored()); }
+        asJSON: function () { return copy(stored()); },
+        terms: function () { return storedTerms(); },
+        setTerms: setTerms
       };
     },
     destroy: function () { /* the toolbar button is removed with the editor */ }
@@ -24799,8 +25230,13 @@
  * The saved HTML is unchanged.
  *
  * Options (pluginOptions.workflow):
- *   defaultStatus: 'draft'  status a new document starts in
- *   requireReviewer: false  publishing from in-review needs a reviewer name
+ *   defaultStatus: 'draft'      status a new document starts in
+ *   requireReviewer: false      publishing from in-review needs a reviewer name
+ *   lockStatuses: ['in-review'] statuses that make the editor read-only, so a reviewer's
+ *                               approved text cannot change under them
+ *
+ * The lock is the editor's own read-only mode. It changes no data: `cms.workflow` stays as it is.
+ * A read-only state set by the host is never released by this plugin.
  *
  * Public API (editor.getPlugin('workflow')):
  *   get()        a copy of the state
@@ -24808,6 +25244,7 @@
  *   status()     the current status
  *   publish()    marks the document published now; true when saved
  *   history()    the audit entries, newest first
+ *   locked()     true while this plugin holds the editor read-only
  *
  * Events: `workflow:change` with the new state.
  */
@@ -24844,6 +25281,7 @@
       workflowErrStatus: 'Unknown workflow status.',
       workflowErrSchedule: 'A scheduled document needs a publish time in the future.',
       workflowErrReviewer: 'Publishing a document in review needs a reviewer.',
+      workflowLocked: 'Editing is locked while the page is in review.',
       workflowAt: '{from} to {to}'
     },
     de: {
@@ -24866,6 +25304,7 @@
       workflowErrStatus: 'Unbekannter Workflow-Status.',
       workflowErrSchedule: 'Ein geplantes Dokument braucht eine Veröffentlichungszeit in der Zukunft.',
       workflowErrReviewer: 'Das Veröffentlichen eines Dokuments in Prüfung braucht eine Prüferin oder einen Prüfer.',
+      workflowLocked: 'Das Bearbeiten ist gesperrt, solange die Seite in Prüfung ist.',
       workflowAt: '{from} nach {to}'
     }
   };
@@ -24887,10 +25326,37 @@
     displayName: 'Publishing workflow',
     strings: strings,
     init: function (ed, opts) {
-      var cfg = Object.assign({ defaultStatus: 'draft', requireReviewer: false }, opts || {});
+      var cfg = Object.assign({ defaultStatus: 'draft', requireReviewer: false, lockStatuses: ['in-review'] }, opts || {});
+      // Only known statuses may lock the editor; any other value would silently do nothing.
+      var lockList = Array.isArray(cfg.lockStatuses) ? cfg.lockStatuses : ['in-review'];
+      cfg.lockStatuses = lockList.filter(function (s) { return STATUSES.indexOf(s) >= 0; });
       var t = function (k, v) { return ed.t(k, v); };
       var lastError = null;
+      var lockOn = false;
       var state = read();
+
+      /**
+       * Applies the read-only mode for the current status. The plugin claims the lock only when the
+       * editor is not already read-only, so a host that locked the page keeps control of it.
+       */
+      function syncLock() {
+        var should = cfg.lockStatuses.indexOf(state.status) >= 0;
+        if (should && !lockOn && !ed.isReadOnly()) {
+          ed.setReadOnly(true);
+          lockOn = ed.isReadOnly();
+        } else if (!should && lockOn) {
+          ed.setReadOnly(false);
+          lockOn = false;
+        }
+      }
+
+      // A host or a restored revision can write the key directly; keep the badge and lock in step.
+      ed.on('data', function (e) {
+        if (!e || e.key !== 'cms.workflow') return;
+        state = read();
+        paint();
+        syncLock();
+      });
 
       function read() {
         var saved = ed.getData('cms.workflow');
@@ -24928,6 +25394,7 @@
         ed.setData('cms.workflow', copy());
         ed.emit('workflow:change', copy());
         paint();
+        syncLock();
       }
 
       /** Validates one target state, without changing anything. */
@@ -24985,6 +25452,8 @@
         badge.title = t('workflowOpen') + ' · ' + statusLabel(state.status);
       }
 
+      syncLock();
+
       // A badge in the status bar is the always-visible part of the workflow: the toolbar button
       // opens the panel, the badge says where the document stands.
       var badge = make('span', { class: 'aurora-workflow-badge', 'aria-live': 'polite' });
@@ -25001,6 +25470,8 @@
         type: 'button',
         label: 'workflow',
         icon: 'revisions',
+        // The page is read-only in review, but this panel is how it leaves that state.
+        keepWhenReadOnly: true,
         run: function (editor) { editor.openModal('workflow', { title: 'workflowTitle' }); }
       });
 
@@ -25059,6 +25530,10 @@
         audit.style.overflow = 'auto';
 
         api.body.appendChild(line);
+        if (cfg.lockStatuses.indexOf(current.status) >= 0) {
+          api.body.appendChild(make('p', { class: 'aurora-workflow-locked', role: 'status',
+            text: t('workflowLocked') }));
+        }
         api.body.appendChild(field('workflowStatus', status));
         api.body.appendChild(field('workflowPublishAt', publishAt));
         api.body.appendChild(field('workflowReviewer', reviewer));
@@ -25093,7 +25568,8 @@
         set: set,
         status: function () { return state.status; },
         publish: publish,
-        history: function () { return state.audit.map(function (row) { return Object.assign({}, row); }); }
+        history: function () { return state.audit.map(function (row) { return Object.assign({}, row); }); },
+        locked: function () { return lockOn; }
       };
     },
     destroy: function () { /* the badge and command go with the editor */ }
@@ -25114,6 +25590,8 @@
  *
  * Options (pluginOptions.contentLinks):
  *   url: 'plugins/content-links/content/index.json'
+ *   searchUrl: ''   optional server search for large sites; {q} is replaced by the query, or
+ *                   '?q=' is appended. The reply is { items: [...] } with the same rows.
  *
  * Public API (editor.getPlugin('content-links')):
  *   pages()      Promise of the normalised entries
@@ -25164,26 +25642,13 @@
     strings: strings,
     init: function (ed, opts) {
       var all = (ed.options && ed.options.pluginOptions) || {};
-      var cfg = Object.assign({ url: DEFAULT_INDEX }, all.contentLinks || {}, all['content-links'] || {}, opts || {});
+      var cfg = Object.assign({ url: DEFAULT_INDEX, searchUrl: '' }, all.contentLinks || {}, all['content-links'] || {}, opts || {});
       var t = function (key) { return ed.t(key); };
-      var list = null;
-      var loading = null;
-
-      /** Reads the index once; a failed read resolves to null and is retried on the next open. */
-      function load() {
-        if (list) return Promise.resolve(list);
-        if (loading) return loading;
-        loading = AuroraContentIndex.load(cfg.url).then(function (data) {
-          if (data === null) { loading = null; return null; }
-          list = normalise(data);
-          return list;
-        });
-        return loading;
-      }
+      var index = AuroraContentIndex.source(function () { return AuroraContentIndex.load(cfg.url); }, normalise);
 
       /** Keeps only entries a CMS can link to, with one entry per id. */
       function normalise(data) {
-        var rows = Array.isArray(data) ? data : (data && Array.isArray(data.pages) ? data.pages : []);
+        var rows = AuroraContentIndex.rows(data, 'pages');
         var seen = Object.create(null);
         return rows.filter(function (row) {
           if (!row || typeof row !== 'object') return false;
@@ -25205,22 +25670,27 @@
         });
       }
 
+      /** Inserts one entry; a remote search result is checked as strictly as a loaded one. */
+      function insertItem(item) {
+        if (!item || typeof item !== 'object') return false;
+        if (!AuroraContentIndex.id(item.id) || typeof item.title !== 'string' || !item.title.trim()) return false;
+        if (!AuroraContentIndex.sitePath(item.path, false)) return false;
+        if (typeof ed._restoreRange === 'function') ed._restoreRange();
+        ed.insertHTML('<a href="' + escapeHtml(text(item.path, 500)) + '">' + escapeHtml(text(item.title, 120)) + '</a>');
+        ed.emit('content-links:insert', { id: item.id, path: item.path });
+        return true;
+      }
+
       function insert(id) {
-        return load().then(function (items) {
+        return index.load().then(function (items) {
           var wanted = String(id == null ? '' : id).toLowerCase();
           var item = (items || []).filter(function (page) { return page.id.toLowerCase() === wanted; })[0];
-          if (!item) return false;
-          if (typeof ed._restoreRange === 'function') ed._restoreRange();
-          ed.insertHTML('<a href="' + escapeHtml(item.path) + '">' + escapeHtml(item.title) + '</a>');
-          ed.emit('content-links:insert', { id: item.id, path: item.path });
-          return true;
+          return item ? insertItem(item) : false;
         });
       }
 
       function refresh() {
-        list = null;
-        loading = null;
-        return load().then(function (items) { return items ? items.slice() : []; });
+        return index.refresh().then(function (items) { return items ? items.slice() : []; });
       }
 
       ed.addCommand({
@@ -25238,7 +25708,6 @@
           searchClass: 'aurora-cl-search',
           msgClass: 'aurora-cl-msg',
           listClass: 'aurora-cl-list',
-          listStyle: 'margin:.75rem 0',
           searchKey: 'contentLinksSearch',
           placeholderKey: 'contentLinksSearchPlaceholder',
           loadingKey: 'contentLinksLoading',
@@ -25247,32 +25716,30 @@
           loadErrorKey: 'contentLinksLoadError',
           cancelKey: 'contentLinksCancel',
           primaryKey: 'contentLinksInsert',
-          load: load,
+          searchUrl: cfg.searchUrl || '',
+          load: index.load,
           textOf: function (item) { return item.title + ' ' + (item.summary || '') + ' ' + item.path; },
           row: function (item, select) {
             var button = make('button', {
               type: 'button', class: 'aurora-cl-item', role: 'listitem',
               'data-id': item.id, 'aria-pressed': 'false', 'aria-label': item.title
             });
-            button.style.cssText = 'display:block;width:100%;text-align:left;margin:0 0 .35rem';
             var title = make('span', { class: 'aurora-cl-title', text: item.title });
-            title.style.cssText = 'display:block;font-weight:600';
             var meta = make('span', { class: 'aurora-cl-meta', text: item.path + ' · ' + item.status });
-            meta.style.cssText = 'display:block;font-size:12px';
             button.appendChild(title);
             button.appendChild(meta);
             button.addEventListener('click', function () { select(item); });
             return button;
           },
           pick: function (item, dlg) {
-            insert(item.id).then(function (ok) { if (ok) dlg.close(); });
+            if (insertItem(item)) dlg.close();
           }
         });
       });
 
       return {
         pages: function () {
-          return load().then(function (items) { return items ? items.slice() : []; });
+          return index.load().then(function (items) { return items ? items.slice() : []; });
         },
         insert: insert,
         refresh: refresh
@@ -25299,6 +25766,7 @@
  *   current()     the slug in force now
  *   history()     the entries, newest first
  *   redirects()   [{ from: '/old-page', to: '/new-page' }] with the configured prefix
+ *   rules(format) server redirect rules: 'htaccess' (default), 'nginx' or 'json'
  *   reset()       clears the history, keeps the current slug
  *
  * Events: `slughistory:change` with the new record.
@@ -25316,6 +25784,9 @@
       slugHistoryAt: 'Changed {when}',
       slugHistoryClear: 'Clear history',
       slugHistoryCleared: 'Slug history cleared.',
+      slugHistoryRules: 'Redirect rules',
+      slugHistoryRulesHint: 'Your host writes these rules to its server configuration.',
+      slugHistoryFormat: 'Format',
       slugHistoryClose: 'Close'
     },
     de: {
@@ -25327,6 +25798,9 @@
       slugHistoryAt: 'Geändert {when}',
       slugHistoryClear: 'Verlauf löschen',
       slugHistoryCleared: 'Slug-Verlauf gelöscht.',
+      slugHistoryRules: 'Weiterleitungsregeln',
+      slugHistoryRulesHint: 'Ihr Host schreibt diese Regeln in die Serverkonfiguration.',
+      slugHistoryFormat: 'Format',
       slugHistoryClose: 'Schließen'
     }
   };
@@ -25353,6 +25827,7 @@
       cfg.max = number(cfg.max, 100, 1, 500);
       cfg.prefix = String(cfg.prefix == null ? '/' : cfg.prefix);
       var t = function (key, vars) { return ed.t(key, vars); };
+      var seq = 0;
       var state = read();
       var seed = metaSlug();
       if (seed) state.current = seed;
@@ -25423,11 +25898,34 @@
       ed.on('contentmeta:change', onChange);
       // destroy() runs outside init, so the listener is kept on the editor for it to remove.
       ed._slugHistoryOnChange = onChange;
+      // A restored revision sets the stored record directly; replace the cache without recording.
+      ed.on('data', function (e) {
+        if (e && e.key === KEY) state = read();
+      });
 
       function redirects() {
         return state.entries.map(function (row) {
           return { from: cfg.prefix + row.from, to: cfg.prefix + row.to };
         });
+      }
+
+      /**
+       * The redirects as server configuration. 'htaccess' is the default; an unknown format
+       * returns an empty string, so a host can test the name. An empty history has no rules.
+       */
+      function rules(format) {
+        var rows = redirects();
+        var kind = format || 'htaccess';
+        if (kind === 'json') return JSON.stringify(rows, null, 2);
+        if (!rows.length) return '';
+        if (kind === 'nginx') {
+          return rows.map(function (row) { return 'rewrite ^' + row.from + '/?$ ' + row.to + ' permanent;'; }).join('\n');
+        }
+        if (kind === 'htaccess') {
+          var lines = rows.map(function (row) { return 'Redirect 301 ' + row.from + ' ' + row.to; });
+          return '# Generated by AuroraDocs slug-history\n' + lines.join('\n');
+        }
+        return '';
       }
 
       function reset() {
@@ -25474,6 +25972,28 @@
           list.style.maxHeight = '14rem';
           list.style.overflow = 'auto';
           api.body.appendChild(list);
+
+          var n = ++seq;
+          var format = make('select', {
+            class: 'aurora-sh-rules-format', id: 'aurora-sh-format-' + n,
+            'aria-label': t('slugHistoryRules')
+          });
+          [['htaccess', 'Apache (.htaccess)'], ['nginx', 'nginx'], ['json', 'JSON']].forEach(function (pair) {
+            format.appendChild(make('option', { value: pair[0], text: pair[1] }));
+          });
+          // The label and select are one field row; the rules box below takes the full width.
+          var rulesField = make('div', { class: 'aurora-field' });
+          rulesField.appendChild(make('label', { for: 'aurora-sh-format-' + n, text: t('slugHistoryRules') }));
+          rulesField.appendChild(format);
+          var area = make('textarea', {
+            class: 'aurora-sh-rules', rows: '5', readonly: 'readonly', spellcheck: 'false',
+            'aria-label': t('slugHistoryRules')
+          });
+          area.value = rules(format.value);
+          format.addEventListener('change', function () { area.value = rules(format.value); });
+          api.body.appendChild(rulesField);
+          api.body.appendChild(area);
+          api.body.appendChild(make('p', { class: 'aurora-sh-rules-hint', text: t('slugHistoryRulesHint') }));
         }
 
         var clear = make('button', {
@@ -25495,6 +26015,7 @@
         current: function () { return state.current; },
         history: function () { return copy().entries; },
         redirects: redirects,
+        rules: rules,
         reset: reset
       };
     },
@@ -25556,7 +26077,13 @@
       translationsInvalidTitle: 'Enter the title this version has in that language.',
       translationsInvalidUrl: 'Use a path starting with / or a full http:// or https:// address.',
       translationsSaved: 'Language version linked.',
-      translationsRemoved: 'Language version removed.'
+      translationsRemoved: 'Language version removed.',
+      translationsCompare: 'Compare',
+      translationsComparing: 'Comparing the versions…',
+      translationsCompareFail: 'Could not read that language version.',
+      translationsCompareSame: 'The two versions have the same text.',
+      translationsCompareCounts: 'Added {added}, removed {removed}',
+      translationsCompareCapped: 'Only the first 400 changes are shown.'
     },
     de: {
       translationsBtn: 'Sprachversionen',
@@ -25576,7 +26103,13 @@
       translationsInvalidTitle: 'Geben Sie den Titel ein, den diese Version in dieser Sprache hat.',
       translationsInvalidUrl: 'Verwenden Sie einen Pfad mit / am Anfang oder eine vollständige http://- oder https://-Adresse.',
       translationsSaved: 'Sprachversion verknüpft.',
-      translationsRemoved: 'Sprachversion entfernt.'
+      translationsRemoved: 'Sprachversion entfernt.',
+      translationsCompare: 'Vergleichen',
+      translationsComparing: 'Versionen werden verglichen…',
+      translationsCompareFail: 'Diese Sprachversion konnte nicht gelesen werden.',
+      translationsCompareSame: 'Die beiden Versionen haben den gleichen Text.',
+      translationsCompareCounts: '{added} hinzugefügt, {removed} entfernt',
+      translationsCompareCapped: 'Es werden nur die ersten 400 Änderungen angezeigt.'
     }
   };
 
@@ -25624,6 +26157,8 @@
       });
       var lastError = '';
       var state = read();
+      // A restored revision writes the key directly; replace the cache without saving again.
+      ed.on('data', function (e) { if (e && e.key === KEY) state = read(); });
 
       /** A tolerant read: a stored row that is now invalid is dropped instead of breaking the UI. */
       function read() {
@@ -25749,6 +26284,58 @@
         var list = make('div', { class: 'aurora-translations-list' });
         var empty = make('p', { class: 'aurora-translations-empty', text: t('translationsEmpty') });
 
+        /**
+         * Reads the linked page and shows a word diff against the current document. Text nodes
+         * only, so a language version can never inject markup into the dialog.
+         */
+        function compareVersion(row, dialog) {
+          var old = dialog.body.querySelector('.aurora-tr-compare-panel');
+          if (old) old.parentNode.removeChild(old);
+          var panel = make('div', { class: 'aurora-tr-compare-panel', role: 'region',
+            'aria-label': t('translationsCompare') });
+          var head = make('p', { class: 'aurora-tr-compare-status', role: 'status',
+            text: t('translationsComparing') });
+          panel.appendChild(head);
+          // Under the linked versions, so the reader sees the result near the row they chose.
+          if (list.parentNode) list.parentNode.insertBefore(panel, list.nextSibling);
+          else dialog.body.appendChild(panel);
+          panel.scrollIntoView({ block: 'nearest' });
+
+          function fail() { head.textContent = t('translationsCompareFail'); }
+
+          fetch(row.url, { credentials: 'same-origin', cache: 'no-store' })
+            .then(function (response) {
+              if (!response.ok) throw new Error('HTTP ' + response.status);
+              return response.text();
+            })
+            .then(function (html) {
+              if (typeof AuroraDocs.diffHTML !== 'function') throw new Error('no diff');
+              var doc = new DOMParser().parseFromString(html, 'text/html');
+              var other = doc.body ? doc.body.innerHTML : '';
+              var d = AuroraDocs.diffHTML(ed.getHTML(), other);
+              head.textContent = ed.t('translationsCompareCounts', { added: d.added, removed: d.removed });
+              var body = make('div', { class: 'aurora-tr-compare-body' });
+              if (!d.segments.length) {
+                body.textContent = t('translationsCompareSame');
+              } else {
+                d.segments.slice(0, 400).forEach(function (seg) {
+                  var el = document.createElement(seg.type === 'same' ? 'span' : seg.type === 'add' ? 'ins' : 'del');
+                  el.textContent = seg.text + ' ';
+                  body.appendChild(el);
+                });
+                if (d.segments.length > 400) {
+                  body.appendChild(make('p', { class: 'aurora-tr-compare-capped', text: t('translationsCompareCapped') }));
+                }
+              }
+              var closePanel = make('button', { type: 'button', class: 'aurora-secondary aurora-tr-compare-close',
+                text: t('translationsClose') });
+              closePanel.addEventListener('click', function () { panel.parentNode.removeChild(panel); });
+              panel.appendChild(body);
+              panel.appendChild(closePanel);
+            })
+            .catch(fail);
+        }
+
         function renderList() {
           list.textContent = '';
           empty.hidden = state.versions.length > 0;
@@ -25757,6 +26344,13 @@
             line.appendChild(make('span', { class: 'aurora-translations-code', text: row.locale }));
             line.appendChild(make('span', { class: 'aurora-translations-row-title', text: row.title }));
             if (row.url) line.appendChild(make('span', { class: 'aurora-translations-row-url', text: row.url }));
+            var compare = make('button', {
+              type: 'button', class: 'aurora-secondary aurora-tr-compare',
+              'data-locale': row.locale, text: t('translationsCompare')
+            });
+            compare.disabled = !row.url || !ed.getText().trim();
+            compare.addEventListener('click', function () { compareVersion(row, api); });
+            line.appendChild(compare);
             var remove = make('button', {
               type: 'button', class: 'aurora-secondary aurora-translations-remove',
               'data-locale': row.locale, text: t('translationsRemove')
@@ -25939,7 +26533,7 @@
   }
 
   function normaliseIndex(data) {
-    var rows = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : []);
+    var rows = AuroraContentIndex.rows(data, 'items');
     var seen = Object.create(null), out = [];
     rows.forEach(function (row) {
       var entry = normaliseEntry(row);
@@ -25974,36 +26568,19 @@
       var all = (ed.options && ed.options.pluginOptions) || {};
       var cfg = Object.assign({ url: DEFAULT_INDEX }, all.relations || {}, opts || {});
       var t = function (key, vars) { return ed.t(key, vars); };
-      var list = null;
-      var loading = null;
+      var index = AuroraContentIndex.source(function () { return AuroraContentIndex.load(cfg.url); }, normaliseIndex);
       var state = normaliseStored(ed.getData(KEY));
+      // A restored revision writes the key directly; replace the cache without saving again.
+      ed.on('data', function (e) { if (e && e.key === KEY) state = normaliseStored(e.value); });
 
-      function copy(value) {
-        var v = value || state;
-        return v.map(function (row) { return Object.assign({}, row); });
+      function copy() {
+        return state.map(function (row) { return Object.assign({}, row); });
       }
 
       function save(next) {
         state = next;
-        ed.setData(KEY, copy(state));
-        ed.emit('relations:change', copy(state));
-      }
-
-      function load() {
-        if (list) return Promise.resolve(list);
-        if (loading) return loading;
-        loading = AuroraContentIndex.load(cfg.url).then(function (data) {
-          if (data === null) { loading = null; return null; }
-          list = normaliseIndex(data);
-          return list;
-        });
-        return loading;
-      }
-
-      function refresh() {
-        list = null;
-        loading = null;
-        return load();
+        ed.setData(KEY, copy());
+        ed.emit('relations:change', copy());
       }
 
       function set(value) {
@@ -26013,7 +26590,7 @@
       }
 
       function add(id) {
-        return load().then(function (items) {
+        return index.load().then(function (items) {
           if (!items) return false;
           var wanted = String(id == null ? '' : id).toLowerCase();
           var found = items.filter(function (item) { return item.id.toLowerCase() === wanted; })[0];
@@ -26086,6 +26663,7 @@
             button.appendChild(make('span', { class: 'aurora-relations-item-title', text: item.title }));
             if (item.path) button.appendChild(make('span', { class: 'aurora-relations-item-path', text: item.path }));
             if (item.summary) button.appendChild(make('span', { class: 'aurora-relations-item-summary', text: item.summary }));
+            button._item = item;
             button.addEventListener('click', function () {
               if (chosen[item.id]) delete chosen[item.id];
               else chosen[item.id] = true;
@@ -26099,8 +26677,7 @@
           var query = search.value.trim().toLowerCase();
           var shown = 0;
           Array.prototype.forEach.call(grid.children, function (button) {
-            var item = null;
-            for (var i = 0; i < items.length; i++) if (items[i].id === button.getAttribute('data-id')) item = items[i];
+            var item = button._item;
             var match = !query || (item && (item.title.toLowerCase().indexOf(query) >= 0
               || (item.summary || '').toLowerCase().indexOf(query) >= 0
               || item.path.toLowerCase().indexOf(query) >= 0));
@@ -26115,7 +26692,7 @@
           search.disabled = true;
           saveBtn.disabled = true;
           msg.textContent = t('relationsLoading');
-          load().then(function (rows) {
+          index.load().then(function (rows) {
             search.disabled = false;
             if (!rows) {
               msg.textContent = t('relationsLoadError');
@@ -26160,7 +26737,7 @@
         add: add,
         remove: remove,
         items: function () {
-          return load().then(function (items) { return items ? items.slice() : []; });
+          return index.load().then(function (items) { return items ? items.slice() : []; });
         }
       };
     },
@@ -26235,14 +26812,14 @@
     published: 'publishQueuePublished'
   };
 
-  function make(tag, attrs, children) { return AuroraContentIndex.make(tag, attrs, children); }
+  function make(tag, attrs) { return AuroraContentIndex.make(tag, attrs); }
   function text(value, max) { return AuroraContentIndex.text(value, max); }
 
   function safeId(value) { return AuroraContentIndex.id(value); }
   function safeUrl(value) { return AuroraContentIndex.sitePath(value, true); }
 
   function normalise(data) {
-    var rows = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : []);
+    var rows = AuroraContentIndex.rows(data, 'items');
     var seen = Object.create(null);
     return rows.filter(function (row) {
       if (!row || typeof row !== 'object') return false;
@@ -26280,35 +26857,26 @@
       var cfg = Object.assign({ index: DEFAULT_INDEX, endpoint: '' }, configured, opts || {});
       var t = function (key, vars) { return ed.t(key, vars); };
       var list = null;
-      var loading = null;
+      var index = AuroraContentIndex.source(function () { return AuroraContentIndex.load(cfg.index); }, function (data) {
+        list = normalise(data);
+        paintBadge();
+        return list;
+      });
 
       function label(status) { return t(STATUS_LABEL[status] || 'publishQueueScheduled'); }
 
-      function load() {
-        if (list) return Promise.resolve(list);
-        if (loading) return loading;
-        loading = AuroraContentIndex.load(cfg.index).then(function (data) {
-          if (data === null) { loading = null; return null; }
-          list = normalise(data);
-          paintBadge();
-          return list;
-        });
-        return loading;
-      }
-
       function refresh() {
         list = null;
-        loading = null;
-        return load().then(function (items) { return items || []; });
+        return index.refresh().then(function (items) { return items || []; });
       }
 
       function due(now) {
-        return load().then(function (items) { return items ? dueFrom(items, now) : []; });
+        return index.load().then(function (items) { return items ? dueFrom(items, now) : []; });
       }
 
       function notify() {
         if (!cfg.endpoint) return Promise.resolve(false);
-        return load().then(function (items) {
+        return index.load().then(function (items) {
           var dueItems = items ? dueFrom(items) : [];
           if (!dueItems.length) return false;
           return fetch(cfg.endpoint, {
@@ -26395,6 +26963,7 @@
         function render() {
           var items = list || [];
           var query = search.value.trim().toLowerCase();
+          var dueAt = Date.now();
           rows.textContent = '';
           msg.textContent = '';
           if (!items.length) {
@@ -26404,7 +26973,7 @@
           }
           var shown = 0;
           items.forEach(function (item) {
-            var row = rowFor(item, dueFrom([item]).length === 1);
+            var row = rowFor(item, item.status === 'scheduled' && Date.parse(item.publishAt) <= dueAt);
             if (query && item.title.toLowerCase().indexOf(query) < 0) row.hidden = true;
             else shown++;
             rows.appendChild(row);
@@ -26418,15 +26987,17 @@
           if (!cfg.endpoint) { msg.textContent = t('publishQueueNotifyOff'); return; }
           notifyBtn.disabled = true;
           notify().then(function (sent) {
-            msg.textContent = t(sent ? 'publishQueueNotified' : 'publishQueueNotifyError');
-            if (sent) ed.notify(t('publishQueueNotified'), 'ok');
+            if (sent) {
+              msg.textContent = t('publishQueueNotified');
+              ed.notify(t('publishQueueNotified'), 'ok');
+            }
             evaluate();
           });
         });
 
         search.disabled = true;
         msg.textContent = t('publishQueueLoading');
-        load().then(function (items) {
+        index.load().then(function (items) {
           search.disabled = false;
           if (!items) { msg.textContent = t('publishQueueLoadError'); return; }
           render();
@@ -26434,7 +27005,7 @@
       });
 
       return {
-        list: function () { return load().then(function (items) { return items ? items.slice() : []; }); },
+        list: function () { return index.load().then(function (items) { return items ? items.slice() : []; }); },
         due: due,
         refresh: refresh,
         notify: notify
@@ -26495,7 +27066,7 @@
     + '@media (prefers-color-scheme:dark){body{color:#e6e8ec;background:#1b1e24}'
     + 'th,td{border-color:#3a4150}pre,blockquote{background:#242932;border-color:#3a4150}}';
 
-  function make(tag, attrs, children) { return AuroraContentIndex.make(tag, attrs, children); }
+  function make(tag, attrs) { return AuroraContentIndex.make(tag, attrs); }
   function escapeHtml(value) { return AuroraContentIndex.escapeHtml(value); }
 
   AuroraDocs.registerPlugin({
@@ -26585,6 +27156,8 @@
  *
  * Options (pluginOptions.mediaFiles):
  *   index: 'plugins/media-files/content/index.json'
+ *   searchUrl: ''   optional server search for large libraries; {q} is replaced by the query,
+ *                   or '?q=' is appended. The reply is { items: [...] } with the same rows.
  *
  * Public API (editor.getPlugin('media-files')):
  *   items()      Promise of the normalised entries
@@ -26634,26 +27207,14 @@
     strings: strings,
     init: function (ed, opts) {
       var all = (ed.options && ed.options.pluginOptions) || {};
-      var cfg = Object.assign({ index: DEFAULT_INDEX }, all.mediaFiles || {}, all['media-files'] || {}, opts || {});
+      var cfg = Object.assign({ index: DEFAULT_INDEX, searchUrl: '' }, all.mediaFiles || {}, all['media-files'] || {}, opts || {});
       var t = function (key) { return ed.t(key); };
-      var list = null;
-      var loading = null;
-
-      /** Reads the index once; a failed read resolves to null and is retried on the next open. */
-      function load() {
-        if (list) return Promise.resolve(list);
-        if (loading) return loading;
-        loading = AuroraContentIndex.load(cfg.index).then(function (data) {
-          if (data === null) { loading = null; return null; }
-          list = normalise(data, AuroraContentIndex.folderOf(cfg.index));
-          return list;
-        });
-        return loading;
-      }
+      var index = AuroraContentIndex.source(function () { return AuroraContentIndex.load(cfg.index); },
+        function (data) { return normalise(data, AuroraContentIndex.folderOf(cfg.index)); });
 
       /** Keeps only entries a CMS can safely store, with `src` resolved beside the index. */
       function normalise(data, base) {
-        var rows = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : []);
+        var rows = AuroraContentIndex.rows(data, 'items');
         var seen = Object.create(null);
         return rows.filter(function (row) {
           if (!row || typeof row !== 'object') return false;
@@ -26702,21 +27263,27 @@
         return items.filter(function (item) { return item.id.toLowerCase() === wanted; })[0] || null;
       }
 
+      /** Inserts one entry; a remote search result is checked before it becomes markup. */
+      function insertItem(item) {
+        if (!item || typeof item !== 'object') return false;
+        if (!AuroraContentIndex.id(item.id) || typeof item.name !== 'string' || !item.name.trim()) return false;
+        if (KINDS.indexOf(item.kind) < 0) return false;
+        if (!AuroraContentIndex.assetSrc(item.src) && !AuroraContentIndex.sitePath(item.src, false)) return false;
+        if (typeof ed._restoreRange === 'function') ed._restoreRange();
+        ed.insertHTML(markup({ name: AuroraContentIndex.text(item.name, 120), src: item.src, kind: item.kind }));
+        ed.emit('media-files:insert', { id: item.id, src: item.src, kind: item.kind });
+        return true;
+      }
+
       function insert(id) {
-        return load().then(function (items) {
+        return index.load().then(function (items) {
           var item = items ? itemById(items, id) : null;
-          if (!item) return false;
-          if (typeof ed._restoreRange === 'function') ed._restoreRange();
-          ed.insertHTML(markup(item));
-          ed.emit('media-files:insert', { id: item.id, src: item.src, kind: item.kind });
-          return true;
+          return item ? insertItem(item) : false;
         });
       }
 
       function refresh() {
-        list = null;
-        loading = null;
-        return load();
+        return index.refresh();
       }
 
       ed.addCommand({
@@ -26734,7 +27301,6 @@
           searchClass: 'aurora-mf-search',
           msgClass: 'aurora-mf-msg',
           listClass: 'aurora-mf-list',
-          listStyle: 'display:flex;flex-direction:column;gap:.35rem;margin:.75rem 0',
           searchKey: 'mediaFilesSearch',
           placeholderKey: 'mediaFilesSearchPlaceholder',
           loadingKey: 'mediaFilesLoading',
@@ -26743,7 +27309,8 @@
           loadErrorKey: 'mediaFilesLoadError',
           cancelKey: 'mediaFilesCancel',
           primaryKey: 'mediaFilesInsert',
-          load: load,
+          searchUrl: cfg.searchUrl || '',
+          load: index.load,
           textOf: function (item) { return item.name + ' ' + (item.description || ''); },
           row: function (item, select) {
             var button = make('button', {
@@ -26751,7 +27318,6 @@
               'data-id': item.id, 'data-kind': item.kind, 'aria-pressed': 'false',
               'aria-label': item.name
             });
-            button.style.textAlign = 'left';
             var head = make('span', { class: 'aurora-mf-head' });
             head.appendChild(make('span', { class: 'aurora-mf-kind', text: KIND_LABEL[item.kind] }));
             head.appendChild(make('span', { class: 'aurora-mf-name', text: item.name }));
@@ -26763,13 +27329,13 @@
             return button;
           },
           pick: function (item, dlg) {
-            insert(item.id).then(function (ok) { if (ok) dlg.close(); });
+            if (insertItem(item)) dlg.close();
           }
         });
       });
 
       return {
-        items: function () { return load().then(function (items) { return items ? items.slice() : []; }); },
+        items: function () { return index.load().then(function (items) { return items ? items.slice() : []; }); },
         insert: insert,
         refresh: refresh
       };
@@ -26856,21 +27422,10 @@
       var cfg = Object.assign({ siteUrl: '', index: DEFAULT_INDEX, title: 'Sitemap' },
         all.sitemap || {}, opts || {});
       var t = function (key) { return ed.t(key); };
-      var state = { list: null, loading: null };
-
-      function load() {
-        if (state.list) return Promise.resolve(state.list);
-        if (state.loading) return state.loading;
-        state.loading = AuroraContentIndex.load(cfg.index).then(function (data) {
-          if (data === null) { state.loading = null; return null; }
-          state.list = normalise(data);
-          return state.list;
-        });
-        return state.loading;
-      }
+      var index = AuroraContentIndex.source(function () { return AuroraContentIndex.load(cfg.index); }, normalise);
 
       function normalise(data) {
-        var rows = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : []);
+        var rows = AuroraContentIndex.rows(data, 'items');
         var seen = Object.create(null);
         return rows.filter(function (row) {
           if (!row || typeof row !== 'object' || !safePath(row.path) || seen[row.path]) return false;
@@ -26933,9 +27488,7 @@
       }
 
       function refresh() {
-        state.list = null;
-        state.loading = null;
-        return load();
+        return index.refresh();
       }
 
       ed.addCommand({
@@ -26981,7 +27534,7 @@
           error.textContent = valid ? '' : t('sitemapInvalidUrl');
           site.setAttribute('aria-invalid', valid ? 'false' : 'true');
           if (valid) lastValid = value;
-          pre.textContent = xmlFor(state.list || [], lastValid);
+          pre.textContent = xmlFor(index.rows() || [], lastValid);
           copy.disabled = !valid;
           download.disabled = !valid;
         }
@@ -27013,7 +27566,7 @@
         msg.textContent = t('sitemapEmpty');
         copy.disabled = true;
         download.disabled = true;
-        load().then(function (rows) {
+        index.load().then(function (rows) {
           msg.textContent = !rows ? t('sitemapLoadError') : (rows.length ? '' : t('sitemapEmpty'));
           render();
         });
@@ -27022,11 +27575,11 @@
 
       return {
         pages: function () {
-          return load().then(function (rows) { return rows ? rows.slice() : []; });
+          return index.load().then(function (rows) { return rows ? rows.slice() : []; });
         },
-        xml: function (siteUrl) { return xmlFor(state.list || [], siteUrl === undefined ? cfg.siteUrl : siteUrl); },
+        xml: function (siteUrl) { return xmlFor(index.rows() || [], siteUrl === undefined ? cfg.siteUrl : siteUrl); },
         rss: function (siteUrl) {
-          return rssFor(state.list || [], siteUrl === undefined ? cfg.siteUrl : siteUrl, cfg.title);
+          return rssFor(index.rows() || [], siteUrl === undefined ? cfg.siteUrl : siteUrl, cfg.title);
         },
         refresh: refresh
       };

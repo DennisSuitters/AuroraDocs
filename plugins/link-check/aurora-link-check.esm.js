@@ -25,12 +25,19 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  * Problems are marked in place with an outline and a tip, the same way the SEO plugin marks
  * its findings. The marks are never saved: getHTML() returns the content without them.
  *
+ * With an index, each site link is compared with the pages in the CMS index. A link to a page
+ * whose status is not in indexStatuses is reported as a draft link, and a site path with no page
+ * in the index is reported as missing. A published match counts in report.ok. File links, external
+ * addresses and in-page anchors are not compared with the index.
+ *
  * Options:
  *   checkRemote: false   also request http(s) links (off by default)
  *   maxRemote: 25        most links requested in one run
  *   timeoutMs: 6000      how long each request may take
  *   checkPolicy: true    report links the current markup profile cannot carry
- *   onReport: fn(report) called with { broken, unsafe, unknown, policy, ok } after each run
+ *   onReport: fn(report) called with { broken, unsafe, unknown, policy, draft, missing, ok }
+ *   index: null          a page-index URL, or an array of { title, slug, url, path, status }
+ *   indexStatuses: ['published']  statuses a linked page may have
  *
  * Public API (editor.getPlugin('link-check')):
  *   run(options)  checks now; options.remote overrides checkRemote; resolves to the report
@@ -51,7 +58,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       linkCheckChecking: 'Checking links…',
       linkCheckDone: 'Link check finished',
       linkCheckNone: 'No problems found',
-      linkCheckPolicy: 'This {type} link is not available in {markup} markup'
+      linkCheckPolicy: 'This {type} link is not available in {markup} markup',
+      linkCheckDraft: 'This page links to a {status} page',
+      linkCheckMissingPage: 'No page in the index has this address'
     },
     de: {
       linkCheckButton: 'Links prüfen',
@@ -64,7 +73,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       linkCheckChecking: 'Links werden geprüft…',
       linkCheckDone: 'Linkprüfung abgeschlossen',
       linkCheckNone: 'Keine Probleme gefunden',
-      linkCheckPolicy: 'Dieser Linktyp ({type}) ist in {markup}-Markup nicht verfügbar'
+      linkCheckPolicy: 'Dieser Linktyp ({type}) ist in {markup}-Markup nicht verfügbar',
+      linkCheckDraft: 'Diese Seite verlinkt auf eine Seite mit Status {status}',
+      linkCheckMissingPage: 'Keine Seite im Index hat diese Adresse'
     }
   };
 
@@ -116,14 +127,102 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     return allowed.indexOf(type) < 0 ? type : null;
   }
 
+  /** One path form for a link and an index page: no query, no hash, no trailing slash. */
+  function normalisePath(path) {
+    var clean = String(path).replace(/\/{2,}/g, '/').replace(/\/+$/, '');
+    return clean || '/';
+  }
+
+  /** A site path from a link, or null for an external address, an anchor or a file. */
+  function sitePath(href) {
+    var value = String(href || '').trim();
+    if (!value || value.charAt(0) === '#' || value.slice(0, 2) === '//') return null;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return null;
+    var path = value.split('#')[0].split('?')[0];
+    if (!path) return null;
+    if (path.charAt(0) !== '/') {
+      if (path.slice(0, 2) !== './') return null;
+      path = '/' + path.slice(2);
+    }
+    if (/\.[a-z0-9]{1,8}$/i.test(path)) return null;
+    return normalisePath(path);
+  }
+
+  /** One path form for a page value that may be a slug, a path or an absolute URL. */
+  function pagePath(value) {
+    if (typeof value !== 'string' || !value) return null;
+    var path = value;
+    if (/^https?:\/\//i.test(path)) {
+      try { path = new URL(path).pathname; } catch (e) { return null; }
+    }
+    if (path.charAt(0) !== '/') path = '/' + path;
+    return normalisePath(path);
+  }
+
+  /** Page lookup by path. A slug, a url and a path all map to the same page. */
+  function pageMap(pages) {
+    var map = Object.create(null);
+    pages.forEach(function (page) {
+      if (!page || typeof page !== 'object') return;
+      ['url', 'path', 'slug'].forEach(function (key) {
+        var path = pagePath(page[key]);
+        if (path && !map[path]) map[path] = page;
+      });
+    });
+    return map;
+  }
+
   AuroraDocs.registerPlugin({
     name: 'link-check',
     displayName: 'Link checker',
     strings: strings,
     init: function (ed, opts) {
-      var cfg = Object.assign({ checkRemote: false, maxRemote: 25, timeoutMs: 6000, checkPolicy: true, onReport: null }, opts || {});
+      var cfg = Object.assign({ checkRemote: false, maxRemote: 25, timeoutMs: 6000, checkPolicy: true,
+        onReport: null, index: null, indexStatuses: ['published'] }, opts || {});
       var t = function (k, v) { return ed.t(k, v); };
       var running = false;
+      var indexPromise = null;
+
+      /** The index as an array, loaded once. A failure resolves to null and sends no toast. */
+      function indexPages() {
+        if (Array.isArray(cfg.index)) return Promise.resolve(cfg.index);
+        if (!cfg.index) return Promise.resolve(null);
+        if (!indexPromise) {
+          // The manifest makes content-index a requirement, so its read is the only one used.
+          indexPromise = AuroraContentIndex.load(String(cfg.index)).then(function (data) {
+            return data == null ? null : AuroraContentIndex.rows(data, 'pages');
+          });
+        }
+        return indexPromise;
+      }
+
+      /** Compares every site link with the index and marks drafts and missing pages. */
+      function checkIndex(pages, all, ids, report) {
+        var map = pageMap(pages);
+        var allowed = (Array.isArray(cfg.indexStatuses) ? cfg.indexStatuses : ['published'])
+          .map(function (value) { return String(value).toLowerCase(); });
+        all.forEach(function (a) {
+          var href = a.getAttribute('href') || '';
+          if (localProblem(a, ids)) return;
+          var path = sitePath(href);
+          if (!path) return;
+          var page = map[path];
+          if (!page) {
+            mark(a, 'missing', t('linkCheckMissingPage'));
+            report.missing.push({ text: a.textContent.trim().slice(0, 80), href: href });
+            return;
+          }
+          var status = String(page.status || 'published').toLowerCase();
+          if (allowed.indexOf(status) >= 0) { report.ok++; return; }
+          mark(a, 'draft', t('linkCheckDraft', { status: status }));
+          report.draft.push({
+            text: a.textContent.trim().slice(0, 80),
+            href: href,
+            title: typeof page.title === 'string' ? page.title : '',
+            status: status
+          });
+        });
+      }
 
       function links() { return Array.prototype.slice.call(ed.editable.querySelectorAll('a')); }
       function idList() {
@@ -174,7 +273,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         running = true;
         clear();
         var remote = options && typeof options.remote === 'boolean' ? options.remote : cfg.checkRemote;
-        var report = { broken: [], unsafe: [], unknown: [], policy: [], ok: 0 };
+        var report = { broken: [], unsafe: [], unknown: [], policy: [], draft: [], missing: [], ok: 0 };
         var ids = idList();
         var all = links();
 
@@ -205,8 +304,14 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             && !(cfg.checkPolicy && policyProblem((a.getAttribute('href') || '').trim(), ed));
         }).slice(0, cfg.maxRemote) : [];
 
-        // Remote checks run one at a time, so a slow site cannot flood the page with requests.
+        // The index checks run first; remote requests then run one at a time, so a slow site
+        // cannot flood the page with requests.
         var chain = Promise.resolve();
+        if (cfg.index && all.length) {
+          chain = indexPages().then(function (pages) {
+            if (pages) checkIndex(pages, all, ids, report);
+          });
+        }
         remoteLinks.forEach(function (a) {
           chain = chain.then(function () {
             return probe(a.getAttribute('href').trim()).then(function (state) {
@@ -225,7 +330,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         });
 
         return chain.then(function () {
-          if (remoteLinks.length || all.length) ed.editable.classList.add('aurora-link-marks-on');
+          if (remoteLinks.length || all.length || report.draft.length || report.missing.length) ed.editable.classList.add('aurora-link-marks-on');
           running = false;
           if (typeof cfg.onReport === 'function') cfg.onReport.call(ed, report);
           return report;

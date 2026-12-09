@@ -21,8 +21,15 @@ const index = [
 await p.route('**/links-fixture/index.json', (route) => route.fulfill({
   status: 200, contentType: 'application/json', body: JSON.stringify(index)
 }));
+await p.route('**/search-pages*', (route) => {
+  const q = new URL(route.request().url()).searchParams.get('q') || '';
+  const items = /remote/i.test(q)
+    ? [{ id: 'remote', title: 'Remote page', path: '/remote/', status: 'published', summary: 'From the server' }]
+    : [];
+  return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items }) });
+});
 
-await p.evaluate((indexUrl) => new Promise((resolve, reject) => {
+await p.evaluate(({ indexUrl, searchUrl }) => new Promise((resolve, reject) => {
   const host = document.createElement('div');
   host.id = 'ad-links-test';
   host.style.margin = '1rem';
@@ -32,7 +39,7 @@ await p.evaluate((indexUrl) => new Promise((resolve, reject) => {
     iconPath: '/icons/',
     langPath: '/lang/',
     plugins: ['content-links'],
-    pluginOptions: { contentLinks: { url: indexUrl } },
+    pluginOptions: { contentLinks: { url: indexUrl, searchUrl: searchUrl } },
     initialContent: '<p>Before the link.</p><p>After it.</p>'
   }).then((ed) => {
     window.__linksEd = ed;
@@ -44,7 +51,7 @@ await p.evaluate((indexUrl) => new Promise((resolve, reject) => {
     ed._setSelectionRange(range);
     resolve(true);
   }, reject);
-}), `${BASE}/links-fixture/index.json`);
+}), { indexUrl: `${BASE}/links-fixture/index.json`, searchUrl: `${BASE}/search-pages?q={q}` });
 
 const pages = await p.evaluate(() => window.__linksEd.getPlugin('content-links').pages());
 note('the index is normalised, unsafe and duplicate entries are dropped',
@@ -73,7 +80,18 @@ const none = await p.evaluate(() => ({
 note('a search with no match hides every row and says so',
   none.visible === 0 && /no page matches/i.test(none.status), JSON.stringify(none));
 
+await p.fill('.aurora-cl-search', 'remote');
+await p.waitForSelector('.aurora-cl-item[data-id="remote"]', { timeout: 5000 });
+const remoteRows = await p.evaluate(() => Array.from(document.querySelectorAll('.aurora-cl-item'))
+  .filter((n) => !n.hidden).map((n) => n.getAttribute('data-id')));
+note('a server search adds a page outside the loaded index',
+  remoteRows.length === 1 && remoteRows[0] === 'remote', JSON.stringify(remoteRows));
 await p.fill('.aurora-cl-search', '');
+await p.waitForFunction(() => !document.querySelector('.aurora-cl-item[data-id="remote"]'), null, { timeout: 5000 });
+const restored = await p.evaluate(() => Array.from(document.querySelectorAll('.aurora-cl-item'))
+  .filter((n) => !n.hidden).map((n) => n.getAttribute('data-id')));
+note('clearing the search restores the loaded rows', restored.join(',') === 'pricing,docs', JSON.stringify(restored));
+
 await p.click('.aurora-cl-item[data-id="pricing"]');
 const disabledAfter = await p.$eval('.aurora-dialog-foot .aurora-primary', (b) => b.disabled);
 note('choosing a page enables Insert', disabledAfter === false);

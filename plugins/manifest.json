@@ -235,7 +235,7 @@
     {
       "name": "link-check",
       "file": "link-check/aurora-link-check.js",
-      "requires": [],
+      "requires": ["content-index"],
       "description": "Check links for broken targets and unsafe schemes.",
       "api": "link-checker-plugin"
     },

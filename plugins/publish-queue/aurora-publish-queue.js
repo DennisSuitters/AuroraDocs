@@ -63,14 +63,14 @@
     published: 'publishQueuePublished'
   };
 
-  function make(tag, attrs, children) { return AuroraContentIndex.make(tag, attrs, children); }
+  function make(tag, attrs) { return AuroraContentIndex.make(tag, attrs); }
   function text(value, max) { return AuroraContentIndex.text(value, max); }
 
   function safeId(value) { return AuroraContentIndex.id(value); }
   function safeUrl(value) { return AuroraContentIndex.sitePath(value, true); }
 
   function normalise(data) {
-    var rows = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : []);
+    var rows = AuroraContentIndex.rows(data, 'items');
     var seen = Object.create(null);
     return rows.filter(function (row) {
       if (!row || typeof row !== 'object') return false;
@@ -108,35 +108,26 @@
       var cfg = Object.assign({ index: DEFAULT_INDEX, endpoint: '' }, configured, opts || {});
       var t = function (key, vars) { return ed.t(key, vars); };
       var list = null;
-      var loading = null;
+      var index = AuroraContentIndex.source(function () { return AuroraContentIndex.load(cfg.index); }, function (data) {
+        list = normalise(data);
+        paintBadge();
+        return list;
+      });
 
       function label(status) { return t(STATUS_LABEL[status] || 'publishQueueScheduled'); }
 
-      function load() {
-        if (list) return Promise.resolve(list);
-        if (loading) return loading;
-        loading = AuroraContentIndex.load(cfg.index).then(function (data) {
-          if (data === null) { loading = null; return null; }
-          list = normalise(data);
-          paintBadge();
-          return list;
-        });
-        return loading;
-      }
-
       function refresh() {
         list = null;
-        loading = null;
-        return load().then(function (items) { return items || []; });
+        return index.refresh().then(function (items) { return items || []; });
       }
 
       function due(now) {
-        return load().then(function (items) { return items ? dueFrom(items, now) : []; });
+        return index.load().then(function (items) { return items ? dueFrom(items, now) : []; });
       }
 
       function notify() {
         if (!cfg.endpoint) return Promise.resolve(false);
-        return load().then(function (items) {
+        return index.load().then(function (items) {
           var dueItems = items ? dueFrom(items) : [];
           if (!dueItems.length) return false;
           return fetch(cfg.endpoint, {
@@ -223,6 +214,7 @@
         function render() {
           var items = list || [];
           var query = search.value.trim().toLowerCase();
+          var dueAt = Date.now();
           rows.textContent = '';
           msg.textContent = '';
           if (!items.length) {
@@ -232,7 +224,7 @@
           }
           var shown = 0;
           items.forEach(function (item) {
-            var row = rowFor(item, dueFrom([item]).length === 1);
+            var row = rowFor(item, item.status === 'scheduled' && Date.parse(item.publishAt) <= dueAt);
             if (query && item.title.toLowerCase().indexOf(query) < 0) row.hidden = true;
             else shown++;
             rows.appendChild(row);
@@ -246,15 +238,17 @@
           if (!cfg.endpoint) { msg.textContent = t('publishQueueNotifyOff'); return; }
           notifyBtn.disabled = true;
           notify().then(function (sent) {
-            msg.textContent = t(sent ? 'publishQueueNotified' : 'publishQueueNotifyError');
-            if (sent) ed.notify(t('publishQueueNotified'), 'ok');
+            if (sent) {
+              msg.textContent = t('publishQueueNotified');
+              ed.notify(t('publishQueueNotified'), 'ok');
+            }
             evaluate();
           });
         });
 
         search.disabled = true;
         msg.textContent = t('publishQueueLoading');
-        load().then(function (items) {
+        index.load().then(function (items) {
           search.disabled = false;
           if (!items) { msg.textContent = t('publishQueueLoadError'); return; }
           render();
@@ -262,7 +256,7 @@
       });
 
       return {
-        list: function () { return load().then(function (items) { return items ? items.slice() : []; }); },
+        list: function () { return index.load().then(function (items) { return items ? items.slice() : []; }); },
         due: due,
         refresh: refresh,
         notify: notify

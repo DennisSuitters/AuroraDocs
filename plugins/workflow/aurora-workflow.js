@@ -6,8 +6,13 @@
  * The saved HTML is unchanged.
  *
  * Options (pluginOptions.workflow):
- *   defaultStatus: 'draft'  status a new document starts in
- *   requireReviewer: false  publishing from in-review needs a reviewer name
+ *   defaultStatus: 'draft'      status a new document starts in
+ *   requireReviewer: false      publishing from in-review needs a reviewer name
+ *   lockStatuses: ['in-review'] statuses that make the editor read-only, so a reviewer's
+ *                               approved text cannot change under them
+ *
+ * The lock is the editor's own read-only mode. It changes no data: `cms.workflow` stays as it is.
+ * A read-only state set by the host is never released by this plugin.
  *
  * Public API (editor.getPlugin('workflow')):
  *   get()        a copy of the state
@@ -15,6 +20,7 @@
  *   status()     the current status
  *   publish()    marks the document published now; true when saved
  *   history()    the audit entries, newest first
+ *   locked()     true while this plugin holds the editor read-only
  *
  * Events: `workflow:change` with the new state.
  */
@@ -51,6 +57,7 @@
       workflowErrStatus: 'Unknown workflow status.',
       workflowErrSchedule: 'A scheduled document needs a publish time in the future.',
       workflowErrReviewer: 'Publishing a document in review needs a reviewer.',
+      workflowLocked: 'Editing is locked while the page is in review.',
       workflowAt: '{from} to {to}'
     },
     de: {
@@ -73,6 +80,7 @@
       workflowErrStatus: 'Unbekannter Workflow-Status.',
       workflowErrSchedule: 'Ein geplantes Dokument braucht eine Veröffentlichungszeit in der Zukunft.',
       workflowErrReviewer: 'Das Veröffentlichen eines Dokuments in Prüfung braucht eine Prüferin oder einen Prüfer.',
+      workflowLocked: 'Das Bearbeiten ist gesperrt, solange die Seite in Prüfung ist.',
       workflowAt: '{from} nach {to}'
     }
   };
@@ -94,10 +102,37 @@
     displayName: 'Publishing workflow',
     strings: strings,
     init: function (ed, opts) {
-      var cfg = Object.assign({ defaultStatus: 'draft', requireReviewer: false }, opts || {});
+      var cfg = Object.assign({ defaultStatus: 'draft', requireReviewer: false, lockStatuses: ['in-review'] }, opts || {});
+      // Only known statuses may lock the editor; any other value would silently do nothing.
+      var lockList = Array.isArray(cfg.lockStatuses) ? cfg.lockStatuses : ['in-review'];
+      cfg.lockStatuses = lockList.filter(function (s) { return STATUSES.indexOf(s) >= 0; });
       var t = function (k, v) { return ed.t(k, v); };
       var lastError = null;
+      var lockOn = false;
       var state = read();
+
+      /**
+       * Applies the read-only mode for the current status. The plugin claims the lock only when the
+       * editor is not already read-only, so a host that locked the page keeps control of it.
+       */
+      function syncLock() {
+        var should = cfg.lockStatuses.indexOf(state.status) >= 0;
+        if (should && !lockOn && !ed.isReadOnly()) {
+          ed.setReadOnly(true);
+          lockOn = ed.isReadOnly();
+        } else if (!should && lockOn) {
+          ed.setReadOnly(false);
+          lockOn = false;
+        }
+      }
+
+      // A host or a restored revision can write the key directly; keep the badge and lock in step.
+      ed.on('data', function (e) {
+        if (!e || e.key !== 'cms.workflow') return;
+        state = read();
+        paint();
+        syncLock();
+      });
 
       function read() {
         var saved = ed.getData('cms.workflow');
@@ -135,6 +170,7 @@
         ed.setData('cms.workflow', copy());
         ed.emit('workflow:change', copy());
         paint();
+        syncLock();
       }
 
       /** Validates one target state, without changing anything. */
@@ -192,6 +228,8 @@
         badge.title = t('workflowOpen') + ' · ' + statusLabel(state.status);
       }
 
+      syncLock();
+
       // A badge in the status bar is the always-visible part of the workflow: the toolbar button
       // opens the panel, the badge says where the document stands.
       var badge = make('span', { class: 'aurora-workflow-badge', 'aria-live': 'polite' });
@@ -208,6 +246,8 @@
         type: 'button',
         label: 'workflow',
         icon: 'revisions',
+        // The page is read-only in review, but this panel is how it leaves that state.
+        keepWhenReadOnly: true,
         run: function (editor) { editor.openModal('workflow', { title: 'workflowTitle' }); }
       });
 
@@ -266,6 +306,10 @@
         audit.style.overflow = 'auto';
 
         api.body.appendChild(line);
+        if (cfg.lockStatuses.indexOf(current.status) >= 0) {
+          api.body.appendChild(make('p', { class: 'aurora-workflow-locked', role: 'status',
+            text: t('workflowLocked') }));
+        }
         api.body.appendChild(field('workflowStatus', status));
         api.body.appendChild(field('workflowPublishAt', publishAt));
         api.body.appendChild(field('workflowReviewer', reviewer));
@@ -300,7 +344,8 @@
         set: set,
         status: function () { return state.status; },
         publish: publish,
-        history: function () { return state.audit.map(function (row) { return Object.assign({}, row); }); }
+        history: function () { return state.audit.map(function (row) { return Object.assign({}, row); }); },
+        locked: function () { return lockOn; }
       };
     },
     destroy: function () { /* the badge and command go with the editor */ }

@@ -649,7 +649,11 @@ The adapter is **synchronous**: `load` must return the list itself, not a promis
   `savedRevisions`, and send `save` to the server from the callback yourself.
 
 Methods: `snapshot(label)`, `list()` (returns `[{ id, label, at }]`), `restore(id)` and
-  `remove(id)`.
+  `remove(id)`. A snapshot also stores the editor's `cms.*` data — slug, tags, workflow, language
+  versions and the other CMS keys — and a restore puts it back, so an old body cannot come back with
+  today's slug. Other data keys are left alone, and an older snapshot without data restores the body
+  only. In server mode the data travels in a `dd` JSON field, and `revisions/index.php` keeps it in
+  a `dd` column that it adds to an older table when needed.
 
 #### Storing revisions in a database (PHP)
 
@@ -1239,8 +1243,16 @@ With `checkRemote: true`, each `http(s)` link is also requested: a 404 or 410, o
   browser blocks most cross-site requests, so a link the site will not let the browser check is
   reported as **unknown**, not broken. Opening a document never sends a request.
 
-Methods: `run(options)` and `clear()`. `run()` resolves to a report where `broken`, `unsafe` and
-  `unknown` are arrays of links, and `ok` is a **count** of the links that passed.
+Methods: `run(options)` and `clear()`. `run()` resolves to a report where `broken`, `unsafe`,
+  `unknown`, `policy`, `draft` and `missing` are arrays of links, and `ok` is a **count** of the
+  links that passed.
+
+Set `pluginOptions.linkCheck.index` to a page index (a URL or an array of `{ title, slug, url, path,
+  status }` rows) to check site paths against it. A path that matches a page whose status is not in
+  `indexStatuses` (default `['published']`) is reported in `draft`; a path with no file extension
+  that matches no page is reported in `missing`. The index is read once; a failed read skips these
+  checks and leaves the other results intact. The plugin declares `content-index` in `requires` and
+  reads the index with its loader.
 
 ### Accessibility checker plugin
 
@@ -1383,6 +1395,17 @@ The example `examples/office-paste.html` shows both features, with a drop target
   suggestions come from `pluginOptions.contentMeta.suggestions`. A host saving the page writes the
   JSON beside the HTML; the plugin deliberately does not invent a backend.
 
+The dialog also shows a search and share preview: the title (from `options.title` or the first
+  heading), the address (the canonical URL or `https://example.com/` plus the slug) and the excerpt.
+  It updates as the fields change, so a bad title or a missing excerpt is visible before saving.
+
+A shared term list lives in `cms.taxonomy` (`{ terms: [...] }`). The dialog lists the terms with an
+  Add field and a Remove button on each; the tag datalist offers the terms beside the configured
+  suggestions. `terms()` returns the list and `setTerms(list)` replaces it (up to 100 terms of 64
+  characters, case-insensitive duplicates removed); a change emits `taxonomy:change`. Pass
+  `pluginOptions.contentMeta.terms` to seed the list, or `termsUrl` for a same-origin JSON file
+  `{ terms: [...] }` read once when the stored list is empty.
+
 ### Media library plugin
 
 `media-library` is the image picker a CMS otherwise asks authors to replace with raw URLs. It reads
@@ -1403,19 +1426,28 @@ The example `examples/office-paste.html` shows both features, with a drop target
   and shows the current status in a badge beside the toolbar. The panel opens from the toolbar
   command. Scheduling requires a future date; publishing without one stamps the current time. With
   `pluginOptions.workflow.requireReviewer`, a document cannot move from review to published until a
-  reviewer is named. The API is `get()`, `set(patch)`, `status()`, `publish()` and `history()`.
-  Nothing is sent anywhere: a host listens for the event or reads the data when it saves.
+  reviewer is named. The API is `get()`, `set(patch)`, `status()`, `publish()`, `history()` and
+  `locked()`. Nothing is sent anywhere: a host listens for the event or reads the data when it
+  saves.
+
+With `pluginOptions.workflow.lockStatuses` (default `['in-review']`), the editor becomes read-only
+  while the document has one of those statuses, so a reviewer cannot approve text that changes
+  afterwards. Leaving the status releases the lock only when the plugin set it; a read-only state
+  the host set is left alone. `locked()` reports whether the workflow holds the lock.
 
 ### Content index module
 
 `content-index` is a module, not a plugin: the eight CMS page-index plugins declare it in
   `requires` and use its global, `AuroraContentIndex`, instead of repeating the same code. It
-  fetches a same-origin JSON file (`load(url)`, which resolves `null` on any failure), trims and
+  fetches a same-origin JSON file (`load(url)`, which resolves `null` on any failure), reads the
+  row array from a reply (`rows(data, key)`), caches one read (`source(read, parse)`), trims and
   caps text (`text`), checks a simple id (`id`), a relative asset path (`assetSrc`) and a site path
   or URL (`sitePath`, `siteUrl`), builds an element (`make`), escapes text (`escapeHtml`), derives a
   folder from a URL (`folderOf`), and draws a single-select list dialog with its search box, status
-  line, arrow keys and pick button (`picker`). It has no command, no per-editor API and no options,
-  so it adds no UI of its own.
+  line, arrow keys and pick button (`picker`). The picker also accepts `searchUrl` — a URL template
+  with `{q}`, or a function that returns a URL — and then asks a server for `{ items: [...] }` when
+  the query has two or more characters; a failed request keeps the local rows. It has no command,
+  no per-editor API and no options, so it adds no UI of its own.
 
 ### Content links plugin
 
@@ -1426,7 +1458,9 @@ The example `examples/office-paste.html` shows both features, with a drop target
   or an unsafe path is dropped. Paths must start with `/` (not `//`) or be a full `http(s)` URL. The
   picker exposes `pages()`, `insert(id)` and `refresh()`, and emits `content-links:insert`. Set
   `pluginOptions.contentLinks.url` to use another index; the same-origin file is read when the
-  dialog opens.
+  dialog opens. For a large site, set `pluginOptions.contentLinks.searchUrl` to a server search
+  endpoint (`{q}` is replaced by the query, or `?q=` is appended) that answers `{ items: [...] }`
+  with the same rows.
 
 ### Slug history plugin
 
@@ -1434,9 +1468,11 @@ The example `examples/office-paste.html` shows both features, with a drop target
   (`{ current, entries: [{ from, to, at }] }`, newest first, capped at `max`, default 100). A host
   reads `redirects()`, which returns `{ from, to }` pairs with the configured `prefix` (default
   `/`), and writes its server rules from them. The toolbar command lists the pairs and can clear
-  the history. The API is `current()`, `history()`, `redirects()` and `reset()`; a change emits
-  `slughistory:change`. Clearing the slug removes the address; it adds no redirect. Nothing is
-  written into the document and nothing is sent anywhere.
+  the history. The API is `current()`, `history()`, `redirects()`, `rules(format)` and `reset()`;
+  a change emits `slughistory:change`. `rules()` writes the history as server rules: `htaccess`
+  (default, `Redirect 301 /old /new`), `nginx` (`rewrite ^/old/?$ /new permanent;`) or `json`.
+  Clearing the slug removes the address; it adds no redirect. Nothing is written into the document
+  and nothing is sent anywhere.
 
 ### Translations plugin
 
@@ -1446,7 +1482,9 @@ The example `examples/office-paste.html` shows both features, with a drop target
   source language is chosen from `locales` (default `['de','fr','es']`). Locales must be lower-case
   language tags, a title is optional up to 120 characters, and the address may be a `/path` or a
   full `http(s)` URL. The API is `get()`, `set(value)`, `link(entry)`, `unlink(locale)` and
-  `locales()`; a change emits `translations:change`.
+  `locales()`; a change emits `translations:change`. Each linked version with an address has a
+  **Compare** button. It reads that page, compares its text with the current document and shows the
+  added and removed words with counts in the dialog. A version with no address cannot be compared.
 
 ### Relations plugin
 
@@ -1484,7 +1522,8 @@ The example `examples/office-paste.html` shows both features, with a drop target
   relative to the index folder. A PDF is inserted as a link, video and audio as a player with
   `controls`. Unsafe paths, unknown kinds and duplicate ids are dropped. The API is `items()`,
   `insert(id)` and `refresh()`, and an insert emits `media-files:insert`. Set
-  `pluginOptions.mediaFiles.index` to use another folder.
+  `pluginOptions.mediaFiles.index` to use another folder, and `pluginOptions.mediaFiles.searchUrl`
+  to a server search endpoint that answers `{ items: [...] }` for a large library.
 
 ### Sitemap plugin
 

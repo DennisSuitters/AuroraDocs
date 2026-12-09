@@ -16,6 +16,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  *
  * Options (pluginOptions.mediaFiles):
  *   index: 'plugins/media-files/content/index.json'
+ *   searchUrl: ''   optional server search for large libraries; {q} is replaced by the query,
+ *                   or '?q=' is appended. The reply is { items: [...] } with the same rows.
  *
  * Public API (editor.getPlugin('media-files')):
  *   items()      Promise of the normalised entries
@@ -65,26 +67,14 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     strings: strings,
     init: function (ed, opts) {
       var all = (ed.options && ed.options.pluginOptions) || {};
-      var cfg = Object.assign({ index: DEFAULT_INDEX }, all.mediaFiles || {}, all['media-files'] || {}, opts || {});
+      var cfg = Object.assign({ index: DEFAULT_INDEX, searchUrl: '' }, all.mediaFiles || {}, all['media-files'] || {}, opts || {});
       var t = function (key) { return ed.t(key); };
-      var list = null;
-      var loading = null;
-
-      /** Reads the index once; a failed read resolves to null and is retried on the next open. */
-      function load() {
-        if (list) return Promise.resolve(list);
-        if (loading) return loading;
-        loading = AuroraContentIndex.load(cfg.index).then(function (data) {
-          if (data === null) { loading = null; return null; }
-          list = normalise(data, AuroraContentIndex.folderOf(cfg.index));
-          return list;
-        });
-        return loading;
-      }
+      var index = AuroraContentIndex.source(function () { return AuroraContentIndex.load(cfg.index); },
+        function (data) { return normalise(data, AuroraContentIndex.folderOf(cfg.index)); });
 
       /** Keeps only entries a CMS can safely store, with `src` resolved beside the index. */
       function normalise(data, base) {
-        var rows = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : []);
+        var rows = AuroraContentIndex.rows(data, 'items');
         var seen = Object.create(null);
         return rows.filter(function (row) {
           if (!row || typeof row !== 'object') return false;
@@ -133,21 +123,27 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         return items.filter(function (item) { return item.id.toLowerCase() === wanted; })[0] || null;
       }
 
+      /** Inserts one entry; a remote search result is checked before it becomes markup. */
+      function insertItem(item) {
+        if (!item || typeof item !== 'object') return false;
+        if (!AuroraContentIndex.id(item.id) || typeof item.name !== 'string' || !item.name.trim()) return false;
+        if (KINDS.indexOf(item.kind) < 0) return false;
+        if (!AuroraContentIndex.assetSrc(item.src) && !AuroraContentIndex.sitePath(item.src, false)) return false;
+        if (typeof ed._restoreRange === 'function') ed._restoreRange();
+        ed.insertHTML(markup({ name: AuroraContentIndex.text(item.name, 120), src: item.src, kind: item.kind }));
+        ed.emit('media-files:insert', { id: item.id, src: item.src, kind: item.kind });
+        return true;
+      }
+
       function insert(id) {
-        return load().then(function (items) {
+        return index.load().then(function (items) {
           var item = items ? itemById(items, id) : null;
-          if (!item) return false;
-          if (typeof ed._restoreRange === 'function') ed._restoreRange();
-          ed.insertHTML(markup(item));
-          ed.emit('media-files:insert', { id: item.id, src: item.src, kind: item.kind });
-          return true;
+          return item ? insertItem(item) : false;
         });
       }
 
       function refresh() {
-        list = null;
-        loading = null;
-        return load();
+        return index.refresh();
       }
 
       ed.addCommand({
@@ -165,7 +161,6 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           searchClass: 'aurora-mf-search',
           msgClass: 'aurora-mf-msg',
           listClass: 'aurora-mf-list',
-          listStyle: 'display:flex;flex-direction:column;gap:.35rem;margin:.75rem 0',
           searchKey: 'mediaFilesSearch',
           placeholderKey: 'mediaFilesSearchPlaceholder',
           loadingKey: 'mediaFilesLoading',
@@ -174,7 +169,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           loadErrorKey: 'mediaFilesLoadError',
           cancelKey: 'mediaFilesCancel',
           primaryKey: 'mediaFilesInsert',
-          load: load,
+          searchUrl: cfg.searchUrl || '',
+          load: index.load,
           textOf: function (item) { return item.name + ' ' + (item.description || ''); },
           row: function (item, select) {
             var button = make('button', {
@@ -182,7 +178,6 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
               'data-id': item.id, 'data-kind': item.kind, 'aria-pressed': 'false',
               'aria-label': item.name
             });
-            button.style.textAlign = 'left';
             var head = make('span', { class: 'aurora-mf-head' });
             head.appendChild(make('span', { class: 'aurora-mf-kind', text: KIND_LABEL[item.kind] }));
             head.appendChild(make('span', { class: 'aurora-mf-name', text: item.name }));
@@ -194,13 +189,13 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             return button;
           },
           pick: function (item, dlg) {
-            insert(item.id).then(function (ok) { if (ok) dlg.close(); });
+            if (insertItem(item)) dlg.close();
           }
         });
       });
 
       return {
-        items: function () { return load().then(function (items) { return items ? items.slice() : []; }); },
+        items: function () { return index.load().then(function (items) { return items ? items.slice() : []; }); },
         insert: insert,
         refresh: refresh
       };

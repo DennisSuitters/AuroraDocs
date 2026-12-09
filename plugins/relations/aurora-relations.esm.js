@@ -84,7 +84,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
   }
 
   function normaliseIndex(data) {
-    var rows = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : []);
+    var rows = AuroraContentIndex.rows(data, 'items');
     var seen = Object.create(null), out = [];
     rows.forEach(function (row) {
       var entry = normaliseEntry(row);
@@ -119,36 +119,19 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       var all = (ed.options && ed.options.pluginOptions) || {};
       var cfg = Object.assign({ url: DEFAULT_INDEX }, all.relations || {}, opts || {});
       var t = function (key, vars) { return ed.t(key, vars); };
-      var list = null;
-      var loading = null;
+      var index = AuroraContentIndex.source(function () { return AuroraContentIndex.load(cfg.url); }, normaliseIndex);
       var state = normaliseStored(ed.getData(KEY));
+      // A restored revision writes the key directly; replace the cache without saving again.
+      ed.on('data', function (e) { if (e && e.key === KEY) state = normaliseStored(e.value); });
 
-      function copy(value) {
-        var v = value || state;
-        return v.map(function (row) { return Object.assign({}, row); });
+      function copy() {
+        return state.map(function (row) { return Object.assign({}, row); });
       }
 
       function save(next) {
         state = next;
-        ed.setData(KEY, copy(state));
-        ed.emit('relations:change', copy(state));
-      }
-
-      function load() {
-        if (list) return Promise.resolve(list);
-        if (loading) return loading;
-        loading = AuroraContentIndex.load(cfg.url).then(function (data) {
-          if (data === null) { loading = null; return null; }
-          list = normaliseIndex(data);
-          return list;
-        });
-        return loading;
-      }
-
-      function refresh() {
-        list = null;
-        loading = null;
-        return load();
+        ed.setData(KEY, copy());
+        ed.emit('relations:change', copy());
       }
 
       function set(value) {
@@ -158,7 +141,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       }
 
       function add(id) {
-        return load().then(function (items) {
+        return index.load().then(function (items) {
           if (!items) return false;
           var wanted = String(id == null ? '' : id).toLowerCase();
           var found = items.filter(function (item) { return item.id.toLowerCase() === wanted; })[0];
@@ -231,6 +214,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             button.appendChild(make('span', { class: 'aurora-relations-item-title', text: item.title }));
             if (item.path) button.appendChild(make('span', { class: 'aurora-relations-item-path', text: item.path }));
             if (item.summary) button.appendChild(make('span', { class: 'aurora-relations-item-summary', text: item.summary }));
+            button._item = item;
             button.addEventListener('click', function () {
               if (chosen[item.id]) delete chosen[item.id];
               else chosen[item.id] = true;
@@ -244,8 +228,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           var query = search.value.trim().toLowerCase();
           var shown = 0;
           Array.prototype.forEach.call(grid.children, function (button) {
-            var item = null;
-            for (var i = 0; i < items.length; i++) if (items[i].id === button.getAttribute('data-id')) item = items[i];
+            var item = button._item;
             var match = !query || (item && (item.title.toLowerCase().indexOf(query) >= 0
               || (item.summary || '').toLowerCase().indexOf(query) >= 0
               || item.path.toLowerCase().indexOf(query) >= 0));
@@ -260,7 +243,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           search.disabled = true;
           saveBtn.disabled = true;
           msg.textContent = t('relationsLoading');
-          load().then(function (rows) {
+          index.load().then(function (rows) {
             search.disabled = false;
             if (!rows) {
               msg.textContent = t('relationsLoadError');
@@ -305,7 +288,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         add: add,
         remove: remove,
         items: function () {
-          return load().then(function (items) { return items ? items.slice() : []; });
+          return index.load().then(function (items) { return items ? items.slice() : []; });
         }
       };
     },

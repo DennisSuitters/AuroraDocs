@@ -1,0 +1,181 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://auroradocs.example/cms/page.schema.json",
+  "title": "AuroraDocs CMS page",
+  "description": "One saved page: the document HTML plus the 'cms.*' data the plugins keep beside it. The example host validates this shape in server.mjs; this schema documents it for other hosts.",
+  "type": "object",
+  "required": ["id", "html", "data"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+    },
+    "html": {
+      "type": "string",
+      "maxLength": 2000000
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 40
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "propertyNames": {
+        "enum": [
+          "cms.meta",
+          "cms.workflow",
+          "cms.slugHistory",
+          "cms.translations",
+          "cms.relations",
+          "cms.taxonomy"
+        ]
+      },
+      "properties": {
+        "cms.meta": { "$ref": "#/definitions/meta" },
+        "cms.workflow": { "$ref": "#/definitions/workflow" },
+        "cms.slugHistory": { "$ref": "#/definitions/slugHistory" },
+        "cms.translations": { "$ref": "#/definitions/translations" },
+        "cms.relations": { "$ref": "#/definitions/relations" },
+        "cms.taxonomy": { "$ref": "#/definitions/taxonomy" }
+      }
+    }
+  },
+  "definitions": {
+    "slug": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^([a-z0-9]+(?:-[a-z0-9]+)*)?$"
+    },
+    "sitePath": {
+      "type": "string",
+      "maxLength": 500,
+      "pattern": "^(|/(?!/)[^\\s]*|https?://[^\\s]+)$"
+    },
+    "httpUrl": {
+      "type": "string",
+      "maxLength": 500,
+      "pattern": "^(|https?://[^\\s]+)$"
+    },
+    "meta": {
+      "type": "object",
+      "required": ["slug", "excerpt", "canonical", "socialImage", "tags"],
+      "additionalProperties": false,
+      "properties": {
+        "slug": { "$ref": "#/definitions/slug" },
+        "excerpt": { "type": "string", "maxLength": 500 },
+        "canonical": { "$ref": "#/definitions/httpUrl" },
+        "socialImage": { "$ref": "#/definitions/httpUrl" },
+        "tags": {
+          "type": "array",
+          "maxItems": 50,
+          "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+        }
+      }
+    },
+    "workflow": {
+      "type": "object",
+      "required": ["status", "publishAt", "reviewer", "note", "audit"],
+      "additionalProperties": false,
+      "properties": {
+        "status": { "enum": ["draft", "in-review", "published", "scheduled"] },
+        "publishAt": { "type": "string", "maxLength": 40 },
+        "reviewer": { "type": "string", "maxLength": 120 },
+        "note": { "type": "string", "maxLength": 1000 },
+        "audit": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "required": ["at", "from", "to", "note"],
+            "additionalProperties": false,
+            "properties": {
+              "at": { "type": "string", "maxLength": 40 },
+              "from": { "enum": ["draft", "in-review", "published", "scheduled"] },
+              "to": { "enum": ["draft", "in-review", "published", "scheduled"] },
+              "note": { "type": "string", "maxLength": 500 }
+            }
+          }
+        }
+      }
+    },
+    "slugHistory": {
+      "type": "object",
+      "required": ["current", "entries"],
+      "additionalProperties": false,
+      "properties": {
+        "current": { "$ref": "#/definitions/slug" },
+        "entries": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "required": ["from", "to", "at"],
+            "additionalProperties": false,
+            "properties": {
+              "from": { "type": "string", "maxLength": 200, "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+              "to": { "type": "string", "maxLength": 200, "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+              "at": { "type": "string", "maxLength": 40 }
+            }
+          }
+        }
+      }
+    },
+    "translations": {
+      "type": "object",
+      "required": ["source", "versions"],
+      "additionalProperties": false,
+      "properties": {
+        "source": { "$ref": "#/definitions/locale" },
+        "versions": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "required": ["locale", "id", "title", "url"],
+            "additionalProperties": false,
+            "properties": {
+              "locale": { "$ref": "#/definitions/locale" },
+              "id": { "type": "string", "maxLength": 64 },
+              "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+              "url": { "$ref": "#/definitions/sitePath" }
+            }
+          }
+        }
+      }
+    },
+    "locale": {
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$"
+    },
+    "relations": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "path"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "path": { "$ref": "#/definitions/sitePath" }
+        }
+      }
+    },
+    "taxonomy": {
+      "type": "object",
+      "required": ["terms"],
+      "additionalProperties": false,
+      "properties": {
+        "terms": {
+          "type": "array",
+          "maxItems": 500,
+          "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+        }
+      }
+    }
+  }
+}

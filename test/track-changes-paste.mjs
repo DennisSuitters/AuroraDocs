@@ -10,6 +10,9 @@ const errors = []; p.on('pageerror', e => errors.push(e.message));
 await p.goto(base + '/examples/track-changes.html', { waitUntil: 'load' });
 await p.waitForFunction(() => window.editor && window.editor.getHTML, null, { timeout: 15000 });
 await p.waitForSelector('.aurora-editable', { timeout: 15000 });
+// The example assigns window.track after the editor starts; wait for that, not a fixed delay.
+await p.waitForFunction(() => window.track || window.editor, null, { timeout: 15000 });
+await p.waitForFunction(() => window.track, null, { timeout: 15000 });
 await p.waitForTimeout(50);
 const ed0 = await p.evaluate(() => {
   const e = document.querySelector('.aurora-editable');

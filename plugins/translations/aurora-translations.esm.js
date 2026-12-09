@@ -52,7 +52,13 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       translationsInvalidTitle: 'Enter the title this version has in that language.',
       translationsInvalidUrl: 'Use a path starting with / or a full http:// or https:// address.',
       translationsSaved: 'Language version linked.',
-      translationsRemoved: 'Language version removed.'
+      translationsRemoved: 'Language version removed.',
+      translationsCompare: 'Compare',
+      translationsComparing: 'Comparing the versions…',
+      translationsCompareFail: 'Could not read that language version.',
+      translationsCompareSame: 'The two versions have the same text.',
+      translationsCompareCounts: 'Added {added}, removed {removed}',
+      translationsCompareCapped: 'Only the first 400 changes are shown.'
     },
     de: {
       translationsBtn: 'Sprachversionen',
@@ -72,7 +78,13 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       translationsInvalidTitle: 'Geben Sie den Titel ein, den diese Version in dieser Sprache hat.',
       translationsInvalidUrl: 'Verwenden Sie einen Pfad mit / am Anfang oder eine vollständige http://- oder https://-Adresse.',
       translationsSaved: 'Sprachversion verknüpft.',
-      translationsRemoved: 'Sprachversion entfernt.'
+      translationsRemoved: 'Sprachversion entfernt.',
+      translationsCompare: 'Vergleichen',
+      translationsComparing: 'Versionen werden verglichen…',
+      translationsCompareFail: 'Diese Sprachversion konnte nicht gelesen werden.',
+      translationsCompareSame: 'Die beiden Versionen haben den gleichen Text.',
+      translationsCompareCounts: '{added} hinzugefügt, {removed} entfernt',
+      translationsCompareCapped: 'Es werden nur die ersten 400 Änderungen angezeigt.'
     }
   };
 
@@ -120,6 +132,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       });
       var lastError = '';
       var state = read();
+      // A restored revision writes the key directly; replace the cache without saving again.
+      ed.on('data', function (e) { if (e && e.key === KEY) state = read(); });
 
       /** A tolerant read: a stored row that is now invalid is dropped instead of breaking the UI. */
       function read() {
@@ -245,6 +259,58 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         var list = make('div', { class: 'aurora-translations-list' });
         var empty = make('p', { class: 'aurora-translations-empty', text: t('translationsEmpty') });
 
+        /**
+         * Reads the linked page and shows a word diff against the current document. Text nodes
+         * only, so a language version can never inject markup into the dialog.
+         */
+        function compareVersion(row, dialog) {
+          var old = dialog.body.querySelector('.aurora-tr-compare-panel');
+          if (old) old.parentNode.removeChild(old);
+          var panel = make('div', { class: 'aurora-tr-compare-panel', role: 'region',
+            'aria-label': t('translationsCompare') });
+          var head = make('p', { class: 'aurora-tr-compare-status', role: 'status',
+            text: t('translationsComparing') });
+          panel.appendChild(head);
+          // Under the linked versions, so the reader sees the result near the row they chose.
+          if (list.parentNode) list.parentNode.insertBefore(panel, list.nextSibling);
+          else dialog.body.appendChild(panel);
+          panel.scrollIntoView({ block: 'nearest' });
+
+          function fail() { head.textContent = t('translationsCompareFail'); }
+
+          fetch(row.url, { credentials: 'same-origin', cache: 'no-store' })
+            .then(function (response) {
+              if (!response.ok) throw new Error('HTTP ' + response.status);
+              return response.text();
+            })
+            .then(function (html) {
+              if (typeof AuroraDocs.diffHTML !== 'function') throw new Error('no diff');
+              var doc = new DOMParser().parseFromString(html, 'text/html');
+              var other = doc.body ? doc.body.innerHTML : '';
+              var d = AuroraDocs.diffHTML(ed.getHTML(), other);
+              head.textContent = ed.t('translationsCompareCounts', { added: d.added, removed: d.removed });
+              var body = make('div', { class: 'aurora-tr-compare-body' });
+              if (!d.segments.length) {
+                body.textContent = t('translationsCompareSame');
+              } else {
+                d.segments.slice(0, 400).forEach(function (seg) {
+                  var el = document.createElement(seg.type === 'same' ? 'span' : seg.type === 'add' ? 'ins' : 'del');
+                  el.textContent = seg.text + ' ';
+                  body.appendChild(el);
+                });
+                if (d.segments.length > 400) {
+                  body.appendChild(make('p', { class: 'aurora-tr-compare-capped', text: t('translationsCompareCapped') }));
+                }
+              }
+              var closePanel = make('button', { type: 'button', class: 'aurora-secondary aurora-tr-compare-close',
+                text: t('translationsClose') });
+              closePanel.addEventListener('click', function () { panel.parentNode.removeChild(panel); });
+              panel.appendChild(body);
+              panel.appendChild(closePanel);
+            })
+            .catch(fail);
+        }
+
         function renderList() {
           list.textContent = '';
           empty.hidden = state.versions.length > 0;
@@ -253,6 +319,13 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             line.appendChild(make('span', { class: 'aurora-translations-code', text: row.locale }));
             line.appendChild(make('span', { class: 'aurora-translations-row-title', text: row.title }));
             if (row.url) line.appendChild(make('span', { class: 'aurora-translations-row-url', text: row.url }));
+            var compare = make('button', {
+              type: 'button', class: 'aurora-secondary aurora-tr-compare',
+              'data-locale': row.locale, text: t('translationsCompare')
+            });
+            compare.disabled = !row.url || !ed.getText().trim();
+            compare.addEventListener('click', function () { compareVersion(row, api); });
+            line.appendChild(compare);
             var remove = make('button', {
               type: 'button', class: 'aurora-secondary aurora-translations-remove',
               'data-locale': row.locale, text: t('translationsRemove')
