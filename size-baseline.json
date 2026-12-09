@@ -24,18 +24,18 @@
       "brotli9": 68880
     },
     "dist/auroradocs.full.min.js": {
-      "raw": 680717,
-      "gzip": 194399,
-      "gzip6": 195172,
-      "brotli": 156327,
-      "brotli9": 168454
+      "raw": 680928,
+      "gzip": 194501,
+      "gzip6": 195276,
+      "brotli": 156376,
+      "brotli9": 168555
     },
     "dist/auroradocs.min.css": {
-      "raw": 102938,
-      "gzip": 16499,
-      "gzip6": 16678,
-      "brotli": 14157,
-      "brotli9": 15153
+      "raw": 103010,
+      "gzip": 16517,
+      "gzip6": 16698,
+      "brotli": 14175,
+      "brotli9": 15160
     },
     "dist/auroradocs.js": {
       "raw": 576602,
@@ -59,11 +59,11 @@
       "brotli9": 128338
     },
     "dist/auroradocs.full.js": {
-      "raw": 1319051,
-      "gzip": 344648,
-      "gzip6": 346166,
-      "brotli": 266769,
-      "brotli9": 294562
+      "raw": 1319696,
+      "gzip": 344865,
+      "gzip6": 346393,
+      "brotli": 267041,
+      "brotli9": 294765
     }
   },
   "modules": {
@@ -246,9 +246,9 @@
       "brotli": 1235
     },
     "publish-queue/aurora-publish-queue.js": {
-      "minified": 7313,
-      "gzip": 2696,
-      "brotli": 2393
+      "minified": 7524,
+      "gzip": 2804,
+      "brotli": 2488
     },
     "relations/aurora-relations.js": {
       "minified": 5999,
@@ -329,25 +329,25 @@
   "pages": {
     "playground.html": {
       "files": 35,
-      "raw": 638282,
-      "gzip": 186556,
-      "brotli": 159897
+      "raw": 638354,
+      "gzip": 186574,
+      "brotli": 159915
     }
   },
   "configs": {
     "core": {
       "files": 2,
-      "raw": 396727,
-      "gzip": 98325,
-      "brotli": 82080,
-      "wire": 98925
+      "raw": 396799,
+      "gzip": 98343,
+      "brotli": 82098,
+      "wire": 98943
     },
     "common": {
       "files": 9,
-      "raw": 516021,
-      "gzip": 138413,
-      "brotli": 117714,
-      "wire": 141113
+      "raw": 516093,
+      "gzip": 138431,
+      "brotli": 117732,
+      "wire": 141131
     }
   }
 }

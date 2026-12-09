@@ -27256,12 +27256,16 @@
         function rowFor(item, isDue) {
           var row = make('li', { class: 'aurora-pq-row', 'data-id': item.id,
             style: { padding: '.4rem 0', borderBottom: '1px solid var(--aurora-border)' } });
-          // The title and the Due badge share one line; the badge never starts a line of its own.
-          var head = make('div', { style: { display: 'flex', alignItems: 'baseline', gap: '.5rem' } });
-          head.appendChild(make('strong', { text: item.title, style: { flex: '1 1 auto', minWidth: '0' } }));
+          // The title and the Due badge share one line. At phone width a long title wraps under
+          // itself and the badge stays at the right edge, on the first line or on its own.
+          var head = make('div', { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline',
+            columnGap: '.5rem', rowGap: '.15rem' } });
+          head.appendChild(make('strong', { text: item.title,
+            style: { flex: '1 1 8rem', minWidth: '0', overflowWrap: 'anywhere' } }));
           if (isDue) head.appendChild(make('span', { class: 'aurora-pq-flag', text: t('publishQueueDueBadge'),
-            style: { flex: '0 0 auto', fontSize: '11px', fontWeight: '600', color: 'var(--aurora-dirty)',
-              border: '1px solid currentColor', borderRadius: '999px', padding: '0 .4rem', lineHeight: '1.6' } }));
+            style: { flex: '0 0 auto', marginLeft: 'auto', whiteSpace: 'nowrap', fontSize: '11px', fontWeight: '600',
+              color: 'var(--aurora-dirty, #9a5200)', border: '1px solid currentColor', borderRadius: '999px',
+              padding: '0 .4rem', lineHeight: '1.6' } }));
           row.appendChild(head);
           row.appendChild(make('span', {
             text: label(item.status) + ' · ' + when(item.publishAt),
@@ -27276,10 +27280,18 @@
           notifyBtn.disabled = !cfg.endpoint || total === 0;
         }
 
+        function isDue(item, dueAt) {
+          return item.status === 'scheduled' && Date.parse(item.publishAt) <= dueAt;
+        }
+
         function render() {
-          var items = list || [];
           var query = search.value.trim().toLowerCase();
           var dueAt = Date.now();
+          // Due entries come first, so the operator sees the work that needs attention. Each group
+          // keeps the plugin's earliest-first order.
+          var dueItems = [], later = [];
+          (list || []).forEach(function (item) { (isDue(item, dueAt) ? dueItems : later).push(item); });
+          var items = dueItems.concat(later);
           rows.textContent = '';
           msg.textContent = '';
           if (!items.length) {
@@ -27289,7 +27301,7 @@
           }
           var shown = 0;
           items.forEach(function (item) {
-            var row = rowFor(item, item.status === 'scheduled' && Date.parse(item.publishAt) <= dueAt);
+            var row = rowFor(item, isDue(item, dueAt));
             if (query && item.title.toLowerCase().indexOf(query) < 0) row.hidden = true;
             else shown++;
             rows.appendChild(row);
