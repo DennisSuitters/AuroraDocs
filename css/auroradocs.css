@@ -789,15 +789,15 @@
 /* ---------- Dialogs (native <dialog>, created and removed on demand) ---------- */
 .aurora-dialog, .aurora.aurora-theme-light {
   --aurora-bg: #ffffff; --aurora-fg: #1d1f23; --aurora-border: #d0d5dd;
-  --aurora-accent: #4f46e5; --aurora-muted: #5f6673;
+  --aurora-accent: #4f46e5; --aurora-muted: #5f6673; --aurora-dirty: #9a5200;
 }
 .aurora-dialog.aurora-theme-dark {
   --aurora-bg: #1b1e24; --aurora-fg: #e6e8ec; --aurora-border: #3a4150;
-  --aurora-accent: #6366f1; --aurora-muted: #9aa3b2;
+  --aurora-accent: #6366f1; --aurora-muted: #9aa3b2; --aurora-dirty: #fbbf24;
 }
 .aurora-dialog.aurora-theme-hc {
   --aurora-bg: #ffffff; --aurora-fg: #000000; --aurora-border: #000000;
-  --aurora-accent: #000000; --aurora-muted: #1f2328;
+  --aurora-accent: #000000; --aurora-muted: #1f2328; --aurora-dirty: #000000;
 }
 /* Plain buttons inside dialogs (Upload, Files, Search, ...) get a visible, consistent style. */
 .aurora-dialog button:not(.aurora-close):not(.aurora-primary):not(.aurora-secondary):not(:where(.aurora-fm-host *)) {

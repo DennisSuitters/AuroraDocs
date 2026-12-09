@@ -1520,7 +1520,8 @@ With `pluginOptions.workflow.lockStatuses` (default `['in-review']`), the editor
 `publish-queue` is the list of scheduled documents a host's job acts on. It reads
   `{ id, title, publishAt, status?, url? }` entries (default
   `plugins/publish-queue/content/index.json`), sorts them by time and marks a `scheduled` entry as
-  due when its `publishAt` has passed. The dialog shows the due count and a searchable list. Its
+  due when its `publishAt` has passed. The dialog shows the due count and a searchable list, with
+  due entries first and then the rest, each group earliest first. Its
   **Notify next step** button is enabled only when `pluginOptions.publishQueue.endpoint` is set and
   something is due; it then POSTs `{ due: [...] }` as JSON. The request carries no secret: the page
   is public, so authenticate the browser with a session cookie and add any bearer token on your

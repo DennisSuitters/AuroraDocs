@@ -11249,11 +11249,11 @@
     }
   },
   "plugins": {
-    "$comment": "The forms plugin carries a builder, an element editor, validation, conditional fields and draft storage, at 44.3 KB minified. The totals include the standalone forms-runtime module that published pages use without the editor. The total moved to 268 KB minified and 85.5 KB brotli for the picker and first export, then to 280 KB and 88.5 KB for the export rewrite for the template picker's search, thumbnail preview, alt wiring, localised labels and the email export with its copy dialog, and to 288 KB and 91 KB for the export's brand palette, layout chooser, multipart `.eml`, image-blocked preview and CSV download, to 360 KB and 116 KB for the eight CMS follow-up plugins, to 366 KB and 117 KB for their revision data, review lock, redirect rules, index link check, term list, compare and server search. , and to 367 KB for the picker row guard, the tag and term limits and the notice that carries no token. The checklist plugin takes the set to 370 KB and 118 KB brotli.",
+    "$comment": "The forms plugin carries a builder, an element editor, validation, conditional fields and draft storage, at 44.3 KB minified. The totals include the standalone forms-runtime module that published pages use without the editor. The total moved to 268 KB minified and 85.5 KB brotli for the picker and first export, then to 280 KB and 88.5 KB for the export rewrite for the template picker's search, thumbnail preview, alt wiring, localised labels and the email export with its copy dialog, and to 288 KB and 91 KB for the export's brand palette, layout chooser, multipart `.eml`, image-blocked preview and CSV download, to 360 KB and 116 KB for the eight CMS follow-up plugins, to 366 KB and 117 KB for their revision data, review lock, redirect rules, index link check, term list, compare and server search, and to 367 KB for the picker row guard, the tag and term limits and the notice that carries no token. The checklist plugin takes the set to 370 KB and 118 KB brotli, and the publish queue's wrapped rows and themed Due mark to 371 KB.",
     "maxEachKB": 47,
     "growthKB": 2,
     "maxEachBrotliKB": 12.5,
-    "totalMinifiedKB": 370,
+    "totalMinifiedKB": 371,
     "totalBrotliKB": 118
   },
   "pack": {

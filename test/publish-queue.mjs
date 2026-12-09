@@ -92,6 +92,10 @@ const dialog = await p.evaluate(() => ({
 }));
 note('the dialog lists every entry and flags the due one',
   dialog.rows === 4 && dialog.dueRow && /1/.test(dialog.dueText), JSON.stringify(dialog));
+const order = await p.evaluate(() => Array.from(document.querySelectorAll('.aurora-pq-row'))
+  .map((row) => row.getAttribute('data-id')));
+note('the dialog puts due entries first, then the rest earliest first',
+  order.join(',') === 'past,published,future,unknown', JSON.stringify(order));
 note('Notify is disabled when no endpoint is configured', dialog.notifyDisabled === true);
 
 await p.fill('.aurora-pq-search', 'future');
