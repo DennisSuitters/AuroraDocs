@@ -179,15 +179,27 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         run: function (editor) { editor.openModal('publish-queue', { title: 'publishQueueTitle' }); }
       });
 
+      /** A local date and time without seconds: '1 Dec 2026, 09:00'. */
+      function when(value) {
+        var date = new Date(value);
+        try {
+          return date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+        } catch (e) {
+          return date.toLocaleString();
+        }
+      }
+
       ed.registerModal('publish-queue', function (api) {
-        var dueLine = make('p', { class: 'aurora-pq-due', role: 'status' });
+        var dueLine = make('p', { class: 'aurora-pq-due', role: 'status',
+          style: { margin: '0 0 .5rem' } });
         var search = make('input', {
           type: 'search', class: 'aurora-pq-search',
           'aria-label': t('publishQueueSearch'),
-          placeholder: t('publishQueueSearchPlaceholder')
+          placeholder: t('publishQueueSearchPlaceholder'),
+          style: { boxSizing: 'border-box', width: '100%', margin: '0 0 .5rem' }
         });
         var rows = make('ul', { class: 'aurora-pq-list', 'aria-label': t('publishQueueTitle'),
-          style: { listStyle: 'none', padding: '0', maxHeight: '18rem', overflow: 'auto' } });
+          style: { listStyle: 'none', margin: '0', padding: '0', maxHeight: '18rem', overflow: 'auto' } });
         var msg = make('p', { class: 'aurora-pq-msg', role: 'status' });
         var close = make('button', { type: 'button', class: 'aurora-secondary', text: t('cancel') });
         var notifyBtn = make('button', { type: 'button', class: 'aurora-primary', text: t('publishQueueNotify') });
@@ -205,13 +217,17 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         function rowFor(item, isDue) {
           var row = make('li', { class: 'aurora-pq-row', 'data-id': item.id,
             style: { padding: '.4rem 0', borderBottom: '1px solid var(--aurora-border)' } });
-          row.appendChild(make('strong', { text: item.title }));
+          // The title and the Due badge share one line; the badge never starts a line of its own.
+          var head = make('div', { style: { display: 'flex', alignItems: 'baseline', gap: '.5rem' } });
+          head.appendChild(make('strong', { text: item.title, style: { flex: '1 1 auto', minWidth: '0' } }));
+          if (isDue) head.appendChild(make('span', { class: 'aurora-pq-flag', text: t('publishQueueDueBadge'),
+            style: { flex: '0 0 auto', fontSize: '11px', fontWeight: '600', color: 'var(--aurora-dirty)',
+              border: '1px solid currentColor', borderRadius: '999px', padding: '0 .4rem', lineHeight: '1.6' } }));
+          row.appendChild(head);
           row.appendChild(make('span', {
-            text: label(item.status) + ' · ' + new Date(item.publishAt).toLocaleString(),
+            text: label(item.status) + ' · ' + when(item.publishAt),
             style: { display: 'block', fontSize: '12px', color: 'var(--aurora-muted)' }
           }));
-          if (isDue) row.appendChild(make('span', { class: 'aurora-pq-flag', text: ' · ' + t('publishQueueDueBadge'),
-            style: { fontSize: '11px', fontWeight: '600', color: 'var(--aurora-dirty)' } }));
           return row;
         }
 

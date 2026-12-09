@@ -6247,7 +6247,7 @@
         ]
       },
       "raw": {
-        "ceiling": 1292,
+        "ceiling": 1293,
         "floor": 4,
         "history": [
           {
@@ -6668,6 +6668,12 @@
             "ceiling": 1292,
             "measured": 1287.14,
             "reason": "Checklist plugin and the full toolbar name list in the docs"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 1293,
+            "measured": 1288.14,
+            "reason": "Publish-queue dialog layout: the Due badge shares the title line"
           }
         ]
       },
