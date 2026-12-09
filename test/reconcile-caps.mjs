@@ -48,6 +48,11 @@ try {
     rule.history = [{ date: '2026-01-01', maxKB: 0.5, measured: 0.4, reason: SEED }];
   }
   fs.writeFileSync(budgetFile, JSON.stringify(doctored, null, 2) + '\n');
+  // The fixture rewinds every cap, so an announcement about the real file's current cap is stale
+  // here. Drop the earlier cap lines; the reconcile appends its own and that is what the run checks.
+  const changelogFile = path.join(copy, 'CHANGELOG.md');
+  fs.writeFileSync(changelogFile, fs.readFileSync(changelogFile, 'utf8')
+    .replace(/^- Size budget: `(?:index\.d\.ts|examples\/options\.css|icons\/sprite\.svg|icons\/inline\.js)` \S+ cap raised to [\d.]+ KB.*(?:\n|$)/gm, ''));
 
   const script = path.join(copy, 'scripts', 'size-reconcile.mjs');
   const run = (extra) => spawnSync(process.execPath, [script, ...extra, REASON],

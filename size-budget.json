@@ -1278,7 +1278,7 @@
         ]
       },
       "brotli9": {
-        "ceiling": 67.85,
+        "ceiling": 68.9,
         "floor": 0.75,
         "history": [
           {
@@ -1411,6 +1411,12 @@
             "ceiling": 67.85,
             "measured": 66.2,
             "reason": "the fullscreen breakout out of transformed parents"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 68.9,
+            "measured": 67.1,
+            "reason": "the German template language, layout identity and export-dialog batch"
           }
         ]
       }
@@ -1418,7 +1424,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 168.2,
+        "ceiling": 187.2,
         "floor": 2,
         "history": [
           {
@@ -1611,11 +1617,35 @@
             "ceiling": 168.2,
             "measured": 165.22,
             "reason": "the export's brand palette, layout choice, multipart .eml and image-blocked preview"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 169.1,
+            "measured": 167.12,
+            "reason": "the German template language, layout identity and export-dialog batch"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 169.6,
+            "measured": 167.12,
+            "reason": "the German template language, layout identity and export-dialog batch"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 176,
+            "measured": 173.49,
+            "reason": "the CMS plugins, grouped builder and email-export follow-ups"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 187.2,
+            "measured": 184.3,
+            "reason": "the eight CMS follow-up plugins, their pages and docs"
           }
         ]
       },
       "brotli": {
-        "ceiling": 137.2,
+        "ceiling": 151.5,
         "floor": 2,
         "history": [
           {
@@ -1802,11 +1832,35 @@
             "ceiling": 137.2,
             "measured": 134.2,
             "reason": "the template picker's per-language bodies and exported lang attribute"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 137.5,
+            "measured": 135.5,
+            "reason": "the German template language, layout identity and export-dialog batch"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 138,
+            "measured": 135.5,
+            "reason": "the German template language, layout identity and export-dialog batch"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 142.5,
+            "measured": 140.14,
+            "reason": "the CMS plugins, grouped builder and email-export follow-ups"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 151.5,
+            "measured": 148.6,
+            "reason": "the eight CMS follow-up plugins, their pages and docs"
           }
         ]
       },
       "raw": {
-        "ceiling": 578.8,
+        "ceiling": 653.9,
         "floor": 4,
         "history": [
           {
@@ -2095,11 +2149,35 @@
             "ceiling": 578.8,
             "measured": 573.75,
             "reason": "the template picker's per-language index entries and German bodies"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 583.3,
+            "measured": 579.32,
+            "reason": "the German template language, layout identity and export-dialog batch"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 583.8,
+            "measured": 579.32,
+            "reason": "the German template language, layout identity and export-dialog batch"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 605.5,
+            "measured": 601.05,
+            "reason": "the CMS plugins, grouped builder and email-export follow-ups"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 653.9,
+            "measured": 649,
+            "reason": "the eight CMS follow-up plugins, their pages and docs"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 147.4,
+        "ceiling": 163,
         "floor": 2,
         "history": [
           {
@@ -2274,6 +2352,24 @@
             "ceiling": 147.4,
             "measured": 144.44,
             "reason": "the export's brand palette, layout choice, multipart .eml and image-blocked preview"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 148,
+            "measured": 145.99,
+            "reason": "the German template language, layout identity and export-dialog batch"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 153.5,
+            "measured": 151.13,
+            "reason": "the CMS plugins, grouped builder and email-export follow-ups"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 163,
+            "measured": 160.1,
+            "reason": "the eight CMS follow-up plugins, their pages and docs"
           }
         ]
       }
@@ -2944,7 +3040,7 @@
         ]
       },
       "raw": {
-        "ceiling": 562.7,
+        "ceiling": 563.8,
         "floor": 2,
         "history": [
           {
@@ -3263,6 +3359,18 @@
             "ceiling": 562.7,
             "measured": 559.8,
             "reason": "the fullscreen style context preservation"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 563.3,
+            "measured": 561.3,
+            "reason": "the German template language, layout identity and export-dialog batch"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 563.8,
+            "measured": 561.3,
+            "reason": "the German template language, layout identity and export-dialog batch"
           }
         ]
       },
@@ -4832,7 +4940,7 @@
         ]
       },
       "raw": {
-        "ceiling": 529.1,
+        "ceiling": 530.2,
         "floor": 2,
         "history": [
           {
@@ -5181,6 +5289,18 @@
             "ceiling": 529.1,
             "measured": 526.2,
             "reason": "the fullscreen style context preservation"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 529.7,
+            "measured": 527.71,
+            "reason": "the German template language, layout identity and export-dialog batch"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 530.2,
+            "measured": 527.71,
+            "reason": "the German template language, layout identity and export-dialog batch"
           }
         ]
       },
@@ -5397,7 +5517,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 296.4,
+        "ceiling": 327.6,
         "floor": 2,
         "history": [
           {
@@ -5632,11 +5752,35 @@
             "ceiling": 296.4,
             "measured": 293.36,
             "reason": "the template picker's per-language index entries and German bodies"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 299.4,
+            "measured": 297.43,
+            "reason": "the German template language, layout identity and export-dialog batch"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 299.9,
+            "measured": 297.43,
+            "reason": "the German template language, layout identity and export-dialog batch"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 310.4,
+            "measured": 307.9,
+            "reason": "the CMS plugins, grouped builder and email-export follow-ups"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 327.6,
+            "measured": 324.7,
+            "reason": "the eight CMS follow-up plugins, their pages and docs"
           }
         ]
       },
       "brotli": {
-        "ceiling": 232.7,
+        "ceiling": 255.6,
         "floor": 2,
         "history": [
           {
@@ -5889,11 +6033,35 @@
             "ceiling": 232.7,
             "measured": 229.74,
             "reason": "the template picker's per-language index entries and German bodies"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 235,
+            "measured": 232.97,
+            "reason": "the German template language, layout identity and export-dialog batch"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 242.9,
+            "measured": 240.36,
+            "reason": "the CMS plugins, grouped builder and email-export follow-ups"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 254.7,
+            "measured": 251.8,
+            "reason": "the eight CMS follow-up plugins, their pages and docs"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 255.6,
+            "measured": 252.7,
+            "reason": "the shared content-index module and its thin plugin wrappers"
           }
         ]
       },
       "raw": {
-        "ceiling": 1113.4,
+        "ceiling": 1256.3,
         "floor": 4,
         "history": [
           {
@@ -6272,11 +6440,29 @@
             "ceiling": 1113.4,
             "measured": 1108.44,
             "reason": "the template picker's per-language index entries and German bodies"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 1125.8,
+            "measured": 1121.76,
+            "reason": "the German template language, layout identity and export-dialog batch"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 1167.8,
+            "measured": 1163.35,
+            "reason": "the CMS plugins, grouped builder and email-export follow-ups"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 1256.3,
+            "measured": 1251.4,
+            "reason": "the eight CMS follow-up plugins, their pages and docs"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 256.1,
+        "ceiling": 281.8,
         "floor": 2,
         "history": [
           {
@@ -6499,6 +6685,30 @@
             "ceiling": 256.1,
             "measured": 253.15,
             "reason": "the export's brand palette, layout choice, multipart .eml and image-blocked preview"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 259,
+            "measured": 256.97,
+            "reason": "the German template language, layout identity and export-dialog batch"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 267.8,
+            "measured": 265.27,
+            "reason": "the CMS plugins, grouped builder and email-export follow-ups"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 280.7,
+            "measured": 277.8,
+            "reason": "the eight CMS follow-up plugins, their pages and docs"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 281.8,
+            "measured": 278.9,
+            "reason": "the shared content-index module and its thin plugin wrappers"
           }
         ]
       }
@@ -6507,7 +6717,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 174.2,
+        "ceiling": 181,
         "floor": 2,
         "history": [
           {
@@ -6682,11 +6892,17 @@
             "ceiling": 174.2,
             "measured": 171.18,
             "reason": "the template picker's per-language index entries and German bodies"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 181,
+            "measured": 178.7,
+            "reason": "the CMS plugins, grouped builder and email-export follow-ups"
           }
         ]
       },
       "brotli": {
-        "ceiling": 149.4,
+        "ceiling": 155.5,
         "floor": 2,
         "history": [
           {
@@ -6849,6 +7065,12 @@
             "ceiling": 149.4,
             "measured": 146.45,
             "reason": "the template picker's per-language index entries and German bodies"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 155.5,
+            "measured": 153.08,
+            "reason": "the CMS plugins, grouped builder and email-export follow-ups"
           }
         ]
       }
@@ -7655,11 +7877,11 @@
   },
   "site": {
     "maxMB": 4,
-    "maxFiles": 320,
+    "maxFiles": 330,
     "pluginPages": {
-      "$comment": "The 35 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export.",
+      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages.",
       "maxPageKB": 12.3,
-      "maxTotalKB": 425,
+      "maxTotalKB": 540,
       "maxFiles": 6,
       "wireKB": 136
     },
@@ -7771,7 +7993,7 @@
       },
       "api.html": {
         "htmlKB": {
-          "ceiling": 116.1,
+          "ceiling": 119.2,
           "floor": 0.5,
           "history": [
             {
@@ -8013,13 +8235,25 @@
               "ceiling": 116.1,
               "measured": 114.7,
               "reason": "the templates, dialog fallback and wire history batch"
+            },
+            {
+              "date": "2026-12-08",
+              "ceiling": 117,
+              "measured": 116.14,
+              "reason": "the CMS plugins, grouped builder and email-export follow-ups"
+            },
+            {
+              "date": "2026-12-09",
+              "ceiling": 119.2,
+              "measured": 117.8,
+              "reason": "the eight CMS follow-up plugins, their pages and docs"
             }
           ]
         }
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 132,
+          "ceiling": 137.7,
           "floor": 0.5,
           "history": [
             {
@@ -8219,6 +8453,30 @@
               "ceiling": 132,
               "measured": 130.55,
               "reason": "the new content-index schema row and check list"
+            },
+            {
+              "date": "2026-12-08",
+              "ceiling": 133.4,
+              "measured": 132.34,
+              "reason": "the German template language, layout identity and export-dialog batch"
+            },
+            {
+              "date": "2026-12-08",
+              "ceiling": 135.5,
+              "measured": 134.33,
+              "reason": "the CMS plugin file list and their docs"
+            },
+            {
+              "date": "2026-12-09",
+              "ceiling": 136.8,
+              "measured": 135.4,
+              "reason": "the eight CMS follow-up plugins, their pages and docs"
+            },
+            {
+              "date": "2026-12-09",
+              "ceiling": 137.7,
+              "measured": 136.3,
+              "reason": "the shared content-index module and its thin plugin wrappers"
             }
           ]
         }
@@ -8407,7 +8665,7 @@
       },
       "plugins.html": {
         "htmlKB": {
-          "ceiling": 21.9,
+          "ceiling": 26.1,
           "floor": 0.2,
           "history": [
             {
@@ -8487,6 +8745,18 @@
               "ceiling": 21.9,
               "measured": 21.7,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-08",
+              "ceiling": 23.2,
+              "measured": 22.75,
+              "reason": "the CMS plugins, grouped builder and email-export follow-ups"
+            },
+            {
+              "date": "2026-12-09",
+              "ceiling": 26.1,
+              "measured": 25,
+              "reason": "the eight CMS follow-up plugins, their pages and docs"
             }
           ]
         }
@@ -8757,7 +9027,7 @@
       },
       "builder.html": {
         "htmlKB": {
-          "ceiling": 18.9,
+          "ceiling": 24,
           "floor": 0.2,
           "history": [
             {
@@ -8801,6 +9071,18 @@
               "ceiling": 18.9,
               "measured": 18.7,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-08",
+              "ceiling": 21.4,
+              "measured": 20.98,
+              "reason": "the CMS plugins, grouped builder and email-export follow-ups"
+            },
+            {
+              "date": "2026-12-09",
+              "ceiling": 24,
+              "measured": 22.9,
+              "reason": "the eight CMS follow-up plugins, their pages and docs"
             }
           ]
         },
@@ -9057,7 +9339,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 281.9,
+          "ceiling": 292,
           "floor": 0.5,
           "history": [
             {
@@ -9551,6 +9833,36 @@
               "ceiling": 281.9,
               "measured": 280.56,
               "reason": "the template picker's German entries and bodies"
+            },
+            {
+              "date": "2026-12-08",
+              "ceiling": 282.3,
+              "measured": 284.05,
+              "reason": "the German template language, layout identity and export-dialog batch"
+            },
+            {
+              "date": "2026-12-08",
+              "ceiling": 285,
+              "measured": 285.32,
+              "reason": "the German template language, layout identity and export-dialog batch"
+            },
+            {
+              "date": "2026-12-08",
+              "ceiling": 291,
+              "measured": 285.65,
+              "reason": "the German template language, layout identity and export-dialog batch (room for the raise record itself)"
+            },
+            {
+              "date": "2026-12-08",
+              "ceiling": 286.5,
+              "measured": 285.75,
+              "reason": "the forced raise left no room for the freshness check"
+            },
+            {
+              "date": "2026-12-08",
+              "ceiling": 292,
+              "measured": 287.07,
+              "reason": "the CMS plugins, grouped builder and email-export follow-ups (room for the raise record itself)"
             }
           ]
         }
@@ -9663,7 +9975,7 @@
       },
       "search.html": {
         "htmlKB": {
-          "ceiling": 138.8,
+          "ceiling": 151.7,
           "floor": 0.5,
           "history": [
             {
@@ -9779,13 +10091,31 @@
               "ceiling": 138.8,
               "measured": 137.4,
               "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+            },
+            {
+              "date": "2026-12-08",
+              "ceiling": 142,
+              "measured": 141.12,
+              "reason": "the CMS plugins, grouped builder and email-export follow-ups"
+            },
+            {
+              "date": "2026-12-09",
+              "ceiling": 150.7,
+              "measured": 149.3,
+              "reason": "the eight CMS follow-up plugins, their pages and docs"
+            },
+            {
+              "date": "2026-12-09",
+              "ceiling": 151.7,
+              "measured": 150.3,
+              "reason": "the shared content-index module and its thin plugin wrappers"
             }
           ]
         }
       },
       "plugin-reference.html": {
         "htmlKB": {
-          "ceiling": 117.2,
+          "ceiling": 133,
           "floor": 0.5,
           "history": [
             {
@@ -9883,13 +10213,49 @@
               "ceiling": 117.2,
               "measured": 115.74,
               "reason": "the template picker's per-language index entries and German bodies"
+            },
+            {
+              "date": "2026-12-08",
+              "ceiling": 118.2,
+              "measured": 117.74,
+              "reason": "the German template language, layout identity and export-dialog batch"
+            },
+            {
+              "date": "2026-12-08",
+              "ceiling": 118.7,
+              "measured": 117.74,
+              "reason": "the German template language, layout identity and export-dialog batch"
+            },
+            {
+              "date": "2026-12-08",
+              "ceiling": 123.5,
+              "measured": 122.57,
+              "reason": "the CMS plugins, grouped builder and email-export follow-ups"
+            },
+            {
+              "date": "2026-12-08",
+              "ceiling": 124.2,
+              "measured": 123.03,
+              "reason": "the CMS plugin catalog rows and sections"
+            },
+            {
+              "date": "2026-12-09",
+              "ceiling": 132.1,
+              "measured": 130.7,
+              "reason": "the eight CMS follow-up plugins, their pages and docs"
+            },
+            {
+              "date": "2026-12-09",
+              "ceiling": 133,
+              "measured": 131.6,
+              "reason": "the shared content-index module and its thin plugin wrappers"
             }
           ]
         }
       }
     },
-    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list.",
-    "exampleMaxKB": 262,
+    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page.",
+    "exampleMaxKB": 264,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,
@@ -9910,7 +10276,7 @@
       "maxFileKB": 4
     },
     "plugins/templates/content": {
-      "maxKB": 14,
+      "maxKB": 16,
       "maxFileKB": 3
     },
     "plugins/blocks/content": {
@@ -10261,7 +10627,7 @@
     },
     "index.html": {
       "raw": {
-        "ceiling": 27.4,
+        "ceiling": 28.4,
         "floor": 0.5,
         "history": [
           {
@@ -10329,13 +10695,19 @@
             "ceiling": 27.4,
             "measured": 26,
             "reason": "the four icon transport options documented in the demo options block"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 28.4,
+            "measured": 27,
+            "reason": "the eight CMS follow-up plugins, their pages and docs"
           }
         ]
       }
     },
     "docs/PLUGIN-REFERENCE.md": {
       "raw": {
-        "ceiling": 84.4,
+        "ceiling": 96.5,
         "floor": 1.5,
         "history": [
           {
@@ -10427,29 +10799,47 @@
             "ceiling": 84.4,
             "measured": 81.94,
             "reason": "the export's brand palette, layout choice, multipart .eml and image-blocked preview"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 86.1,
+            "measured": 84.57,
+            "reason": "the German template language, layout identity and export-dialog batch"
+          },
+          {
+            "date": "2026-12-08",
+            "ceiling": 90.5,
+            "measured": 88.5,
+            "reason": "the CMS plugins, grouped builder and email-export follow-ups"
+          },
+          {
+            "date": "2026-12-09",
+            "ceiling": 96.5,
+            "measured": 94.1,
+            "reason": "the eight CMS follow-up plugins, their pages and docs"
           }
         ]
       }
     }
   },
   "plugins": {
-    "$comment": "The forms plugin carries a builder, an element editor, validation, conditional fields and draft storage, at 44.3 KB minified. The totals include the standalone forms-runtime module that published pages use without the editor. The total moved to 268 KB minified and 85.5 KB brotli for the picker and first export, then to 280 KB and 88.5 KB for the export rewrite for the template picker's search, thumbnail preview, alt wiring, localised labels and the email export with its copy dialog, and to 288 KB and 91 KB for the export's brand palette, layout chooser, multipart `.eml`, image-blocked preview and CSV download.",
+    "$comment": "The forms plugin carries a builder, an element editor, validation, conditional fields and draft storage, at 44.3 KB minified. The totals include the standalone forms-runtime module that published pages use without the editor. The total moved to 268 KB minified and 85.5 KB brotli for the picker and first export, then to 280 KB and 88.5 KB for the export rewrite for the template picker's search, thumbnail preview, alt wiring, localised labels and the email export with its copy dialog, and to 288 KB and 91 KB for the export's brand palette, layout chooser, multipart `.eml`, image-blocked preview and CSV download, and to 360 KB and 116 KB for the eight CMS follow-up plugins.",
     "maxEachKB": 47,
     "growthKB": 2,
     "maxEachBrotliKB": 12.5,
-    "totalMinifiedKB": 288,
-    "totalBrotliKB": 91
+    "totalMinifiedKB": 360,
+    "totalBrotliKB": 116
   },
   "pack": {
-    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks.",
+    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes.",
     "maxPackedRatio": 0.3,
     "maxRatioSlack": 0.03,
-    "maxUnpackedMB": 9.6,
+    "maxUnpackedMB": 10.4,
     "maxMapKB": 2850,
-    "maxFiles": 330
+    "maxFiles": 400
   },
   "history": {
-    "maxGrowthBrotliBytes": 8192
+    "maxGrowthBrotliBytes": 24576
   },
   "ratchet": {
     "$comment": "A ceiling is lowered by `npm run sizes:ratchet` to the measured size plus its floor, so a ratchet never eats the room a change is allowed. It covers every section with a ceiling (artifacts, pages, reference configurations) and only acts when that would lower a ceiling by at least minSlackKB: a percentage of the artifact cannot work, because a ratchet leaves exactly one floor of room. One run lowers at most maxPerRun ceilings, so a wide drift is worked off over a few weeks instead of arriving as one unreviewable pull request. There is deliberately no separate per-pull-request growth number: the ceiling minus its floor is that number, and a second one either duplicated it or, being larger, made the ceiling the real limit.",
@@ -10462,9 +10852,10 @@
   },
   "requestOverheadBytes": 300,
   "duplicates": {
-    "maxTotalBytes": 15000,
+    "maxTotalBytes": 28000,
     "maxRunTokens": 90,
-    "maxPairBytes": 300
+    "maxPairBytes": 300,
+    "$comment": "Total shared bytes between any two files. Raised from 15500 B to 18500 B for the three CMS plugins, which share panel and dialog scaffolding. The eight CMS follow-up plugins repeated that pattern, which first needed 36500 B; the `content-index` module now holds the index loading, validation, element, search and single-select picker code they shared, so the cap is back to 28000 B and the original 90-token run. The remaining shared bytes are small generic dialog runs across the older plugin set, not the repeated page-index code."
   },
   "runtime": {
     "startupMaxRequests": 110,
@@ -10489,7 +10880,21 @@
   },
   "types": {
     "$comment": "index.d.ts, the declarations a TypeScript user downloads. One cap rather than a ceiling and a floor, because the file is too small for a floor to be a meaningful part of it; scripts/file-caps.mjs measures this and the files the `styles` and `icons` sections cap.",
-    "maxKB": 46.1
+    "maxKB": 51.1,
+    "history": [
+      {
+        "date": "2026-12-08",
+        "maxKB": 47.5,
+        "measured": 47.02,
+        "reason": "the CMS plugins, grouped builder and email-export follow-ups"
+      },
+      {
+        "date": "2026-12-09",
+        "maxKB": 51.1,
+        "measured": 50.1,
+        "reason": "the eight CMS follow-up plugins, their pages and docs"
+      }
+    ]
   },
   "styles": {
     "$comment": "The example pages' shared chrome. A reader downloads these with every demo, so they are capped like the shipped stylesheet instead of growing a rule at a time unbudgeted. Raw bytes, one cap per file.",

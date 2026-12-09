@@ -5,6 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { pluginFiles } from '../scripts/plugin-files.mjs';
+import { GROUPS } from '../scripts/plugin-groups.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PLUGINS = path.join(ROOT, 'plugins');
@@ -97,12 +98,23 @@ for (const e of entries.filter((x) => x.content)) {
   const dir = path.join(PLUGINS, e.content);
   const indexPath = path.join(dir, 'index.json');
   if (!fs.existsSync(indexPath)) continue; // reported by the folder check above
+  const media = e.name === 'media-library';
   let list;
   try { list = JSON.parse(fs.readFileSync(indexPath, 'utf8')); } catch { contentIndexProblems.push(e.content + '/index.json is not JSON'); continue; }
   if (!Array.isArray(list) || !list.length) { contentIndexProblems.push(e.content + '/index.json is not a non-empty array'); continue; }
   for (const item of list) {
     if (!item || typeof item.id !== 'string' || typeof item.name !== 'string') {
       contentIndexProblems.push(e.content + ': an entry has no id or name');
+      continue;
+    }
+    if (media) {
+      if (typeof item.src !== 'string' || /^[a-z]+:/i.test(item.src) || item.src.indexOf('..') >= 0
+          || !fs.existsSync(path.join(dir, item.src))) {
+        contentIndexProblems.push(e.content + '/' + item.id + ' -> ' + item.src + ' is missing or unsafe');
+      }
+      if (item.alt !== undefined && typeof item.alt !== 'string') {
+        contentIndexProblems.push(e.content + '/' + item.id + ': alt must be a string');
+      }
       continue;
     }
     if (typeof item.file !== 'string' || !fs.existsSync(path.join(dir, item.file))) {
@@ -144,8 +156,21 @@ for (const e of entries.filter((x) => x.content)) {
   try { list = JSON.parse(fs.readFileSync(indexPath, 'utf8')); } catch { continue; }
   if (!Array.isArray(list)) continue;
   const ids = new Set();
+  const media = e.name === 'media-library';
+  const MEDIA_KEYS = new Set(['id', 'name', 'src', 'alt', 'caption', 'width', 'height']);
   for (const item of list) {
     if (!item || typeof item !== 'object') continue;
+    if (media) {
+      if (typeof item.id !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(item.id)) {
+        contentShapeProblems.push(e.content + '/index.json: a media entry has no simple id');
+      } else if (ids.has(item.id)) {
+        contentShapeProblems.push(e.content + '/index.json: duplicate id ' + item.id);
+      } else ids.add(item.id);
+      for (const key of Object.keys(item)) {
+        if (!MEDIA_KEYS.has(key)) contentShapeProblems.push(e.content + '/' + item.id + ': unknown field ' + key);
+      }
+      continue;
+    }
     const id = typeof item.id === 'string' ? item.id : '(no id)';
     for (const key of Object.keys(item)) {
       if (!CONTENT_KEYS.has(key)) contentShapeProblems.push(e.content + '/' + id + ': unknown field ' + key);
@@ -166,20 +191,47 @@ for (const e of entries.filter((x) => x.content)) {
 check('content index entries use known fields, unique ids and a known mode', contentShapeProblems.length === 0,
   contentShapeProblems.slice(0, 6).join('; '));
 
-// A shipped email layout is prose a German reader inserts into a German mail, so a new one without
-// an entry would put an English tile, subject and body in front of them.
-const untranslatedEmail = [];
-for (const e of entries.filter((x) => x.content === 'templates')) {
-  const indexPath = path.join(PLUGINS, e.content, 'index.json');
-  if (!fs.existsSync(indexPath)) continue;
-  let list; try { list = JSON.parse(fs.readFileSync(indexPath, 'utf8')); } catch { continue; }
-  for (const item of list) {
-    if (!item || item.kind !== 'email') continue;
-    if (!item.lang || !item.lang.de || !item.lang.de.name) untranslatedEmail.push(item.id || '(no id)');
+// A content folder may keep its translations in `index.<lang>.json` beside the index, so the
+// English list does not grow with every language. Each language entry names its own body, and that
+// body has to fill the same placeholders as the English one: a dropped {{cta_url}} would silently
+// remove a field from the German form.
+const langProblems = [];
+let langChecked = 0;
+const placeholdersIn = (html) => [...new Set([...String(html).matchAll(/\{\{\s*([\w.-]+)\s*\}\}/g)].map((m) => m[1]))].sort();
+for (const e of entries.filter((x) => x.content)) {
+  const dir = path.join(PLUGINS, e.content);
+  const basePath = path.join(dir, 'index.json');
+  if (!fs.existsSync(basePath)) continue;
+  let base; try { base = JSON.parse(fs.readFileSync(basePath, 'utf8')); } catch { continue; }
+  if (!Array.isArray(base)) continue;
+  for (const name of fs.readdirSync(dir).filter((n) => /^index\.[a-z]{2,3}(?:-[a-z0-9]{2,8})?\.json$/.test(n))) {
+    let map; try { map = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')); } catch { langProblems.push(e.content + '/' + name + ' is not JSON'); continue; }
+    if (!map || typeof map !== 'object' || Array.isArray(map)) { langProblems.push(e.content + '/' + name + ' is not an object keyed by id'); continue; }
+    for (const item of base) {
+      const v = map[item.id];
+      if (!v || typeof v !== 'object') { langProblems.push(e.content + '/' + name + ': ' + item.id + ' has no entry'); continue; }
+      langChecked++;
+      for (const key of Object.keys(v)) {
+        if (['name', 'file', 'subject', 'preheader', 'thumb'].indexOf(key) < 0) langProblems.push(e.content + '/' + name + ': ' + item.id + ' has unknown field ' + key);
+      }
+      if (!v.name) langProblems.push(e.content + '/' + name + ': ' + item.id + ' has no name');
+      for (const key of ['file', 'thumb']) {
+        if (v[key] && !fs.existsSync(path.join(dir, v[key]))) langProblems.push(e.content + '/' + name + ': ' + item.id + ' -> ' + v[key] + ' is missing');
+      }
+      if (v.file) {
+        const a = placeholdersIn(fs.readFileSync(path.join(dir, item.file), 'utf8')).join(',');
+        const b = placeholdersIn(fs.readFileSync(path.join(dir, v.file), 'utf8')).join(',');
+        if (a !== b) langProblems.push(e.content + '/' + name + ': ' + item.id + ' placeholders differ (' + a + ' vs ' + b + ')');
+      }
+    }
+    for (const id of Object.keys(map)) {
+      if (!base.some((x) => x && x.id === id)) langProblems.push(e.content + '/' + name + ': unknown id ' + id);
+    }
   }
 }
-check('every email layout in the template index has a German entry', untranslatedEmail.length === 0,
-  untranslatedEmail.join(', '));
+check('every language index covers every entry with matching placeholders', langProblems.length === 0,
+  langProblems.slice(0, 8).join('; '));
+check('the check reads a language index', langChecked >= 9, langChecked + ' translations');
 
 // A dependency must be listed before the entry that needs it, because the files load in order.
 let orderOk = true;
@@ -235,6 +287,36 @@ check('index.html loads plugin dependencies first', orderProblems.length === 0, 
 check('index.html loads every plugin in the manifest',
   manifest.plugins.every(p => files.includes(p.file.replace(/\.js$/, ''))),
   manifest.plugins.filter(p => !files.includes(p.file.replace(/\.js$/, ''))).map(p => p.file).join(', '));
+
+// The email export dialog is a chunk, not a plugin: the main plugin loads it on first use and the
+// full bundle inlines it, so neither the manifest nor the demo page may reference it as a plugin.
+const chunkPath = path.join(PLUGINS, 'templates', 'templates-email.js');
+const chunkSize = fs.existsSync(chunkPath) ? fs.statSync(chunkPath).size : 0;
+const chunk = chunkSize ? fs.readFileSync(chunkPath, 'utf8') : '';
+const templatesMain = fs.readFileSync(path.join(PLUGINS, 'templates', 'aurora-templates.js'), 'utf8');
+check('the export dialog chunk exists and stays under 20 KB', chunkSize > 1000 && chunkSize < 20480,
+  chunkSize ? Math.round(chunkSize / 1024) + ' KB' : 'missing');
+check('the chunk has a smaller minified twin',
+  fs.existsSync(chunkPath.replace(/\.js$/, '.min.js'))
+    && fs.statSync(chunkPath.replace(/\.js$/, '.min.js')).size < chunkSize,
+  fs.existsSync(chunkPath.replace(/\.js$/, '.min.js'))
+    ? Math.round(fs.statSync(chunkPath.replace(/\.js$/, '.min.js')).size / 1024) + ' KB' : 'missing');
+check('the chunk defines the global the main plugin loads',
+  /window\.AuroraTemplatesEmail\s*=/.test(chunk) && /register\s*:\s*function|function register/.test(chunk));
+check('the chunk is not a plugin and is not listed in the manifest',
+  !/registerPlugin\s*\(/.test(chunk) && !entries.some((e) => e.file === 'templates/templates-email.js'));
+check('the main plugin names the chunk and the page loads it lazily',
+  /templates-email\.js/.test(templatesMain) && /AuroraTemplatesEmail/.test(templatesMain)
+    && !/<script[^>]*templates-email/.test(html));
+check('the full bundle carries the chunk so a bundled page never fetches it',
+  fs.readFileSync(path.join(ROOT, 'dist', 'auroradocs.full.js'), 'utf8').includes('AuroraTemplatesEmail'));
+const englishIndex = JSON.parse(fs.readFileSync(path.join(PLUGINS, 'templates', 'content', 'index.json'), 'utf8'));
+check('the English index carries no inline language blocks', englishIndex.every((t) => !t.lang));
+
+const groupedNames = GROUPS.flatMap((g) => g.plugins);
+const missingGroups = manifest.plugins.map((p) => p.name).filter((n) => groupedNames.indexOf(n) < 0);
+check('every plugin has a UI group in the builder', missingGroups.length === 0, missingGroups.join(', '));
+check('no plugin is in two UI groups', new Set(groupedNames).size === groupedNames.length);
 
 console.log(ok + '/' + total + ' plugin manifest checks pass');
 process.exit(ok === total ? 0 : 1);

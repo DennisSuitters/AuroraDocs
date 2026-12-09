@@ -47,6 +47,25 @@
       }
     },
     {
+      "name": "content-index",
+      "kind": "module",
+      "description": "Shared index loading, validation, search and element helpers for the CMS page-index plugins.",
+      "api": "content-index-module",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "content-index/aurora-content-index.js",
+        "bytes": 7586,
+        "sha256": "e728ce5c70d784972de2f42f11c767f41686e405b4944234acae6bde73139b5e"
+      },
+      "min": {
+        "name": "content-index/aurora-content-index.min.js",
+        "bytes": 3346,
+        "sha256": "00b4e16f36c65faa16f988bfee6618e4a9fa9cc17bf0f94ddf2756bc70824e52"
+      }
+    },
+    {
       "name": "spreadsheet-paste",
       "kind": "plugin",
       "description": "Turns a pasted spreadsheet grid into a table.",
@@ -146,9 +165,19 @@
           "sha256": "2804c20236a85cb68630e96c41301b7425228db61c2e56337c7200d12b96d508"
         },
         {
+          "name": "index.de.json",
+          "bytes": 1126,
+          "sha256": "4db0d40d5f28d7c28c26690b5eae4d4a1473d4c7e9a90519a87b37ac0f8ea879"
+        },
+        {
           "name": "index.json",
-          "bytes": 2712,
-          "sha256": "b38054ea9249ba955493eb7860444d0fd7e7baddbf5fa323e5a49962e802d018"
+          "bytes": 1751,
+          "sha256": "da86a853e32ea11afbf2214f7cb3398e25cc9cb25399ed278e7d72b48c744977"
+        },
+        {
+          "name": "invoice.de.html",
+          "bytes": 296,
+          "sha256": "e801214e22714fc88c0e8f285c8226978a611f3f9f8c049c8c3fdd9bd87dbdea"
         },
         {
           "name": "invoice.html",
@@ -161,6 +190,11 @@
           "sha256": "d7f5d8ea4a91eec2eb6a41cbbad0301c2b213483146b196a89af9ab15a14b774"
         },
         {
+          "name": "letter.de.html",
+          "bytes": 171,
+          "sha256": "0bcb426ae8a93befb6f5fb34cbfae10cc996f30f1dec521f4b4bcab1207a5d51"
+        },
+        {
           "name": "letter.html",
           "bytes": 152,
           "sha256": "490e495d23deb9480abf86b013c51e8c9fd05c88a266edea4f3c7af2caa08c60"
@@ -171,6 +205,11 @@
           "sha256": "c8ac8150eb8d2e9c257bb6e8282530a6780fb50ecdb88eca28d3c9268a3ba5f3"
         },
         {
+          "name": "letterhead.de.html",
+          "bytes": 642,
+          "sha256": "9016b18c89682aae73c7beea382efab18b4fe36f7ff1ff50c8236301e1680b86"
+        },
+        {
           "name": "letterhead.html",
           "bytes": 625,
           "sha256": "542235ab4a4b0aa0e8464d1b2658333f8a548d73d89fd75942201b1353d50e7d"
@@ -179,6 +218,11 @@
           "name": "letterhead.svg",
           "bytes": 490,
           "sha256": "293b65abd4d599116c8e47d70110a9a1c2e9f82e5c215a71b8a41ac646ce5700"
+        },
+        {
+          "name": "meeting-notes.de.html",
+          "bytes": 275,
+          "sha256": "44216018d4c75d7e8834bf69f43143303cd260cce0fad343034bd5cb00e322d1"
         },
         {
           "name": "meeting-notes.html",
@@ -238,13 +282,13 @@
       ],
       "source": {
         "name": "templates/aurora-templates.js",
-        "bytes": 79152,
-        "sha256": "f0eecd7eff4969b322977e842419a287fc06b05e73d2437f090f3dd11316736d"
+        "bytes": 80338,
+        "sha256": "f7ffb6ce78f790eaba2c4be2a6efc5dea85e6407b4bb39d34025379208f52649"
       },
       "min": {
         "name": "templates/aurora-templates.min.js",
-        "bytes": 42520,
-        "sha256": "bbacbcac4482f3d9eb3865f3aa4f58b158da20160b513d8b0bc85c31d394bab2"
+        "bytes": 42431,
+        "sha256": "1944e7205da557eac678e1c38bc2b37b89af1f47a91c62d394bda869724a2322"
       }
     },
     {
@@ -862,6 +906,252 @@
         "name": "forms/aurora-forms.min.js",
         "bytes": 46946,
         "sha256": "b0e0ccb8d3c4a18cefbc83c01181ecb63b87713ee70b2cc9ccb34fa3dd858316"
+      }
+    },
+    {
+      "name": "content-meta",
+      "kind": "plugin",
+      "description": "CMS page metadata: slug, excerpt, canonical and social URLs, and tags.",
+      "api": "content-metadata-and-taxonomy-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "content-meta/aurora-content-meta.js",
+        "bytes": 11919,
+        "sha256": "18e61f9923aa93464c632985ddc73e9d319bd73abb9e4f72e749989dce4e5ddf"
+      },
+      "min": {
+        "name": "content-meta/aurora-content-meta.min.js",
+        "bytes": 6226,
+        "sha256": "e664c66aa30b16ab124035c25f842bb829ef6aedd12999eb6ef10071eb7e0fae"
+      }
+    },
+    {
+      "name": "media-library",
+      "kind": "plugin",
+      "description": "A searchable media picker that inserts an image with its alt text and caption.",
+      "api": "media-library-plugin",
+      "requires": [],
+      "content": "media-library/content",
+      "contentFiles": [
+        {
+          "name": "index.json",
+          "bytes": 667,
+          "sha256": "f8013bba25e0dcec161fbb460dcf5e6d67cc146b14fb8af13256067022884277"
+        },
+        {
+          "name": "shape-orange.svg",
+          "bytes": 348,
+          "sha256": "60a01bec42d51c35a58b65cffeba8f608105494060ad5c0343215d47cde703b5"
+        },
+        {
+          "name": "shape-teal.svg",
+          "bytes": 360,
+          "sha256": "6faa51887a18bb07998bef76918c90256f1d588de4766efacd3147a9c9af0bfc"
+        },
+        {
+          "name": "shape-violet.svg",
+          "bytes": 352,
+          "sha256": "035944e8f074b1b3dba5fb7dbc4753657695bcbf263705a26cf514ad2b3bb871"
+        }
+      ],
+      "source": {
+        "name": "media-library/aurora-media-library.js",
+        "bytes": 12589,
+        "sha256": "6e124a55551b3e39c555cefb5ce6664d91b4a31f469894858ff97f9606c348a0"
+      },
+      "min": {
+        "name": "media-library/aurora-media-library.min.js",
+        "bytes": 6408,
+        "sha256": "ef32f531db3d3c4109404ac2f1ac6f4cf90aba8c253bc3d38ba954710495f0b0"
+      }
+    },
+    {
+      "name": "workflow",
+      "kind": "plugin",
+      "description": "Draft, review, scheduled and published states with an audit trail and a status badge.",
+      "api": "workflow-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "workflow/aurora-workflow.js",
+        "bytes": 12637,
+        "sha256": "40f9b63c4299fb7bed38c921cd809e6bf88d155d8602ab99f9afea7b0149c487"
+      },
+      "min": {
+        "name": "workflow/aurora-workflow.min.js",
+        "bytes": 6811,
+        "sha256": "bf6d75bdbc4d6c59f28b0c7a7edb5feb490cb104772292c249c84a36bfad3f4a"
+      }
+    },
+    {
+      "name": "content-links",
+      "kind": "plugin",
+      "description": "Pick an internal page by title and insert a link to its current path.",
+      "api": "content-links-plugin",
+      "requires": [
+        "content-index"
+      ],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "content-links/aurora-content-links.js",
+        "bytes": 7477,
+        "sha256": "9c6792f01a545fab4530b4d8be9893d1b67ed9c1aaae9692f66592022921889a"
+      },
+      "min": {
+        "name": "content-links/aurora-content-links.min.js",
+        "bytes": 4006,
+        "sha256": "3322fd25235288411e7458027352382712178b1fff5e2a8d0058c5ad7c63aebd"
+      }
+    },
+    {
+      "name": "slug-history",
+      "kind": "plugin",
+      "description": "Record slug changes and list the redirects a host writes.",
+      "api": "slug-history-plugin",
+      "requires": [
+        "content-index"
+      ],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "slug-history/aurora-slug-history.js",
+        "bytes": 8464,
+        "sha256": "e6232630911a1f679e10b700ce578093b447952a66a990283a003055b03695a6"
+      },
+      "min": {
+        "name": "slug-history/aurora-slug-history.min.js",
+        "bytes": 4310,
+        "sha256": "2d43300ea62da902dcb7512f765e36b35c3daf19d3ce51359f8356bdc6638b09"
+      }
+    },
+    {
+      "name": "translations",
+      "kind": "plugin",
+      "description": "Link the language versions of a page and keep them beside the body.",
+      "api": "translations-plugin",
+      "requires": [
+        "content-index"
+      ],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "translations/aurora-translations.js",
+        "bytes": 14195,
+        "sha256": "1da442e842736fd741ccf816af6460ee8438fcf71b4dd6ea2c070c502c9a0d87"
+      },
+      "min": {
+        "name": "translations/aurora-translations.min.js",
+        "bytes": 7852,
+        "sha256": "142384bc176ae4a5460df6bff8e21189a63121c3952b52f27cf299724c60cb4b"
+      }
+    },
+    {
+      "name": "relations",
+      "kind": "plugin",
+      "description": "Pick related pages from an index and store them with the document.",
+      "api": "relations-plugin",
+      "requires": [
+        "content-index"
+      ],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "relations/aurora-relations.js",
+        "bytes": 11877,
+        "sha256": "6c46abcc512d02104c90bf12388701c3ab55bf39c09bc0dc9febf6621681daed"
+      },
+      "min": {
+        "name": "relations/aurora-relations.min.js",
+        "bytes": 6109,
+        "sha256": "7090bc936fd6061a807bc98797a227685a436e72239bf27d4f95d9aeef50105b"
+      }
+    },
+    {
+      "name": "publish-queue",
+      "kind": "plugin",
+      "description": "List scheduled documents, show which are due, and notify one endpoint.",
+      "api": "publish-queue-plugin",
+      "requires": [
+        "content-index"
+      ],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "publish-queue/aurora-publish-queue.js",
+        "bytes": 11502,
+        "sha256": "b3c279c1c2a97220d17b2e6b3c627412344fc8e1d1e3f8f1ed4ee28fe871584a"
+      },
+      "min": {
+        "name": "publish-queue/aurora-publish-queue.min.js",
+        "bytes": 6892,
+        "sha256": "d47fd857b97643608bea9f94270306e77618af6a93186cb6a8bf11c1be75d965"
+      }
+    },
+    {
+      "name": "preview",
+      "kind": "plugin",
+      "description": "Show the saved page HTML in a sandboxed preview without the editor.",
+      "api": "preview-plugin",
+      "requires": [
+        "content-index"
+      ],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "preview/aurora-preview.js",
+        "bytes": 5282,
+        "sha256": "a01bd0e98b75bff83c311762ac5c5d65f74b8f0e3bd1dc5f9a0af64bb19f00c5"
+      },
+      "min": {
+        "name": "preview/aurora-preview.min.js",
+        "bytes": 3109,
+        "sha256": "680aae957b640ec766dd9d5f9c3dab1ae31d5d4bddb293aa0e02950a79fb8eb0"
+      }
+    },
+    {
+      "name": "media-files",
+      "kind": "plugin",
+      "description": "Insert PDF, video and audio assets from a media index.",
+      "api": "media-files-plugin",
+      "requires": [
+        "content-index"
+      ],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "media-files/aurora-media-files.js",
+        "bytes": 8223,
+        "sha256": "1812ed7312578d44e86907181f32e2327fb31122b15110066c3afaedcb9f8181"
+      },
+      "min": {
+        "name": "media-files/aurora-media-files.min.js",
+        "bytes": 4296,
+        "sha256": "d46265e1da6d04841b5e616d611cff530025a0f5c15cdc954439a968cfb31332"
+      }
+    },
+    {
+      "name": "sitemap",
+      "kind": "plugin",
+      "description": "Build sitemap.xml and an RSS feed from a page index.",
+      "api": "sitemap-plugin",
+      "requires": [
+        "content-index"
+      ],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "sitemap/aurora-sitemap.js",
+        "bytes": 11312,
+        "sha256": "8484dd14c8f1bf9f7f4d4279454700b47a8dcc3c058baae1fb31a301d6a107e1"
+      },
+      "min": {
+        "name": "sitemap/aurora-sitemap.min.js",
+        "bytes": 6898,
+        "sha256": "2724cfb0766265ae9a95a69e4eadd8fbab08a50a8a0e98254b7ef7889cb0a7e1"
       }
     }
   ]

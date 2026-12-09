@@ -49,6 +49,58 @@ export const DEMOS = {
       '<code>plugins/blocks/content/</code>.</p>',
     options: { snippets: { index: '../blocks/content/index.json' } },
   },
+  'content-meta': {
+    html: '<h2>Page metadata</h2><p>Open the metadata panel from the toolbar and fill in the slug, ' +
+      'excerpt, canonical URL and tags. Nothing is inserted into the document: the values are available ' +
+      'to a CMS through <code>getPlugin(\'content-meta\').asJSON()</code>.</p>',
+    options: { contentMeta: { suggestions: ['news', 'guides', 'release'] } },
+  },
+  'media-library': {
+    html: '<h2>Media library</h2><p>Open the media picker and choose one of the sample images. It is ' +
+      'inserted with its alt text and caption; the index is <code>plugins/media-library/content/index.json</code>.</p>',
+    options: { mediaLibrary: { index: '../media-library/content/index.json' } },
+  },
+  workflow: {
+    html: '<h2>Publishing workflow</h2><p>Open the workflow panel to move this page from draft to ' +
+      'review, schedule a publish time, or publish it. The status badge beside the toolbar follows the state.</p>',
+  },
+  'content-links': {
+    html: '<h2>Link to a page</h2><p>Open the page picker and choose a page: it inserts a link to that ' +
+      'page\'s current path, so nobody has to paste a URL.</p>',
+    options: { contentLinks: { url: '../content-links/content/index.json' } },
+  },
+  'slug-history': {
+    html: '<h2>Slug history</h2><p>With the Page metadata plugin on the same page, set a slug and then ' +
+      'change it. Every change is recorded, and this panel lists the redirects a host has to write.</p>',
+  },
+  translations: {
+    html: '<h2>Language versions</h2><p>Link the German, French or Spanish version of this page. The ' +
+      'links live beside the body, not inside it.</p>',
+  },
+  relations: {
+    html: '<h2>Related pages</h2><p>Pick the pages that belong beside this one. The choice is saved in ' +
+      'the document data for the host, not inserted into the body.</p>',
+    options: { relations: { url: '../relations/content/index.json' } },
+  },
+  'publish-queue': {
+    html: '<h2>Publish queue</h2><p>The queue lists scheduled pages and marks the ones that are due. ' +
+      'The plugin tells a host endpoint about them; the host runs the publishing job.</p>',
+    options: { publishQueue: { index: '../publish-queue/content/index.json' } },
+  },
+  preview: {
+    html: '<h2>Preview</h2><p>Open the preview to see this page as saved, without the toolbar, in a ' +
+      'sandboxed frame.</p>',
+  },
+  'media-files': {
+    html: '<h2>Media files</h2><p>Insert a PDF, a video or an audio file from the asset index. The ' +
+      'PDF becomes a link; video and audio become a player.</p>',
+    options: { mediaFiles: { index: '../media-files/content/index.json' } },
+  },
+  sitemap: {
+    html: '<h2>Sitemap</h2><p>Preview the sitemap built from the page index, then copy it or download ' +
+      '<code>sitemap.xml</code>. An RSS feed is available from the plugin API.</p>',
+    options: { sitemap: { index: '../sitemap/content/index.json' } },
+  },
   templates: {
     html: '<h2>Templates</h2><p>Pick a template from the thumbnails and it replaces the document ' +
       'with filled HTML. The folder behind it is <code>plugins/templates/content/</code>.</p>' +

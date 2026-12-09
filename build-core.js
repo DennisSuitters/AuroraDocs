@@ -125,6 +125,14 @@ for (const e of pluginEntries) {
   pluginBody += fs.readFileSync(path.join(PLUGINS, e.file), 'utf8');
   pluginBody += '\n';
 }
+// The Templates email export is a lazy chunk when the plugin loads on its own (see
+// plugins/templates/aurora-templates.js); the full bundle already carries every plugin, so it
+// carries the chunk too and the plugin finds the global instead of fetching a file.
+const CHUNK = path.join(PLUGINS, 'templates', 'templates-email.js');
+if (fs.existsSync(CHUNK)) {
+  pluginBody += '\n/* ===== plugins/templates/templates-email.js (email export chunk) ===== */\n';
+  pluginBody += fs.readFileSync(CHUNK, 'utf8') + '\n';
+}
 const fullHeader =
   '/* AuroraDocs — full bundle: the core plus every shipped plugin. Built by build-core.js; do not edit by hand.\n' +
   ' * One file for a page that wants the whole editor. For a smaller page load the core and\n' +

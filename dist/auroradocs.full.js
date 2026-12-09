@@ -2729,6 +2729,22 @@
     return Promise.resolve(this);
   };
 
+  /**
+   * Runs a command by name, as a toolbar button would: focus, enablement and the code-view rule
+   * are the same, so a host page can open a plugin dialog or trigger an editor action without
+   * reaching into the private command map.
+   *
+   *   editor.runCommand('templates');
+   *
+   * Throws for an unknown name, because a typo should fail loudly rather than do nothing.
+   */
+  AuroraDocs.prototype.runCommand = function (name) {
+    var cmd = this.commands.get(name);
+    if (!cmd) throw new Error('AuroraDocs: unknown command "' + name + '"');
+    this._runCommand(cmd, null);
+    return this;
+  };
+
   /** Insert sanitised HTML at the caret (or into the source in code view). */
   AuroraDocs.prototype.insertHTML = function (html, opts) {
     if (!(opts && opts.quiet)) this._warnContentLoss(html, 'insertHTML');
@@ -4228,7 +4244,7 @@
       "img": "^(https?:|mailto:|tel:|sms:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|svg\\+xml|bmp)|video/|audio/))"
     },
     "dropWithContent": "^(script|style|iframe|object|embed|noscript|template|frame|frameset|applet|svg|math|link|meta|base)$",
-    "dataAttrPattern": "^data-(mention|mention-id|figure-caption|note|ad-show-if)$",
+    "dataAttrPattern": "^data-(mention|mention-id|figure-caption|note|ad-show-if|ad-(?:name|subject|preheader|lang))$",
     "classPattern": "^[\\w-]{1,64}$",
     "classPrefixDeny": "aurora-",
     "styleValueDeny": "url\\s*\\(|expression\\s*\\(|javascript:|@import|\\\\",
@@ -13074,6 +13090,203 @@
 })(window);
 
 
+/* ===== plugins/content-index/aurora-content-index.js ===== */
+/* Module: shared helpers for the CMS page-index plugins.
+ *
+ * The plugins that read a page index repeat the same small steps: fetch JSON, keep only safe
+ * entries, search them, and build dialog elements. This module holds those steps once. It is not a
+ * plugin: it registers no command and returns no per-editor API. A plugin declares it in
+ * `requires` and calls the global:
+ *
+ *   AuroraContentIndex.load(url)        Promise of parsed JSON, or null on any failure
+ *   AuroraContentIndex.text(v, max)     trimmed string, capped at max characters
+ *   AuroraContentIndex.id(v)            true for a simple id: a-z, 0-9, _ and -
+ *   AuroraContentIndex.sitePath(v, okEmpty)  a /path or an absolute http(s) URL
+ *   AuroraContentIndex.siteUrl(v)       an empty string or an absolute http(s) URL
+ *   AuroraContentIndex.assetSrc(v)      a relative path under the index folder
+ *   AuroraContentIndex.folderOf(url)    the folder part of a URL, with a trailing slash
+ *   AuroraContentIndex.make(tag, attrs, text)  an element; attrs may carry `text` and `hidden`
+ *   AuroraContentIndex.escapeHtml(v)    & < > " escaped for an attribute or text node
+ *   AuroraContentIndex.picker(api, opts)  a single-select list dialog: search, list, arrows, pick
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  var ID = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
+
+  function make(tag, attrs, text) {
+    var el = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (key) {
+      if (key === 'text') el.textContent = attrs[key];
+      else if (key === 'hidden') { if (attrs[key]) el.hidden = true; }
+      else if (key === 'style' && attrs[key] && typeof attrs[key] === 'object') {
+        Object.keys(attrs[key]).forEach(function (name) { el.style[name] = attrs[key][name]; });
+      } else el.setAttribute(key, attrs[key]);
+    });
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+
+  function text(value, max) {
+    return String(value == null ? '' : value).trim().slice(0, max);
+  }
+
+  function id(value) {
+    return typeof value === 'string' && ID.test(value);
+  }
+
+  /** A relative path under the index folder: no scheme, root, protocol-relative path or parent. */
+  function assetSrc(src) {
+    if (typeof src !== 'string') return false;
+    var value = src.trim();
+    if (!value || /^[a-z][a-z0-9+.-]*:/i.test(value) || /^\/\//.test(value) || /^\//.test(value)) return false;
+    if (/(^|[\\/])\.\.([\\/]|$)/.test(value)) return false;
+    return /^[^\s"'<>]+$/.test(value);
+  }
+
+  function sitePath(value, allowEmpty) {
+    if (value === undefined || value === null || value === '') return !!allowEmpty;
+    if (typeof value !== 'string') return false;
+    var path = value.trim();
+    if (!path) return !!allowEmpty;
+    if (/[\s\\"'<>]/.test(path)) return false;
+    if (path.indexOf('..') >= 0) return false;
+    if (path.slice(0, 2) === '//') return false;
+    if (path.charAt(0) === '/') return true;
+    return /^https?:\/\/[^/\s]+/i.test(path);
+  }
+
+  /** Empty means relative links; otherwise the value must be an absolute http(s) URL. */
+  function siteUrl(value) {
+    var valueText = String(value == null ? '' : value).trim();
+    if (!valueText) return true;
+    try {
+      var url = new URL(valueText);
+      return (url.protocol === 'http:' || url.protocol === 'https:') && !!url.host;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function folderOf(url) {
+    var clean = String(url || '').split('#')[0].split('?')[0];
+    var at = clean.lastIndexOf('/');
+    return at < 0 ? '' : clean.slice(0, at + 1);
+  }
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+
+  /** Reads one same-origin JSON file; a network, status or parse failure resolves to null. */
+  function load(url) {
+    return fetch(url, { credentials: 'same-origin', cache: 'no-cache' })
+      .then(function (response) {
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        return response.json();
+      })
+      .then(function (data) { return data; }, function () { return null; });
+  }
+
+  /**
+   * A single-select list dialog. The plugin supplies the row, its text and what a pick does; the
+   * search box, status line, list box, filtering, arrow keys and Insert button are shared.
+   */
+  function picker(api, opts) {
+    var t = opts.t;
+    var search = make('input', {
+      type: 'search', class: opts.searchClass,
+      placeholder: t(opts.placeholderKey), 'aria-label': t(opts.searchKey)
+    });
+    var msg = make('p', { class: opts.msgClass, role: 'status' });
+    var list = make('div', { class: opts.listClass, role: 'list' });
+    if (opts.listStyle) list.style.cssText = opts.listStyle;
+    var cancel = make('button', { type: 'button', class: 'aurora-secondary', text: t(opts.cancelKey) });
+    var primary = make('button', { type: 'button', class: 'aurora-primary', text: t(opts.primaryKey) });
+    var selected = null;
+    primary.disabled = true;
+    api.body.appendChild(search);
+    api.body.appendChild(msg);
+    api.body.appendChild(list);
+    api.foot.appendChild(cancel);
+    api.foot.appendChild(primary);
+    cancel.addEventListener('click', api.close);
+
+    function state(key) { msg.textContent = key ? t(key) : ''; }
+
+    function select(item) {
+      selected = item;
+      Array.prototype.forEach.call(list.children, function (button) {
+        button.setAttribute('aria-pressed', button.getAttribute('data-id') === item.id ? 'true' : 'false');
+      });
+      primary.disabled = false;
+    }
+
+    function filter() {
+      var query = search.value.trim().toLowerCase(), shown = 0;
+      Array.prototype.forEach.call(list.children, function (button) {
+        var match = !query || opts.textOf(button._item).toLowerCase().indexOf(query) >= 0;
+        button.hidden = !match;
+        if (match) shown++;
+      });
+      if (list.children.length && !shown) state(opts.noResultsKey);
+      else if (list.children.length) state('');
+    }
+
+    function render(items) {
+      list.textContent = '';
+      if (!items.length) { state(opts.emptyKey); return; }
+      state('');
+      items.forEach(function (item) {
+        var button = opts.row(item, select);
+        button._item = item;
+        list.appendChild(button);
+      });
+      search.focus();
+    }
+
+    function loadInto() {
+      search.disabled = true;
+      primary.disabled = true;
+      state(opts.loadingKey);
+      opts.load().then(function (items) {
+        search.disabled = false;
+        if (!items) { state(opts.loadErrorKey); return; }
+        render(items);
+      });
+    }
+
+    search.addEventListener('input', filter);
+    list.addEventListener('keydown', function (event) {
+      var rows = Array.prototype.filter.call(list.children, function (button) { return !button.hidden; });
+      var at = rows.indexOf(document.activeElement), next = null;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowRight') next = rows[Math.min(at + 1, rows.length - 1)];
+      if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') next = rows[Math.max(at - 1, 0)];
+      if (next) { event.preventDefault(); next.focus(); }
+    });
+    primary.addEventListener('click', function () {
+      if (selected) opts.pick(selected, api);
+    });
+    loadInto();
+  }
+
+  window.AuroraContentIndex = {
+    make: make,
+    text: text,
+    id: id,
+    assetSrc: assetSrc,
+    sitePath: sitePath,
+    siteUrl: siteUrl,
+    folderOf: folderOf,
+    escapeHtml: escapeHtml,
+    load: load,
+    picker: picker
+  };
+})(window.AuroraDocs);
+
+
 /* ===== plugins/spreadsheet-paste/aurora-spreadsheet-paste.js ===== */
 /* Plugin: paste from spreadsheets. When you copy cells from Microsoft Excel, LibreOffice
  * Calc, Google Sheets or Apple Numbers and paste into the editor, the grid is inserted as a
@@ -13864,7 +14077,13 @@
       templatesEmailBrand: 'Brand colour', templatesEmailLayout: 'Email layout',
       templatesEmailLoadImages: 'Load images',
       templatesEmailLocal: '{n} links or images that point at this computer or a local network',
-      templatesEmailTagsFile: 'Merge tags (CSV)',
+      templatesEmailTagsFile: 'Merge tags (CSV)', templatesEmailTxtFile: 'Download .txt',
+      templatesEmailPreviewDark: 'Dark preview',
+      templatesEmailContrast: 'the brand colour is {ratio}:1 against the background; text may be hard to read',
+      templatesEmailLoadError: 'The email export could not be loaded. Check the connection and try again.',
+      templatesEmailSubjectLong: 'the subject is over 60 characters; a phone inbox may cut it',
+      templatesEmailPreheaderLong: 'the preview text is over 100 characters; most inboxes cut it',
+      templatesEmailBrandReset: 'Reset colour',
       templatesActionLabel: 'When inserting', templatesModeInsert: 'Insert at the cursor', templatesModeReplace: 'Replace the whole document',
       fieldLabel_invoice_number: 'Invoice number', fieldLabel_customer_name: 'Customer name',
       fieldLabel_customer_address: 'Customer address', fieldLabel_item: 'Item',
@@ -13939,7 +14158,13 @@
       templatesEmailBrand: 'Markenfarbe', templatesEmailLayout: 'E-Mail-Layout',
       templatesEmailLoadImages: 'Bilder laden',
       templatesEmailLocal: '{n} Links oder Bilder, die auf diesen Rechner oder ein lokales Netzwerk zeigen',
-      templatesEmailTagsFile: 'Platzhalter (CSV)',
+      templatesEmailTagsFile: 'Platzhalter (CSV)', templatesEmailTxtFile: 'Textdatei (.txt)',
+      templatesEmailPreviewDark: 'Dunkle Vorschau',
+      templatesEmailContrast: 'die Markenfarbe hat {ratio}:1 Kontrast zum Hintergrund; Text kann schwer lesbar sein',
+      templatesEmailLoadError: 'Der E-Mail-Export konnte nicht geladen werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.',
+      templatesEmailSubjectLong: 'der Betreff ist länger als 60 Zeichen; ein Posteingang am Telefon schneidet ihn ab',
+      templatesEmailPreheaderLong: 'der Vorschautext ist länger als 100 Zeichen; die meisten Posteingänge schneiden ihn ab',
+      templatesEmailBrandReset: 'Farbe zurücksetzen',
       templatesActionLabel: 'Beim Einfügen', templatesModeInsert: 'An der Schreibmarke einfügen', templatesModeReplace: 'Gesamtes Dokument ersetzen',
       fieldLabel_product_image_alt: 'Alternativtext des Produktbilds',
       fieldLabel_product_one_alt: 'Alternativtext des ersten Produktbilds',
@@ -14035,6 +14260,34 @@
     return html.replace(PLACEHOLDER, function (_, name) {
       return Object.prototype.hasOwnProperty.call(values, name) ? escapeHTML(values[name]) : '';
     });
+  }
+
+  /**
+   * Writes what the picker knows onto the inserted layout, so the Email HTML command can start from
+   * the same name, subject, preview text and language after the dialog has closed. Without it a
+   * German receipt re-exported from the document became the page title with no preview text.
+   */
+  function stampIdentity(html, meta) {
+    if (!meta || !meta.name) return html;
+    var doc = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html');
+    var wrap = doc.body.firstElementChild;
+    if (!wrap) return html;
+    var lang = meta.lang || 'en';
+    var blocks = wrap.querySelectorAll('.ad-email');
+    Array.prototype.forEach.call(blocks, function (block) {
+      block.setAttribute('data-ad-name', meta.name);
+      block.setAttribute('data-ad-lang', lang);
+      // The block is read in the template's language even when the page is in another one.
+      if (lang && lang !== 'en') block.setAttribute('lang', lang); else block.removeAttribute('lang');
+      if (meta.subject) block.setAttribute('data-ad-subject', meta.subject);
+      else block.removeAttribute('data-ad-subject');
+      if (meta.preheader) block.setAttribute('data-ad-preheader', meta.preheader);
+      else block.removeAttribute('data-ad-preheader');
+    });
+    if (!blocks.length && lang && lang !== 'en') {
+      Array.prototype.forEach.call(wrap.children, function (el) { el.setAttribute('lang', lang); });
+    }
+    return wrap.innerHTML;
   }
 
   function resolveUrl(base, path) {
@@ -14369,9 +14622,20 @@
     // The layout's own hooks stay: the style block needs them for the narrow and dark rules, and
     // with no other class left there is nothing else for a client to strip.
     els.forEach(function (el) {
+      // Empty blocks the editor adds for spacing are not content and mean nothing to a reader.
+      if (el.tagName === 'DIV' && el.getAttribute('contenteditable') === 'false'
+          && el.getAttribute('aria-hidden') === 'true' && !el.children.length
+          && !el.textContent.trim()) {
+        el.parentNode.removeChild(el);
+        return;
+      }
       var keep = EMAIL_CLASSES.filter(function (c) { return el.classList.contains(c); });
       if (keep.length) el.setAttribute('class', keep.join(' '));
       else el.removeAttribute('class');
+      // The template's identity is editor bookkeeping; a sent message does not need it.
+      ['data-ad-name', 'data-ad-subject', 'data-ad-preheader', 'data-ad-lang'].forEach(function (name) {
+        el.removeAttribute(name);
+      });
     });
     return shellTable(root, maps).outerHTML;
   }
@@ -14481,6 +14745,16 @@
     return css;
   }
 
+  /** A CSV cell, with the spreadsheet formula markers neutralised so a typed value cannot run. */
+  function csvCell(value) {
+    var v = String(value == null ? '' : value);
+    // Excel and Sheets execute a cell that starts with = + - @ (or a tab/CR), even inside quotes,
+    // and they trim leading spaces, a BOM and other invisible characters before deciding. The
+    // apostrophe has to come before that whitespace, or the value still reaches the formula parser.
+    if (/^[\s\uFEFF\u200B-\u200D]*[=+\-@\t\r]/.test(v)) v = "'" + v;
+    return '"' + v.replace(/"/g, '""') + '"';
+  }
+
   /**
    * The merge tags an email tool needs, with the value typed for each, as CSV rows. After the export
    * the names have to be entered in the sending tool by hand, and this is the list it needs.
@@ -14490,8 +14764,74 @@
     return placeholdersOf(html).map(function (name) {
       var value = Object.prototype.hasOwnProperty.call(v, name) ? String(v[name]).trim() : '';
       if (!value) value = '{{' + name + '}}';
-      return name + ',"' + value.replace(/"/g, '""') + '"';
+      return name + ',' + csvCell(value);
     }).join('\n');
+  }
+
+  /** RFC 2047, because a header is not UTF-8 even when the body is. */
+  function headerValue(text) {
+    // A header cannot hold a line break, and a non-ASCII one has to be encoded as a word.
+    var value = String(text || 'Email').replace(/[\r\n]+/g, ' ');
+    if (!/^[\x20-\x7e]*$/.test(value)) {
+      var bytes = new TextEncoder().encode(value), bin = '';
+      for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return '=?UTF-8?B?' + btoa(bin) + '?=';
+    }
+    return value;
+  }
+
+  /** UTF-8 to base64, wrapped at 76 characters as a mail body expects. */
+  function base64Body(text) {
+    var bytes = new TextEncoder().encode(String(text == null ? '' : text)), bin = '';
+    for (var i = 0; i < bytes.length; i += 8192) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+    }
+    return btoa(bin).replace(/.{76}/g, '$&\r\n');
+  }
+
+  /**
+   * A multipart/alternative message. Both parts are base64 so a long inline style cannot push a
+   * line past RFC 5322's 998-octet limit, which strict parsers wrap and clients then garble.
+   */
+  function emlDocument(subjectValue, fallbackName, text, html, meta) {
+    var m = meta || {};
+    var boundary = 'aurora-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    function part(type, body) {
+      return '--' + boundary + '\r\nContent-Type: ' + type + '; charset=utf-8\r\n'
+        + 'Content-Transfer-Encoding: base64\r\n\r\n' + base64Body(body) + '\r\n';
+    }
+    // A Message-ID lets a client thread the copy that arrives back; From and To are only written
+    // when the host configured them, because a wrong sender is worse than an absent one.
+    var from = String(m.from || '').trim();
+    var domain = (from.split('@')[1] || 'auroradocs.local').replace(/[^A-Za-z0-9.-]/g, '') || 'auroradocs.local';
+    var headers = [];
+    if (from) headers.push('From: ' + headerValue(from));
+    if (m.to) headers.push('To: ' + headerValue(String(m.to)));
+    headers.push('Subject: ' + headerValue(subjectValue || fallbackName || 'Email'));
+    headers.push('Date: ' + new Date().toUTCString());
+    headers.push('Message-ID: <' + boundary + '@' + domain + '>');
+    headers.push('MIME-Version: 1.0');
+    if (m.lang) headers.push('Content-Language: ' + String(m.lang).replace(/[^A-Za-z-]/g, '').toLowerCase());
+    headers.push('Content-Type: multipart/alternative; boundary="' + boundary + '"');
+    return headers.join('\r\n') + '\r\n\r\n'
+      + part('text/plain', text) + part('text/html', html)
+      + '--' + boundary + '--\r\n';
+  }
+
+  /** Perceived brightness of a hex colour, for the contrast ratio below. */
+  function luminance(hex) {
+    var h = String(hex || '').replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var n = parseInt(h, 16);
+    if (isNaN(n)) return 0;
+    function channel(v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+    return 0.2126 * channel((n >> 16) & 255) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255);
+  }
+
+  /** WCAG contrast between two hex colours, 1 to 21. */
+  function contrastRatio(a, b) {
+    var hi = Math.max(luminance(a), luminance(b)), lo = Math.min(luminance(a), luminance(b));
+    return (hi + 0.05) / (lo + 0.05);
   }
 
   /** A complete document to paste into a newsletter tool, not an editor insertion. */
@@ -14523,6 +14863,8 @@
     return /class="[^"]*\bad-email\b/.test(String(html || ''));
   }
 
+  var SELF_SRC = (document.currentScript && document.currentScript.src) || '';
+
   AuroraDocs.registerPlugin({
     name: 'templates',
     displayName: 'Templates',
@@ -14530,7 +14872,8 @@
 
     init: function (ed, opts) {
       var t = function (k, v) { return ed.t(k, v); };
-      var cfg = Object.assign({ index: 'plugins/templates/content/index.json', base: null, templates: null, mode: 'insert' }, opts || {});
+      var cfg = Object.assign({ index: 'plugins/templates/content/index.json', base: null, templates: null, mode: 'insert',
+        brandColor: '', emailFrom: '', emailTo: '' }, opts || {});
       if (cfg.mode !== 'insert' && cfg.mode !== 'replace') {
         throw new Error('templates.mode must be "insert" or "replace"');
       }
@@ -14542,47 +14885,92 @@
        * One index entry in the shape the picker uses: the group it belongs to and the subject and
        * preview text its export starts from. An entry without them keeps only the basics.
        */
+      /** One language override, with the entry's English values filling anything it leaves out. */
+      function langValue(v, base, fallback) {
+        return {
+          name: v.name || fallback.name,
+          subject: v.subject != null ? v.subject : fallback.subject,
+          preheader: v.preheader != null ? v.preheader : fallback.preheader,
+          file: v.file ? (base ? resolveUrl(base, v.file) : v.file) : fallback.file,
+          thumb: v.thumb ? (base ? resolveUrl(base, v.thumb) : v.thumb) : fallback.thumb
+        };
+      }
+
       function normalise(x, base, thumb) {
         var file = base ? resolveUrl(base, x.file) : x.file;
         // A language may rename the tile, translate its subject and preview text, and name its own
-        // body file. A field it leaves out falls back to the English entry rather than to a blank.
-        var lang = {};
-        Object.keys(x.lang || {}).forEach(function (code) {
-          var v = x.lang[code] || {};
-          lang[String(code).toLowerCase()] = {
-            name: v.name || x.name,
-            subject: v.subject != null ? v.subject : (x.subject || ''),
-            preheader: v.preheader != null ? v.preheader : (x.preheader || ''),
-            file: v.file ? (base ? resolveUrl(base, v.file) : v.file) : file
-          };
-        });
-        return { id: x.id || x.name, name: x.name, kind: x.kind === 'email' ? 'email' : 'document',
-          subject: x.subject || '', preheader: x.preheader || '', lang: lang,
+        // body and thumbnail. A field it leaves out falls back to the English entry, not to a blank.
+        var tpl = { id: x.id || x.name, name: x.name, kind: x.kind === 'email' ? 'email' : 'document',
+          subject: x.subject || '', preheader: x.preheader || '', lang: {},
           thumb: thumb || '', file: file };
+        Object.keys(x.lang || {}).forEach(function (code) {
+          var v = x.lang[code];
+          if (v && typeof v === 'object') tpl.lang[String(code).toLowerCase()] = langValue(v, base, tpl);
+        });
+        return tpl;
       }
 
       /** The editor's own language, which decides which entry and body the picker uses. */
       function pageLang() {
         var lang = (ed.options && ed.options.lang) ||
           (document.documentElement && document.documentElement.lang) || 'en';
-        return String(lang).toLowerCase().split(/[-_]/)[0];
+        return String(lang).toLowerCase().replace(/_/g, '-');
+      }
+
+      /** The override for a language, trying the full tag before its base (de-AT, then de). */
+      function langEntry(tpl, tag) {
+        var map = tpl.lang || {}, keys = [tag, tag.split('-')[0]];
+        for (var i = 0; i < keys.length; i++) {
+          if (Object.prototype.hasOwnProperty.call(map, keys[i])) {
+            return { code: keys[i], value: map[keys[i]] };
+          }
+        }
+        return null;
       }
 
       /**
-       * One entry resolved for the editor's language: its name, body and starting subject. A
-       * template without an override for that language keeps English, and `localised` says so, so
+       * One entry resolved for the editor's language: its name, body, thumbnail and starting subject.
+       * A template without an override for that language keeps English, and `localised` says so, so
        * the picker can warn instead of letting the English body look like a bug.
        */
       function forLang(tpl) {
-        var code = pageLang(), v = (tpl.lang && tpl.lang[code]) || null;
+        var tag = pageLang(), hit = langEntry(tpl, tag), v = hit && hit.value;
         return {
-          id: tpl.id, kind: tpl.kind, thumb: tpl.thumb,
+          id: tpl.id, kind: tpl.kind, thumb: v ? v.thumb : tpl.thumb,
           name: v ? v.name : tpl.name,
           file: v ? v.file : tpl.file,
           subject: v ? v.subject : tpl.subject,
           preheader: v ? v.preheader : tpl.preheader,
-          localised: !!v || code === 'en'
+          code: hit ? hit.code : 'en',
+          localised: !!v || tag.split('-')[0] === 'en'
         };
+      }
+
+      var langFiles = Object.create(null);   // languages whose sibling index was already read
+
+      /**
+       * Merges `index.<lang>.json` beside the index, where a content folder keeps its translations,
+       * so the list German readers see does not make the English index grow with every language.
+       * A folder without the file keeps the English entries; an inline `lang` map still works.
+       */
+      function withLanguage(list) {
+        var code = pageLang().split('-')[0];
+        if (code === 'en' || langFiles[code]) return Promise.resolve(list);
+        var url = indexUrl.replace(/index\.json(\?.*)?$/i, 'index.' + code + '.json');
+        if (url === indexUrl) { langFiles[code] = true; return Promise.resolve(list); }
+        return fetch(url, { credentials: 'same-origin', cache: 'no-cache' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .catch(function () { return null; })
+          .then(function (map) {
+            langFiles[code] = true;
+            if (!map || typeof map !== 'object' || Array.isArray(map)) return list;
+            var base = cfg.base || indexUrl;
+            list.forEach(function (tpl) {
+              var v = map[tpl.id];
+              if (v && typeof v === 'object') tpl.lang[code] = langValue(v, base, tpl);
+            });
+            return list;
+          });
       }
 
       /** Loads the template list once, from an inline array or the index file. */
@@ -14603,7 +14991,7 @@
             templates = list.filter(function (x) { return x && x.file && x.name; }).map(function (x) {
               return normalise(x, base, x.thumb ? resolveUrl(base, x.thumb) : '');
             });
-            return templates;
+            return withLanguage(templates);
           })
           .catch(function (e) { loading = null; throw e; });
         return loading;
@@ -14641,11 +15029,22 @@
           if (!blocks.length) { editor.notify(t('templatesEmailNone'), 'error'); return; }
           var title = document.title || t('templatesTitle');
           // A document can hold more than one layout; exporting the first without saying so is how
-          // the wrong newsletter gets sent, so every block is offered by name.
+          // the wrong newsletter gets sent, so every block is offered by name. A block inserted
+          // from a template keeps its own name and copy, so a German receipt stays "Beleg".
+          var seen = {};
           var layouts = blocks.map(function (block, i) {
-            return { name: title + (blocks.length > 1 ? ' ' + (i + 1) : ''), html: block.outerHTML };
+            var own = block.getAttribute('data-ad-name') || '';
+            var base = own || title;
+            seen[base] = (seen[base] || 0) + 1;
+            var name = seen[base] > 1 ? base + ' ' + seen[base]
+              : (own || blocks.length === 1 ? base : base + ' ' + (i + 1));
+            return {
+              name: name, html: block.outerHTML, el: block,
+              subject: block.getAttribute('data-ad-subject') || '',
+              preheader: block.getAttribute('data-ad-preheader') || ''
+            };
           });
-          editor.openModal('templates-email', { title: 'templatesEmailTitle', layouts: layouts });
+          openEmailModal({ title: 'templatesEmailTitle', layouts: layouts });
         }
       });
 
@@ -14754,12 +15153,18 @@
         }
 
         function tile(tpl) {
-          var shown = forLang(tpl).name;
-          var btn = make('button', { type: 'button', class: 'aurora-tpl-tile', 'aria-label': shown, title: shown });
-          var img = tpl.thumb ? make('img', { src: tpl.thumb, alt: '', loading: 'lazy' })
+          var local = forLang(tpl);
+          var label = local.name + (local.code !== 'en' ? ' (' + local.code.toUpperCase() + ')' : '');
+          var btn = make('button', { type: 'button', class: 'aurora-tpl-tile', 'aria-label': label, title: local.name });
+          var img = local.thumb ? make('img', { src: local.thumb, alt: '', loading: 'lazy' })
                               : make('span', { class: 'aurora-tpl-noimg', 'aria-hidden': 'true', text: '📄' });
           btn.appendChild(img);
-          btn.appendChild(make('span', { class: 'aurora-tpl-name', text: shown }));
+          btn.appendChild(make('span', { class: 'aurora-tpl-name', text: local.name }));
+          // A localised tile says so on its face; a mixed custom index otherwise gives no clue
+          // which body a click will insert.
+          if (local.code !== 'en') {
+            btn.appendChild(make('span', { class: 'aurora-tpl-lang', 'aria-hidden': 'true', text: local.code.toUpperCase() }));
+          }
           btn.addEventListener('click', function () { choose(tpl); });
           return btn;
         }
@@ -14897,7 +15302,7 @@
         /** Shows the filled layout as an inline-styled document to copy into a newsletter tool. */
         function openEmailExport() {
           if (!current) return;
-          ed.openModal('templates-email', { title: 'templatesEmailTitle',
+          openEmailModal({ title: 'templatesEmailTitle',
             html: filledHTML(true), name: current.name, subject: current.subject,
             preheader: current.preheader, values: valuesOf(), source: currentHTML });
         }
@@ -14905,7 +15310,11 @@
         /** Fills the template from the form and inserts it at the caret. */
         function insertFilled() {
           if (!current) return;
-          var html = filledHTML();
+          // The layout carries its template's name, subject, preview text and language, so the
+          // toolbar export after insertion is as localised as the picker that inserted it.
+          var html = stampIdentity(filledHTML(), {
+            name: current.name, lang: current.code, subject: current.subject, preheader: current.preheader
+          });
           if (chosenMode === 'replace') {
             // Replace the whole document. setHTML keeps it undoable and marks it dirty.
             editor.setHTML(editor.sanitize(html));
@@ -14920,224 +15329,67 @@
         showPicker();
       });
 
-      // The email export is a copy-out dialog: a newsletter tool is not an editor, so the document is
-      // shown once and copied, downloaded or previewed, never inserted back into the page.
-      ed.registerModal('templates-email', function (api, opts) {
-        var o = opts || {};
-        // One layout from the picker, or every layout in the document when the command looked them
-        // up; the select below only appears when there is a choice.
-        var layouts = Array.isArray(o.layouts) && o.layouts.length ? o.layouts : null;
-        var fragment = String(layouts ? layouts[0].html || '' : o.html || '');
-        var name = String(layouts ? layouts[0].name || '' : o.name || '');
-        var palette = null;
-        var note = make('p', { class: 'aurora-tpl-email-note', text: t('templatesEmailNote') });
-        var options = make('div', { class: 'aurora-tpl-email-options' });
-        var subject = make('input', { type: 'text', class: 'aurora-tpl-email-subject',
-          placeholder: t('templatesEmailSubject'), 'aria-label': t('templatesEmailSubject') });
-        subject.value = o.subject || name;
-        var preheader = make('input', { type: 'text', class: 'aurora-tpl-email-preheader',
-          placeholder: t('templatesEmailPreheader'), 'aria-label': t('templatesEmailPreheader') });
-        preheader.value = o.preheader || '';
-        var layoutPick = null;
-        if (layouts && layouts.length > 1) {
-          layoutPick = make('select', { class: 'aurora-tpl-email-layout',
-            'aria-label': t('templatesEmailLayout') });
-          layouts.forEach(function (l, i) {
-            layoutPick.appendChild(make('option', { value: String(i), text: l.name }));
+      // Identity attributes are trusted by the export command. Strip them from pasted markup, so
+      // a page copied from elsewhere cannot choose this document's subject or layout name.
+      if (typeof ed.addPasteHandler === 'function') {
+        ed.addPasteHandler(function (ctx) {
+          if (!ctx || !ctx.html) return;
+          var doc = new DOMParser().parseFromString('<div>' + ctx.html + '</div>', 'text/html');
+          Array.prototype.forEach.call(doc.querySelectorAll('[data-ad-name], [data-ad-subject], [data-ad-preheader], [data-ad-lang]'), function (el) {
+            ['data-ad-name', 'data-ad-subject', 'data-ad-preheader', 'data-ad-lang'].forEach(function (name) {
+              el.removeAttribute(name);
+            });
           });
-          layoutPick.addEventListener('change', function () {
-            var chosen = layouts[Number(layoutPick.value)] || layouts[0];
-            fragment = String(chosen.html || '');
-            name = String(chosen.name || '');
-            render();
-          });
-        }
-        var dark = make('input', { type: 'checkbox', class: 'aurora-tpl-email-dark' });
-        var darkWrap = make('label', { class: 'aurora-tpl-email-check' },
-          [dark, make('span', { text: t('templatesEmailDark') })]);
-        var brand = make('input', { type: 'color', class: 'aurora-tpl-email-brand',
-          'aria-label': t('templatesEmailBrand') });
-        brand.value = '#4f46e5';
-        var brandWrap = make('label', { class: 'aurora-tpl-email-check' },
-          [brand, make('span', { text: t('templatesEmailBrand') })]);
-        // A preview must not tell the sender's server that the message was opened: remote images
-        // stay blocked until the reader asks for them.
-        var loadImages = make('input', { type: 'checkbox', class: 'aurora-tpl-email-images' });
-        var imagesWrap = make('label', { class: 'aurora-tpl-email-check' },
-          [loadImages, make('span', { text: t('templatesEmailLoadImages') })]);
-        if (layoutPick) options.appendChild(layoutPick);
-        options.appendChild(subject); options.appendChild(preheader);
-        options.appendChild(darkWrap); options.appendChild(brandWrap); options.appendChild(imagesWrap);
-        var area = make('textarea', { class: 'aurora-tpl-email', readonly: 'readonly', rows: '14',
-          spellcheck: 'false', 'aria-label': t('templatesEmailTitle') });
-        var meta = make('p', { class: 'aurora-tpl-email-meta', role: 'status' });
-        var status = make('p', { class: 'aurora-tpl-status', role: 'status' });
-        // The preview sits inside the dialog at a chosen width, so the narrow rules can be seen
-        // without opening a mail client; the textarea keeps the source for a manual paste.
-        var phone = make('button', { type: 'button', class: 'aurora-tpl-email-width',
-          text: t('templatesEmailPhone'), 'aria-pressed': 'false' });
-        var desktop = make('button', { type: 'button', class: 'aurora-tpl-email-width',
-          text: t('templatesEmailDesktop'), 'aria-pressed': 'true' });
-        var frame = make('iframe', { class: 'aurora-tpl-email-frame',
-          title: t('templatesEmailPreview'), sandbox: '' });
-        frame.style.width = '640px';
-        var previewPane = make('div', { class: 'aurora-tpl-email-preview', hidden: 'hidden' },
-          [phone, desktop, frame]);
-        var actions = make('div', { class: 'aurora-tpl-email-actions' });
-        api.body.appendChild(note); api.body.appendChild(options); api.body.appendChild(actions);
-        api.body.appendChild(previewPane); api.body.appendChild(area);
-        api.body.appendChild(meta); api.body.appendChild(status);
-
-        /** A translated message with its {placeholders} filled in. */
-        function msg(key, vars) {
-          return t(key).replace(/\{(\w+)\}/g, function (all, k) {
-            return vars && vars[k] !== undefined ? String(vars[k]) : all;
-          });
-        }
-
-        /** Rebuilds the document from the options, and reports what a sender should know. */
-        function render() {
-          area.value = emailDocument(fragment, name, { lang: pageLang(), dark: dark.checked, palette: palette,
-            subject: subject.value.trim(), preheader: preheader.value.trim() });
-          if (!previewPane.hidden) frame.srcdoc = previewDoc(area.value);
-          var report = emailReport(area.value);
-          var bits = [msg('templatesEmailSize', { kb: (report.bytes / 1024).toFixed(1) })];
-          if (report.merges) bits.push(msg('templatesEmailMerge', { n: report.merges }));
-          if (report.images) bits.push(msg('templatesEmailImages', { n: report.images }));
-          if (report.data) bits.push(msg('templatesEmailData', { n: report.data }));
-          if (report.links) bits.push(msg('templatesEmailLinks', { n: report.links }));
-          if (report.local) bits.push(msg('templatesEmailLocal', { n: report.local }));
-          if (report.bytes > 102400) bits.push(t('templatesEmailOver'));
-          meta.textContent = bits.join(' · ');
-          meta.classList.toggle('aurora-tpl-email-warn',
-            report.merges > 0 || report.images > 0 || report.data > 0 || report.links > 0
-              || report.local > 0 || report.bytes > 102400);
-        }
-
-        /**
-         * The preview with every remote image blocked, so opening it does not tell the sender's
-         * server that the message was read; the checkbox lifts the block.
-         */
-        function previewDoc(html) {
-          if (loadImages.checked) return html;
-          return String(html).replace(/<head>/i,
-            '<head><meta http-equiv="Content-Security-Policy" content="img-src data:">');
-        }
-
-        subject.addEventListener('input', render);
-        preheader.addEventListener('input', render);
-        dark.addEventListener('change', render);
-        brand.addEventListener('input', function () {
-          // The brand colour moves the accent and the emphasis together, so a dark export keeps its
-          // contrast instead of pairing a light brand with inherited text.
-          palette = { accent: brand.value, strong: brand.value };
-          render();
+          ctx.html = doc.body.firstElementChild ? doc.body.firstElementChild.innerHTML : '';
         });
-        loadImages.addEventListener('change', function () {
-          if (!previewPane.hidden) frame.srcdoc = previewDoc(area.value);
-        });
+      }
 
-        var close = make('button', { type: 'button', class: 'aurora-secondary', text: t('close') });
-        close.addEventListener('click', api.close);
-        function clip(text, done) {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).then(done, function () { status.textContent = t('templatesEmailSelect'); });
-          } else {
-            status.textContent = t('templatesEmailSelect');
+      var emailLoading = null;   // the in-flight script load, so one export opens one file
+      var emailDialog = false;   // the dialog is registered once per editor
+
+      /** The chunk beside this plugin file, or nothing when the bundle already carries it. */
+      function emailModuleUrl() {
+        if (!SELF_SRC) return '';
+        var minified = /\.min\.js(?:[?#]|$)/i.test(SELF_SRC);
+        var file = minified ? 'templates-email.min.js' : 'templates-email.js';
+        var url = SELF_SRC.replace(/aurora-templates(?:\.min)?\.js(?:[?#].*)?$/i, file);
+        var version = AuroraDocs.VERSION || '';
+        if (version) url += (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + encodeURIComponent(version);
+        return url;
+      }
+
+      /** Loads the export dialog the first time someone asks for Email HTML. */
+      function loadEmailModule() {
+        if (window.AuroraTemplatesEmail) return Promise.resolve();
+        var url = emailModuleUrl();
+        if (!url) return Promise.reject(new Error('no chunk URL'));
+        if (emailLoading) return emailLoading;
+        emailLoading = new Promise(function (resolve, reject) {
+          var script = document.createElement('script');
+          script.src = url;
+          script.onload = function () {
+            if (window.AuroraTemplatesEmail) resolve();
+            else reject(new Error('chunk did not register'));
+          };
+          script.onerror = function () { emailLoading = null; reject(new Error('chunk failed')); };
+          document.head.appendChild(script);
+        });
+        return emailLoading;
+      }
+
+      /** Opens the export dialog, loading and registering its code on first use. */
+      function openEmailModal(opts) {
+        loadEmailModule().then(function () {
+          if (!emailDialog) {
+            window.AuroraTemplatesEmail.register(ed, { make: make, pageLang: pageLang,
+              emailDocument: emailDocument, emailText: emailText, emailTags: emailTags,
+              emailReport: emailReport, emlDocument: emlDocument, contrastRatio: contrastRatio,
+              emailFrom: cfg.emailFrom || '', emailTo: cfg.emailTo || '', brandColor: cfg.brandColor || '' });
+            emailDialog = true;
           }
-        }
-        var copy = make('button', { type: 'button', class: 'aurora-primary', text: t('templatesEmailCopy') });
-        copy.addEventListener('click', function () {
-          area.select();
-          clip(area.value, function () { status.textContent = t('templatesEmailCopied'); });
-        });
-        var copyText = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesEmailCopyText') });
-        copyText.addEventListener('click', function () {
-          clip(emailText(area.value), function () { status.textContent = t('templatesEmailTextCopied'); });
-        });
-        function save(blob, extension) {
-          var slug = (name || 'email').replace(/[^\w.-]+/g, '-').toLowerCase();
-          var url = URL.createObjectURL(blob);
-          var link = make('a', { href: url, download: slug + extension });
-          api.body.appendChild(link);
-          link.click();
-          api.body.removeChild(link);
-          setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-        }
-        var download = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesEmailDownload') });
-        download.addEventListener('click', function () {
-          save(new Blob([area.value], { type: 'text/html;charset=utf-8' }), '.html');
-        });
-        // A .eml opens in a mail client with a double click, which is the only way to see what
-        // Outlook, Apple Mail or Thunderbird will actually draw.
-        var eml = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesEmailEml') });
-        /** RFC 2047, because a header is not UTF-8 even when the body is. */
-        function headerValue(text) {
-          // A header cannot hold a line break, and a non-ASCII one has to be encoded as a word.
-          var value = String(text || 'Email').replace(/[\r\n]+/g, ' ');
-          if (!/^[\x20-\x7e]*$/.test(value)) {
-            var bytes = new TextEncoder().encode(value), bin = '';
-            for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-            return '=?UTF-8?B?' + btoa(bin) + '?=';
-          }
-          return value;
-        }
-        eml.addEventListener('click', function () {
-          // The text part is the same one Copy text offers, so a client that prefers plain text
-          // still shows a readable message while the HTML part keeps the layout.
-          var boundary = 'aurora-' + Date.now().toString(36);
-          var header = 'Subject: ' + headerValue(subject.value.trim() || name) + '\r\n'
-            + 'Date: ' + new Date().toUTCString() + '\r\n'
-            + 'MIME-Version: 1.0\r\n'
-            + 'Content-Type: multipart/alternative; boundary="' + boundary + '"\r\n\r\n'
-            + '--' + boundary + '\r\n'
-            + 'Content-Type: text/plain; charset=utf-8\r\n'
-            + 'Content-Transfer-Encoding: 8bit\r\n\r\n'
-            + emailText(area.value) + '\r\n'
-            + '--' + boundary + '\r\n'
-            + 'Content-Type: text/html; charset=utf-8\r\n'
-            + 'Content-Transfer-Encoding: 8bit\r\n\r\n'
-            + area.value + '\r\n'
-            + '--' + boundary + '--\r\n';
-          save(new Blob([header], { type: 'message/rfc822' }), '.eml');
-        });
-        // The names still have to be entered in the sending tool, so the list is copyable here.
-        var tags = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesEmailTags') });
-        tags.addEventListener('click', function () {
-          clip(emailTags(o.source || fragment, o.values), function () { status.textContent = t('templatesEmailTagsCopied'); });
-        });
-        // The same rows as a file, for a sending tool that imports a recipient list rather than a
-        // paste.
-        var tagsFile = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesEmailTagsFile') });
-        tagsFile.addEventListener('click', function () {
-          save(new Blob([emailTags(o.source || fragment, o.values)], { type: 'text/csv;charset=utf-8' }), '.csv');
-        });
-        actions.appendChild(download); actions.appendChild(eml); actions.appendChild(tags);
-        actions.appendChild(tagsFile);
-        var preview = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesEmailPreview') });
-        preview.addEventListener('click', function () {
-          previewPane.hidden = !previewPane.hidden;
-          preview.setAttribute('aria-pressed', previewPane.hidden ? 'false' : 'true');
-          if (previewPane.hidden) return;
-          frame.srcdoc = previewDoc(area.value);
-        });
-        phone.addEventListener('click', function () {
-          frame.style.width = '320px';
-          phone.setAttribute('aria-pressed', 'true');
-          desktop.setAttribute('aria-pressed', 'false');
-        });
-        desktop.addEventListener('click', function () {
-          frame.style.width = '640px';
-          phone.setAttribute('aria-pressed', 'false');
-          desktop.setAttribute('aria-pressed', 'true');
-        });
-        api.foot.appendChild(close);
-        api.foot.appendChild(copyText);
-        api.foot.appendChild(preview);
-        api.foot.appendChild(copy);
-        render();
-        area.focus(); area.select();
-      });
+          ed.openModal('templates-email', opts);
+        }).catch(function () { ed.notify(t('templatesEmailLoadError'), 'error'); });
+      }
 
       return {
         /** Public: opens the picker, or inserts a template directly by its id. */
@@ -15157,6 +15409,10 @@
         },
         /** The text-only part of an email, for the plain-text copy. */
         emailText: emailText,
+        /** A complete .eml message, with both parts base64-encoded. */
+        emailEML: function (html, subject, text) {
+          return emlDocument(subject, 'Email', text || emailText(html), html);
+        },
         /** The merge tags in a template as CSV rows, with the value typed for each. */
         emailTags: emailTags,
         /** Leftover merge tags, unsafe links and the byte size of an exported document. */
@@ -23888,5 +24144,3192 @@
 
     destroy: function () { /* instance listeners are removed through ed.on('destroy') */ }
   });
+})(window.AuroraDocs);
+
+
+/* ===== plugins/content-meta/aurora-content-meta.js ===== */
+/* Plugin: CMS metadata and taxonomy.
+ *
+ * A dialog edits the fields a CMS needs beside the body: slug, excerpt, canonical URL, social
+ * image and tags/categories. Nothing is written into the document; the values live in the editor's
+ * data store under 'cms.meta', so a host saves them with the HTML. `getData('cms.meta')` is the
+ * same object `asJSON()` returns.
+ *
+ * Options (pluginOptions.contentMeta):
+ *   suggestions: []   tag suggestions shown in a datalist; no network request is made
+ *   prefix: ''        reserved for a host that prefixes slugs; this plugin does not apply it
+ *
+ * Public API (editor.getPlugin('content-meta')):
+ *   get()             a copy of the stored metadata
+ *   set(values)       validates and stores values; returns false when a value is invalid
+ *   asJSON()          { slug, excerpt, canonical, socialImage, tags: [] }
+ *
+ * The dialog validates a slug as lower-case words joined by single hyphens, and both URLs as
+ * absolute http(s). An empty value is allowed for every field.
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  var strings = {
+    en: {
+      contentMetaBtn: 'Page metadata',
+      contentMetaTitle: 'Page metadata',
+      contentMetaSlug: 'Slug',
+      contentMetaSlugHint: 'Lower-case words separated by hyphens, for example about-the-team.',
+      contentMetaExcerpt: 'Excerpt',
+      contentMetaCanonical: 'Canonical URL',
+      contentMetaSocialImage: 'Social image URL',
+      contentMetaTags: 'Tags and categories',
+      contentMetaTagsHint: 'Separate entries with commas. Suggestions come from the page.',
+      contentMetaInvalidSlug: 'Use lower-case letters and digits, with single hyphens between words.',
+      contentMetaInvalidUrl: 'Enter a full http:// or https:// URL, or leave the field empty.',
+      contentMetaSaved: 'Page metadata saved.',
+      contentMetaSave: 'Save',
+      contentMetaCancel: 'Cancel'
+    },
+    de: {
+      contentMetaBtn: 'Seiten-Metadaten',
+      contentMetaTitle: 'Seiten-Metadaten',
+      contentMetaSlug: 'Slug',
+      contentMetaSlugHint: 'Kleinbuchstaben und Ziffern, durch einzelne Bindestriche getrennt, zum Beispiel about-the-team.',
+      contentMetaExcerpt: 'Teaser',
+      contentMetaCanonical: 'Kanonische URL',
+      contentMetaSocialImage: 'URL des Social-Media-Bildes',
+      contentMetaTags: 'Schlagwörter und Kategorien',
+      contentMetaTagsHint: 'Einträge durch Kommas trennen. Die Vorschläge stammen aus der Seite.',
+      contentMetaInvalidSlug: 'Verwenden Sie Kleinbuchstaben und Ziffern, durch einzelne Bindestriche getrennt.',
+      contentMetaInvalidUrl: 'Geben Sie eine vollständige http://- oder https://-URL ein, oder lassen Sie das Feld leer.',
+      contentMetaSaved: 'Seiten-Metadaten gespeichert.',
+      contentMetaSave: 'Speichern',
+      contentMetaCancel: 'Abbrechen'
+    }
+  };
+
+  var SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+  var KEY = 'cms.meta';
+
+  function isHttpUrl(value) {
+    if (!value) return true;
+    try {
+      var url = new URL(value);
+      return url.protocol === 'http:' || url.protocol === 'https:';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /** A plain string field, trimmed and length-limited so a paste cannot balloon the saved data. */
+  function text(value, max) {
+    return String(value == null ? '' : value).trim().slice(0, max);
+  }
+
+  /** Tags may arrive as an array or as the comma-separated text the dialog edits. */
+  function tagsOf(value) {
+    var list = Array.isArray(value) ? value : String(value == null ? '' : value).split(',');
+    var seen = Object.create(null), out = [];
+    list.forEach(function (entry) {
+      var tag = text(entry, 64);
+      var key = tag.toLowerCase();
+      if (!tag || seen[key]) return;
+      seen[key] = true;
+      out.push(tag);
+    });
+    return out;
+  }
+
+  function normalise(values) {
+    var v = values || {};
+    return {
+      slug: text(v.slug, 200).toLowerCase(),
+      excerpt: text(v.excerpt, 500),
+      canonical: text(v.canonical, 500),
+      socialImage: text(v.socialImage, 500),
+      tags: tagsOf(v.tags)
+    };
+  }
+
+  function valid(values) {
+    return (!values.slug || SLUG.test(values.slug))
+      && isHttpUrl(values.canonical) && isHttpUrl(values.socialImage);
+  }
+
+  function copy(values) {
+    return {
+      slug: values.slug,
+      excerpt: values.excerpt,
+      canonical: values.canonical,
+      socialImage: values.socialImage,
+      tags: values.tags.slice()
+    };
+  }
+
+  AuroraDocs.registerPlugin({
+    name: 'content-meta',
+    displayName: 'Page metadata',
+    strings: strings,
+    init: function (ed, opts) {
+      // The core passes pluginOptions['content-meta']; the documented camelCase key is accepted
+      // too, so a host can keep option names in the style of the plugin's public name.
+      var all = (ed.options && ed.options.pluginOptions) || {};
+      var cfg = Object.assign({ prefix: '', suggestions: [] }, all['content-meta'] || {}, all.contentMeta || {}, opts || {});
+      var t = function (key) { return ed.t(key); };
+      var suggestions = (Array.isArray(cfg.suggestions) ? cfg.suggestions : [])
+        .map(function (s) { return text(s, 64); }).filter(Boolean);
+      var seq = 0;
+
+      function stored() {
+        return normalise(ed.getData(KEY) || {});
+      }
+
+      function save(values) {
+        var clean = normalise(values);
+        ed.setData(KEY, clean);
+        ed.emit('contentmeta:change', copy(clean));
+        return true;
+      }
+
+      ed.addCommand({
+        name: 'contentMeta',
+        group: 'plugin',
+        type: 'button',
+        label: 'contentMetaBtn',
+        icon: 'seo',
+        run: function () { ed.openModal('content-meta', { title: 'contentMetaTitle' }); }
+      });
+
+      ed.registerModal('content-meta', function (api) {
+        var n = ++seq;
+        var values = stored();
+
+        function field(labelKey, hintKey, control) {
+          var wrap = document.createElement('div');
+          wrap.className = 'aurora-field';
+          var label = document.createElement('label');
+          label.textContent = t(labelKey);
+          var id = 'aurora-cm-' + n + '-' + labelKey;
+          label.htmlFor = id;
+          control.id = id;
+          wrap.appendChild(label);
+          wrap.appendChild(control);
+          if (hintKey) {
+            var hint = document.createElement('p');
+            hint.className = 'aurora-cm-hint';
+            hint.id = id + '-hint';
+            hint.textContent = t(hintKey);
+            control.setAttribute('aria-describedby', hint.id);
+            wrap.appendChild(hint);
+          }
+          var error = document.createElement('p');
+          error.className = 'aurora-cm-error';
+          error.id = id + '-error';
+          error.setAttribute('role', 'alert');
+          error.hidden = true;
+          control.setAttribute('aria-describedby',
+            (control.getAttribute('aria-describedby') ? control.getAttribute('aria-describedby') + ' ' : '') + error.id);
+          wrap.appendChild(error);
+          control._error = error;
+          return wrap;
+        }
+
+        var slug = document.createElement('input');
+        slug.type = 'text';
+        slug.className = 'aurora-cm-slug';
+        slug.value = values.slug;
+        slug.autocomplete = 'off';
+        slug.spellcheck = false;
+        var excerpt = document.createElement('textarea');
+        excerpt.className = 'aurora-cm-excerpt';
+        excerpt.rows = 3;
+        excerpt.value = values.excerpt;
+        var canonical = document.createElement('input');
+        canonical.type = 'url';
+        canonical.className = 'aurora-cm-canonical';
+        canonical.value = values.canonical;
+        canonical.placeholder = 'https://';
+        var social = document.createElement('input');
+        social.type = 'url';
+        social.className = 'aurora-cm-social';
+        social.value = values.socialImage;
+        social.placeholder = 'https://';
+        var tagInput = document.createElement('input');
+        tagInput.type = 'text';
+        tagInput.className = 'aurora-cm-tags';
+        tagInput.value = values.tags.join(', ');
+        tagInput.autocomplete = 'off';
+        if (suggestions.length) {
+          var listId = 'aurora-cm-tags-' + n;
+          var list = document.createElement('datalist');
+          list.id = listId;
+          suggestions.forEach(function (s) {
+            var option = document.createElement('option');
+            option.value = s;
+            list.appendChild(option);
+          });
+          tagInput.setAttribute('list', listId);
+          api.body.appendChild(list);
+        }
+
+        api.body.appendChild(field('contentMetaSlug', 'contentMetaSlugHint', slug));
+        api.body.appendChild(field('contentMetaExcerpt', null, excerpt));
+        api.body.appendChild(field('contentMetaCanonical', null, canonical));
+        api.body.appendChild(field('contentMetaSocialImage', null, social));
+        api.body.appendChild(field('contentMetaTags', 'contentMetaTagsHint', tagInput));
+
+        var status = document.createElement('p');
+        status.className = 'aurora-tpl-status';
+        status.setAttribute('role', 'status');
+        api.body.appendChild(status);
+
+        function showError(control, message) {
+          control._error.textContent = message;
+          control._error.hidden = false;
+          control.setAttribute('aria-invalid', 'true');
+        }
+
+        function clearErrors() {
+          [slug, canonical, social].forEach(function (control) {
+            control._error.textContent = '';
+            control._error.hidden = true;
+            control.removeAttribute('aria-invalid');
+          });
+          status.textContent = '';
+        }
+
+        function read() {
+          return normalise({
+            slug: slug.value,
+            excerpt: excerpt.value,
+            canonical: canonical.value,
+            socialImage: social.value,
+            tags: tagInput.value
+          });
+        }
+
+        function commit() {
+          clearErrors();
+          var next = read();
+          var bad = false;
+          if (next.slug && !SLUG.test(next.slug)) {
+            showError(slug, t('contentMetaInvalidSlug'));
+            bad = true;
+          }
+          if (!isHttpUrl(next.canonical)) {
+            showError(canonical, t('contentMetaInvalidUrl'));
+            bad = true;
+          }
+          if (!isHttpUrl(next.socialImage)) {
+            showError(social, t('contentMetaInvalidUrl'));
+            bad = true;
+          }
+          if (bad) {
+            var first = api.body.querySelector('[aria-invalid="true"]');
+            if (first) first.focus();
+            return false;
+          }
+          save(next);
+          api.close();
+          ed.notify(t('contentMetaSaved'), 'ok');
+          return true;
+        }
+
+        var cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'aurora-secondary';
+        cancel.textContent = t('contentMetaCancel');
+        cancel.addEventListener('click', api.close);
+        var saveBtn = document.createElement('button');
+        saveBtn.type = 'button';
+        saveBtn.className = 'aurora-primary';
+        saveBtn.textContent = t('contentMetaSave');
+        saveBtn.addEventListener('click', commit);
+        api.foot.appendChild(cancel);
+        api.foot.appendChild(saveBtn);
+        slug.addEventListener('input', clearErrors);
+        canonical.addEventListener('input', clearErrors);
+        social.addEventListener('input', clearErrors);
+        setTimeout(function () { slug.focus(); }, 0);
+      });
+
+      return {
+        get: function () { return copy(stored()); },
+        set: function (values) {
+          var next = normalise(values);
+          if (!valid(next)) return false;
+          return save(next);
+        },
+        asJSON: function () { return copy(stored()); }
+      };
+    },
+    destroy: function () { /* the toolbar button is removed with the editor */ }
+  });
+})(window.AuroraDocs);
+
+
+/* ===== plugins/media-library/aurora-media-library.js ===== */
+/* Plugin: media library. A CMS media picker: browse a media index, search it, and insert a
+ * picture as a figure with its alt text and optional caption.
+ *
+ * The index is a JSON array (or { items: [...] }) beside the media files:
+ *   [ { "id": "teal-box", "name": "Teal shapes", "src": "shape-1.svg",
+ *       "alt": "Teal and slate abstract shapes", "caption": "An abstract placeholder",
+ *       "width": 320, "height": 200 } ]
+ *
+ * `src` is relative to the index's folder. An entry with an unsafe path, a missing id, name or
+ * alt, or a duplicate id is dropped rather than inserted.
+ *
+ * Options (pluginOptions.mediaLibrary):
+ *   index: 'plugins/media-library/content/index.json'
+ *
+ * Public API (editor.getPlugin('media-library')):
+ *   items()      Promise of the normalised entries
+ *   insert(id)   Promise<boolean>; inserts the entry at the caret
+ *   refresh()    forgets the loaded index and reads it again
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  var strings = {
+    en: {
+      mediaLibraryBtn: 'Media library',
+      mediaLibraryTitle: 'Insert media',
+      mediaLibrarySearch: 'Search media',
+      mediaLibrarySearchPlaceholder: 'Search by name or description',
+      mediaLibraryLoading: 'Loading media…',
+      mediaLibraryEmpty: 'No media is available.',
+      mediaLibraryNoResults: 'No media matches your search.',
+      mediaLibraryLoadError: 'Could not load the media library.',
+      mediaLibraryImageError: 'This picture could not be loaded.',
+      mediaLibraryInsert: 'Insert',
+      mediaLibraryCancel: 'Cancel'
+    },
+    de: {
+      mediaLibraryBtn: 'Mediathek',
+      mediaLibraryTitle: 'Medium einfügen',
+      mediaLibrarySearch: 'Medien durchsuchen',
+      mediaLibrarySearchPlaceholder: 'Nach Name oder Beschreibung suchen',
+      mediaLibraryLoading: 'Medien werden geladen…',
+      mediaLibraryEmpty: 'Es sind keine Medien verfügbar.',
+      mediaLibraryNoResults: 'Keine Medien passen zur Suche.',
+      mediaLibraryLoadError: 'Die Mediathek konnte nicht geladen werden.',
+      mediaLibraryImageError: 'Dieses Bild konnte nicht geladen werden.',
+      mediaLibraryInsert: 'Einfügen',
+      mediaLibraryCancel: 'Abbrechen'
+    }
+  };
+
+  var DEFAULT_INDEX = 'plugins/media-library/content/index.json';
+
+  function make(tag, attrs, text) {
+    var el = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (key) {
+      if (key === 'text') el.textContent = attrs[key];
+      else if (key === 'hidden') { if (attrs[key]) el.hidden = true; }
+      else el.setAttribute(key, attrs[key]);
+    });
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+
+  function safeId(id) {
+    return typeof id === 'string' && /^[a-z0-9][a-z0-9_-]{0,63}$/i.test(id);
+  }
+
+  /** A relative path under the index folder: no scheme, protocol-relative path, parent or root. */
+  function safeSrc(src) {
+    if (typeof src !== 'string') return false;
+    var value = src.trim();
+    if (!value || /^[a-z][a-z0-9+.-]*:/i.test(value) || /^\/\//.test(value) || /^\//.test(value)) return false;
+    if (/(^|[\\/])\.\.([\\/]|$)/.test(value)) return false;
+    return /^[^\s"'<>]+$/.test(value);
+  }
+
+  function folderOf(url) {
+    var clean = String(url || '').split('#')[0].split('?')[0];
+    var at = clean.lastIndexOf('/');
+    return at < 0 ? '' : clean.slice(0, at + 1);
+  }
+
+  function positiveInt(value) {
+    var n = Number(value);
+    return isFinite(n) && n > 0 ? Math.round(n) : null;
+  }
+
+  AuroraDocs.registerPlugin({
+    name: 'media-library',
+    displayName: 'Media library',
+    version: '1.0.0',
+    strings: strings,
+    init: function (ed, opts) {
+      var configured = (ed.options.pluginOptions && ed.options.pluginOptions.mediaLibrary) || {};
+      var cfg = Object.assign({ index: DEFAULT_INDEX }, configured, opts || {});
+      var t = function (key) { return ed.t(key); };
+      var list = null;
+      var loading = null;
+
+      /** Reads the index once; a failed read resolves to null and is retried on the next open. */
+      function load() {
+        if (list) return Promise.resolve(list);
+        if (loading) return loading;
+        loading = fetch(cfg.index, { credentials: 'same-origin', cache: 'no-cache' })
+          .then(function (response) {
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            return response.json();
+          })
+          .then(function (data) {
+            list = normalise(data, folderOf(cfg.index));
+            return list;
+          })
+          .catch(function () {
+            loading = null;
+            return null;
+          });
+        return loading;
+      }
+
+      /** Keeps only entries a CMS can safely store, with `src` resolved beside the index. */
+      function normalise(data, base) {
+        var rows = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : []);
+        var seen = Object.create(null);
+        return rows.filter(function (row, index) {
+          if (!row || typeof row !== 'object') return false;
+          if (!safeId(row.id) || seen[String(row.id).toLowerCase()]) return false;
+          if (typeof row.name !== 'string' || !row.name.trim()) return false;
+          if (typeof row.alt !== 'string') return false;
+          if (!safeSrc(row.src)) return false;
+          seen[String(row.id).toLowerCase()] = true;
+          return true;
+        }).map(function (row) {
+          var item = {
+            id: String(row.id),
+            name: String(row.name).trim().slice(0, 120),
+            src: base + String(row.src).trim(),
+            alt: String(row.alt).trim()
+          };
+          if (typeof row.caption === 'string' && row.caption.trim()) item.caption = row.caption.trim().slice(0, 240);
+          var width = positiveInt(row.width);
+          var height = positiveInt(row.height);
+          if (width) item.width = width;
+          if (height) item.height = height;
+          return item;
+        });
+      }
+
+      /** The figure the editor stores: alt text always, a caption only when the entry has one. */
+      function markup(item) {
+        var figure = document.createElement('figure');
+        figure.className = 'ad-media';
+        var img = document.createElement('img');
+        img.setAttribute('src', item.src);
+        img.setAttribute('alt', item.alt);
+        if (item.width) img.setAttribute('width', String(item.width));
+        if (item.height) img.setAttribute('height', String(item.height));
+        figure.appendChild(img);
+        if (item.caption) {
+          var caption = document.createElement('figcaption');
+          caption.textContent = item.caption;
+          figure.appendChild(caption);
+        }
+        return figure.outerHTML;
+      }
+
+      function itemById(items, id) {
+        var wanted = String(id || '').toLowerCase();
+        return items.filter(function (item) { return item.id.toLowerCase() === wanted; })[0] || null;
+      }
+
+      function insert(id) {
+        return load().then(function (items) {
+          var item = items ? itemById(items, id) : null;
+          if (!item) return false;
+          if (typeof ed._restoreRange === 'function') ed._restoreRange();
+          ed.insertHTML(markup(item));
+          ed.emit('media-library:insert', { id: item.id, src: item.src });
+          return true;
+        });
+      }
+
+      function refresh() {
+        list = null;
+        loading = null;
+        return load();
+      }
+
+      ed.addCommand({
+        name: 'mediaLibrary',
+        group: 'plugin',
+        type: 'button',
+        label: 'mediaLibraryBtn',
+        icon: 'image',
+        run: function (editor) {
+          editor.openModal('media-library', { title: 'mediaLibraryTitle' });
+        }
+      });
+
+      ed.registerModal('media-library', function (api) {
+        var selected = null;
+        var search = make('input', {
+          type: 'search', class: 'aurora-media-search',
+          placeholder: t('mediaLibrarySearchPlaceholder'),
+          'aria-label': t('mediaLibrarySearch')
+        });
+        var msg = make('p', { class: 'aurora-media-msg', role: 'status' });
+        var grid = make('div', { class: 'aurora-media-grid', role: 'list' });
+        grid.style.display = 'grid';
+        grid.style.gridTemplateColumns = 'repeat(auto-fill, minmax(140px, 1fr))';
+        grid.style.gap = '.5rem';
+        grid.style.margin = '.75rem 0';
+        var cancel = make('button', { type: 'button', class: 'aurora-secondary', text: t('mediaLibraryCancel') });
+        var primary = make('button', { type: 'button', class: 'aurora-primary', text: t('mediaLibraryInsert') });
+        primary.disabled = true;
+        api.body.appendChild(search);
+        api.body.appendChild(msg);
+        api.body.appendChild(grid);
+        api.foot.appendChild(cancel);
+        api.foot.appendChild(primary);
+        cancel.addEventListener('click', api.close);
+
+        function state(key) {
+          msg.textContent = key ? t(key) : '';
+        }
+
+        function select(item) {
+          selected = item;
+          Array.prototype.forEach.call(grid.children, function (button) {
+            button.setAttribute('aria-pressed', button.getAttribute('data-id') === item.id ? 'true' : 'false');
+          });
+          primary.disabled = false;
+        }
+
+        function filter() {
+          var query = search.value.trim().toLowerCase();
+          var shown = 0;
+          Array.prototype.forEach.call(grid.children, function (button) {
+            var item = button._mediaItem;
+            var match = !query || item.name.toLowerCase().indexOf(query) >= 0
+              || item.alt.toLowerCase().indexOf(query) >= 0;
+            button.hidden = !match;
+            if (match) shown++;
+          });
+          if (grid.children.length && !shown) state('mediaLibraryNoResults');
+          else if (grid.children.length) state('');
+        }
+
+        function render(items) {
+          grid.textContent = '';
+          if (!items.length) {
+            state('mediaLibraryEmpty');
+            return;
+          }
+          state('');
+          items.forEach(function (item) {
+            var button = make('button', {
+              type: 'button', class: 'aurora-media-item', role: 'listitem',
+              'data-id': item.id, 'aria-pressed': 'false', 'aria-label': item.name
+            });
+            var img = make('img', { src: item.src, alt: '', loading: 'lazy' });
+            img.style.display = 'block';
+            img.style.maxWidth = '100%';
+            img.style.height = 'auto';
+            img.addEventListener('error', function () {
+              // A broken preview is still insertable, but say so instead of showing an empty box.
+              button.title = t('mediaLibraryImageError');
+            });
+            var name = make('span', { class: 'aurora-media-name', text: item.name });
+            button._mediaItem = item;
+            button.appendChild(img);
+            button.appendChild(name);
+            button.addEventListener('click', function () { select(item); });
+            grid.appendChild(button);
+          });
+          var first = grid.querySelector('button');
+          if (first) first.focus();
+        }
+
+        function loadInto() {
+          search.disabled = true;
+          primary.disabled = true;
+          state('mediaLibraryLoading');
+          load().then(function (items) {
+            search.disabled = false;
+            if (!items) {
+              state('mediaLibraryLoadError');
+              return;
+            }
+            render(items);
+          });
+        }
+
+        search.addEventListener('input', filter);
+        grid.addEventListener('keydown', function (event) {
+          var buttons = Array.prototype.filter.call(grid.children, function (button) { return !button.hidden; });
+          var at = buttons.indexOf(document.activeElement);
+          var next = null;
+          if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = buttons[Math.min(at + 1, buttons.length - 1)];
+          if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = buttons[Math.max(at - 1, 0)];
+          if (next) {
+            event.preventDefault();
+            next.focus();
+          }
+        });
+
+        primary.addEventListener('click', function () {
+          if (!selected) return;
+          insert(selected.id).then(function (ok) { if (ok) api.close(); });
+        });
+
+        loadInto();
+      });
+
+      return {
+        items: function () { return load().then(function (items) { return items ? items.slice() : []; }); },
+        insert: insert,
+        refresh: refresh
+      };
+    }
+  });
+})(window.AuroraDocs);
+
+
+/* ===== plugins/workflow/aurora-workflow.js ===== */
+/* Plugin: publishing workflow. A browser-only status panel for a CMS: draft, in review,
+ * published or scheduled, with a publish time, reviewer, note and a short audit trail.
+ *
+ * Nothing is sent anywhere. The state lives in the editor's data store under
+ * `cms.workflow`, so a host saves it beside the document (ed.getData('cms.workflow')).
+ * The saved HTML is unchanged.
+ *
+ * Options (pluginOptions.workflow):
+ *   defaultStatus: 'draft'  status a new document starts in
+ *   requireReviewer: false  publishing from in-review needs a reviewer name
+ *
+ * Public API (editor.getPlugin('workflow')):
+ *   get()        a copy of the state
+ *   set(patch)   validates and merges a patch; true when saved, false when refused
+ *   status()     the current status
+ *   publish()    marks the document published now; true when saved
+ *   history()    the audit entries, newest first
+ *
+ * Events: `workflow:change` with the new state.
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  var STATUSES = ['draft', 'in-review', 'published', 'scheduled'];
+  var STATUS_LABEL = {
+    draft: 'workflowDraft',
+    'in-review': 'workflowInReview',
+    published: 'workflowPublished',
+    scheduled: 'workflowScheduled'
+  };
+  var AUDIT_LIMIT = 50;
+
+  var strings = {
+    en: {
+      workflow: 'Workflow',
+      workflowTitle: 'Publishing workflow',
+      workflowOpen: 'Open the publishing workflow',
+      workflowStatus: 'Status',
+      workflowPublishAt: 'Publish at',
+      workflowReviewer: 'Reviewer',
+      workflowNote: 'Note',
+      workflowAudit: 'History',
+      workflowAuditEmpty: 'No status changes yet.',
+      workflowDraft: 'Draft',
+      workflowInReview: 'In review',
+      workflowPublished: 'Published',
+      workflowScheduled: 'Scheduled',
+      workflowSave: 'Save',
+      workflowCurrent: 'Current status: {status}',
+      workflowSaved: 'Workflow updated.',
+      workflowErrStatus: 'Unknown workflow status.',
+      workflowErrSchedule: 'A scheduled document needs a publish time in the future.',
+      workflowErrReviewer: 'Publishing a document in review needs a reviewer.',
+      workflowAt: '{from} to {to}'
+    },
+    de: {
+      workflow: 'Workflow',
+      workflowTitle: 'Veröffentlichungs-Workflow',
+      workflowOpen: 'Veröffentlichungs-Workflow öffnen',
+      workflowStatus: 'Status',
+      workflowPublishAt: 'Veröffentlichen am',
+      workflowReviewer: 'Prüferin oder Prüfer',
+      workflowNote: 'Notiz',
+      workflowAudit: 'Verlauf',
+      workflowAuditEmpty: 'Noch keine Statusänderungen.',
+      workflowDraft: 'Entwurf',
+      workflowInReview: 'In Prüfung',
+      workflowPublished: 'Veröffentlicht',
+      workflowScheduled: 'Geplant',
+      workflowSave: 'Speichern',
+      workflowCurrent: 'Aktueller Status: {status}',
+      workflowSaved: 'Workflow aktualisiert.',
+      workflowErrStatus: 'Unbekannter Workflow-Status.',
+      workflowErrSchedule: 'Ein geplantes Dokument braucht eine Veröffentlichungszeit in der Zukunft.',
+      workflowErrReviewer: 'Das Veröffentlichen eines Dokuments in Prüfung braucht eine Prüferin oder einen Prüfer.',
+      workflowAt: '{from} nach {to}'
+    }
+  };
+
+  function make(tag, attrs, children) {
+    return AuroraDocs.make(tag, attrs, children);
+  }
+
+  /** A local datetime string for <input type="datetime-local">: YYYY-MM-DDTHH:MM. */
+  function localInput(date) {
+    var d = date || new Date();
+    function pad(n) { return n < 10 ? '0' + n : String(n); }
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
+      + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  AuroraDocs.registerPlugin({
+    name: 'workflow',
+    displayName: 'Publishing workflow',
+    strings: strings,
+    init: function (ed, opts) {
+      var cfg = Object.assign({ defaultStatus: 'draft', requireReviewer: false }, opts || {});
+      var t = function (k, v) { return ed.t(k, v); };
+      var lastError = null;
+      var state = read();
+
+      function read() {
+        var saved = ed.getData('cms.workflow');
+        var start = STATUSES.indexOf(cfg.defaultStatus) >= 0 ? cfg.defaultStatus : 'draft';
+        if (!saved || typeof saved !== 'object' || STATUSES.indexOf(saved.status) < 0) {
+          return { status: start, publishAt: '', reviewer: '', note: '', audit: [] };
+        }
+        return {
+          status: saved.status,
+          publishAt: typeof saved.publishAt === 'string' ? saved.publishAt : '',
+          reviewer: typeof saved.reviewer === 'string' ? saved.reviewer : '',
+          note: typeof saved.note === 'string' ? saved.note : '',
+          audit: Array.isArray(saved.audit) ? saved.audit.slice(0, AUDIT_LIMIT) : []
+        };
+      }
+
+      function copy() {
+        return {
+          status: state.status,
+          publishAt: state.publishAt,
+          reviewer: state.reviewer,
+          note: state.note,
+          audit: state.audit.map(function (row) { return Object.assign({}, row); })
+        };
+      }
+
+      function statusLabel(value) { return t(STATUS_LABEL[value] || 'workflowDraft'); }
+
+      function future(value) {
+        var at = Date.parse(value);
+        return !isNaN(at) && at > Date.now();
+      }
+
+      function saveState() {
+        ed.setData('cms.workflow', copy());
+        ed.emit('workflow:change', copy());
+        paint();
+      }
+
+      /** Validates one target state, without changing anything. */
+      function check(next, previous) {
+        if (STATUSES.indexOf(next.status) < 0) { lastError = 'workflowErrStatus'; return false; }
+        if (next.status === 'scheduled' && !future(next.publishAt)) {
+          lastError = 'workflowErrSchedule';
+          return false;
+        }
+        if (next.status === 'published' && previous.status === 'in-review' && cfg.requireReviewer
+            && !String(next.reviewer || '').trim()) {
+          lastError = 'workflowErrReviewer';
+          return false;
+        }
+        lastError = null;
+        return true;
+      }
+
+      /**
+       * Merges a patch and saves it. A status change appends one audit row and caps the history,
+       * so the stored state cannot grow without limit.
+       */
+      function set(patch) {
+        if (!patch || typeof patch !== 'object') return false;
+        var next = copy();
+        ['status', 'publishAt', 'reviewer', 'note'].forEach(function (key) {
+          if (Object.prototype.hasOwnProperty.call(patch, key)) next[key] = String(patch[key] == null ? '' : patch[key]);
+        });
+        if (STATUSES.indexOf(next.status) < 0) { lastError = 'workflowErrStatus'; return false; }
+        // A published document that never had a time gets the moment it was published.
+        if (next.status === 'published' && !next.publishAt) next.publishAt = localInput(new Date());
+        if (!check(next, state)) return false;
+        if (next.status !== state.status) {
+          next.audit.unshift({
+            at: new Date().toISOString(),
+            from: state.status,
+            to: next.status,
+            note: next.note || ''
+          });
+          next.audit = next.audit.slice(0, AUDIT_LIMIT);
+        }
+        state = next;
+        saveState();
+        return true;
+      }
+
+      function publish() {
+        return set({ status: 'published', publishAt: localInput(new Date()) });
+      }
+
+      function paint() {
+        if (!badge) return;
+        badge.textContent = statusLabel(state.status);
+        badge.setAttribute('data-status', state.status);
+        badge.title = t('workflowOpen') + ' · ' + statusLabel(state.status);
+      }
+
+      // A badge in the status bar is the always-visible part of the workflow: the toolbar button
+      // opens the panel, the badge says where the document stands.
+      var badge = make('span', { class: 'aurora-workflow-badge', 'aria-live': 'polite' });
+      badge.style.fontSize = '12px';
+      badge.style.padding = '0 .35rem';
+      badge.style.borderRadius = '999px';
+      badge.style.border = '1px solid currentColor';
+      if (ed.statusExtra) ed.statusExtra.appendChild(badge);
+      paint();
+
+      ed.addCommand({
+        name: 'workflow',
+        group: 'view',
+        type: 'button',
+        label: 'workflow',
+        icon: 'revisions',
+        run: function (editor) { editor.openModal('workflow', { title: 'workflowTitle' }); }
+      });
+
+      ed.registerModal('workflow', function (api) {
+        var current = copy();
+        var msg = make('p', { class: 'aurora-workflow-msg', role: 'status' });
+        var line = make('p', { class: 'aurora-workflow-current', role: 'status',
+          text: t('workflowCurrent', { status: statusLabel(current.status) }) });
+
+        var status = make('select', { class: 'aurora-workflow-status', 'aria-label': t('workflowStatus') });
+        STATUSES.forEach(function (value) {
+          var option = make('option', { value: value, text: statusLabel(value) });
+          if (value === current.status) option.selected = true;
+          status.appendChild(option);
+        });
+        status.addEventListener('change', function () {
+          line.textContent = t('workflowCurrent', { status: statusLabel(status.value) });
+        });
+
+        var publishAt = make('input', { type: 'datetime-local', class: 'aurora-workflow-publish-at',
+          'aria-label': t('workflowPublishAt') });
+        publishAt.value = current.publishAt || '';
+
+        var reviewer = make('input', { type: 'text', class: 'aurora-workflow-reviewer',
+          'aria-label': t('workflowReviewer'), placeholder: t('workflowReviewer') });
+        reviewer.value = current.reviewer || '';
+
+        var note = make('textarea', { class: 'aurora-workflow-note', rows: '3',
+          'aria-label': t('workflowNote'), placeholder: t('workflowNote') });
+        note.value = current.note || '';
+
+        function field(labelKey, control) {
+          var id = 'aurora-wf-' + labelKey + '-' + Math.random().toString(36).slice(2, 7);
+          control.id = id;
+          var label = make('label', { for: id, text: t(labelKey) });
+          return make('div', { class: 'aurora-field' }, [label, control]);
+        }
+
+        var audit = make('ul', { class: 'aurora-workflow-audit', 'aria-label': t('workflowAudit') });
+        if (!current.audit.length) {
+          audit.appendChild(make('li', { text: t('workflowAuditEmpty') }));
+        } else {
+          current.audit.forEach(function (row) {
+            var from = statusLabel(row.from), to = statusLabel(row.to);
+            var text = t('workflowAt', { from: from, to: to });
+            var when = row.at ? new Date(row.at).toLocaleString() : '';
+            var item = make('li', {}, [
+              make('span', { class: 'aurora-workflow-when', text: when + (when ? ' · ' : '') }),
+              make('span', { text: text }),
+              row.note ? make('span', { class: 'aurora-workflow-note-text', text: ' — ' + row.note }) : null
+            ].filter(Boolean));
+            audit.appendChild(item);
+          });
+        }
+        audit.style.maxHeight = '10rem';
+        audit.style.overflow = 'auto';
+
+        api.body.appendChild(line);
+        api.body.appendChild(field('workflowStatus', status));
+        api.body.appendChild(field('workflowPublishAt', publishAt));
+        api.body.appendChild(field('workflowReviewer', reviewer));
+        api.body.appendChild(field('workflowNote', note));
+        api.body.appendChild(make('h3', { class: 'aurora-workflow-audit-title', text: t('workflowAudit') }));
+        api.body.appendChild(audit);
+        api.body.appendChild(msg);
+
+        var cancel = make('button', { type: 'button', class: 'aurora-secondary', text: t('cancel') });
+        cancel.addEventListener('click', api.close);
+        var save = make('button', { type: 'button', class: 'aurora-primary', text: t('workflowSave') });
+        save.addEventListener('click', function () {
+          var ok = set({
+            status: status.value,
+            publishAt: publishAt.value,
+            reviewer: reviewer.value,
+            note: note.value
+          });
+          if (!ok) {
+            msg.textContent = t(lastError || 'workflowErrStatus');
+            return;
+          }
+          ed.notify(t('workflowSaved'), 'ok');
+          api.close();
+        });
+        api.foot.appendChild(cancel);
+        api.foot.appendChild(save);
+      });
+
+      return {
+        get: copy,
+        set: set,
+        status: function () { return state.status; },
+        publish: publish,
+        history: function () { return state.audit.map(function (row) { return Object.assign({}, row); }); }
+      };
+    },
+    destroy: function () { /* the badge and command go with the editor */ }
+  });
+})(window.AuroraDocs);
+
+
+/* ===== plugins/content-links/aurora-content-links.js ===== */
+/* Plugin: internal page picker. A CMS reader picks a page by title and the editor inserts a link
+ * to its current path, so authors stop pasting raw URLs.
+ *
+ * The index is a JSON array (or { pages: [...] }) beside the site:
+ *   [ { "id": "pricing", "title": "Pricing", "path": "/pricing/",
+ *       "status": "published", "summary": "Plans and prices" } ]
+ *
+ * `path` is a site path starting `/` or a full http(s) URL. An entry with a missing id, title or
+ * path, an unsafe path, or a duplicate id is dropped rather than inserted.
+ *
+ * Options (pluginOptions.contentLinks):
+ *   url: 'plugins/content-links/content/index.json'
+ *
+ * Public API (editor.getPlugin('content-links')):
+ *   pages()      Promise of the normalised entries
+ *   insert(id)   Promise<boolean>; inserts a link to the entry at the caret
+ *   refresh()    forgets the loaded index and reads it again
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  var strings = {
+    en: {
+      contentLinksBtn: 'Link to page',
+      contentLinksTitle: 'Link to a page',
+      contentLinksSearch: 'Search pages',
+      contentLinksSearchPlaceholder: 'Search by title or description',
+      contentLinksLoading: 'Loading pages…',
+      contentLinksEmpty: 'No pages are available.',
+      contentLinksNoResults: 'No page matches your search.',
+      contentLinksLoadError: 'Could not load the page list.',
+      contentLinksInsert: 'Insert link',
+      contentLinksCancel: 'Cancel'
+    },
+    de: {
+      contentLinksBtn: 'Auf Seite verlinken',
+      contentLinksTitle: 'Auf eine Seite verlinken',
+      contentLinksSearch: 'Seiten durchsuchen',
+      contentLinksSearchPlaceholder: 'Nach Titel oder Beschreibung suchen',
+      contentLinksLoading: 'Seiten werden geladen…',
+      contentLinksEmpty: 'Es sind keine Seiten verfügbar.',
+      contentLinksNoResults: 'Keine Seite passt zur Suche.',
+      contentLinksLoadError: 'Die Seitenliste konnte nicht geladen werden.',
+      contentLinksInsert: 'Link einfügen',
+      contentLinksCancel: 'Abbrechen'
+    }
+  };
+
+  var DEFAULT_INDEX = 'plugins/content-links/content/index.json';
+
+  function make(tag, attrs, text) { return AuroraContentIndex.make(tag, attrs, text); }
+  function text(value, max) { return AuroraContentIndex.text(value, max); }
+  function escapeHtml(value) { return AuroraContentIndex.escapeHtml(value); }
+
+
+  AuroraDocs.registerPlugin({
+    name: 'content-links',
+    displayName: 'Page links',
+    version: '1.0.0',
+    strings: strings,
+    init: function (ed, opts) {
+      var all = (ed.options && ed.options.pluginOptions) || {};
+      var cfg = Object.assign({ url: DEFAULT_INDEX }, all.contentLinks || {}, all['content-links'] || {}, opts || {});
+      var t = function (key) { return ed.t(key); };
+      var list = null;
+      var loading = null;
+
+      /** Reads the index once; a failed read resolves to null and is retried on the next open. */
+      function load() {
+        if (list) return Promise.resolve(list);
+        if (loading) return loading;
+        loading = AuroraContentIndex.load(cfg.url).then(function (data) {
+          if (data === null) { loading = null; return null; }
+          list = normalise(data);
+          return list;
+        });
+        return loading;
+      }
+
+      /** Keeps only entries a CMS can link to, with one entry per id. */
+      function normalise(data) {
+        var rows = Array.isArray(data) ? data : (data && Array.isArray(data.pages) ? data.pages : []);
+        var seen = Object.create(null);
+        return rows.filter(function (row) {
+          if (!row || typeof row !== 'object') return false;
+          var id = typeof row.id === 'string' ? row.id.trim() : '';
+          if (!AuroraContentIndex.id(id) || seen[id.toLowerCase()]) return false;
+          if (typeof row.title !== 'string' || !row.title.trim()) return false;
+          if (!AuroraContentIndex.sitePath(row.path, false)) return false;
+          seen[id.toLowerCase()] = true;
+          return true;
+        }).map(function (row) {
+          var item = {
+            id: String(row.id).trim(),
+            title: text(row.title, 120),
+            path: String(row.path).trim(),
+            status: text(row.status, 24) || 'published'
+          };
+          if (typeof row.summary === 'string' && row.summary.trim()) item.summary = text(row.summary, 200);
+          return item;
+        });
+      }
+
+      function insert(id) {
+        return load().then(function (items) {
+          var wanted = String(id == null ? '' : id).toLowerCase();
+          var item = (items || []).filter(function (page) { return page.id.toLowerCase() === wanted; })[0];
+          if (!item) return false;
+          if (typeof ed._restoreRange === 'function') ed._restoreRange();
+          ed.insertHTML('<a href="' + escapeHtml(item.path) + '">' + escapeHtml(item.title) + '</a>');
+          ed.emit('content-links:insert', { id: item.id, path: item.path });
+          return true;
+        });
+      }
+
+      function refresh() {
+        list = null;
+        loading = null;
+        return load().then(function (items) { return items ? items.slice() : []; });
+      }
+
+      ed.addCommand({
+        name: 'contentLinks',
+        group: 'plugin',
+        type: 'button',
+        label: 'contentLinksBtn',
+        icon: 'link',
+        run: function (editor) { editor.openModal('content-links', { title: 'contentLinksTitle' }); }
+      });
+
+      ed.registerModal('content-links', function (api) {
+        AuroraContentIndex.picker(api, {
+          t: t,
+          searchClass: 'aurora-cl-search',
+          msgClass: 'aurora-cl-msg',
+          listClass: 'aurora-cl-list',
+          listStyle: 'margin:.75rem 0',
+          searchKey: 'contentLinksSearch',
+          placeholderKey: 'contentLinksSearchPlaceholder',
+          loadingKey: 'contentLinksLoading',
+          emptyKey: 'contentLinksEmpty',
+          noResultsKey: 'contentLinksNoResults',
+          loadErrorKey: 'contentLinksLoadError',
+          cancelKey: 'contentLinksCancel',
+          primaryKey: 'contentLinksInsert',
+          load: load,
+          textOf: function (item) { return item.title + ' ' + (item.summary || '') + ' ' + item.path; },
+          row: function (item, select) {
+            var button = make('button', {
+              type: 'button', class: 'aurora-cl-item', role: 'listitem',
+              'data-id': item.id, 'aria-pressed': 'false', 'aria-label': item.title
+            });
+            button.style.cssText = 'display:block;width:100%;text-align:left;margin:0 0 .35rem';
+            var title = make('span', { class: 'aurora-cl-title', text: item.title });
+            title.style.cssText = 'display:block;font-weight:600';
+            var meta = make('span', { class: 'aurora-cl-meta', text: item.path + ' · ' + item.status });
+            meta.style.cssText = 'display:block;font-size:12px';
+            button.appendChild(title);
+            button.appendChild(meta);
+            button.addEventListener('click', function () { select(item); });
+            return button;
+          },
+          pick: function (item, dlg) {
+            insert(item.id).then(function (ok) { if (ok) dlg.close(); });
+          }
+        });
+      });
+
+      return {
+        pages: function () {
+          return load().then(function (items) { return items ? items.slice() : []; });
+        },
+        insert: insert,
+        refresh: refresh
+      };
+    },
+    destroy: function () { /* the command goes with the editor */ }
+  });
+})(window.AuroraDocs);
+
+
+/* ===== plugins/slug-history/aurora-slug-history.js ===== */
+/* Plugin: slug history and redirects. It watches the content-meta plugin and records every slug
+ * change, so a host can write a redirect from the old address to the new one.
+ *
+ * Nothing is sent anywhere and nothing is written into the document. The record lives in the
+ * editor's data store under `cms.slugHistory`:
+ *   { current: 'new-page', entries: [{ from: 'old-page', to: 'new-page', at: '2026-01-01T…' }] }
+ *
+ * Options (pluginOptions.slugHistory):
+ *   prefix: '/'   put before each slug in redirects()
+ *   max: 100      history entries kept; the oldest is dropped first
+ *
+ * Public API (editor.getPlugin('slug-history')):
+ *   current()     the slug in force now
+ *   history()     the entries, newest first
+ *   redirects()   [{ from: '/old-page', to: '/new-page' }] with the configured prefix
+ *   reset()       clears the history, keeps the current slug
+ *
+ * Events: `slughistory:change` with the new record.
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  var strings = {
+    en: {
+      slugHistoryBtn: 'Slug history',
+      slugHistoryTitle: 'Slug history and redirects',
+      slugHistoryCurrent: 'Current slug: {slug}',
+      slugHistoryNoSlug: 'No slug is set yet.',
+      slugHistoryEmpty: 'No slug has changed yet.',
+      slugHistoryAt: 'Changed {when}',
+      slugHistoryClear: 'Clear history',
+      slugHistoryCleared: 'Slug history cleared.',
+      slugHistoryClose: 'Close'
+    },
+    de: {
+      slugHistoryBtn: 'Slug-Verlauf',
+      slugHistoryTitle: 'Slug-Verlauf und Weiterleitungen',
+      slugHistoryCurrent: 'Aktueller Slug: {slug}',
+      slugHistoryNoSlug: 'Es ist noch kein Slug gesetzt.',
+      slugHistoryEmpty: 'Der Slug wurde noch nicht geändert.',
+      slugHistoryAt: 'Geändert {when}',
+      slugHistoryClear: 'Verlauf löschen',
+      slugHistoryCleared: 'Slug-Verlauf gelöscht.',
+      slugHistoryClose: 'Schließen'
+    }
+  };
+
+  var KEY = 'cms.slugHistory';
+  var SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+  function make(tag, attrs, text) { return AuroraContentIndex.make(tag, attrs, text); }
+
+  function number(value, fallback, min, max) {
+    var n = Number(value);
+    if (!isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, Math.round(n)));
+  }
+
+  AuroraDocs.registerPlugin({
+    name: 'slug-history',
+    displayName: 'Slug history',
+    version: '1.0.0',
+    strings: strings,
+    init: function (ed, opts) {
+      var all = (ed.options && ed.options.pluginOptions) || {};
+      var cfg = Object.assign({ prefix: '/', max: 100 }, all.slugHistory || {}, all['slug-history'] || {}, opts || {});
+      cfg.max = number(cfg.max, 100, 1, 500);
+      cfg.prefix = String(cfg.prefix == null ? '/' : cfg.prefix);
+      var t = function (key, vars) { return ed.t(key, vars); };
+      var state = read();
+      var seed = metaSlug();
+      if (seed) state.current = seed;
+
+      function read() {
+        var saved = ed.getData(KEY);
+        var out = { current: '', entries: [] };
+        if (!saved || typeof saved !== 'object') return out;
+        if (typeof saved.current === 'string' && SLUG.test(saved.current)) out.current = saved.current;
+        if (Array.isArray(saved.entries)) {
+          saved.entries.forEach(function (row) {
+            if (out.entries.length >= cfg.max) return;
+            if (!row || typeof row !== 'object') return;
+            if (typeof row.from !== 'string' || !SLUG.test(row.from)) return;
+            if (typeof row.to !== 'string' || !SLUG.test(row.to)) return;
+            out.entries.push({
+              from: row.from,
+              to: row.to,
+              at: typeof row.at === 'string' ? row.at : ''
+            });
+          });
+        }
+        return out;
+      }
+
+      /** The slug content-meta holds, whether or not its plugin is loaded. */
+      function metaSlug() {
+        try {
+          var plugin = typeof ed.getPlugin === 'function' ? ed.getPlugin('content-meta') : null;
+          if (plugin && typeof plugin.get === 'function') {
+            var value = plugin.get();
+            if (value && typeof value.slug === 'string') return value.slug;
+          }
+        } catch (e) { /* no content-meta in this editor */ }
+        var meta = ed.getData('cms.meta');
+        return meta && typeof meta === 'object' && typeof meta.slug === 'string' ? meta.slug : '';
+      }
+
+      function copy() {
+        return {
+          current: state.current,
+          entries: state.entries.map(function (row) { return { from: row.from, to: row.to, at: row.at }; })
+        };
+      }
+
+      function save() {
+        ed.setData(KEY, copy());
+        ed.emit('slughistory:change', copy());
+      }
+
+      function apply(next) {
+        next = String(next == null ? '' : next).trim();
+        if (next === state.current) return;
+        var previous = state.current;
+        // Clearing the slug removes the address; it is not a redirect to the site root.
+        if (previous && next) {
+          state.entries.unshift({ from: previous, to: next, at: new Date().toISOString() });
+          state.entries = state.entries.slice(0, cfg.max);
+        }
+        state.current = next;
+        save();
+      }
+
+      function onChange(meta) {
+        apply(meta && typeof meta.slug === 'string' ? meta.slug : '');
+      }
+
+      ed.on('contentmeta:change', onChange);
+      // destroy() runs outside init, so the listener is kept on the editor for it to remove.
+      ed._slugHistoryOnChange = onChange;
+
+      function redirects() {
+        return state.entries.map(function (row) {
+          return { from: cfg.prefix + row.from, to: cfg.prefix + row.to };
+        });
+      }
+
+      function reset() {
+        if (!state.entries.length) return;
+        state.entries = [];
+        save();
+      }
+
+      ed.addCommand({
+        name: 'slugHistory',
+        group: 'plugin',
+        type: 'button',
+        label: 'slugHistoryBtn',
+        icon: 'revisions',
+        run: function (editor) { editor.openModal('slug-history', { title: 'slugHistoryTitle' }); }
+      });
+
+      ed.registerModal('slug-history', function (api) {
+        var current = state.current
+          ? t('slugHistoryCurrent', { slug: state.current })
+          : t('slugHistoryNoSlug');
+        api.body.appendChild(make('p', { class: 'aurora-sh-current', role: 'status', text: current }));
+
+        if (!state.entries.length) {
+          api.body.appendChild(make('p', { class: 'aurora-sh-empty', text: t('slugHistoryEmpty') }));
+        } else {
+          var list = make('ul', { class: 'aurora-sh-list', 'aria-label': t('slugHistoryTitle') });
+          state.entries.forEach(function (row) {
+            var item = make('li', { class: 'aurora-sh-row' });
+            item.appendChild(make('span', { class: 'aurora-sh-from', text: cfg.prefix + row.from }));
+            item.appendChild(make('span', { class: 'aurora-sh-arrow', text: ' → ' }));
+            item.appendChild(make('span', { class: 'aurora-sh-to', text: cfg.prefix + row.to }));
+            if (row.at) {
+              var when = new Date(row.at);
+              if (!isNaN(when.getTime())) {
+                item.appendChild(make('span', {
+                  class: 'aurora-sh-at',
+                  text: ' · ' + t('slugHistoryAt', { when: when.toLocaleString() })
+                }));
+              }
+            }
+            list.appendChild(item);
+          });
+          list.style.maxHeight = '14rem';
+          list.style.overflow = 'auto';
+          api.body.appendChild(list);
+        }
+
+        var clear = make('button', {
+          type: 'button', class: 'aurora-sh-clear aurora-secondary', text: t('slugHistoryClear')
+        });
+        var close = make('button', { type: 'button', class: 'aurora-primary', text: t('slugHistoryClose') });
+        clear.disabled = !state.entries.length;
+        clear.addEventListener('click', function () {
+          reset();
+          ed.notify(t('slugHistoryCleared'), 'ok');
+          api.close();
+        });
+        close.addEventListener('click', api.close);
+        api.foot.appendChild(clear);
+        api.foot.appendChild(close);
+      });
+
+      return {
+        current: function () { return state.current; },
+        history: function () { return copy().entries; },
+        redirects: redirects,
+        reset: reset
+      };
+    },
+    destroy: function (ed) {
+      if (ed && typeof ed.off === 'function' && ed._slugHistoryOnChange) {
+        ed.off('contentmeta:change', ed._slugHistoryOnChange);
+      }
+    }
+  });
+})(window.AuroraDocs);
+
+
+/* ===== plugins/translations/aurora-translations.js ===== */
+/* Plugin: linked language versions.
+ *
+ * A CMS page often exists in more than one language. This plugin keeps the links to the other
+ * language versions beside the body, keyed by locale, so a host saves them with the HTML. Nothing
+ * is written into the document.
+ *
+ * Options (pluginOptions.translations):
+ *   source: 'en'                  the language of this document
+ *   locales: ['de', 'fr', 'es']   suggestions offered in the dialogs
+ *
+ * Data: cms.translations = { source, versions: [{ locale, id, title, url }] }
+ * The list is newest first and capped at 20 entries; one entry per locale.
+ *
+ * Public API (editor.getPlugin('translations')):
+ *   get()            a deep copy of the stored value
+ *   set(value)       validates the whole value; true when saved
+ *   link(entry)      adds or replaces one locale; true when saved
+ *   unlink(locale)   removes one locale; true when it was there
+ *   locales()        the locales that have a version
+ *
+ * Events: `translations:change` with a copy of the value.
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  var KEY = 'cms.translations';
+  var MAX = 20;
+  var LOCALE = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/;
+
+  var strings = {
+    en: {
+      translationsBtn: 'Language versions',
+      translationsTitle: 'Language versions',
+      translationsSource: 'This page is written in',
+      translationsExisting: 'Linked versions',
+      translationsEmpty: 'No other language version is linked yet.',
+      translationsLocale: 'Language',
+      translationsTitleField: 'Title in that language',
+      translationsUrl: 'Address or page id',
+      translationsUrlHint: 'A path such as /de/ or a full https:// address. It may stay empty.',
+      translationsAdd: 'Link version',
+      translationsRemove: 'Remove',
+      translationsClose: 'Close',
+      translationsNoLocales: 'Every suggested language is linked.',
+      translationsInvalidLocale: 'Use a lower-case language tag, for example de or pt-BR.',
+      translationsInvalidTitle: 'Enter the title this version has in that language.',
+      translationsInvalidUrl: 'Use a path starting with / or a full http:// or https:// address.',
+      translationsSaved: 'Language version linked.',
+      translationsRemoved: 'Language version removed.'
+    },
+    de: {
+      translationsBtn: 'Sprachversionen',
+      translationsTitle: 'Sprachversionen',
+      translationsSource: 'Diese Seite ist geschrieben in',
+      translationsExisting: 'Verknüpfte Versionen',
+      translationsEmpty: 'Es ist noch keine andere Sprachversion verknüpft.',
+      translationsLocale: 'Sprache',
+      translationsTitleField: 'Titel in dieser Sprache',
+      translationsUrl: 'Adresse oder Seiten-ID',
+      translationsUrlHint: 'Ein Pfad wie /de/ oder eine vollständige https://-Adresse. Das Feld darf leer bleiben.',
+      translationsAdd: 'Version verknüpfen',
+      translationsRemove: 'Entfernen',
+      translationsClose: 'Schließen',
+      translationsNoLocales: 'Alle vorgeschlagenen Sprachen sind verknüpft.',
+      translationsInvalidLocale: 'Verwenden Sie einen Sprachcode in Kleinbuchstaben, zum Beispiel de oder pt-BR.',
+      translationsInvalidTitle: 'Geben Sie den Titel ein, den diese Version in dieser Sprache hat.',
+      translationsInvalidUrl: 'Verwenden Sie einen Pfad mit / am Anfang oder eine vollständige http://- oder https://-Adresse.',
+      translationsSaved: 'Sprachversion verknüpft.',
+      translationsRemoved: 'Sprachversion entfernt.'
+    }
+  };
+
+  function text(value, max) { return AuroraContentIndex.text(value, max); }
+
+  function validUrl(value) { return AuroraContentIndex.sitePath(value, true); }
+
+  function rowOf(value) {
+    var row = value || {};
+    var locale = text(row.locale, 32);
+    var title = text(row.title, 120);
+    if (!LOCALE.test(locale) || !title) return null;
+    var url = text(row.url, 500);
+    if (!validUrl(url)) return null;
+    return { locale: locale, id: text(row.id, 64), title: title, url: url };
+  }
+
+  /** The strict form used by set(): one bad row rejects the whole value. */
+  function strict(value) {
+    if (!value || typeof value !== 'object') return null;
+    var source = text(value.source, 32);
+    if (!LOCALE.test(source)) return null;
+    var rows = Array.isArray(value.versions) ? value.versions : [];
+    var seen = Object.create(null), out = [];
+    for (var i = 0; i < rows.length && out.length < MAX; i++) {
+      var row = rowOf(rows[i]);
+      if (!row || seen[row.locale]) return null;
+      seen[row.locale] = true;
+      out.push(row);
+    }
+    return { source: source, versions: out };
+  }
+
+  AuroraDocs.registerPlugin({
+    name: 'translations',
+    displayName: 'Language versions',
+    strings: strings,
+    init: function (ed, opts) {
+      var all = (ed.options && ed.options.pluginOptions) || {};
+      var cfg = Object.assign({ source: 'en', locales: ['de', 'fr', 'es'] },
+        all.translations || {}, opts || {});
+      var t = function (key) { return ed.t(key); };
+      var suggestions = (Array.isArray(cfg.locales) ? cfg.locales : []).filter(function (code) {
+        return LOCALE.test(text(code, 32));
+      });
+      var lastError = '';
+      var state = read();
+
+      /** A tolerant read: a stored row that is now invalid is dropped instead of breaking the UI. */
+      function read() {
+        var saved = ed.getData(KEY);
+        var source = text(cfg.source, 32);
+        if (!LOCALE.test(source)) source = 'en';
+        var out = { source: source, versions: [] };
+        if (!saved || typeof saved !== 'object') return out;
+        if (LOCALE.test(text(saved.source, 32))) out.source = text(saved.source, 32);
+        var rows = Array.isArray(saved.versions) ? saved.versions : [];
+        var seen = Object.create(null);
+        for (var i = 0; i < rows.length && out.versions.length < MAX; i++) {
+          var row = rowOf(rows[i]);
+          if (!row || seen[row.locale]) continue;
+          seen[row.locale] = true;
+          out.versions.push(row);
+        }
+        return out;
+      }
+
+      /** The stored value is the source of truth: a host may set it after the editor starts. */
+      function copy(value) {
+        var v = value || read();
+        return {
+          source: v.source,
+          versions: v.versions.map(function (row) { return Object.assign({}, row); })
+        };
+      }
+
+      function save(next) {
+        state = next;
+        ed.setData(KEY, copy(state));
+        ed.emit('translations:change', copy(state));
+      }
+
+      function setSource(value) {
+        var source = text(value, 32);
+        if (!LOCALE.test(source)) { lastError = 'translationsInvalidLocale'; return false; }
+        var next = copy();
+        next.source = source;
+        save(next);
+        return true;
+      }
+
+      function link(entry) {
+        var row = rowOf(entry);
+        if (!row) {
+          var raw = entry || {};
+          if (!LOCALE.test(text(raw.locale, 32))) lastError = 'translationsInvalidLocale';
+          else if (!text(raw.title, 120)) lastError = 'translationsInvalidTitle';
+          else lastError = 'translationsInvalidUrl';
+          return false;
+        }
+        var next = copy();
+        var at = -1;
+        for (var i = 0; i < next.versions.length; i++) {
+          if (next.versions[i].locale === row.locale) at = i;
+        }
+        if (at >= 0) next.versions[at] = row;
+        else next.versions.unshift(row);
+        if (next.versions.length > MAX) next.versions = next.versions.slice(0, MAX);
+        lastError = '';
+        save(next);
+        return true;
+      }
+
+      function unlink(locale) {
+        var wanted = text(locale, 32);
+        var next = copy();
+        var kept = next.versions.filter(function (row) { return row.locale !== wanted; });
+        if (kept.length === next.versions.length) return false;
+        next.versions = kept;
+        save(next);
+        return true;
+      }
+
+      ed.addCommand({
+        name: 'translations',
+        group: 'plugin',
+        type: 'button',
+        label: 'translationsBtn',
+        icon: 'dir-ltr',
+        run: function (editor) { editor.openModal('translations', { title: 'translationsTitle' }); }
+      });
+
+      ed.registerModal('translations', function (api) {
+        state = read();
+
+        var make = AuroraContentIndex.make;
+
+        function field(labelText, control) {
+          var wrap = make('div', { class: 'aurora-field' });
+          var id = 'aurora-tr-' + Math.random().toString(36).slice(2, 9);
+          control.id = id;
+          var label = make('label', { for: id, text: labelText });
+          wrap.appendChild(label);
+          wrap.appendChild(control);
+          return wrap;
+        }
+
+        var used = function () {
+          var map = Object.create(null);
+          state.versions.forEach(function (row) { map[row.locale] = true; });
+          return map;
+        };
+
+        var source = make('select', { class: 'aurora-translations-source' });
+        function fillSource() {
+          source.textContent = '';
+          var codes = suggestions.slice();
+          if (codes.indexOf(state.source) < 0) codes.push(state.source);
+          codes.forEach(function (code) {
+            var option = make('option', { value: code, text: code });
+            if (code === state.source) option.selected = true;
+            source.appendChild(option);
+          });
+        }
+        fillSource();
+        source.addEventListener('change', function () {
+          if (setSource(source.value)) renderList();
+        });
+
+        var list = make('div', { class: 'aurora-translations-list' });
+        var empty = make('p', { class: 'aurora-translations-empty', text: t('translationsEmpty') });
+
+        function renderList() {
+          list.textContent = '';
+          empty.hidden = state.versions.length > 0;
+          state.versions.forEach(function (row) {
+            var line = make('div', { class: 'aurora-translations-row', 'data-locale': row.locale });
+            line.appendChild(make('span', { class: 'aurora-translations-code', text: row.locale }));
+            line.appendChild(make('span', { class: 'aurora-translations-row-title', text: row.title }));
+            if (row.url) line.appendChild(make('span', { class: 'aurora-translations-row-url', text: row.url }));
+            var remove = make('button', {
+              type: 'button', class: 'aurora-secondary aurora-translations-remove',
+              'data-locale': row.locale, text: t('translationsRemove')
+            });
+            remove.addEventListener('click', function () {
+              if (unlink(row.locale)) {
+                renderList();
+                fillLocaleOptions();
+                ed.notify(t('translationsRemoved'), 'ok', 1500);
+              }
+            });
+            line.appendChild(remove);
+            list.appendChild(line);
+          });
+        }
+
+        var locale = make('select', { class: 'aurora-translations-locale',
+          'aria-label': t('translationsLocale') });
+        function fillLocaleOptions() {
+          locale.textContent = '';
+          var map = used();
+          var free = suggestions.filter(function (code) { return !map[code]; });
+          free.forEach(function (code) {
+            locale.appendChild(make('option', { value: code, text: code }));
+          });
+          if (!free.length) {
+            var none = make('option', { value: '', text: t('translationsNoLocales') });
+            none.disabled = true;
+            locale.appendChild(none);
+          }
+          add.disabled = !free.length;
+        }
+
+        var title = make('input', { type: 'text', class: 'aurora-translations-title',
+          autocomplete: 'off' });
+        var url = make('input', { type: 'text', class: 'aurora-translations-url',
+          autocomplete: 'off', placeholder: '/de/' });
+        var error = make('p', { class: 'aurora-translations-error', role: 'alert' });
+        error.hidden = true;
+        var add = make('button', { type: 'button', class: 'aurora-primary aurora-translations-add',
+          text: t('translationsAdd') });
+
+        add.addEventListener('click', function () {
+          var ok = link({ locale: locale.value, title: title.value, url: url.value });
+          if (!ok) {
+            error.textContent = t(lastError || 'translationsInvalidLocale');
+            error.hidden = false;
+            return;
+          }
+          error.hidden = true;
+          title.value = '';
+          url.value = '';
+          renderList();
+          fillLocaleOptions();
+          ed.notify(t('translationsSaved'), 'ok', 1500);
+        });
+
+        var hint = make('p', { class: 'aurora-translations-hint', text: t('translationsUrlHint') });
+
+        api.body.appendChild(field(t('translationsSource'), source));
+        api.body.appendChild(make('h3', { class: 'aurora-translations-heading', text: t('translationsExisting') }));
+        api.body.appendChild(list);
+        api.body.appendChild(empty);
+        api.body.appendChild(make('h3', { class: 'aurora-translations-heading', text: t('translationsAdd') }));
+        api.body.appendChild(field(t('translationsLocale'), locale));
+        api.body.appendChild(field(t('translationsTitleField'), title));
+        api.body.appendChild(field(t('translationsUrl'), url));
+        api.body.appendChild(hint);
+        api.body.appendChild(error);
+        api.body.appendChild(add);
+
+        var close = make('button', { type: 'button', class: 'aurora-secondary aurora-translations-close',
+          text: t('translationsClose') });
+        close.addEventListener('click', api.close);
+        api.foot.appendChild(close);
+
+        renderList();
+        fillLocaleOptions();
+        setTimeout(function () { source.focus(); }, 0);
+      });
+
+      return {
+        get: function () { return copy(read()); },
+        set: function (value) {
+          var next = strict(value);
+          if (!next) return false;
+          save(next);
+          return true;
+        },
+        link: link,
+        unlink: unlink,
+        locales: function () {
+          return read().versions.map(function (row) { return row.locale; });
+        }
+      };
+    },
+    destroy: function () { /* the command and modal go with the editor */ }
+  });
+})(window.AuroraDocs);
+
+
+/* ===== plugins/relations/aurora-relations.js ===== */
+/* Plugin: related pages.
+ *
+ * A CMS page often points at related pages: guides, products, a parent section. This plugin reads a
+ * page index, lets the author pick entries, and keeps the choice in the editor's data store under
+ * `cms.relations`. Nothing is written into the document.
+ *
+ * Options (pluginOptions.relations):
+ *   url: 'plugins/relations/content/index.json'
+ *
+ * Index: [ { "id": "pricing", "title": "Pricing", "path": "/pricing/",
+ *            "summary": "Plans and prices" } ]
+ * An entry with an unsafe path, a missing id or title, or a duplicate id is dropped.
+ *
+ * Data: cms.relations = [{ id, title, path }], order kept, capped at 20.
+ *
+ * Public API (editor.getPlugin('relations')):
+ *   get()          a deep copy of the stored list
+ *   set(list)      normalises a list and saves it; true when it was an array
+ *   add(id)        Promise<boolean>; adds the indexed page
+ *   remove(id)     true when the entry was there
+ *   items()        Promise of the normalised index
+ *
+ * Events: `relations:change` with a copy of the list.
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  var KEY = 'cms.relations';
+  var MAX = 20;
+  var DEFAULT_INDEX = 'plugins/relations/content/index.json';
+
+  var strings = {
+    en: {
+      relationsBtn: 'Related pages',
+      relationsTitle: 'Related pages',
+      relationsSearch: 'Search pages',
+      relationsSearchPlaceholder: 'Search by title or summary',
+      relationsLoading: 'Loading pages…',
+      relationsEmpty: 'No pages are available.',
+      relationsNoResults: 'No page matches your search.',
+      relationsLoadError: 'Could not load the page list.',
+      relationsSelected: '{count} selected',
+      relationsSave: 'Save',
+      relationsCancel: 'Cancel',
+      relationsSaved: 'Related pages saved.'
+    },
+    de: {
+      relationsBtn: 'Verwandte Seiten',
+      relationsTitle: 'Verwandte Seiten',
+      relationsSearch: 'Seiten durchsuchen',
+      relationsSearchPlaceholder: 'Nach Titel oder Zusammenfassung suchen',
+      relationsLoading: 'Seiten werden geladen…',
+      relationsEmpty: 'Es sind keine Seiten verfügbar.',
+      relationsNoResults: 'Keine Seite passt zur Suche.',
+      relationsLoadError: 'Die Seitenliste konnte nicht geladen werden.',
+      relationsSelected: '{count} ausgewählt',
+      relationsSave: 'Speichern',
+      relationsCancel: 'Abbrechen',
+      relationsSaved: 'Verwandte Seiten gespeichert.'
+    }
+  };
+
+  function make(tag, attrs) { return AuroraContentIndex.make(tag, attrs); }
+  function text(value, max) { return AuroraContentIndex.text(value, max); }
+
+  function validId(value) { return typeof value === 'string' && AuroraContentIndex.id(value.trim()); }
+  function validPath(value) { return AuroraContentIndex.sitePath(value, true); }
+
+  function normaliseEntry(row) {
+    if (!row || typeof row !== 'object') return null;
+    var id = typeof row.id === 'string' ? row.id.trim() : '';
+    var title = text(row.title, 120);
+    var path = text(row.path, 500);
+    if (!validId(id) || !title || !validPath(path)) return null;
+    var out = { id: id, title: title, path: path };
+    if (typeof row.summary === 'string' && row.summary.trim()) out.summary = text(row.summary, 200);
+    return out;
+  }
+
+  function normaliseIndex(data) {
+    var rows = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : []);
+    var seen = Object.create(null), out = [];
+    rows.forEach(function (row) {
+      var entry = normaliseEntry(row);
+      if (!entry || seen[entry.id.toLowerCase()]) return;
+      seen[entry.id.toLowerCase()] = true;
+      out.push(entry);
+    });
+    return out;
+  }
+
+  function normaliseStored(list) {
+    if (!Array.isArray(list)) return [];
+    var seen = Object.create(null), out = [];
+    for (var i = 0; i < list.length && out.length < MAX; i++) {
+      var row = list[i];
+      if (!row || typeof row !== 'object') continue;
+      var id = typeof row.id === 'string' ? row.id.trim() : '';
+      if (!validId(id) || seen[id.toLowerCase()]) continue;
+      var path = text(row.path, 500);
+      if (!validPath(path)) continue;
+      seen[id.toLowerCase()] = true;
+      out.push({ id: id, title: text(row.title, 120) || id, path: path });
+    }
+    return out;
+  }
+
+  AuroraDocs.registerPlugin({
+    name: 'relations',
+    displayName: 'Related pages',
+    strings: strings,
+    init: function (ed, opts) {
+      var all = (ed.options && ed.options.pluginOptions) || {};
+      var cfg = Object.assign({ url: DEFAULT_INDEX }, all.relations || {}, opts || {});
+      var t = function (key, vars) { return ed.t(key, vars); };
+      var list = null;
+      var loading = null;
+      var state = normaliseStored(ed.getData(KEY));
+
+      function copy(value) {
+        var v = value || state;
+        return v.map(function (row) { return Object.assign({}, row); });
+      }
+
+      function save(next) {
+        state = next;
+        ed.setData(KEY, copy(state));
+        ed.emit('relations:change', copy(state));
+      }
+
+      function load() {
+        if (list) return Promise.resolve(list);
+        if (loading) return loading;
+        loading = AuroraContentIndex.load(cfg.url).then(function (data) {
+          if (data === null) { loading = null; return null; }
+          list = normaliseIndex(data);
+          return list;
+        });
+        return loading;
+      }
+
+      function refresh() {
+        list = null;
+        loading = null;
+        return load();
+      }
+
+      function set(value) {
+        if (!Array.isArray(value)) return false;
+        save(normaliseStored(value));
+        return true;
+      }
+
+      function add(id) {
+        return load().then(function (items) {
+          if (!items) return false;
+          var wanted = String(id == null ? '' : id).toLowerCase();
+          var found = items.filter(function (item) { return item.id.toLowerCase() === wanted; })[0];
+          if (!found) return false;
+          var next = copy();
+          for (var i = 0; i < next.length; i++) {
+            if (next[i].id.toLowerCase() === wanted) return true;
+          }
+          next.unshift({ id: found.id, title: found.title, path: found.path });
+          save(next.slice(0, MAX));
+          return true;
+        });
+      }
+
+      function remove(id) {
+        var wanted = String(id == null ? '' : id).toLowerCase();
+        var next = copy().filter(function (row) { return row.id.toLowerCase() !== wanted; });
+        if (next.length === state.length) return false;
+        save(next);
+        return true;
+      }
+
+      ed.addCommand({
+        name: 'relations',
+        group: 'plugin',
+        type: 'button',
+        label: 'relationsBtn',
+        icon: 'snippets',
+        run: function (editor) { editor.openModal('relations', { title: 'relationsTitle' }); }
+      });
+
+      ed.registerModal('relations', function (api) {
+        var items = [];
+        var chosen = Object.create(null);
+        var search = make('input', { type: 'search', class: 'aurora-relations-search',
+          placeholder: t('relationsSearchPlaceholder'), 'aria-label': t('relationsSearch') });
+        var msg = make('p', { class: 'aurora-relations-msg', role: 'status' });
+        var count = make('p', { class: 'aurora-relations-count', role: 'status' });
+        var grid = make('div', { class: 'aurora-relations-list', role: 'list' });
+        var saveBtn = make('button', { type: 'button', class: 'aurora-primary aurora-relations-save',
+          text: t('relationsSave') });
+        var cancel = make('button', { type: 'button', class: 'aurora-secondary aurora-relations-cancel',
+          text: t('relationsCancel') });
+        saveBtn.disabled = true;
+        cancel.addEventListener('click', api.close);
+
+        function paintCount() {
+          var n = 0;
+          items.forEach(function (item) { if (chosen[item.id]) n++; });
+          count.textContent = t('relationsSelected', { count: n });
+        }
+
+        function paintRows() {
+          Array.prototype.forEach.call(grid.children, function (button) {
+            button.setAttribute('aria-pressed', chosen[button.getAttribute('data-id')] ? 'true' : 'false');
+          });
+          paintCount();
+        }
+
+        function render(rows) {
+          grid.textContent = '';
+          if (!rows.length) {
+            msg.textContent = t(items.length ? 'relationsNoResults' : 'relationsEmpty');
+            return;
+          }
+          msg.textContent = '';
+          rows.forEach(function (item) {
+            var button = make('button', { type: 'button', class: 'aurora-relations-item',
+              role: 'listitem', 'data-id': item.id, 'aria-pressed': chosen[item.id] ? 'true' : 'false' });
+            button.appendChild(make('span', { class: 'aurora-relations-item-title', text: item.title }));
+            if (item.path) button.appendChild(make('span', { class: 'aurora-relations-item-path', text: item.path }));
+            if (item.summary) button.appendChild(make('span', { class: 'aurora-relations-item-summary', text: item.summary }));
+            button.addEventListener('click', function () {
+              if (chosen[item.id]) delete chosen[item.id];
+              else chosen[item.id] = true;
+              paintRows();
+            });
+            grid.appendChild(button);
+          });
+        }
+
+        function filter() {
+          var query = search.value.trim().toLowerCase();
+          var shown = 0;
+          Array.prototype.forEach.call(grid.children, function (button) {
+            var item = null;
+            for (var i = 0; i < items.length; i++) if (items[i].id === button.getAttribute('data-id')) item = items[i];
+            var match = !query || (item && (item.title.toLowerCase().indexOf(query) >= 0
+              || (item.summary || '').toLowerCase().indexOf(query) >= 0
+              || item.path.toLowerCase().indexOf(query) >= 0));
+            button.hidden = !match;
+            if (match) shown++;
+          });
+          if (grid.children.length && !shown) msg.textContent = t('relationsNoResults');
+          else if (grid.children.length) msg.textContent = '';
+        }
+
+        function start() {
+          search.disabled = true;
+          saveBtn.disabled = true;
+          msg.textContent = t('relationsLoading');
+          load().then(function (rows) {
+            search.disabled = false;
+            if (!rows) {
+              msg.textContent = t('relationsLoadError');
+              return;
+            }
+            items = rows;
+            var saved = Object.create(null);
+            state.forEach(function (row) { saved[row.id.toLowerCase()] = true; });
+            items.forEach(function (item) {
+              if (saved[item.id.toLowerCase()]) chosen[item.id] = true;
+            });
+            saveBtn.disabled = false;
+            render(items);
+            paintCount();
+            search.focus();
+          });
+        }
+
+        search.addEventListener('input', filter);
+        saveBtn.addEventListener('click', function () {
+          var picked = [];
+          items.forEach(function (item) {
+            if (chosen[item.id]) picked.push({ id: item.id, title: item.title, path: item.path });
+          });
+          set(picked.slice(0, MAX));
+          ed.notify(t('relationsSaved'), 'ok', 1500);
+          api.close();
+        });
+
+        api.body.appendChild(search);
+        api.body.appendChild(msg);
+        api.body.appendChild(grid);
+        api.body.appendChild(count);
+        api.foot.appendChild(cancel);
+        api.foot.appendChild(saveBtn);
+        start();
+      });
+
+      return {
+        get: function () { return copy(state); },
+        set: set,
+        add: add,
+        remove: remove,
+        items: function () {
+          return load().then(function (items) { return items ? items.slice() : []; });
+        }
+      };
+    },
+    destroy: function () { /* the command and modal go with the editor */ }
+  });
+})(window.AuroraDocs);
+
+
+/* ===== plugins/publish-queue/aurora-publish-queue.js ===== */
+/* Plugin: publish queue. Lists the scheduled documents a host's job acts on, shows which are due,
+ * and can tell one endpoint about them. It never publishes or changes the document.
+ *
+ * Index: [{ id, title, publishAt, status?, url? }]. `publishAt` is an ISO date-time; an entry
+ * with a bad id, title, date or URL, or a duplicate id, is dropped. Unknown statuses are treated
+ * as scheduled. Options (pluginOptions.publishQueue): `index`, `endpoint`.
+ *
+ * API (editor.getPlugin('publish-queue')): list(), due(now?), refresh(), notify().
+ * Event: publish-queue:notify.
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  var strings = {
+    en: {
+      publishQueueBtn: 'Publish queue',
+      publishQueueTitle: 'Publish queue',
+      publishQueueDue: '{count} due now',
+      publishQueueSearch: 'Search the queue',
+      publishQueueSearchPlaceholder: 'Search by title',
+      publishQueueLoading: 'Loading the queue…',
+      publishQueueEmpty: 'Nothing is scheduled. The host runs the publishing job; add entries to the queue index to see them here.',
+      publishQueueNoResults: 'No entry matches your search.',
+      publishQueueLoadError: 'Could not load the publish queue.',
+      publishQueueNotify: 'Notify next step',
+      publishQueueNotifyOff: 'Set pluginOptions.publishQueue.endpoint to send a notice.',
+      publishQueueNotified: 'The endpoint accepted the notice.',
+      publishQueueNotifyError: 'The notice failed:',
+      publishQueueDueBadge: 'Due',
+      publishQueueDraft: 'Draft',
+      publishQueueInReview: 'In review',
+      publishQueueScheduled: 'Scheduled',
+      publishQueuePublished: 'Published'
+    },
+    de: {
+      publishQueueBtn: 'Veröffentlichungsliste',
+      publishQueueTitle: 'Veröffentlichungsliste',
+      publishQueueDue: '{count} jetzt fällig',
+      publishQueueSearch: 'Liste durchsuchen',
+      publishQueueSearchPlaceholder: 'Nach Titel suchen',
+      publishQueueLoading: 'Liste wird geladen…',
+      publishQueueEmpty: 'Nichts ist geplant. Der Host führt den Job aus; Einträge stehen in der Indexdatei.',
+      publishQueueNoResults: 'Kein Eintrag passt zur Suche.',
+      publishQueueLoadError: 'Die Liste konnte nicht geladen werden.',
+      publishQueueNotify: 'Nächsten Schritt melden',
+      publishQueueNotifyOff: 'Setzen Sie pluginOptions.publishQueue.endpoint, um eine Meldung zu senden.',
+      publishQueueNotified: 'Der Endpunkt hat die Meldung angenommen.',
+      publishQueueNotifyError: 'Die Meldung ist fehlgeschlagen:',
+      publishQueueDueBadge: 'Fällig',
+      publishQueueDraft: 'Entwurf',
+      publishQueueInReview: 'In Prüfung',
+      publishQueueScheduled: 'Geplant',
+      publishQueuePublished: 'Veröffentlicht'
+    }
+  };
+
+  var DEFAULT_INDEX = 'plugins/publish-queue/content/index.json';
+  var STATUSES = ['draft', 'in-review', 'scheduled', 'published'];
+  var STATUS_LABEL = {
+    draft: 'publishQueueDraft',
+    'in-review': 'publishQueueInReview',
+    scheduled: 'publishQueueScheduled',
+    published: 'publishQueuePublished'
+  };
+
+  function make(tag, attrs, children) { return AuroraContentIndex.make(tag, attrs, children); }
+  function text(value, max) { return AuroraContentIndex.text(value, max); }
+
+  function safeId(value) { return AuroraContentIndex.id(value); }
+  function safeUrl(value) { return AuroraContentIndex.sitePath(value, true); }
+
+  function normalise(data) {
+    var rows = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : []);
+    var seen = Object.create(null);
+    return rows.filter(function (row) {
+      if (!row || typeof row !== 'object') return false;
+      if (!safeId(row.id) || seen[String(row.id).toLowerCase()]) return false;
+      if (typeof row.title !== 'string' || !row.title.trim()) return false;
+      if (typeof row.publishAt !== 'string' || isNaN(Date.parse(row.publishAt))) return false;
+      if (!safeUrl(row.url)) return false;
+      seen[String(row.id).toLowerCase()] = true;
+      return true;
+    }).map(function (row) {
+      var entry = {
+        id: String(row.id),
+        title: text(row.title, 120),
+        publishAt: new Date(Date.parse(row.publishAt)).toISOString(),
+        status: STATUSES.indexOf(row.status) >= 0 ? row.status : 'scheduled'
+      };
+      if (row.url) entry.url = String(row.url).trim();
+      return entry;
+    }).sort(function (a, b) { return Date.parse(a.publishAt) - Date.parse(b.publishAt); });
+  }
+
+  function dueFrom(items, now) {
+    var at = now === undefined ? Date.now() : Number(now);
+    return items.filter(function (item) {
+      return item.status === 'scheduled' && Date.parse(item.publishAt) <= at;
+    });
+  }
+
+  AuroraDocs.registerPlugin({
+    name: 'publish-queue',
+    displayName: 'Publish queue',
+    strings: strings,
+    init: function (ed, opts) {
+      var configured = (ed.options.pluginOptions && ed.options.pluginOptions.publishQueue) || {};
+      var cfg = Object.assign({ index: DEFAULT_INDEX, endpoint: '' }, configured, opts || {});
+      var t = function (key, vars) { return ed.t(key, vars); };
+      var list = null;
+      var loading = null;
+
+      function label(status) { return t(STATUS_LABEL[status] || 'publishQueueScheduled'); }
+
+      function load() {
+        if (list) return Promise.resolve(list);
+        if (loading) return loading;
+        loading = AuroraContentIndex.load(cfg.index).then(function (data) {
+          if (data === null) { loading = null; return null; }
+          list = normalise(data);
+          paintBadge();
+          return list;
+        });
+        return loading;
+      }
+
+      function refresh() {
+        list = null;
+        loading = null;
+        return load().then(function (items) { return items || []; });
+      }
+
+      function due(now) {
+        return load().then(function (items) { return items ? dueFrom(items, now) : []; });
+      }
+
+      function notify() {
+        if (!cfg.endpoint) return Promise.resolve(false);
+        return load().then(function (items) {
+          var dueItems = items ? dueFrom(items) : [];
+          if (!dueItems.length) return false;
+          return fetch(cfg.endpoint, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ due: dueItems })
+          }).then(function (response) {
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            ed.emit('publish-queue:notify', { due: dueItems });
+            return true;
+          }).catch(function (error) {
+            ed.notify(t('publishQueueNotifyError') + ' ' + (error && error.message ? error.message : ''), 'error');
+            return false;
+          });
+        });
+      }
+
+      var badge = make('span', {
+        class: 'aurora-pq-badge', 'aria-live': 'polite', hidden: true,
+        style: { fontSize: '12px', padding: '0 .35rem', borderRadius: '999px', border: '1px solid currentColor' }
+      });
+      if (ed.statusExtra) ed.statusExtra.appendChild(badge);
+
+      function paintBadge() {
+        var count = list ? dueFrom(list).length : 0;
+        badge.textContent = String(count);
+        badge.hidden = count === 0;
+        badge.title = t('publishQueueDue', { count: count });
+        badge.setAttribute('aria-label', t('publishQueueDue', { count: count }));
+      }
+
+      ed.addCommand({
+        name: 'publishQueue',
+        group: 'plugin',
+        type: 'button',
+        label: 'publishQueueBtn',
+        icon: 'revisions',
+        run: function (editor) { editor.openModal('publish-queue', { title: 'publishQueueTitle' }); }
+      });
+
+      ed.registerModal('publish-queue', function (api) {
+        var dueLine = make('p', { class: 'aurora-pq-due', role: 'status' });
+        var search = make('input', {
+          type: 'search', class: 'aurora-pq-search',
+          'aria-label': t('publishQueueSearch'),
+          placeholder: t('publishQueueSearchPlaceholder')
+        });
+        var rows = make('ul', { class: 'aurora-pq-list', 'aria-label': t('publishQueueTitle'),
+          style: { listStyle: 'none', padding: '0', maxHeight: '18rem', overflow: 'auto' } });
+        var msg = make('p', { class: 'aurora-pq-msg', role: 'status' });
+        var close = make('button', { type: 'button', class: 'aurora-secondary', text: t('cancel') });
+        var notifyBtn = make('button', { type: 'button', class: 'aurora-primary', text: t('publishQueueNotify') });
+        notifyBtn.disabled = true;
+        if (!cfg.endpoint) notifyBtn.title = t('publishQueueNotifyOff');
+
+        api.body.appendChild(dueLine);
+        api.body.appendChild(search);
+        api.body.appendChild(rows);
+        api.body.appendChild(msg);
+        api.foot.appendChild(close);
+        api.foot.appendChild(notifyBtn);
+        close.addEventListener('click', api.close);
+
+        function rowFor(item, isDue) {
+          var row = make('li', { class: 'aurora-pq-row', 'data-id': item.id,
+            style: { padding: '.4rem 0', borderBottom: '1px solid var(--aurora-border)' } });
+          row.appendChild(make('strong', { text: item.title }));
+          row.appendChild(make('span', {
+            text: label(item.status) + ' · ' + new Date(item.publishAt).toLocaleString(),
+            style: { display: 'block', fontSize: '12px', color: 'var(--aurora-muted)' }
+          }));
+          if (isDue) row.appendChild(make('span', { class: 'aurora-pq-flag', text: ' · ' + t('publishQueueDueBadge'),
+            style: { fontSize: '11px', fontWeight: '600', color: 'var(--aurora-dirty)' } }));
+          return row;
+        }
+
+        function evaluate() {
+          var total = list ? dueFrom(list).length : 0;
+          dueLine.textContent = t('publishQueueDue', { count: total });
+          notifyBtn.disabled = !cfg.endpoint || total === 0;
+        }
+
+        function render() {
+          var items = list || [];
+          var query = search.value.trim().toLowerCase();
+          rows.textContent = '';
+          msg.textContent = '';
+          if (!items.length) {
+            msg.textContent = t('publishQueueEmpty');
+            evaluate();
+            return;
+          }
+          var shown = 0;
+          items.forEach(function (item) {
+            var row = rowFor(item, dueFrom([item]).length === 1);
+            if (query && item.title.toLowerCase().indexOf(query) < 0) row.hidden = true;
+            else shown++;
+            rows.appendChild(row);
+          });
+          if (!shown) msg.textContent = t('publishQueueNoResults');
+          evaluate();
+        }
+
+        search.addEventListener('input', render);
+        notifyBtn.addEventListener('click', function () {
+          if (!cfg.endpoint) { msg.textContent = t('publishQueueNotifyOff'); return; }
+          notifyBtn.disabled = true;
+          notify().then(function (sent) {
+            msg.textContent = t(sent ? 'publishQueueNotified' : 'publishQueueNotifyError');
+            if (sent) ed.notify(t('publishQueueNotified'), 'ok');
+            evaluate();
+          });
+        });
+
+        search.disabled = true;
+        msg.textContent = t('publishQueueLoading');
+        load().then(function (items) {
+          search.disabled = false;
+          if (!items) { msg.textContent = t('publishQueueLoadError'); return; }
+          render();
+        });
+      });
+
+      return {
+        list: function () { return load().then(function (items) { return items ? items.slice() : []; }); },
+        due: due,
+        refresh: refresh,
+        notify: notify
+      };
+    }
+  });
+})(window.AuroraDocs);
+
+
+/* ===== plugins/preview/aurora-preview.js ===== */
+/* Plugin: page preview. Shows the saved HTML in an iframe with a plain reading style, so an
+ * author sees the page without the editor toolbar, handles and field outlines.
+ *
+ * The preview is the sanitised `editor.getHTML()` inside a document with its own styles. It runs
+ * in a sandboxed iframe with no permissions, so the preview cannot script the editor page.
+ *
+ * Options (pluginOptions.preview):
+ *   title: 'Preview'     the command and dialog label; also the preview document's title
+ *   previewUrl: ''       when set, the dialog offers to open this URL in a new tab
+ *   styles: ''           extra CSS appended after the built-in reading styles
+ *
+ * Public API (editor.getPlugin('preview')):
+ *   html()   the full preview document as a string
+ *   open()   opens the preview dialog
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  var strings = {
+    en: {
+      previewBtn: 'Preview',
+      previewTitle: 'Preview',
+      previewNote: 'This is the saved HTML without the editor. Links are not followed and scripts do not run.',
+      previewOpenTab: 'Open in new tab',
+      previewClose: 'Close',
+      previewFrame: 'Page preview'
+    },
+    de: {
+      previewBtn: 'Vorschau',
+      previewTitle: 'Vorschau',
+      previewNote: 'Das ist das gespeicherte HTML ohne den Editor. Links werden nicht geöffnet, Skripte laufen nicht.',
+      previewOpenTab: 'In neuem Tab öffnen',
+      previewClose: 'Schließen',
+      previewFrame: 'Seitenvorschau'
+    }
+  };
+
+  var BASE_CSS = 'html{color-scheme:light dark}'
+    + 'body{font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
+    + 'max-width:46rem;margin:2rem auto;padding:0 1rem;color:#1d1f23;background:#fff}'
+    + 'h1,h2,h3,h4{line-height:1.25;margin:1.4em 0 .5em}'
+    + 'img,video{max-width:100%;height:auto}'
+    + 'table{border-collapse:collapse;width:100%;margin:1rem 0}'
+    + 'th,td{border:1px solid #d0d5dd;padding:.4rem .6rem;text-align:left}'
+    + 'pre{background:#f4f6f9;padding:.75rem;overflow:auto}'
+    + 'blockquote{margin:1rem 0;padding-left:1rem;border-left:3px solid #d0d5dd;color:#5f6673}'
+    + 'a{color:#4f46e5}'
+    + '@media (prefers-color-scheme:dark){body{color:#e6e8ec;background:#1b1e24}'
+    + 'th,td{border-color:#3a4150}pre,blockquote{background:#242932;border-color:#3a4150}}';
+
+  function make(tag, attrs, children) { return AuroraContentIndex.make(tag, attrs, children); }
+  function escapeHtml(value) { return AuroraContentIndex.escapeHtml(value); }
+
+  AuroraDocs.registerPlugin({
+    name: 'preview',
+    displayName: 'Page preview',
+    strings: strings,
+    init: function (ed, opts) {
+      var configured = (ed.options.pluginOptions && ed.options.pluginOptions.preview) || {};
+      var cfg = Object.assign({ title: '', previewUrl: '', styles: '' }, configured, opts || {});
+      var t = function (key) { return ed.t(key); };
+
+      function documentHTML() {
+        var lang = 'en';
+        if (typeof document !== 'undefined' && document.documentElement) {
+          lang = String(document.documentElement.getAttribute('lang') || 'en')
+            .replace(/[^a-z0-9-]/gi, '') || 'en';
+        }
+        var title = cfg.title || t('previewTitle');
+        return '<!doctype html><html lang="' + lang + '"><head>'
+          + '<meta charset="utf-8">'
+          + '<meta name="viewport" content="width=device-width, initial-scale=1">'
+          + '<title>' + escapeHtml(title) + '</title>'
+          + '<style>' + BASE_CSS + String(cfg.styles || '') + '</style>'
+          + '</head><body>' + ed.getHTML() + '</body></html>';
+      }
+
+      ed.addCommand({
+        name: 'preview',
+        group: 'plugin',
+        type: 'button',
+        label: 'previewBtn',
+        icon: 'print',
+        run: function (editor) { editor.openModal('preview', { title: 'previewTitle' }); }
+      });
+
+      ed.registerModal('preview', function (api) {
+        var note = make('p', { class: 'aurora-preview-note', text: t('previewNote') });
+        note.style.fontSize = '13px';
+        note.style.color = 'var(--aurora-muted)';
+        var frame = make('iframe', {
+          class: 'aurora-preview-frame',
+          sandbox: '',
+          title: t('previewFrame')
+        });
+        frame.style.width = '100%';
+        frame.style.height = '60vh';
+        frame.style.minHeight = '320px';
+        frame.style.border = '1px solid var(--aurora-border)';
+        frame.style.borderRadius = 'var(--aurora-radius)';
+        frame.style.background = '#fff';
+        frame.srcdoc = documentHTML();
+
+        var close = make('button', { type: 'button', class: 'aurora-secondary', text: t('previewClose') });
+        close.addEventListener('click', api.close);
+        api.body.appendChild(note);
+        api.body.appendChild(frame);
+        api.foot.appendChild(close);
+
+        if (cfg.previewUrl) {
+          var open = make('button', { type: 'button', class: 'aurora-primary', text: t('previewOpenTab') });
+          open.addEventListener('click', function () {
+            window.open(String(cfg.previewUrl), '_blank', 'noopener');
+          });
+          api.foot.appendChild(open);
+        }
+      });
+
+      return {
+        html: documentHTML,
+        open: function () { ed.openModal('preview', { title: 'previewTitle' }); }
+      };
+    }
+  });
+})(window.AuroraDocs);
+
+
+/* ===== plugins/media-files/aurora-media-files.js ===== */
+/* Plugin: media files. A CMS asset picker for files that are not pictures: PDF documents,
+ * video and audio. It reads an index beside the files and inserts a link or a player.
+ *
+ * The index is a JSON array (or { items: [...] }) beside the files:
+ *   [ { "id": "guide", "name": "Product guide", "src": "guide.pdf", "kind": "pdf",
+ *       "description": "The printed guide" } ]
+ *
+ * `src` is relative to the index's folder. An entry with an unsafe path, a missing id or name,
+ * an unknown kind, or a duplicate id is dropped rather than inserted.
+ *
+ * Options (pluginOptions.mediaFiles):
+ *   index: 'plugins/media-files/content/index.json'
+ *
+ * Public API (editor.getPlugin('media-files')):
+ *   items()      Promise of the normalised entries
+ *   insert(id)   Promise<boolean>; inserts the entry at the caret
+ *   refresh()    forgets the loaded index and reads it again
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  var strings = {
+    en: {
+      mediaFilesBtn: 'Media files',
+      mediaFilesTitle: 'Insert a media file',
+      mediaFilesSearch: 'Search files',
+      mediaFilesSearchPlaceholder: 'Search by name or description',
+      mediaFilesLoading: 'Loading files…',
+      mediaFilesEmpty: 'No files are available.',
+      mediaFilesNoResults: 'No file matches your search.',
+      mediaFilesLoadError: 'Could not load the media files.',
+      mediaFilesInsert: 'Insert',
+      mediaFilesCancel: 'Cancel'
+    },
+    de: {
+      mediaFilesBtn: 'Mediendateien',
+      mediaFilesTitle: 'Mediendatei einfügen',
+      mediaFilesSearch: 'Dateien durchsuchen',
+      mediaFilesSearchPlaceholder: 'Nach Name oder Beschreibung suchen',
+      mediaFilesLoading: 'Dateien werden geladen…',
+      mediaFilesEmpty: 'Es sind keine Dateien verfügbar.',
+      mediaFilesNoResults: 'Keine Datei passt zur Suche.',
+      mediaFilesLoadError: 'Die Mediendateien konnten nicht geladen werden.',
+      mediaFilesInsert: 'Einfügen',
+      mediaFilesCancel: 'Abbrechen'
+    }
+  };
+
+  var DEFAULT_INDEX = 'plugins/media-files/content/index.json';
+  var KINDS = ['pdf', 'video', 'audio'];
+  var KIND_LABEL = { pdf: 'PDF', video: 'Video', audio: 'Audio' };
+
+  function make(tag, attrs, text) { return AuroraContentIndex.make(tag, attrs, text); }
+
+  AuroraDocs.registerPlugin({
+    name: 'media-files',
+    displayName: 'Media files',
+    version: '1.0.0',
+    strings: strings,
+    init: function (ed, opts) {
+      var all = (ed.options && ed.options.pluginOptions) || {};
+      var cfg = Object.assign({ index: DEFAULT_INDEX }, all.mediaFiles || {}, all['media-files'] || {}, opts || {});
+      var t = function (key) { return ed.t(key); };
+      var list = null;
+      var loading = null;
+
+      /** Reads the index once; a failed read resolves to null and is retried on the next open. */
+      function load() {
+        if (list) return Promise.resolve(list);
+        if (loading) return loading;
+        loading = AuroraContentIndex.load(cfg.index).then(function (data) {
+          if (data === null) { loading = null; return null; }
+          list = normalise(data, AuroraContentIndex.folderOf(cfg.index));
+          return list;
+        });
+        return loading;
+      }
+
+      /** Keeps only entries a CMS can safely store, with `src` resolved beside the index. */
+      function normalise(data, base) {
+        var rows = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : []);
+        var seen = Object.create(null);
+        return rows.filter(function (row) {
+          if (!row || typeof row !== 'object') return false;
+          if (!AuroraContentIndex.id(row.id) || seen[String(row.id).toLowerCase()]) return false;
+          if (typeof row.name !== 'string' || !row.name.trim()) return false;
+          if (KINDS.indexOf(row.kind) < 0) return false;
+          if (!AuroraContentIndex.assetSrc(row.src)) return false;
+          seen[String(row.id).toLowerCase()] = true;
+          return true;
+        }).map(function (row) {
+          var item = {
+            id: String(row.id),
+            name: String(row.name).trim().slice(0, 120),
+            src: base + String(row.src).trim(),
+            kind: row.kind
+          };
+          if (typeof row.description === 'string' && row.description.trim()) {
+            item.description = row.description.trim().slice(0, 200);
+          }
+          return item;
+        });
+      }
+
+      /** The markup the editor stores: a link for a document, a player for a media file. */
+      function markup(item) {
+        var el;
+        if (item.kind === 'pdf') {
+          el = document.createElement('p');
+          el.className = 'ad-file';
+          var link = document.createElement('a');
+          link.className = 'ad-file-link';
+          link.setAttribute('href', item.src);
+          link.textContent = item.name;
+          el.appendChild(link);
+        } else {
+          el = document.createElement(item.kind);
+          el.setAttribute('controls', '');
+          el.setAttribute('preload', 'metadata');
+          el.setAttribute('src', item.src);
+        }
+        return el.outerHTML;
+      }
+
+      function itemById(items, id) {
+        var wanted = String(id || '').toLowerCase();
+        return items.filter(function (item) { return item.id.toLowerCase() === wanted; })[0] || null;
+      }
+
+      function insert(id) {
+        return load().then(function (items) {
+          var item = items ? itemById(items, id) : null;
+          if (!item) return false;
+          if (typeof ed._restoreRange === 'function') ed._restoreRange();
+          ed.insertHTML(markup(item));
+          ed.emit('media-files:insert', { id: item.id, src: item.src, kind: item.kind });
+          return true;
+        });
+      }
+
+      function refresh() {
+        list = null;
+        loading = null;
+        return load();
+      }
+
+      ed.addCommand({
+        name: 'mediaFiles',
+        group: 'plugin',
+        type: 'button',
+        label: 'mediaFilesBtn',
+        icon: 'file-manager',
+        run: function (editor) { editor.openModal('media-files', { title: 'mediaFilesTitle' }); }
+      });
+
+      ed.registerModal('media-files', function (api) {
+        AuroraContentIndex.picker(api, {
+          t: t,
+          searchClass: 'aurora-mf-search',
+          msgClass: 'aurora-mf-msg',
+          listClass: 'aurora-mf-list',
+          listStyle: 'display:flex;flex-direction:column;gap:.35rem;margin:.75rem 0',
+          searchKey: 'mediaFilesSearch',
+          placeholderKey: 'mediaFilesSearchPlaceholder',
+          loadingKey: 'mediaFilesLoading',
+          emptyKey: 'mediaFilesEmpty',
+          noResultsKey: 'mediaFilesNoResults',
+          loadErrorKey: 'mediaFilesLoadError',
+          cancelKey: 'mediaFilesCancel',
+          primaryKey: 'mediaFilesInsert',
+          load: load,
+          textOf: function (item) { return item.name + ' ' + (item.description || ''); },
+          row: function (item, select) {
+            var button = make('button', {
+              type: 'button', class: 'aurora-mf-item', role: 'listitem',
+              'data-id': item.id, 'data-kind': item.kind, 'aria-pressed': 'false',
+              'aria-label': item.name
+            });
+            button.style.textAlign = 'left';
+            var head = make('span', { class: 'aurora-mf-head' });
+            head.appendChild(make('span', { class: 'aurora-mf-kind', text: KIND_LABEL[item.kind] }));
+            head.appendChild(make('span', { class: 'aurora-mf-name', text: item.name }));
+            button.appendChild(head);
+            if (item.description) {
+              button.appendChild(make('span', { class: 'aurora-mf-description', text: item.description }));
+            }
+            button.addEventListener('click', function () { select(item); });
+            return button;
+          },
+          pick: function (item, dlg) {
+            insert(item.id).then(function (ok) { if (ok) dlg.close(); });
+          }
+        });
+      });
+
+      return {
+        items: function () { return load().then(function (items) { return items ? items.slice() : []; }); },
+        insert: insert,
+        refresh: refresh
+      };
+    },
+    destroy: function () { /* the toolbar button is removed with the editor */ }
+  });
+})(window.AuroraDocs);
+
+
+/* ===== plugins/sitemap/aurora-sitemap.js ===== */
+/* Plugin: sitemap and feed. Builds sitemap.xml and an RSS 2.0 feed from a page index.
+ *
+ * Index: [ { "path": "/about/", "lastmod": "2026-02-03", "changefreq": "monthly",
+ *            "priority": 0.5, "title": "About us" } ]
+ * Unsafe rows are dropped. Options (pluginOptions.sitemap): siteUrl, index, title.
+ * API (editor.getPlugin('sitemap')): pages(), xml(siteUrl?), rss(siteUrl?), refresh().
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  var strings = {
+    en: {
+      sitemapBtn: 'Sitemap',
+      sitemapTitle: 'Sitemap and feed',
+      sitemapSiteUrl: 'Site URL',
+      sitemapInvalidUrl: 'Enter a full http:// or https:// URL, or leave the field empty.',
+      sitemapPreview: 'Sitemap preview',
+      sitemapNote: 'Relative paths are prefixed with the site URL. An empty site URL writes relative links.',
+      sitemapCopy: 'Copy',
+      sitemapDownload: 'Download sitemap.xml',
+      sitemapClose: 'Close',
+      sitemapCopied: 'Sitemap copied.',
+      sitemapCopyFailed: 'Could not copy the sitemap.',
+      sitemapLoadError: 'Could not load the page list.',
+      sitemapEmpty: 'No page is available.'
+    },
+    de: {
+      sitemapBtn: 'Sitemap',
+      sitemapTitle: 'Sitemap und Feed',
+      sitemapSiteUrl: 'Website-Adresse',
+      sitemapInvalidUrl: 'Geben Sie eine vollständige http://- oder https://-URL ein, oder lassen Sie das Feld leer.',
+      sitemapPreview: 'Sitemap-Vorschau',
+      sitemapNote: 'Relative Pfade werden mit der Website-Adresse ergänzt. Eine leere Adresse schreibt relative Verweise.',
+      sitemapCopy: 'Kopieren',
+      sitemapDownload: 'sitemap.xml herunterladen',
+      sitemapClose: 'Schließen',
+      sitemapCopied: 'Sitemap kopiert.',
+      sitemapCopyFailed: 'Die Sitemap konnte nicht kopiert werden.',
+      sitemapLoadError: 'Die Seitenliste konnte nicht geladen werden.',
+      sitemapEmpty: 'Es ist keine Seite verfügbar.'
+    }
+  };
+
+  var DEFAULT_INDEX = 'plugins/sitemap/content/index.json';
+  var CHANGEFREQ = ['always', 'hourly', 'daily', 'weekly', 'monthly', 'yearly', 'never'];
+
+  function make(tag, attrs, text) { return AuroraContentIndex.make(tag, attrs, text); }
+
+  function xmlEscape(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c];
+    });
+  }
+
+  function isSiteUrl(value) { return AuroraContentIndex.siteUrl(value); }
+
+  /** One leading slash, no parent segment, query or fragment. */
+  function safePath(value) {
+    return AuroraContentIndex.sitePath(value, false) && !/[?#]/.test(value);
+  }
+
+  function realDate(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    var date = new Date(value + 'T00:00:00Z');
+    return !isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  }
+
+  AuroraDocs.registerPlugin({
+    name: 'sitemap',
+    displayName: 'Sitemap and feed',
+    strings: strings,
+    init: function (ed, opts) {
+      var all = (ed.options && ed.options.pluginOptions) || {};
+      var cfg = Object.assign({ siteUrl: '', index: DEFAULT_INDEX, title: 'Sitemap' },
+        all.sitemap || {}, opts || {});
+      var t = function (key) { return ed.t(key); };
+      var state = { list: null, loading: null };
+
+      function load() {
+        if (state.list) return Promise.resolve(state.list);
+        if (state.loading) return state.loading;
+        state.loading = AuroraContentIndex.load(cfg.index).then(function (data) {
+          if (data === null) { state.loading = null; return null; }
+          state.list = normalise(data);
+          return state.list;
+        });
+        return state.loading;
+      }
+
+      function normalise(data) {
+        var rows = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : []);
+        var seen = Object.create(null);
+        return rows.filter(function (row) {
+          if (!row || typeof row !== 'object' || !safePath(row.path) || seen[row.path]) return false;
+          if (row.lastmod && !realDate(row.lastmod)) return false;
+          if (row.changefreq !== undefined && CHANGEFREQ.indexOf(row.changefreq) < 0) return false;
+          if (row.priority !== undefined && row.priority !== null) {
+            var priority = Number(row.priority);
+            if (!isFinite(priority) || priority < 0 || priority > 1) return false;
+          }
+          seen[row.path] = true;
+          return true;
+        }).map(function (row) {
+          var item = { path: row.path.trim() };
+          if (row.lastmod) item.lastmod = row.lastmod;
+          if (row.changefreq) item.changefreq = row.changefreq;
+          if (row.priority !== undefined && row.priority !== null) {
+            item.priority = Math.round(Number(row.priority) * 10) / 10;
+          }
+          if (typeof row.title === 'string' && row.title.trim()) item.title = row.title.trim().slice(0, 120);
+          return item;
+        });
+      }
+
+      function locOf(path, siteUrl) {
+        return String(siteUrl == null ? '' : siteUrl).trim().replace(/\/+$/, '') + path;
+      }
+
+      function xmlFor(rows, siteUrl) {
+        var out = ['<?xml version="1.0" encoding="UTF-8"?>',
+          '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'];
+        rows.forEach(function (row) {
+          out.push('  <url>', '    <loc>' + xmlEscape(locOf(row.path, siteUrl)) + '</loc>');
+          if (row.lastmod) out.push('    <lastmod>' + row.lastmod + '</lastmod>');
+          if (row.changefreq) out.push('    <changefreq>' + row.changefreq + '</changefreq>');
+          if (row.priority !== undefined) out.push('    <priority>' + row.priority.toFixed(1) + '</priority>');
+          out.push('  </url>');
+        });
+        out.push('</urlset>');
+        return out.join('\n');
+      }
+
+      function rssFor(rows, siteUrl, title) {
+        var out = ['<?xml version="1.0" encoding="UTF-8"?>', '<rss version="2.0">', '  <channel>',
+          '    <title>' + xmlEscape(title) + '</title>',
+          '    <link>' + xmlEscape(locOf('/', siteUrl)) + '</link>',
+          '    <description>' + xmlEscape(title) + '</description>'];
+        rows.forEach(function (row) {
+          var loc = locOf(row.path, siteUrl);
+          out.push('    <item>',
+            '      <title>' + xmlEscape(row.title || row.path) + '</title>',
+            '      <link>' + xmlEscape(loc) + '</link>',
+            '      <guid>' + xmlEscape(loc) + '</guid>');
+          if (row.lastmod) {
+            out.push('      <pubDate>' + new Date(row.lastmod + 'T00:00:00Z').toUTCString() + '</pubDate>');
+          }
+          out.push('    </item>');
+        });
+        out.push('  </channel>', '</rss>');
+        return out.join('\n');
+      }
+
+      function refresh() {
+        state.list = null;
+        state.loading = null;
+        return load();
+      }
+
+      ed.addCommand({
+        name: 'sitemap',
+        group: 'plugin',
+        type: 'button',
+        label: 'sitemapBtn',
+        icon: 'map',
+        run: function (editor) { editor.openModal('sitemap', { title: 'sitemapTitle' }); }
+      });
+
+      ed.registerModal('sitemap', function (api) {
+        var saved = isSiteUrl(cfg.siteUrl) ? String(cfg.siteUrl).trim() : '';
+        var lastValid = saved;
+        var site = make('input', { type: 'url', id: 'aurora-sm-site', class: 'aurora-sm-site',
+          'aria-label': t('sitemapSiteUrl'), placeholder: 'https://' });
+        site.value = saved;
+        var error = make('p', { class: 'aurora-sm-error', role: 'alert', hidden: true });
+        var msg = make('p', { class: 'aurora-sm-msg', role: 'status' });
+        var pre = make('pre', { class: 'aurora-sm-preview', 'aria-label': t('sitemapPreview'), tabindex: '0' });
+        pre.style.cssText = 'max-height:14rem;overflow:auto;white-space:pre-wrap;font-size:12px;' +
+          'background:#f6f7f9;padding:.5rem;border:1px solid #d0d5dd;border-radius:4px';
+        var copy = make('button', { type: 'button', class: 'aurora-secondary aurora-sm-copy', text: t('sitemapCopy') });
+        var download = make('button', { type: 'button', class: 'aurora-primary aurora-sm-download', text: t('sitemapDownload') });
+        var close = make('button', { type: 'button', class: 'aurora-secondary aurora-sm-close', text: t('sitemapClose') });
+        var field = make('div', { class: 'aurora-field' });
+        field.appendChild(make('label', { for: 'aurora-sm-site', text: t('sitemapSiteUrl') }));
+        field.appendChild(site);
+        field.appendChild(error);
+        api.body.appendChild(field);
+        api.body.appendChild(make('p', { class: 'aurora-sm-note', text: t('sitemapNote') }));
+        api.body.appendChild(make('h3', { class: 'aurora-sm-title', text: t('sitemapPreview') }));
+        api.body.appendChild(pre);
+        api.body.appendChild(msg);
+        api.foot.appendChild(close);
+        api.foot.appendChild(copy);
+        api.foot.appendChild(download);
+
+        function render() {
+          var value = site.value.trim();
+          var valid = isSiteUrl(value);
+          error.hidden = valid;
+          error.textContent = valid ? '' : t('sitemapInvalidUrl');
+          site.setAttribute('aria-invalid', valid ? 'false' : 'true');
+          if (valid) lastValid = value;
+          pre.textContent = xmlFor(state.list || [], lastValid);
+          copy.disabled = !valid;
+          download.disabled = !valid;
+        }
+
+        site.addEventListener('input', render);
+        close.addEventListener('click', api.close);
+        copy.addEventListener('click', function () {
+          var text = pre.textContent;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () {
+              ed.notify(t('sitemapCopied'), 'ok');
+            }, function () { ed.notify(t('sitemapCopyFailed'), 'warn'); });
+          } else {
+            ed.notify(t('sitemapCopyFailed'), 'warn');
+          }
+        });
+        download.addEventListener('click', function () {
+          var url = URL.createObjectURL(new Blob([pre.textContent], { type: 'application/xml' }));
+          var link = document.createElement('a');
+          link.href = url;
+          link.download = 'sitemap.xml';
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 0);
+        });
+
+        render();
+        msg.textContent = t('sitemapEmpty');
+        copy.disabled = true;
+        download.disabled = true;
+        load().then(function (rows) {
+          msg.textContent = !rows ? t('sitemapLoadError') : (rows.length ? '' : t('sitemapEmpty'));
+          render();
+        });
+        setTimeout(function () { site.focus(); }, 0);
+      });
+
+      return {
+        pages: function () {
+          return load().then(function (rows) { return rows ? rows.slice() : []; });
+        },
+        xml: function (siteUrl) { return xmlFor(state.list || [], siteUrl === undefined ? cfg.siteUrl : siteUrl); },
+        rss: function (siteUrl) {
+          return rssFor(state.list || [], siteUrl === undefined ? cfg.siteUrl : siteUrl, cfg.title);
+        },
+        refresh: refresh
+      };
+    },
+    destroy: function () { /* the toolbar button is removed with the editor */ }
+  });
+})(window.AuroraDocs);
+
+
+/* ===== plugins/templates/templates-email.js (email export chunk) ===== */
+/* Email export dialog for the Templates plugin.
+ *
+ * The picker in aurora-templates.js does not need this code to show thumbnails or insert a
+ * template, and the email export is a smaller share of the visits. Keeping the dialog here means a
+ * Templates page downloads it only when a reader asks for Email HTML; the standalone file is
+ * appended to dist/auroradocs.full.js by build-core.js, so a full-bundle page already has it.
+ *
+ * Loaded by aurora-templates.js, which calls AuroraTemplatesEmail.register(editor, helpers) before
+ * opening the modal. Not a plugin: it registers no command and no strings of its own.
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  function register(ed, deps) {
+    var t = function (k, v) { return ed.t(k, v); };
+    var make = deps.make;
+    var pageLang = deps.pageLang;
+    var emailDocument = deps.emailDocument;
+    var emailText = deps.emailText;
+    var emailTags = deps.emailTags;
+    var emailReport = deps.emailReport;
+    var emlDocument = deps.emlDocument;
+    var contrastRatio = deps.contrastRatio;
+
+  // shown once and copied, downloaded or previewed, never inserted back into the page.
+  ed.registerModal('templates-email', function (api, opts) {
+    var o = opts || {};
+    // One layout from the picker, or every layout in the document when the command looked them
+    // up; the select below only appears when there is a choice.
+    var layouts = Array.isArray(o.layouts) && o.layouts.length ? o.layouts : null;
+    var first = layouts ? layouts[0] : null;
+    var fragment = String(first ? first.html || '' : o.html || '');
+    var name = String(first ? first.name || '' : o.name || '');
+    // The block the dialog was opened for, when the command found it in the document. Edits to the
+    // subject and preview text are written back to it, so reopening does not forget them.
+    var currentEl = first && first.el ? first.el : null;
+    var palette = null;
+    var note = make('p', { class: 'aurora-tpl-email-note', text: t('templatesEmailNote') });
+    var options = make('div', { class: 'aurora-tpl-email-options' });
+    var subject = make('input', { type: 'text', class: 'aurora-tpl-email-subject',
+      placeholder: t('templatesEmailSubject'), 'aria-label': t('templatesEmailSubject') });
+    // The picker's template copy wins over the layout's own name; a document block carries the
+    // copy it was inserted with.
+    subject.value = o.subject || (first && first.subject) || name;
+    var preheader = make('input', { type: 'text', class: 'aurora-tpl-email-preheader',
+      placeholder: t('templatesEmailPreheader'), 'aria-label': t('templatesEmailPreheader') });
+    preheader.value = o.preheader || (first && first.preheader) || '';
+    var layoutPick = null;
+    if (layouts && layouts.length > 1) {
+      layoutPick = make('select', { class: 'aurora-tpl-email-layout',
+        'aria-label': t('templatesEmailLayout') });
+      layouts.forEach(function (l, i) {
+        layoutPick.appendChild(make('option', { value: String(i), text: l.name }));
+      });
+      layoutPick.addEventListener('change', function () {
+        var chosen = layouts[Number(layoutPick.value)] || layouts[0];
+        remember();
+        fragment = String(chosen.html || '');
+        name = String(chosen.name || '');
+        currentEl = chosen.el || null;
+        // Each layout carries its own subject and preview text, so switching does not send two
+        // messages under one heading.
+        subject.value = chosen.subject || chosen.name || '';
+        preheader.value = chosen.preheader || '';
+        render();
+      });
+    }
+    var dark = make('input', { type: 'checkbox', class: 'aurora-tpl-email-dark' });
+    var darkWrap = make('label', { class: 'aurora-tpl-email-check' },
+      [dark, make('span', { text: t('templatesEmailDark') })]);
+    var brand = make('input', { type: 'color', class: 'aurora-tpl-email-brand',
+      'aria-label': t('templatesEmailBrand') });
+    // A newsletter keeps its colour between sends; retyping the brand hex every week is how a
+    // message goes out in two different indigos. Storage may be unavailable (private mode).
+    var BRAND_KEY = 'aurora.templates.brand.v1';
+    var storedBrand = '';
+    try { storedBrand = window.localStorage.getItem(BRAND_KEY) || ''; } catch (e) { storedBrand = ''; }
+    var fallbackBrand = /^#[0-9a-f]{6}$/i.test(String(deps.brandColor || '')) ? deps.brandColor : '#4f46e5';
+    brand.value = /^#[0-9a-f]{6}$/i.test(storedBrand) ? storedBrand : fallbackBrand;
+    if (brand.value.toLowerCase() !== fallbackBrand.toLowerCase()) palette = { accent: brand.value, strong: brand.value };
+    var brandWrap = make('label', { class: 'aurora-tpl-email-check' },
+      [brand, make('span', { text: t('templatesEmailBrand') })]);
+    var brandReset = make('button', { type: 'button', class: 'aurora-tpl-email-brandreset',
+      text: t('templatesEmailBrandReset') });
+    // A preview must not tell the sender's server that the message was opened: remote images
+    // stay blocked until the reader asks for them.
+    var loadImages = make('input', { type: 'checkbox', class: 'aurora-tpl-email-images' });
+    var imagesWrap = make('label', { class: 'aurora-tpl-email-check' },
+      [loadImages, make('span', { text: t('templatesEmailLoadImages') })]);
+    if (layoutPick) options.appendChild(layoutPick);
+    options.appendChild(subject); options.appendChild(preheader);
+    options.appendChild(darkWrap); options.appendChild(brandWrap); options.appendChild(brandReset);
+    options.appendChild(imagesWrap);
+    var area = make('textarea', { class: 'aurora-tpl-email', readonly: 'readonly', rows: '14',
+      spellcheck: 'false', 'aria-label': t('templatesEmailTitle') });
+    var meta = make('p', { class: 'aurora-tpl-email-meta', role: 'status' });
+    var status = make('p', { class: 'aurora-tpl-status', role: 'status' });
+    // The preview sits inside the dialog at a chosen width, so the narrow rules can be seen
+    // without opening a mail client; the textarea keeps the source for a manual paste.
+    var phone = make('button', { type: 'button', class: 'aurora-tpl-email-width',
+      text: t('templatesEmailPhone'), 'aria-pressed': 'false' });
+    var desktop = make('button', { type: 'button', class: 'aurora-tpl-email-width',
+      text: t('templatesEmailDesktop'), 'aria-pressed': 'true' });
+    var frame = make('iframe', { class: 'aurora-tpl-email-frame',
+      title: t('templatesEmailPreview'), sandbox: '' });
+    frame.style.width = '640px';
+    // The dark rules only run in a client that reports dark mode; the toggle puts the same
+    // marker a Gmail-style client uses on the preview document, so they can be seen here.
+    var darkPreview = make('input', { type: 'checkbox', class: 'aurora-tpl-email-darkpreview' });
+    var darkPreviewWrap = make('label', { class: 'aurora-tpl-email-check' },
+      [darkPreview, make('span', { text: t('templatesEmailPreviewDark') })]);
+    var previewPane = make('div', { class: 'aurora-tpl-email-preview', hidden: 'hidden' },
+      [phone, desktop, darkPreviewWrap, frame]);
+    var actions = make('div', { class: 'aurora-tpl-email-actions' });
+    api.body.appendChild(note); api.body.appendChild(options); api.body.appendChild(actions);
+    api.body.appendChild(previewPane); api.body.appendChild(area);
+    api.body.appendChild(meta); api.body.appendChild(status);
+
+    /** A translated message with its {placeholders} filled in. */
+    function msg(key, vars) {
+      return t(key).replace(/\{(\w+)\}/g, function (all, k) {
+        return vars && vars[k] !== undefined ? String(vars[k]) : all;
+      });
+    }
+
+    /** Rebuilds the document from the options, and reports what a sender should know. */
+    function render() {
+      area.value = emailDocument(fragment, name, { lang: pageLang(), dark: dark.checked, palette: palette,
+        subject: subject.value.trim(), preheader: preheader.value.trim() });
+      if (!previewPane.hidden) frame.srcdoc = previewDoc(area.value);
+      var report = emailReport(area.value);
+      var bits = [msg('templatesEmailSize', { kb: (report.bytes / 1024).toFixed(1) })];
+      if (report.merges) bits.push(msg('templatesEmailMerge', { n: report.merges }));
+      if (report.images) bits.push(msg('templatesEmailImages', { n: report.images }));
+      if (report.data) bits.push(msg('templatesEmailData', { n: report.data }));
+      if (report.links) bits.push(msg('templatesEmailLinks', { n: report.links }));
+      if (report.local) bits.push(msg('templatesEmailLocal', { n: report.local }));
+      // A brand colour can be chosen that no reader can read; the palette's own shell decides
+      // the background the links and button sit on.
+      var brandContrast = palette ? contrastRatio(palette.accent, dark.checked ? '#1b1e24' : '#ffffff') : 0;
+      if (palette && brandContrast < 4.5) {
+        bits.push(msg('templatesEmailContrast', { ratio: brandContrast.toFixed(1) }));
+      }
+      // Mobile inboxes cut the subject and preview text long before the client does.
+      if (subject.value.trim().length > 60) bits.push(t('templatesEmailSubjectLong'));
+      if (preheader.value.trim().length > 100) bits.push(t('templatesEmailPreheaderLong'));
+      if (report.bytes > 102400) bits.push(t('templatesEmailOver'));
+      meta.textContent = bits.join(' · ');
+      meta.classList.toggle('aurora-tpl-email-warn',
+        report.merges > 0 || report.images > 0 || report.data > 0 || report.links > 0
+          || report.local > 0 || report.bytes > 102400 || (palette && brandContrast < 4.5));
+    }
+
+    /**
+     * The preview with every remote image blocked, so opening it does not tell the sender's
+     * server that the message was read; the checkbox lifts the block.
+     */
+    function previewDoc(html) {
+      var doc = String(html);
+      if (!loadImages.checked) {
+        doc = doc.replace(/<head>/i,
+          '<head><meta http-equiv="Content-Security-Policy" content="img-src data:">');
+      }
+      // The Gmail-style marker the dark rules are written against; the media query handles
+      // Apple Mail without help.
+      if (darkPreview.checked) doc = doc.replace(/<html\b([^>]*)>/i, '<html$1 data-ogsc="" data-ogsb="">');
+      return doc;
+    }
+
+    /** Writes the dialog's copy back to the block it came from, so a second export keeps it. */
+    var rememberTimer = null;
+    function remember() {
+      if (!currentEl || !currentEl.isConnected) return;
+      var sub = subject.value.trim(), pre = preheader.value.trim();
+      if (sub) currentEl.setAttribute('data-ad-subject', sub);
+      else currentEl.removeAttribute('data-ad-subject');
+      if (pre) currentEl.setAttribute('data-ad-preheader', pre);
+      else currentEl.removeAttribute('data-ad-preheader');
+      if (ed._setDirty) ed._setDirty(true);
+    }
+    function rememberSoon() {
+      clearTimeout(rememberTimer);
+      rememberTimer = setTimeout(remember, 400);
+    }
+
+    subject.addEventListener('input', function () { render(); rememberSoon(); });
+    preheader.addEventListener('input', function () { render(); rememberSoon(); });
+    brandReset.addEventListener('click', function () {
+      try { window.localStorage.removeItem(BRAND_KEY); } catch (e) { /* storage off */ }
+      brand.value = '#4f46e5';
+      palette = null;
+      render();
+    });
+    dark.addEventListener('change', render);
+    brand.addEventListener('input', function () {
+      // The brand colour moves the accent and the emphasis together, so a dark export keeps its
+      // contrast instead of pairing a light brand with inherited text.
+      palette = { accent: brand.value, strong: brand.value };
+      try { window.localStorage.setItem(BRAND_KEY, brand.value); } catch (e) { /* storage off */ }
+      render();
+    });
+    loadImages.addEventListener('change', function () {
+      if (!previewPane.hidden) frame.srcdoc = previewDoc(area.value);
+    });
+    darkPreview.addEventListener('change', function () {
+      if (!previewPane.hidden) frame.srcdoc = previewDoc(area.value);
+    });
+
+    var close = make('button', { type: 'button', class: 'aurora-secondary', text: t('close') });
+    close.addEventListener('click', function () { clearTimeout(rememberTimer); remember(); api.close(); });
+    function clip(text, done) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { status.textContent = t('templatesEmailSelect'); });
+      } else {
+        status.textContent = t('templatesEmailSelect');
+      }
+    }
+    var copy = make('button', { type: 'button', class: 'aurora-primary', text: t('templatesEmailCopy') });
+    copy.addEventListener('click', function () {
+      area.select();
+      clip(area.value, function () { status.textContent = t('templatesEmailCopied'); });
+    });
+    var copyText = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesEmailCopyText') });
+    copyText.addEventListener('click', function () {
+      clip(emailText(area.value), function () { status.textContent = t('templatesEmailTextCopied'); });
+    });
+    function save(blob, extension) {
+      var slug = (name || 'email').replace(/[^\w.-]+/g, '-').toLowerCase();
+      var url = URL.createObjectURL(blob);
+      var link = make('a', { href: url, download: slug + extension });
+      api.body.appendChild(link);
+      link.click();
+      api.body.removeChild(link);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    }
+    var download = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesEmailDownload') });
+    download.addEventListener('click', function () {
+      save(new Blob([area.value], { type: 'text/html;charset=utf-8' }), '.html');
+    });
+    // A .eml opens in a mail client with a double click, which is the only way to see what
+    // Outlook, Apple Mail or Thunderbird will actually draw.
+    var eml = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesEmailEml') });
+    eml.addEventListener('click', function () {
+      // The text part is the same one Copy text offers, so a client that prefers plain text
+      // still shows a readable message while the HTML part keeps the layout.
+      var message = emlDocument(subject.value.trim(), name, emailText(area.value), area.value,
+        { from: deps.emailFrom, to: deps.emailTo, lang: pageLang() });
+      save(new Blob([message], { type: 'message/rfc822' }), '.eml');
+    });
+    // The plain-text part as its own file, for a sending tool that wants both parts as files.
+    var textFile = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesEmailTxtFile') });
+    textFile.addEventListener('click', function () {
+      save(new Blob([emailText(area.value)], { type: 'text/plain;charset=utf-8' }), '.txt');
+    });
+    // The names still have to be entered in the sending tool, so the list is copyable here.
+    var tags = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesEmailTags') });
+    tags.addEventListener('click', function () {
+      clip(emailTags(o.source || fragment, o.values), function () { status.textContent = t('templatesEmailTagsCopied'); });
+    });
+    // The same rows as a file, for a sending tool that imports a recipient list rather than a
+    // paste.
+    var tagsFile = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesEmailTagsFile') });
+    tagsFile.addEventListener('click', function () {
+      save(new Blob([emailTags(o.source || fragment, o.values)], { type: 'text/csv;charset=utf-8' }), '.csv');
+    });
+    actions.appendChild(download); actions.appendChild(eml); actions.appendChild(textFile);
+    actions.appendChild(tags); actions.appendChild(tagsFile);
+    var preview = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesEmailPreview') });
+    preview.addEventListener('click', function () {
+      previewPane.hidden = !previewPane.hidden;
+      preview.setAttribute('aria-pressed', previewPane.hidden ? 'false' : 'true');
+      if (previewPane.hidden) return;
+      frame.srcdoc = previewDoc(area.value);
+    });
+    phone.addEventListener('click', function () {
+      frame.style.width = '320px';
+      phone.setAttribute('aria-pressed', 'true');
+      desktop.setAttribute('aria-pressed', 'false');
+    });
+    desktop.addEventListener('click', function () {
+      frame.style.width = '640px';
+      phone.setAttribute('aria-pressed', 'false');
+      desktop.setAttribute('aria-pressed', 'true');
+    });
+    api.foot.appendChild(close);
+    api.foot.appendChild(copyText);
+    api.foot.appendChild(preview);
+    api.foot.appendChild(copy);
+    render();
+    area.focus(); area.select();
+  });
+  }
+
+  window.AuroraTemplatesEmail = { register: register };
 })(window.AuroraDocs);
 

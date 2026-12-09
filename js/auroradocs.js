@@ -2723,6 +2723,22 @@
     return Promise.resolve(this);
   };
 
+  /**
+   * Runs a command by name, as a toolbar button would: focus, enablement and the code-view rule
+   * are the same, so a host page can open a plugin dialog or trigger an editor action without
+   * reaching into the private command map.
+   *
+   *   editor.runCommand('templates');
+   *
+   * Throws for an unknown name, because a typo should fail loudly rather than do nothing.
+   */
+  AuroraDocs.prototype.runCommand = function (name) {
+    var cmd = this.commands.get(name);
+    if (!cmd) throw new Error('AuroraDocs: unknown command "' + name + '"');
+    this._runCommand(cmd, null);
+    return this;
+  };
+
   /** Insert sanitised HTML at the caret (or into the source in code view). */
   AuroraDocs.prototype.insertHTML = function (html, opts) {
     if (!(opts && opts.quiet)) this._warnContentLoss(html, 'insertHTML');

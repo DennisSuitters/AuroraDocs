@@ -338,6 +338,7 @@ A demo of all the table commands and the column drag is in `examples/tables.html
 | `addContextMenuHook(fn)` | Adds items to the right-click menu. `fn(target, editor)` returns an array of items. |
 | `addPasteHandler(fn)` | Runs before the default paste. `fn(ctx, editor)` gets the paste context: `ctx.html`, `ctx.text`, `ctx.event`, and `ctx.plain` (true for Ctrl+Shift+V). Return `true` (or set `ctx.handled`) to stop the default paste. |
 | `getPlugin(name)` | Returns a plugin that is loaded in this editor. `AuroraDocs.getPlugin(name)` returns a registered plugin. |
+| `runCommand(name)` | Runs a registered command by name and returns the editor; throws when the name is unknown. A button that calls a plugin command can use it instead of reaching into the plugin's own API. |
 
 **Image size and aspect lock.** The image dialog has width and height fields and a **Lock aspect
   ratio** checkbox, on by default. While it is on, typing a width sets the height (and the reverse)

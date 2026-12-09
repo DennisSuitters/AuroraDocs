@@ -803,6 +803,174 @@ export interface AuroraGoogleFontsPluginApi {
   urlFor(name: string): string;
 }
 
+export interface AuroraContentMeta {
+  slug: string;
+  excerpt: string;
+  canonical: string;
+  socialImage: string;
+  tags: string[];
+}
+
+export interface AuroraContentMetaPluginApi {
+  get(): AuroraContentMeta;
+  set(values: Partial<AuroraContentMeta>): boolean;
+  asJSON(): AuroraContentMeta;
+}
+
+export interface AuroraMediaLibraryItem {
+  id: string;
+  name: string;
+  src: string;
+  alt: string;
+  caption?: string;
+  width?: number;
+  height?: number;
+}
+
+export interface AuroraMediaLibraryPluginApi {
+  items(): Promise<AuroraMediaLibraryItem[]>;
+  insert(id: string): Promise<boolean>;
+  refresh(): Promise<AuroraMediaLibraryItem[]>;
+}
+
+export interface AuroraWorkflowEntry {
+  at: string;
+  from: string;
+  to: string;
+  note: string;
+}
+
+export interface AuroraWorkflowState {
+  status: 'draft' | 'in-review' | 'scheduled' | 'published';
+  publishAt: string;
+  reviewer: string;
+  note: string;
+  audit: AuroraWorkflowEntry[];
+}
+
+export interface AuroraWorkflowPluginApi {
+  get(): AuroraWorkflowState;
+  set(patch: Partial<AuroraWorkflowState>): boolean;
+  status(): AuroraWorkflowState['status'];
+  publish(): boolean;
+  history(): AuroraWorkflowEntry[];
+}
+
+export interface AuroraContentLinksPage {
+  id: string;
+  title: string;
+  path: string;
+  status?: string;
+  summary?: string;
+}
+
+export interface AuroraContentLinksPluginApi {
+  pages(): Promise<AuroraContentLinksPage[]>;
+  insert(id: string): Promise<boolean>;
+  refresh(): Promise<AuroraContentLinksPage[]>;
+}
+
+export interface AuroraSlugHistoryEntry {
+  from: string;
+  to: string;
+  at: string;
+}
+
+export interface AuroraSlugHistoryState {
+  current: string;
+  entries: AuroraSlugHistoryEntry[];
+}
+
+export interface AuroraSlugHistoryPluginApi {
+  current(): string;
+  history(): AuroraSlugHistoryEntry[];
+  redirects(): Array<{ from: string; to: string }>;
+  reset(): void;
+}
+
+export interface AuroraTranslationVersion {
+  locale: string;
+  id: string;
+  title: string;
+  url: string;
+}
+
+export interface AuroraTranslationsState {
+  source: string;
+  versions: AuroraTranslationVersion[];
+}
+
+export interface AuroraTranslationsPluginApi {
+  get(): AuroraTranslationsState;
+  set(value: Partial<AuroraTranslationsState>): boolean;
+  link(entry: Partial<AuroraTranslationVersion>): boolean;
+  unlink(locale: string): boolean;
+  locales(): string[];
+}
+
+export interface AuroraRelationsItem {
+  id: string;
+  title: string;
+  path: string;
+}
+
+export interface AuroraRelationsPluginApi {
+  get(): AuroraRelationsItem[];
+  set(list: AuroraRelationsItem[]): boolean;
+  add(id: string): Promise<boolean>;
+  remove(id: string): boolean;
+  items(): Promise<AuroraRelationsItem[]>;
+}
+
+export interface AuroraPublishQueueEntry {
+  id: string;
+  title: string;
+  publishAt: string;
+  status: 'draft' | 'in-review' | 'scheduled' | 'published';
+  url?: string;
+}
+
+export interface AuroraPublishQueuePluginApi {
+  list(): Promise<AuroraPublishQueueEntry[]>;
+  due(now?: Date): Promise<AuroraPublishQueueEntry[]>;
+  refresh(): Promise<AuroraPublishQueueEntry[]>;
+  notify(): Promise<boolean>;
+}
+
+export interface AuroraPreviewPluginApi {
+  html(): string;
+  open(): void;
+}
+
+export interface AuroraMediaFile {
+  id: string;
+  name: string;
+  src: string;
+  kind: 'pdf' | 'video' | 'audio';
+  description?: string;
+}
+
+export interface AuroraMediaFilesPluginApi {
+  items(): Promise<AuroraMediaFile[]>;
+  insert(id: string): Promise<boolean>;
+  refresh(): Promise<AuroraMediaFile[]>;
+}
+
+export interface AuroraSitemapRow {
+  path: string;
+  lastmod?: string;
+  changefreq?: 'always' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'never';
+  priority?: number;
+  title?: string;
+}
+
+export interface AuroraSitemapPluginApi {
+  pages(): Promise<AuroraSitemapRow[]>;
+  xml(siteUrl?: string): string;
+  rss(siteUrl?: string): string;
+  refresh(): Promise<AuroraSitemapRow[]>;
+}
+
 export interface AuroraMentionPluginApi {
   users(): AuroraUser[];
   setUsers(users: AuroraUser[]): void;
@@ -874,6 +1042,8 @@ export interface AuroraEditor {
   setHTML(html: string, options?: { quiet?: boolean }): this;
   getText(): string;
   insertHTML(html: string, options?: { quiet?: boolean }): void;
+  /** Runs a registered command by name; throws when no command has that name. */
+  runCommand(name: string): this;
   insertNode(node: Node): void;
   insertText(text: string): void;
   sanitize(html: string): string;
@@ -1065,6 +1235,17 @@ export interface AuroraEditor {
   getPlugin(name: 'google-fonts'): AuroraGoogleFontsPluginApi;
   getPlugin(name: 'mention'): AuroraMentionPluginApi;
   getPlugin(name: 'templates'): AuroraTemplatesPluginApi;
+  getPlugin(name: 'content-meta'): AuroraContentMetaPluginApi;
+  getPlugin(name: 'media-library'): AuroraMediaLibraryPluginApi;
+  getPlugin(name: 'workflow'): AuroraWorkflowPluginApi;
+  getPlugin(name: 'content-links'): AuroraContentLinksPluginApi;
+  getPlugin(name: 'slug-history'): AuroraSlugHistoryPluginApi;
+  getPlugin(name: 'translations'): AuroraTranslationsPluginApi;
+  getPlugin(name: 'relations'): AuroraRelationsPluginApi;
+  getPlugin(name: 'publish-queue'): AuroraPublishQueuePluginApi;
+  getPlugin(name: 'preview'): AuroraPreviewPluginApi;
+  getPlugin(name: 'media-files'): AuroraMediaFilesPluginApi;
+  getPlugin(name: 'sitemap'): AuroraSitemapPluginApi;
   getPlugin(name: 'theme-select'): AuroraThemeSelectPluginApi;
   getPlugin(name: 'office-paste'): AuroraOfficePastePluginApi;
   getPlugin(name: 'track-changes'): AuroraTrackChangesPluginApi;

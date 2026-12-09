@@ -1,0 +1,26 @@
+[
+  {
+    "id": "pricing",
+    "title": "Pricing",
+    "path": "/pricing/",
+    "summary": "The plans, what each one includes and how billing works."
+  },
+  {
+    "id": "about-the-team",
+    "title": "About the team",
+    "path": "/about-the-team/",
+    "summary": "Who builds AuroraDocs and how to reach them."
+  },
+  {
+    "id": "guides-editor",
+    "title": "Editor guide",
+    "path": "/guides/editor/",
+    "summary": "Set up the editor, load plugins and save a document."
+  },
+  {
+    "id": "api-reference",
+    "title": "API reference",
+    "path": "https://docs.example.com/api/",
+    "summary": "The full method and option reference."
+  }
+]
