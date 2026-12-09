@@ -1520,13 +1520,39 @@ With `pluginOptions.workflow.lockStatuses` (default `['in-review']`), the editor
 `publish-queue` is the list of scheduled documents a host's job acts on. It reads
   `{ id, title, publishAt, status?, url? }` entries (default
   `plugins/publish-queue/content/index.json`), sorts them by time and marks a `scheduled` entry as
-  due when its `publishAt` has passed. The dialog shows the due count and a searchable list, with
-  due entries first and then the rest, each group earliest first. Its
-  **Notify next step** button is enabled only when `pluginOptions.publishQueue.endpoint` is set and
-  something is due; it then POSTs `{ due: [...] }` as JSON. The request carries no secret: the page
-  is public, so authenticate the browser with a session cookie and add any bearer token on your
-  server. The plugin never publishes anything itself. The API is `list()`, `due(now?)`, `refresh()` and `notify()`, and a successful POST emits
-  `publish-queue:notify`.
+  due when its `publishAt` has passed. `publishAt` must be an ISO date-time with a zone
+  (`2030-01-01T09:00:00Z` or `2030-01-01T10:00:00+01:00`). A value without a zone would be read in
+  the reader's own zone, so two operators would disagree on what is due, and the row is dropped. A
+  row with a bad id, title, URL or date, or a duplicate id, is dropped too, and the dialog says how
+  many rows the index had to skip.
+
+  The dialog shows the due count, a filter (All, Due now, Scheduled, Published), a title search and
+  a **Refresh** button, and it reads the index again each time it opens. Due entries come first
+  under a **Due now** heading, then the rest under **Later**, each group earliest first, so the
+  operator sees the work that needs attention first. A row shows its title as a link when the entry
+  has a `url`, its status, the exact time and how far that time is from now (`3 weeks ago`).
+  Published entries are hidden by default and the dialog says how many it hides. **Copy due list**
+  puts the due titles and times on the clipboard.
+
+  **Notify next step** is enabled only when `pluginOptions.publishQueue.endpoint` is set and
+  something is due. The first click asks and the second sends, then it POSTs
+  `{ due: [...], noticeId: '...' }` as JSON. The page remembers the list it sent and does not send
+  the same one again until it changes, so a host sees a repeated `noticeId` only on a retry. The
+  request carries no secret: the page is public, so authenticate the browser with a session cookie
+  and add any bearer token on your server. The plugin never publishes anything itself.
+
+  Options under `pluginOptions.publishQueue`:
+
+  | Option | Type | Default | Meaning |
+  | --- | --- | --- | --- |
+  | `index` | string | `plugins/publish-queue/content/index.json` | The queue file. |
+  | `endpoint` | string | `''` | Where a notice is POSTed; empty disables the notice. |
+  | `timeZone` | string | `''` | An IANA zone for the times the dialog shows, for example `Europe/Berlin`. Empty uses the browser zone, which the dialog names. |
+  | `refreshMs` | number | `0` | Milliseconds between reads while the dialog is open; below 1000 turns it off. |
+
+  The API is `list()`, `due(now?)`, `refresh()` and `notify()`, and a successful POST emits
+  `publish-queue:notify` with `{ due, noticeId }`. `notify()` resolves `false` with no endpoint, with
+  nothing due, or when the due list has not changed since the last notice.
 
 ### Preview plugin
 

@@ -158,7 +158,7 @@ curl -s -X PUT http://127.0.0.1:8820/api/pages/about-the-team \
 <pre tabindex="0"><code class="language-js">const rules = editor.getPlugin('slug-history').rules('htaccess'); // or 'nginx' or 'json'</code></pre>
 <p>The host can also read the saved <code>cms.slugHistory</code> entries and build <code>/api/redirects</code>; the reference server does exactly that.</p>
 <h2 id="publish-on-schedule">Publish on schedule</h2>
-<p><code>publish-queue</code> shows what is due and can notify one endpoint. A cron job can do the publishing:</p>
+<p><code>publish-queue</code> shows what is due and can notify one endpoint. The page sends its due list once and not again until the list changes, and each notice carries a <code>noticeId</code>, so the host can ignore a retry of a notice it already handled. A cron job can do the publishing:</p>
 <pre tabindex="0"><code class="language-bash">node scripts/publish-worker.mjs --queue queue.json \
   --endpoint https://cms.example.com/api/publish --token &quot;$TOKEN&quot; --state .publish-state.json</code></pre>
 <p>The worker sends only <code>scheduled</code> items whose time has passed, one at a time, and records each success so a rerun does not publish twice. A lock file (<code>&lt;state&gt;.lock</code>) stops two writes from overlapping, and a stale lock from a dead process is cleared. <code>--dry-run</code> reads only, so it needs no lock. A failed item is retried on the next run until <code>--max-attempts</code> (default 5); after that it is skipped and reported as given up.</p>

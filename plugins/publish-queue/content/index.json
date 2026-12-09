@@ -1,4 +1,5 @@
 [
+  { "id": "winter-price-change", "title": "Winter price change", "publishAt": "2025-11-01T08:00:00Z", "status": "scheduled", "url": "/pricing/" },
   { "id": "spring-release", "title": "Spring release notes", "publishAt": "2030-03-01T09:00:00Z", "status": "scheduled", "url": "/blog/spring-release/" },
   { "id": "pricing-update", "title": "New pricing page", "publishAt": "2030-04-15T08:30:00Z", "status": "scheduled", "url": "/pricing/" },
   { "id": "team-page", "title": "Team page refresh", "publishAt": "2030-05-02T12:00:00Z", "status": "in-review", "url": "/about/team/" },
