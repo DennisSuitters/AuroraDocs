@@ -40,6 +40,17 @@ The Blocks picker is the `snippets` plugin, not the `blocks` plugin: its source 
 | `class-menu` | `plugins/class-menu/aurora-class-menu.js` | — | `markdown-reference-de` |
 | `mention` | `plugins/mention/aurora-mention.js` | — | `markdown-reference-de`, `new-features` |
 | `templates` | `plugins/templates/aurora-templates.js` | — | `markdown-reference-de`, `templates` |
+| `content-meta` | `plugins/content-meta/aurora-content-meta.js` | — | `markdown-reference-de` |
+| `media-library` | `plugins/media-library/aurora-media-library.js` | — | `markdown-reference-de` |
+| `workflow` | `plugins/workflow/aurora-workflow.js` | — | `markdown-reference-de` |
+| `content-links` | `plugins/content-links/aurora-content-links.js` | — | — |
+| `slug-history` | `plugins/slug-history/aurora-slug-history.js` | — | — |
+| `translations` | `plugins/translations/aurora-translations.js` | — | — |
+| `relations` | `plugins/relations/aurora-relations.js` | — | — |
+| `publish-queue` | `plugins/publish-queue/aurora-publish-queue.js` | — | — |
+| `preview` | `plugins/preview/aurora-preview.js` | — | — |
+| `media-files` | `plugins/media-files/aurora-media-files.js` | — | — |
+| `sitemap` | `plugins/sitemap/aurora-sitemap.js` | — | — |
 | `example` | `plugins/example/aurora-example-full.js` | — | `markdown-reference-de` |
 | `theme-select` | `plugins/theme-select/aurora-theme-select.js` | — | `markdown-reference-de`, `new-plugins` |
 | `code-lang` | `plugins/code-lang/aurora-code-lang.js` | — | `markdown-reference-de`, `new-plugins` |
@@ -67,6 +78,7 @@ The Blocks picker is the `snippets` plugin, not the `blocks` plugin: its source 
 | `a11y-check` | `plugins/a11y-check/aurora-a11y-check.js` | — | `markdown-reference-de`, `new-features` |
 | `forms` | `plugins/forms/aurora-forms.js` | — | — |
 | `forms-runtime` | `plugins/forms-runtime/aurora-forms-runtime.js` | — | — |
+| `content-index` | `plugins/content-index/aurora-content-index.js` | — | — |
 | `direction` | `plugins/direction/aurora-direction.js` | — | `markdown-reference-de`, `new-features` |
 | `google-fonts` | `plugins/google-fonts/aurora-google-fonts.js` | — | `google-fonts`, `markdown-reference-de` |
 
@@ -202,9 +214,7 @@ Templates are listed in `plugins/templates/content/index.json`:
   { "id": "invoice", "name": "Invoice", "thumb": "invoice.svg", "file": "invoice.html" },
   { "id": "receipt", "name": "Receipt", "kind": "email",
     "subject": "Your receipt", "preheader": "Order {{order_number}}",
-    "thumb": "receipt.svg", "file": "receipt.html",
-    "lang": { "de": { "name": "Beleg", "subject": "Ihr Beleg",
-      "preheader": "Bestellung {{order_number}}", "file": "receipt.de.html" } } }
+    "thumb": "receipt.svg", "file": "receipt.html" }
 ]
 ```
 
@@ -214,15 +224,28 @@ Templates are listed in `plugins/templates/content/index.json`:
   `plugins/content-index.schema.json`, which `test/plugin-manifest.mjs` validates every declared
   content folder against, so a new field is added there rather than in the test and again here.
 
-**Languages.** An entry may carry a `lang` object keyed by a language subtag (`de`, `fr`, `pt-br`).
-  Each language can rename the tile (`name`), translate its `subject` and `preheader`, and name its
-  own body `file`; a field it leaves out falls back to the English entry. The editor's `lang`
-  option decides which one the picker uses (the page's `<html lang>` only when the editor has no
-  `lang` of its own), so a German editor lists **Produkt-E-Mail**, **Ankündigung** and **Beleg**
-  with German subjects and inserts the German body. The shipped five email layouts have a German
-  entry; the four document templates are still English, and choosing one shows the note that its
-  text is English, beside the field labels in the page's language. A custom index with no German
-  entry behaves the same way rather than inserting English silently.
+**Languages.** A content folder can keep its translations beside the index in a sibling file named
+  `index.<lang>.json`, keyed by template id:
+
+```json
+{
+  "receipt": { "name": "Beleg", "subject": "Ihr Beleg",
+    "preheader": "Bestellung {{order_number}}", "file": "receipt.de.html" }
+}
+```
+
+Each entry can rename the tile (`name`), translate its `subject` and `preheader`, and name its own
+  body `file`; a field it leaves out falls back to the English entry. The editor's `lang` option
+  decides which file is read (the page's `<html lang>` only when the editor has no `lang` of its
+  own): it tries the full tag and then its base, so `de-AT` reads `index.de.json`. A folder without
+  the file keeps the English list, and an index passed inline as an array keeps its inline `lang`
+  object, which still works and takes the same shape. The shipped folder translates all nine
+  templates into German — **Rechnung**, **Brief**, **Brief mit Logo**, **Besprechungsnotizen**,
+  **Produkt-E-Mail**, **Newsletter**, **Produktraster**, **Ankündigung** and **Beleg** — with German
+  bodies for the four documents and the five email layouts. A localised tile carries a small
+  language badge (`DE`) so a mixed list shows which body a click will insert, and a template with no
+  entry in the reader's language keeps the note that its text is English, beside the field labels
+  in the page's language.
 
 Paths are relative to the index. Placeholder names may contain letters, digits, `_`, `-` and `.`. An
   empty field inserts an empty string. The templates load over HTTP, so serve the page rather than
@@ -262,7 +285,17 @@ Paths are relative to the index. Placeholder names may contain letters, digits, 
   newsletter service loses the cards and the call-to-action button. The email templates therefore
   have an **Email HTML** export, reachable two ways: the **Email HTML** button in the template form
   (it fills the placeholders) and an **Email HTML** toolbar command that exports the email layout in
-  the document as it stands, including everything edited after insertion. The export:
+  the document as it stands, including everything edited after insertion. Inserting a layout stamps
+  its name, language, subject and preview text onto the block as `data-ad-*` attributes, so a later
+  export starts from the template's own wording rather than the page title, and a subject edited in
+  the dialog is written back to the block instead of being forgotten on the next open. A German
+  block also carries `lang="de"`, so a screen reader on an English page reads it with the right
+  voice. Pasted HTML has those attributes stripped: only an insertion made by this plugin may claim
+  a template identity. The attributes are editor bookkeeping and are removed from the exported
+  HTML. The dialog itself is loaded on demand from `plugins/templates/templates-email.js` (or its
+  minified twin, with the build version in the query) the first time it opens, so a page that never
+  exports does not download it and cannot pair a cached old chunk with a new plugin; the full bundle
+  inlines it. The export:
 
   - wraps the shell in a `role="presentation"` table with `width="640" align="center"`, because
     Outlook's Word engine ignores `max-width` on a block;
@@ -287,30 +320,44 @@ Paths are relative to the index. Placeholder names may contain letters, digits, 
   - keeps an empty form field as its `{{name}}` merge tag instead of shipping a blank image or
     link, and reports how many are left;
   - offers a **Dark palette**, a **subject** and a **preview text** line. The subject and preview
-    text start from the index entry's `subject` and `preheader`. The preview text is padded with
+    text start from the index entry's `subject` and `preheader`, or from the identity an inserted
+    layout left on the block when the document is exported later. The preview text is padded with
     invisible characters so the first body line cannot follow it in the inbox list;
   - offers a **Brand colour**: the accent, the emphasis colour and the button background move to
     it, and the label on the button switches between black and white so a pale brand stays
-    readable. The same override is available to a host through `emailHTML(..., { palette })`;
+    readable. A brand under 4.5:1 against the message background is reported in the status line
+    with its measured ratio, and the chosen colour is remembered in `localStorage` for the next
+    export, with a **Reset colour** button beside it and `pluginOptions.templates.brandColor` as the
+    per-editor starting point. The same override is available to a host through
+    `emailHTML(..., { palette })`;
   - asks which layout to export when the document holds more than one `ad-email` block, naming the
     choices after the page title, instead of silently taking the first one;
   - previews the document inside the dialog at **Phone** (320px) or **Desktop** (640px) width, so
     the narrow rules can be seen without a mail client. Remote images stay blocked until **Load
-    images** is ticked, so opening the preview does not fire the sender's tracking pixels;
+    images** is ticked, so opening the preview does not fire the sender's tracking pixels. A
+    **Dark preview** checkbox adds the `data-ogsc`/`data-ogsb` markers the dark rules read, so the
+    dark palette can be seen without switching the machine to dark mode;
   - reports images without a source or description, `data:` images (Gmail blocks them), links that
     are not `http(s)`, `mailto` or `tel`, links and images that point at this computer or a private
-    network (a relative URL becomes a loopback address and works for nobody else), and the byte
-    size, because Gmail clips past about 102 KB;
-  - copies the HTML, copies a plain-text part written as `Label: value` rows for tables, copies the
-    merge tags as CSV (`tag,"value typed"`) for the sending tool, downloads that list as a `.csv`
-    file, downloads an `.html` file, downloads an `.eml` that opens in a mail client, or shows the
-    preview. The `.eml` is a `multipart/alternative` message with the same plain-text part beside
-    the HTML, and a non-ASCII subject is encoded as an RFC 2047 word.
+    network (a relative URL becomes a loopback address and works for nobody else), a subject over
+    60 characters or preview text over 100 (the lengths a phone inbox cuts), and the byte size,
+    because Gmail clips past about 102 KB;
+  - copies the HTML, copies a plain-text part written as `Label: value` rows for tables, downloads
+    that part as a `.txt` file, copies the merge tags as CSV (`tag,"value typed"`) for the sending
+    tool, downloads that list as a `.csv` file, downloads an `.html` file, downloads an `.eml` that
+    opens in a mail client, or shows the preview. A CSV cell that starts with `=`, `+`, `-`, `@`, a
+    tab or a carriage return is prefixed with an apostrophe, and leading whitespace or a BOM is
+    trimmed first, so a value typed into a field cannot become a spreadsheet formula. The `.eml` is
+    a `multipart/alternative` message with the same plain-text part beside the HTML; both parts are
+    base64 with an RFC 2047 subject, a `Message-ID`, a `Content-Language` and the configured
+    `From`/`To`, so a long line cannot exceed the 998-octet limit and a non-ASCII subject survives.
 
   It is still a snapshot: a client can drop what it does not support, so send it to yourself and
   check it in the client you use. The dark rules are written for more than one client family, but
-  no rendering has been recorded from a real inbox; the table below describes what each client is
-  documented to keep, not what a test verified. What each client keeps:
+  no rendering has been recorded from a real inbox, and this project's checks stop at the file
+  itself: the recorded German document, base64 decoding of both MIME parts, line length, the CSS
+  parsing, and the CSV and formula cases. The table below describes what each client is documented
+  to keep, not what a test verified. What each client keeps:
 
   | Client | What survives | What degrades |
   | --- | --- | --- |
@@ -318,6 +365,12 @@ Paths are relative to the index. Placeholder names may contain letters, digits, 
   | Gmail (web and apps) | inline styles, tables, absolute links, the head `<style>` block | messages over about 102 KB are clipped; `data:` images are blocked |
   | Apple Mail and iOS | everything the export writes, including the narrow rules and the dark overrides | nothing in the exported set |
   | Text-only clients | the plain-text part | images, colours, layout |
+
+  `scripts/email-inbox.mjs` sends an exported `.eml` to a real inbox through the local `curl`:
+  set `AD_SMTP_URL`, `AD_MAIL_FROM` and `AD_MAIL_TO` (and `AD_SMTP_USER`/`AD_SMTP_PASS` when the
+  server authenticates) and run `node scripts/email-inbox.mjs message.eml`. With none of them set it
+  refuses and points at double-clicking the file. It delivers the message; the rendering check is
+  still opening the copy in the client you send with.
 
   Without the export — an HTML page, a PDF or a CMS — the template is still a document layout, and
   inserting it into the editor is the right form.
@@ -351,7 +404,10 @@ AuroraDocs.create('#editor', {
 
 By default the filled template is inserted at the caret and the existing content stays. Set
   `mode: 'replace'` to replace the whole document instead. The change is undoable, and the document
-  is marked dirty. Any other value throws an error when the editor starts.
+  is marked dirty. Any other value throws an error when the editor starts. Three more options shape
+  the export: `brandColor` sets the brand a new reader starts with (a stored choice still wins),
+  and `emailFrom`/`emailTo` add those headers to the downloaded `.eml`; all three are empty by
+  default, so no host address is invented.
 
 ```js
 pluginOptions: { templates: { index: 'plugins/templates/content/index.json', mode: 'replace' } }   // 'insert' is the default
@@ -1314,6 +1370,131 @@ AuroraDocs.create('#editor', {
 
 The example `examples/office-paste.html` shows both features, with a drop target and a working
   Office paste.
+
+### Content metadata and taxonomy plugin
+
+`content-meta` keeps the page-level fields a CMS needs out of the document body: a slug, an excerpt,
+  a canonical URL, a social image and a list of tags. The toolbar command opens a form; nothing is
+  inserted into the content, so the fields cannot break the layout. Values live on the editor
+  (`ed.setData('cms.meta', values)`) and are read back with `getPlugin('content-meta').asJSON()`,
+  which returns `{ slug, excerpt, canonical, socialImage, tags }`. A change emits
+  `contentmeta:change`. The slug must be lower-case words joined by hyphens, and the two URLs must
+  be absolute `http(s)`; an invalid field is reported beside it and the form stays open. Tag
+  suggestions come from `pluginOptions.contentMeta.suggestions`. A host saving the page writes the
+  JSON beside the HTML; the plugin deliberately does not invent a backend.
+
+### Media library plugin
+
+`media-library` is the image picker a CMS otherwise asks authors to replace with raw URLs. It reads
+  an index of `{ id, name, src, alt, caption?, width?, height? }` entries (default
+  `plugins/media-library/content/index.json`), shows a searchable grid, and inserts a
+  `<figure class="ad-media">` with the image's `alt`, optional `width`/`height` and an optional
+  `<figcaption>`. An entry with no caption inserts no empty caption. The index is normalised: ids
+  must be simple, `src` must be relative and inside the folder, and duplicate or unsafe rows are
+  dropped rather than rendered. The plugin exposes `items()`, `insert(id)` and `refresh()`. Set
+  `pluginOptions.mediaLibrary.index` to use a different folder; the same-origin index is fetched
+  when the dialog opens, so a new image appears without a code change.
+
+### Workflow plugin
+
+`workflow` adds the publishing state a CMS edits before it saves: `draft`, `in-review`,
+  `scheduled` or `published`, a publish time, a reviewer and a note, plus an audit trail capped at
+  50 entries. It stores the state with `ed.setData('cms.workflow', state)`, emits `workflow:change`
+  and shows the current status in a badge beside the toolbar. The panel opens from the toolbar
+  command. Scheduling requires a future date; publishing without one stamps the current time. With
+  `pluginOptions.workflow.requireReviewer`, a document cannot move from review to published until a
+  reviewer is named. The API is `get()`, `set(patch)`, `status()`, `publish()` and `history()`.
+  Nothing is sent anywhere: a host listens for the event or reads the data when it saves.
+
+### Content index module
+
+`content-index` is a module, not a plugin: the eight CMS page-index plugins declare it in
+  `requires` and use its global, `AuroraContentIndex`, instead of repeating the same code. It
+  fetches a same-origin JSON file (`load(url)`, which resolves `null` on any failure), trims and
+  caps text (`text`), checks a simple id (`id`), a relative asset path (`assetSrc`) and a site path
+  or URL (`sitePath`, `siteUrl`), builds an element (`make`), escapes text (`escapeHtml`), derives a
+  folder from a URL (`folderOf`), and draws a single-select list dialog with its search box, status
+  line, arrow keys and pick button (`picker`). It has no command, no per-editor API and no options,
+  so it adds no UI of its own.
+
+### Content links plugin
+
+`content-links` inserts a link to a page of your site without asking the author to paste a URL. It
+  reads a page index of `{ id, title, path, status?, summary? }` entries (default
+  `plugins/content-links/content/index.json`), shows a searchable list, and inserts
+  `<a href="...">title</a>` at the caret. An entry with a missing or duplicate id, a missing title,
+  or an unsafe path is dropped. Paths must start with `/` (not `//`) or be a full `http(s)` URL. The
+  picker exposes `pages()`, `insert(id)` and `refresh()`, and emits `content-links:insert`. Set
+  `pluginOptions.contentLinks.url` to use another index; the same-origin file is read when the
+  dialog opens.
+
+### Slug history plugin
+
+`slug-history` watches the `content-meta` plugin and records every slug change in `cms.slugHistory`
+  (`{ current, entries: [{ from, to, at }] }`, newest first, capped at `max`, default 100). A host
+  reads `redirects()`, which returns `{ from, to }` pairs with the configured `prefix` (default
+  `/`), and writes its server rules from them. The toolbar command lists the pairs and can clear
+  the history. The API is `current()`, `history()`, `redirects()` and `reset()`; a change emits
+  `slughistory:change`. Clearing the slug removes the address; it adds no redirect. Nothing is
+  written into the document and nothing is sent anywhere.
+
+### Translations plugin
+
+`translations` keeps the links to the other language versions of a page beside the body, in
+  `cms.translations` (`{ source, versions: [{ locale, id, title, url }] }`, one entry per locale,
+  newest first, capped at 20). The dialog lists the linked versions and adds or removes one; the
+  source language is chosen from `locales` (default `['de','fr','es']`). Locales must be lower-case
+  language tags, a title is optional up to 120 characters, and the address may be a `/path` or a
+  full `http(s)` URL. The API is `get()`, `set(value)`, `link(entry)`, `unlink(locale)` and
+  `locales()`; a change emits `translations:change`.
+
+### Relations plugin
+
+`relations` stores the pages related to this one in `cms.relations` (`[{ id, title, path }]`, order
+  kept, capped at 20). It reads a page index of `{ id, title, path, summary? }` entries (default
+  `plugins/relations/content/index.json`) and shows a searchable list with toggles. Unsafe,
+  duplicate or incomplete rows are dropped. The API is `get()`, `set(list)`, `add(id)`,
+  `remove(id)` and `items()`; a change emits `relations:change`. Set `pluginOptions.relations.url`
+  to use another index.
+
+### Publish queue plugin
+
+`publish-queue` is the list of scheduled documents a host's job acts on. It reads
+  `{ id, title, publishAt, status?, url? }` entries (default
+  `plugins/publish-queue/content/index.json`), sorts them by time and marks a `scheduled` entry as
+  due when its `publishAt` has passed. The dialog shows the due count and a searchable list. Its
+  **Notify next step** button is enabled only when `pluginOptions.publishQueue.endpoint` is set and
+  something is due; it then POSTs `{ due: [...] }` as JSON. The plugin never publishes anything
+  itself. The API is `list()`, `due(now?)`, `refresh()` and `notify()`, and a successful POST emits
+  `publish-queue:notify`.
+
+### Preview plugin
+
+`preview` shows the sanitised `getHTML()` in a sandboxed iframe with its own reading styles, so the
+  author sees the page without the toolbar and field outlines. The iframe has `sandbox=""`: links
+  are not followed and scripts do not run. `previewUrl` adds an **Open in new tab** button for a
+  live page, and `styles` appends CSS to the built-in sheet. The API is `html()` (the full document
+  string) and `open()`.
+
+### Media files plugin
+
+`media-files` is the picker for assets that are not pictures. It reads
+  `{ id, name, src, kind, description? }` entries (default
+  `plugins/media-files/content/index.json`), where `kind` is `pdf`, `video` or `audio` and `src` is
+  relative to the index folder. A PDF is inserted as a link, video and audio as a player with
+  `controls`. Unsafe paths, unknown kinds and duplicate ids are dropped. The API is `items()`,
+  `insert(id)` and `refresh()`, and an insert emits `media-files:insert`. Set
+  `pluginOptions.mediaFiles.index` to use another folder.
+
+### Sitemap plugin
+
+`sitemap` builds `sitemap.xml` and an RSS 2.0 feed from a page index of
+  `{ path, lastmod?, changefreq?, priority?, title? }` entries (default
+  `plugins/sitemap/content/index.json`). Paths must start with `/` and carry no query or fragment;
+  `lastmod` is a real `YYYY-MM-DD` date; `priority` is between 0 and 1. Invalid rows are dropped.
+  The dialog previews the XML, copies it and downloads `sitemap.xml`; `siteUrl` prefixes relative
+  paths, and an empty site URL writes relative links. The API is `pages()`, `xml(siteUrl?)`,
+  `rss(siteUrl?)` and `refresh()`.
 
 ### Phones and small screens
 

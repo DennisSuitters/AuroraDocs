@@ -1770,3 +1770,16 @@ code { overflow-wrap: anywhere; }
 
 [dir="rtl"] .aurora-profile-key, .aurora[dir="rtl"] .aurora-profile-key { text-align: right; }
 [dir="rtl"] .aurora-profile-row, .aurora[dir="rtl"] .aurora-profile-row { flex-direction: row-reverse; }
+
+.aurora-tpl-lang {
+  align-self: flex-start;
+  margin-top: -2px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(17, 24, 39, 0.82);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+}

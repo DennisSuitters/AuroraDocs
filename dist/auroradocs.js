@@ -2728,6 +2728,22 @@
     return Promise.resolve(this);
   };
 
+  /**
+   * Runs a command by name, as a toolbar button would: focus, enablement and the code-view rule
+   * are the same, so a host page can open a plugin dialog or trigger an editor action without
+   * reaching into the private command map.
+   *
+   *   editor.runCommand('templates');
+   *
+   * Throws for an unknown name, because a typo should fail loudly rather than do nothing.
+   */
+  AuroraDocs.prototype.runCommand = function (name) {
+    var cmd = this.commands.get(name);
+    if (!cmd) throw new Error('AuroraDocs: unknown command "' + name + '"');
+    this._runCommand(cmd, null);
+    return this;
+  };
+
   /** Insert sanitised HTML at the caret (or into the source in code view). */
   AuroraDocs.prototype.insertHTML = function (html, opts) {
     if (!(opts && opts.quiet)) this._warnContentLoss(html, 'insertHTML');
@@ -4227,7 +4243,7 @@
       "img": "^(https?:|mailto:|tel:|sms:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|svg\\+xml|bmp)|video/|audio/))"
     },
     "dropWithContent": "^(script|style|iframe|object|embed|noscript|template|frame|frameset|applet|svg|math|link|meta|base)$",
-    "dataAttrPattern": "^data-(mention|mention-id|figure-caption|note|ad-show-if)$",
+    "dataAttrPattern": "^data-(mention|mention-id|figure-caption|note|ad-show-if|ad-(?:name|subject|preheader|lang))$",
     "classPattern": "^[\\w-]{1,64}$",
     "classPrefixDeny": "aurora-",
     "styleValueDeny": "url\\s*\\(|expression\\s*\\(|javascript:|@import|\\\\",

@@ -1,0 +1,16 @@
+[
+  {
+    "id": "guide",
+    "name": "Media file sample (PDF)",
+    "src": "guide.pdf",
+    "kind": "pdf",
+    "description": "A one-page PDF document."
+  },
+  {
+    "id": "tone",
+    "name": "Tone (audio)",
+    "src": "tone.wav",
+    "kind": "audio",
+    "description": "A short silent WAV file."
+  }
+]

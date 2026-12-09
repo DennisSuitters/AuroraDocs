@@ -49,6 +49,12 @@ function targets() {
   for (const f of pluginFiles(ROOT)) {
     list.push({ input: 'plugins/' + f, out: 'plugins/' + f.replace(/\.js$/, '.min.js'), loader: 'js', map: false });
   }
+  // The templates export dialog is a lazy chunk, not a manifest plugin, but it is shipped code:
+  // the minified plugin loads its minified twin.
+  if (existsSync(join(ROOT, 'plugins/templates/templates-email.js'))) {
+    list.push({ input: 'plugins/templates/templates-email.js',
+      out: 'plugins/templates/templates-email.min.js', loader: 'js', map: false });
+  }
   return list;
 }
 

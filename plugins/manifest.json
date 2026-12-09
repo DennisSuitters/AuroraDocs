@@ -20,6 +20,13 @@
       "global": "AuroraFormsRuntime",
       "description": "Applies a saved form's conditional fields and submit events on a published page, without the editor.",
       "api": "forms-runtime"
+    },
+    {
+      "name": "content-index",
+      "file": "content-index/aurora-content-index.js",
+      "global": "AuroraContentIndex",
+      "description": "Shared index loading, validation, search and element helpers for the CMS page-index plugins.",
+      "api": "content-index-module"
     }
   ],
   "plugins": [
@@ -256,9 +263,105 @@
     {
       "name": "forms",
       "file": "forms/aurora-forms.js",
-      "requires": ["forms-runtime"],
+      "requires": [
+        "forms-runtime"
+      ],
       "description": "Build and edit accessible HTML forms with a builder and quick field edits.",
       "api": "forms-plugin"
+    },
+    {
+      "name": "content-meta",
+      "file": "content-meta/aurora-content-meta.js",
+      "requires": [],
+      "description": "CMS page metadata: slug, excerpt, canonical and social URLs, and tags.",
+      "api": "content-metadata-and-taxonomy-plugin"
+    },
+    {
+      "name": "media-library",
+      "file": "media-library/aurora-media-library.js",
+      "requires": [],
+      "content": "media-library/content",
+      "description": "A searchable media picker that inserts an image with its alt text and caption.",
+      "api": "media-library-plugin"
+    },
+    {
+      "name": "workflow",
+      "file": "workflow/aurora-workflow.js",
+      "requires": [],
+      "description": "Draft, review, scheduled and published states with an audit trail and a status badge.",
+      "api": "workflow-plugin"
+    },
+    {
+      "name": "content-links",
+      "file": "content-links/aurora-content-links.js",
+      "requires": [
+        "content-index"
+      ],
+      "description": "Pick an internal page by title and insert a link to its current path.",
+      "api": "content-links-plugin"
+    },
+    {
+      "name": "slug-history",
+      "file": "slug-history/aurora-slug-history.js",
+      "requires": [
+        "content-index"
+      ],
+      "description": "Record slug changes and list the redirects a host writes.",
+      "api": "slug-history-plugin"
+    },
+    {
+      "name": "translations",
+      "file": "translations/aurora-translations.js",
+      "requires": [
+        "content-index"
+      ],
+      "description": "Link the language versions of a page and keep them beside the body.",
+      "api": "translations-plugin"
+    },
+    {
+      "name": "relations",
+      "file": "relations/aurora-relations.js",
+      "requires": [
+        "content-index"
+      ],
+      "description": "Pick related pages from an index and store them with the document.",
+      "api": "relations-plugin"
+    },
+    {
+      "name": "publish-queue",
+      "file": "publish-queue/aurora-publish-queue.js",
+      "requires": [
+        "content-index"
+      ],
+      "description": "List scheduled documents, show which are due, and notify one endpoint.",
+      "api": "publish-queue-plugin"
+    },
+    {
+      "name": "preview",
+      "file": "preview/aurora-preview.js",
+      "requires": [
+        "content-index"
+      ],
+      "description": "Show the saved page HTML in a sandboxed preview without the editor.",
+      "api": "preview-plugin"
+    },
+    {
+      "name": "media-files",
+      "file": "media-files/aurora-media-files.js",
+      "requires": [
+        "content-index"
+      ],
+      "description": "Insert PDF, video and audio assets from a media index.",
+      "api": "media-files-plugin"
+    },
+    {
+      "name": "sitemap",
+      "file": "sitemap/aurora-sitemap.js",
+      "requires": [
+        "content-index"
+      ],
+      "description": "Build sitemap.xml and an RSS feed from a page index.",
+      "api": "sitemap-plugin"
     }
   ]
 }

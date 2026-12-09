@@ -11,6 +11,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { measureBuffer } from './compressed-size.mjs';
 import { DOC_PAGES } from './docs-pages.mjs';
+import { groupOf } from './plugin-groups.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'builder.html');
@@ -44,6 +45,8 @@ const entries = (manifest.modules || []).concat(manifest.plugins || []).map((e) 
     min,
     kind: modules.has(e.name) ? 'module' : 'plugin',
     requires: e.requires || [],
+    // A heading in the picker only; the plugin is still loaded and budgeted on its own.
+    group: modules.has(e.name) ? 'Base modules' : groupOf(e.name).name,
     content: e.content || null,
     contentFiles,
     bytes: buf.length,
@@ -68,6 +71,8 @@ const html = `<!doctype html>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
   :root { color-scheme: light dark; --fg:#1b1f24; --muted:#5b646e; --bg:#fff; --panel:#f7f8fa; --line:#e3e6ea; --accent:#4f46e5; }
+  .pick-group { margin: 1rem 0 .35rem; font-size: .82rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .pick-group:first-of-type { margin-top: .25rem; }
   @media (prefers-color-scheme: dark) { :root { --fg:#e8ebef; --muted:#9aa4b0; --bg:#14171b; --panel:#1b2027; --line:#2a3037; --accent:#a5b4fc; } }
   * { box-sizing: border-box; }
   body { margin:0; font:16px/1.6 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
@@ -207,7 +212,17 @@ const html = `<!doctype html>
     });
   }
 
+  var lastGroup = null;
   data.entries.forEach(function (e) {
+    // Related plugins share a heading, so a reader compares the CMS plugins with each other
+    // instead of scanning one alphabetical list of 36.
+    if (e.kind !== 'module' && e.group !== lastGroup) {
+      lastGroup = e.group;
+      var heading = document.createElement('h3');
+      heading.className = 'pick-group';
+      heading.textContent = e.group;
+      fieldsetFor(e.kind).appendChild(heading);
+    }
     var row = document.createElement('div');
     row.className = 'row';
     var input = document.createElement('input');

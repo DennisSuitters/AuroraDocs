@@ -34,14 +34,7 @@
     "subject": "New in store",
     "preheader": "Jackets, tees and more inside.",
     "thumb": "product-email.svg",
-    "file": "product-email.html",
-    "lang": {
-      "de": {
-        "name": "Produkt-E-Mail",
-        "subject": "Neu im Sortiment",
-        "preheader": "Jacken, Shirts und mehr."
-      }
-    }
+    "file": "product-email.html"
   },
   {
     "id": "newsletter",
@@ -50,14 +43,7 @@
     "subject": "This month at Aurora",
     "preheader": "The stories we are reading.",
     "thumb": "newsletter.svg",
-    "file": "newsletter.html",
-    "lang": {
-      "de": {
-        "name": "Newsletter",
-        "subject": "Diesen Monat bei Aurora",
-        "preheader": "Was wir gerade lesen."
-      }
-    }
+    "file": "newsletter.html"
   },
   {
     "id": "product-grid",
@@ -66,14 +52,7 @@
     "subject": "Three picks for autumn",
     "preheader": "New arrivals, chosen for you.",
     "thumb": "product-grid.svg",
-    "file": "product-grid.html",
-    "lang": {
-      "de": {
-        "name": "Produktraster",
-        "subject": "Drei Empfehlungen für den Herbst",
-        "preheader": "Neue Artikel, für Sie ausgewählt."
-      }
-    }
+    "file": "product-grid.html"
   },
   {
     "id": "announcement",
@@ -82,15 +61,7 @@
     "subject": "Doors open on 14 November",
     "preheader": "One evening, three rooms, your seat.",
     "thumb": "announcement.svg",
-    "file": "announcement.html",
-    "lang": {
-      "de": {
-        "name": "Ankündigung",
-        "subject": "Am 14. November öffnen die Türen",
-        "preheader": "Ein Abend, drei Räume, Ihr Platz.",
-        "file": "announcement.de.html"
-      }
-    }
+    "file": "announcement.html"
   },
   {
     "id": "receipt",
@@ -99,14 +70,6 @@
     "subject": "Your receipt",
     "preheader": "Order {{order_number}} · {{total}} {{currency}}",
     "thumb": "receipt.svg",
-    "file": "receipt.html",
-    "lang": {
-      "de": {
-        "name": "Beleg",
-        "subject": "Ihr Beleg",
-        "preheader": "Bestellung {{order_number}} · {{total}} {{currency}}",
-        "file": "receipt.de.html"
-      }
-    }
+    "file": "receipt.html"
   }
 ]
