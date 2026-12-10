@@ -2,7 +2,13 @@
 // The dialog is also measured at phone width in both themes with two rows and with 200 rows,
 // because an operator reads it on a phone and the list height follows the window height.
 import { chromium } from 'playwright-core';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 const BASE = process.env.AD_BASE || 'http://127.0.0.1:8765';
+const WORKER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'scripts/publish-worker.mjs');
 const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/chromium', args: ['--no-sandbox'] });
 const ctx = await b.newContext({ viewport: { width: 1280, height: 850 }, permissions: ['clipboard-read', 'clipboard-write'] });
 const p = await ctx.newPage();
@@ -36,6 +42,13 @@ const later = [
 ];
 // The live queue: the check changes these rows while the dialog is open.
 let live = [{ id: 'live1', title: 'Live one', publishAt: '2031-01-01T10:00:00Z', status: 'scheduled' }];
+// Every status the filter offers, so Draft and In review are not only labels in the list.
+const statusRows = [
+  { id: 'draft', title: 'Draft page', publishAt: '2032-01-01T10:00:00Z', status: 'draft' },
+  { id: 'review', title: 'Review page', publishAt: '2032-02-01T10:00:00Z', status: 'in-review' },
+  { id: 'sched', title: 'Scheduled page', publishAt: '2032-03-01T10:00:00Z', status: 'scheduled' },
+  { id: 'out', title: 'Out page', publishAt: '2020-01-01T10:00:00Z', status: 'published' }
+];
 // The refresh check swaps the index reply: a new due entry appears.
 let phase = 1;
 
@@ -43,7 +56,8 @@ let phase = 1;
 const fixture = () => (phase === 1 ? mixed : mixed.concat([
   { id: 'newdue', title: 'New due post', publishAt: '2022-01-01T10:00:00Z', status: 'scheduled' }
 ]));
-for (const [path, body] of [['pq-fixture', fixture], ['pq-later', () => later], ['pq-live', () => live]]) {
+for (const [path, body] of [['pq-fixture', fixture], ['pq-later', () => later], ['pq-live', () => live],
+  ['pq-status', () => statusRows]]) {
   await p.route(`**/${path}/index.json`, (route) => route.fulfill({
     status: 200, contentType: 'application/json', body: JSON.stringify(body())
   }));
@@ -78,6 +92,19 @@ const items = await p.evaluate(() => window.eds['pq-test'].getPlugin('publish-qu
 note('entries are sorted earliest first', items.map((item) => item.id).join(',') === 'published,past,past2,future,unknown',
   JSON.stringify(items.map((item) => item.id)));
 note('an unknown status falls back to scheduled', items[4].status === 'scheduled', items[4].status);
+
+// The worker must accept exactly the rows the dialog accepts: same id, title, date and URL rules.
+const parityDir = mkdtempSync(path.join(tmpdir(), 'ad-pq-parity-'));
+const parityQueue = path.join(parityDir, 'queue.json');
+writeFileSync(parityQueue, JSON.stringify(mixed));
+const parityOut = execFileSync(process.execPath, [WORKER, '--queue', parityQueue, '--dry-run',
+  '--now', '2035-01-01T00:00:00Z'], { encoding: 'utf8' });
+rmSync(parityDir, { recursive: true, force: true });
+const workerIds = parityOut.split('\n').filter((line) => line.startsWith('DRY'))
+  .map((line) => line.trim().split(/\s+/)[1]);
+const pluginDueIds = items.filter((item) => item.status === 'scheduled').map((item) => item.id);
+note('the worker and the dialog accept the same queue rows',
+  workerIds.join(',') === pluginDueIds.join(','), JSON.stringify({ workerIds, pluginDueIds }));
 
 const due = await p.evaluate(() => window.eds['pq-test'].getPlugin('publish-queue').due());
 note('due() returns only scheduled entries whose time has passed',
@@ -128,6 +155,18 @@ note('the note reports the rows the index had to skip', /6 entries were skipped/
 note('a row with a URL links to its page', dialog.link === '/blog/past/', dialog.link);
 note('a row says how far its time is from now', dialog.relative === true);
 note('the dialog names the time zone it shows', dialog.zone !== '', dialog.zone);
+const detail = await p.evaluate(() => ({
+  source: (document.querySelector('.aurora-pq-source') || {}).textContent || '',
+  droppedTitle: (document.querySelector('.aurora-pq-dropped summary') || {}).textContent || '',
+  dropped: Array.from(document.querySelectorAll('.aurora-pq-dropped li')).map((row) => row.textContent)
+}));
+note('the dialog names the index and when it was read',
+  /pq-fixture\/index\.json/.test(detail.source) && /^Read from /.test(detail.source), detail.source);
+note('the skipped rows are named with their reason',
+  /6/.test(detail.droppedTitle) && detail.dropped.length === 6
+  && detail.dropped.some((row) => /baddate/.test(row) && /missing date/.test(row))
+  && detail.dropped.some((row) => /badurl/.test(row) && /unsafe address/.test(row)),
+  JSON.stringify(detail));
 note('the count line is a polite live region', await p.evaluate(() => {
   const line = document.querySelector('.aurora-pq-due');
   return line.getAttribute('role') === 'status' && line.getAttribute('aria-live') === 'polite';
@@ -151,6 +190,15 @@ note('search narrows the list by title and hides the empty group heading',
 await p.fill('.aurora-pq-search', 'zzz');
 const empty = await p.evaluate(() => (document.querySelector('.aurora-pq-msg') || {}).textContent || '');
 note('a search with no match says so', /no entry matches/i.test(empty), empty);
+await p.fill('.aurora-pq-search', '');
+await p.fill('.aurora-pq-search', 'past2');
+const byId = await p.evaluate(() => Array.from(document.querySelectorAll('.aurora-pq-row'))
+  .filter((row) => !row.hidden).map((row) => row.getAttribute('data-id')));
+note('search finds a row by its id', byId.join(',') === 'past2', JSON.stringify(byId));
+await p.fill('.aurora-pq-search', 'example.com');
+const byUrl = await p.evaluate(() => Array.from(document.querySelectorAll('.aurora-pq-row'))
+  .filter((row) => !row.hidden).map((row) => row.getAttribute('data-id')));
+note('search finds a row by its address', byUrl.join(',') === 'past2', JSON.stringify(byUrl));
 await p.fill('.aurora-pq-search', '');
 
 await p.selectOption('.aurora-pq-filter', 'published');
@@ -412,6 +460,21 @@ note('after a reload the sent list is still known and cannot be sent again',
   remembered.disabled === true && /already has this notice/.test(remembered.title), JSON.stringify(remembered));
 await p.click('.aurora-dialog-foot .aurora-secondary');
 
+// The filter offers every status the list can show, including the two that are never due.
+await createEditor('pq-status', { pluginOptions: { publishQueue: { index: BASE + '/pq-status/index.json' } } });
+await p.evaluate(() => window.eds['pq-status'].runCommand('publishQueue'));
+await p.waitForSelector('.aurora-pq-row', { timeout: 5000 });
+await p.selectOption('.aurora-pq-filter', 'draft');
+const draftRows = await p.evaluate(() => Array.from(document.querySelectorAll('.aurora-pq-row'))
+  .filter((row) => !row.hidden).map((row) => row.getAttribute('data-id')));
+await p.selectOption('.aurora-pq-filter', 'in-review');
+const reviewRows = await p.evaluate(() => Array.from(document.querySelectorAll('.aurora-pq-row'))
+  .filter((row) => !row.hidden).map((row) => row.getAttribute('data-id')));
+note('the filter can show Draft and In review rows on their own',
+  draftRows.join(',') === 'draft' && reviewRows.join(',') === 'review',
+  JSON.stringify({ draftRows, reviewRows }));
+await p.click('.aurora-dialog-foot .aurora-secondary');
+
 // The badge is the only due count when no dialog is open, so it must follow the clock by itself.
 const soon = Date.now() + 2500;
 await p.route('**/pq-badge/index.json', (route) => route.fulfill({
@@ -576,6 +639,181 @@ const hugeDue = await p.evaluate(() => Array.from(document.querySelectorAll('.au
   .filter((row) => !row.hidden).length);
 note('the Due filter over 1000 entries keeps the 100 due rows', hugeDue === 100, String(hugeDue));
 await p.click('.aurora-dialog-foot .aurora-secondary');
+
+// An open dialog must follow the clock: an entry that falls due moves to the Due group.
+const tickSoon = Date.now() + 2500;
+await p.route('**/pq-tick/index.json', (route) => route.fulfill({
+  status: 200, contentType: 'application/json',
+  body: JSON.stringify([{ id: 'tick', title: 'Ticks while open', publishAt: new Date(tickSoon).toISOString(), status: 'scheduled' }])
+}));
+await createEditor('pq-tick', { pluginOptions: { publishQueue: { index: BASE + '/pq-tick/index.json' } } });
+await p.evaluate(() => window.eds['pq-tick'].runCommand('publishQueue'));
+await p.waitForSelector('.aurora-pq-row', { timeout: 5000 });
+const tickBefore = await p.evaluate(() => (document.querySelector('.aurora-pq-due') || {}).textContent || '');
+await p.waitForFunction(() => /1 due now/.test((document.querySelector('.aurora-pq-due') || {}).textContent || ''),
+  null, { timeout: 8000 }).catch(() => {});
+const tickAfter = await p.evaluate(() => ({
+  due: (document.querySelector('.aurora-pq-due') || {}).textContent || '',
+  inDue: !!document.querySelectorAll('.aurora-pq-list')[0].querySelector('.aurora-pq-row[data-id="tick"]')
+}));
+note('an open dialog moves an entry to Due when its time arrives',
+  /0 due now/.test(tickBefore) && /1 due now/.test(tickAfter.due) && tickAfter.inDue,
+  JSON.stringify({ tickBefore, tickAfter }));
+await p.click('.aurora-dialog-foot .aurora-secondary');
+
+// A wrong browser clock must not choose the due set; the reply's Date header is the anchor.
+const clockAt = Date.now();
+await p.route('**/pq-clock/index.json', (route) => route.fulfill({
+  status: 200, contentType: 'application/json',
+  headers: { Date: new Date(clockAt + 600000).toUTCString() },
+  body: JSON.stringify([{ id: 'clock', title: 'Clock page',
+    publishAt: new Date(clockAt + 300000).toISOString(), status: 'scheduled' }])
+}));
+await createEditor('pq-clock', { pluginOptions: { publishQueue: { index: BASE + '/pq-clock/index.json' } } });
+await p.evaluate(() => window.eds['pq-clock'].runCommand('publishQueue'));
+await p.waitForSelector('.aurora-pq-row', { timeout: 5000 });
+const clock = await p.evaluate(() => ({
+  line: (document.querySelector('.aurora-pq-clock') || {}).textContent || '',
+  due: (document.querySelector('.aurora-pq-due') || {}).textContent || ''
+}));
+note('a browser clock behind the server is named, and due follows the server time',
+  /behind the server/.test(clock.line) && /1 due now/.test(clock.due), JSON.stringify(clock));
+await p.click('.aurora-dialog-foot .aurora-secondary');
+
+// The source age is elapsed local time, so a server offset must not make a fresh read look old.
+const freshAt = Date.now();
+await p.route('**/pq-stale/index.json', (route) => route.fulfill({
+  status: 200, contentType: 'application/json',
+  headers: { Date: new Date(freshAt + 600000).toUTCString() },
+  body: JSON.stringify([{ id: 'stale', title: 'Stale page',
+    publishAt: new Date(freshAt + 3600000).toISOString(), status: 'scheduled' }])
+}));
+await createEditor('pq-stale', { pluginOptions: { publishQueue: {
+  index: BASE + '/pq-stale/index.json', staleMs: 60000
+} } });
+await p.evaluate(() => window.eds['pq-stale'].runCommand('publishQueue'));
+await p.waitForSelector('.aurora-pq-row', { timeout: 5000 });
+const fresh = await p.evaluate(() => ({
+  source: (document.querySelector('.aurora-pq-source') || {}).textContent || '',
+  clock: (document.querySelector('.aurora-pq-clock') || {}).textContent || ''
+}));
+note('a server time offset does not make a fresh read look old',
+  /^Read from /.test(fresh.source) && !/out of date/.test(fresh.source)
+  && /behind the server/.test(fresh.clock), JSON.stringify(fresh));
+await p.click('.aurora-dialog-foot .aurora-secondary');
+
+// A failed read is not an empty queue: the API must say so.
+await createEditor('pq-missing', { pluginOptions: { publishQueue: { index: BASE + '/pq-missing/index.json' } } });
+const missing = await p.evaluate(async () => {
+  const api = window.eds['pq-missing'].getPlugin('publish-queue');
+  return { list: await api.list(), refresh: await api.refresh(), due: await api.due() };
+});
+note('list(), refresh() and due() resolve null after a failed read',
+  missing.list === null && missing.refresh === null && missing.due === null, JSON.stringify(missing));
+
+// A retry after a lost reply must carry the same notice id, so a host can ignore the repeat.
+const retryIds = [];
+let retryPosts = 0;
+await p.route('**/pq-retry-endpoint', (route) => {
+  retryPosts++;
+  const body = route.request().postDataJSON();
+  retryIds.push(body.noticeId);
+  route.fulfill({ status: retryPosts === 1 ? 500 : 200, contentType: 'application/json',
+    body: JSON.stringify({ ok: retryPosts !== 1 }) });
+});
+await createEditor('pq-retry', { pluginOptions: { publishQueue: {
+  index: BASE + '/pq-fixture/index.json', endpoint: BASE + '/pq-retry-endpoint'
+} } });
+const retryFirst = await p.evaluate(() => window.eds['pq-retry'].getPlugin('publish-queue').notify());
+const retrySecond = await p.evaluate(() => window.eds['pq-retry'].getPlugin('publish-queue').notify());
+note('a retry after a failed notice carries the same notice id',
+  retryFirst === false && retrySecond === true && retryIds.length === 2 && retryIds[0] === retryIds[1],
+  JSON.stringify({ retryFirst, retrySecond, retryIds }));
+
+// notify() must read the index again, not send a list cached when the page opened.
+let freshRows = [{ id: 'fresh1', title: 'Fresh one', publishAt: '2020-01-01T10:00:00Z', status: 'scheduled' }];
+let freshBody = null;
+await p.route('**/pq-fresh/index.json', (route) => route.fulfill({
+  status: 200, contentType: 'application/json', body: JSON.stringify(freshRows)
+}));
+await p.route('**/pq-fresh-endpoint', (route) => {
+  freshBody = route.request().postDataJSON();
+  route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' });
+});
+await createEditor('pq-fresh', { pluginOptions: { publishQueue: {
+  index: BASE + '/pq-fresh/index.json', endpoint: BASE + '/pq-fresh-endpoint'
+} } });
+freshRows = freshRows.concat([{ id: 'fresh2', title: 'Fresh two', publishAt: '2021-01-01T10:00:00Z', status: 'scheduled' }]);
+const freshSent = await p.evaluate(() => window.eds['pq-fresh'].getPlugin('publish-queue').notify());
+note('notify() reads the index again before it sends',
+  freshSent === true && freshBody && freshBody.due.length === 2, JSON.stringify(freshBody));
+
+// A large due list sends ids only, so the POST stays small.
+const many = Array.from({ length: 201 }, (_, i) => ({
+  id: 'many-' + i, title: 'Many ' + i, publishAt: '2020-01-01T10:00:00Z', status: 'scheduled'
+}));
+let compactBody = null;
+await p.route('**/pq-many/index.json', (route) => route.fulfill({
+  status: 200, contentType: 'application/json', body: JSON.stringify(many)
+}));
+await p.route('**/pq-compact-endpoint', (route) => {
+  compactBody = route.request().postDataJSON();
+  route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' });
+});
+await createEditor('pq-many', { pluginOptions: { publishQueue: {
+  index: BASE + '/pq-many/index.json', endpoint: BASE + '/pq-compact-endpoint'
+} } });
+const manySent = await p.evaluate(() => window.eds['pq-many'].getPlugin('publish-queue').notify());
+note('a notice over 200 due entries carries ids instead of every field',
+  manySent === true && compactBody && compactBody.compact === true
+  && Array.isArray(compactBody.ids) && compactBody.ids.length === 201
+  && compactBody.total === 201 && compactBody.due === undefined, JSON.stringify(compactBody && compactBody.ids && compactBody.ids.length));
+
+// A very large index is capped, so the DOM cannot grow without a limit.
+const capRows = Array.from({ length: 1200 }, (_, i) => ({
+  id: 'cap-' + i, title: 'Cap ' + i, publishAt: '2035-01-01T10:00:00Z', status: 'scheduled'
+}));
+await p.route('**/pq-cap/index.json', (route) => route.fulfill({
+  status: 200, contentType: 'application/json', body: JSON.stringify(capRows)
+}));
+await createEditor('pq-cap', { pluginOptions: { publishQueue: {
+  index: BASE + '/pq-cap/index.json', maxRows: 500
+} } });
+await p.evaluate(() => window.eds['pq-cap'].runCommand('publishQueue'));
+await p.waitForFunction(() => document.querySelectorAll('.aurora-pq-row').length === 500, null,
+  { timeout: 15000 }).catch(() => {});
+const capped = await p.evaluate(() => ({
+  rows: document.querySelectorAll('.aurora-pq-row').length,
+  note: (document.querySelector('.aurora-pq-note') || {}).textContent || ''
+}));
+note('an index above maxRows is capped and says how many rows it shows',
+  capped.rows === 500 && /first 500 of 1200/.test(capped.note), JSON.stringify(capped));
+await p.click('.aurora-dialog-foot .aurora-secondary');
+
+// A tab that comes back must learn that the host published the entry while it was away.
+let focusRows = [{ id: 'focus1', title: 'Focus page', publishAt: '2020-01-01T10:00:00Z', status: 'scheduled' }];
+await p.route('**/pq-focus/index.json', (route) => route.fulfill({
+  status: 200, contentType: 'application/json', body: JSON.stringify(focusRows)
+}));
+await createEditor('pq-focus', { pluginOptions: { publishQueue: { index: BASE + '/pq-focus/index.json' } } });
+await p.waitForFunction(() => {
+  const node = document.querySelector('#pq-focus .aurora-pq-badge');
+  return node && node.hidden === false && node.textContent === '1';
+}, null, { timeout: 5000 });
+focusRows = [];
+// A focus during create is possible; the listener ignores a second read within a second.
+await p.waitForTimeout(1200);
+await p.evaluate(() => window.dispatchEvent(new Event('focus')));
+await p.waitForFunction(() => {
+  const node = document.querySelector('#pq-focus .aurora-pq-badge');
+  return node && node.hidden === true;
+}, null, { timeout: 5000 }).catch(() => {});
+const focusBadge = await p.evaluate(() => {
+  const node = document.querySelector('#pq-focus .aurora-pq-badge');
+  return { hidden: node.hidden, text: node.textContent };
+});
+note('a focus read clears a badge the host has already published',
+  focusBadge.hidden === true, JSON.stringify(focusBadge));
 
 // Phone width in both themes: nothing may overflow the dialog, the Due mark must stay inside it,
 // and no heading, list tool, zone line or footer button may break its label in half. The same

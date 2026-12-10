@@ -6,9 +6,13 @@
  * `requires` and calls the global:
  *
  *   AuroraContentIndex.load(url)        Promise of parsed JSON, or null on any failure
+ *   AuroraContentIndex.read(url)        Promise of { data, at, serverAt }, or null; `serverAt` is
+ *                                       the reply's Date header, 0 when it is absent or unreadable
  *   AuroraContentIndex.rows(data, key)  the array in an index reply: data itself, or data[key]
- *   AuroraContentIndex.source(read, parse)  one cached index read; a failed read is not cached,
- *                                       and a late reply resolves like the newer read
+ *   AuroraContentIndex.source(read, parse, meta)  one cached index read; a failed read is not
+ *                                       cached, and a late reply resolves like the newer read.
+ *                                       With `meta`, `read` returns the shape `read(url)` does, and
+ *                                       `at()`/`serverAt()` report the last successful read.
  *   AuroraContentIndex.text(v, max)     trimmed string, capped at max characters
  *   AuroraContentIndex.id(v)            true for a simple id: a-z, 0-9, _ and -
  *   AuroraContentIndex.sitePath(v, okEmpty)  a /path or an absolute http(s) URL
@@ -101,30 +105,53 @@
     return AuroraDocs.escapeText(value);
   }
 
-  /** Reads one same-origin JSON file; a network, status or parse failure resolves to null. */
-  function load(url) {
+  /**
+   * Reads one same-origin JSON file and keeps when it was read. A network, status or parse
+   * failure resolves to null. `serverAt` comes from the reply's Date header, so a caller can tell
+   * a wrong browser clock from the server's time; it is 0 when the header is missing.
+   */
+  function read(url) {
     return fetch(url, { credentials: 'same-origin', cache: 'no-cache' })
       .then(function (response) {
         if (!response.ok) throw new Error('HTTP ' + response.status);
-        return response.json();
+        var at = Date.now();
+        var header = response.headers.get('date');
+        var serverAt = header ? Date.parse(header) : NaN;
+        return response.json().then(function (data) {
+          return { data: data, at: at, serverAt: isNaN(serverAt) ? 0 : serverAt };
+        });
       })
       .catch(function () { return null; });
   }
 
+  /** Reads one same-origin JSON file; a network, status or parse failure resolves to null. */
+  function load(url) {
+    return read(url).then(function (reply) { return reply ? reply.data : null; });
+  }
+
   /**
    * One cached read of an index. `read` resolves the reply and `parse` turns it into rows; a
-   * failed read (`null`) is not cached, so the next open tries again.
+   * failed read (`null`) is not cached, so the next open tries again. With `meta`, `read` returns
+   * `{ data, at, serverAt }` instead of the data itself, and the last successful times are kept.
    */
-  function source(read, parse) {
-    var list = null, loading = null, seq = 0;
+  function source(read, parse, meta) {
+    var list = null, loading = null, seq = 0, readAt = 0, serverAt = 0;
     function load() {
       if (list) return Promise.resolve(list);
       if (loading) return loading;
       var mine = ++seq;
-      loading = read().then(function (data) {
+      loading = read().then(function (reply) {
         // A later read owns the cache: an old reply cannot replace its list or its result.
         if (mine !== seq) return loading;
-        if (data === null) { loading = null; return null; }
+        var data = meta && reply ? reply.data : reply;
+        if (data === null || data === undefined) { loading = null; return null; }
+        if (meta && reply) {
+          readAt = reply.at || readAt;
+          serverAt = reply.serverAt || 0;
+        } else {
+          readAt = Date.now();
+          serverAt = 0;
+        }
         list = parse(data);
         return list;
       });
@@ -133,6 +160,8 @@
     return {
       load: load,
       rows: function () { return list; },
+      at: function () { return readAt; },
+      serverAt: function () { return serverAt; },
       refresh: function () { list = null; loading = null; return load(); }
     };
   }
@@ -298,6 +327,7 @@
     folderOf: folderOf,
     escapeHtml: escapeHtml,
     load: load,
+    read: read,
     source: source,
     picker: picker
   };

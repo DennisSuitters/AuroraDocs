@@ -1523,31 +1523,53 @@ With `pluginOptions.workflow.lockStatuses` (default `['in-review']`), the editor
   due when its `publishAt` has passed. `publishAt` must be an ISO date-time with a zone
   (`2030-01-01T09:00:00Z` or `2030-01-01T10:00:00+01:00`). A value without a zone would be read in
   the reader's own zone, so two operators would disagree on what is due, and the row is dropped. A
-  row with a bad id, title, URL or date, or a duplicate id, is dropped too, and the dialog says how
-  many rows the index had to skip.
+  row with a bad id, title, URL or date, or a duplicate id, is dropped too. The dialog says how
+  many rows it skipped and lists each one with the reason (unsafe id, duplicate, missing title,
+  missing date or zone, unsafe address). `scripts/publish-worker.mjs` applies the same rules, and a
+  check runs both on one fixture, so the queue and the publishing job cannot disagree about which
+  rows exist.
 
-  The dialog shows the due count, a filter (All, Due now, Scheduled, Published), a title search and
-  a **Refresh** button, and it reads the index again each time it opens. Due entries come first
-  under a **Due now** heading, then the rest under **Later**, each group earliest first, so the
-  operator sees the work that needs attention first. A row shows its title as a link when the entry
-  has a `url`, its status, the exact time and how far that time is from now (`3 weeks ago`).
-  Published entries are hidden by default and the dialog says how many it hides. **Copy due list**
-  puts the due titles, times and page addresses on the clipboard. The two lists scroll on their own
-  and give up height until the dialog fits the window, and they are measured again when the window
-  is resized while the dialog is open, so a few hundred entries never push the footer off the screen
-  or disappear below the fold. A redraw keeps each list where the operator scrolled it, and each
-  list takes keyboard focus so a long queue scrolls without a mouse and a screen reader can read it
-  row by row. The badge in the status bar follows the clock with no dialog open, and a hidden tab
-  does not read the index on the timer.
+  The dialog shows the due count, a filter (All, Due now, Draft, In review, Scheduled, Published), a
+  search over the title, id and address, and a **Refresh** button, and it reads the index again each
+  time it opens. Due entries come first under a **Due now** heading, then the rest under **Later**,
+  each group earliest first, so the operator sees the work that needs attention first. A row shows
+  its title as a link when the entry has a `url`, its status, the exact time and how far that time
+  is from now (`3 weeks ago`). Published entries are hidden by default and the dialog says how many
+  it hides. **Copy due list** puts the due titles, times and page addresses on the clipboard. The two
+  lists scroll on their own and give up height until the dialog fits the window, and they are
+  measured again when the window is resized while the dialog is open, so a few hundred entries never
+  push the footer off the screen or disappear below the fold. A redraw keeps each list where the
+  operator scrolled it, and each list takes keyboard focus so a long queue scrolls without a mouse
+  and a screen reader can read it row by row.
+
+  The dialog stays current while it is open: it repaints when the next entry falls due and updates
+  the relative times every 30 seconds, so a row does not sit under **Later** after its time. A read
+  shows the index it came from and when, and marks the list old after `staleMs`. If the reply's
+  `Date` header differs from the browser clock by a minute or more, the dialog names the difference
+  and uses the server time for **due**, so a laptop with a wrong clock cannot publish early. The
+  badge follows the clock with no dialog open, a hidden tab does not read the index on the timer, and
+  the badge is read again when the tab comes back, so an entry the host published while the tab was
+  hidden leaves the count.
+
+  A very large group is capped at `maxRows` (1000 by default); the dialog says how many of how many
+  it shows and the search narrows the rest. The cap keeps the DOM small on a queue with thousands of
+  rows.
 
   **Notify next step** is enabled only when `pluginOptions.publishQueue.endpoint` is set and
-  something is due. The first click asks and the second sends, then it POSTs
-  `{ due: [...], noticeId: '...' }` as JSON. The prompt expires after `confirmMs`, and a notice that
-  takes longer than `notifyMs` is aborted so the button can be used again. The page remembers the
-  list it sent in this tab and does not send the same one again until it changes, also after a
-  reload, so a host sees a repeated `noticeId` only on a retry. The request carries no secret: the
-  page is public, so authenticate the browser with a session cookie and add any bearer token on your
-  server. The plugin never publishes anything itself.
+  something is due. The first click asks and the second sends. Before it sends, the plugin reads the
+  index again, so a cancelled entry is not in the notice. The POST carries `{ due: [...], noticeId }`
+  as JSON. Above 200 due entries it carries `{ ids: [...], total, compact: true }` instead, which a
+  host with the index can use as it is. The prompt expires after `confirmMs`, and a notice that takes
+  longer than `notifyMs` is aborted so the button can be used again. `noticeId` is built from the
+  endpoint and the due list, not the clock, so a retry after a timeout carries the same id and the
+  host can ignore the repeat; the reference host records it under `notices.json`. The page also
+  remembers the list it sent in this tab and does not send the same one again until it changes, also
+  after a reload.
+
+  The request carries no secret: the page is public, so authenticate the browser with a session
+  cookie and add any bearer token on your server. A cross-origin `endpoint` gets no cookie, because
+  the POST uses `credentials: 'same-origin'`; the dialog warns about that. The plugin never publishes
+  anything itself.
 
   Options under `pluginOptions.publishQueue`:
 
@@ -1559,11 +1581,14 @@ With `pluginOptions.workflow.lockStatuses` (default `['in-review']`), the editor
   | `refreshMs` | number | `0` | Milliseconds between reads while the dialog is open; below 1000 turns it off. |
   | `confirmMs` | number | `10000` | How long the second-click prompt waits before it resets; below 1000 is raised to 1000. |
   | `notifyMs` | number | `10000` | How long a notice POST may take before it is aborted; below 250 is raised to 250. |
+  | `staleMs` | number | `900000` | How old a successful read may be before the dialog calls it old; below 60000 is raised to 60000. |
+  | `maxRows` | number | `1000` | Rows drawn per group; below 50 is raised to 50. The rest are reachable through the search and the note says how many are shown. |
 
-  The API is `list()`, `due(now?)`, `refresh()` and `notify()`, and a successful POST emits
+  The API is `list()`, `due(now?)`, `refresh()` and `notify()`. A failed read resolves `null`, not
+  `[]`, so a host can tell a broken index from an empty queue. A successful POST emits
   `publish-queue:notify` with `{ due, noticeId }`. `notify()` resolves `false` with no endpoint, with
-  nothing due, when the due list has not changed since the last notice, or when the POST fails or
-  times out.
+  nothing due, when the due list has not changed since the last notice, when the index cannot be
+  read, or when the POST fails or times out.
 
 ### Preview plugin
 

@@ -42,7 +42,9 @@ const queue = [
   { id: 'flaky', title: 'Flaky page', publishAt: '2020-04-01T00:00:00Z', status: 'scheduled', url: '/flaky/' },
   { id: 'future', title: 'Future page', publishAt: '2035-01-01T00:00:00Z', status: 'scheduled', url: '/future/' },
   { id: 'published', title: 'Old page', publishAt: '2020-01-01T00:00:00Z', status: 'published', url: '/old/' },
-  { id: 'Bad Id', title: 'Bad id', publishAt: '2020-01-01T00:00:00Z', status: 'scheduled' }
+  { id: 'Bad Id', title: 'Bad id', publishAt: '2020-01-01T00:00:00Z', status: 'scheduled' },
+  // The dialog drops a date without a zone; the worker must drop it too.
+  { id: 'nozone', title: 'No zone', publishAt: '2020-01-01T00:00:00', status: 'scheduled' }
 ];
 await writeFile(queuePath, JSON.stringify(queue));
 
@@ -71,7 +73,8 @@ note('the first run publishes the due item and reports the failures',
 note('a permanent reply stops the item and the run exits 3',
   first.status === 3 && /STOP  bad  HTTP 422/.test(first.stdout), 'exit=' + first.status + ' ' + first.stdout.trim());
 note('future, published and invalid entries are not sent',
-  firstIds.indexOf('future') < 0 && firstIds.indexOf('published') < 0 && firstIds.indexOf('Bad Id') < 0,
+  firstIds.indexOf('future') < 0 && firstIds.indexOf('published') < 0 && firstIds.indexOf('Bad Id') < 0
+  && firstIds.indexOf('nozone') < 0,
   JSON.stringify(firstIds));
 note('the request carries the bearer token and a publish time',
   posts.length === 4 && posts.every((post) => post.authorization === 'Bearer secret')
@@ -144,6 +147,26 @@ note('a live lock stops a second run', locked.status === 2 && /another publish r
 note('a dry run ignores the lock', dryLocked.status === 3 && /dry run/.test(dryLocked.stdout)
   && !/another publish run/.test(dryLocked.stderr),
   'exit=' + dryLocked.status + ' ' + dryLocked.stdout.trim());
+
+// --update-queue marks a published id in the queue, so the dialog and its badge stop showing it.
+const updatePath = path.join(dir, 'update-queue.json');
+const updateState = path.join(dir, 'update-state.json');
+await writeFile(updatePath, JSON.stringify({ items: [
+  { id: 'up', title: 'Update me', publishAt: '2020-01-01T00:00:00Z', status: 'scheduled', url: '/up/' },
+  { id: 'stay', title: 'Stay scheduled', publishAt: '2035-01-01T00:00:00Z', status: 'scheduled' }
+] }));
+const updateRun = await run(['--queue', updatePath, '--state', updateState, '--update-queue']);
+const updatedQueue = JSON.parse(await readFile(updatePath, 'utf8'));
+note('--update-queue marks a published entry in the queue file',
+  updateRun.status === 0 && updatedQueue.items[0].status === 'published'
+  && updatedQueue.items[1].status === 'scheduled' && /QUEUE up  marked published/.test(updateRun.stdout),
+  'exit=' + updateRun.status + ' ' + JSON.stringify(updatedQueue.items.map((row) => row.status)));
+const beforeUpdateAgain = posts.length;
+const updateAgain = await run(['--queue', updatePath, '--state', updateState, '--update-queue']);
+note('an entry marked published is not sent again',
+  updateAgain.status === 0 && posts.length === beforeUpdateAgain
+  && posts.filter((post) => post.body.id === 'up').length === 1,
+  'posts=' + posts.length + ' exit=' + updateAgain.status);
 
 await new Promise((resolve) => server.close(resolve));
 await rm(dir, { recursive: true, force: true });

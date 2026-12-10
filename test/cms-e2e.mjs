@@ -126,6 +126,48 @@ try {
       && after.json.page.updatedAt !== first.json.page.updatedAt,
     JSON.stringify(after.json).slice(0, 240));
   check('the page made no script error', errors.length === 0, errors.join(' | '));
+
+  // The publish hook: the worker marks one page published, and the notice hook records an id once.
+  const pub = { id: 'pub-1', html: '<p>Publish me</p>', data: {
+    'cms.workflow': { status: 'scheduled', publishAt: '2026-01-01T00:00:00Z', reviewer: 'Ada', note: '', audit: [] }
+  } };
+  const createdPub = await fetch(cms.url + '/api/pages/pub-1', {
+    method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(pub)
+  });
+  check('the host stores a page with a workflow state', createdPub.status === 200, createdPub.status);
+  const published = await fetch(cms.url + '/api/publish', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ id: 'pub-1', publishedAt: '2026-01-01T00:00:00Z' })
+  });
+  const publishedBody = await published.json();
+  check('POST /api/publish marks the page published',
+    published.status === 200 && publishedBody.ok === true, JSON.stringify(publishedBody));
+  const afterPublish = await (await fetch(cms.url + '/api/pages/pub-1')).json();
+  const workflow = afterPublish.page.data['cms.workflow'];
+  check('the publish hook writes the status and an audit row',
+    workflow.status === 'published' && workflow.audit.length === 1
+    && workflow.audit[0].from === 'scheduled' && workflow.audit[0].to === 'published',
+    JSON.stringify(workflow));
+
+  const notice = await fetch(cms.url + '/api/notify', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ noticeId: 'notice-1', due: [{ id: 'pub-1' }] })
+  });
+  const noticeBody = await notice.json();
+  const againNotice = await fetch(cms.url + '/api/notify', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ noticeId: 'notice-1', due: [{ id: 'pub-1' }] })
+  });
+  const againBody = await againNotice.json();
+  check('POST /api/notify records a notice and ignores its repeat',
+    notice.status === 200 && noticeBody.count === 1
+    && againNotice.status === 200 && againBody.duplicate === true, JSON.stringify({ noticeBody, againBody }));
+  const compact = await fetch(cms.url + '/api/notify', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ noticeId: 'notice-2', ids: ['pub-1'], total: 1, compact: true })
+  });
+  check('the notice hook accepts the compact ids form', compact.status === 200,
+    compact.status);
 } finally {
   await browser.close();
   await new Promise((resolve) => server.close(resolve));

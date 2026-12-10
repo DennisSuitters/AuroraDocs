@@ -8,16 +8,24 @@
  *
  * Options (pluginOptions.publishQueue): `index`, `endpoint`, `timeZone` (an IANA name for the
  * times the dialog shows), `refreshMs` (re-read the index while the dialog is open; 0 is off),
- * `confirmMs` (how long the second click waits) and `notifyMs` (how long a notice may take).
+ * `confirmMs` (how long the second click waits), `notifyMs` (how long a notice may take),
+ * `staleMs` (when the dialog calls its read old) and `maxRows` (rows per group; 1000 by default).
  * Published entries are hidden until the dialog's filter asks for them.
  *
  * The notice carries no secret. A page and its script are public, so a bearer token in the
  * options is readable by anyone. A host that needs one must authenticate the browser with a
- * session cookie and add the token on its own server. Each notice adds a `noticeId` so a host can
- * spot a repeat, and the page will not send the same due list twice until it changes, also after
- * a reload in the same tab.
+ * session cookie and add the token on its own server. A cross-origin endpoint receives no cookie;
+ * the dialog says so. Each notice adds a `noticeId` built from the endpoint and the due list, so a
+ * retry after a timeout carries the same id and the host can ignore it. Above 200 due entries the
+ * POST carries `{ ids, total, compact: true }` instead of the full rows. The page will not send
+ * the same due list twice until it changes, also after a reload in the same tab.
  *
- * API (editor.getPlugin('publish-queue')): list(), due(now?), refresh(), notify().
+ * The dialog shows the index it read and when, warns when the browser clock differs from the
+ * server's `Date` header, names the rows the index dropped, and keeps its due count current while
+ * it stays open.
+ *
+ * API (editor.getPlugin('publish-queue')): list(), due(now?), refresh(), notify(). A failed read
+ * resolves `null`, not an empty list, so a host can tell it apart from "nothing is due".
  * Event: publish-queue:notify ({ due, noticeId }).
  */
 (function (AuroraDocs) {
@@ -29,7 +37,7 @@
       publishQueueTitle: 'Publish queue',
       publishQueueDue: '{count} due now',
       publishQueueSearch: 'Search the queue',
-      publishQueueSearchPlaceholder: 'Search by title',
+      publishQueueSearchPlaceholder: 'Search by title, id or address',
       publishQueueLoading: 'Loading the queue…',
       publishQueueEmpty: 'Nothing is scheduled. The host runs the publishing job; add entries to the queue index to see them here.',
       publishQueueNoResults: 'No entry matches your search.',
@@ -62,17 +70,29 @@
       publishQueuePublished: 'Published',
       publishQueueSkippedOne: '1 entry was skipped: each needs a safe id, a title, a date with a time zone and a safe URL.',
       publishQueueSkipped: '{count} entries were skipped: each needs a safe id, a title, a date with a time zone and a safe URL.',
+      publishQueueSkippedTitle: 'Skipped rows',
+      publishQueueReasonId: 'unsafe or missing id',
+      publishQueueReasonDuplicate: 'duplicate id',
+      publishQueueReasonTitle: 'missing title',
+      publishQueueReasonDate: 'missing date or time zone',
+      publishQueueReasonUrl: 'unsafe address',
       publishQueueHiddenOne: '1 published entry is hidden.',
       publishQueueHidden: '{count} published entries are hidden.',
+      publishQueueCapped: 'Showing the first {shown} of {total} entries. Use search to narrow the list.',
       publishQueueZone: 'Times are in {zone}.',
-      publishQueueNoZone: 'Times use the browser time zone.'
+      publishQueueNoZone: 'Times use the browser time zone.',
+      publishQueueSource: 'Read from {index} at {time}.',
+      publishQueueSourceOld: 'The list may be out of date.',
+      publishQueueClockBehind: 'The browser clock is {minutes} minutes behind the server. Times may be wrong.',
+      publishQueueClockAhead: 'The browser clock is {minutes} minutes ahead of the server. Times may be wrong.',
+      publishQueueCrossOrigin: 'The endpoint is on another site, so the notice carries no session cookie.'
     },
     de: {
       publishQueueBtn: 'Veröffentlichungsliste',
       publishQueueTitle: 'Veröffentlichungsliste',
       publishQueueDue: '{count} jetzt fällig',
       publishQueueSearch: 'Liste durchsuchen',
-      publishQueueSearchPlaceholder: 'Nach Titel suchen',
+      publishQueueSearchPlaceholder: 'Nach Titel, ID oder Adresse suchen',
       publishQueueLoading: 'Liste wird geladen…',
       publishQueueEmpty: 'Nichts ist geplant. Der Host führt den Job aus; Einträge stehen in der Indexdatei.',
       publishQueueNoResults: 'Kein Eintrag passt zur Suche.',
@@ -105,10 +125,22 @@
       publishQueuePublished: 'Veröffentlicht',
       publishQueueSkippedOne: '1 Eintrag wurde übersprungen: nötig sind eine sichere ID, ein Titel, ein Datum mit Zeitzone und eine sichere URL.',
       publishQueueSkipped: '{count} Einträge wurden übersprungen: nötig sind eine sichere ID, ein Titel, ein Datum mit Zeitzone und eine sichere URL.',
+      publishQueueSkippedTitle: 'Übersprungene Zeilen',
+      publishQueueReasonId: 'ungültige oder fehlende ID',
+      publishQueueReasonDuplicate: 'doppelte ID',
+      publishQueueReasonTitle: 'fehlender Titel',
+      publishQueueReasonDate: 'fehlendes Datum oder fehlende Zeitzone',
+      publishQueueReasonUrl: 'unsichere Adresse',
       publishQueueHiddenOne: '1 veröffentlichter Eintrag ist ausgeblendet.',
       publishQueueHidden: '{count} veröffentlichte Einträge sind ausgeblendet.',
+      publishQueueCapped: 'Die ersten {shown} von {total} Einträgen werden angezeigt. Nutzen Sie die Suche.',
       publishQueueZone: 'Zeiten in {zone}.',
-      publishQueueNoZone: 'Zeiten nutzen die Zeitzone des Browsers.'
+      publishQueueNoZone: 'Zeiten nutzen die Zeitzone des Browsers.',
+      publishQueueSource: 'Gelesen aus {index} um {time}.',
+      publishQueueSourceOld: 'Die Liste ist möglicherweise veraltet.',
+      publishQueueClockBehind: 'Die Uhr des Browsers ist {minutes} Minuten hinter dem Server. Zeiten können falsch sein.',
+      publishQueueClockAhead: 'Die Uhr des Browsers ist {minutes} Minuten vor dem Server. Zeiten können falsch sein.',
+      publishQueueCrossOrigin: 'Der Endpunkt liegt auf einer anderen Website. Die Meldung enthält kein Sitzungs-Cookie.'
     }
   };
 
@@ -120,9 +152,21 @@
     scheduled: 'publishQueueScheduled',
     published: 'publishQueuePublished'
   };
+  var REASON_LABEL = {
+    id: 'publishQueueReasonId',
+    duplicate: 'publishQueueReasonDuplicate',
+    title: 'publishQueueReasonTitle',
+    date: 'publishQueueReasonDate',
+    url: 'publishQueueReasonUrl'
+  };
   // A date-time without a zone would be read in the reader's zone, so two operators would see
   // different due sets. Such a row is dropped like any other bad row.
   var ZONE = /(?:[zZ]|[+-]\d{2}:\d{2})$/;
+  var MAX_ROWS = 1000;
+  var STALE_MS = 15 * 60 * 1000;
+  var CLOCK_MS = 60 * 1000;
+  // Above this many due entries, a notice sends their ids instead of every field.
+  var NOTICE_IDS_AT = 200;
 
   function make(tag, attrs) { return AuroraContentIndex.make(tag, attrs); }
   function text(value, max) { return AuroraContentIndex.text(value, max); }
@@ -132,19 +176,25 @@
 
   function hasZone(value) { return typeof value === 'string' && ZONE.test(value.trim()); }
 
-  /** The rows, their sort, and how many rows the index had to drop. */
+  /** The rows, their sort, and the rows the index had to drop with the reason. */
   function normalise(data) {
     var rows = AuroraContentIndex.rows(data, 'items');
     var seen = Object.create(null);
-    var items = rows.filter(function (row) {
-      if (!row || typeof row !== 'object') return false;
-      if (!safeId(row.id) || seen[String(row.id).toLowerCase()]) return false;
-      if (typeof row.title !== 'string' || !row.title.trim()) return false;
-      if (!hasZone(row.publishAt) || isNaN(Date.parse(row.publishAt))) return false;
-      if (!safeUrl(row.url)) return false;
+    var drops = [];
+    var items = [];
+    function drop(row, reason) {
+      var id = row && typeof row === 'object' && row.id !== undefined && row.id !== null
+        ? text(row.id, 64) : '';
+      drops.push({ id: id, reason: reason });
+    }
+    rows.forEach(function (row) {
+      if (!row || typeof row !== 'object') { drop(row, 'id'); return; }
+      if (!safeId(row.id)) { drop(row, 'id'); return; }
+      if (seen[String(row.id).toLowerCase()]) { drop(row, 'duplicate'); return; }
+      if (typeof row.title !== 'string' || !row.title.trim()) { drop(row, 'title'); return; }
+      if (!hasZone(row.publishAt) || isNaN(Date.parse(row.publishAt))) { drop(row, 'date'); return; }
+      if (!safeUrl(row.url)) { drop(row, 'url'); return; }
       seen[String(row.id).toLowerCase()] = true;
-      return true;
-    }).map(function (row) {
       var entry = {
         id: String(row.id),
         title: text(row.title, 120),
@@ -152,23 +202,52 @@
         status: STATUSES.indexOf(row.status) >= 0 ? row.status : 'scheduled'
       };
       if (row.url) entry.url = String(row.url).trim();
-      return entry;
-    }).sort(function (a, b) { return Date.parse(a.publishAt) - Date.parse(b.publishAt); });
-    return { items: items, dropped: rows.length - items.length };
+      items.push(entry);
+    });
+    items.sort(function (a, b) { return Date.parse(a.publishAt) - Date.parse(b.publishAt); });
+    return { items: items, droppedRows: drops };
   }
 
   function itemsOf(queue) { return queue && queue.items ? queue.items : []; }
 
-  function dueFrom(items, now) {
-    var at = now === undefined ? Date.now() : Number(now);
-    return items.filter(function (item) {
-      return item.status === 'scheduled' && Date.parse(item.publishAt) <= at;
+  function isDue(item, at) {
+    return item.status === 'scheduled' && Date.parse(item.publishAt) <= at;
+  }
+
+  function dueFrom(items, at) {
+    return items.filter(function (item) { return isDue(item, at); });
+  }
+
+  /** The earliest scheduled time after `at`, or 0 when there is none. */
+  function nextDue(items, at) {
+    var next = 0;
+    items.forEach(function (item) {
+      if (item.status !== 'scheduled') return;
+      var when = Date.parse(item.publishAt);
+      if (when > at && (!next || when < next)) next = when;
     });
+    return next;
   }
 
   /** Which due entries a notice carries, so the same list is not sent twice. */
   function signature(items) {
     return items.map(function (item) { return item.id + '@' + item.publishAt; }).join('|');
+  }
+
+  /**
+   * A notice id that depends on the endpoint and the due list, not on the clock. A retry after a
+   * timeout therefore carries the same id, and the host can ignore a repeat. Two 32-bit hashes
+   * make an accidental match between two different lists very unlikely.
+   */
+  function noticeIdFor(endpoint, sig) {
+    var value = endpoint + '\n' + sig;
+    var a = 2166136261, b = 5381;
+    for (var i = 0; i < value.length; i++) {
+      var code = value.charCodeAt(i);
+      a = Math.imul(a ^ code, 16777619);
+      b = ((b << 5) + b + code) | 0;
+    }
+    return 'pq-' + (a >>> 0).toString(36) + '-' + (b >>> 0).toString(36);
   }
 
   // The sent list is remembered per endpoint in this tab, so a reload does not send it again.
@@ -186,47 +265,75 @@
     init: function (ed, opts) {
       var configured = (ed.options.pluginOptions && ed.options.pluginOptions.publishQueue) || {};
       var cfg = Object.assign({
-        index: DEFAULT_INDEX, endpoint: '', timeZone: '', refreshMs: 0
+        index: DEFAULT_INDEX, endpoint: '', timeZone: '', refreshMs: 0,
+        staleMs: STALE_MS, maxRows: MAX_ROWS
       }, configured, opts || {});
       var t = function (key, vars) { return ed.t(key, vars); };
       var queue = null;
       var lastSent = cfg.endpoint ? storedSent(cfg.endpoint) : '';
       var lastNotifyError = '';
       var notifyMs = Math.max(250, Number(cfg.notifyMs) || 10000);
-      var noticeSeq = 0;
-      var index = AuroraContentIndex.source(function () { return AuroraContentIndex.load(cfg.index); }, function (data) {
+      var staleMs = Math.max(60000, Number(cfg.staleMs) || STALE_MS);
+      var maxRows = Math.max(50, Number(cfg.maxRows) || MAX_ROWS);
+      // The server's Date header moves "due" away from a wrong browser clock.
+      var clockOffset = 0;
+      function now() { return Date.now() + clockOffset; }
+
+      function endpointOrigin() {
+        if (!cfg.endpoint) return '';
+        try { return new URL(cfg.endpoint, window.location.href).origin; } catch (e) { return ''; }
+      }
+      var origin = endpointOrigin();
+      var crossOrigin = !!cfg.endpoint && !!origin && origin !== window.location.origin;
+
+      var index = AuroraContentIndex.source(function () { return AuroraContentIndex.read(cfg.index); }, function (data) {
         queue = normalise(data);
+        var at = index.at(), serverAt = index.serverAt();
+        clockOffset = at && serverAt ? serverAt - at : 0;
         paintBadge();
         return queue;
-      });
+      }, true);
 
       function label(status) { return t(STATUS_LABEL[status] || 'publishQueueScheduled'); }
+      function reasonLabel(reason) { return t(REASON_LABEL[reason] || 'publishQueueReasonId'); }
 
       function refresh() {
-        return index.refresh().then(function (value) { return itemsOf(value).slice(); });
+        return index.refresh().then(function (value) { return value ? itemsOf(value).slice() : null; });
       }
 
-      function due(now) {
-        return index.load().then(function (value) { return dueFrom(itemsOf(value), now); });
+      function due(nowAt) {
+        return index.load().then(function (value) {
+          if (!value) return null;
+          return dueFrom(itemsOf(value), nowAt === undefined ? now() : nowAt);
+        });
       }
 
       function notify() {
         if (!cfg.endpoint) return Promise.resolve(false);
-        return index.load().then(function (value) {
-          var dueItems = dueFrom(itemsOf(value));
+        // Read again before a notice: a cache left open for hours may list a cancelled entry.
+        return index.refresh().then(function (value) {
+          if (!value) {
+            lastNotifyError = t('publishQueueLoadError');
+            return false;
+          }
+          var dueItems = dueFrom(itemsOf(value), now());
           if (!dueItems.length) return false;
           var sig = signature(dueItems);
           if (sig === lastSent) return false;
-          var noticeId = 'pq-' + Date.now().toString(36) + '-' + (++noticeSeq);
+          var noticeId = noticeIdFor(cfg.endpoint, sig);
           lastNotifyError = '';
           // An endpoint that never answers must not leave the button sending for ever.
           var ctl = typeof AbortController === 'function' ? new AbortController() : null;
           var limit = setTimeout(function () { if (ctl) ctl.abort(); }, notifyMs);
+          var body = dueItems.length > NOTICE_IDS_AT
+            ? { noticeId: noticeId, ids: dueItems.map(function (item) { return item.id; }),
+              total: dueItems.length, compact: true }
+            : { due: dueItems, noticeId: noticeId };
           return fetch(cfg.endpoint, {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ due: dueItems, noticeId: noticeId }),
+            body: JSON.stringify(body),
             signal: ctl ? ctl.signal : undefined
           }).then(function (response) {
             clearTimeout(limit);
@@ -248,6 +355,7 @@
 
       var badgeTimer = null;
       var badgeGone = false;
+      var lastFocusRead = 0;
       var badge = make('span', {
         class: 'aurora-pq-badge', 'aria-live': 'polite', hidden: true,
         style: { fontSize: '12px', padding: '0 .35rem', borderRadius: '999px', border: '1px solid currentColor' }
@@ -256,7 +364,7 @@
 
       function paintBadge() {
         if (badgeGone) return;
-        var count = dueFrom(itemsOf(queue)).length;
+        var count = dueFrom(itemsOf(queue), now()).length;
         badge.textContent = String(count);
         badge.hidden = count === 0;
         badge.title = t('publishQueueDue', { count: count });
@@ -267,22 +375,36 @@
       /** Paints the badge again when the next scheduled entry falls due, with no dialog open. */
       function scheduleBadge() {
         if (badgeTimer) { clearTimeout(badgeTimer); badgeTimer = null; }
-        var now = Date.now(), next = 0;
-        itemsOf(queue).forEach(function (item) {
-          if (item.status !== 'scheduled') return;
-          var at = Date.parse(item.publishAt);
-          if (at > now && (!next || at < next)) next = at;
-        });
+        var at = now(), next = nextDue(itemsOf(queue), at);
         // A browser timer stops after about 24.8 days, so a distant entry waits in steps.
-        if (next) badgeTimer = setTimeout(paintBadge, Math.min(next - now + 1000, 2147483647));
+        if (next) badgeTimer = setTimeout(paintBadge, Math.min(next - at + 1000, 2147483647));
       }
+
+      /**
+       * A tab that comes back may be behind: the host can publish or cancel while it is hidden.
+       * Read again, unless a dialog is open (its own read owns the rows) or the last check was
+       * less than a second ago (focus and visibilitychange fire together).
+       */
+      function checkForChanges() {
+        if (badgeGone) return;
+        if (document.querySelector('.aurora-pq-due')) return;
+        var at = Date.now();
+        if (at - lastFocusRead < 1000) return;
+        lastFocusRead = at;
+        index.refresh();
+      }
+      function onVisible() { if (!document.hidden) checkForChanges(); }
+      window.addEventListener('focus', checkForChanges);
+      document.addEventListener('visibilitychange', onVisible);
 
       // The badge is the only due count when no dialog is open, so read the index at once.
       index.load();
-      // A destroyed editor must not keep a timer, and a late read must not start one.
+      // A destroyed editor must not keep a timer or a listener, and a late read must not paint.
       ed.on('destroy', function () {
         badgeGone = true;
         if (badgeTimer) { clearTimeout(badgeTimer); badgeTimer = null; }
+        window.removeEventListener('focus', checkForChanges);
+        document.removeEventListener('visibilitychange', onVisible);
       });
 
       ed.addCommand({
@@ -320,7 +442,7 @@
 
       /** How far the time is from now, in words: 'in 4 hours', '3 weeks ago', 'now'. */
       function relative(value) {
-        var diff = Date.parse(value) - Date.now();
+        var diff = Date.parse(value) - now();
         var abs = Math.abs(diff);
         var units = [
           ['year', 31536e6], ['month', 2592000000], ['week', 604800000],
@@ -335,16 +457,16 @@
         } catch (e) { return ''; }
       }
 
-      function isDue(item, dueAt) {
-        return item.status === 'scheduled' && Date.parse(item.publishAt) <= dueAt;
-      }
-
       ed.registerModal('publish-queue', function (api) {
         var confirmSend = false;
         var confirmTimer = null;
         var confirmMs = Math.max(1000, Number(cfg.confirmMs) || 10000);
         var timer = null;
         var ticket = 0;
+        var heartbeat = null;
+        var dueTimer = null;
+        var relCells = [];
+        var lastDueCount = -1;
 
         var toolbar = make('div', {
           class: 'aurora-pq-toolbar',
@@ -354,7 +476,8 @@
           class: 'aurora-pq-filter', 'aria-label': t('publishQueueFilter'),
           style: { font: 'inherit', padding: '.25rem .4rem', minWidth: '0' }
         });
-        [['all', 'publishQueueAll'], ['due', 'publishQueueDueGroup'], ['scheduled', 'publishQueueScheduled'],
+        [['all', 'publishQueueAll'], ['due', 'publishQueueDueGroup'], ['draft', 'publishQueueDraft'],
+          ['in-review', 'publishQueueInReview'], ['scheduled', 'publishQueueScheduled'],
           ['published', 'publishQueuePublished']].forEach(function (option) {
           filter.appendChild(make('option', { value: option[0], text: t(option[1]) }));
         });
@@ -402,10 +525,30 @@
           class: 'aurora-pq-note',
           style: { margin: '.5rem 0 0', fontSize: '12px', color: 'var(--aurora-muted)' }
         });
+        var droppedBox = make('details', {
+          class: 'aurora-pq-dropped', hidden: true,
+          style: { margin: '.25rem 0 0', fontSize: '12px', color: 'var(--aurora-muted)' }
+        });
+        var droppedTitle = make('summary', { text: t('publishQueueSkippedTitle') });
+        var droppedList = make('ul', { style: { margin: '.25rem 0 0', paddingLeft: '1.1rem' } });
+        droppedBox.appendChild(droppedTitle);
+        droppedBox.appendChild(droppedList);
         var zoneLine = make('p', {
           class: 'aurora-pq-zone',
           text: zoneName() ? t('publishQueueZone', { zone: zoneName() }) : t('publishQueueNoZone'),
           style: { margin: '.25rem 0 0', fontSize: '12px', color: 'var(--aurora-muted)' }
+        });
+        var sourceLine = make('p', {
+          class: 'aurora-pq-source', hidden: true,
+          style: { margin: '.15rem 0 0', fontSize: '12px', color: 'var(--aurora-muted)', overflowWrap: 'anywhere' }
+        });
+        var clockLine = make('p', {
+          class: 'aurora-pq-clock', hidden: true,
+          style: { margin: '.15rem 0 0', fontSize: '12px', color: 'var(--aurora-dirty, #9a5200)' }
+        });
+        var crossLine = make('p', {
+          class: 'aurora-pq-cross', hidden: true,
+          style: { margin: '.15rem 0 0', fontSize: '12px', color: 'var(--aurora-dirty, #9a5200)' }
         });
         var msg = make('p', { class: 'aurora-pq-msg', role: 'status', 'aria-live': 'polite' });
         var retryBtn = make('button', {
@@ -424,7 +567,11 @@
         api.body.appendChild(laterHead);
         api.body.appendChild(laterList);
         api.body.appendChild(note);
+        api.body.appendChild(droppedBox);
         api.body.appendChild(zoneLine);
+        api.body.appendChild(sourceLine);
+        api.body.appendChild(clockLine);
+        api.body.appendChild(crossLine);
         api.body.appendChild(msg);
         api.body.appendChild(retryBtn);
         api.foot.appendChild(close);
@@ -447,23 +594,28 @@
               color: 'var(--aurora-dirty, #9a5200)', border: '1px solid currentColor', borderRadius: '999px',
               padding: '0 .4rem', lineHeight: '1.6' } }));
           row.appendChild(head);
-          var meta = label(item.status) + ' · ' + when(item.publishAt);
-          var distance = relative(item.publishAt);
-          if (distance) meta += ' · ' + distance;
-          row.appendChild(make('span', {
-            text: meta,
+          var meta = make('span', {
             style: { display: 'block', fontSize: '12px', color: 'var(--aurora-muted)' }
-          }));
+          });
+          meta.appendChild(document.createTextNode(label(item.status) + ' · ' + when(item.publishAt)));
+          var distance = relative(item.publishAt);
+          var rel = make('span', { class: 'aurora-pq-rel', text: distance ? ' · ' + distance : '' });
+          meta.appendChild(rel);
+          relCells.push({ node: rel, at: item.publishAt });
+          row.appendChild(meta);
           return row;
         }
 
         function evaluate() {
-          var dueItems = dueFrom(itemsOf(queue));
+          var dueItems = dueFrom(itemsOf(queue), now());
           var count = dueItems.length;
           dueLine.textContent = t('publishQueueDue', { count: count });
           var sent = count > 0 && signature(dueItems) === lastSent;
           notifyBtn.disabled = !cfg.endpoint || count === 0 || sent;
-          notifyBtn.title = !cfg.endpoint ? t('publishQueueNotifyOff') : (sent ? t('publishQueueAlreadySent') : '');
+          if (!cfg.endpoint) notifyBtn.title = t('publishQueueNotifyOff');
+          else if (sent) notifyBtn.title = t('publishQueueAlreadySent');
+          else if (crossOrigin) notifyBtn.title = t('publishQueueCrossOrigin');
+          else notifyBtn.title = '';
           copyBtn.disabled = count === 0;
           if (!confirmSend) notifyBtn.textContent = t('publishQueueNotify');
         }
@@ -485,28 +637,44 @@
           }
         }
 
-        /** Fills one group; returns how many rows the search left visible. */
-        function fill(head, list, items, dueAt, query) {
-          list.textContent = '';
-          var shown = 0;
-          items.forEach(function (item) {
-            var row = rowFor(item, dueAt);
-            if (query && item.title.toLowerCase().indexOf(query) < 0) row.hidden = true;
-            else shown++;
-            list.appendChild(row);
-          });
-          head.hidden = shown === 0;
-          list.hidden = shown === 0;
-          return shown;
+        function matches(item, query) {
+          if (!query) return true;
+          return item.id.toLowerCase().indexOf(query) >= 0
+            || item.title.toLowerCase().indexOf(query) >= 0
+            || (item.url ? item.url.toLowerCase().indexOf(query) >= 0 : false);
         }
 
-        function notes(hidden) {
-          var parts = [];
-          if (queue && queue.dropped) {
-            parts.push(queue.dropped === 1 ? t('publishQueueSkippedOne') : t('publishQueueSkipped', { count: queue.dropped }));
+        /** Fills one group, up to maxRows; returns how many of how many matching rows it drew. */
+        function fill(head, list, items, dueAt, query) {
+          list.textContent = '';
+          var matching = items.filter(function (item) { return matches(item, query); });
+          var shownItems = matching.slice(0, maxRows);
+          shownItems.forEach(function (item) { list.appendChild(rowFor(item, dueAt)); });
+          head.hidden = shownItems.length === 0;
+          list.hidden = shownItems.length === 0;
+          return { shown: shownItems.length, total: matching.length };
+        }
+
+        /** The index, its age, a clock warning and the cross-origin warning, when each applies. */
+        function updateMeta() {
+          var at = index.at();
+          if (at) {
+            // Elapsed time is local to local: the server offset must not age a fresh read.
+            sourceLine.textContent = t('publishQueueSource', { index: cfg.index, time: when(at) })
+              + (Date.now() - at > staleMs ? ' ' + t('publishQueueSourceOld') : '');
+            sourceLine.hidden = false;
+          } else {
+            sourceLine.hidden = true;
           }
-          if (hidden) parts.push(hidden === 1 ? t('publishQueueHiddenOne') : t('publishQueueHidden', { count: hidden }));
-          return parts.join(' ');
+          if (Math.abs(clockOffset) >= CLOCK_MS) {
+            clockLine.textContent = t(clockOffset > 0 ? 'publishQueueClockBehind' : 'publishQueueClockAhead',
+              { minutes: Math.round(Math.abs(clockOffset) / 60000) });
+            clockLine.hidden = false;
+          } else {
+            clockLine.hidden = true;
+          }
+          crossLine.hidden = !crossOrigin;
+          crossLine.textContent = crossOrigin ? t('publishQueueCrossOrigin') : '';
         }
 
         function render() {
@@ -515,8 +683,9 @@
           if (confirmTimer) { clearTimeout(confirmTimer); confirmTimer = null; }
           // The rows are rebuilt, so keep each list where the operator left it.
           var scroll = [dueList.scrollTop, laterList.scrollTop];
+          relCells = [];
           var query = search.value.trim().toLowerCase();
-          var dueAt = Date.now();
+          var dueAt = now();
           var all = itemsOf(queue);
           var wanted = filter.value;
           var keepPublished = wanted === 'published';
@@ -527,21 +696,82 @@
             var isDueNow = isDue(item, dueAt);
             if (item.status === 'published' && !keepPublished) { hidden++; return; }
             if (wanted === 'due' && !isDueNow) return;
+            if (wanted === 'draft' && item.status !== 'draft') return;
+            if (wanted === 'in-review' && item.status !== 'in-review') return;
             if (wanted === 'scheduled' && item.status !== 'scheduled') return;
             if (wanted === 'published' && item.status !== 'published') return;
             (isDueNow ? dueItems : later).push(item);
           });
-          var shown = fill(dueHead, dueList, dueItems, dueAt, query);
-          shown += fill(laterHead, laterList, later, dueAt, query);
-          note.textContent = notes(hidden);
+          var duePart = fill(dueHead, dueList, dueItems, dueAt, query);
+          var laterPart = fill(laterHead, laterList, later, dueAt, query);
+          var shown = duePart.shown + laterPart.shown;
+          var total = duePart.total + laterPart.total;
+          var drops = queue && queue.droppedRows ? queue.droppedRows : [];
+          var parts = [];
+          if (drops.length) {
+            parts.push(drops.length === 1 ? t('publishQueueSkippedOne') : t('publishQueueSkipped', { count: drops.length }));
+          }
+          if (hidden) parts.push(hidden === 1 ? t('publishQueueHiddenOne') : t('publishQueueHidden', { count: hidden }));
+          if (total > shown) parts.push(t('publishQueueCapped', { shown: shown, total: total }));
+          note.textContent = parts.join(' ');
+          droppedBox.hidden = drops.length === 0;
+          droppedList.textContent = '';
+          if (drops.length) {
+            droppedTitle.textContent = t('publishQueueSkippedTitle') + ' (' + drops.length + ')';
+            drops.forEach(function (row) {
+              droppedList.appendChild(make('li', { text: (row.id || '?') + ' — ' + reasonLabel(row.reason) }));
+            });
+          }
           retryBtn.hidden = true;
           if (!all.length) msg.textContent = t('publishQueueEmpty');
           else if (!shown) msg.textContent = t('publishQueueNoResults');
           else msg.textContent = '';
           evaluate();
+          updateMeta();
           fitLists();
           dueList.scrollTop = scroll[0];
           laterList.scrollTop = scroll[1];
+          lastDueCount = dueItems.length;
+          scheduleDue();
+        }
+
+        /** Updates the relative times in place, without rebuilding the rows or moving focus. */
+        function refreshTimes() {
+          relCells.forEach(function (cell) {
+            var distance = relative(cell.at);
+            cell.node.textContent = distance ? ' · ' + distance : '';
+          });
+        }
+
+        /** Repaints when the next entry falls due, so the groups never freeze at open time. */
+        function scheduleDue() {
+          if (dueTimer) { clearTimeout(dueTimer); dueTimer = null; }
+          var at = now(), next = nextDue(itemsOf(queue), at);
+          if (!next) return;
+          dueTimer = setTimeout(function () {
+            dueTimer = null;
+            if (!document.body.contains(api.body)) { stopHeartbeat(); return; }
+            // A half-sent notice is a decision in progress: leave its prompt alone.
+            if (confirmSend) return;
+            render();
+          }, Math.min(next - at + 1000, 2147483647));
+        }
+
+        function stopHeartbeat() {
+          if (heartbeat) { clearInterval(heartbeat); heartbeat = null; }
+          if (dueTimer) { clearTimeout(dueTimer); dueTimer = null; }
+        }
+
+        /** Keeps the count and the relative times right while the dialog stays open. */
+        function startHeartbeat() {
+          stopHeartbeat();
+          heartbeat = setInterval(function () {
+            if (!document.body.contains(api.body)) { stopHeartbeat(); return; }
+            if (confirmSend) return;
+            refreshTimes();
+            if (dueFrom(itemsOf(queue), now()).length !== lastDueCount) render();
+          }, 30000);
+          scheduleDue();
         }
 
         function stopTimer() {
@@ -567,6 +797,7 @@
             if (!value) {
               msg.textContent = t('publishQueueLoadError');
               retryBtn.hidden = false;
+              updateMeta();
               return;
             }
             render();
@@ -612,7 +843,7 @@
         }
 
         copyBtn.addEventListener('click', function () {
-          var body = dueFrom(itemsOf(queue)).map(function (item) {
+          var body = dueFrom(itemsOf(queue), now()).map(function (item) {
             return item.title + ' — ' + item.publishAt + (item.url ? ' — ' + pageAddress(item.url) : '');
           }).join('\n');
           // The Clipboard API needs a secure page; a plain http host gets the message instead.
@@ -650,23 +881,27 @@
           notifyBtn.disabled = true;
           msg.textContent = t('publishQueueSending');
           notify().then(function (sent) {
+            // notify() re-read the index, so show what it actually sent or found.
+            render();
             if (sent) {
               msg.textContent = t('publishQueueNotified');
               ed.notify(t('publishQueueNotified'), 'ok');
-            } else if (dueFrom(itemsOf(queue)).length) {
+            } else if (dueFrom(itemsOf(queue), now()).length) {
               msg.textContent = t('publishQueueNotifyError') + ' ' + (lastNotifyError || t('publishQueueRetryHint'));
             }
-            evaluate();
           });
         });
 
         window.addEventListener('resize', onResize);
         load(false);
         startTimer();
+        startHeartbeat();
       });
 
       return {
-        list: function () { return index.load().then(function (value) { return itemsOf(value).slice(); }); },
+        list: function () {
+          return index.load().then(function (value) { return value ? itemsOf(value).slice() : null; });
+        },
         due: due,
         refresh: refresh,
         notify: notify

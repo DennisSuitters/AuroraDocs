@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Publishes the due entries of a publish-queue index. The queue is the same JSON the
 // publish-queue plugin reads: an array of { id, title, publishAt, status?, url? }, or an
-// object with an `items` array. Only entries with status "scheduled" and a publishAt at or
-// before now are sent, one at a time, as POST { id, publishedAt } to the endpoint.
+// object with an `items` array. It applies the plugin's row rules exactly: a title is required,
+// an id must be safe and unique, `publishAt` must carry a zone, an address must be a site path,
+// and an unknown status counts as `scheduled`. Only entries with status "scheduled" and a
+// publishAt at or before now are sent, one at a time, as POST { id, publishedAt } to the endpoint.
 //
 // A ledger file records each published id, so a rerun after a crash does not publish twice.
 // The ledger is written after every success. A failed entry is retried on the next run until
@@ -11,6 +13,10 @@
 // the ledger stops two writing runs from overlapping; a dry run reads only, so it takes no
 // lock.
 //
+// With --update-queue, a successful entry is also marked `published` in the queue file, so the
+// dialog and its badge stop showing it as due. The write is atomic and happens after each
+// success; a failed write is reported and does not undo the publish.
+//
 // Exit codes: 0 all done, 1 some requests failed (they retry next run), 2 usage or lock
 // error, 3 at least one item was given up: after --max-attempts, or stopped by a permanent
 // reply. 3 wins over 1, because an abandoned post needs a person, not another run.
@@ -18,9 +24,11 @@
 // Usage:
 //   node scripts/publish-worker.mjs --queue queue.json --endpoint https://host/api/publish
 //   node scripts/publish-worker.mjs --queue queue.json --dry-run
+//   node scripts/publish-worker.mjs --queue queue.json --endpoint ... --update-queue
 //
 // Options: --queue FILE, --endpoint URL, --token STR (Authorization: Bearer), --state FILE
-// (default .publish-state.json), --now ISO, --max-attempts N (default 5), --dry-run.
+// (default .publish-state.json), --now ISO, --max-attempts N (default 5), --update-queue,
+// --dry-run.
 import { readFile, writeFile, rename, mkdir, open, unlink } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -30,6 +38,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--dry-run') { out.dryRun = true; continue; }
+    if (arg === '--update-queue') { out.updateQueue = true; continue; }
     const key = arg.startsWith('--') ? arg.slice(2) : '';
     if (valued.indexOf(key) < 0) {
       console.error('FAIL unknown option: ' + arg);
@@ -42,6 +51,10 @@ function parseArgs(argv) {
 
 const args = parseArgs(process.argv.slice(2));
 const ID = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
+// The same rule as the plugin: a date-time without a zone would be read in the server's own
+// zone, while the dialog drops the row, so the two would disagree on what is due.
+const ZONE = /(?:[zZ]|[+-]\d{2}:\d{2})$/;
+const STATUSES = ['draft', 'in-review', 'scheduled', 'published'];
 const endpoint = args.endpoint || '';
 const statePath = args.state || '.publish-state.json';
 const lockPath = statePath + '.lock';
@@ -69,25 +82,48 @@ async function readJson(file) {
   }
 }
 
+/** The rows of a queue file, in either the array or the { items } form. */
+function rowsOf(data) {
+  return Array.isArray(data) ? data : data && Array.isArray(data.items) ? data.items : [];
+}
+
+/** A site path or an absolute http(s) URL; empty is allowed, as in the plugin. */
+function sitePath(value) {
+  if (value === undefined || value === null || value === '') return true;
+  if (typeof value !== 'string') return false;
+  const path = value.trim();
+  if (!path) return true;
+  if (/[\s\\"'<>]/.test(path) || path.includes('..')) return false;
+  if (path.slice(0, 2) === '//') return false;
+  return path.charAt(0) === '/' || /^https?:\/\/[^/\s]+/i.test(path);
+}
+
+/**
+ * Reads the queue and keeps the rows the plugin would keep. A dropped row is silent here,
+ * because the dialog reports it; the worker only needs the rows it may publish.
+ */
 async function loadQueue() {
   const data = JSON.parse(await readFile(args.queue, 'utf8'));
-  const rows = Array.isArray(data) ? data : data && Array.isArray(data.items) ? data.items : [];
   const seen = new Set();
-  return rows
-    .filter((row) => {
-      if (!row || typeof row !== 'object' || typeof row.id !== 'string' || !ID.test(row.id)) return false;
-      if (seen.has(row.id.toLowerCase())) return false;
-      if (typeof row.publishAt !== 'string' || isNaN(Date.parse(row.publishAt))) return false;
-      seen.add(row.id.toLowerCase());
-      return true;
-    })
-    .map((row) => ({
+  const items = [];
+  for (const row of rowsOf(data)) {
+    if (!row || typeof row !== 'object') continue;
+    if (typeof row.id !== 'string' || !ID.test(row.id)) continue;
+    if (seen.has(row.id.toLowerCase())) continue;
+    if (typeof row.title !== 'string' || !row.title.trim()) continue;
+    if (typeof row.publishAt !== 'string' || !ZONE.test(row.publishAt.trim())
+      || isNaN(Date.parse(row.publishAt))) continue;
+    if (!sitePath(row.url)) continue;
+    seen.add(row.id.toLowerCase());
+    items.push({
       id: row.id,
-      title: typeof row.title === 'string' ? row.title.slice(0, 120) : row.id,
+      title: row.title.trim().slice(0, 120),
       publishAt: new Date(Date.parse(row.publishAt)).toISOString(),
-      status: row.status === undefined ? 'scheduled' : row.status
-    }))
-    .sort((a, b) => Date.parse(a.publishAt) - Date.parse(b.publishAt));
+      status: STATUSES.includes(row.status) ? row.status : 'scheduled'
+    });
+  }
+  items.sort((a, b) => Date.parse(a.publishAt) - Date.parse(b.publishAt));
+  return { data, items };
 }
 
 async function saveState(state) {
@@ -96,6 +132,30 @@ async function saveState(state) {
   const tmp = path.join(dir, '.' + path.basename(statePath) + '.' + process.pid + '.tmp');
   await writeFile(tmp, JSON.stringify(state, null, 2) + '\n');
   await rename(tmp, statePath);
+}
+
+/** Writes the queue file atomically, so a crash cannot leave half a JSON document. */
+async function saveQueue(data) {
+  const file = path.resolve(args.queue);
+  const tmp = file + '.' + process.pid + '.' + Math.random().toString(36).slice(2) + '.tmp';
+  await writeFile(tmp, JSON.stringify(data, null, 2) + '\n');
+  await rename(tmp, file);
+}
+
+/** Marks one id published in the queue file, when --update-queue asked for it. */
+async function markPublished(data, id) {
+  if (!args.updateQueue || args.dryRun) return;
+  const row = rowsOf(data).find((item) => item && typeof item === 'object'
+    && typeof item.id === 'string' && item.id.toLowerCase() === id.toLowerCase());
+  if (!row || row.status === 'published') return;
+  row.status = 'published';
+  try {
+    await saveQueue(data);
+    console.log('QUEUE ' + id + '  marked published');
+  } catch (error) {
+    // The publish itself succeeded; a queue write must not turn it into a failed request.
+    console.error('WARN could not write the queue: ' + (error && error.message ? error.message : error));
+  }
 }
 
 /** True when a process with this id is still running. */
@@ -157,13 +217,17 @@ try {
   let done = 0;
   let gaveUp = 0;
   let stoppedNow = 0;
-  const items = await loadQueue();
+  const loaded = await loadQueue();
+  const queueData = loaded.data;
+  const items = loaded.items;
   const due = items.filter((item) => item.status === 'scheduled' && Date.parse(item.publishAt) <= now.getTime());
   const nowIso = now.toISOString();
 
   const pending = [];
   for (const item of due) {
     if (published[item.id]) {
+      // An earlier run published it; with --update-queue, finish the queue write it may have missed.
+      await markPublished(queueData, item.id);
       console.log('SKIP  ' + item.id + '  already published');
       continue;
     }
@@ -216,6 +280,7 @@ try {
         delete attempts[item.id];
         delete stopped[item.id];
         await saveState({ published, attempts, stopped });
+        await markPublished(queueData, item.id);
         console.log('OK    ' + item.id + '  ' + item.title);
       } else if (isPermanent(status)) {
         // The endpoint refused this item for good: retrying cannot help, so say so and stop.
