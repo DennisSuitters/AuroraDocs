@@ -145,19 +145,38 @@ server does exactly that.
 ## Publish on schedule
 
 `publish-queue` shows what is due and can notify one endpoint. The page sends its due list once and
-not again until the list changes, and each notice carries a `noticeId`, so the host can ignore a
-retry of a notice it already handled. A cron job can do the publishing:
+not again until the list changes. The `noticeId` is built from the endpoint and the due list, so a
+retry after a timeout carries the same id; the host can record it and ignore the repeat. Above 200
+due entries the POST carries `{ ids, total, compact: true }` instead of every row. The dialog reads
+the index again before it sends, so a cancelled entry is not in the notice, and it names the index
+and read time on screen.
+
+The request carries no secret, and a cross-origin endpoint gets no session cookie. Serve the editor
+and the endpoint from one origin and authenticate the browser with a session cookie (the reference
+host has no sessions; put real sign-in in front of it). A cron job can do the publishing:
 
 ```bash
 node scripts/publish-worker.mjs --queue queue.json \
   --endpoint https://cms.example.com/api/publish --token "$TOKEN" --state .publish-state.json
 ```
 
-The worker sends only `scheduled` items whose time has passed, one at a time, and records each
-success so a rerun does not publish twice. A lock file (`<state>.lock`) stops two writes from
+The worker applies the same row rules as the dialog: a title is required, an id must be safe and
+unique, `publishAt` must carry a zone, an address must be a site path, and an unknown status counts
+as `scheduled`. It sends only `scheduled` items whose time has passed, one at a time, and records
+each success so a rerun does not publish twice. A lock file (`<state>.lock`) stops two writes from
 overlapping, and a stale lock from a dead process is cleared. `--dry-run` reads only, so it needs
 no lock. A failed item is retried on the next run until `--max-attempts` (default 5); after that it
 is skipped and reported as given up.
+
+Add `--update-queue` to mark each published entry `published` in the queue file. The write is
+atomic and happens after each success, so the dialog and its badge stop showing the entry as due;
+a failed write is reported and does not undo the publish. Without the flag, the queue is unchanged
+and the host must rebuild it some other way.
+
+The reference host now has both routes: `POST /api/publish` takes `{ id, publishedAt }` from the
+worker and marks that page published with an audit row, and `POST /api/notify` records a `noticeId`
+once in `notices.json` and answers `{ ok: true, duplicate: true }` on a repeat. The notify route
+accepts either the full `due` rows or the compact `ids` form.
 
 A permanent reply stops an item at once: any `4xx` except `408` and `429` means the request will
 never succeed, so the worker prints `STOP`, records the reason under `stopped` in the state file and

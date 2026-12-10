@@ -3,10 +3,11 @@
 //
 //   node examples/cms/server.mjs --root ./data --port 8820
 //
-// Routes: GET /api/pages, GET|PUT|POST /api/pages/:id, GET /api/redirects?format=json|htaccess|nginx.
-// POST takes the editor's multipart save (`content` field); PUT takes the JSON record. A write
-// needs `--token` as `Authorization: Bearer <token>` when that flag is set, and a write whose
-// Origin is another site is refused. GET routes stay open.
+// Routes: GET /api/pages, GET|PUT|POST /api/pages/:id, GET /api/redirects?format=json|htaccess|nginx,
+// POST /api/publish and POST /api/notify. POST /api/publish is for scripts/publish-worker.mjs: it
+// marks one page published. POST /api/notify records a noticeId once, so a retry is a no-op. A
+// write needs `--token` as `Authorization: Bearer <token>` when that flag is set, and a write
+// whose Origin is another site is refused. GET routes stay open.
 // This is an example, not a production server: it has no accounts, sessions or rate limits.
 import http from 'node:http';
 import path from 'node:path';
@@ -127,6 +128,26 @@ function readBody(req) {
       : resolve(Buffer.concat(chunks).toString('utf8')));
     req.on('error', reject);
   });
+}
+
+/** Reads a JSON request body, or sends a 400/413 and resolves null. */
+async function jsonBody(req, res) {
+  let raw;
+  try { raw = await readBody(req); } catch (e) {
+    send(res, e.tooLarge ? 413 : 400, { ok: false, error: e.tooLarge ? 'body is larger than 5 MB' : 'could not read the body' });
+    return null;
+  }
+  try { return JSON.parse(raw); } catch (e) {
+    send(res, 400, { ok: false, error: 'body is not JSON' });
+    return null;
+  }
+}
+
+/** Writes a JSON file atomically, so a crash cannot leave half a document. */
+async function writeJson(file, value) {
+  const tmp = file + '.' + process.pid + '.' + Math.random().toString(36).slice(2) + '.tmp';
+  await fs.writeFile(tmp, JSON.stringify(value, null, 2) + '\n');
+  await fs.rename(tmp, file);
 }
 /** The editor's default save posts multipart/form-data; Node parses it through Request. */
 function readForm(req) {
@@ -285,7 +306,7 @@ function redirectText(rows, format) {
   return rows.map((r) => 'rewrite ^' + escape(r.from) + '/?$ ' + r.to + ' permanent;').join('\n');
 }
 
-async function handle(req, res, dir, token) {
+async function handle(req, res, dir, token, root) {
   const url = new URL(req.url, 'http://localhost');
   const parts = url.pathname.split('/').filter(Boolean).map((part) => {
     try { return decodeURIComponent(part); } catch (e) { return null; }
@@ -314,6 +335,65 @@ async function handle(req, res, dir, token) {
     if (['json', 'htaccess', 'nginx'].indexOf(format) < 0) return send(res, 400, { ok: false, error: 'format must be json, htaccess or nginx' });
     const rows = redirectsOf((await allPages(dir)).pages);
     return format === 'json' ? send(res, 200, { ok: true, redirects: rows }) : send(res, 200, redirectText(rows, format), 'text/plain');
+  }
+
+  // The worker's endpoint: mark one page published. It sends { id, publishedAt } and expects
+  // { ok: true }, so the reply of writePage() is enough.
+  if (parts[0] === 'api' && parts[1] === 'publish' && parts.length === 2) {
+    if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'use POST' });
+    if (!checkAccess(req, res, token)) return;
+    const body = await jsonBody(req, res);
+    if (!body) return;
+    if (!isObject(body) || !ID.test(body.id) || !str(body.publishedAt, 40)
+      || Number.isNaN(Date.parse(body.publishedAt))) {
+      return send(res, 400, { ok: false, error: 'id and a date-time publishedAt are required' });
+    }
+    let page;
+    try { page = await readStored(dir, body.id); }
+    catch (e) { return send(res, 500, { ok: false, error: e.corrupt ? 'the page file is not valid JSON' : 'could not read the page' }); }
+    if (!page) return send(res, 404, { ok: false, error: 'no such page' });
+    const workflow = page.data && page.data['cms.workflow'];
+    if (!isObject(workflow)) return send(res, 409, { ok: false, error: 'the page has no workflow state' });
+    workflow.status = 'published';
+    if (Array.isArray(workflow.audit)) {
+      workflow.audit.push({ at: body.publishedAt, from: 'scheduled', to: 'published', note: 'published by job' });
+      if (workflow.audit.length > 50) workflow.audit = workflow.audit.slice(-50);
+    }
+    return writePage(res, dir, body.id, page.html, page.data);
+  }
+
+  // The dialog's endpoint: record a noticeId once. A retry after a lost reply is a no-op, and the
+  // reply says so. The notice may carry full rows (`due`) or only ids, as a large one does.
+  if (parts[0] === 'api' && parts[1] === 'notify' && parts.length === 2) {
+    if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'use POST' });
+    if (!checkAccess(req, res, token)) return;
+    const body = await jsonBody(req, res);
+    if (!body) return;
+    if (!isObject(body) || typeof body.noticeId !== 'string'
+      || !/^[a-zA-Z0-9_-]{1,120}$/.test(body.noticeId)) {
+      return send(res, 400, { ok: false, error: 'noticeId is required' });
+    }
+    const rows = Array.isArray(body.due) ? body.due : Array.isArray(body.ids) ? body.ids : null;
+    if (!rows || rows.length > 5000) {
+      return send(res, 400, { ok: false, error: 'due rows or ids are required, at most 5000' });
+    }
+    let count = 0;
+    for (const row of rows) {
+      const id = typeof row === 'string' ? row : row && row.id;
+      if (typeof id !== 'string' || !ID.test(id)) return send(res, 400, { ok: false, error: 'every due row needs a page id' });
+      count++;
+    }
+    const file = path.join(root, 'notices.json');
+    let notices = {};
+    try { notices = JSON.parse(await fs.readFile(file, 'utf8')); } catch (e) { notices = {}; }
+    if (!isObject(notices)) notices = {};
+    if (notices[body.noticeId]) {
+      return send(res, 200, { ok: true, duplicate: true, noticeId: body.noticeId,
+        count: notices[body.noticeId].count || count });
+    }
+    notices[body.noticeId] = { at: new Date().toISOString(), count };
+    await writeJson(file, notices);
+    return send(res, 200, { ok: true, noticeId: body.noticeId, count });
   }
 
   if (parts[0] !== 'api' || parts[1] !== 'pages' || parts.length !== 3) return send(res, 404, { ok: false, error: 'not found' });
@@ -375,7 +455,7 @@ export async function startServer({ root, port = 8820, host = '127.0.0.1', token
   const dir = path.resolve(root);
   await fs.mkdir(path.join(dir, 'pages'), { recursive: true });
   const server = http.createServer((req, res) => {
-    handle(req, res, path.join(dir, 'pages'), token).catch(() => {
+    handle(req, res, path.join(dir, 'pages'), token, dir).catch(() => {
       if (!res.headersSent) send(res, 500, { ok: false, error: 'server error' });
     });
   });
@@ -398,4 +478,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   const started = await startServer({ root, port: Number(flag('port') || 8820), host: flag('host') || '127.0.0.1', token });
   console.log('CMS host: ' + started.url + '  (root ' + root + ')' + (token ? '  writes need a bearer token' : '  writes need no token'));
   console.log('  GET /api/pages   GET|PUT|POST /api/pages/:id   GET /api/redirects?format=json');
+  console.log('  POST /api/publish   POST /api/notify');
 }

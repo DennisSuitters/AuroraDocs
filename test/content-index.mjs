@@ -46,6 +46,27 @@ note('refresh() reads again', refreshed !== loaded && refreshed.length === 1 && 
   'reads=' + reads);
 note('rows() returns the refreshed list', src.rows() === refreshed);
 
+// read() keeps the local read time and the server's Date header, so a caller can spot clock skew.
+const serverDate = 'Wed, 10 Dec 2026 10:00:00 GMT';
+window.fetch = () => Promise.resolve({
+  ok: true,
+  headers: { get: (name) => name.toLowerCase() === 'date' ? serverDate : null },
+  json: () => Promise.resolve({ items: [{ id: 'timed' }] })
+});
+const timed = await index.read('/timed.json');
+note('read() keeps the read time and the server date',
+  timed && timed.data.items[0].id === 'timed' && timed.at > 0
+  && timed.serverAt === Date.parse(serverDate), JSON.stringify(timed));
+
+const timedSource = index.source(
+  () => Promise.resolve({ data: { items: [{ id: 'a' }] }, at: 1234, serverAt: 5678 }),
+  (data) => data.items, true
+);
+const timedRows = await timedSource.load();
+note('a timed source reports its read and server times',
+  timedRows.length === 1 && timedSource.at() === 1234 && timedSource.serverAt() === 5678,
+  JSON.stringify({ at: timedSource.at(), serverAt: timedSource.serverAt() }));
+
 // A later refresh owns the cache: a slow first reply must not replace the newer list.
 let raceReads = 0;
 const race = index.source(

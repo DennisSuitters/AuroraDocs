@@ -955,9 +955,9 @@ export interface AuroraPublishQueueEntry {
 }
 
 export interface AuroraPublishQueuePluginApi {
-  list(): Promise<AuroraPublishQueueEntry[]>;
-  due(now?: Date): Promise<AuroraPublishQueueEntry[]>;
-  refresh(): Promise<AuroraPublishQueueEntry[]>;
+  list(): Promise<AuroraPublishQueueEntry[] | null>;
+  due(now?: Date): Promise<AuroraPublishQueueEntry[] | null>;
+  refresh(): Promise<AuroraPublishQueueEntry[] | null>;
   notify(): Promise<boolean>;
 }
 
