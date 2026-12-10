@@ -1,6 +1,6 @@
 // The publish queue: the rows it keeps, the order the dialog shows, and every control in it.
-// The dialog is also measured at phone width in the dark theme, because an operator reads it on a
-// phone and a long title must not push the Due mark out of the box.
+// The dialog is also measured at phone width in both themes with two rows and with 200 rows,
+// because an operator reads it on a phone and the list height follows the window height.
 import { chromium } from 'playwright-core';
 const BASE = process.env.AD_BASE || 'http://127.0.0.1:8765';
 const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/chromium', args: ['--no-sandbox'] });
@@ -248,14 +248,101 @@ live = live.concat([{ id: 'live3', title: 'After close', publishAt: '2032-01-01T
 await p.waitForTimeout(1500);
 note('closing the dialog stops the timer', await p.evaluate(() => document.querySelector('.aurora-pq-row') === null));
 
+// A large index: 200 entries must open fast, scroll inside the dialog and keep every row whole.
+const big = [];
+for (let i = 0; i < 200; i++) {
+  const n = String(i).padStart(3, '0');
+  big.push({
+    id: 'page-' + n,
+    title: 'Page ' + n + (i % 10 === 0 ? ' with a title long enough to wrap on a narrow screen' : ''),
+    publishAt: new Date(Date.UTC(i < 40 ? 2020 : 2030, 0, 1, 10, 0, i)).toISOString(),
+    status: i >= 190 ? 'published' : 'scheduled',
+    url: '/pages/' + n + '/'
+  });
+}
+await p.route('**/pq-big/index.json', (route) => route.fulfill({
+  status: 200, contentType: 'application/json', body: JSON.stringify(big)
+}));
+await createEditor('pq-big', { pluginOptions: { publishQueue: { index: BASE + '/pq-big/index.json' } } });
+const bigCount = await p.evaluate(() => window.eds['pq-big'].getPlugin('publish-queue').list().then((items) => items.length));
+note('a 200-entry index keeps every valid row', bigCount === 200, String(bigCount));
+const openedAt = Date.now();
+await p.evaluate(() => window.eds['pq-big'].runCommand('publishQueue'));
+// 40 due rows, 150 later rows and 10 published rows the default view hides.
+await p.waitForFunction(() => document.querySelectorAll('.aurora-pq-row').length === 190, null, { timeout: 10000 });
+const openMs = Date.now() - openedAt;
+// Let the 180 ms open transition finish before measuring and photographing the dialog.
+await p.waitForTimeout(350);
+const bigLayout = await p.evaluate(() => {
+  const box = document.querySelector('.aurora-dialog-box');
+  const rect = box.getBoundingClientRect();
+  const rows = Array.from(document.querySelectorAll('.aurora-pq-row'));
+  const foot = document.querySelector('.aurora-dialog-foot');
+  // The last row must be reachable by scrolling its own list, not cut off below the fold. The
+  // list is scrolled back to the top, so the screenshot shows the state an operator first sees.
+  const later = document.querySelectorAll('.aurora-pq-list')[1];
+  later.scrollTop = later.scrollHeight;
+  const lastRow = later.lastElementChild.getBoundingClientRect();
+  const laterRect = later.getBoundingClientRect();
+  later.scrollTop = 0;
+  return {
+    rows: rows.length,
+    first: rows[0].getAttribute('data-id'),
+    lastReachable: lastRow.bottom <= laterRect.bottom + 1 && lastRow.top >= laterRect.top - 1,
+    flags: document.querySelectorAll('.aurora-pq-flag').length,
+    viewport: window.innerHeight,
+    boxBottom: Math.round(rect.bottom),
+    boxHeight: Math.round(rect.height),
+    boxOverflowX: box.scrollWidth - box.clientWidth,
+    rowOverflow: Math.max(0, ...rows.map((row) => row.scrollWidth - row.clientWidth)),
+    lists: Array.from(document.querySelectorAll('.aurora-pq-list')).map((list) => ({
+      scrolls: list.scrollHeight > list.clientHeight + 1,
+      height: list.clientHeight,
+      overflowY: getComputedStyle(list).overflowY
+    })),
+    footInBox: foot.getBoundingClientRect().bottom <= rect.bottom + 1,
+    // Two scroll areas would make the later list a hunt: the body itself must not scroll.
+    bodyScrolls: (() => {
+      const body = document.querySelector('.aurora-dialog-body');
+      return body.scrollHeight > body.clientHeight + 1;
+    })()
+  };
+});
+note('a 200-entry index opens fast', openMs <= 1500 && bigLayout.rows === 190,
+  openMs + ' ms, ' + bigLayout.rows + ' rows');
+note('the large index keeps the due-first order', bigLayout.first === 'page-000' && bigLayout.flags === 40,
+  JSON.stringify({ first: bigLayout.first, flags: bigLayout.flags }));
+note('a large index scrolls inside the dialog instead of growing past the viewport',
+  bigLayout.boxBottom <= bigLayout.viewport && bigLayout.boxOverflowX <= 1
+  && bigLayout.lists.every((list) => list.scrolls && list.overflowY === 'auto')
+  && bigLayout.footInBox === true && bigLayout.lastReachable === true
+  && bigLayout.bodyScrolls === false, JSON.stringify(bigLayout));
+note('no row of a large index is clipped sideways', bigLayout.rowOverflow <= 1, String(bigLayout.rowOverflow));
+await p.screenshot({ path: '/tmp/pq-big.png' });
+const searchAt = Date.now();
+await p.fill('.aurora-pq-search', 'Page 137');
+await p.waitForFunction(() => Array.from(document.querySelectorAll('.aurora-pq-row'))
+  .filter((row) => !row.hidden).length === 1, null, { timeout: 3000 });
+const searchMs = Date.now() - searchAt;
+note('a search over 200 entries finds one row quickly', searchMs <= 600, searchMs + ' ms');
+await p.fill('.aurora-pq-search', '');
+const filterAt = Date.now();
+await p.selectOption('.aurora-pq-filter', 'due');
+await p.waitForFunction(() => Array.from(document.querySelectorAll('.aurora-pq-row'))
+  .filter((row) => !row.hidden).length === 40, null, { timeout: 3000 });
+const filterMs = Date.now() - filterAt;
+note('the Due filter over 200 entries keeps the 40 due rows quickly', filterMs <= 600, filterMs + ' ms');
+await p.click('.aurora-dialog-foot .aurora-secondary');
+
 // Phone width in both themes: nothing may overflow the dialog, the Due mark must stay inside it,
-// and no heading, list tool, zone line or footer button may break its label in half.
+// and no heading, list tool, zone line or footer button may break its label in half. The same
+// checks run again with the 200-entry index, because the list height depends on the window height.
 const long = [
   { id: 'long', title: 'A very long scheduled page title that keeps going and going and cannot break',
     publishAt: '2020-01-01T10:00:00Z', status: 'scheduled', url: '/blog/long/' },
   { id: 'short', title: 'Short one', publishAt: '2030-01-01T10:00:00Z', status: 'scheduled' }
 ];
-async function phoneCase(theme) {
+async function phoneCase(theme, bigCase = false) {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errs.push(e.message));
   await page.setViewportSize({ width: 390, height: 844 });
@@ -263,8 +350,9 @@ async function phoneCase(theme) {
   await page.waitForFunction(() => window.AuroraDocs && window.AuroraDocs.create, null, { timeout: 10000 });
   await page.addScriptTag({ url: `${BASE}/plugins/publish-queue/aurora-publish-queue.js` });
   await page.route('**/pq-phone/index.json', (route) => route.fulfill({
-    status: 200, contentType: 'application/json', body: JSON.stringify(long)
+    status: 200, contentType: 'application/json', body: JSON.stringify(bigCase ? big : long)
   }));
+  const openedAt = Date.now();
   await page.evaluate(async ({ base, theme }) => {
     const host = document.createElement('div');
     host.id = 'pq-phone';
@@ -277,7 +365,14 @@ async function phoneCase(theme) {
     window.ed.setTheme(theme);
     window.ed.runCommand('publishQueue');
   }, { base: BASE, theme });
-  await page.waitForSelector('.aurora-pq-row', { timeout: 5000 });
+  if (bigCase) {
+    // 40 due rows, 150 later rows and 10 published rows the default view hides.
+    await page.waitForFunction(() => document.querySelectorAll('.aurora-pq-row').length === 190, null,
+      { timeout: 10000 });
+  } else {
+    await page.waitForSelector('.aurora-pq-row', { timeout: 5000 });
+  }
+  const openMs = Date.now() - openedAt;
   await page.waitForTimeout(350);
   const layout = await page.evaluate(() => {
     const box = document.querySelector('.aurora-dialog-box');
@@ -298,7 +393,20 @@ async function phoneCase(theme) {
       const box = el.getBoundingClientRect();
       return box.left >= rect.left - 1 && box.right <= rect.right + 1;
     };
+    const lists = Array.from(document.querySelectorAll('.aurora-pq-list'));
+    const later = lists[1];
+    // The last row must be reachable by scrolling its own list, not cut off below the fold.
+    if (later) later.scrollTop = later.scrollHeight;
+    const lastRow = later && later.lastElementChild ? later.lastElementChild.getBoundingClientRect() : null;
+    const laterRect = later ? later.getBoundingClientRect() : null;
+    if (later) later.scrollTop = 0;
     return {
+      rows: rows.length,
+      first: rows.length ? rows[0].getAttribute('data-id') : '',
+      flags: document.querySelectorAll('.aurora-pq-flag').length,
+      viewport: window.innerHeight,
+      boxTop: Math.round(rect.top),
+      boxBottom: Math.round(rect.bottom),
       boxOverflow: box.scrollWidth - box.clientWidth,
       rowOverflow: Math.max(0, ...rows.map((row) => row.scrollWidth - row.clientWidth)),
       flagGap: Math.round(rect.right - flag.right),
@@ -316,14 +424,31 @@ async function phoneCase(theme) {
       countOverflow: document.querySelector('.aurora-pq-count').scrollWidth
         - document.querySelector('.aurora-pq-count').clientWidth,
       copyInCount: !!document.querySelector('.aurora-pq-count .aurora-pq-copy'),
+      footInBox: foot.getBoundingClientRect().bottom <= rect.bottom + 1,
       footOverflow: foot.scrollWidth - foot.clientWidth,
+      // The body must not scroll: it would give the later list a second, hidden scroll area.
+      bodyScrolls: (() => {
+        const body = document.querySelector('.aurora-dialog-body');
+        return body.scrollHeight > body.clientHeight + 1;
+      })(),
+      lists: lists.map((list) => ({
+        hidden: list.hidden,
+        height: list.clientHeight,
+        scrolls: list.scrollHeight > list.clientHeight + 1,
+        overflowY: getComputedStyle(list).overflowY,
+        rows: list.children.length,
+        // Two whole rows at least, so the list is more than a slit an operator cannot read.
+        rowHeight: list.firstElementChild ? Math.round(list.firstElementChild.getBoundingClientRect().height) : 0
+      })),
+      lastReachable: !!lastRow && !!laterRect
+        && lastRow.bottom <= laterRect.bottom + 1 && lastRow.top >= laterRect.top - 1,
       foot: Array.from(foot.querySelectorAll('button'))
         .map((btn) => ({ text: btn.textContent.trim(), lines: lines(btn), inside: inside(btn) }))
     };
   });
-  await page.screenshot({ path: `/tmp/pq-${theme}-phone.png` });
+  await page.screenshot({ path: `/tmp/pq-${theme}-phone${bigCase ? '-big' : ''}.png` });
   await page.close();
-  return layout;
+  return { ...layout, openMs };
 }
 const rgb = (value) => (value.match(/\d+/g) || []).map(Number);
 for (const theme of ['dark', 'light']) {
@@ -346,6 +471,28 @@ for (const theme of ['dark', 'light']) {
     && layout.footOverflow <= 0, JSON.stringify(layout.foot));
   note(`${theme}: Copy due list sits on the due count line`, layout.copyInCount === true);
   if (theme === 'dark') note('the Due mark uses the dark theme colour', layout.mark === 'rgb(251, 191, 36)', layout.mark);
+}
+
+// The same phone width with the 200-entry index: fitLists() takes its budget from the window
+// height, so a short window must not squeeze a list to a slit or let the body scroll again.
+for (const theme of ['dark', 'light']) {
+  const layout = await phoneCase(theme, true);
+  const cap = Math.round(layout.viewport * 0.3);
+  note(`${theme}: a 200-entry queue opens fast at 390px`,
+    layout.openMs <= 3000 && layout.rows === 190 && layout.first === 'page-000' && layout.flags === 40,
+    JSON.stringify({ openMs: layout.openMs, rows: layout.rows, first: layout.first, flags: layout.flags }));
+  note(`${theme}: with 200 entries the phone dialog and its footer fit the screen`,
+    layout.boxTop >= 0 && layout.boxBottom <= layout.viewport && layout.boxOverflow <= 1
+    && layout.rowOverflow <= 1 && layout.footInBox === true && layout.lastReachable === true,
+    JSON.stringify({ top: layout.boxTop, bottom: layout.boxBottom, viewport: layout.viewport,
+      boxOverflow: layout.boxOverflow, rowOverflow: layout.rowOverflow, footInBox: layout.footInBox,
+      lastReachable: layout.lastReachable }));
+  note(`${theme}: with 200 entries each phone list scrolls on its own and keeps two rows in view`,
+    layout.bodyScrolls === false && layout.lists.length === 2
+    && layout.lists.every((list) => !list.hidden && list.scrolls && list.overflowY === 'auto'
+      && list.height >= list.rowHeight * 2 && list.height <= cap + 1 && list.rows > 0)
+    && layout.lists[0].rows === 40 && layout.lists[1].rows === 150,
+    JSON.stringify({ bodyScrolls: layout.bodyScrolls, cap, lists: layout.lists }));
 }
 
 note('no page errors', errs.length === 0, errs.join(' | '));
