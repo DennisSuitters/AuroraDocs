@@ -7,13 +7,15 @@
  * or a duplicate id, is also dropped. Unknown statuses are treated as scheduled.
  *
  * Options (pluginOptions.publishQueue): `index`, `endpoint`, `timeZone` (an IANA name for the
- * times the dialog shows) and `refreshMs` (re-read the index while the dialog is open; 0 is off).
+ * times the dialog shows), `refreshMs` (re-read the index while the dialog is open; 0 is off),
+ * `confirmMs` (how long the second click waits) and `notifyMs` (how long a notice may take).
  * Published entries are hidden until the dialog's filter asks for them.
  *
  * The notice carries no secret. A page and its script are public, so a bearer token in the
  * options is readable by anyone. A host that needs one must authenticate the browser with a
  * session cookie and add the token on its own server. Each notice adds a `noticeId` so a host can
- * spot a repeat, and the page will not send the same due list twice until it changes.
+ * spot a repeat, and the page will not send the same due list twice until it changes, also after
+ * a reload in the same tab.
  *
  * API (editor.getPlugin('publish-queue')): list(), due(now?), refresh(), notify().
  * Event: publish-queue:notify ({ due, noticeId }).
@@ -40,6 +42,7 @@
       publishQueueNotifyOff: 'Set pluginOptions.publishQueue.endpoint to send a notice.',
       publishQueueNotified: 'The endpoint accepted the notice.',
       publishQueueNotifyError: 'The notice failed:',
+      publishQueueNotifyTimeout: 'The notice did not finish in time. Try again.',
       publishQueueConfirmText: 'Click again to send the notice.',
       publishQueueSend: 'Send notice',
       publishQueueSending: 'Sending the notice…',
@@ -82,6 +85,7 @@
       publishQueueNotifyOff: 'Setzen Sie pluginOptions.publishQueue.endpoint, um eine Meldung zu senden.',
       publishQueueNotified: 'Der Endpunkt hat die Meldung angenommen.',
       publishQueueNotifyError: 'Die Meldung ist fehlgeschlagen:',
+      publishQueueNotifyTimeout: 'Die Meldung wurde nicht rechtzeitig beendet. Versuchen Sie es erneut.',
       publishQueueConfirmText: 'Noch einmal klicken, um die Meldung zu senden.',
       publishQueueSend: 'Meldung senden',
       publishQueueSending: 'Meldung wird gesendet…',
@@ -167,6 +171,14 @@
     return items.map(function (item) { return item.id + '@' + item.publishAt; }).join('|');
   }
 
+  // The sent list is remembered per endpoint in this tab, so a reload does not send it again.
+  function storedSent(endpoint) {
+    try { return window.sessionStorage.getItem('aurora-pq-sent:' + endpoint) || ''; } catch (e) { return ''; }
+  }
+  function rememberSent(endpoint, sig) {
+    try { window.sessionStorage.setItem('aurora-pq-sent:' + endpoint, sig); } catch (e) { /* private mode or full */ }
+  }
+
   AuroraDocs.registerPlugin({
     name: 'publish-queue',
     displayName: 'Publish queue',
@@ -178,7 +190,9 @@
       }, configured, opts || {});
       var t = function (key, vars) { return ed.t(key, vars); };
       var queue = null;
-      var lastSent = '';
+      var lastSent = cfg.endpoint ? storedSent(cfg.endpoint) : '';
+      var lastNotifyError = '';
+      var notifyMs = Math.max(250, Number(cfg.notifyMs) || 10000);
       var noticeSeq = 0;
       var index = AuroraContentIndex.source(function () { return AuroraContentIndex.load(cfg.index); }, function (data) {
         queue = normalise(data);
@@ -204,23 +218,36 @@
           var sig = signature(dueItems);
           if (sig === lastSent) return false;
           var noticeId = 'pq-' + Date.now().toString(36) + '-' + (++noticeSeq);
+          lastNotifyError = '';
+          // An endpoint that never answers must not leave the button sending for ever.
+          var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+          var limit = setTimeout(function () { if (ctl) ctl.abort(); }, notifyMs);
           return fetch(cfg.endpoint, {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ due: dueItems, noticeId: noticeId })
+            body: JSON.stringify({ due: dueItems, noticeId: noticeId }),
+            signal: ctl ? ctl.signal : undefined
           }).then(function (response) {
+            clearTimeout(limit);
             if (!response.ok) throw new Error('HTTP ' + response.status);
             lastSent = sig;
+            rememberSent(cfg.endpoint, sig);
             ed.emit('publish-queue:notify', { due: dueItems, noticeId: noticeId });
             return true;
           }).catch(function (error) {
-            ed.notify(t('publishQueueNotifyError') + ' ' + (error && error.message ? error.message : ''), 'error');
+            clearTimeout(limit);
+            lastNotifyError = error && error.name === 'AbortError'
+              ? t('publishQueueNotifyTimeout')
+              : (error && error.message ? error.message : '');
+            ed.notify(t('publishQueueNotifyError') + ' ' + lastNotifyError, 'error');
             return false;
           });
         });
       }
 
+      var badgeTimer = null;
+      var badgeGone = false;
       var badge = make('span', {
         class: 'aurora-pq-badge', 'aria-live': 'polite', hidden: true,
         style: { fontSize: '12px', padding: '0 .35rem', borderRadius: '999px', border: '1px solid currentColor' }
@@ -228,12 +255,35 @@
       if (ed.statusExtra) ed.statusExtra.appendChild(badge);
 
       function paintBadge() {
+        if (badgeGone) return;
         var count = dueFrom(itemsOf(queue)).length;
         badge.textContent = String(count);
         badge.hidden = count === 0;
         badge.title = t('publishQueueDue', { count: count });
         badge.setAttribute('aria-label', t('publishQueueDue', { count: count }));
+        scheduleBadge();
       }
+
+      /** Paints the badge again when the next scheduled entry falls due, with no dialog open. */
+      function scheduleBadge() {
+        if (badgeTimer) { clearTimeout(badgeTimer); badgeTimer = null; }
+        var now = Date.now(), next = 0;
+        itemsOf(queue).forEach(function (item) {
+          if (item.status !== 'scheduled') return;
+          var at = Date.parse(item.publishAt);
+          if (at > now && (!next || at < next)) next = at;
+        });
+        // A browser timer stops after about 24.8 days, so a distant entry waits in steps.
+        if (next) badgeTimer = setTimeout(paintBadge, Math.min(next - now + 1000, 2147483647));
+      }
+
+      // The badge is the only due count when no dialog is open, so read the index at once.
+      index.load();
+      // A destroyed editor must not keep a timer, and a late read must not start one.
+      ed.on('destroy', function () {
+        badgeGone = true;
+        if (badgeTimer) { clearTimeout(badgeTimer); badgeTimer = null; }
+      });
 
       ed.addCommand({
         name: 'publishQueue',
@@ -291,7 +341,10 @@
 
       ed.registerModal('publish-queue', function (api) {
         var confirmSend = false;
+        var confirmTimer = null;
+        var confirmMs = Math.max(1000, Number(cfg.confirmMs) || 10000);
         var timer = null;
+        var ticket = 0;
 
         var toolbar = make('div', {
           class: 'aurora-pq-toolbar',
@@ -342,9 +395,9 @@
         // fitLists() sets the height of the two lists; each one scrolls and the body must not.
         var listStyle = { listStyle: 'none', margin: '0', padding: '0', overflow: 'auto' };
         var dueHead = make('h3', { class: 'aurora-pq-group', text: t('publishQueueDueGroup'), hidden: true, style: groupStyle });
-        var dueList = make('ul', { class: 'aurora-pq-list', 'aria-label': t('publishQueueDueGroup'), hidden: true, style: listStyle });
+        var dueList = make('ul', { class: 'aurora-pq-list', 'aria-label': t('publishQueueDueGroup'), tabindex: '0', hidden: true, style: listStyle });
         var laterHead = make('h3', { class: 'aurora-pq-group', text: t('publishQueueLaterGroup'), hidden: true, style: groupStyle });
-        var laterList = make('ul', { class: 'aurora-pq-list', 'aria-label': t('publishQueueLaterGroup'), hidden: true, style: listStyle });
+        var laterList = make('ul', { class: 'aurora-pq-list', 'aria-label': t('publishQueueLaterGroup'), tabindex: '0', hidden: true, style: listStyle });
         var note = make('p', {
           class: 'aurora-pq-note',
           style: { margin: '.5rem 0 0', fontSize: '12px', color: 'var(--aurora-muted)' }
@@ -459,6 +512,9 @@
         function render() {
           // A redraw follows new data or a new view, so a half-finished notice starts again.
           confirmSend = false;
+          if (confirmTimer) { clearTimeout(confirmTimer); confirmTimer = null; }
+          // The rows are rebuilt, so keep each list where the operator left it.
+          var scroll = [dueList.scrollTop, laterList.scrollTop];
           var query = search.value.trim().toLowerCase();
           var dueAt = Date.now();
           var all = itemsOf(queue);
@@ -484,6 +540,8 @@
           else msg.textContent = '';
           evaluate();
           fitLists();
+          dueList.scrollTop = scroll[0];
+          laterList.scrollTop = scroll[1];
         }
 
         function stopTimer() {
@@ -492,6 +550,7 @@
 
         /** Reads the index again; `manual` keeps the rows on screen and says the list is fresh. */
         function load(manual) {
+          var mine = ++ticket;
           refreshBtn.disabled = true;
           filter.disabled = true;
           if (!manual) {
@@ -502,6 +561,8 @@
             refreshBtn.disabled = false;
             filter.disabled = false;
             search.disabled = false;
+            // A newer read already owns the dialog, so its rows and message stay.
+            if (mine !== ticket) return;
             retryBtn.hidden = true;
             if (!value) {
               msg.textContent = t('publishQueueLoadError');
@@ -513,6 +574,12 @@
           });
         }
 
+        /** The lists follow the window height, so a resize measures them again while open. */
+        function onResize() {
+          if (!document.body.contains(api.body)) { window.removeEventListener('resize', onResize); return; }
+          fitLists();
+        }
+
         function startTimer() {
           stopTimer();
           var ms = Number(cfg.refreshMs);
@@ -521,9 +588,13 @@
           // body is still on the page and stops when it is not.
           timer = setInterval(function () {
             if (!document.body.contains(api.body)) { stopTimer(); return; }
+            // A hidden tab does not need the index; a visible one catches up on its next tick.
+            if (document.hidden) return;
             // A half-sent notice is a decision in progress: leave its prompt alone.
             if (confirmSend) return;
+            var mine = ++ticket;
             index.refresh().then(function (value) {
+              if (mine !== ticket) return;
               if (value && document.body.contains(api.body)) render();
             });
           }, ms);
@@ -534,9 +605,15 @@
         refreshBtn.addEventListener('click', function () { load(true); });
         retryBtn.addEventListener('click', function () { load(false); });
 
+        /** The page as a full address, so pasting the list into a ticket gives a link. */
+        function pageAddress(url) {
+          if (!url) return '';
+          try { return new URL(url, window.location.href).href; } catch (e) { return url; }
+        }
+
         copyBtn.addEventListener('click', function () {
           var body = dueFrom(itemsOf(queue)).map(function (item) {
-            return item.title + ' — ' + item.publishAt;
+            return item.title + ' — ' + item.publishAt + (item.url ? ' — ' + pageAddress(item.url) : '');
           }).join('\n');
           // The Clipboard API needs a secure page; a plain http host gets the message instead.
           if (!navigator.clipboard) {
@@ -557,8 +634,18 @@
             confirmSend = true;
             notifyBtn.textContent = t('publishQueueSend');
             msg.textContent = t('publishQueueConfirmText');
+            // A prompt nobody answers must not stay armed for ever.
+            if (confirmTimer) clearTimeout(confirmTimer);
+            confirmTimer = setTimeout(function () {
+              confirmTimer = null;
+              if (!confirmSend) return;
+              confirmSend = false;
+              notifyBtn.textContent = t('publishQueueNotify');
+              if (msg.textContent === t('publishQueueConfirmText')) msg.textContent = '';
+            }, confirmMs);
             return;
           }
+          if (confirmTimer) { clearTimeout(confirmTimer); confirmTimer = null; }
           confirmSend = false;
           notifyBtn.disabled = true;
           msg.textContent = t('publishQueueSending');
@@ -567,12 +654,13 @@
               msg.textContent = t('publishQueueNotified');
               ed.notify(t('publishQueueNotified'), 'ok');
             } else if (dueFrom(itemsOf(queue)).length) {
-              msg.textContent = t('publishQueueNotifyError') + ' ' + t('publishQueueRetryHint');
+              msg.textContent = t('publishQueueNotifyError') + ' ' + (lastNotifyError || t('publishQueueRetryHint'));
             }
             evaluate();
           });
         });
 
+        window.addEventListener('resize', onResize);
         load(false);
         startTimer();
       });

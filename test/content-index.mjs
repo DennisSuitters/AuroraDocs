@@ -1,5 +1,6 @@
 // Checks the shared index cache in plugins/content-index: a failed read is not cached and is
-// retried, load() reuses the parsed list, rows() returns it, and refresh() reads again.
+// retried, load() reuses the parsed list, rows() returns it, refresh() reads again, and a late
+// reply resolves to the newer list.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -44,6 +45,22 @@ const refreshed = await src.refresh();
 note('refresh() reads again', refreshed !== loaded && refreshed.length === 1 && reads === 3,
   'reads=' + reads);
 note('rows() returns the refreshed list', src.rows() === refreshed);
+
+// A later refresh owns the cache: a slow first reply must not replace the newer list.
+let raceReads = 0;
+const race = index.source(
+  () => {
+    const n = ++raceReads;
+    return new Promise((resolve) => setTimeout(() => resolve({ items: [n] }), n === 1 ? 60 : 5));
+  },
+  (data) => data.items
+);
+const early = race.refresh();
+const later = race.refresh();
+const results = await Promise.all([early, later]);
+note('a reply a later refresh replaced resolves to the newer list',
+  results[0] === results[1] && results[1][0] === 2 && race.rows()[0] === 2,
+  JSON.stringify(results));
 
 // A host search reply is not trusted: bad or throwing rows must not break the dialog.
 const remoteRows = [

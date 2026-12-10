@@ -1436,7 +1436,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 194.2,
+        "ceiling": 195.5,
         "floor": 2,
         "history": [
           {
@@ -1671,11 +1671,17 @@
             "ceiling": 194.2,
             "measured": 192.02,
             "reason": "the publish queue dialog grew: refresh, group headings, links, relative times, a filter, copy, skip notes and notice safeguards"
+          },
+          {
+            "date": "2026-12-10",
+            "ceiling": 195.5,
+            "measured": 192.72,
+            "reason": "The queue dialog keeps its place, follows the clock, times out a hung notice and remembers the sent list."
           }
         ]
       },
       "brotli": {
-        "ceiling": 156.5,
+        "ceiling": 157,
         "floor": 2,
         "history": [
           {
@@ -1904,11 +1910,17 @@
             "ceiling": 156.5,
             "measured": 154.42,
             "reason": "the publish queue dialog grew: refresh, group headings, links, relative times, a filter, copy, skip notes and notice safeguards"
+          },
+          {
+            "date": "2026-12-10",
+            "ceiling": 157,
+            "measured": 154.84,
+            "reason": "The queue dialog keeps its place, follows the clock, times out a hung notice and remembers the sent list."
           }
         ]
       },
       "raw": {
-        "ceiling": 676.5,
+        "ceiling": 679.2,
         "floor": 4,
         "history": [
           {
@@ -2245,11 +2257,23 @@
             "ceiling": 676.5,
             "measured": 672.17,
             "reason": "the publish queue dialog grew: refresh, group headings, links, relative times, a filter, copy, skip notes and notice safeguards"
+          },
+          {
+            "date": "2026-12-10",
+            "ceiling": 677.5,
+            "measured": 672.54,
+            "reason": "the publish queue refits its lists when the window is resized while its dialog is open"
+          },
+          {
+            "date": "2026-12-10",
+            "ceiling": 679.2,
+            "measured": 674.22,
+            "reason": "The queue dialog keeps its place, follows the clock, times out a hung notice and remembers the sent list."
           }
         ]
       },
       "brotli9": {
-        "ceiling": 168.6,
+        "ceiling": 170,
         "floor": 2,
         "history": [
           {
@@ -2460,6 +2484,18 @@
             "ceiling": 168.6,
             "measured": 166.44,
             "reason": "the publish queue dialog grew: refresh, group headings, links, relative times, a filter, copy, skip notes and notice safeguards"
+          },
+          {
+            "date": "2026-12-10",
+            "ceiling": 169,
+            "measured": 167.01,
+            "reason": "The queue dialog keeps its place, follows the clock, times out a hung notice and remembers the sent list."
+          },
+          {
+            "date": "2026-12-10",
+            "ceiling": 170,
+            "measured": 167.01,
+            "reason": "The queue dialog keeps its place, follows the clock, times out a hung notice and remembers the sent list."
           }
         ]
       }
@@ -5691,7 +5727,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 342.9,
+        "ceiling": 345.2,
         "floor": 2,
         "history": [
           {
@@ -5986,11 +6022,23 @@
             "ceiling": 342.9,
             "measured": 340.64,
             "reason": "the publish queue sizes its lists so a large index scrolls inside the dialog instead of growing the body"
+          },
+          {
+            "date": "2026-12-10",
+            "ceiling": 344.2,
+            "measured": 342.24,
+            "reason": "The queue dialog keeps its place, follows the clock, times out a hung notice and remembers the sent list."
+          },
+          {
+            "date": "2026-12-10",
+            "ceiling": 345.2,
+            "measured": 342.24,
+            "reason": "The queue dialog keeps its place, follows the clock, times out a hung notice and remembers the sent list."
           }
         ]
       },
       "brotli": {
-        "ceiling": 266,
+        "ceiling": 266.7,
         "floor": 2,
         "history": [
           {
@@ -6303,11 +6351,17 @@
             "ceiling": 266,
             "measured": 263.82,
             "reason": "the publish queue sizes its lists so a large index scrolls inside the dialog instead of growing the body"
+          },
+          {
+            "date": "2026-12-10",
+            "ceiling": 266.7,
+            "measured": 264.68,
+            "reason": "The queue dialog keeps its place, follows the clock, times out a hung notice and remembers the sent list."
           }
         ]
       },
       "raw": {
-        "ceiling": 1308,
+        "ceiling": 1313.3,
         "floor": 4,
         "history": [
           {
@@ -6752,11 +6806,23 @@
             "ceiling": 1308,
             "measured": 1303.3,
             "reason": "the publish queue sizes its lists so a large index scrolls inside the dialog instead of growing the body"
+          },
+          {
+            "date": "2026-12-10",
+            "ceiling": 1312.3,
+            "measured": 1308.31,
+            "reason": "The queue dialog keeps its place, follows the clock, times out a hung notice and remembers the sent list."
+          },
+          {
+            "date": "2026-12-10",
+            "ceiling": 1313.3,
+            "measured": 1308.31,
+            "reason": "The queue dialog keeps its place, follows the clock, times out a hung notice and remembers the sent list."
           }
         ]
       },
       "brotli9": {
-        "ceiling": 293.4,
+        "ceiling": 295.3,
         "floor": 2,
         "history": [
           {
@@ -7039,6 +7105,18 @@
             "ceiling": 293.4,
             "measured": 291.17,
             "reason": "the publish queue sizes its lists so a large index scrolls inside the dialog instead of growing the body"
+          },
+          {
+            "date": "2026-12-10",
+            "ceiling": 294.3,
+            "measured": 292.32,
+            "reason": "The queue dialog keeps its place, follows the clock, times out a hung notice and remembers the sent list."
+          },
+          {
+            "date": "2026-12-10",
+            "ceiling": 295.3,
+            "measured": 292.32,
+            "reason": "The queue dialog keeps its place, follows the clock, times out a hung notice and remembers the sent list."
           }
         ]
       }
@@ -8649,7 +8727,7 @@
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 144,
+          "ceiling": 146,
           "floor": 0.5,
           "history": [
             {
@@ -8915,6 +8993,12 @@
               "ceiling": 144,
               "measured": 142.97,
               "reason": "the FILES table follows the simplified publish queue file"
+            },
+            {
+              "date": "2026-12-10",
+              "ceiling": 146,
+              "measured": 144.57,
+              "reason": "The queue reference is longer; the generated file list follows it."
             }
           ]
         }
@@ -9795,7 +9879,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 307,
+          "ceiling": 311.6,
           "floor": 0.5,
           "history": [
             {
@@ -10379,6 +10463,18 @@
               "ceiling": 307,
               "measured": 306.31,
               "reason": "the publish queue entry names the large-index scrolling"
+            },
+            {
+              "date": "2026-12-10",
+              "ceiling": 308,
+              "measured": 306.7,
+              "reason": "the publish queue resize note and its size entry"
+            },
+            {
+              "date": "2026-12-10",
+              "ceiling": 311.6,
+              "measured": 310.5,
+              "reason": "The changelog records the publish queue work and its measured size raises."
             }
           ]
         }
@@ -10643,7 +10739,7 @@
       },
       "plugin-reference.html": {
         "htmlKB": {
-          "ceiling": 140.5,
+          "ceiling": 142.2,
           "floor": 0.5,
           "history": [
             {
@@ -10795,6 +10891,18 @@
               "ceiling": 140.5,
               "measured": 139.78,
               "reason": "the publish queue section documents its refresh, groups, filter, options and notice rules"
+            },
+            {
+              "date": "2026-12-10",
+              "ceiling": 141.2,
+              "measured": 140.74,
+              "reason": "The publish queue reference documents the new prompt, timeout, focus, badge and copy behaviour."
+            },
+            {
+              "date": "2026-12-10",
+              "ceiling": 142.2,
+              "measured": 140.74,
+              "reason": "The publish queue reference documents the new prompt, timeout, focus, badge and copy behaviour."
             }
           ]
         }
@@ -11265,7 +11373,7 @@
     },
     "docs/PLUGIN-REFERENCE.md": {
       "raw": {
-        "ceiling": 103.2,
+        "ceiling": 104.9,
         "floor": 1.5,
         "history": [
           {
@@ -11393,24 +11501,36 @@
             "ceiling": 103.2,
             "measured": 101.54,
             "reason": "the publish queue section documents its refresh, groups, filter, options and notice rules"
+          },
+          {
+            "date": "2026-12-10",
+            "ceiling": 103.9,
+            "measured": 102.45,
+            "reason": "The publish queue reference documents the new prompt, timeout, focus, badge and copy behaviour."
+          },
+          {
+            "date": "2026-12-10",
+            "ceiling": 104.9,
+            "measured": 102.45,
+            "reason": "The publish queue reference documents the new prompt, timeout, focus, badge and copy behaviour."
           }
         ]
       }
     }
   },
   "plugins": {
-    "$comment": "The forms plugin carries a builder, an element editor, validation, conditional fields and draft storage, at 44.3 KB minified. The totals include the standalone forms-runtime module that published pages use without the editor. The total moved to 268 KB minified and 85.5 KB brotli for the picker and first export, then to 280 KB and 88.5 KB for the export rewrite for the template picker's search, thumbnail preview, alt wiring, localised labels and the email export with its copy dialog, and to 288 KB and 91 KB for the export's brand palette, layout chooser, multipart `.eml`, image-blocked preview and CSV download, to 360 KB and 116 KB for the eight CMS follow-up plugins, to 366 KB and 117 KB for their revision data, review lock, redirect rules, index link check, term list, compare and server search, and to 367 KB for the picker row guard, the tag and term limits and the notice that carries no token. The checklist plugin takes the set to 370 KB and 118 KB brotli, and the publish queue's wrapped rows and themed Due mark to 371 KB. The queue's refresh, group headings, page links, relative times, filter, copy button, skip notes and notice safeguards take it to 379 KB and 120 KB brotli.",
+    "$comment": "The forms plugin carries a builder, an element editor, validation, conditional fields and draft storage, at 44.3 KB minified. The totals include the standalone forms-runtime module that published pages use without the editor. The total moved to 268 KB minified and 85.5 KB brotli for the picker and first export, then to 280 KB and 88.5 KB for the export rewrite for the template picker's search, thumbnail preview, alt wiring, localised labels and the email export with its copy dialog, and to 288 KB and 91 KB for the export's brand palette, layout chooser, multipart `.eml`, image-blocked preview and CSV download, to 360 KB and 116 KB for the eight CMS follow-up plugins, to 366 KB and 117 KB for their revision data, review lock, redirect rules, index link check, term list, compare and server search, and to 367 KB for the picker row guard, the tag and term limits and the notice that carries no token. The checklist plugin takes the set to 370 KB and 118 KB brotli, and the publish queue's wrapped rows and themed Due mark to 371 KB. The queue's refresh, group headings, page links, relative times, filter, copy button, skip notes and notice safeguards take it to 379 KB and 120 KB brotli, and its settled lists, confirmed notice and badge work to 381 KB and 121 KB.",
     "maxEachKB": 47,
     "growthKB": 2,
     "maxEachBrotliKB": 12.5,
-    "totalMinifiedKB": 379,
-    "totalBrotliKB": 120
+    "totalMinifiedKB": 381,
+    "totalBrotliKB": 121
   },
   "pack": {
-    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes.",
+    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, and to 10.5 MB for the publish queue's settled lists, timed notice and badge work.",
     "maxPackedRatio": 0.3,
     "maxRatioSlack": 0.03,
-    "maxUnpackedMB": 10.4,
+    "maxUnpackedMB": 10.5,
     "maxMapKB": 2850,
     "maxFiles": 400
   },
