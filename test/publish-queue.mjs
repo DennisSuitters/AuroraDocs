@@ -220,6 +220,11 @@ const dueFilter = await p.evaluate(() => Array.from(document.querySelectorAll('.
   .filter((row) => !row.hidden).map((row) => row.getAttribute('data-id')));
 note('the Due filter keeps only the due entries, earliest first', dueFilter.join(',') === 'past,past2',
   JSON.stringify(dueFilter));
+await p.selectOption('.aurora-pq-filter', 'overdue');
+const overdueFilter = await p.evaluate(() => Array.from(document.querySelectorAll('.aurora-pq-row'))
+  .filter((row) => !row.hidden).map((row) => row.getAttribute('data-id')));
+note('the Overdue filter keeps only the entries more than a day late',
+  overdueFilter.join(',') === 'past,past2', JSON.stringify(overdueFilter));
 await p.selectOption('.aurora-pq-filter', 'all');
 
 // Refresh: the index gains a third due entry, and the operator must see it without a reload.
@@ -483,7 +488,7 @@ note('the filter can show Draft and In review rows on their own',
 await p.click('.aurora-dialog-foot .aurora-secondary');
 
 // The badge is the only due count when no dialog is open, so it must follow the clock by itself.
-const soon = Date.now() + 2500;
+const soon = Date.now() + 4000;
 await p.route('**/pq-badge/index.json', (route) => route.fulfill({
   status: 200, contentType: 'application/json',
   body: JSON.stringify([{ id: 'soon', title: 'Soon due', publishAt: new Date(soon).toISOString(), status: 'scheduled' }])
@@ -498,6 +503,12 @@ const badgeBefore = await p.evaluate(() => {
   const node = document.querySelector('#pq-badge .aurora-pq-badge');
   return { hidden: node.hidden, text: node.textContent, title: node.title };
 });
+// A relative 'in 2 minutes' would age while the badge waits; a fixed time does not.
+await p.waitForTimeout(1100);
+const badgeStable = await p.evaluate(() => document.querySelector('#pq-badge .aurora-pq-badge').title);
+note('the badge next-due text names a fixed time and does not age',
+  badgeStable === badgeBefore.title && !/\bin \d+ (second|minute|hour|day)/.test(badgeBefore.title),
+  JSON.stringify({ before: badgeBefore.title, later: badgeStable }));
 await p.waitForFunction(() => {
   const node = document.querySelector('#pq-badge .aurora-pq-badge');
   return node && node.hidden === false && node.textContent === '1';

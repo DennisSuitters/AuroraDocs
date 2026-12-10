@@ -148,9 +148,11 @@ try {
     method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(pub)
   });
   check('the host stores a page with a workflow state', createdPub.status === 200, createdPub.status);
+  const publishBody = { id: 'pub-1', publishedAt: '2026-01-01T00:00:00Z',
+    publishId: 'pub-1@2026-01-01T00:00:00.000Z' };
   const published = await fetch(cms.url + '/api/publish', {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ id: 'pub-1', publishedAt: '2026-01-01T00:00:00Z' })
+    body: JSON.stringify(publishBody)
   });
   const publishedBody = await published.json();
   check('POST /api/publish marks the page published',
@@ -161,6 +163,17 @@ try {
     workflow.status === 'published' && workflow.audit.length === 1
     && workflow.audit[0].from === 'scheduled' && workflow.audit[0].to === 'published',
     JSON.stringify(workflow));
+  // A lost reply makes the worker send the same entry again with the same publishId.
+  const repeatPublish = await fetch(cms.url + '/api/publish', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(publishBody)
+  });
+  const repeatBody = await repeatPublish.json();
+  const afterRepeat = await (await fetch(cms.url + '/api/pages/pub-1')).json();
+  check('a repeat publishId is a no-op and adds no audit row',
+    repeatPublish.status === 200 && repeatBody.duplicate === true
+    && afterRepeat.page.data['cms.workflow'].audit.length === 1,
+    JSON.stringify({ repeatBody, audit: afterRepeat.page.data['cms.workflow'].audit }));
 
   const notice = await fetch(cms.url + '/api/notify', {
     method: 'POST', headers: { 'content-type': 'application/json' },

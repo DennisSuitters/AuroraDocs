@@ -15,8 +15,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  * Options (pluginOptions.publishQueue): `index`, `endpoint`, `timeZone` (an IANA name for the
  * times the dialog shows), `refreshMs` (re-read the index while the dialog is open; 0 is off),
  * `confirmMs` (how long the second click waits), `notifyMs` (how long a notice may take),
- * `staleMs` (when the dialog calls its read old), `maxRows` (rows per group; 1000 by default)
- * and `overdueMs` (how long after its time a due entry counts as overdue; a day by default).
+ * `staleMs` (when the dialog calls its read old) and `maxRows` (rows per group; 1000 by
+ * default). A due entry more than a day past its time is marked overdue.
  * Published entries are hidden until the dialog's filter asks for them.
  *
  * The notice carries no secret. A page and its script are public, so a bearer token in the
@@ -30,7 +30,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  * The dialog shows the index it read and when, warns when the browser clock differs from the
  * server's `Date` header, names an invalid time zone, names the rows the index dropped, and keeps
  * its due count current while it stays open. The badge warns when the index cannot be read and
- * names the next due time.
+ * names the next due time as a fixed local time, so the text does not age. The filter can show
+ * the overdue rows on their own.
  *
  * API (editor.getPlugin('publish-queue')): list(), due(now?), refresh(), notify(). A failed read
  * resolves `null`, not an empty list, so a host can tell it apart from "nothing is due".
@@ -236,8 +237,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     return item.status === 'scheduled' && Date.parse(item.publishAt) <= at;
   }
 
-  function isOverdue(item, at, overdueMs) {
-    return isDue(item, at) && at - Date.parse(item.publishAt) >= overdueMs;
+  function isOverdue(item, at) {
+    return isDue(item, at) && at - Date.parse(item.publishAt) >= OVERDUE_MS;
   }
 
   function dueFrom(items, at) {
@@ -292,7 +293,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       var configured = (ed.options.pluginOptions && ed.options.pluginOptions.publishQueue) || {};
       var cfg = Object.assign({
         index: DEFAULT_INDEX, endpoint: '', timeZone: '', refreshMs: 0,
-        staleMs: STALE_MS, maxRows: MAX_ROWS, overdueMs: OVERDUE_MS
+        staleMs: STALE_MS, maxRows: MAX_ROWS
       }, configured, opts || {});
       var t = function (key, vars) { return ed.t(key, vars); };
       var queue = null;
@@ -301,7 +302,6 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       var notifyMs = Math.max(250, Number(cfg.notifyMs) || 10000);
       var staleMs = Math.max(60000, Number(cfg.staleMs) || STALE_MS);
       var maxRows = Math.max(50, Number(cfg.maxRows) || MAX_ROWS);
-      var overdueMs = Math.max(60000, Number(cfg.overdueMs) || OVERDUE_MS);
       // The server's Date header moves "due" away from a wrong browser clock.
       var clockOffset = 0;
       function now() { return Date.now() + clockOffset; }
@@ -402,12 +402,12 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         }
         var at = now(), items = itemsOf(queue);
         var count = dueFrom(items, at).length;
-        var overdue = 0;
-        items.forEach(function (item) { if (isOverdue(item, at, overdueMs)) overdue++; });
+        var overdue = items.filter(function (item) { return isOverdue(item, at); }).length;
         var next = nextDue(items, at);
         var title = t('publishQueueDue', { count: count });
         if (overdue) title += ' · ' + t('publishQueueOverdueCount', { count: overdue });
-        if (next) title += ' · ' + t('publishQueueNextDue', { time: relative(new Date(next).toISOString()) });
+        // A fixed time does not go stale while the badge waits for the entry, unlike 'in 2 hours'.
+        if (next) title += ' · ' + t('publishQueueNextDue', { time: when(new Date(next).toISOString()) });
         badge.textContent = String(count);
         badge.hidden = count === 0;
         badge.title = title;
@@ -521,7 +521,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           class: 'aurora-pq-filter', 'aria-label': t('publishQueueFilter'),
           style: { font: 'inherit', padding: '.25rem .4rem', minWidth: '0' }
         });
-        [['all', 'publishQueueAll'], ['due', 'publishQueueDueGroup'], ['draft', 'publishQueueDraft'],
+        [['all', 'publishQueueAll'], ['due', 'publishQueueDueGroup'],
+          ['overdue', 'publishQueueOverdueBadge'], ['draft', 'publishQueueDraft'],
           ['in-review', 'publishQueueInReview'], ['scheduled', 'publishQueueScheduled'],
           ['published', 'publishQueuePublished']].forEach(function (option) {
           filter.appendChild(make('option', { value: option[0], text: t(option[1]) }));
@@ -637,7 +638,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           if (item.url) head.appendChild(make('a', { href: item.url, text: item.title, title: t('publishQueueOpenPage'), style: titleStyle }));
           else head.appendChild(make('strong', { text: item.title, style: titleStyle }));
           if (isDue(item, dueAt)) head.appendChild(make('span', { class: 'aurora-pq-flag',
-            text: t(isOverdue(item, dueAt, overdueMs) ? 'publishQueueOverdueBadge' : 'publishQueueDueBadge'),
+            text: t(isOverdue(item, dueAt) ? 'publishQueueOverdueBadge' : 'publishQueueDueBadge'),
             style: { flex: '0 0 auto', marginLeft: 'auto', whiteSpace: 'nowrap', fontSize: '11px', fontWeight: '600',
               color: 'var(--aurora-dirty, #9a5200)', border: '1px solid currentColor', borderRadius: '999px',
               padding: '0 .4rem', lineHeight: '1.6' } }));
@@ -661,8 +662,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           var at = now();
           var dueItems = dueFrom(itemsOf(queue), at);
           var count = dueItems.length;
-          var overdue = 0;
-          dueItems.forEach(function (item) { if (isOverdue(item, at, overdueMs)) overdue++; });
+          var overdue = dueItems.filter(function (item) { return isOverdue(item, at); }).length;
           dueLine.textContent = t('publishQueueDue', { count: count })
             + (overdue ? ' ' + t('publishQueueOverdueCount', { count: overdue }) : '');
           var sent = count > 0 && signature(dueItems) === lastSent;
@@ -751,6 +751,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             var isDueNow = isDue(item, dueAt);
             if (item.status === 'published' && !keepPublished) { hidden++; return; }
             if (wanted === 'due' && !isDueNow) return;
+            if (wanted === 'overdue' && !isOverdue(item, dueAt)) return;
             if (wanted === 'draft' && item.status !== 'draft') return;
             if (wanted === 'in-review' && item.status !== 'in-review') return;
             if (wanted === 'scheduled' && item.status !== 'scheduled') return;
