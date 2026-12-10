@@ -149,7 +149,8 @@ not again until the list changes. The `noticeId` is built from the endpoint and 
 retry after a timeout carries the same id; the host can record it and ignore the repeat. Above 200
 due entries the POST carries `{ ids, total, compact: true }` instead of every row. The dialog reads
 the index again before it sends, so a cancelled entry is not in the notice, and it names the index
-and read time on screen.
+and read time on screen. Its filter offers All, Due now, Overdue, Draft, In review, Scheduled and
+Published.
 
 The request carries no secret, and a cross-origin endpoint gets no session cookie. Serve the editor
 and the endpoint from one origin and authenticate the browser with a session cookie (the reference
@@ -162,37 +163,51 @@ node scripts/publish-worker.mjs --queue queue.json \
 
 The worker applies the same row rules as the dialog: a title is required, an id must be safe and
 unique, `publishAt` must carry a zone, an address must be a site path, and an unknown status counts
-as `scheduled`. It sends only `scheduled` items whose time has passed, one at a time, and records
-each success so a rerun does not publish twice. A lock file (`<state>.lock`) stops two writes from
-overlapping, and a stale lock from a dead process is cleared. `--dry-run` reads only, so it needs
-no lock. A failed item is retried on the next run until `--max-attempts` (default 5); after that it
-is skipped and reported as given up.
+as `scheduled`. A row it cannot use is printed as `DROP <id> <reason>`, so a queue that loses an
+entry is visible in the job log. It sends only `scheduled` items whose time has passed, one at a
+time, and records each success so a rerun does not publish twice. A lock file (`<state>.lock`)
+stops two writes from overlapping, and a stale lock from a dead process is cleared. `--dry-run`
+reads only, so it needs no lock. `--limit N` sends at most N entries and says how many wait for the
+next run. `--json` prints one summary object on stdout and sends the human lines to stderr, for a
+monitor that parses the result. A failed item is retried on the next run until `--max-attempts`
+(default 5); after that it is skipped and reported as given up.
 
 Add `--update-queue` to mark each published entry `published` and record its `publishedAt` in the
 queue file. The write is atomic and happens after each success, so the dialog and its badge stop
 showing the entry as due; a failed write is reported and does not undo the publish. The queue is
-read again before each write, so a host rebuild or a hand edit made during the run is kept. Without
-the flag, the queue is unchanged and the host must rebuild it some other way.
+read again before each write, and the write is repeated when the file changed in between, so a host
+rebuild or a hand edit made during the run is kept. Without the flag, the queue is unchanged and
+the host must rebuild it some other way.
 
-The worker sends `{ id, publishedAt, publishId, readAt }` to `POST /api/publish`. `publishId` stays
-the same for the same entry on a later run, so a host can ignore a repeat after a lost reply, and
-`readAt` says when the queue was read. The reference host marks that page published with an audit
-row. `POST /api/notify` records a `noticeId` once in `notices.json` and answers
-`{ ok: true, duplicate: true }` on a repeat; it accepts either the full `due` rows or the compact
-`ids` form.
+The worker sends `{ id, publishedAt, publishId }` to `POST /api/publish`. `publishId` stays the
+same for the same entry on a later run, so a host can ignore a repeat after a lost reply. The
+reference host marks that page published with an audit
+row, records the `publishId` in `publish-ids.json`, and answers `{ ok: true, duplicate: true }`
+without a second audit row when it sees that id again. `POST /api/notify` records a `noticeId` once
+in `notices.json` and answers `{ ok: true, duplicate: true }` on a repeat; it accepts either the full
+`due` rows or the compact `ids` form.
 
 A permanent reply stops an item at once: any `4xx` except `408` and `429` means the request will
 never succeed, so the worker prints `STOP`, records the reason under `stopped` in the state file and
-never sends that id again. A network error, `408`, `429` or a `5xx` is retried as before.
+never sends that id again. After a fix, `--resume ID` (repeatable, or a comma list) takes the id out
+of `stopped`, so nobody has to edit the state file by hand; it writes the file, so it cannot be
+combined with `--dry-run` or `--audit`. A network error, `408`, `429` or a `5xx` is retried as
+before, but a `Retry-After` header sets a wait: a run before that time skips the item and says when
+it will try again.
 
 A run exits `0` when every due item is published, `1` when a request failed (it retries next run),
 `2` on a usage or lock error, and `3` when it gave up on an item, either at the attempt cap or with
-a permanent reply. Code `3` wins over `1`, so a cron alarm tells an abandoned post apart from a
-temporary failure. A dry run also exits `3` when an item is already given up.
+a permanent reply. Code `4` means the queue file could not be written; the publish is still in the
+ledger and the next run finishes the queue write. Code `3` wins over `4`, and `4` wins over `1`, so
+a cron alarm tells an abandoned post apart from a temporary failure or a failed write. A dry run
+also exits `3` when an item is already given up.
 
 `--audit` reads only and takes no lock. It names each ledger entry whose queue row is still
-scheduled, each ledger id the queue no longer has, and the oldest due entry that is still waiting.
-It exits `1` when the ledger and the queue disagree, so a timer can run it beside the publish job.
+scheduled, and the oldest due entry that is still waiting. A published id that has left the queue
+is not a problem, because removing it is how a host cleans up. It exits `1` when the ledger and the
+queue disagree, and also when an entry is due and still waiting, because that is the sign that the
+publish job has stopped. Run it after the publish job in the same timer, so a normal run does not
+look stuck.
 
 ## Keep a page under review
 

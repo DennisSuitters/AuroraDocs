@@ -1529,12 +1529,12 @@ With `pluginOptions.workflow.lockStatuses` (default `['in-review']`), the editor
   check runs both on one fixture, so the queue and the publishing job cannot disagree about which
   rows exist.
 
-  The dialog shows the due count, a filter (All, Due now, Draft, In review, Scheduled, Published), a
-  search over the title, id and address, and a **Refresh** button, and it reads the index again each
+  The dialog shows the due count, a filter (All, Due now, Overdue, Draft, In review, Scheduled,
+  Published), a search over the title, id and address, and a **Refresh** button, and it reads the index again each
   time it opens. Due entries come first under a **Due now** heading, then the rest under **Later**,
   each group earliest first, so the operator sees the work that needs attention first. A row shows
   its title as a link when the entry has a `url`, its status, the exact time and how far that time
-  is from now (`3 weeks ago`). A due row older than `overdueMs` (a day by default) is marked
+  is from now (`3 weeks ago`). A due row more than a day past its time is marked
   **Overdue**, and the due count names how many are overdue. A published row shows when it went out
   when the row has a `publishedAt`. Published entries are hidden by default and the dialog says how
   many it hides. **Copy due list** puts the due titles, times and page addresses on the clipboard. The two
@@ -1550,8 +1550,8 @@ With `pluginOptions.workflow.lockStatuses` (default `['in-review']`), the editor
   `timeZone` is named, and the times then use the browser zone. If the reply's `Date` header differs
   from the browser clock by a minute or more, the dialog names the difference and uses the server
   time for **due**, so a laptop with a wrong clock cannot publish early. The badge follows the clock
-  with no dialog open, shows `!` when the index cannot be read, and names the next due time in its
-  title. A hidden tab does not read the index on the timer, and the badge is read again when the tab
+  with no dialog open, shows `!` when the index cannot be read, and names the next due time as a
+  fixed local time, so the text does not age while it waits. A hidden tab does not read the index on the timer, and the badge is read again when the tab
   comes back, so an entry the host published while the tab was hidden leaves the count.
 
   A very large group is capped at `maxRows` (1000 by default); the dialog says how many of how many
@@ -1586,7 +1586,6 @@ With `pluginOptions.workflow.lockStatuses` (default `['in-review']`), the editor
   | `notifyMs` | number | `10000` | How long a notice POST may take before it is aborted; below 250 is raised to 250. |
   | `staleMs` | number | `900000` | How old a successful read may be before the dialog calls it old; below 60000 is raised to 60000. |
   | `maxRows` | number | `1000` | Rows drawn per group; below 50 is raised to 50. The rest are reachable through the search and the note says how many are shown. |
-  | `overdueMs` | number | `86400000` | How long after its time a due entry counts as overdue; below 60000 is raised to 60000. |
 
   The API is `list()`, `due(now?)`, `refresh()` and `notify()`. A failed read resolves `null`, not
   `[]`, so a host can tell a broken index from an empty queue. A successful POST emits

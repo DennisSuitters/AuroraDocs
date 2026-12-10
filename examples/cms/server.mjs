@@ -5,7 +5,8 @@
 //
 // Routes: GET /api/pages, GET|PUT|POST /api/pages/:id, GET /api/redirects?format=json|htaccess|nginx,
 // POST /api/publish and POST /api/notify. POST /api/publish is for scripts/publish-worker.mjs: it
-// marks one page published. POST /api/notify records a noticeId once, so a retry is a no-op. A
+// marks one page published, and records its publishId so a repeat after a lost reply is a no-op.
+// POST /api/notify records a noticeId once, so a retry is a no-op. A
 // write needs `--token` as `Authorization: Bearer <token>` when that flag is set, and a write
 // whose Origin is another site is refused. GET routes stay open.
 // This is an example, not a production server: it has no accounts, sessions or rate limits.
@@ -337,8 +338,9 @@ async function handle(req, res, dir, token, root) {
     return format === 'json' ? send(res, 200, { ok: true, redirects: rows }) : send(res, 200, redirectText(rows, format), 'text/plain');
   }
 
-  // The worker's endpoint: mark one page published. It sends { id, publishedAt } and expects
-  // { ok: true }, so the reply of writePage() is enough.
+  // The worker's endpoint: mark one page published. It sends { id, publishedAt, publishId } and
+  // expects { ok: true }. A publishId is recorded before the page write, so a repeat after a lost
+  // reply returns `duplicate` and adds no second audit row.
   if (parts[0] === 'api' && parts[1] === 'publish' && parts.length === 2) {
     if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'use POST' });
     if (!checkAccess(req, res, token)) return;
@@ -348,18 +350,40 @@ async function handle(req, res, dir, token, root) {
       || Number.isNaN(Date.parse(body.publishedAt))) {
       return send(res, 400, { ok: false, error: 'id and a date-time publishedAt are required' });
     }
+    const publishId = body.publishId === undefined ? '' : body.publishId;
+    if (publishId !== '' && (!str(publishId, 200) || !/^[a-z0-9][a-z0-9_@:.+-]{0,199}$/i.test(publishId))) {
+      return send(res, 400, { ok: false, error: 'publishId must be a short, safe string' });
+    }
     let page;
     try { page = await readStored(dir, body.id); }
     catch (e) { return send(res, 500, { ok: false, error: e.corrupt ? 'the page file is not valid JSON' : 'could not read the page' }); }
     if (!page) return send(res, 404, { ok: false, error: 'no such page' });
     const workflow = page.data && page.data['cms.workflow'];
     if (!isObject(workflow)) return send(res, 409, { ok: false, error: 'the page has no workflow state' });
+    const idFile = path.join(root, 'publish-ids.json');
+    let ids = {};
+    if (publishId) {
+      try { ids = JSON.parse(await fs.readFile(idFile, 'utf8')); } catch (e) { ids = {}; }
+      if (!isObject(ids)) ids = {};
+      if (ids[publishId]) return send(res, 200, { ok: true, duplicate: true, publishId });
+      ids[publishId] = { id: body.id, at: body.publishedAt };
+      await writeJson(idFile, ids);
+    }
     workflow.status = 'published';
     if (Array.isArray(workflow.audit)) {
       workflow.audit.push({ at: body.publishedAt, from: 'scheduled', to: 'published', note: 'published by job' });
       if (workflow.audit.length > 50) workflow.audit = workflow.audit.slice(-50);
     }
-    return writePage(res, dir, body.id, page.html, page.data);
+    try {
+      return await writePage(res, dir, body.id, page.html, page.data);
+    } catch (error) {
+      // The page was not written, so the id must not block the retry.
+      if (publishId) {
+        delete ids[publishId];
+        await writeJson(idFile, ids).catch(() => {});
+      }
+      throw error;
+    }
   }
 
   // The dialog's endpoint: record a noticeId once. A retry after a lost reply is a no-op, and the

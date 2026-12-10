@@ -56,8 +56,8 @@ or in the CHANGELOG is stale. Minified, before compression:
 | `dist/auroradocs.js` | 563.1 KB (150.1 KB gzip, 121.1 KB brotli) |
 | `dist/auroradocs.esm.js` | 563.0 KB (150.1 KB gzip, 121.0 KB brotli) |
 | `dist/auroradocs.lite.js` | 529.5 KB (142.3 KB gzip, 114.7 KB brotli) |
-| `dist/auroradocs.full.js` | 1324.1 KB (346.4 KB gzip, 267.9 KB brotli) |
-| all 48 plugin files | 742.0 KB (386.5 KB minified) |
+| `dist/auroradocs.full.js` | 1324.2 KB (346.4 KB gzip, 268.1 KB brotli) |
+| all 48 plugin files | 742.1 KB (386.5 KB minified) |
 
 **Lower-effort encodings.** Quality 11 is the like-for-like baseline; a host that does not spend
 maximum effort serves more. `gzip -6` and brotli quality 9 are what those users download:
@@ -114,8 +114,8 @@ the same file.
 | `dist/auroradocs.lite.js` | raw | 532.0 KB | 2 KB | 0.5 KB | 2026-12-09 |
 | `dist/auroradocs.lite.js` | brotli9 | 126.4 KB | 1 KB | 0.1 KB | 2026-12-07 |
 | `dist/auroradocs.full.js` | gzip | 348.8 KB | 2 KB | 0.4 KB | 2026-12-10 |
-| `dist/auroradocs.full.js` | brotli | 270.5 KB | 2 KB | 0.6 KB | 2026-12-10 |
-| `dist/auroradocs.full.js` | raw | 1329.0 KB | 4 KB | 0.9 KB | 2026-12-10 |
+| `dist/auroradocs.full.js` | brotli | 270.5 KB | 2 KB | 0.4 KB | 2026-12-10 |
+| `dist/auroradocs.full.js` | raw | 1329.0 KB | 4 KB | 0.8 KB | 2026-12-10 |
 | `dist/auroradocs.full.js` | brotli9 | 298.2 KB | 2 KB | 0.4 KB | 2026-12-10 |
 | `playground.html` | gzip | 184.6 KB | 2 KB | 0.4 KB | 2026-12-09 |
 | `playground.html` | brotli | 158.2 KB | 2 KB | 0.0 KB | 2026-12-09 |
@@ -763,7 +763,7 @@ does the set over 387 KB minified or 123 KB brotli.
 | `offline/aurora-offline.js` | 11.9 KB | 6.4 KB | 2.4 KB | 2.2 KB |
 | `outline/aurora-outline.js` | 3.8 KB | 2.3 KB | 1.0 KB | 0.9 KB |
 | `preview/aurora-preview.js` | 5.4 KB | 3.1 KB | 1.5 KB | 1.2 KB |
-| `publish-queue/aurora-publish-queue.js` | 46.3 KB | 23.3 KB | 7.5 KB | 6.7 KB |
+| `publish-queue/aurora-publish-queue.js` | 46.4 KB | 23.3 KB | 7.5 KB | 6.7 KB |
 | `relations/aurora-relations.js` | 11.2 KB | 5.9 KB | 2.1 KB | 1.8 KB |
 | `revisions/aurora-revisions.js` | 15.8 KB | 7.3 KB | 2.6 KB | 2.3 KB |
 | `seo/aurora-seo.js` | 16.2 KB | 7.2 KB | 3.1 KB | 2.8 KB |
@@ -805,13 +805,13 @@ version and commit that produced it, and the tarball it packed.
 
 | Date | Version | Node | Core brotli | Lite brotli | Full brotli | CSS brotli | Playground brotli | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-09 | 1.0.0 | 22.23.5 | 66.3 KB | 62.5 KB | 154.5 KB | 13.8 KB | 156.2 KB | — |
-| 2026-12-10 | 1.0.0 | 22.23.5 | 66.3 KB | 62.5 KB | 154.5 KB | 13.8 KB | 156.2 KB | — |
 | 2026-12-10 | 1.0.0 | 22.23.5 | 66.3 KB | 62.5 KB | 154.5 KB | 13.8 KB | 156.2 KB | — |
 | 2026-12-10 | 1.0.0 | 22.23.5 | 66.3 KB | 62.5 KB | 154.8 KB | 13.8 KB | 156.2 KB | — |
 | 2026-12-10 | 1.0.0 | 22.23.5 | 66.3 KB | 62.5 KB | 154.9 KB | 13.8 KB | 156.2 KB | — |
 | 2026-12-10 | 1.0.0 | 22.23.5 | 66.3 KB | 62.5 KB | 156.4 KB | 13.8 KB | 156.2 KB | — |
 | 2026-12-10 | 1.0.0 | 22.23.5 | 66.3 KB | 62.5 KB | 156.3 KB | 13.8 KB | 156.2 KB | — |
+| 2026-12-10 | 1.0.0 | 22.23.5 | 66.3 KB | 62.5 KB | 156.7 KB | 13.8 KB | 156.2 KB | — |
+| 2026-12-10 | 1.0.0 | 22.23.5 | 66.3 KB | 62.5 KB | 156.7 KB | 13.8 KB | 156.2 KB | — |
 | 2026-12-10 | 1.0.0 | 22.23.5 | 66.3 KB | 62.5 KB | 156.7 KB | 13.8 KB | 156.2 KB | — |
 
 `npm run sizes:check` also compares `size-baseline.json`, a committed snapshot of these numbers

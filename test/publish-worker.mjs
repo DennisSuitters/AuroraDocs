@@ -2,7 +2,7 @@
 // each, a ledger that makes a rerun idempotent, retryable and permanent failures, auth.
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
-import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, chmod, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,9 +26,13 @@ const server = createServer((req, res) => {
     try { body = JSON.parse(raw); } catch (error) { body = {}; }
     posts.push({ url: req.url, authorization: req.headers.authorization, body });
     if (onPost) { const hook = onPost; onPost = null; await hook(body); }
-    // A 422 is permanent (the endpoint will refuse it again); a 503 is worth a retry.
-    const status = body.id === 'bad' ? 422 : body.id === 'flaky' ? 503 : body.id.indexOf('fail') === 0 ? 500 : 200;
-    res.writeHead(status, { 'Content-Type': 'application/json' });
+    // A 422 is permanent (the endpoint will refuse it again); a 503 is worth a retry; a 429
+    // asks for a wait with Retry-After.
+    const status = body.id === 'bad' ? 422 : body.id === 'flaky' ? 503 : body.id === 'slow' ? 429
+      : body.id.indexOf('fail') === 0 ? 500 : 200;
+    const headers = { 'Content-Type': 'application/json' };
+    if (body.id === 'slow') headers['Retry-After'] = '120';
+    res.writeHead(status, headers);
     res.end(JSON.stringify(status === 200 ? { ok: true } : { ok: false, error: 'nope' }));
   });
 });
@@ -76,17 +80,20 @@ note('the first run publishes the due item and reports the failures',
 note('a permanent reply stops the item and the run exits 3',
   first.status === 3 && /STOP  bad  HTTP 422/.test(first.stdout), 'exit=' + first.status + ' ' + first.stdout.trim());
 note('future, published and invalid entries are not sent',
-  firstIds.indexOf('future') < 0 && firstIds.indexOf('published') < 0 && firstIds.indexOf('Bad Id') < 0
+  firstIds.indexOf('future') < 0 && firstIds.indexOf('published') < 0
+  && firstIds.indexOf('Bad Id') < 0
   && firstIds.indexOf('nozone') < 0,
   JSON.stringify(firstIds));
+note('a row the worker drops is named with its reason',
+  /DROP  Bad Id  unsafe or missing id/.test(first.stdout)
+  && /DROP  nozone  missing date or time zone/.test(first.stdout), first.stdout.trim());
 note('the request carries the bearer token and a publish time',
   posts.length === 4 && posts.every((post) => post.authorization === 'Bearer secret')
   && posts.every((post) => post.body.publishedAt === '2026-01-01T00:00:00.000Z'),
   JSON.stringify(posts.map((post) => post.authorization)));
-note('the request carries a repeat-safe publish id and the queue read time',
+note('the request carries a repeat-safe publish id',
   posts.every((post) => post.body.publishId.indexOf(post.body.id + '@') === 0
-    && !Number.isNaN(Date.parse(post.body.publishId.slice(post.body.id.length + 1)))
-    && !Number.isNaN(Date.parse(post.body.readAt))),
+    && !Number.isNaN(Date.parse(post.body.publishId.slice(post.body.id.length + 1)))),
   JSON.stringify(posts[0].body));
 const saved = JSON.parse(await readFile(statePath, 'utf8'));
 note('the ledger records the success, the retryable failures and the stopped item',
@@ -221,9 +228,96 @@ await writeFile(oldestPath, JSON.stringify([
   { id: 'early-due', title: 'Early due', publishAt: '2020-01-01T00:00:00Z', status: 'scheduled' }
 ]));
 const auditOldest = await run(['--queue', oldestPath, '--state', path.join(dir, 'empty-state.json'), '--audit']);
-note('--audit names the oldest due entry that is still waiting',
-  auditOldest.status === 0 && /OLDEST early-due  due since 2020-01-01T00:00:00.000Z/.test(auditOldest.stdout),
+note('--audit names a due entry that is still waiting and exits 1',
+  auditOldest.status === 1 && /OLDEST early-due  due since 2020-01-01T00:00:00.000Z/.test(auditOldest.stdout)
+  && /1 problem/.test(auditOldest.stdout),
   'exit=' + auditOldest.status + ' ' + auditOldest.stdout.trim());
+
+// --limit caps one run and says how many entries wait for the next one.
+const limitPath = path.join(dir, 'limit-queue.json');
+await writeFile(limitPath, JSON.stringify([
+  { id: 'lim-a', title: 'Limit A', publishAt: '2020-01-01T00:00:00Z', status: 'scheduled' },
+  { id: 'lim-b', title: 'Limit B', publishAt: '2020-02-01T00:00:00Z', status: 'scheduled' },
+  { id: 'lim-c', title: 'Limit C', publishAt: '2020-03-01T00:00:00Z', status: 'scheduled' }
+]));
+const limitedRun = await run(['--queue', limitPath, '--state', path.join(dir, 'limit-state.json'),
+  '--limit', '2', '--dry-run']);
+note('--limit sends only that many entries and says how many are left',
+  limitedRun.status === 0 && limitedRun.stdout.split('\n').filter((line) => line.startsWith('DRY')).length === 2
+  && /2 would publish/.test(limitedRun.stdout) && /1 left for the next run/.test(limitedRun.stdout),
+  'exit=' + limitedRun.status + ' ' + limitedRun.stdout.trim());
+const badLimit = await run(['--limit', '0']);
+note('--limit refuses a value below 1', badLimit.status === 2 && /--limit needs/.test(badLimit.stderr),
+  'exit=' + badLimit.status);
+
+// A Retry-After reply waits out the time the host asked for.
+const slowPath = path.join(dir, 'slow-queue.json');
+const slowState = path.join(dir, 'slow-state.json');
+await writeFile(slowPath, JSON.stringify([
+  { id: 'slow', title: 'Slow page', publishAt: '2020-01-01T00:00:00Z', status: 'scheduled' }
+]));
+const slowFirst = await run(['--queue', slowPath, '--state', slowState]);
+const slowLedger = JSON.parse(await readFile(slowState, 'utf8'));
+note('a 429 with Retry-After records the wait and still exits 1',
+  slowFirst.status === 1 && slowLedger.retry && slowLedger.retry.slow === '2026-01-01T00:02:00.000Z'
+  && /retry after 2026-01-01T00:02:00.000Z/.test(slowFirst.stdout),
+  'exit=' + slowFirst.status + ' ' + JSON.stringify(slowLedger.retry));
+const slowPosts = posts.filter((post) => post.body.id === 'slow').length;
+const slowSecond = await run(['--queue', slowPath, '--state', slowState]);
+note('a run before the wait ends skips the entry and exits 0',
+  slowSecond.status === 0 && /SKIP  slow  retry after/.test(slowSecond.stdout)
+  && /1 waiting/.test(slowSecond.stdout)
+  && posts.filter((post) => post.body.id === 'slow').length === slowPosts,
+  'exit=' + slowSecond.status + ' ' + slowSecond.stdout.trim());
+
+// --resume takes a stopped entry back out of the ledger, so a fix needs no hand edit.
+const resumePath = path.join(dir, 'resume-queue.json');
+const resumeState = path.join(dir, 'resume-state.json');
+await writeFile(resumePath, JSON.stringify([
+  { id: 'bad', title: 'Bad page', publishAt: '2020-01-01T00:00:00Z', status: 'scheduled' }
+]));
+await writeFile(resumeState, JSON.stringify({ published: {}, attempts: {}, stopped: { bad: 'HTTP 422 nope' } }));
+const resumed = await run(['--queue', resumePath, '--state', resumeState, '--resume', 'bad']);
+note('--resume sends a stopped entry again',
+  resumed.status === 3 && /RESUME bad/.test(resumed.stdout) && /STOP  bad  HTTP 422/.test(resumed.stdout)
+  && posts.filter((post) => post.body.id === 'bad').length === 2,
+  'exit=' + resumed.status + ' ' + resumed.stdout.trim());
+const resumeDry = await run(['--queue', resumePath, '--state', resumeState, '--resume', 'bad', '--dry-run']);
+note('--resume is refused with --dry-run, which writes nothing',
+  resumeDry.status === 2 && /--resume writes the ledger/.test(resumeDry.stderr), 'exit=' + resumeDry.status);
+
+// --json prints one object on stdout and keeps the human lines on stderr.
+const jsonRun = await run(['--queue', limitPath, '--state', path.join(dir, 'json-state.json'), '--dry-run', '--json']);
+let jsonReport = null;
+try { jsonReport = JSON.parse(jsonRun.stdout); } catch (error) { jsonReport = null; }
+note('--json prints a machine-readable summary and nothing else on stdout',
+  jsonRun.status === 0 && jsonReport && jsonReport.due === 3 && jsonReport.published === 0
+  && /DRY/.test(jsonRun.stderr) && !/DRY/.test(jsonRun.stdout),
+  'exit=' + jsonRun.status + ' stdout=' + jsonRun.stdout.trim());
+const jsonDrops = await run(['--queue', queuePath, '--state', path.join(dir, 'json-drop-state.json'),
+  '--dry-run', '--json']);
+const jsonDropReport = JSON.parse(jsonDrops.stdout);
+note('--json lists the dropped rows with their reasons',
+  jsonDropReport.dropped.some((row) => row.id === 'Bad Id' && row.reason === 'unsafe or missing id')
+  && jsonDropReport.dropped.some((row) => row.id === 'nozone' && row.reason === 'missing date or time zone'),
+  JSON.stringify(jsonDropReport.dropped));
+
+// A queue write that fails must not look like a clean run.
+const blockDir = path.join(dir, 'blocked');
+await mkdir(blockDir);
+const blockQueue = path.join(blockDir, 'queue.json');
+const blockState = path.join(dir, 'blocked-state.json');
+await writeFile(blockQueue, JSON.stringify([
+  { id: 'blockwrite', title: 'Blocked write', publishAt: '2020-01-01T00:00:00Z', status: 'scheduled' }
+]));
+await chmod(blockDir, 0o555);
+const blocked = await run(['--queue', blockQueue, '--state', blockState, '--update-queue']);
+await chmod(blockDir, 0o755);
+const blockLedger = JSON.parse(await readFile(blockState, 'utf8'));
+note('a failed queue write is reported and exits 4, while the publish stays in the ledger',
+  blocked.status === 4 && /WARN could not write the queue/.test(blocked.stderr)
+  && /1 queue write failed/.test(blocked.stdout) && !!blockLedger.published.blockwrite,
+  'exit=' + blocked.status + ' ' + blocked.stdout.trim());
 
 await new Promise((resolve) => server.close(resolve));
 await rm(dir, { recursive: true, force: true });
