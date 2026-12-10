@@ -1532,16 +1532,22 @@ With `pluginOptions.workflow.lockStatuses` (default `['in-review']`), the editor
   operator sees the work that needs attention first. A row shows its title as a link when the entry
   has a `url`, its status, the exact time and how far that time is from now (`3 weeks ago`).
   Published entries are hidden by default and the dialog says how many it hides. **Copy due list**
-  puts the due titles and times on the clipboard. The two lists scroll on their own and give up
-  height until the dialog fits the window, so a few hundred entries never push the footer off the
-  screen or disappear below the fold.
+  puts the due titles, times and page addresses on the clipboard. The two lists scroll on their own
+  and give up height until the dialog fits the window, and they are measured again when the window
+  is resized while the dialog is open, so a few hundred entries never push the footer off the screen
+  or disappear below the fold. A redraw keeps each list where the operator scrolled it, and each
+  list takes keyboard focus so a long queue scrolls without a mouse and a screen reader can read it
+  row by row. The badge in the status bar follows the clock with no dialog open, and a hidden tab
+  does not read the index on the timer.
 
   **Notify next step** is enabled only when `pluginOptions.publishQueue.endpoint` is set and
   something is due. The first click asks and the second sends, then it POSTs
-  `{ due: [...], noticeId: '...' }` as JSON. The page remembers the list it sent and does not send
-  the same one again until it changes, so a host sees a repeated `noticeId` only on a retry. The
-  request carries no secret: the page is public, so authenticate the browser with a session cookie
-  and add any bearer token on your server. The plugin never publishes anything itself.
+  `{ due: [...], noticeId: '...' }` as JSON. The prompt expires after `confirmMs`, and a notice that
+  takes longer than `notifyMs` is aborted so the button can be used again. The page remembers the
+  list it sent in this tab and does not send the same one again until it changes, also after a
+  reload, so a host sees a repeated `noticeId` only on a retry. The request carries no secret: the
+  page is public, so authenticate the browser with a session cookie and add any bearer token on your
+  server. The plugin never publishes anything itself.
 
   Options under `pluginOptions.publishQueue`:
 
@@ -1551,10 +1557,13 @@ With `pluginOptions.workflow.lockStatuses` (default `['in-review']`), the editor
   | `endpoint` | string | `''` | Where a notice is POSTed; empty disables the notice. |
   | `timeZone` | string | `''` | An IANA zone for the times the dialog shows, for example `Europe/Berlin`. Empty uses the browser zone, which the dialog names. |
   | `refreshMs` | number | `0` | Milliseconds between reads while the dialog is open; below 1000 turns it off. |
+  | `confirmMs` | number | `10000` | How long the second-click prompt waits before it resets; below 1000 is raised to 1000. |
+  | `notifyMs` | number | `10000` | How long a notice POST may take before it is aborted; below 250 is raised to 250. |
 
   The API is `list()`, `due(now?)`, `refresh()` and `notify()`, and a successful POST emits
   `publish-queue:notify` with `{ due, noticeId }`. `notify()` resolves `false` with no endpoint, with
-  nothing due, or when the due list has not changed since the last notice.
+  nothing due, when the due list has not changed since the last notice, or when the POST fails or
+  times out.
 
 ### Preview plugin
 

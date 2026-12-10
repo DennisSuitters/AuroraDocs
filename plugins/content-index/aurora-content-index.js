@@ -7,7 +7,8 @@
  *
  *   AuroraContentIndex.load(url)        Promise of parsed JSON, or null on any failure
  *   AuroraContentIndex.rows(data, key)  the array in an index reply: data itself, or data[key]
- *   AuroraContentIndex.source(read, parse)  one cached index read; a failed read is not cached
+ *   AuroraContentIndex.source(read, parse)  one cached index read; a failed read is not cached,
+ *                                       and a late reply resolves like the newer read
  *   AuroraContentIndex.text(v, max)     trimmed string, capped at max characters
  *   AuroraContentIndex.id(v)            true for a simple id: a-z, 0-9, _ and -
  *   AuroraContentIndex.sitePath(v, okEmpty)  a /path or an absolute http(s) URL
@@ -115,11 +116,14 @@
    * failed read (`null`) is not cached, so the next open tries again.
    */
   function source(read, parse) {
-    var list = null, loading = null;
+    var list = null, loading = null, seq = 0;
     function load() {
       if (list) return Promise.resolve(list);
       if (loading) return loading;
+      var mine = ++seq;
       loading = read().then(function (data) {
+        // A later read owns the cache: an old reply cannot replace its list or its result.
+        if (mine !== seq) return loading;
         if (data === null) { loading = null; return null; }
         list = parse(data);
         return list;

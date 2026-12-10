@@ -137,9 +137,9 @@ await p.click('.aurora-pq-copy');
 await p.waitForFunction(() => /clipboard|konnte nicht/i.test((document.querySelector('.aurora-pq-msg') || {}).textContent || ''),
   null, { timeout: 3000 }).catch(() => {});
 const clipboard = await p.evaluate(() => navigator.clipboard.readText().catch(() => ''));
-note('Copy due list puts the due entries on the clipboard',
-  /Past post/.test(clipboard) && /Older due post/.test(clipboard) && !/Future post/.test(clipboard),
-  JSON.stringify(clipboard));
+note('Copy due list puts the due entries and their page addresses on the clipboard',
+  /Past post/.test(clipboard) && /Older due post/.test(clipboard) && !/Future post/.test(clipboard)
+  && /\/blog\/past\//.test(clipboard), JSON.stringify(clipboard));
 
 await p.fill('.aurora-pq-search', 'future');
 const filtered = await p.evaluate(() => ({
@@ -319,6 +319,20 @@ note('a large index scrolls inside the dialog instead of growing past the viewpo
   && bigLayout.bodyScrolls === false, JSON.stringify(bigLayout));
 note('no row of a large index is clipped sideways', bigLayout.rowOverflow <= 1, String(bigLayout.rowOverflow));
 await p.screenshot({ path: '/tmp/pq-big.png' });
+// A long list is a scroll area an operator must reach without a mouse.
+await p.focus('.aurora-pq-list');
+const listFocus = await p.evaluate(() => ({
+  focused: document.activeElement === document.querySelector('.aurora-pq-list'),
+  tab: document.querySelector('.aurora-pq-list').tabIndex,
+  scroll: document.querySelector('.aurora-pq-list').scrollTop
+}));
+await p.keyboard.press('PageDown');
+await p.waitForTimeout(200);
+const listScrolled = await p.evaluate(() => document.querySelector('.aurora-pq-list').scrollTop);
+note('a long list takes focus and scrolls from the keyboard',
+  listFocus.focused && listFocus.tab === 0 && listScrolled > listFocus.scroll,
+  JSON.stringify({ listFocus, listScrolled }));
+await p.evaluate(() => { document.querySelector('.aurora-pq-list').scrollTop = 0; });
 const searchAt = Date.now();
 await p.fill('.aurora-pq-search', 'Page 137');
 await p.waitForFunction(() => Array.from(document.querySelectorAll('.aurora-pq-row'))
@@ -332,6 +346,235 @@ await p.waitForFunction(() => Array.from(document.querySelectorAll('.aurora-pq-r
   .filter((row) => !row.hidden).length === 40, null, { timeout: 3000 });
 const filterMs = Date.now() - filterAt;
 note('the Due filter over 200 entries keeps the 40 due rows quickly', filterMs <= 600, filterMs + ' ms');
+
+// A window resize while the dialog is open must refit the lists. Their heights follow the window
+// height, so stale heights push the later list under the fold and give the body a scroll area.
+await p.selectOption('.aurora-pq-filter', 'all');
+await p.waitForFunction(() => document.querySelectorAll('.aurora-pq-row').length === 190, null, { timeout: 3000 });
+const fit = () => p.evaluate(() => {
+  const box = document.querySelector('.aurora-dialog-box').getBoundingClientRect();
+  const body = document.querySelector('.aurora-dialog-body');
+  const foot = document.querySelector('.aurora-dialog-foot');
+  return {
+    viewport: window.innerHeight,
+    boxTop: Math.round(box.top),
+    boxBottom: Math.round(box.bottom),
+    bodyScrolls: body.scrollHeight > body.clientHeight + 1,
+    footInBox: foot.getBoundingClientRect().bottom <= box.bottom + 1,
+    lists: Array.from(document.querySelectorAll('.aurora-pq-list')).map((list) => ({
+      height: list.clientHeight,
+      row: Math.round(list.firstElementChild.getBoundingClientRect().height),
+      scrolls: list.scrollHeight > list.clientHeight + 1
+    }))
+  };
+});
+// The lists fit the 200 entries at 193px each before the resize; 700px of window cannot hold them.
+await p.setViewportSize({ width: 1280, height: 700 });
+await p.waitForTimeout(400);
+const shrunk = await fit();
+await p.screenshot({ path: '/tmp/pq-resized.png' });
+await p.setViewportSize({ width: 1280, height: 850 });
+await p.waitForTimeout(400);
+const grown = await fit();
+const roomy = (m) => m.boxTop >= 0 && m.boxBottom <= m.viewport && m.bodyScrolls === false
+  && m.footInBox === true && m.lists.length === 2
+  && m.lists.every((list) => list.scrolls && list.height >= list.row * 2
+    && list.height <= Math.round(m.viewport * 0.3) + 1);
+note('a resize while the dialog is open refits the lists, so the body does not scroll',
+  roomy(shrunk), JSON.stringify({ shrunk, grown }));
+note('a window that grows again gives the lists their room back',
+  roomy(grown) && grown.lists.every((list, i) => list.height > shrunk.lists[i].height),
+  JSON.stringify({ shrunk: shrunk.lists, grown: grown.lists }));
+// A refresh rebuilds the rows; it must not send the operator back to the top of the queue.
+await p.evaluate(() => { document.querySelectorAll('.aurora-pq-list')[1].scrollTop = 240; });
+await p.click('.aurora-pq-refresh');
+await p.waitForFunction(() => /up to date/i.test((document.querySelector('.aurora-pq-msg') || {}).textContent || ''),
+  null, { timeout: 5000 }).catch(() => {});
+await p.waitForTimeout(100);
+const keptScroll = await p.evaluate(() => document.querySelectorAll('.aurora-pq-list')[1].scrollTop);
+note('a redraw keeps each list where the operator scrolled it', keptScroll >= 200, String(keptScroll));
+await p.click('.aurora-dialog-foot .aurora-secondary');
+
+// A sent list is remembered in this tab, so a reload cannot post the same notice again.
+await p.reload({ waitUntil: 'load' });
+await p.waitForFunction(() => window.AuroraDocs && window.AuroraDocs.create, null, { timeout: 10000 });
+await p.addScriptTag({ url: `${BASE}/plugins/publish-queue/aurora-publish-queue.js` });
+await createEditor('pq-notify2', {
+  pluginOptions: { publishQueue: { index: BASE + '/pq-fixture/index.json', endpoint: BASE + '/pq-endpoint' } }
+});
+await p.evaluate(() => window.eds['pq-notify2'].runCommand('publishQueue'));
+await p.waitForSelector('.aurora-dialog-foot .aurora-primary', { timeout: 5000 });
+const remembered = await p.evaluate(() => ({
+  disabled: document.querySelector('.aurora-dialog-foot .aurora-primary').disabled,
+  title: document.querySelector('.aurora-dialog-foot .aurora-primary').title
+}));
+note('after a reload the sent list is still known and cannot be sent again',
+  remembered.disabled === true && /already has this notice/.test(remembered.title), JSON.stringify(remembered));
+await p.click('.aurora-dialog-foot .aurora-secondary');
+
+// The badge is the only due count when no dialog is open, so it must follow the clock by itself.
+const soon = Date.now() + 2500;
+await p.route('**/pq-badge/index.json', (route) => route.fulfill({
+  status: 200, contentType: 'application/json',
+  body: JSON.stringify([{ id: 'soon', title: 'Soon due', publishAt: new Date(soon).toISOString(), status: 'scheduled' }])
+}));
+await createEditor('pq-badge', { pluginOptions: { publishQueue: { index: BASE + '/pq-badge/index.json' } } });
+const badgeBefore = await p.evaluate(() => {
+  const node = document.querySelector('#pq-badge .aurora-pq-badge');
+  return { hidden: node.hidden, text: node.textContent };
+});
+await p.waitForFunction(() => {
+  const node = document.querySelector('#pq-badge .aurora-pq-badge');
+  return node && node.hidden === false && node.textContent === '1';
+}, null, { timeout: 6000 }).catch(() => {});
+const badgeAfter = await p.evaluate(() => {
+  const node = document.querySelector('#pq-badge .aurora-pq-badge');
+  return { hidden: node.hidden, text: node.textContent };
+});
+note('the due badge follows the clock with no dialog open',
+  badgeBefore.hidden === true && badgeAfter.hidden === false && badgeAfter.text === '1',
+  JSON.stringify({ badgeBefore, badgeAfter }));
+
+// An old, slow index reply must not replace the newer one the operator already sees.
+const raceRows = (count) => Array.from({ length: count }, (_, i) => ({
+  id: 'race-' + (i + 1), title: 'Race ' + (i + 1),
+  publishAt: '2035-01-0' + (i + 1) + 'T10:00:00Z', status: 'scheduled'
+}));
+let raceReads = 0;
+await p.route('**/pq-race/index.json', async (route) => {
+  const n = ++raceReads;
+  if (n === 1) await new Promise((resolve) => setTimeout(resolve, 700));
+  try {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(raceRows(n === 1 ? 2 : 5)) });
+  } catch (e) { /* the page may have moved on */ }
+});
+await createEditor('pq-race', { pluginOptions: { publishQueue: { index: BASE + '/pq-race/index.json' } } });
+await p.evaluate(() => window.eds['pq-race'].runCommand('publishQueue'));
+await p.waitForFunction(() => document.querySelectorAll('.aurora-pq-row').length > 0, null, { timeout: 5000 });
+await p.waitForTimeout(1200);
+const racedRows = await p.evaluate(() => Array.from(document.querySelectorAll('.aurora-pq-row'))
+  .map((row) => row.getAttribute('data-id')));
+const racedList = await p.evaluate(() => window.eds['pq-race'].getPlugin('publish-queue').list()
+  .then((items) => items.length));
+note('a slow old index reply cannot replace a newer one',
+  racedRows.join(',') === 'race-1,race-2,race-3,race-4,race-5' && racedList === 5,
+  JSON.stringify({ racedRows, racedList, raceReads }));
+await p.click('.aurora-dialog-foot .aurora-secondary');
+
+// The second-click prompt expires by itself, and a hung endpoint is aborted.
+let armedPosts = 0;
+await p.route('**/pq-armed-endpoint', (route) => {
+  armedPosts++;
+  route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+});
+await createEditor('pq-armed', { pluginOptions: { publishQueue: {
+  index: BASE + '/pq-fixture/index.json', endpoint: BASE + '/pq-armed-endpoint', confirmMs: 1000
+} } });
+await p.evaluate(() => window.eds['pq-armed'].runCommand('publishQueue'));
+await p.waitForSelector('.aurora-dialog-foot .aurora-primary:not([disabled])', { timeout: 5000 });
+await p.click('.aurora-dialog-foot .aurora-primary');
+const armed = await p.evaluate(() => document.querySelector('.aurora-dialog-foot .aurora-primary').textContent);
+await p.waitForFunction(() => /^Notify next step$/.test((document.querySelector('.aurora-dialog-foot .aurora-primary') || {}).textContent || ''),
+  null, { timeout: 3000 }).catch(() => {});
+const disarmed = await p.evaluate(() => ({
+  label: document.querySelector('.aurora-dialog-foot .aurora-primary').textContent,
+  disabled: document.querySelector('.aurora-dialog-foot .aurora-primary').disabled,
+  msg: (document.querySelector('.aurora-pq-msg') || {}).textContent || ''
+}));
+note('the second-click prompt expires by itself and sends nothing',
+  armed === 'Send notice' && disarmed.label === 'Notify next step' && disarmed.disabled === false
+  && disarmed.msg === '' && armedPosts === 0, JSON.stringify({ armed, disarmed, armedPosts }));
+await p.click('.aurora-dialog-foot .aurora-secondary');
+
+let slowPosts = 0;
+await p.route('**/pq-slow', async (route) => {
+  slowPosts++;
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  try { await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); } catch (e) { /* aborted */ }
+});
+await createEditor('pq-slow', { pluginOptions: { publishQueue: {
+  index: BASE + '/pq-fixture/index.json', endpoint: BASE + '/pq-slow', notifyMs: 300
+} } });
+await p.evaluate(() => window.eds['pq-slow'].runCommand('publishQueue'));
+await p.waitForSelector('.aurora-dialog-foot .aurora-primary:not([disabled])', { timeout: 5000 });
+await p.click('.aurora-dialog-foot .aurora-primary');
+await p.click('.aurora-dialog-foot .aurora-primary');
+await p.waitForFunction(() => /did not finish in time/i.test((document.querySelector('.aurora-pq-msg') || {}).textContent || ''),
+  null, { timeout: 5000 }).catch(() => {});
+const timedOut = await p.evaluate(() => ({
+  msg: (document.querySelector('.aurora-pq-msg') || {}).textContent || '',
+  disabled: document.querySelector('.aurora-dialog-foot .aurora-primary').disabled
+}));
+note('a notice that hangs is aborted and can be tried again',
+  /did not finish in time/i.test(timedOut.msg) && timedOut.disabled === false,
+  JSON.stringify({ timedOut, slowPosts }));
+await p.click('.aurora-dialog-foot .aurora-secondary');
+
+// A hidden tab must not spend the reader's connection on a timer nobody can see.
+let hiddenReads = 0;
+await p.route('**/pq-hidden/index.json', (route) => {
+  hiddenReads++;
+  route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(later) });
+});
+await createEditor('pq-hidden', {
+  pluginOptions: { publishQueue: { index: BASE + '/pq-hidden/index.json', refreshMs: 1000 } }
+});
+await p.evaluate(() => window.eds['pq-hidden'].runCommand('publishQueue'));
+await p.waitForSelector('.aurora-pq-row', { timeout: 5000 });
+await p.evaluate(() => {
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+});
+const readsBefore = hiddenReads;
+await p.waitForTimeout(1700);
+const readsHidden = hiddenReads;
+await p.evaluate(() => { delete document.hidden; });
+note('a hidden tab stops the refresh timer from reading the index',
+  readsHidden === readsBefore, JSON.stringify({ readsBefore, readsHidden }));
+await p.click('.aurora-dialog-foot .aurora-secondary');
+
+// Above the 200-row case: a 1000-entry index must still open fast and stay inside the dialog.
+const huge = [];
+for (let i = 0; i < 1000; i++) {
+  const n = String(i).padStart(4, '0');
+  huge.push({
+    id: 'page-' + n,
+    title: 'Page ' + n,
+    publishAt: new Date(Date.UTC(i < 100 ? 2020 : 2032, 0, 1, 10, 0, i % 60)).toISOString(),
+    status: i >= 950 ? 'published' : 'scheduled',
+    url: '/pages/' + n + '/'
+  });
+}
+await p.route('**/pq-huge/index.json', (route) => route.fulfill({
+  status: 200, contentType: 'application/json', body: JSON.stringify(huge)
+}));
+await createEditor('pq-huge', { pluginOptions: { publishQueue: { index: BASE + '/pq-huge/index.json' } } });
+const openedHuge = Date.now();
+await p.evaluate(() => window.eds['pq-huge'].runCommand('publishQueue'));
+// 100 due rows, 850 later rows and 50 published rows the default view hides.
+await p.waitForFunction(() => document.querySelectorAll('.aurora-pq-row').length === 950, null,
+  { timeout: 15000 }).catch(() => {});
+const hugeMs = Date.now() - openedHuge;
+await p.waitForTimeout(300);
+const hugeLayout = await p.evaluate(() => {
+  const body = document.querySelector('.aurora-dialog-body');
+  const lists = Array.from(document.querySelectorAll('.aurora-pq-list'));
+  return {
+    rows: document.querySelectorAll('.aurora-pq-row').length,
+    scrolls: lists.every((list) => list.scrollHeight > list.clientHeight + 1),
+    bodyScrolls: body.scrollHeight > body.clientHeight + 1,
+    boxBottom: Math.round(document.querySelector('.aurora-dialog-box').getBoundingClientRect().bottom),
+    viewport: window.innerHeight
+  };
+});
+note('a 1000-entry index opens fast and scrolls inside the dialog',
+  hugeMs <= 4000 && hugeLayout.rows === 950 && hugeLayout.scrolls && hugeLayout.bodyScrolls === false
+  && hugeLayout.boxBottom <= hugeLayout.viewport, JSON.stringify({ hugeMs, hugeLayout }));
+await p.selectOption('.aurora-pq-filter', 'due');
+await p.waitForFunction(() => Array.from(document.querySelectorAll('.aurora-pq-row'))
+  .filter((row) => !row.hidden).length === 100, null, { timeout: 5000 }).catch(() => {});
+const hugeDue = await p.evaluate(() => Array.from(document.querySelectorAll('.aurora-pq-row'))
+  .filter((row) => !row.hidden).length);
+note('the Due filter over 1000 entries keeps the 100 due rows', hugeDue === 100, String(hugeDue));
 await p.click('.aurora-dialog-foot .aurora-secondary');
 
 // Phone width in both themes: nothing may overflow the dialog, the Due mark must stay inside it,

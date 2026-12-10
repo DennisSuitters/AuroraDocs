@@ -56,13 +56,13 @@
       "contentFiles": [],
       "source": {
         "name": "content-index/aurora-content-index.js",
-        "bytes": 11931,
-        "sha256": "621065141c99b024bec7cdeebb98f7d2084b312058c223f787d4990b985f4884"
+        "bytes": 12186,
+        "sha256": "7fca1c73b1f9a8c622e42bce39cb1fbe795d535ab18ec73e6ee81c2c58259b35"
       },
       "min": {
         "name": "content-index/aurora-content-index.min.js",
-        "bytes": 4665,
-        "sha256": "b388a62b482f0e28fd6b9d9c739c38e43a039a09b3b7a01331e45a7a40f2bf8e"
+        "bytes": 4706,
+        "sha256": "5f9053189bf19262b1d2f94f3c354aaccb66ec121976e5e637a163263cc2a657"
       }
     },
     {
@@ -1103,13 +1103,13 @@
       "contentFiles": [],
       "source": {
         "name": "publish-queue/aurora-publish-queue.js",
-        "bytes": 27952,
-        "sha256": "437598274461be3dfb561ac891f21a08757cc38c5d0061b87a9461af1853d270"
+        "bytes": 32582,
+        "sha256": "8838d58e713ff4944beb897437bfa60c21ca7a4cd73ca3b4c0a94ad539e44e26"
       },
       "min": {
         "name": "publish-queue/aurora-publish-queue.min.js",
-        "bytes": 15154,
-        "sha256": "510162cf46f55fac43d838b0b3d0b4c94d99d47dae2b7761aa4a81bdc55cf70e"
+        "bytes": 16835,
+        "sha256": "82be8aed0860dd7f86b7a528ce7ce9993369bda8aaa03aae8f8b7f2fa6ac4a1a"
       }
     },
     {
