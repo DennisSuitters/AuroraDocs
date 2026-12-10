@@ -16,13 +16,16 @@ const note = (name, pass, extra = '') => {
 };
 
 const posts = [];
+// A test can edit the queue while a request is in flight, as a host rebuild would.
+let onPost = null;
 const server = createServer((req, res) => {
   let raw = '';
   req.on('data', (chunk) => { raw += chunk; });
-  req.on('end', () => {
+  req.on('end', async () => {
     let body = {};
     try { body = JSON.parse(raw); } catch (error) { body = {}; }
     posts.push({ url: req.url, authorization: req.headers.authorization, body });
+    if (onPost) { const hook = onPost; onPost = null; await hook(body); }
     // A 422 is permanent (the endpoint will refuse it again); a 503 is worth a retry.
     const status = body.id === 'bad' ? 422 : body.id === 'flaky' ? 503 : body.id.indexOf('fail') === 0 ? 500 : 200;
     res.writeHead(status, { 'Content-Type': 'application/json' });
@@ -80,6 +83,11 @@ note('the request carries the bearer token and a publish time',
   posts.length === 4 && posts.every((post) => post.authorization === 'Bearer secret')
   && posts.every((post) => post.body.publishedAt === '2026-01-01T00:00:00.000Z'),
   JSON.stringify(posts.map((post) => post.authorization)));
+note('the request carries a repeat-safe publish id and the queue read time',
+  posts.every((post) => post.body.publishId.indexOf(post.body.id + '@') === 0
+    && !Number.isNaN(Date.parse(post.body.publishId.slice(post.body.id.length + 1)))
+    && !Number.isNaN(Date.parse(post.body.readAt))),
+  JSON.stringify(posts[0].body));
 const saved = JSON.parse(await readFile(statePath, 'utf8'));
 note('the ledger records the success, the retryable failures and the stopped item',
   !!saved.published.due && !saved.published.fail && saved.attempts.fail === 1
@@ -157,8 +165,9 @@ await writeFile(updatePath, JSON.stringify({ items: [
 ] }));
 const updateRun = await run(['--queue', updatePath, '--state', updateState, '--update-queue']);
 const updatedQueue = JSON.parse(await readFile(updatePath, 'utf8'));
-note('--update-queue marks a published entry in the queue file',
+note('--update-queue marks a published entry and records when it went out',
   updateRun.status === 0 && updatedQueue.items[0].status === 'published'
+  && updatedQueue.items[0].publishedAt === '2026-01-01T00:00:00.000Z'
   && updatedQueue.items[1].status === 'scheduled' && /QUEUE up  marked published/.test(updateRun.stdout),
   'exit=' + updateRun.status + ' ' + JSON.stringify(updatedQueue.items.map((row) => row.status)));
 const beforeUpdateAgain = posts.length;
@@ -167,6 +176,54 @@ note('an entry marked published is not sent again',
   updateAgain.status === 0 && posts.length === beforeUpdateAgain
   && posts.filter((post) => post.body.id === 'up').length === 1,
   'posts=' + posts.length + ' exit=' + updateAgain.status);
+
+// A host rebuild during a run must not be lost when --update-queue rewrites the file.
+const racePath = path.join(dir, 'race-queue.json');
+const raceState = path.join(dir, 'race-state.json');
+await writeFile(racePath, JSON.stringify([
+  { id: 'race1', title: 'Race one', publishAt: '2020-01-01T00:00:00Z', status: 'scheduled' }
+]));
+onPost = async (body) => {
+  if (body.id !== 'race1') return;
+  const rows = JSON.parse(await readFile(racePath, 'utf8'));
+  rows.push({ id: 'race-new', title: 'Added during the run', publishAt: '2035-01-01T00:00:00Z', status: 'scheduled' });
+  await writeFile(racePath, JSON.stringify(rows));
+};
+const raceRun = await run(['--queue', racePath, '--state', raceState, '--update-queue']);
+const raceQueue = JSON.parse(await readFile(racePath, 'utf8'));
+const raceRow = raceQueue.find((row) => row.id === 'race1');
+note('a queue edit made during a run survives the --update-queue write',
+  raceRun.status === 0 && !!raceRow && raceRow.status === 'published'
+  && raceRow.publishedAt === '2026-01-01T00:00:00.000Z'
+  && raceQueue.some((row) => row.id === 'race-new'), JSON.stringify(raceQueue));
+
+// --audit compares the ledger with the queue and names the oldest due entry.
+const auditClean = await run(['--queue', updatePath, '--state', updateState, '--audit']);
+note('--audit reports a matching queue and ledger and exits 0',
+  auditClean.status === 0 && /Audit: 1 in the ledger, 0 problems, nothing due/.test(auditClean.stdout),
+  'exit=' + auditClean.status + ' ' + auditClean.stdout.trim());
+
+const mismatchPath = path.join(dir, 'mismatch-queue.json');
+const mismatchState = path.join(dir, 'mismatch-state.json');
+await writeFile(mismatchPath, JSON.stringify([
+  { id: 'up', title: 'Update me', publishAt: '2020-01-01T00:00:00Z', status: 'scheduled' }
+]));
+await writeFile(mismatchState, JSON.stringify({ published: { up: '2026-01-01T00:00:00.000Z' } }));
+const auditBroken = await run(['--queue', mismatchPath, '--state', mismatchState, '--audit']);
+note('--audit names an entry the ledger says published but the queue does not, and exits 1',
+  auditBroken.status === 1 && /AUDIT up  ledger says/.test(auditBroken.stdout)
+  && /1 problem/.test(auditBroken.stdout),
+  'exit=' + auditBroken.status + ' ' + auditBroken.stdout.trim());
+
+const oldestPath = path.join(dir, 'oldest-queue.json');
+await writeFile(oldestPath, JSON.stringify([
+  { id: 'later-due', title: 'Later due', publishAt: '2021-01-01T00:00:00Z', status: 'scheduled' },
+  { id: 'early-due', title: 'Early due', publishAt: '2020-01-01T00:00:00Z', status: 'scheduled' }
+]));
+const auditOldest = await run(['--queue', oldestPath, '--state', path.join(dir, 'empty-state.json'), '--audit']);
+note('--audit names the oldest due entry that is still waiting',
+  auditOldest.status === 0 && /OLDEST early-due  due since 2020-01-01T00:00:00.000Z/.test(auditOldest.stdout),
+  'exit=' + auditOldest.status + ' ' + auditOldest.stdout.trim());
 
 await new Promise((resolve) => server.close(resolve));
 await rm(dir, { recursive: true, force: true });

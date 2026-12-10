@@ -168,15 +168,18 @@ overlapping, and a stale lock from a dead process is cleared. `--dry-run` reads 
 no lock. A failed item is retried on the next run until `--max-attempts` (default 5); after that it
 is skipped and reported as given up.
 
-Add `--update-queue` to mark each published entry `published` in the queue file. The write is
-atomic and happens after each success, so the dialog and its badge stop showing the entry as due;
-a failed write is reported and does not undo the publish. Without the flag, the queue is unchanged
-and the host must rebuild it some other way.
+Add `--update-queue` to mark each published entry `published` and record its `publishedAt` in the
+queue file. The write is atomic and happens after each success, so the dialog and its badge stop
+showing the entry as due; a failed write is reported and does not undo the publish. The queue is
+read again before each write, so a host rebuild or a hand edit made during the run is kept. Without
+the flag, the queue is unchanged and the host must rebuild it some other way.
 
-The reference host now has both routes: `POST /api/publish` takes `{ id, publishedAt }` from the
-worker and marks that page published with an audit row, and `POST /api/notify` records a `noticeId`
-once in `notices.json` and answers `{ ok: true, duplicate: true }` on a repeat. The notify route
-accepts either the full `due` rows or the compact `ids` form.
+The worker sends `{ id, publishedAt, publishId, readAt }` to `POST /api/publish`. `publishId` stays
+the same for the same entry on a later run, so a host can ignore a repeat after a lost reply, and
+`readAt` says when the queue was read. The reference host marks that page published with an audit
+row. `POST /api/notify` records a `noticeId` once in `notices.json` and answers
+`{ ok: true, duplicate: true }` on a repeat; it accepts either the full `due` rows or the compact
+`ids` form.
 
 A permanent reply stops an item at once: any `4xx` except `408` and `429` means the request will
 never succeed, so the worker prints `STOP`, records the reason under `stopped` in the state file and
@@ -186,6 +189,10 @@ A run exits `0` when every due item is published, `1` when a request failed (it 
 `2` on a usage or lock error, and `3` when it gave up on an item, either at the attempt cap or with
 a permanent reply. Code `3` wins over `1`, so a cron alarm tells an abandoned post apart from a
 temporary failure. A dry run also exits `3` when an item is already given up.
+
+`--audit` reads only and takes no lock. It names each ledger entry whose queue row is still
+scheduled, each ledger id the queue no longer has, and the oldest due entry that is still waiting.
+It exits `1` when the ledger and the queue disagree, so a timer can run it beside the publish job.
 
 ## Keep a page under review
 

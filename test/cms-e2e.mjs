@@ -29,10 +29,13 @@ const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>
 <script src="/js/aurora-col-resize.js"></script><script src="/js/aurora-ui.js"></script>
 <script src="/js/aurora-modals.js"></script><script src="/js/aurora-commands.js"></script>
 <script src="/js/aurora-extras.js"></script>
+<script src="/plugins/content-index/aurora-content-index.js"></script>
 <script src="/plugins/content-meta/aurora-content-meta.js"></script>
+<script src="/plugins/publish-queue/aurora-publish-queue.js"></script>
 <script>
 window.ready = AuroraDocs.create('#editor', {
-  id: 'e2e-page', plugins: ['content-meta'], iconPath: '/icons/', langPath: '/lang/',
+  id: 'e2e-page', plugins: ['content-meta', 'publish-queue'], iconPath: '/icons/', langPath: '/lang/',
+  pluginOptions: { publishQueue: { index: '/_pq/index.json', endpoint: '/api/notify' } },
   save: { url: '/api/pages/e2e-page', data: function (html, editor) { return editor.getData(); } }
 }).then(function (ed) {
   window.ed = ed;
@@ -44,6 +47,11 @@ window.ready = AuroraDocs.create('#editor', {
 const cmsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aurora-cms-e2e-'));
 const cms = await startServer({ root: cmsDir, port: 0 });
 const DEMO = '/_cms-e2e.html';
+// Two due rows the dialog will send to the real /api/notify route.
+const QUEUE = [
+  { id: 'pub-1', title: 'Publish me', publishAt: '2020-01-01T00:00:00Z', status: 'scheduled', url: '/pages/pub-1/' },
+  { id: 'e2e-page', title: 'E2E start', publishAt: '2020-02-01T00:00:00Z', status: 'scheduled' }
+];
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname.startsWith('/api/')) {
@@ -62,6 +70,11 @@ const server = http.createServer(async (req, res) => {
     if (upstream.headers.get('etag')) out.etag = upstream.headers.get('etag');
     res.writeHead(upstream.status, out);
     res.end(body);
+    return;
+  }
+  if (url.pathname === '/_pq/index.json') {
+    res.writeHead(200, { 'content-type': MIME['.json'] });
+    res.end(JSON.stringify(QUEUE));
     return;
   }
   if (url.pathname === DEMO) {
@@ -168,6 +181,19 @@ try {
   });
   check('the notice hook accepts the compact ids form', compact.status === 200,
     compact.status);
+
+  // The dialog's own notice must pass the real route, not only a body written by hand.
+  await page.evaluate(() => window.ed.runCommand('publishQueue'));
+  await page.waitForSelector('.aurora-dialog-foot .aurora-primary:not([disabled])', { timeout: 5000 });
+  await page.click('.aurora-dialog-foot .aurora-primary');
+  await page.click('.aurora-dialog-foot .aurora-primary');
+  await page.waitForFunction(() => /accepted/i.test((document.querySelector('.aurora-pq-msg') || {}).textContent || ''),
+    null, { timeout: 5000 });
+  const notices = JSON.parse(await fs.readFile(path.join(cmsDir, 'notices.json'), 'utf8'));
+  const dialogIds = Object.keys(notices).filter((id) => id !== 'notice-1' && id !== 'notice-2');
+  check('the dialog notice is accepted by the real /api/notify route',
+    dialogIds.length === 1 && notices[dialogIds[0]].count === 2, JSON.stringify(notices));
+  check('the dialog made no script error', errors.length === 0, errors.join(' | '));
 } finally {
   await browser.close();
   await new Promise((resolve) => server.close(resolve));

@@ -951,6 +951,8 @@ export interface AuroraPublishQueueEntry {
   title: string;
   publishAt: string;
   status: 'draft' | 'in-review' | 'scheduled' | 'published';
+  /** Set by the worker with `--update-queue`, or by the host: when the page went out. */
+  publishedAt?: string;
   url?: string;
 }
 
