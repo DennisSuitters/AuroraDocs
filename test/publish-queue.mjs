@@ -26,7 +26,7 @@ const mixed = [
   { id: 'past', title: 'Past post', publishAt: '2020-01-01T10:00:00Z', status: 'scheduled', url: '/blog/past/' },
   { id: 'past2', title: 'Older due post', publishAt: '2021-06-01T10:00:00Z', status: 'scheduled', url: 'https://example.com/older/' },
   { id: 'future', title: 'Future post', publishAt: '2030-01-01T10:00:00Z', status: 'scheduled' },
-  { id: 'published', title: 'Already out', publishAt: '2019-01-01T10:00:00Z', status: 'published' },
+  { id: 'published', title: 'Already out', publishAt: '2019-01-01T10:00:00Z', status: 'published', publishedAt: '2019-01-01T10:05:00Z' },
   { id: 'past', title: 'Duplicate id', publishAt: '2031-01-01T10:00:00Z', status: 'scheduled' },
   { id: 'baddate', title: 'Bad date', publishAt: 'soon', status: 'scheduled' },
   { id: 'localdate', title: 'No zone', publishAt: '2030-01-01T10:00:00' },
@@ -133,6 +133,8 @@ const dialog = await p.evaluate(() => {
     rows: Array.from(document.querySelectorAll('.aurora-pq-row')).map((row) => row.getAttribute('data-id')),
     publishedShown: document.querySelector('.aurora-pq-row[data-id="published"]') !== null,
     dueFlags: document.querySelectorAll('.aurora-pq-flag').length,
+    overdue: Array.from(document.querySelectorAll('.aurora-pq-flag'))
+      .filter((flag) => flag.textContent === 'Overdue').length,
     heads: heads.map((head) => ({ text: head.textContent, hidden: head.hidden })),
     dueText: (document.querySelector('.aurora-pq-due') || {}).textContent || '',
     link: document.querySelector('.aurora-pq-row[data-id="past"] a')
@@ -146,6 +148,9 @@ const dialog = await p.evaluate(() => {
 note('the dialog puts due entries first, then the rest earliest first',
   dialog.rows.join(',') === 'past,past2,future,unknown', JSON.stringify(dialog.rows));
 note('due entries are flagged and counted', dialog.dueFlags === 2 && /2/.test(dialog.dueText), JSON.stringify(dialog));
+note('an entry due for more than a day is marked overdue and counted',
+  dialog.overdue === 2 && /2 overdue/.test(dialog.dueText),
+  JSON.stringify({ overdue: dialog.overdue, dueText: dialog.dueText }));
 note('the due and later groups have their own headings in that order',
   dialog.heads.length === 2 && dialog.heads[0].text === 'Due now' && !dialog.heads[0].hidden
   && dialog.heads[1].text === 'Later' && !dialog.heads[1].hidden, JSON.stringify(dialog.heads));
@@ -204,10 +209,12 @@ await p.fill('.aurora-pq-search', '');
 await p.selectOption('.aurora-pq-filter', 'published');
 const publishedFilter = await p.evaluate(() => ({
   rows: Array.from(document.querySelectorAll('.aurora-pq-row')).filter((row) => !row.hidden).map((row) => row.getAttribute('data-id')),
-  dueHidden: document.querySelectorAll('.aurora-pq-group')[0].hidden
+  dueHidden: document.querySelectorAll('.aurora-pq-group')[0].hidden,
+  wentOut: (document.querySelector('.aurora-pq-row[data-id="published"] > span') || {}).textContent || ''
 }));
 note('the Published filter shows those rows and drops the due group',
-  publishedFilter.rows.join(',') === 'published' && publishedFilter.dueHidden === true, JSON.stringify(publishedFilter));
+  publishedFilter.rows.join(',') === 'published' && publishedFilter.dueHidden === true
+  && /went out/.test(publishedFilter.wentOut), JSON.stringify(publishedFilter));
 await p.selectOption('.aurora-pq-filter', 'due');
 const dueFilter = await p.evaluate(() => Array.from(document.querySelectorAll('.aurora-pq-row'))
   .filter((row) => !row.hidden).map((row) => row.getAttribute('data-id')));
@@ -482,9 +489,14 @@ await p.route('**/pq-badge/index.json', (route) => route.fulfill({
   body: JSON.stringify([{ id: 'soon', title: 'Soon due', publishAt: new Date(soon).toISOString(), status: 'scheduled' }])
 }));
 await createEditor('pq-badge', { pluginOptions: { publishQueue: { index: BASE + '/pq-badge/index.json' } } });
+// The first read is async: wait for its title before the entry falls due.
+await p.waitForFunction(() => {
+  const node = document.querySelector('#pq-badge .aurora-pq-badge');
+  return node && /Next:/.test(node.title);
+}, null, { timeout: 5000 }).catch(() => {});
 const badgeBefore = await p.evaluate(() => {
   const node = document.querySelector('#pq-badge .aurora-pq-badge');
-  return { hidden: node.hidden, text: node.textContent };
+  return { hidden: node.hidden, text: node.textContent, title: node.title };
 });
 await p.waitForFunction(() => {
   const node = document.querySelector('#pq-badge .aurora-pq-badge');
@@ -492,11 +504,14 @@ await p.waitForFunction(() => {
 }, null, { timeout: 6000 }).catch(() => {});
 const badgeAfter = await p.evaluate(() => {
   const node = document.querySelector('#pq-badge .aurora-pq-badge');
-  return { hidden: node.hidden, text: node.textContent };
+  return { hidden: node.hidden, text: node.textContent, title: node.title };
 });
 note('the due badge follows the clock with no dialog open',
   badgeBefore.hidden === true && badgeAfter.hidden === false && badgeAfter.text === '1',
   JSON.stringify({ badgeBefore, badgeAfter }));
+note('the badge title names the next due time until it falls due',
+  /Next:/.test(badgeBefore.title) && !/Next:/.test(badgeAfter.title),
+  JSON.stringify({ before: badgeBefore.title, after: badgeAfter.title }));
 
 // An old, slow index reply must not replace the newer one the operator already sees.
 const raceRows = (count) => Array.from({ length: count }, (_, i) => ({
@@ -702,14 +717,34 @@ note('a server time offset does not make a fresh read look old',
   && /behind the server/.test(fresh.clock), JSON.stringify(fresh));
 await p.click('.aurora-dialog-foot .aurora-secondary');
 
+// A bad timeZone must be named, not passed off as the configured zone.
+await createEditor('pq-zonebad', { pluginOptions: { publishQueue: {
+  index: BASE + '/pq-later/index.json', timeZone: 'Mars/Olympus'
+} } });
+await p.evaluate(() => window.eds['pq-zonebad'].runCommand('publishQueue'));
+await p.waitForSelector('.aurora-pq-row', { timeout: 5000 });
+const zoneBad = await p.evaluate(() => (document.querySelector('.aurora-pq-zone') || {}).textContent || '');
+note('an invalid time zone is named and does not pretend to apply',
+  /Mars\/Olympus/.test(zoneBad) && /not valid/i.test(zoneBad), zoneBad);
+await p.click('.aurora-dialog-foot .aurora-secondary');
+
 // A failed read is not an empty queue: the API must say so.
 await createEditor('pq-missing', { pluginOptions: { publishQueue: { index: BASE + '/pq-missing/index.json' } } });
+await p.waitForFunction(() => {
+  const node = document.querySelector('#pq-missing .aurora-pq-badge');
+  return node && node.hidden === false && node.textContent === '!';
+}, null, { timeout: 5000 }).catch(() => {});
 const missing = await p.evaluate(async () => {
   const api = window.eds['pq-missing'].getPlugin('publish-queue');
-  return { list: await api.list(), refresh: await api.refresh(), due: await api.due() };
+  const node = document.querySelector('#pq-missing .aurora-pq-badge');
+  return { list: await api.list(), refresh: await api.refresh(), due: await api.due(),
+    badge: { hidden: node.hidden, text: node.textContent, title: node.title } };
 });
 note('list(), refresh() and due() resolve null after a failed read',
   missing.list === null && missing.refresh === null && missing.due === null, JSON.stringify(missing));
+note('a failed read shows a warning badge, not an empty queue',
+  missing.badge.hidden === false && missing.badge.text === '!'
+  && /Could not load/.test(missing.badge.title), JSON.stringify(missing.badge));
 
 // A retry after a lost reply must carry the same notice id, so a host can ignore the repeat.
 const retryIds = [];

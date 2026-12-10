@@ -1103,13 +1103,13 @@
       "contentFiles": [],
       "source": {
         "name": "publish-queue/aurora-publish-queue.js",
-        "bytes": 44609,
-        "sha256": "2dc75495b29d39b070d2fad668aa4dd731b39bf19086844dce19c739259f14b9"
+        "bytes": 47407,
+        "sha256": "3a39e06168721fc10bc37c2da8b408a2d3c95920f2981c501daddc7285a34678"
       },
       "min": {
         "name": "publish-queue/aurora-publish-queue.min.js",
-        "bytes": 22334,
-        "sha256": "d505109c8cae3a1e00fa9f7e55787407c3124c47147f7042eaac21e50ab92741"
+        "bytes": 23902,
+        "sha256": "05c354d899c27e3d4db96068e103af50c3e7491f5e2bb21f5d4aa4f083eb8885"
       }
     },
     {

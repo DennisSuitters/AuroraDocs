@@ -1932,7 +1932,7 @@
         ]
       },
       "raw": {
-        "ceiling": 685,
+        "ceiling": 686,
         "floor": 4,
         "history": [
           {
@@ -2287,6 +2287,12 @@
             "ceiling": 685,
             "measured": 679.99,
             "reason": "the publish queue host loop and clock checks"
+          },
+          {
+            "date": "2026-12-10",
+            "ceiling": 686,
+            "measured": 681.34,
+            "reason": "the publish queue shows overdue rows, a warning badge, the published time and the next due time"
           }
         ]
       },
@@ -6397,7 +6403,7 @@
         ]
       },
       "raw": {
-        "ceiling": 1326.6,
+        "ceiling": 1329,
         "floor": 4,
         "history": [
           {
@@ -6860,6 +6866,12 @@
             "ceiling": 1326.6,
             "measured": 1321.57,
             "reason": "the publish queue host loop and clock checks"
+          },
+          {
+            "date": "2026-12-10",
+            "ceiling": 1329,
+            "measured": 1324.12,
+            "reason": "the publish queue shows overdue rows, a warning badge, the published time and the next due time"
           }
         ]
       },
@@ -9927,7 +9939,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 314.9,
+          "ceiling": 316,
           "floor": 0.5,
           "history": [
             {
@@ -10535,6 +10547,12 @@
               "ceiling": 314.9,
               "measured": 313.55,
               "reason": "the publish queue changelog rows grew"
+            },
+            {
+              "date": "2026-12-10",
+              "ceiling": 316,
+              "measured": 314.79,
+              "reason": "the changelog lists the publish queue work and its two size raises"
             }
           ]
         }

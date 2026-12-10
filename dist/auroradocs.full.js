@@ -27080,7 +27080,7 @@
 /* Plugin: publish queue. Lists the scheduled documents a host's job acts on, shows which are due,
  * and can tell one endpoint about them. It never publishes or changes the document.
  *
- * Index: [{ id, title, publishAt, status?, url? }]. `publishAt` is an ISO date-time with a zone
+ * Index: [{ id, title, publishAt, status?, url?, publishedAt? }]. `publishAt` is an ISO date-time with a zone
  * (`Z` or `+hh:mm`); a value with no zone is read in the reader's own zone, so two operators would
  * disagree on what is due, and such a row is dropped. An entry with a bad id, title, date or URL,
  * or a duplicate id, is also dropped. Unknown statuses are treated as scheduled.
@@ -27088,7 +27088,8 @@
  * Options (pluginOptions.publishQueue): `index`, `endpoint`, `timeZone` (an IANA name for the
  * times the dialog shows), `refreshMs` (re-read the index while the dialog is open; 0 is off),
  * `confirmMs` (how long the second click waits), `notifyMs` (how long a notice may take),
- * `staleMs` (when the dialog calls its read old) and `maxRows` (rows per group; 1000 by default).
+ * `staleMs` (when the dialog calls its read old), `maxRows` (rows per group; 1000 by default)
+ * and `overdueMs` (how long after its time a due entry counts as overdue; a day by default).
  * Published entries are hidden until the dialog's filter asks for them.
  *
  * The notice carries no secret. A page and its script are public, so a bearer token in the
@@ -27100,8 +27101,9 @@
  * the same due list twice until it changes, also after a reload in the same tab.
  *
  * The dialog shows the index it read and when, warns when the browser clock differs from the
- * server's `Date` header, names the rows the index dropped, and keeps its due count current while
- * it stays open.
+ * server's `Date` header, names an invalid time zone, names the rows the index dropped, and keeps
+ * its due count current while it stays open. The badge warns when the index cannot be read and
+ * names the next due time.
  *
  * API (editor.getPlugin('publish-queue')): list(), due(now?), refresh(), notify(). A failed read
  * resolves `null`, not an empty list, so a host can tell it apart from "nothing is due".
@@ -27164,7 +27166,12 @@
       publishQueueSourceOld: 'The list may be out of date.',
       publishQueueClockBehind: 'The browser clock is {minutes} minutes behind the server. Times may be wrong.',
       publishQueueClockAhead: 'The browser clock is {minutes} minutes ahead of the server. Times may be wrong.',
-      publishQueueCrossOrigin: 'The endpoint is on another site, so the notice carries no session cookie.'
+      publishQueueCrossOrigin: 'The endpoint is on another site, so the notice carries no session cookie.',
+      publishQueueOverdueBadge: 'Overdue',
+      publishQueueOverdueCount: '{count} overdue',
+      publishQueueNextDue: 'Next: {time}',
+      publishQueueWentOut: 'went out {time}',
+      publishQueueZoneBad: 'The time zone "{zone}" is not valid, so times use the browser time zone.'
     },
     de: {
       publishQueueBtn: 'Veröffentlichungsliste',
@@ -27219,7 +27226,12 @@
       publishQueueSourceOld: 'Die Liste ist möglicherweise veraltet.',
       publishQueueClockBehind: 'Die Uhr des Browsers ist {minutes} Minuten hinter dem Server. Zeiten können falsch sein.',
       publishQueueClockAhead: 'Die Uhr des Browsers ist {minutes} Minuten vor dem Server. Zeiten können falsch sein.',
-      publishQueueCrossOrigin: 'Der Endpunkt liegt auf einer anderen Website. Die Meldung enthält kein Sitzungs-Cookie.'
+      publishQueueCrossOrigin: 'Der Endpunkt liegt auf einer anderen Website. Die Meldung enthält kein Sitzungs-Cookie.',
+      publishQueueOverdueBadge: 'Überfällig',
+      publishQueueOverdueCount: '{count} überfällig',
+      publishQueueNextDue: 'Nächste: {time}',
+      publishQueueWentOut: 'veröffentlicht {time}',
+      publishQueueZoneBad: 'Die Zeitzone "{zone}" ist ungültig, daher gelten die Zeiten des Browsers.'
     }
   };
 
@@ -27243,6 +27255,7 @@
   var ZONE = /(?:[zZ]|[+-]\d{2}:\d{2})$/;
   var MAX_ROWS = 1000;
   var STALE_MS = 15 * 60 * 1000;
+  var OVERDUE_MS = 24 * 60 * 60 * 1000;
   var CLOCK_MS = 60 * 1000;
   // Above this many due entries, a notice sends their ids instead of every field.
   var NOTICE_IDS_AT = 200;
@@ -27281,6 +27294,9 @@
         status: STATUSES.indexOf(row.status) >= 0 ? row.status : 'scheduled'
       };
       if (row.url) entry.url = String(row.url).trim();
+      if (hasZone(row.publishedAt) && !isNaN(Date.parse(row.publishedAt))) {
+        entry.publishedAt = new Date(Date.parse(row.publishedAt)).toISOString();
+      }
       items.push(entry);
     });
     items.sort(function (a, b) { return Date.parse(a.publishAt) - Date.parse(b.publishAt); });
@@ -27291,6 +27307,10 @@
 
   function isDue(item, at) {
     return item.status === 'scheduled' && Date.parse(item.publishAt) <= at;
+  }
+
+  function isOverdue(item, at, overdueMs) {
+    return isDue(item, at) && at - Date.parse(item.publishAt) >= overdueMs;
   }
 
   function dueFrom(items, at) {
@@ -27345,7 +27365,7 @@
       var configured = (ed.options.pluginOptions && ed.options.pluginOptions.publishQueue) || {};
       var cfg = Object.assign({
         index: DEFAULT_INDEX, endpoint: '', timeZone: '', refreshMs: 0,
-        staleMs: STALE_MS, maxRows: MAX_ROWS
+        staleMs: STALE_MS, maxRows: MAX_ROWS, overdueMs: OVERDUE_MS
       }, configured, opts || {});
       var t = function (key, vars) { return ed.t(key, vars); };
       var queue = null;
@@ -27354,6 +27374,7 @@
       var notifyMs = Math.max(250, Number(cfg.notifyMs) || 10000);
       var staleMs = Math.max(60000, Number(cfg.staleMs) || STALE_MS);
       var maxRows = Math.max(50, Number(cfg.maxRows) || MAX_ROWS);
+      var overdueMs = Math.max(60000, Number(cfg.overdueMs) || OVERDUE_MS);
       // The server's Date header moves "due" away from a wrong browser clock.
       var clockOffset = 0;
       function now() { return Date.now() + clockOffset; }
@@ -27441,20 +27462,37 @@
       });
       if (ed.statusExtra) ed.statusExtra.appendChild(badge);
 
+      /** The due count, or a warning when there is no list at all. */
       function paintBadge() {
         if (badgeGone) return;
-        var count = dueFrom(itemsOf(queue), now()).length;
+        if (!queue) {
+          badge.textContent = '!';
+          badge.hidden = false;
+          badge.title = t('publishQueueLoadError');
+          badge.setAttribute('aria-label', t('publishQueueLoadError'));
+          badge.style.color = 'var(--aurora-dirty, #9a5200)';
+          return;
+        }
+        var at = now(), items = itemsOf(queue);
+        var count = dueFrom(items, at).length;
+        var overdue = 0;
+        items.forEach(function (item) { if (isOverdue(item, at, overdueMs)) overdue++; });
+        var next = nextDue(items, at);
+        var title = t('publishQueueDue', { count: count });
+        if (overdue) title += ' · ' + t('publishQueueOverdueCount', { count: overdue });
+        if (next) title += ' · ' + t('publishQueueNextDue', { time: relative(new Date(next).toISOString()) });
         badge.textContent = String(count);
         badge.hidden = count === 0;
-        badge.title = t('publishQueueDue', { count: count });
-        badge.setAttribute('aria-label', t('publishQueueDue', { count: count }));
-        scheduleBadge();
+        badge.title = title;
+        badge.setAttribute('aria-label', title);
+        badge.style.color = '';
+        scheduleBadge(next);
       }
 
       /** Paints the badge again when the next scheduled entry falls due, with no dialog open. */
-      function scheduleBadge() {
+      function scheduleBadge(next) {
         if (badgeTimer) { clearTimeout(badgeTimer); badgeTimer = null; }
-        var at = now(), next = nextDue(itemsOf(queue), at);
+        var at = now();
         // A browser timer stops after about 24.8 days, so a distant entry waits in steps.
         if (next) badgeTimer = setTimeout(paintBadge, Math.min(next - at + 1000, 2147483647));
       }
@@ -27470,14 +27508,14 @@
         var at = Date.now();
         if (at - lastFocusRead < 1000) return;
         lastFocusRead = at;
-        index.refresh();
+        index.refresh().then(function (value) { if (!value) paintBadge(); });
       }
       function onVisible() { if (!document.hidden) checkForChanges(); }
       window.addEventListener('focus', checkForChanges);
       document.addEventListener('visibilitychange', onVisible);
 
       // The badge is the only due count when no dialog is open, so read the index at once.
-      index.load();
+      index.load().then(function (value) { if (!value) paintBadge(); });
       // A destroyed editor must not keep a timer or a listener, and a late read must not paint.
       ed.on('destroy', function () {
         badgeGone = true;
@@ -27502,6 +27540,7 @@
           zone = new Intl.DateTimeFormat(undefined, { timeZone: cfg.timeZone }).resolvedOptions().timeZone;
         } catch (e) { zone = ''; }
       }
+      var zoneBad = !!cfg.timeZone && !zone;
       function zoneName() {
         if (zone) return zone;
         try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; }
@@ -27614,8 +27653,10 @@
         droppedBox.appendChild(droppedList);
         var zoneLine = make('p', {
           class: 'aurora-pq-zone',
-          text: zoneName() ? t('publishQueueZone', { zone: zoneName() }) : t('publishQueueNoZone'),
-          style: { margin: '.25rem 0 0', fontSize: '12px', color: 'var(--aurora-muted)' }
+          text: zoneBad ? t('publishQueueZoneBad', { zone: String(cfg.timeZone) })
+            : zoneName() ? t('publishQueueZone', { zone: zoneName() }) : t('publishQueueNoZone'),
+          style: { margin: '.25rem 0 0', fontSize: '12px',
+            color: zoneBad ? 'var(--aurora-dirty, #9a5200)' : 'var(--aurora-muted)' }
         });
         var sourceLine = make('p', {
           class: 'aurora-pq-source', hidden: true,
@@ -27668,7 +27709,8 @@
           // The operator has to open the page to act on it, so the title is the way there.
           if (item.url) head.appendChild(make('a', { href: item.url, text: item.title, title: t('publishQueueOpenPage'), style: titleStyle }));
           else head.appendChild(make('strong', { text: item.title, style: titleStyle }));
-          if (isDue(item, dueAt)) head.appendChild(make('span', { class: 'aurora-pq-flag', text: t('publishQueueDueBadge'),
+          if (isDue(item, dueAt)) head.appendChild(make('span', { class: 'aurora-pq-flag',
+            text: t(isOverdue(item, dueAt, overdueMs) ? 'publishQueueOverdueBadge' : 'publishQueueDueBadge'),
             style: { flex: '0 0 auto', marginLeft: 'auto', whiteSpace: 'nowrap', fontSize: '11px', fontWeight: '600',
               color: 'var(--aurora-dirty, #9a5200)', border: '1px solid currentColor', borderRadius: '999px',
               padding: '0 .4rem', lineHeight: '1.6' } }));
@@ -27677,6 +27719,9 @@
             style: { display: 'block', fontSize: '12px', color: 'var(--aurora-muted)' }
           });
           meta.appendChild(document.createTextNode(label(item.status) + ' · ' + when(item.publishAt)));
+          if (item.status === 'published' && item.publishedAt) {
+            meta.appendChild(document.createTextNode(' · ' + t('publishQueueWentOut', { time: when(item.publishedAt) })));
+          }
           var distance = relative(item.publishAt);
           var rel = make('span', { class: 'aurora-pq-rel', text: distance ? ' · ' + distance : '' });
           meta.appendChild(rel);
@@ -27686,9 +27731,13 @@
         }
 
         function evaluate() {
-          var dueItems = dueFrom(itemsOf(queue), now());
+          var at = now();
+          var dueItems = dueFrom(itemsOf(queue), at);
           var count = dueItems.length;
-          dueLine.textContent = t('publishQueueDue', { count: count });
+          var overdue = 0;
+          dueItems.forEach(function (item) { if (isOverdue(item, at, overdueMs)) overdue++; });
+          dueLine.textContent = t('publishQueueDue', { count: count })
+            + (overdue ? ' ' + t('publishQueueOverdueCount', { count: overdue }) : '');
           var sent = count > 0 && signature(dueItems) === lastSent;
           notifyBtn.disabled = !cfg.endpoint || count === 0 || sent;
           if (!cfg.endpoint) notifyBtn.title = t('publishQueueNotifyOff');
