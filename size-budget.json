@@ -5691,7 +5691,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 342.5,
+        "ceiling": 342.9,
         "floor": 2,
         "history": [
           {
@@ -5980,11 +5980,17 @@
             "ceiling": 342.5,
             "measured": 340.31,
             "reason": "the copy button moved to the due count line so the footer fits two buttons at phone width"
+          },
+          {
+            "date": "2026-12-10",
+            "ceiling": 342.9,
+            "measured": 340.64,
+            "reason": "the publish queue sizes its lists so a large index scrolls inside the dialog instead of growing the body"
           }
         ]
       },
       "brotli": {
-        "ceiling": 265.6,
+        "ceiling": 266,
         "floor": 2,
         "history": [
           {
@@ -6291,11 +6297,17 @@
             "ceiling": 265.6,
             "measured": 263.51,
             "reason": "the publish queue was simplified: one timer stop path, no showPublished, one zone lookup"
+          },
+          {
+            "date": "2026-12-10",
+            "ceiling": 266,
+            "measured": 263.82,
+            "reason": "the publish queue sizes its lists so a large index scrolls inside the dialog instead of growing the body"
           }
         ]
       },
       "raw": {
-        "ceiling": 1307,
+        "ceiling": 1308,
         "floor": 4,
         "history": [
           {
@@ -6734,11 +6746,17 @@
             "ceiling": 1307,
             "measured": 1302.67,
             "reason": "the copy button moved to the due count line so the footer fits two buttons at phone width"
+          },
+          {
+            "date": "2026-12-10",
+            "ceiling": 1308,
+            "measured": 1303.3,
+            "reason": "the publish queue sizes its lists so a large index scrolls inside the dialog instead of growing the body"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 292.9,
+        "ceiling": 293.4,
         "floor": 2,
         "history": [
           {
@@ -7015,6 +7033,12 @@
             "ceiling": 292.9,
             "measured": 290.71,
             "reason": "the publish queue dialog grew: refresh, group headings, links, relative times, a filter, copy, skip notes and notice safeguards"
+          },
+          {
+            "date": "2026-12-10",
+            "ceiling": 293.4,
+            "measured": 291.17,
+            "reason": "the publish queue sizes its lists so a large index scrolls inside the dialog instead of growing the body"
           }
         ]
       }
@@ -9771,7 +9795,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 306,
+          "ceiling": 307,
           "floor": 0.5,
           "history": [
             {
@@ -10349,6 +10373,12 @@
               "ceiling": 306,
               "measured": 305.31,
               "reason": "the publish queue entry now describes the filter-only reveal of published rows"
+            },
+            {
+              "date": "2026-12-10",
+              "ceiling": 307,
+              "measured": 306.31,
+              "reason": "the publish queue entry names the large-index scrolling"
             }
           ]
         }

@@ -345,9 +345,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           fontSize: '12px', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '.04em',
           color: 'var(--aurora-muted)', margin: '.5rem 0 .25rem'
         };
-        var listStyle = {
-          listStyle: 'none', margin: '0', padding: '0', maxHeight: '30vh', overflow: 'auto'
-        };
+        // fitLists() sets the height of the two lists; each one scrolls and the body must not.
+        var listStyle = { listStyle: 'none', margin: '0', padding: '0', overflow: 'auto' };
         var dueHead = make('h3', { class: 'aurora-pq-group', text: t('publishQueueDueGroup'), hidden: true, style: groupStyle });
         var dueList = make('ul', { class: 'aurora-pq-list', 'aria-label': t('publishQueueDueGroup'), hidden: true, style: listStyle });
         var laterHead = make('h3', { class: 'aurora-pq-group', text: t('publishQueueLaterGroup'), hidden: true, style: groupStyle });
@@ -422,6 +421,23 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           if (!confirmSend) notifyBtn.textContent = t('publishQueueNotify');
         }
 
+        /**
+         * Keeps the scrolling inside the two lists. A large index makes the body scroll as well, so
+         * the later list ends up half below the fold; the lists give up height until the body fits.
+         * A short list cannot give height back, so the room is measured again after each step.
+         */
+        function fitLists() {
+          var lists = [dueList, laterList];
+          var limit = Math.round(window.innerHeight * 0.3);
+          lists.forEach(function (list) { list.style.maxHeight = limit + 'px'; });
+          for (var pass = 0; pass < 4; pass++) {
+            var over = api.body.scrollHeight - api.body.clientHeight;
+            if (over <= 0) break;
+            limit = Math.max(72, limit - Math.ceil(over / 2) - 2);
+            lists.forEach(function (list) { list.style.maxHeight = limit + 'px'; });
+          }
+        }
+
         /** Fills one group; returns how many rows the search left visible. */
         function fill(head, list, items, dueAt, query) {
           list.textContent = '';
@@ -473,6 +489,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           else if (!shown) msg.textContent = t('publishQueueNoResults');
           else msg.textContent = '';
           evaluate();
+          fitLists();
         }
 
         function stopTimer() {

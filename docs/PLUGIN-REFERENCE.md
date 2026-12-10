@@ -1532,7 +1532,9 @@ With `pluginOptions.workflow.lockStatuses` (default `['in-review']`), the editor
   operator sees the work that needs attention first. A row shows its title as a link when the entry
   has a `url`, its status, the exact time and how far that time is from now (`3 weeks ago`).
   Published entries are hidden by default and the dialog says how many it hides. **Copy due list**
-  puts the due titles and times on the clipboard.
+  puts the due titles and times on the clipboard. The two lists scroll on their own and give up
+  height until the dialog fits the window, so a few hundred entries never push the footer off the
+  screen or disappear below the fold.
 
   **Notify next step** is enabled only when `pluginOptions.publishQueue.endpoint` is set and
   something is due. The first click asks and the second sends, then it POSTs
