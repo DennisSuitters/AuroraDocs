@@ -11,8 +11,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { JSDOM } from 'jsdom';
 import { DOC_PAGES } from '../scripts/docs-pages.mjs';
-import { renderMarkdown } from '../scripts/md-to-html.mjs';
+import { PAGE_CSS, compactCss, renderMarkdown } from '../scripts/md-to-html.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let ok = 0, total = 0;
@@ -102,6 +103,37 @@ for (const page of DOC_PAGES) {
   const broken = [...html.matchAll(/<a href="#([^"]*)"/g)].map((m) => m[1]).filter((id) => !ids.has(id));
   check(label + ': every in-page anchor resolves', broken.length === 0, broken.slice(0, 6).join(', '));
 }
+
+// ---- the page shell's CSS ----
+// Every page carries a compacted copy of the shell CSS. Compaction must not change a rule: a quoted
+// value keeps its text, and a damaged value parses differently, so it fails here.
+const parsedRules = (css) => {
+  const dom = new JSDOM('<style>' + css + '</style>');
+  return [...dom.window.document.styleSheets[0].cssRules].map((rule) => rule.cssText).join('\n');
+};
+const quoted = "a{content:\"A, B: C; D\";}b{font-family:'X, Y',serif;}";
+check('compacting CSS leaves quoted text as it is',
+  compactCss('a { content: "A, B: C; D"; } b { font-family: \'X, Y\', serif; }') === quoted,
+  compactCss('a { content: "A, B: C; D"; } b { font-family: \'X, Y\', serif; }'));
+check('compacting CSS keeps the spaces around a calc() operator',
+  compactCss('c { width: calc(100% + 6px); }') === 'c{width:calc(100% + 6px);}',
+  compactCss('c { width: calc(100% + 6px); }'));
+const sourceRules = parsedRules(PAGE_CSS);
+const compactRules = parsedRules(compactCss(PAGE_CSS));
+const ruleDiff = (() => {
+  const source = sourceRules.split('\n'), compact = compactRules.split('\n');
+  const line = source.findIndex((text, i) => text !== compact[i]);
+  return line === -1 ? '' : 'rule ' + (line + 1) + ': ' + (compact[line] || '(missing)') +
+    ' vs ' + (source[line] || '(missing)');
+})();
+check('the compacted shell CSS parses to the same rules as its source', compactRules === sourceRules, ruleDiff);
+// builder.html has its own generator and stylesheet, so it does not carry the shell CSS.
+const staleCss = DOC_PAGES.filter((page) => page.target !== 'builder.html').filter((page) => {
+  const html = fs.readFileSync(path.join(ROOT, page.target), 'utf8');
+  const styles = [...html.matchAll(/<style>\n([\s\S]*?)\n<\/style>/g)].map((m) => m[1]);
+  return !styles.includes(compactCss(PAGE_CSS));
+}).map((page) => page.target);
+check('every page carries the current compacted shell CSS', staleCss.length === 0, staleCss.slice(0, 8).join(', '));
 
 console.log((ok === total ? 'PASS ' : 'FAIL ') + ok + '/' + total + ' documentation structure checks pass');
 process.exit(ok === total ? 0 : 1);

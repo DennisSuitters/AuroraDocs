@@ -159,9 +159,9 @@ export function renderMarkdown(markdown, options = {}) {
   return html.join('\n');
 }
 
-/** Wraps rendered document HTML in the documentation shell. */
-export function documentPage({ title, body, nav, toc = '', prevNext = '', meta = '', base = '', head = '', main = '' }) {
-  const css = `
+// The page shell's CSS, kept readable here and compacted into every page below. The readable form is
+// the source the docs-structure check parses and compares the compacted copy against.
+export const PAGE_CSS = `
   :root { color-scheme: light dark; --fg: #1b1f24; --muted: #5b646e; --bg: #fff; --line: #e3e6ea; --code: #f3f4f6; --accent: #4f46e5; }
   @media (prefers-color-scheme: dark) { :root { --fg: #e8ebef; --muted: #9aa4b0; --bg: #14171b; --line: #2a3037; --code: #1d2228; --accent: #a5b4fc; } }
   body { margin: 0; font: 16px/1.6 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
@@ -244,11 +244,47 @@ export function documentPage({ title, body, nav, toc = '', prevNext = '', meta =
     .table-wrap, pre { overflow: visible; }
   }
 `;
-  // Every page carries this CSS in its own bytes, so it is compacted here while the template stays
-  // readable. Comments are dropped and whitespace next to a rule character goes; quoted text keeps
-  // its spaces, and `calc()` keeps the spaces around its operator.
-  const compactCss = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ')
-    .replace(/\s*([{};:,])\s*/g, '$1').trim();
+
+/**
+ * Compacts CSS for the page shell: comments go, whitespace collapses, and the spaces next to a rule
+ * character go. A quoted value is copied as it is, so `content: "A, B"` keeps its spaces and
+ * punctuation, and `calc()` keeps the spaces around its operator.
+ */
+export function compactCss(source) {
+  let out = '';
+  let space = false;
+  let tight = false;
+  for (let i = 0; i < source.length;) {
+    const ch = source[i];
+    if (ch === '/' && source[i + 1] === '*') {
+      const end = source.indexOf('*/', i + 2);
+      i = end === -1 ? source.length : end + 2;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      if (space && out && !tight) out += ' ';
+      space = false;
+      tight = false;
+      let j = i + 1;
+      while (j < source.length && source[j] !== ch) j += source[j] === '\\' ? 2 : 1;
+      j = Math.min(j + 1, source.length);
+      out += source.slice(i, j);
+      i = j;
+      continue;
+    }
+    if (/\s/.test(ch)) { space = true; i++; continue; }
+    if ('{};:,'.includes(ch)) { out += ch; space = false; tight = true; i++; continue; }
+    if (space && out && !tight) out += ' ';
+    space = false;
+    tight = false;
+    out += ch;
+    i++;
+  }
+  return out.trim();
+}
+
+/** Wraps rendered document HTML in the documentation shell. */
+export function documentPage({ title, body, nav, toc = '', prevNext = '', meta = '', base = '', head = '', main = '' }) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -257,7 +293,7 @@ export function documentPage({ title, body, nav, toc = '', prevNext = '', meta =
 <title>${escapeHtml(title)} · AuroraDocs</title>
 <link rel="icon" href="${base}favicon.svg" type="image/svg+xml">${head ? '\n' + head : ''}
 <style>
-${compactCss}
+${compactCss(PAGE_CSS)}
 </style>
 </head>
 <body>
