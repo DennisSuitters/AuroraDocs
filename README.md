@@ -296,9 +296,11 @@ All documentation is inside this project: this README, [`docs/`](docs/), the exa
 pages. There is no online documentation site.
 
 `npm run docs` renders those sources into HTML pages in the project root:
-`docs.html`, `features.html`, `options.html`, `api.html`, `files.html`, `theming.html`,
-`shortcuts.html`, `recipes.html`, `plugins.html`, `plugin-guide.html`, `plugin-reference.html`,
-`cms.html`, `cms-operations.html`, `examples.html`, `builder.html`, `save.html`, `frameworks.html`,
+`docs.html` (this guide), `features.html`, `options.html`, `api.html`, `files.html`, `theming.html`,
+`shortcuts.html`, `recipes.html`, `plugins.html` (with a page per plugin), `plugin-guide.html`,
+`plugin-reference.html`, `cms.html` (the CMS guide),
+`cms-operations.html` (the run and publish jobs),
+`examples.html` (the gallery of the example pages), `builder.html`, `save.html`, `frameworks.html`,
 `compatibility.html`, `troubleshooting.html`, `a11y.html`, `a11y-statement.html`, `migrating.html`,
 `translating.html`, `changelog.html`, `security.html`, `developing.html`, `search.html`. Every page carries the same navigation, an "On this page" list and previous/next
 links, so the set is cross-linked, and `index.html` (the demo editor) links into it. The search page

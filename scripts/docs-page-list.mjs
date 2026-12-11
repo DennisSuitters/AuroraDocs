@@ -25,7 +25,8 @@ if (!WRITE && !CHECK) {
 // README.md: one sentence that names every page, wrapped to a readable width.
 const README_START = '`npm run docs` renders those sources into HTML pages in the project root:';
 const README_END = ' Every page carries the same navigation';
-const names = DOC_PAGES.map((page) => '`' + page.target + '`' + (page === DOC_PAGES[DOC_PAGES.length - 1] ? '' : ','));
+const names = DOC_PAGES.map((page) => '`' + page.target + '`' + (page.note ? ' (' + page.note + ')' : '')
+  + (page === DOC_PAGES[DOC_PAGES.length - 1] ? '' : ','));
 const lines = [];
 let line = '';
 for (const name of names) {
@@ -38,7 +39,7 @@ const readmeBlock = README_START + '\n' + lines.join('\n') + '.';
 // docs/DEVELOPING.md: one row per page, then the plugin pages that come from the file tree.
 const TABLE_START = '| Generated page | Source |';
 const rows = DOC_PAGES.map((page) => '| `' + page.target + '` | '
-  + (page.source ? '`' + page.source + '`' : page.from) + ' |');
+  + (page.source ? '`' + page.source + '`' : page.from) + (page.tableNote ? ' (' + page.tableNote + ')' : '') + ' |');
 rows.push('| `plugins/<name>/index.html` | `plugins/manifest.json` and the plugin\'s own files |');
 const tableBlock = TABLE_START + '\n| --- | --- |\n' + rows.join('\n');
 
