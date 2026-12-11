@@ -9,8 +9,9 @@
 import fs from 'fs';
 import path from 'path';
 import vm from 'node:vm';
+import { execFileSync } from 'node:child_process';
 import { measureBuffer } from '../scripts/compressed-size.mjs';
-import { DOC_PAGES, NAV_GROUPS } from '../scripts/docs-pages.mjs';
+import { DOC_PAGES, pageProblems } from '../scripts/docs-pages.mjs';
 import { fileURLToPath } from 'url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -412,52 +413,50 @@ check('the demo options block names every option and nested field',
       ? 'index.d.ts is missing ' + missingDemoInterfaces.join(', ')
       : 'index.html does not name: ' + missingFromDemo.join(', '));
 
-/* ---------- the generated-page table ---------- */
+/* ---------- the page lists and menus ---------- */
 
-// The page/source table in docs/DEVELOPING.md is the only place a contributor learns which Markdown
-// source a generated page comes from, so it has to name every page the manifest builds. Two pages
-// had been missing from it for a release before this check existed.
-const DEVELOPING = read('docs/DEVELOPING.md');
-const tableStart = DEVELOPING.indexOf('| Generated page | Source |');
-const tableEnd = DEVELOPING.indexOf('**Plugin folders.**', tableStart);
-const listedPages = new Set();
-if (tableStart >= 0 && tableEnd > tableStart) {
-  DEVELOPING.slice(tableStart, tableEnd).split('\n').filter((line) => line.startsWith('|')).forEach((line) => {
-    const first = line.split('|')[1] || '';
-    for (const m of first.matchAll(/`([^`]+)`/g)) listedPages.add(m[1]);
-  });
+// README.md and docs/DEVELOPING.md carry page lists that `npm run docs:pages` writes from the
+// manifest. They used to be kept by hand and guarded by two checks; now one check guards the
+// writer's output.
+let listProblem = '';
+try {
+  execFileSync(process.execPath, ['scripts/docs-page-list.mjs', '--check'], { cwd: ROOT, stdio: 'pipe' });
+} catch (error) {
+  listProblem = String(error.stdout || error.message).trim() || 'the page lists are out of date';
 }
-const missingPages = DOC_PAGES.map((page) => page.target).filter((target) => !listedPages.has(target));
-check('the generated-page table names every page in the manifest',
-  tableStart >= 0 && missingPages.length === 0,
-  tableStart < 0 ? 'the table is missing from docs/DEVELOPING.md' : 'docs/DEVELOPING.md does not name: ' + missingPages.join(', '));
+check('the README and developer-guide page lists match the manifest', !listProblem, listProblem);
 
-// The menus name their pages a second time, so a typo or a repeated target is only visible here: the
-// bar still draws, but the page drops out of its menu.
-const groupTargets = NAV_GROUPS.flatMap((group) => group.targets);
-const wrongGroupTargets = groupTargets.filter((target, i) => groupTargets.indexOf(target) !== i ||
-  !DOC_PAGES.some((page) => page.target === target));
-check('every navigation menu names distinct pages in the manifest', wrongGroupTargets.length === 0,
-  wrongGroupTargets.join(', '));
+const manifestProblems = pageProblems();
+check('the page manifest has no broken or repeated entries', manifestProblems.length === 0,
+  manifestProblems.join('; '));
 
-/* ---------- the README page list ---------- */
+// A menu needs a second page to be a menu, and a page outside the flat bar needs a menu, so a new
+// page cannot quietly lengthen the row the groups shortened.
+const FLAT_PAGES = new Set(['docs.html', 'features.html', 'options.html', 'api.html', 'examples.html',
+  'builder.html', 'save.html', 'frameworks.html', 'search.html']);
+const menuCounts = new Map();
+for (const page of DOC_PAGES) if (page.menu) menuCounts.set(page.menu, (menuCounts.get(page.menu) || 0) + 1);
+const thinMenus = [...menuCounts].filter(([, count]) => count < 2).map(([label]) => label);
+check('every navigation menu holds at least two pages', thinMenus.length === 0, thinMenus.join(', '));
+const strayPages = DOC_PAGES.filter((page) => !page.menu && !FLAT_PAGES.has(page.target)).map((page) => page.target);
+check('every page is in a menu or the short flat bar', strayPages.length === 0, strayPages.join(', '));
 
-// README.md says which pages `npm run docs` writes. It fell behind the manifest: `cms.html`, the
-// plugin guide and reference, `files.html` and the new `cms-operations.html` were built but not
-// named. The same manifest the build uses is the truth here, so a page cannot be added without a
-// mention in the list a reader starts from.
-const docsStart = README.indexOf('\n## Documentation on localhost');
-const docsEnd = README.indexOf('\n###', docsStart + 1);
-const readmePageNames = new Set();
-if (docsStart >= 0 && docsEnd > docsStart) {
-  for (const m of README.slice(docsStart, docsEnd).matchAll(/`([a-z0-9-]+\.html)`/g)) readmePageNames.add(m[1]);
-}
-const absentFromReadme = DOC_PAGES.map((page) => page.target).filter((target) => !readmePageNames.has(target));
-check('the README documentation list names every page in the manifest',
-  docsStart >= 0 && absentFromReadme.length === 0,
-  docsStart < 0
-    ? 'the "Documentation on localhost" section is missing from README.md'
-    : 'README.md does not name: ' + absentFromReadme.join(', '));
+/* ---------- the generated sitemap and redirects ---------- */
+
+const sitemapUrls = [...read('sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+const sitemapMissing = DOC_PAGES.map((page) => page.target)
+  .filter((target) => !sitemapUrls.some((url) => url.endsWith('/' + target)));
+const repeatedUrls = sitemapUrls.filter((url, i) => sitemapUrls.indexOf(url) !== i);
+check('the sitemap lists every page once', sitemapMissing.length === 0 && repeatedUrls.length === 0,
+  [sitemapMissing.join(', '), repeatedUrls.join(', ')].filter(Boolean).join(' | '));
+check('robots.txt names the sitemap', /^Sitemap: http\S+\/sitemap\.xml$/m.test(read('robots.txt')));
+
+const redirectLines = read('docs-redirects.conf').split('\n').filter((line) => line.startsWith('Redirect '));
+const expectedRedirects = DOC_PAGES.flatMap((page) => (page.oldTargets || [])
+  .map((old) => 'Redirect 301 /' + old + ' /' + page.target));
+check('the redirect file matches the old page addresses in the manifest',
+  redirectLines.slice().sort().join('\n') === expectedRedirects.slice().sort().join('\n'),
+  redirectLines.join(', '));
 
 console.log(ok + '/' + total + ' documentation drift checks pass');
 process.exit(ok === total ? 0 : 1);

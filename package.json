@@ -176,6 +176,7 @@
     "sizes:reconcile": "node scripts/size-reconcile.mjs",
     "docs": "node build-docs.mjs",
     "docs:build": "node build-docs.mjs",
+    "docs:pages": "node scripts/docs-page-list.mjs --write",
     "builder": "node scripts/build-builder.mjs",
     "serve": "python3 -m http.server 8080 --bind 127.0.0.1",
     "serve:php": "php -S 127.0.0.1:8080",

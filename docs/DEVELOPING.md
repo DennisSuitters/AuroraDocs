@@ -80,6 +80,13 @@ rebuilt. There is no separate output folder and no documentation
 server: the local Apache vhost (or any static file server) serves the repository itself, so
 `http://localhost/docs.html` works when the project root is the document root.
 
+The same build writes three files for the host from the page set: `sitemap.xml`, `robots.txt` and
+`docs-redirects.conf`. Their addresses use `--origin <url>` or `AD_DOCS_ORIGIN`, and default to
+`http://localhost:8080`, the address `npm run serve` prints. Include the redirect file in the
+vhost, or rename it to `.htaccess` beside the pages, so an old address answers with a redirect.
+The build refuses a manifest with a repeated target, a missing source, or an old address that is
+still a page.
+
 | Generated page | Source |
 | --- | --- |
 | `docs.html` | `README.md` |
@@ -87,19 +94,29 @@ server: the local Apache vhost (or any static file server) serves the repository
 | `options.html` | `docs/OPTIONS.md` |
 | `api.html` | `docs/API.md` |
 | `files.html` | `docs/FILES.md` |
-| `theming.html`, `shortcuts.html`, `troubleshooting.html` | `docs/THEMING.md`, `docs/SHORTCUTS.md`, `docs/TROUBLESHOOTING.md` |
+| `theming.html` | `docs/THEMING.md` |
+| `shortcuts.html` | `docs/SHORTCUTS.md` |
 | `recipes.html` | `docs/RECIPES.md` |
-| `save.html`, `frameworks.html`, `compatibility.html`, `a11y.html`, `a11y-statement.html`, `migrating.html`, `translating.html` | the matching file in `docs/` |
-| `security.html` | `SECURITY-NOTES.md` |
-| `changelog.html` | `CHANGELOG.md` |
-| `developing.html` | `docs/DEVELOPING.md` (this page) |
-| `plugins.html`, `plugins/<name>/index.html` | `plugins/manifest.json` and the files on disk |
-| `plugin-guide.html`, `plugin-reference.html` | `docs/PLUGINS.md`, `docs/PLUGIN-REFERENCE.md` |
+| `plugins.html` | plugins/manifest.json and the files on disk |
+| `plugin-guide.html` | `docs/PLUGINS.md` |
+| `plugin-reference.html` | `docs/PLUGIN-REFERENCE.md` |
 | `cms.html` | `docs/CMS.md` |
 | `cms-operations.html` | `docs/CMS-OPERATIONS.md` |
-| `examples.html` | the curated example list in `index.html` |
-| `builder.html` | `scripts/build-builder.mjs` |
+| `examples.html` | the curated example list in index.html |
+| `builder.html` | scripts/build-builder.mjs |
+| `save.html` | `docs/SAVE-ENDPOINTS.md` |
+| `frameworks.html` | `docs/FRAMEWORKS.md` |
+| `compatibility.html` | `docs/COMPATIBILITY.md` |
+| `troubleshooting.html` | `docs/TROUBLESHOOTING.md` |
+| `a11y.html` | `docs/A11Y-TESTING.md` |
+| `a11y-statement.html` | `docs/A11Y-STATEMENT.md` |
+| `migrating.html` | `docs/MIGRATING.md` |
+| `translating.html` | `docs/TRANSLATING.md` |
+| `changelog.html` | `CHANGELOG.md` |
+| `security.html` | `SECURITY-NOTES.md` |
+| `developing.html` | `docs/DEVELOPING.md` |
 | `search.html` | the search index collected while building the other pages |
+| `plugins/<name>/index.html` | `plugins/manifest.json` and the plugin's own files |
 
 **Plugin folders.** `plugins/<name>/` holds a plugin's source, its minified twin, its generated demo
 page (`index.html`) and any content it reads. One library does not sit in its plugin's folder: the
@@ -119,9 +136,10 @@ generator (its bar draws the same manifest menus). Everything else in that table
 [`scripts/docs-pages.mjs`](../scripts/docs-pages.mjs) is the page manifest: each entry names its
 target file, its Markdown source (when it has one), its page title and its navigation label. The
 navigation bar, the "On this page" table of contents, the previous/next links and the search index
-are all generated from that list, so the pages cannot disagree about what the set is. The bar groups
-Plugins, CMS and the other reference pages behind three menus (`NAV_GROUPS`, in the same file beside
-the page list), so the row stays short on a phone; every page still links every page.
+are all generated from that list, so the pages cannot disagree about what the set is. A page's
+`menu` field puts its link behind one of three menus, so the row stays short on a phone; every page
+still links every page. The page lists in `README.md` and the table above come from the same
+manifest: run `npm run docs:pages` after a change, and `test/docs-drift.mjs` fails when they lag.
 
 A plugin page links the section its manifest entry names: `api` is a heading id in
 `docs/PLUGIN-REFERENCE.md`, while the core sections stay in `docs/API.md`. The build looks for the
@@ -135,16 +153,23 @@ so an old page does not keep answering from the project root.
 
 1. Write the Markdown source (for example `docs/MY-PAGE.md`) with a single `# Title`.
 2. Add an entry to `DOC_PAGES` in `scripts/docs-pages.mjs` with `target`, `source`, `title` and
-   `label`. The navigation, contents list, previous/next links and search index follow from that
-   entry, and both `test/docs-site.mjs` and `test/site-payload.mjs` read the same list.
+   `label`, plus a `menu` (`'More'` unless it belongs in the short flat bar). The navigation,
+   contents list, previous/next links and search index follow from that entry, and both
+   `test/docs-site.mjs` and `test/site-payload.mjs` read the same list. A menu needs at least two
+   pages, and a page outside the flat bar needs a menu, so `test/docs-drift.mjs` fails on a page
+   that quietly lengthens the row.
 3. Add the generated file (not the Markdown source) to `.gitignore`.
 4. Add an `htmlKB` budget for the target under `site.pages` in `size-budget.json`, with a `floor` and
    a first history entry (see [Generated pages](#generated-pages)).
-5. Name the new page in the README's [Documentation on localhost](../README.md#documentation-on-localhost)
-   list. `test/docs-drift.mjs` fails when a page in the manifest is missing from that list.
+5. Run `npm run docs:pages` to rewrite the README and developer-guide page lists from the manifest.
 6. Run `npm run docs`, `npm run build:hashes` and `npm run check`. The docs suite renders and
    link-checks the new page from the manifest, and `scripts/dist-hashes.mjs` derives the page set
    from that manifest, so there is no second list to edit.
+
+A page that moves keeps its old address: add the old file name to the entry's `oldTargets`, and the
+build writes the rules into `docs-redirects.conf`. The manifest check refuses an old target that is
+repeated or is still a page. A page's `<meta name="description">` comes from its opening sentence,
+so there is no description to write by hand.
 
 Links and images in the sources use the path the Markdown file has on disk (`API.md`,
 `../examples/tables.html`, `images/toolbar-default.png`); `build-docs.mjs` rewrites them to the

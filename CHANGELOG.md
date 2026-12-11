@@ -312,6 +312,9 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `docs/MIGRATING.md` and `examples/web-component.html`.
 
 ### Build and tests
+- Each page entry carries its `menu`, so the navigation groups live on the page set and `NAV_GROUPS` is gone. A page outside the short flat bar must name a menu, which keeps the phone row short as pages are added. The README and developer-guide page lists are written from the same manifest by `npm run docs:pages`.
+- The build checks the manifest before it writes anything, and it writes `sitemap.xml`, `robots.txt` and `docs-redirects.conf` from the page set (`--origin` or `AD_DOCS_ORIGIN` names the address). Every page gets a `<meta name="description">` from its opening sentence. A moved page can keep its old address in `oldTargets`.
+- New checks: every search result names a page and anchor that exist, every page is in the search index, every page has a description, the page lists match the manifest, and an open menu stays inside a short window.
 - The bundle builder's bar draws the same three menus as every other page, from `navigation()` in `scripts/docs-pages.mjs`, so a phone gets the same short row there. The check opens `builder.html` at 360 px with the other pages.
 - The navigation menus sit in `scripts/docs-pages.mjs` beside the page list, so the page set and its menus are one manifest. `test/docs-drift.mjs` fails when a menu names a page the set does not have, or puts one page in two menus.
 - The shared page CSS is compacted by a scan that copies quoted text unchanged, so a value such as `content: "A, B"` keeps its spaces and punctuation. `test/docs-structure.mjs` parses the readable shell CSS and each page's compacted copy, and fails when the two differ.

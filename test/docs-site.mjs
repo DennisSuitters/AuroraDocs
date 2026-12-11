@@ -514,6 +514,25 @@ for (const target of ['docs.html', 'builder.html']) {
     narrowNav.overflow <= 1 && narrowNav.groups === 3 && narrowNav.links.every((n) => n >= 2),
     JSON.stringify(narrowNav));
 }
+// A short window: an open menu scrolls inside itself instead of running off the bottom of the
+// screen, where a sticky bar would keep its lower links out of reach.
+await p.setViewportSize({ width: 1280, height: 300 });
+for (const target of ['docs.html', 'builder.html']) {
+  await p.goto(BASE + '/' + target, { waitUntil: 'load' });
+  await p.locator('nav[aria-label="Documentation"] summary', { hasText: 'More' }).click();
+  const panel = await p.evaluate(() => {
+    const box = document.querySelector('nav details[open] > div');
+    const rect = box.getBoundingClientRect();
+    return {
+      bottom: Math.round(rect.bottom),
+      innerHeight: window.innerHeight,
+      overflow: getComputedStyle(box).overflowY,
+      scrolls: box.scrollHeight > box.clientHeight
+    };
+  });
+  check(target + ' keeps an open menu inside a short window',
+    panel.bottom <= panel.innerHeight && panel.overflow === 'auto' && panel.scrolls, JSON.stringify(panel));
+}
 await p.setViewportSize({ width: 1280, height: 900 });
 
 // The demo page is the way in: its documentation link must reach the guide.

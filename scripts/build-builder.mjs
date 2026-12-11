@@ -66,6 +66,7 @@ const html = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Pick the AuroraDocs plugins a page needs, see the real minified and compressed size, and copy the script tags.">
 <title>Build a bundle · AuroraDocs</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
@@ -86,6 +87,7 @@ const html = `<!doctype html>
   header nav summary[aria-current] { font-weight:600; }
   header nav details > div { position:absolute; top:calc(100% + .4rem); right:0; z-index:5; display:flex; flex-direction:column; gap:.4rem; min-width:11rem; padding:.5rem .65rem; background:var(--bg); border:1px solid var(--line); border-radius:8px; box-shadow:0 10px 28px rgba(0,0,0,.14); }
   header nav details > div a { white-space:nowrap; }
+  @media (min-width: 641px) { header nav details > div { max-height:calc(100vh - 5rem); overflow-y:auto; } }
   @media (max-width: 640px) { header nav details > div { position:static; margin-top:.4rem; box-shadow:none; } }
   main { max-width:1200px; margin:0 auto; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:1.25rem; padding:1.25rem; align-items:start; }
   @media (max-width: 860px) { main { grid-template-columns:1fr; } }

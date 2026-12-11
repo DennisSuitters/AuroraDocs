@@ -135,5 +135,32 @@ const staleCss = DOC_PAGES.filter((page) => page.target !== 'builder.html').filt
 }).map((page) => page.target);
 check('every page carries the current compacted shell CSS', staleCss.length === 0, staleCss.slice(0, 8).join(', '));
 
+// ---- search results ----
+// A result is a promise that a page and a heading exist. Some entries are added by hand (the
+// example pages), so a moved page used to leave a hit that went nowhere.
+const searchData = JSON.parse(/<script id="search-data" type="application\/json">([\s\S]*?)<\/script>/
+  .exec(fs.readFileSync(path.join(ROOT, 'search.html'), 'utf8'))[1]);
+const idsCache = new Map();
+const idsOf = (file) => {
+  if (!idsCache.has(file)) {
+    idsCache.set(file, new Set([...fs.readFileSync(path.join(ROOT, file), 'utf8')
+      .matchAll(/id="([^"]+)"/g)].map((m) => m[1])));
+  }
+  return idsCache.get(file);
+};
+const badHits = searchData.filter((entry) => !fs.existsSync(path.join(ROOT, entry.p))
+  || (entry.a && !idsOf(entry.p).has(entry.a)));
+check('every search result names a page and anchor that exist', badHits.length === 0,
+  badHits.slice(0, 5).map((entry) => entry.p + (entry.a ? '#' + entry.a : '')).join(', '));
+const indexed = new Set(searchData.map((entry) => entry.p));
+const unindexed = DOC_PAGES.filter((page) => !indexed.has(page.target)).map((page) => page.target);
+check('every page in the manifest is in the search index', unindexed.length === 0, unindexed.join(', '));
+
+// ---- descriptions ----
+// Search engines and link previews read this tag; every page derives one from its opening sentence.
+const undescribed = DOC_PAGES.filter((page) => !/<meta name="description" content="[^"]{20,}"/
+  .test(fs.readFileSync(path.join(ROOT, page.target), 'utf8'))).map((page) => page.target);
+check('every page names a description for search engines', undescribed.length === 0, undescribed.join(', '));
+
 console.log((ok === total ? 'PASS ' : 'FAIL ') + ok + '/' + total + ' documentation structure checks pass');
 process.exit(ok === total ? 0 : 1);

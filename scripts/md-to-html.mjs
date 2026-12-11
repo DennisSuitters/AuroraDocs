@@ -233,6 +233,11 @@ export const PAGE_CSS = `
     .toc ol { columns: 1; }
     .prev-next a { max-width: 100%; }
   }
+  /* An open menu can be longer than a short window, so the panel scrolls instead of running off
+     the bottom of the screen. */
+  @media (min-width: 641px) {
+    body > nav details > div { max-height: calc(100vh - 5rem); overflow-y: auto; }
+  }
   @media print {
     nav, .toc, .prev-next, .skip, .search-form { display: none !important; }
     .doc-meta { color: #000; }
@@ -284,12 +289,12 @@ export function compactCss(source) {
 }
 
 /** Wraps rendered document HTML in the documentation shell. */
-export function documentPage({ title, body, nav, toc = '', prevNext = '', meta = '', base = '', head = '', main = '' }) {
+export function documentPage({ title, description = '', body, nav, toc = '', prevNext = '', meta = '', base = '', head = '', main = '' }) {
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">${description ? '\n<meta name="description" content="' + escapeHtml(description) + '">' : ''}
 <title>${escapeHtml(title)} · AuroraDocs</title>
 <link rel="icon" href="${base}favicon.svg" type="image/svg+xml">${head ? '\n' + head : ''}
 <style>

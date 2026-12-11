@@ -51,3 +51,7 @@ revisions/*.sqlite-journal
 /a11y-statement.html
 # The page set the last build wrote, so a page removed from the manifest is removed here too.
 /.docs-pages.json
+# Written by the same build for the host: the sitemap, the crawler rules and the redirects.
+/sitemap.xml
+/robots.txt
+/docs-redirects.conf
