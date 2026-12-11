@@ -47,6 +47,28 @@ export const NAV_GROUPS = [
 /** The navigation group that holds a page target, or undefined for a plain link. */
 export const navGroupOf = (target) => NAV_GROUPS.find((group) => group.targets.includes(target));
 
+const escapeText = (text) => String(text).replace(/[&<>"]/g, (ch) => '&#' + ch.charCodeAt(0) + ';');
+
+/**
+ * The navigation bar's links, in drawing order, with the current page and its menu marked. The
+ * caller adds the brand and any extra links. Every page target in the manifest appears once.
+ */
+export function navigation(current) {
+  const link = (page) => '<a href="' + page.target + '"' +
+    (page.target === current ? ' aria-current="page"' : '') + '>' + escapeText(page.label) + '</a>';
+  const groupOfCurrent = navGroupOf(current);
+  const items = [];
+  for (const page of DOC_PAGES) {
+    const group = navGroupOf(page.target);
+    if (!group) { items.push(link(page)); continue; }
+    const members = DOC_PAGES.filter((other) => navGroupOf(other.target) === group);
+    if (page !== members[members.length - 1]) continue;
+    items.push('<details><summary' + (group === groupOfCurrent ? ' aria-current="true"' : '') + '>' +
+      escapeText(group.label) + '</summary><div>' + members.map(link).join('') + '</div></details>');
+  }
+  return items.join('');
+}
+
 /** Plugin pages are generated from the manifest into the plugin's own folder. */
 export const pluginPage = (name) => 'plugins/' + name + '/index.html';
 
