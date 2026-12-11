@@ -139,9 +139,13 @@ try {
   await p.waitForFunction(() => [...document.querySelectorAll('#published .ad-checklist li')]
     .filter((li) => getComputedStyle(li).textDecorationLine === 'line-through').length === 2,
   null, { timeout: 5000 });
-  const afterTick = await p.evaluate(() => window.editor.getHTML());
-  check('a tick in the editor updates the published list', /checked/.test(afterTick),
-    afterTick.slice(0, 200));
+  const afterTick = await p.evaluate(() => ({
+    html: window.editor.getHTML(),
+    struck: [...document.querySelectorAll('#published .ad-checklist li')]
+      .filter((li) => getComputedStyle(li).textDecorationLine === 'line-through').length
+  }));
+  check('a tick in the editor updates the published list',
+    /checked/.test(afterTick.html) && afterTick.struck === 2, JSON.stringify(afterTick).slice(0, 240));
 
   const htmlBefore = await p.evaluate(() => window.editor.getHTML());
   await p.click('#published .ad-checklist input[type="checkbox"]:not(:checked)');
