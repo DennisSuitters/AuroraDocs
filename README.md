@@ -295,10 +295,11 @@ All documentation is inside this project: this README, [`docs/`](docs/), the exa
 pages. There is no online documentation site.
 
 `npm run docs` renders those sources into HTML pages in the project root: `docs.html` (this guide),
-`features.html`, `options.html`, `api.html`, `plugins.html` with a page per plugin, `examples.html`
-(the gallery of the example pages), `theming.html`, `shortcuts.html`, `recipes.html`, `save.html`, `frameworks.html`, `compatibility.html`,
-`troubleshooting.html`, `a11y.html`, `a11y-statement.html`, `migrating.html`, `translating.html`, `changelog.html`, `security.html`, `developing.html`, `search.html` and
-`builder.html`. Every page carries the same navigation, an "On this page" list and previous/next
+`features.html`, `options.html`, `api.html`, `files.html`, `theming.html`, `shortcuts.html`,
+`recipes.html`, `plugins.html` with a page per plugin, `plugin-guide.html`, `plugin-reference.html`,
+`cms.html` (the CMS guide), `cms-operations.html` (the run and publish jobs), `examples.html`
+(the gallery of the example pages), `builder.html`, `save.html`, `frameworks.html`, `compatibility.html`,
+`troubleshooting.html`, `a11y.html`, `a11y-statement.html`, `migrating.html`, `translating.html`, `changelog.html`, `security.html`, `developing.html` and `search.html`. Every page carries the same navigation, an "On this page" list and previous/next
 links, so the set is cross-linked, and `index.html` (the demo editor) links into it. The search page
 filters an index of every heading in the browser; nothing is sent anywhere. The pages reference `css/`, `js/`,
 `dist/`, `examples/`, `docs/` and `vendor/` in place, so there is nothing to copy and no bundled web

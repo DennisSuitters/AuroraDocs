@@ -138,7 +138,9 @@ so an old page does not keep answering from the project root.
 3. Add the generated file (not the Markdown source) to `.gitignore`.
 4. Add an `htmlKB` budget for the target under `site.pages` in `size-budget.json`, with a `floor` and
    a first history entry (see [Generated pages](#generated-pages)).
-5. Run `npm run docs`, `npm run build:hashes` and `npm run check`. The docs suite renders and
+5. Name the new page in the README's [Documentation on localhost](../README.md#documentation-on-localhost)
+   list. `test/docs-drift.mjs` fails when a page in the manifest is missing from that list.
+6. Run `npm run docs`, `npm run build:hashes` and `npm run check`. The docs suite renders and
    link-checks the new page from the manifest, and `scripts/dist-hashes.mjs` derives the page set
    from that manifest, so there is no second list to edit.
 
