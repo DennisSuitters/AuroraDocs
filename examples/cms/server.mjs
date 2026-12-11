@@ -118,6 +118,56 @@ function send(res, status, body, type = 'application/json') {
   });
   res.end(text);
 }
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png',
+  '.jpg': 'image/jpeg', '.gif': 'image/gif', '.map': 'application/json; charset=utf-8'
+};
+
+/**
+ * Serves one file from the site folder. A real CMS serves the editor page and its API from one
+ * origin, so the page's save is same-origin and needs no CORS rule. `--site` turns this on.
+ */
+async function serveSite(req, res, site, pathname) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    return send(res, 405, { ok: false, error: 'use GET' });
+  }
+  const segments = pathname.split('/').filter(Boolean);
+  if (segments.some((part) => part === '..' || part.includes('\0'))) {
+    return send(res, 404, { ok: false, error: 'not found' });
+  }
+  let decoded;
+  try { decoded = segments.map((part) => decodeURIComponent(part)); }
+  catch (e) { return send(res, 400, { ok: false, error: 'bad path' }); }
+  // Check again after decoding: `%2e%2e` is the same segment as `..`.
+  if (decoded.some((part) => part === '..' || part.includes('/') || part.includes('\\') || part.includes('\0'))) {
+    return send(res, 404, { ok: false, error: 'not found' });
+  }
+  if (!decoded.length) decoded = ['index.html'];
+  if (pathname.endsWith('/')) decoded.push('index.html');
+  const base = path.resolve(site);
+  const file = path.join(base, ...decoded);
+  if (file !== base && !file.startsWith(base + path.sep)) {
+    return send(res, 403, { ok: false, error: 'outside the site folder' });
+  }
+  let body;
+  try {
+    const stat = await fs.stat(file);
+    if (!stat.isFile()) throw Object.assign(new Error('not a file'), { code: 'ENOENT' });
+    body = await fs.readFile(file);
+  } catch (e) {
+    return send(res, 404, { ok: false, error: 'not found' });
+  }
+  res.writeHead(200, {
+    'content-type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream',
+    'content-length': body.length,
+    'x-content-type-options': 'nosniff',
+    'cache-control': 'no-store'
+  });
+  res.end(req.method === 'HEAD' ? undefined : body);
+}
+
 function readBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -311,12 +361,13 @@ function redirectText(rows, format) {
   return rows.map((r) => 'rewrite ^' + escape(r.from) + '/?$ ' + r.to + ' permanent;').join('\n');
 }
 
-async function handle(req, res, dir, token, root) {
+async function handle(req, res, dir, token, root, site) {
   const url = new URL(req.url, 'http://localhost');
   const parts = url.pathname.split('/').filter(Boolean).map((part) => {
     try { return decodeURIComponent(part); } catch (e) { return null; }
   });
   if (parts.includes(null)) return send(res, 400, { ok: false, error: 'bad path' });
+  if (parts[0] !== 'api' && site) return serveSite(req, res, site, url.pathname);
 
   if (parts[0] === 'api' && parts[1] === 'pages' && parts.length === 2) {
     if (req.method !== 'GET') return send(res, 405, { ok: false, error: 'use GET' });
@@ -492,12 +543,13 @@ async function handle(req, res, dir, token, root) {
   return writePage(res, dir, id, checked.value.html, checked.value.data);
 }
 /** Starts the host. Resolves to { server, url, close }; port 0 picks a free port for a test. */
-export async function startServer({ root, port = 8820, host = '127.0.0.1', token = '' } = {}) {
+export async function startServer({ root, port = 8820, host = '127.0.0.1', token = '', site = '' } = {}) {
   if (!root) throw new Error('startServer needs a root folder');
   const dir = path.resolve(root);
+  const siteDir = site ? path.resolve(site) : '';
   await fs.mkdir(path.join(dir, 'pages'), { recursive: true });
   const server = http.createServer((req, res) => {
-    handle(req, res, path.join(dir, 'pages'), token, dir).catch(() => {
+    handle(req, res, path.join(dir, 'pages'), token, dir, siteDir).catch(() => {
       if (!res.headersSent) send(res, 500, { ok: false, error: 'server error' });
     });
   });
@@ -513,12 +565,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   const flag = (name) => { const i = args.indexOf('--' + name); return i >= 0 ? args[i + 1] : undefined; };
   const root = flag('root');
   if (!root) {
-    console.error('Usage: node examples/cms/server.mjs --root DIR [--port 8820] [--host 127.0.0.1] [--token STR]');
+    console.error('Usage: node examples/cms/server.mjs --root DIR [--port 8820] [--host 127.0.0.1] [--token STR] [--site DIR]');
     process.exit(2);
   }
   const token = flag('token') || '';
-  const started = await startServer({ root, port: Number(flag('port') || 8820), host: flag('host') || '127.0.0.1', token });
+  const site = flag('site') || '';
+  const started = await startServer({ root, port: Number(flag('port') || 8820), host: flag('host') || '127.0.0.1', token, site });
   console.log('CMS host: ' + started.url + '  (root ' + root + ')' + (token ? '  writes need a bearer token' : '  writes need no token'));
   console.log('  GET /api/pages   GET|PUT|POST /api/pages/:id   GET /api/redirects?format=json');
   console.log('  POST /api/publish   POST /api/notify');
+  if (site) console.log('  site: ' + started.url + '/examples/cms/save.html  (serving ' + site + ')');
 }

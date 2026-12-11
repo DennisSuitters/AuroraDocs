@@ -299,6 +299,7 @@ run content-index        node content-index.mjs
 run revisions            node revisions.mjs
 run cms-contract         node cms-contract.mjs
 run cms-e2e              node cms-e2e.mjs
+run cms-save-demo        node cms-save-demo.mjs
 run cms-index            node cms-index.mjs
 run media-usage          node media-usage.mjs
 run publish-worker       node publish-worker.mjs

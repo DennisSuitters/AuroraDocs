@@ -11,7 +11,15 @@ await p.goto(`${BASE}/examples/new-features.html`, { waitUntil: 'load' });
 await p.waitForFunction(() => document.querySelector('.aurora-editable') && document.querySelector('#btn-links'), null, { timeout: 15000 });
 await p.waitForTimeout(400);
 note('the editor starts with its toolbar', (await p.locator('.aurora-editable').count()) >= 1);
-const btn = async (id) => { await p.click('#' + id); await p.waitForTimeout(350); return p.textContent('#log'); };
+// Wait for the log to answer instead of a fixed pause: under a full parallel gate the link and
+// accessibility checks can take longer than 350 ms, and a short pause made this check flaky.
+const btn = async (id) => {
+  const before = await p.textContent('#log');
+  await p.click('#' + id);
+  await p.waitForFunction((prev) => document.getElementById('log').textContent !== prev, before,
+    { timeout: 10000 }).catch(() => {});
+  return p.textContent('#log');
+};
 note('Check links reports a result', /Links: \d+ ok/.test(await btn('btn-links')));
 note('Accessibility check reports a result', /Accessibility: \d+ error/.test(await btn('btn-a11y')));
 note('Clear check marks clears', /Marks cleared/.test(await btn('btn-clear-marks')));
