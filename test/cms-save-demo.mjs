@@ -78,6 +78,16 @@ try {
       && second.body.page.updatedAt !== first.body.page.updatedAt,
     JSON.stringify(second).slice(0, 300));
 
+  await page.click('#stored');
+  await page.waitForSelector('#stored-view table');
+  const shown = await page.evaluate(() => ({
+    text: document.getElementById('stored-view').textContent,
+    rows: document.querySelectorAll('#stored-view table tbody tr').length
+  }));
+  check('the page shows the stored body and cms.* keys as a table',
+    shown.rows === 3 && /cms\.meta/.test(shown.text) && /characters/.test(shown.text),
+    JSON.stringify(shown));
+
   const reload = await page.goto(pageUrl, { waitUntil: 'load' });
   await page.waitForFunction(() => !!window.editor, null, { timeout: 20000 });
   check('the page loads the stored body on the next visit',
@@ -100,6 +110,9 @@ try {
   const outside = await rawStatus('/%2e%2e%2fpackage.json');
   check('a path outside the site folder is not served', outside === 404 || outside === 403,
     String(outside));
+  check('a dot file is not served', (await rawStatus('/.env')) === 404);
+  check('node_modules is not served',
+    (await rawStatus('/node_modules/axe-core/package.json')) === 404);
   check('the page made no script error', errors.length === 0, errors.join(' | '));
 } finally {
   await browser.close();

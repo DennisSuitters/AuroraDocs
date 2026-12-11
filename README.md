@@ -306,7 +306,7 @@ server: open `docs.html` through your existing Apache 2 and PHP setup, for examp
 <http://localhost/docs.html> when the project root is the document root. `npm run docs:build` is the
 same build command.
 
-`playground.html` is a separate local demo: a selection of plugins, no backend, nothing saved. Open it with
+`playground.html` is a separate local demo: 27 plugins, no backend, nothing saved. Open it with
 `npm run serve` (<http://127.0.0.1:8080/playground.html>). It is not part of the documentation pages.
 
 The editor's sanitiser policy — allowed tags, attributes, CSS properties, URL schemes, the YouTube

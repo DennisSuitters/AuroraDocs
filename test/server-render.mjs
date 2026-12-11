@@ -65,6 +65,14 @@ check('CSS with url() is dropped but the other declarations stay', !/url\(/.test
 check('equations and footnotes survive', /class="math"/.test(doc) && /data-note="Note"/.test(doc), doc);
 check('tables keep their structure and attributes', /<th scope="col">A<\/th>/.test(doc) && /<td colspan="2">B<\/td>/.test(doc), doc);
 
+// A published TODO list is stored HTML: a host that renders it on the server must keep the label,
+// the box and its tick, or the page shows a plain sentence where the task list was.
+const checklist = server.render('<ul class="ad-checklist"><li class="ad-checklist-item">' +
+  '<label><input type="checkbox" checked> Publish the page</label></li></ul>', { markup: 'html' }).html;
+check('a stored checklist keeps its label, box and tick',
+  /ad-checklist/.test(checklist) && /<label>/.test(checklist)
+    && /type="checkbox"/.test(checklist) && /\bchecked\b/.test(checklist), checklist);
+
 /* ---------- structure, depth, escaping ---------- */
 
 const balanced = server.sanitize('<p>one<div>two<ul><li>three');

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Run a CMS · AuroraDocs</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+
+  :root { color-scheme: light dark; --fg: #1b1f24; --muted: #5b646e; --bg: #fff; --line: #e3e6ea; --code: #f3f4f6; --accent: #4f46e5; }
+  @media (prefers-color-scheme: dark) { :root { --fg: #e8ebef; --muted: #9aa4b0; --bg: #14171b; --line: #2a3037; --code: #1d2228; --accent: #a5b4fc; } }
+  body { margin: 0; font: 16px/1.6 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+  .skip { position: absolute; left: -9999px; top: 0; z-index: 10; background: var(--bg); color: var(--fg); padding: .6rem 1rem; border: 1px solid var(--line); border-radius: 0 0 8px 0; }
+  .skip:focus { left: 0; }
+  body > nav { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: .35rem 1rem; align-items: center; padding: .6rem 1.25rem; background: var(--bg); border-bottom: 1px solid var(--line); }
+  body > nav a { color: var(--fg); text-decoration: none; font-size: 14px; }
+  body > nav a[aria-current] { color: var(--accent); font-weight: 600; }
+  body > nav .brand { margin-right: auto; font-weight: 700; }
+  main { max-width: 900px; margin: 0 auto; padding: 1.5rem 1.25rem 5rem; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 1.5rem 0 .75rem; }
+  h2 { font-size: 1.4rem; margin: 2.25rem 0 .5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.1rem; margin: 1.5rem 0 .4rem; }
+  a { color: var(--accent); }
+  a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  code { background: var(--code); padding: .1em .3em; border-radius: 4px; font-size: .9em; }
+  pre { background: var(--code); padding: .75rem 1rem; border-radius: 8px; overflow-x: auto; }
+  pre:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  pre code { background: none; padding: 0; }
+  blockquote { margin: 1rem 0; padding: .25rem 0 .25rem 1rem; border-left: 3px solid var(--line); color: var(--muted); }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; font-size: 14px; margin: 1rem 0; width: 100%; }
+  th, td { border: 1px solid var(--line); padding: .35rem .55rem; text-align: left; vertical-align: top; }
+  /* An index row can be a bookmark target: a moved section's old anchor lands on it, so say which row. */
+  tbody tr[id] { scroll-margin-top: 5rem; }
+  tbody tr[id]:target > td { background: rgba(79, 70, 229, .14); }
+  img { max-width: 100%; height: auto; }
+  .lead { color: var(--muted); }
+  .toc { border: 1px solid var(--line); border-radius: 10px; padding: .75rem 1rem; margin: 1.25rem 0 2rem; font-size: 14px; }
+  .toc-title { margin: 0 0 .4rem; font-weight: 600; }
+  .toc ol { margin: 0; padding-left: 1.1rem; columns: 2; column-gap: 2rem; }
+  .toc li { break-inside: avoid; margin: .15rem 0; }
+  .toc ol ol { columns: 1; padding-left: 1rem; }
+  .toc a { text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+  .prev-next { display: flex; justify-content: space-between; gap: 1rem; margin: 3rem 0 0; padding-top: 1rem; border-top: 1px solid var(--line); font-size: 14px; flex-wrap: wrap; }
+  .prev-next a { text-decoration: none; border: 1px solid var(--line); border-radius: 8px; padding: .5rem .75rem; max-width: 48%; }
+  .prev-next a:hover { border-color: var(--accent); }
+  .prev-next span { display: block; color: var(--muted); font-size: 12px; }
+  .prev-next .next { margin-left: auto; text-align: right; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: .75rem; padding: 0; list-style: none; }
+  .cards li { border: 1px solid var(--line); border-radius: 10px; padding: .75rem .9rem; }
+  .cards a { font-weight: 600; }
+  .cards p { margin: .25rem 0 0; color: var(--muted); font-size: 14px; }
+  .tag { font-size: 12px; color: var(--muted); }
+  .search-form { display: flex; gap: .5rem; margin: 1rem 0 1.5rem; }
+  .search-form input { flex: 1; min-width: 0; font: inherit; padding: .5rem .7rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); }
+  .search-form button { font: inherit; padding: .5rem .9rem; border-radius: 8px; border: 1px solid var(--line); background: var(--code); color: inherit; cursor: pointer; }
+  .search-results { list-style: none; padding: 0; }
+  .search-results li { border-top: 1px solid var(--line); padding: .6rem 0; }
+  .search-results a { font-weight: 600; }
+  .search-results p { margin: .15rem 0 0; color: var(--muted); font-size: 14px; }
+  .search-meta { color: var(--muted); font-size: 14px; }
+  .doc-meta { margin: 2.5rem 0 0; padding-top: .75rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+  mark { background: rgba(250, 204, 21, .45); color: inherit; }
+  /* The library ships no tooltip CSS so a CMS keeps its own; these docs pages show the editor's
+     data-tooltip labels themselves. */
+  [data-tooltip] { position: relative; }
+  [data-tooltip]:hover::after, [data-tooltip]:focus-visible::after { content: attr(data-tooltip); position: absolute; left: 50%; top: calc(100% + 6px); transform: translateX(-50%); padding: .25rem .45rem; border-radius: 5px; background: #111827; color: #fff; font-size: 12px; line-height: 1.3; white-space: nowrap; z-index: 50; pointer-events: none; }
+  @media (max-width: 640px) {
+    body > nav { flex-wrap: nowrap; overflow-x: auto; gap: .35rem .9rem; }
+    body > nav .brand { margin-right: 0; }
+    body > nav a { white-space: nowrap; }
+    .toc ol { columns: 1; }
+    .prev-next a { max-width: 100%; }
+  }
+  @media print {
+    nav, .toc, .prev-next, .skip, .search-form { display: none !important; }
+    .doc-meta { color: #000; }
+    body { background: #fff; color: #000; font-size: 11pt; }
+    main { max-width: none; margin: 0; padding: 0; }
+    a { color: #000; text-decoration: underline; }
+    h1, h2, h3 { break-after: avoid; }
+    pre, table, figure, blockquote { break-inside: avoid; }
+    .table-wrap, pre { overflow: visible; }
+  }
+
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to documentation content</a>
+<nav aria-label="Documentation"><a class="brand" href="docs.html">AuroraDocs</a><a href="docs.html">Guide</a><a href="features.html">Features</a><a href="options.html">Options</a><a href="api.html">API</a><a href="files.html">Files</a><a href="theming.html">Theming</a><a href="shortcuts.html">Shortcuts</a><a href="recipes.html">Recipes</a><a href="plugins.html">Plugins</a><a href="plugin-guide.html">Plugin guide</a><a href="plugin-reference.html">Plugin reference</a><a href="cms.html">CMS</a><a href="cms-operations.html" aria-current="page">CMS jobs</a><a href="examples.html">Examples</a><a href="builder.html">Build</a><a href="save.html">Saving</a><a href="frameworks.html">Frameworks</a><a href="compatibility.html">Compatibility</a><a href="troubleshooting.html">Troubleshooting</a><a href="a11y.html">Accessibility</a><a href="a11y-statement.html">Statement</a><a href="migrating.html">Migrating</a><a href="translating.html">Translating</a><a href="changelog.html">Changelog</a><a href="security.html">Security</a><a href="developing.html">Developing</a><a href="search.html">Search</a><a href="index.html">Editor</a><span style="color:var(--muted);font-size:13px">v1.0.0</span></nav>
+<main id="main">
+
+<h1>Run a CMS with AuroraDocs</h1>
+<nav class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li><a href="#build-the-page-and-media-indexes">Build the page and media indexes</a></li><li><a href="#apply-the-redirects">Apply the redirects</a></li><li><a href="#publish-on-schedule">Publish on schedule</a></li><li class="toc-sub"><a href="#publish-runbook">Publish runbook</a></li></ol></nav>
+<p>The jobs that run beside the editor: build the indexes its pickers read, write the redirect rules, and publish a page when its time comes. The payload, the reference host and the editor side are in <a href="cms.html">Build a CMS</a>.</p>
+<h2 id="build-the-page-and-media-indexes">Build the page and media indexes</h2>
+<p>Every picker reads a JSON index. Write it from the content folder instead of by hand:</p>
+<pre tabindex="0"><code class="language-bash">node scripts/cms-index.mjs --root content/pages --out content/pages.json \
+  --media content/media --media-out content/media.json --base /</code></pre>
+<p>A page is an HTML file plus an optional sidecar <code>&lt;name&gt;.json</code> with <code>slug</code>, <code>title</code>, <code>excerpt</code>, <code>status</code>, <code>lang</code> and <code>updatedAt</code>. Missing values fall back to the heading, the <code>&lt;meta name=&quot;description&quot;&gt;</code>, the first paragraph and <code>draft</code>. <code>lastmod</code> comes only from the sidecar <code>updatedAt</code>; a page without one has no date, so a rebuild does not invent a new one. Media rows carry <code>src</code> relative to the index file, which is the rule <code>media-files</code> uses, and each path segment is URL-encoded, so a space or <code>#</code> in a file name still makes a working link.</p>
+<p>Point the plugins at the result:</p>
+<pre tabindex="0"><code class="language-js">pluginOptions: {
+  contentLinks: { url: '/content/pages.json' },
+  relations: { url: '/content/pages.json' },
+  publishQueue: { index: '/content/queue.json' },
+  sitemap: { index: '/content/pages.json' },
+  mediaFiles: { index: '/content/media.json' },
+  mediaLibrary: { index: '/content/media.json' }
+}</code></pre>
+<p>Check which files no page uses, and which page points at a file that is gone:</p>
+<pre tabindex="0"><code class="language-bash">node scripts/media-usage.mjs --root content/pages --media content/media.json</code></pre>
+<p>It reads <code>src</code>, <code>srcset</code>, <code>poster</code>, media links and <code>url(...)</code> in <code>style</code> attributes and <code>&lt;style&gt;</code> blocks. Add <code>--fail-on-missing</code>, <code>--fail-on-unused</code>, or both, to make the check exit 1 when it finds one. <code>--ignore 'placeholder-*,drafts/*'</code> takes a comma-separated list of glob patterns (repeatable) and leaves a matching file out of both reports, for a file that is unused on purpose.</p>
+<h2 id="apply-the-redirects">Apply the redirects</h2>
+<p><code>slug-history</code> collects old and new slugs. Write server rules from them:</p>
+<pre tabindex="0"><code class="language-js">const rules = editor.getPlugin('slug-history').rules('htaccess'); // or 'nginx' or 'json'</code></pre>
+<p>The host can also read the saved <code>cms.slugHistory</code> entries and build <code>/api/redirects</code>; the reference server does exactly that.</p>
+<h2 id="publish-on-schedule">Publish on schedule</h2>
+<p><code>publish-queue</code> shows what is due and can notify one endpoint. The page sends its due list once and not again until the list changes. The <code>noticeId</code> is built from the endpoint and the due list, so a retry after a timeout carries the same id; the host can record it and ignore the repeat. Above 200 due entries the POST carries <code>{ ids, total, compact: true }</code> instead of every row. The dialog reads the index again before it sends, so a cancelled entry is not in the notice, and it names the index and read time on screen. Its filter offers All, Due now, Overdue, Draft, In review, Scheduled and Published.</p>
+<p>The request carries no secret, and a cross-origin endpoint gets no session cookie. Serve the editor and the endpoint from one origin and authenticate the browser with a session cookie (the reference host has no sessions; put real sign-in in front of it). A cron job can do the publishing:</p>
+<pre tabindex="0"><code class="language-bash">node scripts/publish-worker.mjs --queue queue.json \
+  --endpoint https://cms.example.com/api/publish --token &quot;$TOKEN&quot; --state .publish-state.json</code></pre>
+<p>The worker applies the same row rules as the dialog: a title is required, an id must be safe and unique, <code>publishAt</code> must carry a zone and name a real day (<code>2026-02-30</code> is dropped, not moved to March), an address must be a site path, and an unknown status counts as <code>scheduled</code>. A row it cannot use is printed as <code>DROP &lt;id&gt; &lt;reason&gt;</code>, so a queue that loses an entry is visible in the job log. A queue file that is not valid JSON is reported with its reason and exits <code>2</code>, not with a stack trace. It sends only <code>scheduled</code> items whose time has passed, one at a time, and records each success so a rerun does not publish twice. A lock file (<code>&lt;state&gt;.lock</code>) stops two writes from overlapping, and a stale lock from a dead process is cleared. <code>--dry-run</code> reads only, so it needs no lock. <code>--limit N</code> sends at most N entries and says how many wait for the next run. <code>--json</code> prints one summary object on stdout and sends the human lines to stderr, for a monitor that parses the result. A failed item is retried on the next run until <code>--max-attempts</code> (default 5); after that it is skipped and reported as given up.</p>
+<p>Add <code>--update-queue</code> to mark each published entry <code>published</code> and record its <code>publishedAt</code> in the queue file. The write is atomic and happens after each success, so the dialog and its badge stop showing the entry as due; a failed write is reported and does not undo the publish. The queue is read again before each write, and the write is repeated when the file changed in between, so a host rebuild or a hand edit made during the run is kept. Without the flag, the queue is unchanged and the host must rebuild it some other way.</p>
+<p>The worker sends <code>{ id, publishedAt, publishId }</code> to <code>POST /api/publish</code>. <code>publishId</code> stays the same for the same entry on a later run, so a host can ignore a repeat after a lost reply. The reference host marks that page published with an audit row only when its workflow status is <code>scheduled</code>; any other status is refused with <code>409</code>, so a stale queue cannot publish a draft or publish a page twice. It records the <code>publishId</code> in <code>publish-ids.json</code>, and answers <code>{ ok: true, duplicate: true }</code> without a second audit row when it sees that id again. The file keeps the newest 500 ids, so it cannot grow without limit; a lost reply arrives soon, so a repeat still finds its id. <code>POST /api/notify</code> records a <code>noticeId</code> once in <code>notices.json</code> and answers <code>{ ok: true, duplicate: true }</code> on a repeat; it accepts either the full <code>due</code> rows or the compact <code>ids</code> form. <code>notices.json</code> keeps the newest 500 notice ids too.</p>
+<p>A permanent reply stops an item at once: any <code>4xx</code> except <code>408</code> and <code>429</code> means the request will never succeed, so the worker prints <code>STOP</code>, records the reason under <code>stopped</code> in the state file and never sends that id again. After a fix, <code>--resume ID</code> (repeatable, or a comma list) takes the id out of <code>stopped</code>, or clears an id that reached <code>--max-attempts</code>, so nobody has to edit the state file by hand; it writes the file, so it cannot be combined with <code>--dry-run</code> or <code>--audit</code>. A network error, <code>408</code>, <code>429</code> or a <code>5xx</code> is retried as before, but a <code>Retry-After</code> header sets a wait: a run before that time skips the item and says when it will try again.</p>
+<p>A run exits <code>0</code> when every due item is published, <code>1</code> when a request failed (it retries next run), <code>2</code> on a usage or lock error, and <code>3</code> when it gave up on an item, either at the attempt cap or with a permanent reply. Code <code>4</code> means the queue file could not be written; the publish is still in the ledger and the next run finishes the queue write. Code <code>3</code> wins over <code>4</code>, and <code>4</code> wins over <code>1</code>, so a cron alarm tells an abandoned post apart from a temporary failure or a failed write. A dry run also exits <code>3</code> when an item is already given up.</p>
+<p><code>--audit</code> reads only and takes no lock. It names each ledger entry whose queue row is still scheduled, a stopped entry whose row is still set to go out, each row the rules dropped, and the oldest due entry that is still waiting. A published id that has left the queue is not a problem, because removing it is how a host cleans up, and neither is a stopped id whose row was removed or changed status. It exits <code>1</code> when the ledger and the queue disagree, a row was dropped, an entry is stopped, or an entry is due and still waiting, because that is the sign that the publish job has stopped. An entry that waits out a <code>Retry-After</code> is not counted as stuck. A newly due entry gets a grace window (<code>--grace SEC</code>, 300 by default) before it counts, so an audit that runs between two worker passes does not alarm; <code>--grace 0</code> restores the strict check.</p>
+<h3 id="publish-runbook">Publish runbook</h3>
+<ol><li>Build the queue from the page index, and check it in the dialog.</li><li>Run the worker once with <code>--dry-run</code> and read its lines; nothing is sent.</li><li>Run <code>--audit</code>: exit <code>1</code> means the ledger and the queue disagree, a row was dropped, or an entry is stuck.</li><li>Put the worker on a timer with <code>--update-queue</code> and a <code>--state</code> file on a disk the next run keeps.</li><li>After a <code>STOP</code>, fix the page, then run <code>--resume &lt;id&gt;</code> and let the next run send it.</li></ol>
+<p>Keep the queue and the state file on the worker's host. Alarm on exit <code>3</code> and <code>4</code>: they mean an abandoned post and a queue write that failed, not a temporary network error.</p>
+<nav class="prev-next" aria-label="Documentation pages"><a rel="prev" href="cms.html"><span>Previous</span>Build a CMS</a><a rel="next" class="next" href="examples.html"><span>Next</span>Examples</a></nav>
+<footer class="doc-meta">AuroraDocs v1.0.0 · generated from docs/CMS-OPERATIONS.md</footer>
+</main>
+</body>
+</html>

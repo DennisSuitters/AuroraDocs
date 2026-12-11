@@ -35,9 +35,10 @@ script or backend change.</p>
 </div>
 
 <h2>Published page</h2>
-<p>This is the saved HTML on a page with no editor. The plugin stylesheet alone draws the boxes and
-strikes a ticked item through. A click changes only this view; nothing is saved.</p>
-<div class="ao-published">
+<p>This is the editor's saved HTML on a page with no editor. The plugin stylesheet alone draws the
+boxes and strikes a ticked item through. Tick a box above and the list below follows. A click here
+changes only this copy; nothing is saved.</p>
+<div class="ao-published" id="published">
   <ul class="ad-checklist">
     <li class="ad-checklist-item"><label><input type="checkbox" checked> Write the release notes</label></li>
     <li class="ad-checklist-item"><label><input type="checkbox"> Check the links</label></li>
@@ -135,6 +136,18 @@ strikes a ticked item through. A click changes only this view; nothing is saved.
     document.getElementById('btn-html').onclick = function () {
       say(editor.getHTML());
     };
+    // The published copy is the saved HTML, not a second list: it follows every edit above.
+    function renderPublished() {
+      var holder = document.createElement('div');
+      holder.innerHTML = editor.getHTML();
+      var list = holder.querySelector('.ad-checklist');
+      var box = document.getElementById('published');
+      box.innerHTML = '';
+      if (list) box.appendChild(list);
+      else box.textContent = 'The document has no task list.';
+    }
+    editor.on('change', renderPublished);
+    renderPublished();
     say('Ready. Click a box to tick it, or insert a new list.');
   });
 </script>

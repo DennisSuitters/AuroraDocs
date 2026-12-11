@@ -91,11 +91,12 @@ for (const name of pages) {
     serious.map((v) => v.id + '×' + v.nodes).join(', '));
   if (serious.length) failures.push(name);
 
-  // A ticked task is a state no static scan reaches. Click an unticked box, then scan again, so a
-  // strike-through or a state change cannot hide an unnamed control behind the first click.
-  const boxes = await page.evaluate(() => document.querySelectorAll('.ad-checklist input[type="checkbox"]:not(:checked)').length);
-  if (boxes) {
-    await page.click('.ad-checklist input[type="checkbox"]:not(:checked)');
+  // A ticked task is a state no static scan reaches. Click a visible unticked box, then scan again,
+  // so a strike-through or a state change cannot hide an unnamed control behind the first click. A
+  // generic box, not the checklist class, covers any demo that shows state this way.
+  const boxes = page.locator('input[type="checkbox"]:not(:checked):visible');
+  if (await boxes.count()) {
+    await boxes.first().click();
     await page.waitForTimeout(100);
     const after = await page.evaluate(async () => {
       const res = await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } });

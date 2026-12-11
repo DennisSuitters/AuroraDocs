@@ -245,6 +245,7 @@ export const DEMOS = {
       '<li class="ad-checklist-item"><label><input type="checkbox"> Publish the page</label></li>' +
       '</ul>',
     interact: 'checklist',
+    setup: { label: 'Show saved HTML', code: "set(window.adDemoEditor.getHTML());" },
   },
 };
 

@@ -140,8 +140,10 @@ async function serveSite(req, res, site, pathname) {
   let decoded;
   try { decoded = segments.map((part) => decodeURIComponent(part)); }
   catch (e) { return send(res, 400, { ok: false, error: 'bad path' }); }
-  // Check again after decoding: `%2e%2e` is the same segment as `..`.
-  if (decoded.some((part) => part === '..' || part.includes('/') || part.includes('\\') || part.includes('\0'))) {
+  // Check again after decoding: `%2e%2e` is the same segment as `..`. Dot files and
+  // `node_modules` are refused too, so `--site .` cannot expose `.env`, `.git` or a dependency.
+  if (decoded.some((part) => part === '..' || part.startsWith('.') || part === 'node_modules'
+    || part.includes('/') || part.includes('\\') || part.includes('\0'))) {
     return send(res, 404, { ok: false, error: 'not found' });
   }
   if (!decoded.length) decoded = ['index.html'];
