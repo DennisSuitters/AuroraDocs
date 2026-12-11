@@ -176,7 +176,7 @@ supported whole-set PDF.
 ceilings for raw bytes, gzip, brotli (quality 11) and brotli quality 9, each with a floor, so a build
 passes only while it stays that far below the limit: passing always leaves room for the next change.
 A ceiling only moves through the tools below, which keep its history; raising one records a reason
-that must also appear in `CHANGELOG.md`. The single-number caps (`types`, `styles`, `icons`) carry
+in that history and in the generated table. The single-number caps (`types`, `styles`, `icons`) carry
 the same history: `sizes:raise` takes `maxKB` for them, `sizes:reconcile` records the reason it was
 given, and a hand edit that does not match the last recorded cap fails the check. The same file caps plugins (minified and brotli), the
 `lang/` and each plugin's `content/` payloads (with per-file maximums), the vendor bundle, the
@@ -211,7 +211,7 @@ the esbuild version as well as Node and zlib, so a toolchain change is a deliber
 | `npm run sizes:explain` | Says which sources changed since the recorded build, the change since the baseline, and the last history row — the one command to run when a number moved. |
 | `npm run sizes:relax` | Restores the floor when a measurement lands inside it without passing the ceiling: a floor repair for compressor noise, recorded as such rather than as a raise. |
 | `npm run sizes:lower -- <file> <gzip\|brotli\|raw> <KB> "<reason>"` | Lowers one ceiling by hand, outside the ratchet's `measured + floor` window, refusing to go below the measured size. |
-| `npm run sizes:raise -- <file> <gzip\|brotli\|brotli9\|raw\|maxKB> <KB> "<reason>"` | Raises one ceiling (or one `maxKB` cap) deliberately, records the reason (and the measured size) in the budget history, this documentation and `CHANGELOG.md`, then asks for `sizes:write`. A raise may sit at most its floor (zero for a cap) plus 1 KB above the measured size; `--force` reserves room on purpose. Only the ceiling it moves is measured. |
+| `npm run sizes:raise -- <file> <gzip\|brotli\|brotli9\|raw\|maxKB> <KB> "<reason>"` | Raises one ceiling (or one `maxKB` cap) deliberately, records the reason (and the measured size) in the budget history and this documentation, then asks for `sizes:write`. A raise may sit at most its floor (zero for a cap) plus 1 KB above the measured size; `--force` reserves room on purpose. Only the ceiling it moves is measured. |
 | `npm run cost` | Ranks the core's files by compressed cost, leaving each one out of a real minified build (`--without a,b`; `--feature tables` for a product area, `--features` lists them). `--plugins` does the same inside the full bundle, on demand. |
 | `npm run sizes:summary` | Prints the Markdown report the pull-request comment shows: every surface, its change from a base baseline, wire bytes, the tightest headroom and any ceiling that is over. `--budget-base <file>` adds the ceilings that moved, with each raise's reason; `--modules` names the core files that moved; `--snapshot <file>` re-reports a recorded measurement. Growth is reported, not failed: the ceiling and its floor are the one limit. Exit codes and drift handling are in [Files and sizes](FILES.md#size-report-drift-and-the-ratchet). |
 | `npm run ratchet:check` | Reports which ceilings a ratchet would lower, and by how much; `-- --apply` runs it when any is due (`-- --slack <KB>`, `-- --max <n>`). Decided per ceiling, so one tight artifact cannot hold the rest back. |
@@ -224,8 +224,8 @@ the esbuild version as well as Node and zlib, so a toolchain change is a deliber
 ### Generated pages
 
 Each documentation page has an `htmlKB` entry under `site.pages` in `size-budget.json`. A ceiling
-only moves through `npm run sizes:raise`, and its reason must also appear in `CHANGELOG.md`, exactly
-like an artifact. `test/site-payload.mjs` enforces the page HTML, payload and request ceilings without
+only moves through `npm run sizes:raise`, and its reason is recorded in its history, exactly like an
+artifact. `test/site-payload.mjs` enforces the page HTML, payload and request ceilings without
 a browser (part of `npm run check`), and `test/docs-site.mjs` reuses the same checks while it renders
 every page.
 

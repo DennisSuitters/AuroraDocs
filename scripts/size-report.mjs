@@ -11,7 +11,7 @@
  *   node scripts/size-report.mjs --ratchet  lower a ceiling to measured size + its floor
  *   node scripts/size-report.mjs --raise <file> <gzip|brotli|raw|maxKB|wire> <ceilingKB> <reason>
  *                                           raise a ceiling (or a cap) deliberately; the reason is
- *                                           recorded in the budget history, the docs and CHANGELOG.md
+ *                                           recorded in the budget history and the docs
  *
  * Everything is measured through scripts/compressed-size.mjs, so the report, the budget check and
  * the documentation check cannot use different compression settings. `--write` owns four places:
@@ -58,6 +58,8 @@ const write = (rel, text) => fs.writeFileSync(resolve(rel), text);
 const writeJSON = (rel, value) => write(rel, JSON.stringify(value, null, 2) + '\n');
 const today = () => new Date().toISOString().slice(0, 10);
 const PACKAGE_VERSION = JSON.parse(read('package.json')).version;
+// 45 manifest entries are plugins and 3 are shared modules; the published files are all 48.
+const MANIFEST = JSON.parse(read('plugins/manifest.json'));
 
 const args = process.argv.slice(2);
 // `--max <n>` overrides `ratchet.maxPerRun`, for working off a wide drift in one run on purpose.
@@ -120,15 +122,11 @@ function budgetProblems(budget, changelog) {
     }
     for (let i = 1; i < history.length; i++) {
       if (history[i].ceiling <= history[i - 1].ceiling) continue;
-      // `changelog.includes("the")` is true of every CHANGELOG, so a truncated reason used to pass
-      // the check that a raise is explained; raise-rule.reasonProblem() is that half of the rule.
+      // A raise records its reason in the budget history; the changelog is for the editor, not for
+      // every budget move, so it is not read here.
       const badReason = reasonProblem({ date: history[i].date, reason: history[i].reason });
       if (badReason) {
         problems.push(label + ': ' + badReason + ' (the raise to ' + history[i].ceiling + ' KB)');
-      }
-      if (!changelog.toLowerCase().includes(String(history[i].reason).toLowerCase())) {
-        problems.push(label + ': the raise to ' + history[i].ceiling
-          + ' KB needs its reason in CHANGELOG.md: "' + history[i].reason + '"');
       }
     }
   }
@@ -620,11 +618,11 @@ function reportDeltas(snap) {
   for (const row of d.pages) console.log('  ' + fmtDelta(row.change).padStart(8) + '  ' + row.name + ' (brotli payload)');
 }
 
-function syncCounts(text, count) {
+function syncCounts(text, fileCount, pluginCount) {
   return text
-    .replace(/all \d+ plugins/g, 'all ' + count + ' plugins')
-    .replace(/all \d+ plugin files/g, 'all ' + count + ' plugin files')
-    .replace(/\b\d+ optional plugins/g, count + ' optional plugins');
+    .replace(/all \d+ plugins/g, 'all ' + fileCount + ' plugins')
+    .replace(/all \d+ plugin files/g, 'all ' + fileCount + ' plugin files')
+    .replace(/\b\d+ optional plugins/g, pluginCount + ' optional plugins');
 }
 
 /** Growth against the committed baseline, which the per-plugin caps are too coarse to see. */
@@ -648,8 +646,8 @@ function compareProblems(snap) {
   const readme = syncReadme(readmeText, snap.sizes);
   for (const p of readme.problems) add('docs', p);
   if (readme.text !== readmeText) add('docs', 'README.md: size sentences are stale');
-  if (syncCounts(readmeText, snap.plugins.length) !== readmeText) add('docs', 'README.md: plugin counts are stale');
-  if (syncCounts(api, snap.plugins.length) !== api) add('docs', 'docs/API.md: plugin counts are stale');
+  if (syncCounts(readmeText, snap.plugins.length, MANIFEST.plugins.length) !== readmeText) add('docs', 'README.md: plugin counts are stale');
+  if (syncCounts(api, snap.plugins.length, MANIFEST.plugins.length) !== api) add('docs', 'docs/API.md: plugin counts are stale');
 
   const changelogText = read('CHANGELOG.md');
   const changelog = syncChangelog(changelogText, snap.sizes);
@@ -660,7 +658,7 @@ function compareProblems(snap) {
   for (const p of growthProblems(snap)) add('budget', p);
   // The caps that are one number: the declarations and the example pages' shared stylesheets.
   for (const p of fileCapProblems(snap.budget, ROOT)) add('budget', p);
-  for (const p of capProblems(snap.budget, changelogText)) add('budget', p);
+  for (const p of capProblems(snap.budget)) add('budget', p);
   // The one gate: every ceiling in every section — artifacts, pages, configurations, documentation
   // sources and generated site pages — is compared with `ceiling - floor` here, not only in the
   // fast unit test.
@@ -891,7 +889,7 @@ function capRules(budget) {
 }
 
 /** The cap histories the check reads: a cap move records its reason like a ceiling does. */
-function capProblems(budget, changelog) {
+function capProblems(budget) {
   const problems = [];
   for (const { rule, label } of capRules(budget)) {
     const history = Array.isArray(rule.history) ? rule.history : [];
@@ -912,10 +910,6 @@ function capProblems(budget, changelog) {
       }
       const badReason = reasonProblem(row);
       if (badReason) problems.push(label + ': ' + badReason + ' (the cap raise to ' + row.maxKB + ' KB)');
-      if (row.reason && !changelog.toLowerCase().includes(String(row.reason).toLowerCase())) {
-        problems.push(label + ': the cap raise to ' + row.maxKB
-          + ' KB needs its reason in CHANGELOG.md: "' + row.reason + '"');
-      }
     }
   }
   return problems;
@@ -926,17 +920,6 @@ function recordCeiling(budget, entry, ceiling, measuredKB, reason) {
   entry.rule.ceiling = ceiling;
   entry.rule.history.push({ date: today(), ceiling, measured: Number(measuredKB.toFixed(2)), reason });
   writeJSON(BUDGET_FILE, budget);
-}
-
-/** Rebuild the generated documentation pages, so a page ceiling is measured against this tree. */
-function buildDocs() {
-  try {
-    execFileSync(process.execPath, [path.join(ROOT, 'build-docs.mjs')], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
-  } catch (err) {
-    console.error('size-report: the documentation build failed:\n'
-      + String(err.stdout || err.stderr || err.message).slice(0, 2000));
-    process.exit(1);
-  }
 }
 
 /**
@@ -975,21 +958,12 @@ function raiseCap(target, ceilingText, reason) {
     console.error('size-report: ' + problem);
     process.exit(2);
   }
-  const line = '- Size budget: `' + target + '` maxKB cap raised to ' + ceiling + ' KB (' + reason + ').';
-  const previous = read('CHANGELOG.md');
-  if (!previous.includes(line)) {
-    const marker = '### Build and tests\n';
-    const at = previous.indexOf(marker);
-    write('CHANGELOG.md', at < 0
-      ? previous.trimEnd() + '\n' + line + '\n'
-      : previous.slice(0, at + marker.length) + line + '\n' + previous.slice(at + marker.length));
-  }
   rule.maxKB = ceiling;
   if (!Array.isArray(rule.history)) rule.history = [];
   rule.history.push({ date: today(), maxKB: ceiling, measured: Number(measuredKB.toFixed(2)), reason });
   writeJSON(BUDGET_FILE, budget);
   console.log('raised ' + target + ' maxKB cap to ' + ceiling + ' KB');
-  console.log('recorded in size-budget.json and CHANGELOG.md');
+  console.log('recorded in size-budget.json');
   console.log('next: npm run sizes:write');
   process.exit(0);
 }
@@ -998,15 +972,6 @@ function raise() {
   const [target, metric, ceilingText, ...reasonWords] = args.slice(raiseAt + 1).filter((arg) => arg !== '--force');
   const reason = reasonWords.join(' ').trim();
   if (metric === 'maxKB') return raiseCap(target, ceilingText, reason);
-  // Every raise writes a line into CHANGELOG.md, and changelog.html is rendered from it. Rebuild
-  // that page first, so staleness the raise is about to create cannot make the guard refuse the
-  // raise itself; build it again after the line, so the ceiling is measured against the page that
-  // ships. This reads the structured staleness, not `staleSite()`'s wording. A page stale for any
-  // other source keeps the guard's refusal.
-  const pageRaise = Object.prototype.hasOwnProperty.call(budgets().site?.pages || {}, target);
-  const changelogStale = () => stalePages()
-    .some((entry) => entry.page === 'changelog.html' && entry.newer.includes('CHANGELOG.md'));
-  if (pageRaise && changelogStale()) buildDocs();
   const { budget, entry: ceilingEntry } = namedCeiling(target, metric,
     'usage: npm run sizes:raise -- <file> <gzip|brotli|raw|maxKB|wire> <ceilingKB> <reason> [--force]\n'
     + '  <file> is a key from size-budget.json (artifacts, pages, configs, sources or site), or a\n'
@@ -1023,38 +988,21 @@ function raise() {
   }
   // A raise is for bytes that exist, not for prose nobody has written yet: the ceiling may not sit
   // more than its floor plus 1 KB above what the tree measures now. `--force` is for a surface that
-  // is deliberately being given room, and says so in the history.
-  // The line goes in before the measurement, so a page that carries it is measured with it.
-  const previousChangelog = read('CHANGELOG.md');
-  const line = '- Size budget: `' + target + '` ' + metric + ' ceiling raised to ' + ceiling + ' KB (' + reason + ').';
-  const wroteLine = !previousChangelog.includes(line);
-  if (wroteLine) {
-    const marker = '### Build and tests\n';
-    const at = previousChangelog.indexOf(marker);
-    write('CHANGELOG.md', at < 0
-      ? previousChangelog.trimEnd() + '\n' + line + '\n'
-      : previousChangelog.slice(0, at + marker.length) + line + '\n' + previousChangelog.slice(at + marker.length));
-  }
-  if (pageRaise && changelogStale()) buildDocs();
-
+  // is deliberately being given room, and says so in the history. The reason is kept in the budget
+  // history and the generated table; a changelog line per move only grew changelog.html, which then
+  // needed a raise of its own.
   const measuredKB = measuredKBOf(ceilingEntry);
   const problem = raiseProblem({
     ceiling, measuredKB, floor: rule.floor || 0, force: args.includes('--force'),
   });
   if (problem) {
-    // Nothing is recorded, so the line this attempt wrote comes out again, and a page raise must
-    // rebuild the page it just built with that line: a refused raise leaves the tree as it found it.
-    if (wroteLine) {
-      write('CHANGELOG.md', previousChangelog);
-      if (pageRaise) buildDocs();
-    }
     console.error('size-report: ' + problem);
     process.exit(2);
   }
   recordCeiling(budget, ceilingEntry, ceiling, measuredKB, reason);
 
   console.log('raised ' + target + ' ' + metric + ' to ' + ceiling + ' KB');
-  console.log('recorded in size-budget.json and CHANGELOG.md');
+  console.log('recorded in size-budget.json');
   console.log('next: npm run sizes:write');
   process.exit(0);
 }
@@ -1221,9 +1169,9 @@ if (mode === 'raise') {
     if (changelog.problems.length) { console.error(changelog.problems.join('\n')); process.exit(2); }
 
     const outputs = [
-      { file: API_DOC, text: syncCounts(api, snap.plugins.length) },
+      { file: API_DOC, text: syncCounts(api, snap.plugins.length, MANIFEST.plugins.length) },
       { file: SIZE_DOC, text: withBlock(sizeDoc, docsBlock(snap, history.text)) },
-      { file: 'README.md', text: syncCounts(readme.text, snap.plugins.length) },
+      { file: 'README.md', text: syncCounts(readme.text, snap.plugins.length, MANIFEST.plugins.length) },
       { file: 'CHANGELOG.md', text: changelog.text },
       { file: BASELINE, text: JSON.stringify(baselineOf(snap), null, 2) + '\n' },
     ];

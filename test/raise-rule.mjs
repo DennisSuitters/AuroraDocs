@@ -24,8 +24,8 @@ check('a non-positive ceiling is refused even with --force',
 check('a NaN ceiling is refused',
   raiseProblem({ ceiling: Number.NaN, measuredKB: 45.8, floor: 1.5 }) !== null);
 
-// A reason has to say what the room is for. The CHANGELOG half of the check passes for "the",
-// because every changelog contains it, so the word rule is the half that can fail on a truncation.
+// A reason has to say what the room is for. A single common word like "the" says nothing, so the
+// word rule is the half that can fail on a truncation.
 check('a one-word reason is refused from the rule date',
   /at least 4 words/.test(reasonProblem({ date: '2026-12-04', reason: 'the' }) || ''));
 check('a reason written before the rule keeps its wording',

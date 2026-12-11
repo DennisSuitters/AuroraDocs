@@ -20,10 +20,10 @@ export function raiseRoomKB({ measuredKB, floor = 0 }) {
 /**
  * Raises recorded from this date must explain themselves in a phrase.
  *
- * The other half of the check is that the reason appears in CHANGELOG.md, and `"the"` appears in
- * every changelog: a raise whose text a shell dropped used to pass both the record and the review.
- * Earlier entries keep the wording they were recorded with; rewriting old history to satisfy a new
- * rule would make the history say something nobody decided.
+ * A reason of `"the"` used to pass the check that a raise is explained, because that word appears
+ * in the changelog it was compared with. The phrase rule is the half that can fail on a truncated
+ * reason. Earlier entries keep the wording they were recorded with; rewriting old history to satisfy
+ * a new rule would make the history say something nobody decided.
  */
 export const REASON_RULE_DATE = '2026-12-04';
 const MIN_REASON_WORDS = 4;
@@ -31,7 +31,7 @@ const MIN_REASON_WORDS = 4;
 /** Why a raise reason is refused, or null. */
 export function reasonProblem({ date, reason, ruleDate = REASON_RULE_DATE }) {
   if (!reason || !String(reason).trim()) {
-    return 'a raise needs a reason; it is recorded in the budget history and CHANGELOG.md';
+    return 'a raise needs a reason; it is recorded in the budget history';
   }
   if (String(date) < ruleDate) return null;
   const words = String(reason).trim().split(/\s+/).length;

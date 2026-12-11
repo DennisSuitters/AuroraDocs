@@ -48,8 +48,8 @@ reference is in [docs/API.md](docs/API.md).
 - One sanitiser policy shared by the browser, Node server and PHP endpoint, with CSP and Trusted
   Types support, server-side rendering, a web component, framework adapters and the AuroraFM file
   manager.
-- A plugin manifest and loader with lazy loading, 48 optional plugins, and readable or minified core
-  and full bundles.
+- A plugin manifest and loader with lazy loading, 45 optional plugins and three shared modules, and
+  readable or minified core and full bundles.
 
 **Accessibility and languages**
 
@@ -306,7 +306,7 @@ server: open `docs.html` through your existing Apache 2 and PHP setup, for examp
 <http://localhost/docs.html> when the project root is the document root. `npm run docs:build` is the
 same build command.
 
-`playground.html` is a separate local demo: all 48 plugins, no backend, nothing saved. Open it with
+`playground.html` is a separate local demo: a selection of plugins, no backend, nothing saved. Open it with
 `npm run serve` (<http://127.0.0.1:8080/playground.html>). It is not part of the documentation pages.
 
 The editor's sanitiser policy — allowed tags, attributes, CSS properties, URL schemes, the YouTube

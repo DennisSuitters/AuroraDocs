@@ -39,7 +39,7 @@ try {
   ];
   // A cap that never moved has no history to show, so each one is seeded with an earlier row below
   // the doctored cap: the raise then has to appear in the generated history table as well as in the
-  // budget file. The seed's reason is already in CHANGELOG.md, as the cap audit requires.
+  // budget file.
   const SEED = 'the size tooling grows';
   const doctored = JSON.parse(JSON.stringify(saved));
   for (const { section, name } of CAPPED) {
@@ -86,8 +86,8 @@ try {
   check('the reconcile leaves the ceilings alone',
     budget.artifacts['dist/auroradocs.min.js'].gzip.ceiling === saved.artifacts['dist/auroradocs.min.js'].gzip.ceiling
     && budget.sources['README.md'].raw.ceiling === saved.sources['README.md'].raw.ceiling);
-  check('the reason is recorded in CHANGELOG.md',
-    fs.readFileSync(path.join(copy, 'CHANGELOG.md'), 'utf8').includes(REASON));
+  check('the reason is recorded in each cap history, and CHANGELOG.md is not changed',
+    !fs.readFileSync(path.join(copy, 'CHANGELOG.md'), 'utf8').includes(REASON));
   const filesPage = path.join(copy, 'docs', 'FILES.md');
   const documented = fs.existsSync(filesPage) ? fs.readFileSync(filesPage, 'utf8') : '';
   check('the generated size history shows the cap raise',

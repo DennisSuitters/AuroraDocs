@@ -140,16 +140,9 @@ The ribbon adds large labelled buttons, group captions and contextual Table, Ima
 
 ## Plugins
 
-All 48 plugin files are listed with their dependencies and demonstrating examples in the
-[shipped plugin catalog](PLUGIN-REFERENCE.md#shipped-plugins). They cover:
-
-`office-paste`, `spreadsheet-paste`, `class-menu`, `mention`, `templates`, `example`,
-`markdown` (with `markdown-core`), `toc`, `checklist`, `revisions`, `track-changes`, `comments`,
-`limit`, `spellcheck`, `theme-select`, `code-lang`, `cell-style`, `slash`, `docx`, `collab`,
-`outline`, `offline`, `blocks`, `snippets`, `map`, `seo`, `link-suggest`, `footnotes`, `math`,
-`link-check`, `a11y-check`, `direction`, `google-fonts`, `forms` (with `forms-runtime`),
-`content-meta`, `media-library`, `workflow`, `content-links`, `slug-history`, `translations`,
-`relations`, `publish-queue`, `preview`, `media-files` and `sitemap` (with `content-index`).
+The [shipped plugin catalog](PLUGIN-REFERENCE.md#shipped-plugins) is generated from
+`plugins/manifest.json`. It lists every plugin with its file, the modules it needs and the examples
+that show it, so this page does not keep a second copy of that list.
 
 ## Options
 

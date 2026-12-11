@@ -213,6 +213,13 @@ fails on a file with no entry, an entry with no file, a dependency that loads to
 A plugin that cannot run on a static page (a server, a service worker, a second client) belongs in
 `SKIPS` in that file: its page explains what it needs and links an example that provides it.
 
+Two rules keep a plugin's own UI usable. First, every control it adds needs an accessible name: a
+button carries its label, and a control that shows state, such as a checked box or a selected tab,
+keeps that state in an ARIA attribute as well as in a class. Second, the state after a click must
+pass the same checks as the page before it. A row that only appears after an interaction is often
+the one with an unnamed button, so `test/examples-a11y.mjs` scans a page again after it ticks a
+task box. Run its axe pass after the interaction your plugin adds when you add a check.
+
 ## Removing a plugin
 
 Delete the folder and the manifest entry, then rebuild. The build removes any page whose entry is
