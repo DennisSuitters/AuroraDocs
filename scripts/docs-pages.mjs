@@ -44,8 +44,8 @@ export const NAV_GROUPS = [
     'migrating.html', 'translating.html', 'changelog.html', 'security.html', 'developing.html'] }
 ];
 
-/** The navigation group that holds a page target, or undefined for a plain link. */
-export const navGroupOf = (target) => NAV_GROUPS.find((group) => group.targets.includes(target));
+// A page's menu, keyed by target: undefined is a plain link.
+const groupOf = new Map(NAV_GROUPS.flatMap((group) => group.targets.map((target) => [target, group])));
 
 const escapeText = (text) => String(text).replace(/[&<>"]/g, (ch) => '&#' + ch.charCodeAt(0) + ';');
 
@@ -56,12 +56,12 @@ const escapeText = (text) => String(text).replace(/[&<>"]/g, (ch) => '&#' + ch.c
 export function navigation(current) {
   const link = (page) => '<a href="' + page.target + '"' +
     (page.target === current ? ' aria-current="page"' : '') + '>' + escapeText(page.label) + '</a>';
-  const groupOfCurrent = navGroupOf(current);
+  const groupOfCurrent = groupOf.get(current);
   const items = [];
   for (const page of DOC_PAGES) {
-    const group = navGroupOf(page.target);
+    const group = groupOf.get(page.target);
     if (!group) { items.push(link(page)); continue; }
-    const members = DOC_PAGES.filter((other) => navGroupOf(other.target) === group);
+    const members = DOC_PAGES.filter((other) => groupOf.get(other.target) === group);
     if (page !== members[members.length - 1]) continue;
     items.push('<details><summary' + (group === groupOfCurrent ? ' aria-current="true"' : '') + '>' +
       escapeText(group.label) + '</summary><div>' + members.map(link).join('') + '</div></details>');

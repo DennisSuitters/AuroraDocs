@@ -432,14 +432,13 @@ check('the generated-page table names every page in the manifest',
   tableStart >= 0 && missingPages.length === 0,
   tableStart < 0 ? 'the table is missing from docs/DEVELOPING.md' : 'docs/DEVELOPING.md does not name: ' + missingPages.join(', '));
 
-// The navigation menus are part of the manifest, so a menu cannot name a page the set does not have,
-// and no page can sit in two menus: either mistake would quietly draw a wrong bar.
+// The menus name their pages a second time, so a typo or a repeated target is only visible here: the
+// bar still draws, but the page drops out of its menu.
 const groupTargets = NAV_GROUPS.flatMap((group) => group.targets);
-const unknownGroupTargets = groupTargets.filter((target) => !DOC_PAGES.some((page) => page.target === target));
-const sharedGroupTargets = groupTargets.filter((target, i) => groupTargets.indexOf(target) !== i);
-check('every navigation menu names pages in the manifest', unknownGroupTargets.length === 0,
-  unknownGroupTargets.join(', '));
-check('no page sits in two navigation menus', sharedGroupTargets.length === 0, sharedGroupTargets.join(', '));
+const wrongGroupTargets = groupTargets.filter((target, i) => groupTargets.indexOf(target) !== i ||
+  !DOC_PAGES.some((page) => page.target === target));
+check('every navigation menu names distinct pages in the manifest', wrongGroupTargets.length === 0,
+  wrongGroupTargets.join(', '));
 
 /* ---------- the README page list ---------- */
 
