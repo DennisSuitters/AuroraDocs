@@ -10705,7 +10705,7 @@
       },
       "developing.html": {
         "htmlKB": {
-          "ceiling": 37.8,
+          "ceiling": 38.1,
           "floor": 0.5,
           "history": [
             {
@@ -10767,6 +10767,24 @@
               "ceiling": 37.8,
               "measured": 37.14,
               "reason": "the developer guide documents the manifest fields and new build output"
+            },
+            {
+              "date": "2026-12-11",
+              "ceiling": 37.9,
+              "measured": 37.43,
+              "reason": "the sitemap origin rule added two sentences to the developer guide"
+            },
+            {
+              "date": "2026-12-11",
+              "ceiling": 38,
+              "measured": 37.43,
+              "reason": "the sitemap origin rule added two sentences to the developer guide"
+            },
+            {
+              "date": "2026-12-11",
+              "ceiling": 38.1,
+              "measured": 37.54,
+              "reason": "the sitemap origin rule and its unchanged-build note added to the developer guide"
             }
           ]
         }

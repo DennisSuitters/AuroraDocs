@@ -74,18 +74,21 @@ check; `test/workflows.mjs` asserts the CI levers and the summary step.
 
 `npm run docs` runs `node build-docs.mjs` and writes the documentation as HTML **into the project
 root**, beside the files the pages describe. A build whose inputs are unchanged prints
-`build-docs: inputs unchanged; 59 pages are current.` and writes nothing; `--force` (or
+`build-docs: inputs unchanged; 59 pages are current.` and renders no page again; it still writes the
+three host files below, so a new `--origin` takes effect on a current tree. `--force` (or
 `AD_DOCS_FORCE=1`) rebuilds anyway, and a page that is missing or older than its sources is always
 rebuilt. There is no separate output folder and no documentation
 server: the local Apache vhost (or any static file server) serves the repository itself, so
 `http://localhost/docs.html` works when the project root is the document root.
 
-The same build writes three files for the host from the page set: `sitemap.xml`, `robots.txt` and
-`docs-redirects.conf`. Their addresses use `--origin <url>` or `AD_DOCS_ORIGIN`, and default to
-`http://localhost:8080`, the address `npm run serve` prints. Include the redirect file in the
-vhost, or rename it to `.htaccess` beside the pages, so an old address answers with a redirect.
-The build refuses a manifest with a repeated target, a missing source, or an old address that is
-still a page.
+The same build writes files for the host from the page set. `sitemap.xml` and `robots.txt` need the
+address the pages answer on, so the build writes them only when `--origin <url>` or `AD_DOCS_ORIGIN`
+names it. Without an origin it writes neither file and removes an older copy: a sitemap full of
+`http://localhost:8080` would send a public host's crawlers to the wrong machine. Pass
+`--origin http://localhost:8080` when you want a sitemap for the address `npm run serve` prints.
+`docs-redirects.conf` holds page paths only, so the build always writes it; include it in the vhost,
+or rename it to `.htaccess` beside the pages, so an old address answers with a redirect. The build
+refuses a manifest with a repeated target, a missing source, or an old address that is still a page.
 
 | Generated page | Source |
 | --- | --- |
