@@ -312,6 +312,7 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `docs/MIGRATING.md` and `examples/web-component.html`.
 
 ### Build and tests
+- The navigation menus sit in `scripts/docs-pages.mjs` beside the page list, so the page set and its menus are one manifest. `test/docs-drift.mjs` fails when a menu names a page the set does not have, or puts one page in two menus.
 - The shared page CSS is compacted by a scan that copies quoted text unchanged, so a value such as `content: "A, B"` keeps its spaces and punctuation. `test/docs-structure.mjs` parses the readable shell CSS and each page's compacted copy, and fails when the two differ.
 - The documentation navigation is three menus (Plugins, CMS and More) instead of 28 links in one row, so it wraps on a phone instead of scrolling sideways. The shared page CSS is compacted to pay for the menus, and the two page ceilings raised for the CMS link are back at their old values.
 - The CMS jobs have their own page: `cms-operations.html` (from `docs/CMS-OPERATIONS.md`) covers the index, redirect and publish jobs, and the README names every generated page. `test/docs-drift.mjs` fails when a page in the manifest is missing from that list.

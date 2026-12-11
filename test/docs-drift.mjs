@@ -10,7 +10,7 @@ import fs from 'fs';
 import path from 'path';
 import vm from 'node:vm';
 import { measureBuffer } from '../scripts/compressed-size.mjs';
-import { DOC_PAGES } from '../scripts/docs-pages.mjs';
+import { DOC_PAGES, NAV_GROUPS } from '../scripts/docs-pages.mjs';
 import { fileURLToPath } from 'url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -431,6 +431,15 @@ const missingPages = DOC_PAGES.map((page) => page.target).filter((target) => !li
 check('the generated-page table names every page in the manifest',
   tableStart >= 0 && missingPages.length === 0,
   tableStart < 0 ? 'the table is missing from docs/DEVELOPING.md' : 'docs/DEVELOPING.md does not name: ' + missingPages.join(', '));
+
+// The navigation menus are part of the manifest, so a menu cannot name a page the set does not have,
+// and no page can sit in two menus: either mistake would quietly draw a wrong bar.
+const groupTargets = NAV_GROUPS.flatMap((group) => group.targets);
+const unknownGroupTargets = groupTargets.filter((target) => !DOC_PAGES.some((page) => page.target === target));
+const sharedGroupTargets = groupTargets.filter((target, i) => groupTargets.indexOf(target) !== i);
+check('every navigation menu names pages in the manifest', unknownGroupTargets.length === 0,
+  unknownGroupTargets.join(', '));
+check('no page sits in two navigation menus', sharedGroupTargets.length === 0, sharedGroupTargets.join(', '));
 
 /* ---------- the README page list ---------- */
 
