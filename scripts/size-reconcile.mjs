@@ -5,9 +5,9 @@
  *   npm run sizes:reconcile -- --dry-run "reason"
  *
  * It reads the same `size-report --check` output a release run reads, raises the matching ceiling
- * to the measured size plus its floor plus a small working margin, writes one changelog entry and
- * rebuilds the generated pages once. Doing this by hand used to append one changelog line per
- * ceiling, which made changelog.html stale and forced another docs build between each raise.
+ * to the measured size plus its floor plus a small working margin, and rebuilds the generated pages
+ * once. Each move keeps its reason in the budget history; no changelog line is written, because a
+ * line per batch only grew changelog.html and needed a raise of its own.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -18,7 +18,6 @@ import { CAP_SECTIONS } from './file-caps.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BUDGET = path.join(ROOT, 'size-budget.json');
-const CHANGELOG = path.join(ROOT, 'CHANGELOG.md');
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
 const maxAt = args.indexOf('--max');
@@ -81,26 +80,6 @@ function contentHash(name) {
   }
 }
 
-function changelogLine() {
-  // "raised for <reason>" made the reason's own clause the object of "for", so a reason beginning
-  // "the prefetch gate waits..." produced a sentence that did not parse. The move is announced, and
-  // the reason is given after it.
-  return '- Reconciled size ceilings: ' + reason + '.';
-}
-
-function writeChangelog() {
-  let text = fs.readFileSync(CHANGELOG, 'utf8');
-  const marker = changelogLine();
-  if (text.includes(marker)) return;
-  const lines = text.split('\n');
-  // The same section `sizes:raise` writes into: a budget move is build tooling, not an edit to the
-  // editor, and the two tools must not disagree about where its record belongs.
-  const at = lines.indexOf('### Build and tests');
-  lines.splice(at >= 0 ? at + 1 : 1, 0, marker);
-  text = lines.join('\n');
-  fs.writeFileSync(CHANGELOG, text);
-}
-
 function rebuildDocs() {
   const run = spawnSync(process.execPath, [path.join(ROOT, 'build-docs.mjs')], { cwd: ROOT, encoding: 'utf8' });
   if (run.status !== 0) {
@@ -116,8 +95,8 @@ for (let round = 0; round < maxRounds; round++) {
   const found = overages(result.out);
   if (!found.length) {
     if (!result.status) break;
-    // The raises and the changelog line make the generated size blocks stale. Re-measure and
-    // render them once, then check again; any other failure is reported rather than papered over.
+    // The raises make the generated size blocks stale. Re-measure and render them once, then check
+    // again; any other failure is reported rather than papered over.
     if (/size state is stale|npm run sizes:write|generated size block is stale/i.test(result.out)) {
       const write = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'size-report.mjs'), '--write'], { cwd: ROOT, encoding: 'utf8' });
       if (write.status !== 0) { console.error(write.stdout, write.stderr); process.exit(write.status || 1); }
@@ -173,7 +152,6 @@ for (let round = 0; round < maxRounds; round++) {
   if (!touched) break;
   if (!dryRun) {
     fs.writeFileSync(BUDGET, JSON.stringify(budget, null, 2) + '\n');
-    writeChangelog();
     rebuildDocs();
   } else {
     break;

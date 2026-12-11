@@ -1,5 +1,5 @@
 {
-  "$comment": "Transfer budgets. Each ceiling is checked against a floor: a build passes only while it stays `floor` KB below the ceiling, so passing always leaves room for the next change. A ceiling may only change through `npm run sizes:ratchet` (down, to measured size + floor) or `npm run sizes:raise` (up, with a reason that must also appear in CHANGELOG.md); every kind keeps its own history and the check refuses a ceiling that does not match the last entry. `types`, `styles` and `icons` are one `maxKB` per file with no floor, because a floor would be most of what those small files may grow by; they are moved by `sizes:raise <file> maxKB` or `sizes:reconcile`, and each move records a dated reason in the cap's `history` exactly as a ceiling does.",
+  "$comment": "Transfer budgets. Each ceiling is checked against a floor: a build passes only while it stays `floor` KB below the ceiling, so passing always leaves room for the next change. A ceiling may only change through `npm run sizes:ratchet` (down, to measured size + floor) or `npm run sizes:raise` (up, with a reason kept in its history); every kind keeps its own history and the check refuses a ceiling that does not match the last entry. `types`, `styles` and `icons` are one `maxKB` per file with no floor, because a floor would be most of what those small files may grow by; they are moved by `sizes:raise <file> maxKB` or `sizes:reconcile`, and each move records a dated reason in the cap's `history` exactly as a ceiling does.",
   "artifacts": {
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
@@ -10713,7 +10713,7 @@
       },
       "search.html": {
         "htmlKB": {
-          "ceiling": 156.4,
+          "ceiling": 157,
           "floor": 0.5,
           "history": [
             {
@@ -10859,6 +10859,12 @@
               "ceiling": 156.4,
               "measured": 154.95,
               "reason": "Checklist plugin and the full toolbar name list in the docs"
+            },
+            {
+              "date": "2026-12-11",
+              "ceiling": 157,
+              "measured": 156,
+              "reason": "the CMS runbook and recipe index add headings"
             }
           ]
         }
@@ -11677,10 +11683,10 @@
     "totalBrotliKB": 123
   },
   "pack": {
-    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, and to 10.5 MB for the publish queue's settled lists, timed notice and badge work.",
+    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers.",
     "maxPackedRatio": 0.3,
     "maxRatioSlack": 0.03,
-    "maxUnpackedMB": 10.5,
+    "maxUnpackedMB": 10.6,
     "maxMapKB": 2850,
     "maxFiles": 400
   },
@@ -11770,7 +11776,7 @@
     }
   },
   "icons": {
-    "$comment": "The icon transports: the sprite and the inline map are downloaded byte for byte, and both now carry the plugin icons as well as the named set, so each is capped where it ships. Raw bytes, one cap per file, no floor: 2 KB of sprite is about ten more icons. A raise through `sizes:raise icons/sprite.svg maxKB` names the reason in CHANGELOG.md and keeps it in the cap's history.",
+    "$comment": "The icon transports: the sprite and the inline map are downloaded byte for byte, and both now carry the plugin icons as well as the named set, so each is capped where it ships. Raw bytes, one cap per file, no floor: 2 KB of sprite is about ten more icons. A raise through `sizes:raise icons/sprite.svg maxKB` keeps the reason in the cap's history.",
     "icons/sprite.svg": {
       "maxKB": 26
     },

@@ -850,9 +850,8 @@ size, records the measurement with the reason, and refuses a ceiling that stores
 nobody has written; `--force` is for deliberately reserved room. `npm run sizes:lower` goes the
 other way and refuses to set a ceiling below the current size. `npm run sizes:relax` is neither:
 it restores the floor when a measurement lands inside it without passing the ceiling, which is
-compressor or rounding noise, not a decision. From 2026-12-04 a raise also needs its reason to be
-a phrase of four words or more: `CHANGELOG.includes("the")` is true of every changelog, so a
-truncated reason used to pass the check that a raise is explained.
+compressor or rounding noise, not a decision. Every raise also needs its reason to be a phrase of
+four words or more: a truncated reason used to pass the check that a raise is explained.
 
 **What else can move.** A plugin more than `plugins.growthKB` above its baseline fails even under
 the per-plugin cap. `dist-hashes.json` (`npm run build:hashes`) pins `dist/` and the generated

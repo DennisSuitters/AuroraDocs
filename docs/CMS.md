@@ -91,6 +91,31 @@ write whose `Origin` is another site is refused with `403` even without a token.
 open. A page file that is not valid JSON is left out of `GET /api/pages` and listed in its `skipped`
 array with the reason.
 
+A save button in the browser is the same call. Put it beside the editor and keep the page on the
+same origin as the endpoint, so the host can use its session cookie:
+
+```html
+<button type="button" id="save">Save page</button>
+<p id="status" role="status"></p>
+```
+
+```js
+const status = document.querySelector('#status');
+document.querySelector('#save').addEventListener('click', async () => {
+  status.textContent = 'Saving…';
+  try {
+    await editor.save();
+    status.textContent = 'Saved at ' + new Date().toLocaleTimeString();
+  } catch (error) {
+    status.textContent = 'Not saved: ' + error.message;
+  }
+});
+```
+
+The promise rejects when the host refuses the save, so the button reports the wait instead of
+claiming success. A new page saves with no `etag`; an existing page needs the `ETag` from its GET,
+or the host answers `412` and the editor's conflict panel opens.
+
 ## Build the page and media indexes
 
 Every picker reads a JSON index. Write it from the content folder instead of by hand:
@@ -217,6 +242,18 @@ stopped. An entry that waits out a `Retry-After` is not counted as stuck. A newl
 grace window (`--grace SEC`, 300 by default) before it counts, so an audit that runs between two
 worker passes does not alarm; `--grace 0` restores the strict check.
 
+### Publish runbook
+
+1. Build the queue from the page index, and check it in the dialog.
+2. Run the worker once with `--dry-run` and read its lines; nothing is sent.
+3. Run `--audit`: exit `1` means the ledger and the queue disagree, a row was dropped, or an entry is
+   stuck.
+4. Put the worker on a timer with `--update-queue` and a `--state` file on a disk the next run keeps.
+5. After a `STOP`, fix the page, then run `--resume <id>` and let the next run send it.
+
+Keep the queue and the state file on the worker's host. Alarm on exit `3` and `4`: they mean an
+abandoned post and a queue write that failed, not a temporary network error.
+
 ## Save a TODO list
 
 `checklist` is the TODO list plugin. A tick is saved as the `checked` attribute in the page HTML:
@@ -233,7 +270,8 @@ loaded from that HTML shows the ticks again.
 
 A published page needs `plugins/checklist/aurora-checklist.css` and the two classes, `ad-checklist`
 and `ad-checklist-item`. The stylesheet strikes a ticked item through with no script. The
-[TODO list example](../examples/todo-list.html) shows the editor and its saved HTML.
+[TODO list example](../examples/todo-list.html) shows the editor, its saved HTML and a published
+page made from the same HTML.
 
 ## Keep a page under review
 
@@ -257,6 +295,19 @@ pluginOptions: { linkCheck: { index: '/content/pages.json' } }
 `translations` keeps one entry per locale. Each entry with an address has a **Compare** button in
 the dialog; it reads that page and shows the added and removed words with counts, so a translator
 can see what is out of date without opening both pages side by side.
+
+## Recipe index
+
+| Job | Where |
+| --- | --- |
+| Save a page and its `cms.*` data | [Save from the editor](#save-from-the-editor) |
+| Build the page and media indexes | [Build the indexes](#build-the-page-and-media-indexes) |
+| Apply the redirects | [Apply the redirects](#apply-the-redirects) |
+| Publish on a timer | [Publish on schedule](#publish-on-schedule) |
+| Save a TODO list | [Save a TODO list](#save-a-todo-list) |
+| Lock a page under review | [Keep a page under review](#keep-a-page-under-review) |
+| Report links to drafts | [Check links against the index](#check-links-against-the-index) |
+| Compare language versions | [Compare language versions](#compare-language-versions) |
 
 ## Checklist
 

@@ -104,6 +104,22 @@ try {
   check('a second click clears the attribute again', !/checked/.test(cleared), cleared.slice(0, 200));
   check('a cleared item is not struck through', clearedLine === 'none', clearedLine);
 
+  await p.click('.ad-checklist input[type="checkbox"]');
+  const savedHtml = await p.evaluate(() => window.ed.getHTML());
+  await p.evaluate((html) => {
+    window.ed.destroy();
+    return AuroraDocs.create('#editor', {
+      id: 'checklist-reload', plugins: ['checklist'], iconPath: '/icons/', langPath: '/lang/',
+      initialContent: html
+    }).then(function (ed) { window.ed = ed; });
+  }, savedHtml);
+  const reloaded = await p.evaluate(() => ({
+    checked: document.querySelector('.ad-checklist input').checked,
+    line: getComputedStyle(document.querySelector('.ad-checklist li')).textDecorationLine
+  }));
+  check('a saved list keeps its tick and its strike after a reload',
+    reloaded.checked === true && reloaded.line === 'line-through', JSON.stringify(reloaded));
+
   check('the typed item text survives the list commands',
     /Write the draft/.test(await p.evaluate(() => window.ed.getHTML())),
     String(await p.evaluate(() => window.ed.getHTML())).slice(0, 240));

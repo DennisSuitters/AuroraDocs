@@ -90,6 +90,22 @@ for (const name of pages) {
   check('examples/' + name + ' has no serious or critical axe violations', serious.length === 0,
     serious.map((v) => v.id + '×' + v.nodes).join(', '));
   if (serious.length) failures.push(name);
+
+  // A ticked task is a state no static scan reaches. Click an unticked box, then scan again, so a
+  // strike-through or a state change cannot hide an unnamed control behind the first click.
+  const boxes = await page.evaluate(() => document.querySelectorAll('.ad-checklist input[type="checkbox"]:not(:checked)').length);
+  if (boxes) {
+    await page.click('.ad-checklist input[type="checkbox"]:not(:checked)');
+    await page.waitForTimeout(100);
+    const after = await page.evaluate(async () => {
+      const res = await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } });
+      return res.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length }));
+    });
+    const afterSerious = after.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    check('examples/' + name + ' has no serious axe violations after a tick', afterSerious.length === 0,
+      afterSerious.map((v) => v.id + '×' + v.nodes).join(', '));
+    if (afterSerious.length) failures.push(name + ' (after a tick)');
+  }
 }
 check('every example page could be scanned', unscanned.length === 0, unscanned.join(', '));
 check('the example pages raise no script errors', pageErrors.length === 0, pageErrors.slice(0, 3).join(' | '));

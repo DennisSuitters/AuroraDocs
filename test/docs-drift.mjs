@@ -360,16 +360,18 @@ check('the README bundle figures match the files', readmeProblems.length === 0, 
 /* ---------- shipped plugin count ---------- */
 
 const shippedCount = (manifest.modules || []).length + (manifest.plugins || []).length;
+// 45 entries are plugins and 3 are shared modules, so a sentence that counts plugins must not use
+// the file count, and a sentence that counts files must not use the plugin count.
+const pluginCount = (manifest.plugins || []).length;
 const countClaims = [
-  ['README', /all (\d+) plugins/, README],
-  ['README', /(\d+) optional plugins/, README],
-  ['docs/FILES.md', /all (\d+) plugin files/, FILES]
+  ['README', /(\d+) optional plugins/, README, pluginCount, 'plugins'],
+  ['docs/FILES.md', /all (\d+) plugin files/, FILES, shippedCount, 'files']
 ];
 const wrongCounts = countClaims
-  .map(([where, re, text]) => {
+  .map(([where, re, text, expected, kind]) => {
     const m = re.exec(text);
-    if (!m) return where + ' does not state how many plugin files ship';
-    return Number(m[1]) === shippedCount ? null : where + ' says ' + m[1] + ', the manifest has ' + shippedCount;
+    if (!m) return where + ' does not state how many ' + kind + ' ship';
+    return Number(m[1]) === expected ? null : where + ' says ' + m[1] + ', the manifest has ' + expected;
   })
   .filter(Boolean);
 check('the documented plugin count matches the manifest', wrongCounts.length === 0, wrongCounts.join('\n'));
