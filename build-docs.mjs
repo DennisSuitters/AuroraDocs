@@ -14,7 +14,7 @@ import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderMarkdown, documentPage, escapeHtml, slugify } from './scripts/md-to-html.mjs';
 import { splitReleases } from './scripts/changelog-pages.mjs';
-import { DOC_PAGES, pluginPage } from './scripts/docs-pages.mjs';
+import { DOC_PAGES, navGroupOf, pluginPage } from './scripts/docs-pages.mjs';
 import { pluginDemo } from './scripts/plugin-demos.mjs';
 import {
   setupSource as readSetupSource,
@@ -118,27 +118,17 @@ if (reusableBuild()) process.exit(0);
 // The footer already names the version, so the bar does not repeat it.
 const VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
 
-// Three page groups keep the navigation to one row on a desktop screen: a flat list of 28 links
-// wrapped to several rows and scrolled sideways on a phone. Every link stays inside the nav, so the
-// docs-site check still finds each page, and <details> opens without a script. A group is drawn at
-// the position of its last page in the manifest, so More sits near the end.
-const NAV_GROUPS = [
-  { label: 'Plugins', targets: ['plugins.html', 'plugin-guide.html', 'plugin-reference.html'] },
-  { label: 'CMS', targets: ['cms.html', 'cms-operations.html'] },
-  { label: 'More', targets: ['files.html', 'theming.html', 'shortcuts.html', 'recipes.html',
-    'compatibility.html', 'troubleshooting.html', 'a11y.html', 'a11y-statement.html',
-    'migrating.html', 'translating.html', 'changelog.html', 'security.html', 'developing.html'] }
-];
-const groupOfTarget = new Map();
-for (const group of NAV_GROUPS) for (const target of group.targets) groupOfTarget.set(target, group);
+// The page set and its menus come from the manifest. A flat list of 28 links wrapped to several rows
+// and scrolled sideways on a phone. Every link stays inside the nav, so the docs-site check still
+// finds each page, and <details> opens without a script.
 const navLink = (page) => '<a href="' + page.target + '">' + escapeHtml(page.label) + '</a>';
 
 /** `base` is the prefix back to the project root: empty at the root, '../../' in a plugin folder. */
 const NAV = '<a class="brand" href="docs.html">AuroraDocs</a>' +
   DOC_PAGES.map((page) => {
-    const group = groupOfTarget.get(page.target);
+    const group = navGroupOf(page.target);
     if (!group) return navLink(page);
-    const members = DOC_PAGES.filter((other) => groupOfTarget.get(other.target) === group);
+    const members = DOC_PAGES.filter((other) => navGroupOf(other.target) === group);
     if (page !== members[members.length - 1]) return '';
     return '<details><summary>' + escapeHtml(group.label) + '</summary>' +
       '<div>' + members.map(navLink).join('') + '</div></details>';
@@ -148,7 +138,7 @@ const NAV = '<a class="brand" href="docs.html">AuroraDocs</a>' +
 const navFor = (page, base = '') => {
   let nav = base ? NAV.replace(/href="(?!https?:|#)/g, 'href="' + base) : NAV;
   nav = nav.replace('<a href="' + base + page + '">', '<a href="' + base + page + '" aria-current="page">');
-  const group = groupOfTarget.get(page);
+  const group = navGroupOf(page);
   return group
     ? nav.replace('<summary>' + escapeHtml(group.label) + '</summary>',
       '<summary aria-current="true">' + escapeHtml(group.label) + '</summary>')

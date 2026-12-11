@@ -120,8 +120,8 @@ generator. Everything else in that table is generated and is not tracked in git.
 target file, its Markdown source (when it has one), its page title and its navigation label. The
 navigation bar, the "On this page" table of contents, the previous/next links and the search index
 are all generated from that list, so the pages cannot disagree about what the set is. The bar groups
-Plugins, CMS and the other reference pages behind three menus (`NAV_GROUPS` in `build-docs.mjs`), so
-the row stays short on a phone; every page still links every page.
+Plugins, CMS and the other reference pages behind three menus (`NAV_GROUPS`, in the same file beside
+the page list), so the row stays short on a phone; every page still links every page.
 
 A plugin page links the section its manifest entry names: `api` is a heading id in
 `docs/PLUGIN-REFERENCE.md`, while the core sections stay in `docs/API.md`. The build looks for the

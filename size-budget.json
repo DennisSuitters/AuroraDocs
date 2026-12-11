@@ -9999,7 +9999,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 319.5,
+          "ceiling": 320,
           "floor": 0.5,
           "history": [
             {
@@ -10631,6 +10631,12 @@
               "ceiling": 319.5,
               "measured": 318.24,
               "reason": "the changelog records the TODO list size raises"
+            },
+            {
+              "date": "2026-12-11",
+              "ceiling": 320,
+              "measured": 319.12,
+              "reason": "the changelog records the navigation menu move"
             }
           ]
         }

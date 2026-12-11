@@ -33,6 +33,20 @@ export const DOC_PAGES = [
   { target: 'search.html', title: 'Search', label: 'Search' }
 ];
 
+// The navigation bar groups these pages behind menus, so the row stays short on a phone. A group is
+// drawn at the position of its last page in the list above, so "More" sits near the end. A page that
+// is not named here is a plain link.
+export const NAV_GROUPS = [
+  { label: 'Plugins', targets: ['plugins.html', 'plugin-guide.html', 'plugin-reference.html'] },
+  { label: 'CMS', targets: ['cms.html', 'cms-operations.html'] },
+  { label: 'More', targets: ['files.html', 'theming.html', 'shortcuts.html', 'recipes.html',
+    'compatibility.html', 'troubleshooting.html', 'a11y.html', 'a11y-statement.html',
+    'migrating.html', 'translating.html', 'changelog.html', 'security.html', 'developing.html'] }
+];
+
+/** The navigation group that holds a page target, or undefined for a plain link. */
+export const navGroupOf = (target) => NAV_GROUPS.find((group) => group.targets.includes(target));
+
 /** Plugin pages are generated from the manifest into the plugin's own folder. */
 export const pluginPage = (name) => 'plugins/' + name + '/index.html';
 
