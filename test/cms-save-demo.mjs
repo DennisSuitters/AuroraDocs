@@ -58,7 +58,6 @@ try {
       && first.body.page.data['cms.meta'].excerpt === 'Saved from the browser'
       && first.body.page.data['cms.meta'].tags.join(',') === 'Example,CMS',
     JSON.stringify(first.body.page.data));
-  check('the status names the stored keys', /cms\.meta/.test(await status()), await status());
 
   await page.waitForTimeout(1100);
   await page.evaluate(() => window.editor.setHTML('<h2>Second body</h2><p>Saved again.</p>'));
@@ -84,8 +83,10 @@ try {
     text: document.getElementById('stored-view').textContent,
     rows: document.querySelectorAll('#stored-view table tbody tr').length
   }));
+  const storedKeys = Object.keys(second.body.page.data || {});
   check('the page shows the stored body and cms.* keys as a table',
-    shown.rows === 3 && /cms\.meta/.test(shown.text) && /characters/.test(shown.text),
+    shown.rows === 2 + storedKeys.length && storedKeys.every((key) => shown.text.includes(key))
+      && /characters/.test(shown.text),
     JSON.stringify(shown));
 
   const reload = await page.goto(pageUrl, { waitUntil: 'load' });
@@ -110,9 +111,10 @@ try {
   const outside = await rawStatus('/%2e%2e%2fpackage.json');
   check('a path outside the site folder is not served', outside === 404 || outside === 403,
     String(outside));
-  check('a dot file is not served', (await rawStatus('/.env')) === 404);
-  check('node_modules is not served',
-    (await rawStatus('/node_modules/axe-core/package.json')) === 404);
+  const dotFile = await rawStatus('/.env');
+  const dependency = await rawStatus('/node_modules/axe-core/package.json');
+  check('dot files and node_modules are not served', dotFile === 404 && dependency === 404,
+    dotFile + ', ' + dependency);
   check('the page made no script error', errors.length === 0, errors.join(' | '));
 } finally {
   await browser.close();

@@ -515,20 +515,19 @@ const cards = entries.map((e) => {
       '</details>' : '') +
     (needsBackend(e.file) ? '<p class="tag">Needs PHP and a backend</p>' : '') + '</li>';
 }).join('\n');
-// Examples in a subfolder that need a server of their own. The curated list in index.html names
-// top-level pages only, so these get a card here instead of staying invisible.
-const SERVER_EXAMPLES = [{
+// One subfolder page needs its own server. The curated list in index.html names top-level pages
+// only, so it gets a card here instead of staying invisible.
+const serverExample = {
   href: 'examples/cms/save.html',
   title: 'Save a page to the CMS',
   description: 'The editor saves its body and its cms.* data to the reference host, then loads the page again.',
   command: 'node examples/cms/server.mjs --root ./cms-data --port 8820 --site .',
   note: 'Needs the reference CMS host'
-}];
-const serverCards = SERVER_EXAMPLES.map((e) =>
-  '<li><a href="' + e.href + '">' + escapeHtml(e.title) + '</a>' +
-  '<p>' + escapeHtml(e.description) + '</p>' +
-  '<p class="loads"><strong>Start</strong> <code>' + escapeHtml(e.command) + '</code></p>' +
-  '<p class="tag">' + escapeHtml(e.note) + '</p></li>').join('\n');
+};
+const serverCard = '<li><a href="' + serverExample.href + '">' + escapeHtml(serverExample.title) + '</a>' +
+  '<p>' + escapeHtml(serverExample.description) + '</p>' +
+  '<p class="loads"><strong>Start</strong> <code>' + escapeHtml(serverExample.command) + '</code></p>' +
+  '<p class="tag">' + escapeHtml(serverExample.note) + '</p></li>';
 const otherExamples = '<h2>More examples</h2>' +
   '<p>These folders hold a small server and a README, not a page of their own. Read the README in ' +
   'the folder before you start one.</p><ul>' +
@@ -543,12 +542,10 @@ const galleryBody = '<h1>Examples</h1>' +
   'page ends with an <strong>Options on this page</strong> section: the options it sets and the functions it calls.</p>' +
   '<ul class="cards">' + cards + '</ul>' +
   '<h2>Hosted examples</h2><p>These pages need a server. Start it with the command on the card.</p>' +
-  '<ul class="cards">' + serverCards + '</ul>' +
+  '<ul class="cards">' + serverCard + '</ul>' +
   otherExamples;
 indexPage('examples.html', 'Examples', galleryBody);
-for (const e of SERVER_EXAMPLES) {
-  SEARCH.push({ p: e.href, t: e.title, h: '', a: '', x: e.description });
-}
+SEARCH.push({ p: serverExample.href, t: serverExample.title, h: '', a: '', x: serverExample.description });
 for (const e of entries) {
   SEARCH.push({ p: 'examples/' + e.file, t: e.title, h: '', a: '', x: e.description });
 }

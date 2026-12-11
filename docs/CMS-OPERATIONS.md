@@ -132,8 +132,7 @@ worker passes does not alarm; `--grace 0` restores the strict check.
 
 1. Build the queue from the page index, and check it in the dialog.
 2. Run the worker once with `--dry-run` and read its lines; nothing is sent.
-3. Run `--audit`: exit `1` means the ledger and the queue disagree, a row was dropped, or an entry is
-   stuck.
+3. Run `--audit`: exit `1` means the job has a problem. It names the row.
 4. Put the worker on a timer with `--update-queue` and a `--state` file on a disk the next run keeps.
 5. After a `STOP`, fix the page, then run `--resume <id>` and let the next run send it.
 
