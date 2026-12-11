@@ -10011,7 +10011,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 321.5,
+          "ceiling": 321.9,
           "floor": 0.5,
           "history": [
             {
@@ -10655,6 +10655,12 @@
               "ceiling": 321.5,
               "measured": 320.59,
               "reason": "the changelog records the manifest, sitemap and description work"
+            },
+            {
+              "date": "2026-12-11",
+              "ceiling": 321.9,
+              "measured": 321.33,
+              "reason": "the changelog records the page-list notes and code formatting"
             }
           ]
         }
@@ -10705,7 +10711,7 @@
       },
       "developing.html": {
         "htmlKB": {
-          "ceiling": 38.1,
+          "ceiling": 38.4,
           "floor": 0.5,
           "history": [
             {
@@ -10785,6 +10791,12 @@
               "ceiling": 38.1,
               "measured": 37.54,
               "reason": "the sitemap origin rule and its unchanged-build note added to the developer guide"
+            },
+            {
+              "date": "2026-12-11",
+              "ceiling": 38.4,
+              "measured": 37.83,
+              "reason": "the developer guide documents the note and tableNote fields"
             }
           ]
         }

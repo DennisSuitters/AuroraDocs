@@ -100,13 +100,13 @@ refuses a manifest with a repeated target, a missing source, or an old address t
 | `theming.html` | `docs/THEMING.md` |
 | `shortcuts.html` | `docs/SHORTCUTS.md` |
 | `recipes.html` | `docs/RECIPES.md` |
-| `plugins.html` | plugins/manifest.json and the files on disk |
+| `plugins.html` | `plugins/manifest.json` and the files on disk |
 | `plugin-guide.html` | `docs/PLUGINS.md` |
 | `plugin-reference.html` | `docs/PLUGIN-REFERENCE.md` |
 | `cms.html` | `docs/CMS.md` |
 | `cms-operations.html` | `docs/CMS-OPERATIONS.md` |
-| `examples.html` | the curated example list in index.html |
-| `builder.html` | scripts/build-builder.mjs |
+| `examples.html` | the curated example list in `index.html` |
+| `builder.html` | `scripts/build-builder.mjs` |
 | `save.html` | `docs/SAVE-ENDPOINTS.md` |
 | `frameworks.html` | `docs/FRAMEWORKS.md` |
 | `compatibility.html` | `docs/COMPATIBILITY.md` |
@@ -117,7 +117,7 @@ refuses a manifest with a repeated target, a missing source, or an old address t
 | `translating.html` | `docs/TRANSLATING.md` |
 | `changelog.html` | `CHANGELOG.md` |
 | `security.html` | `SECURITY-NOTES.md` |
-| `developing.html` | `docs/DEVELOPING.md` |
+| `developing.html` | `docs/DEVELOPING.md` (this page) |
 | `search.html` | the search index collected while building the other pages |
 | `plugins/<name>/index.html` | `plugins/manifest.json` and the plugin's own files |
 
@@ -143,6 +143,9 @@ are all generated from that list, so the pages cannot disagree about what the se
 `menu` field puts its link behind one of three menus, so the row stays short on a phone; every page
 still links every page. The page lists in `README.md` and the table above come from the same
 manifest: run `npm run docs:pages` after a change, and `test/docs-drift.mjs` fails when they lag.
+The prose stays with the page too: a `note` is the bracket after its name in the README list, and a
+`tableNote` the bracket after its source in the table, so neither list loses the asides the
+hand-written version had.
 
 A plugin page links the section its manifest entry names: `api` is a heading id in
 `docs/PLUGIN-REFERENCE.md`, while the core sections stay in `docs/API.md`. The build looks for the

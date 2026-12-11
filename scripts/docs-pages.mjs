@@ -4,9 +4,11 @@
 // generated from. A page either has a Markdown `source` (rendered) or a `from` that says what the
 // build generates it from (the plugin catalog, the examples gallery, the builder and search). A
 // `menu` draws its navigation link inside that menu instead of in the bar; `oldTargets` keeps an
-// address a renamed page used to answer on.
+// address a renamed page used to answer on. `note` is the short aside the README page list puts in
+// brackets after a page name, and `tableNote` the one the developer guide's table puts after its
+// source, so both lists read like prose and still come from this one file.
 export const DOC_PAGES = [
-  { target: 'docs.html', source: 'README.md', title: 'Guide', label: 'Guide' },
+  { target: 'docs.html', source: 'README.md', title: 'Guide', label: 'Guide', note: 'this guide' },
   { target: 'features.html', source: 'docs/FEATURES.md', title: 'Features', label: 'Features' },
   { target: 'options.html', source: 'docs/OPTIONS.md', title: 'Options reference', label: 'Options' },
   { target: 'api.html', source: 'docs/API.md', title: 'API reference', label: 'API' },
@@ -14,13 +16,13 @@ export const DOC_PAGES = [
   { target: 'theming.html', source: 'docs/THEMING.md', title: 'Theming', label: 'Theming', menu: 'More' },
   { target: 'shortcuts.html', source: 'docs/SHORTCUTS.md', title: 'Keyboard shortcuts', label: 'Shortcuts', menu: 'More' },
   { target: 'recipes.html', source: 'docs/RECIPES.md', title: 'Recipes', label: 'Recipes', menu: 'More' },
-  { target: 'plugins.html', title: 'Plugins', label: 'Plugins', menu: 'Plugins', from: 'plugins/manifest.json and the files on disk' },
+  { target: 'plugins.html', title: 'Plugins', label: 'Plugins', menu: 'Plugins', from: '`plugins/manifest.json` and the files on disk', note: 'with a page per plugin' },
   { target: 'plugin-guide.html', source: 'docs/PLUGINS.md', title: 'Plugin guide', label: 'Plugin guide', menu: 'Plugins' },
   { target: 'plugin-reference.html', source: 'docs/PLUGIN-REFERENCE.md', title: 'Plugin reference', label: 'Plugin reference', menu: 'Plugins' },
-  { target: 'cms.html', source: 'docs/CMS.md', title: 'Build a CMS', label: 'CMS', menu: 'CMS' },
-  { target: 'cms-operations.html', source: 'docs/CMS-OPERATIONS.md', title: 'Run a CMS', label: 'CMS jobs', menu: 'CMS' },
-  { target: 'examples.html', title: 'Examples', label: 'Examples', from: 'the curated example list in index.html' },
-  { target: 'builder.html', title: 'Build a bundle', label: 'Build', from: 'scripts/build-builder.mjs',
+  { target: 'cms.html', source: 'docs/CMS.md', title: 'Build a CMS', label: 'CMS', menu: 'CMS', note: 'the CMS guide' },
+  { target: 'cms-operations.html', source: 'docs/CMS-OPERATIONS.md', title: 'Run a CMS', label: 'CMS jobs', menu: 'CMS', note: 'the run and publish jobs' },
+  { target: 'examples.html', title: 'Examples', label: 'Examples', from: 'the curated example list in `index.html`', note: 'the gallery of the example pages' },
+  { target: 'builder.html', title: 'Build a bundle', label: 'Build', from: '`scripts/build-builder.mjs`',
     description: 'Pick the AuroraDocs plugins a page needs, see the real minified and compressed size, and copy the script tags.' },
   { target: 'save.html', source: 'docs/SAVE-ENDPOINTS.md', title: 'Saving and serving', label: 'Saving' },
   { target: 'frameworks.html', source: 'docs/FRAMEWORKS.md', title: 'Framework integration', label: 'Frameworks' },
@@ -32,7 +34,7 @@ export const DOC_PAGES = [
   { target: 'translating.html', source: 'docs/TRANSLATING.md', title: 'Translating', label: 'Translating', menu: 'More' },
   { target: 'changelog.html', source: 'CHANGELOG.md', title: 'Changelog', label: 'Changelog', menu: 'More' },
   { target: 'security.html', source: 'SECURITY-NOTES.md', title: 'Security notes', label: 'Security', menu: 'More' },
-  { target: 'developing.html', source: 'docs/DEVELOPING.md', title: 'Developing AuroraDocs', label: 'Developing', menu: 'More' },
+  { target: 'developing.html', source: 'docs/DEVELOPING.md', title: 'Developing AuroraDocs', label: 'Developing', menu: 'More', tableNote: 'this page' },
   { target: 'search.html', title: 'Search', label: 'Search', from: 'the search index collected while building the other pages',
     description: 'Search every section of the AuroraDocs documentation in the browser, with no request.' }
 ];
