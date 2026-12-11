@@ -14,7 +14,7 @@ import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderMarkdown, documentPage, escapeHtml, slugify } from './scripts/md-to-html.mjs';
 import { splitReleases } from './scripts/changelog-pages.mjs';
-import { DOC_PAGES, navigation, pluginPage } from './scripts/docs-pages.mjs';
+import { DOC_PAGES, navigation, pageProblems, pluginPage } from './scripts/docs-pages.mjs';
 import { pluginDemo } from './scripts/plugin-demos.mjs';
 import {
   setupSource as readSetupSource,
@@ -34,6 +34,18 @@ for (const required of ['examples', 'plugins', 'docs']) {
     console.error('build-docs: ' + required + '/ is missing');
     process.exit(1);
   }
+}
+
+// The manifest is the page set, so a broken entry stops the build before it writes 74 pages.
+const manifestProblems = pageProblems();
+for (const page of DOC_PAGES) {
+  if (page.source && !existsSync(join(ROOT, page.source))) {
+    manifestProblems.push(page.target + ': the source ' + page.source + ' is missing');
+  }
+}
+if (manifestProblems.length) {
+  console.error('build-docs: the page manifest has problems:\n  ' + manifestProblems.join('\n  '));
+  process.exit(1);
 }
 
 /* ---------- reuse an unchanged build ---------- */
@@ -289,6 +301,25 @@ function indexPage(target, title, html) {
 
 /* ---------- writing ---------- */
 
+// Search engines and link previews read the page's opening sentence. It comes from the rendered
+// body, so a page that changes its first sentence changes its description too.
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ', mdash: '—',
+  ndash: '–', hellip: '…', rarr: '→', times: '×' };
+function descriptionOf(body) {
+  // The contents list is page furniture, not an opening sentence; so is its own title paragraph.
+  const afterHeading = body.replace(/<nav class="toc"[\s\S]*?<\/nav>/g, ' ')
+    .replace(/^[\s\S]*?<\/h1>/, ' ');
+  for (const para of afterHeading.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/g)) {
+    const text = para[1].replace(/<[^>]+>/g, ' ')
+      .replace(/&#(\d+);/g, (match, code) => String.fromCharCode(Number(code)))
+      .replace(/&(\w+);/g, (match, name) => ENTITIES[name] ?? match)
+      .replace(/\s+/g, ' ').trim();
+    if (text.length < 20) continue;
+    return text.length > 160 ? text.slice(0, 157).replace(/[,;:\s]+$/, '') + '…' : text;
+  }
+  return '';
+}
+
 const written = [];
 
 // The previous build's page set, so a page removed from the manifest does not keep being served.
@@ -299,7 +330,7 @@ try { previousPages = JSON.parse(readFileSync(STATE_FILE, 'utf8')); } catch { /*
 function writePage(target, { title, body, toc = true, source = '', from = '', head = '' }) {
   const finalBody = toc ? withToc(body) : body;
   const entry = DOC_PAGES.find((page) => page.target === target);
-  const provenance = from || source || (entry && entry.source);
+  const provenance = from || source || (entry && (entry.source || entry.from));
   if (!provenance) throw new Error('build-docs: ' + target + ' needs a source or `from` for its footer');
   // A plugin page sits in plugins/<name>/, two levels below the root the assets and links use.
   const base = '../'.repeat(target.split('/').length - 1);
@@ -307,6 +338,7 @@ function writePage(target, { title, body, toc = true, source = '', from = '', he
   writeFileSync(join(ROOT, target), documentPage({
     base,
     title,
+    description: descriptionOf(finalBody),
     body: finalBody,
     head,
     nav: navFor(target, base),
@@ -941,6 +973,12 @@ const SEARCH_JS = String.raw`(function () {
 
 // One page carries the index and filters it in the browser. Keeping the data on one page means the
 // other pages stay small, and it works when the folder is opened from disk as well as through Apache.
+// A page made by its own generator is still a page a reader can search for.
+for (const page of DOC_PAGES) {
+  if (!SEARCH.some((entry) => entry.p === page.target)) {
+    SEARCH.push({ p: page.target, t: page.title, h: '', a: '', x: page.description || '', k: '' });
+  }
+}
 const PAGE_COUNT = DOC_PAGES.length + pluginEntries.length;
 const searchBody = '<h1>Search the documentation</h1>' +
   '<p class="lead">Every section of the ' + PAGE_COUNT + ' documentation pages, filtered in your browser. ' +
@@ -957,12 +995,35 @@ const searchBody = '<h1>Search the documentation</h1>' +
   '<script>' + SEARCH_JS + '</script>';
 writeFileSync(join(ROOT, 'search.html'), documentPage({
   title: 'Search',
+  description: DOC_PAGES.find((page) => page.target === 'search.html').description,
   body: searchBody,
   nav: navFor('search.html'),
   prevNext: prevNextFor('search.html'),
   meta: 'AuroraDocs v' + escapeHtml(VERSION) + ' · generated from the search index collected at build time'
 }));
 written.push('search.html');
+
+/* ---------- sitemap, robots and redirects ---------- */
+
+// The pages are served beside the project root, so the sitemap needs the address they answer on.
+// `--origin` or AD_DOCS_ORIGIN names it; the default is the local server in package.json.
+const originAt = process.argv.indexOf('--origin');
+const ORIGIN = ((originAt >= 0 && process.argv[originAt + 1]) || process.env.AD_DOCS_ORIGIN
+  || 'http://localhost:8080').replace(/\/+$/, '');
+const pageUrl = (target) => ORIGIN + '/' + target;
+// The build does not write builder.html, so the sitemap starts from the manifest, not this run.
+const sitemapPages = [...new Set(written.concat(DOC_PAGES.map((page) => page.target)))].sort();
+writeFileSync(join(ROOT, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n' +
+  '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+  sitemapPages.map((target) => '<url><loc>' + escapeHtml(pageUrl(target)) + '</loc></url>').join('\n') +
+  '\n</urlset>\n');
+writeFileSync(join(ROOT, 'robots.txt'), 'User-agent: *\nAllow: /\n\nSitemap: ' + pageUrl('sitemap.xml') + '\n');
+// A page that moved answers on its new address only; the redirect saves the old links.
+const redirects = DOC_PAGES.flatMap((page) => (page.oldTargets || []).map((old) => ({ old, target: page.target })));
+writeFileSync(join(ROOT, 'docs-redirects.conf'),
+  '# Generated by build-docs.mjs from the oldTargets field in DOC_PAGES.\n' +
+  '# Include this file in the Apache vhost, or rename it to .htaccess beside the pages.\n' +
+  redirects.map(({ old, target }) => 'Redirect 301 /' + old + ' /' + target).join('\n') + (redirects.length ? '\n' : ''));
 
 /* ---------- stale pages ---------- */
 
@@ -995,3 +1056,4 @@ if (existsSync(dirname(STAMP))) {
 console.log('build-docs: wrote ' + written.length + ' documentation pages into the project root');
 console.log('build-docs: ' + DOC_PAGES.map((p) => p.target).join(', ') + ', ' + pluginEntries.length + ' plugin pages');
 console.log('build-docs: search index ' + SEARCH.length + ' entries; open docs.html through Apache, e.g. http://localhost/docs.html');
+console.log('build-docs: sitemap.xml, robots.txt and docs-redirects.conf are current for ' + ORIGIN);

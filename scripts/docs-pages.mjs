@@ -1,51 +1,41 @@
 // The documentation's page set, shared by the build and the checks.
 //
 // `DOC_PAGES` is the single order the navigation, the previous/next links and the search index are
-// generated from. A page either has a Markdown `source` (rendered) or is built by `build-docs.mjs`
-// (the plugin catalog, the examples gallery, the builder and search).
+// generated from. A page either has a Markdown `source` (rendered) or a `from` that says what the
+// build generates it from (the plugin catalog, the examples gallery, the builder and search). A
+// `menu` draws its navigation link inside that menu instead of in the bar; `oldTargets` keeps an
+// address a renamed page used to answer on.
 export const DOC_PAGES = [
   { target: 'docs.html', source: 'README.md', title: 'Guide', label: 'Guide' },
   { target: 'features.html', source: 'docs/FEATURES.md', title: 'Features', label: 'Features' },
   { target: 'options.html', source: 'docs/OPTIONS.md', title: 'Options reference', label: 'Options' },
   { target: 'api.html', source: 'docs/API.md', title: 'API reference', label: 'API' },
-  { target: 'files.html', source: 'docs/FILES.md', title: 'Files and sizes', label: 'Files' },
-  { target: 'theming.html', source: 'docs/THEMING.md', title: 'Theming', label: 'Theming' },
-  { target: 'shortcuts.html', source: 'docs/SHORTCUTS.md', title: 'Keyboard shortcuts', label: 'Shortcuts' },
-  { target: 'recipes.html', source: 'docs/RECIPES.md', title: 'Recipes', label: 'Recipes' },
-  { target: 'plugins.html', title: 'Plugins', label: 'Plugins' },
-  { target: 'plugin-guide.html', source: 'docs/PLUGINS.md', title: 'Plugin guide', label: 'Plugin guide' },
-  { target: 'plugin-reference.html', source: 'docs/PLUGIN-REFERENCE.md', title: 'Plugin reference', label: 'Plugin reference' },
-  { target: 'cms.html', source: 'docs/CMS.md', title: 'Build a CMS', label: 'CMS' },
-  { target: 'cms-operations.html', source: 'docs/CMS-OPERATIONS.md', title: 'Run a CMS', label: 'CMS jobs' },
-  { target: 'examples.html', title: 'Examples', label: 'Examples' },
-  { target: 'builder.html', title: 'Build a bundle', label: 'Build' },
+  { target: 'files.html', source: 'docs/FILES.md', title: 'Files and sizes', label: 'Files', menu: 'More' },
+  { target: 'theming.html', source: 'docs/THEMING.md', title: 'Theming', label: 'Theming', menu: 'More' },
+  { target: 'shortcuts.html', source: 'docs/SHORTCUTS.md', title: 'Keyboard shortcuts', label: 'Shortcuts', menu: 'More' },
+  { target: 'recipes.html', source: 'docs/RECIPES.md', title: 'Recipes', label: 'Recipes', menu: 'More' },
+  { target: 'plugins.html', title: 'Plugins', label: 'Plugins', menu: 'Plugins', from: 'plugins/manifest.json and the files on disk' },
+  { target: 'plugin-guide.html', source: 'docs/PLUGINS.md', title: 'Plugin guide', label: 'Plugin guide', menu: 'Plugins' },
+  { target: 'plugin-reference.html', source: 'docs/PLUGIN-REFERENCE.md', title: 'Plugin reference', label: 'Plugin reference', menu: 'Plugins' },
+  { target: 'cms.html', source: 'docs/CMS.md', title: 'Build a CMS', label: 'CMS', menu: 'CMS' },
+  { target: 'cms-operations.html', source: 'docs/CMS-OPERATIONS.md', title: 'Run a CMS', label: 'CMS jobs', menu: 'CMS' },
+  { target: 'examples.html', title: 'Examples', label: 'Examples', from: 'the curated example list in index.html' },
+  { target: 'builder.html', title: 'Build a bundle', label: 'Build', from: 'scripts/build-builder.mjs',
+    description: 'Pick the AuroraDocs plugins a page needs, see the real minified and compressed size, and copy the script tags.' },
   { target: 'save.html', source: 'docs/SAVE-ENDPOINTS.md', title: 'Saving and serving', label: 'Saving' },
   { target: 'frameworks.html', source: 'docs/FRAMEWORKS.md', title: 'Framework integration', label: 'Frameworks' },
-  { target: 'compatibility.html', source: 'docs/COMPATIBILITY.md', title: 'Compatibility', label: 'Compatibility' },
-  { target: 'troubleshooting.html', source: 'docs/TROUBLESHOOTING.md', title: 'Troubleshooting', label: 'Troubleshooting' },
-  { target: 'a11y.html', source: 'docs/A11Y-TESTING.md', title: 'Accessibility testing', label: 'Accessibility' },
-  { target: 'a11y-statement.html', source: 'docs/A11Y-STATEMENT.md', title: 'Accessibility statement', label: 'Statement' },
-  { target: 'migrating.html', source: 'docs/MIGRATING.md', title: 'Migrating to 1.0', label: 'Migrating' },
-  { target: 'translating.html', source: 'docs/TRANSLATING.md', title: 'Translating', label: 'Translating' },
-  { target: 'changelog.html', source: 'CHANGELOG.md', title: 'Changelog', label: 'Changelog' },
-  { target: 'security.html', source: 'SECURITY-NOTES.md', title: 'Security notes', label: 'Security' },
-  { target: 'developing.html', source: 'docs/DEVELOPING.md', title: 'Developing AuroraDocs', label: 'Developing' },
-  { target: 'search.html', title: 'Search', label: 'Search' }
+  { target: 'compatibility.html', source: 'docs/COMPATIBILITY.md', title: 'Compatibility', label: 'Compatibility', menu: 'More' },
+  { target: 'troubleshooting.html', source: 'docs/TROUBLESHOOTING.md', title: 'Troubleshooting', label: 'Troubleshooting', menu: 'More' },
+  { target: 'a11y.html', source: 'docs/A11Y-TESTING.md', title: 'Accessibility testing', label: 'Accessibility', menu: 'More' },
+  { target: 'a11y-statement.html', source: 'docs/A11Y-STATEMENT.md', title: 'Accessibility statement', label: 'Statement', menu: 'More' },
+  { target: 'migrating.html', source: 'docs/MIGRATING.md', title: 'Migrating to 1.0', label: 'Migrating', menu: 'More' },
+  { target: 'translating.html', source: 'docs/TRANSLATING.md', title: 'Translating', label: 'Translating', menu: 'More' },
+  { target: 'changelog.html', source: 'CHANGELOG.md', title: 'Changelog', label: 'Changelog', menu: 'More' },
+  { target: 'security.html', source: 'SECURITY-NOTES.md', title: 'Security notes', label: 'Security', menu: 'More' },
+  { target: 'developing.html', source: 'docs/DEVELOPING.md', title: 'Developing AuroraDocs', label: 'Developing', menu: 'More' },
+  { target: 'search.html', title: 'Search', label: 'Search', from: 'the search index collected while building the other pages',
+    description: 'Search every section of the AuroraDocs documentation in the browser, with no request.' }
 ];
-
-// The navigation bar groups these pages behind menus, so the row stays short on a phone. A group is
-// drawn at the position of its last page in the list above, so "More" sits near the end. A page that
-// is not named here is a plain link.
-export const NAV_GROUPS = [
-  { label: 'Plugins', targets: ['plugins.html', 'plugin-guide.html', 'plugin-reference.html'] },
-  { label: 'CMS', targets: ['cms.html', 'cms-operations.html'] },
-  { label: 'More', targets: ['files.html', 'theming.html', 'shortcuts.html', 'recipes.html',
-    'compatibility.html', 'troubleshooting.html', 'a11y.html', 'a11y-statement.html',
-    'migrating.html', 'translating.html', 'changelog.html', 'security.html', 'developing.html'] }
-];
-
-// A page's menu, keyed by target: undefined is a plain link.
-const groupOf = new Map(NAV_GROUPS.flatMap((group) => group.targets.map((target) => [target, group])));
 
 const escapeText = (text) => String(text).replace(/[&<>"]/g, (ch) => '&#' + ch.charCodeAt(0) + ';');
 
@@ -56,17 +46,48 @@ const escapeText = (text) => String(text).replace(/[&<>"]/g, (ch) => '&#' + ch.c
 export function navigation(current) {
   const link = (page) => '<a href="' + page.target + '"' +
     (page.target === current ? ' aria-current="page"' : '') + '>' + escapeText(page.label) + '</a>';
-  const groupOfCurrent = groupOf.get(current);
+  const currentPage = DOC_PAGES.find((page) => page.target === current);
   const items = [];
   for (const page of DOC_PAGES) {
-    const group = groupOf.get(page.target);
-    if (!group) { items.push(link(page)); continue; }
-    const members = DOC_PAGES.filter((other) => groupOf.get(other.target) === group);
+    if (!page.menu) { items.push(link(page)); continue; }
+    const members = DOC_PAGES.filter((other) => other.menu === page.menu);
     if (page !== members[members.length - 1]) continue;
-    items.push('<details><summary' + (group === groupOfCurrent ? ' aria-current="true"' : '') + '>' +
-      escapeText(group.label) + '</summary><div>' + members.map(link).join('') + '</div></details>');
+    items.push('<details><summary' +
+      (currentPage && page.menu === currentPage.menu ? ' aria-current="true"' : '') + '>' +
+      escapeText(page.menu) + '</summary><div>' + members.map(link).join('') + '</div></details>');
   }
   return items.join('');
+}
+
+/**
+ * Problems with the page set that a build must refuse: a target that is not a page name, a repeated
+ * target, a missing title, label or source, and an old address that is repeated or still a page.
+ * A missing source file is the caller's check, because this module does not read the disk.
+ */
+export function pageProblems() {
+  const problems = [];
+  const targets = new Set();
+  const old = new Map();
+  for (const page of DOC_PAGES) {
+    if (!/^[a-z0-9-]+\.html$/.test(page.target)) {
+      problems.push(String(page.target) + ': the target must be a .html file name at the root');
+    }
+    if (targets.has(page.target)) problems.push(page.target + ': the target appears twice');
+    targets.add(page.target);
+    if (!page.title) problems.push(page.target + ': no title');
+    if (!page.label) problems.push(page.target + ': no navigation label');
+    if (!page.source && !page.from) problems.push(page.target + ': no source or from');
+    if (page.menu !== undefined && !page.menu.trim()) problems.push(page.target + ': an empty menu name');
+    for (const target of page.oldTargets || []) {
+      if (!/^[a-z0-9-]+\.html$/.test(target)) {
+        problems.push(page.target + ': old target ' + target + ' is not a .html file name');
+      }
+      if (old.has(target)) problems.push(target + ': an old target of ' + old.get(target) + ' and ' + page.target);
+      old.set(target, page.target);
+    }
+  }
+  for (const target of old.keys()) if (targets.has(target)) problems.push(target + ': an old target is still a page');
+  return problems;
 }
 
 /** Plugin pages are generated from the manifest into the plugin's own folder. */

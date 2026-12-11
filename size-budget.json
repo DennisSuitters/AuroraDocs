@@ -9675,7 +9675,7 @@
       },
       "builder.html": {
         "htmlKB": {
-          "ceiling": 24.6,
+          "ceiling": 25,
           "floor": 0.2,
           "history": [
             {
@@ -9737,6 +9737,12 @@
               "ceiling": 24.6,
               "measured": 24.25,
               "reason": "the builder bar draws the shared page menus"
+            },
+            {
+              "date": "2026-12-11",
+              "ceiling": 25,
+              "measured": 24.5,
+              "reason": "the builder page names a description and its menu scrolls"
             }
           ]
         },
@@ -10005,7 +10011,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 320,
+          "ceiling": 321.5,
           "floor": 0.5,
           "history": [
             {
@@ -10643,6 +10649,12 @@
               "ceiling": 320,
               "measured": 319.12,
               "reason": "the changelog records the navigation menu move"
+            },
+            {
+              "date": "2026-12-11",
+              "ceiling": 321.5,
+              "measured": 320.59,
+              "reason": "the changelog records the manifest, sitemap and description work"
             }
           ]
         }
@@ -10693,7 +10705,7 @@
       },
       "developing.html": {
         "htmlKB": {
-          "ceiling": 36.4,
+          "ceiling": 37.8,
           "floor": 0.5,
           "history": [
             {
@@ -10749,6 +10761,12 @@
               "ceiling": 36.4,
               "measured": 35,
               "reason": "document the duration gate's machine-aware history, limit raises and CI reporting"
+            },
+            {
+              "date": "2026-12-11",
+              "ceiling": 37.8,
+              "measured": 37.14,
+              "reason": "the developer guide documents the manifest fields and new build output"
             }
           ]
         }

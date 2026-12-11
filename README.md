@@ -277,6 +277,7 @@ The build has three steps, all run by `npm run build`:
 | `node build-core.js` | Concatenates the core files into `dist/auroradocs.js`. It fails if a file in `js/` is neither bundled nor listed as excluded. |
 | `node build-min.mjs` | Minifies into `auroradocs.min.js` and `auroradocs.min.css` (both with source maps), and removes superseded build files. It also writes a minified twin beside every plugin (`plugins/x/aurora-x.js` → `plugins/x/aurora-x.min.js`). `--check` compares without writing (CI runs it). |
 | `node scripts/size-report.mjs` | Not part of `npm run build`: measures every published file and plugin against the budgets and rewrites the documented sizes (`--write`); `--check` is part of `npm run check`. See [Size budgets](docs/DEVELOPING.md#size-budgets). |
+| `node scripts/docs-page-list.mjs` | Rewrites the page lists in this README and in `docs/DEVELOPING.md` from `DOC_PAGES` (`--write`, or `npm run docs:pages`); `--check` is part of `npm run check`. |
 
 The minifier is esbuild, a dev dependency: run `npm install` once. `npm run check` verifies the
 generated sanitiser policy, every minified file, the builder page, the documented sizes, the size
@@ -294,12 +295,12 @@ Every limit, its recorded history and the tools that move one are in the develop
 All documentation is inside this project: this README, [`docs/`](docs/), the examples and their
 pages. There is no online documentation site.
 
-`npm run docs` renders those sources into HTML pages in the project root: `docs.html` (this guide),
-`features.html`, `options.html`, `api.html`, `files.html`, `theming.html`, `shortcuts.html`,
-`recipes.html`, `plugins.html` with a page per plugin, `plugin-guide.html`, `plugin-reference.html`,
-`cms.html` (the CMS guide), `cms-operations.html` (the run and publish jobs), `examples.html`
-(the gallery of the example pages), `builder.html`, `save.html`, `frameworks.html`, `compatibility.html`,
-`troubleshooting.html`, `a11y.html`, `a11y-statement.html`, `migrating.html`, `translating.html`, `changelog.html`, `security.html`, `developing.html` and `search.html`. Every page carries the same navigation, an "On this page" list and previous/next
+`npm run docs` renders those sources into HTML pages in the project root:
+`docs.html`, `features.html`, `options.html`, `api.html`, `files.html`, `theming.html`,
+`shortcuts.html`, `recipes.html`, `plugins.html`, `plugin-guide.html`, `plugin-reference.html`,
+`cms.html`, `cms-operations.html`, `examples.html`, `builder.html`, `save.html`, `frameworks.html`,
+`compatibility.html`, `troubleshooting.html`, `a11y.html`, `a11y-statement.html`, `migrating.html`,
+`translating.html`, `changelog.html`, `security.html`, `developing.html`, `search.html`. Every page carries the same navigation, an "On this page" list and previous/next
 links, so the set is cross-linked, and `index.html` (the demo editor) links into it. The search page
 filters an index of every heading in the browser; nothing is sent anywhere. The pages reference `css/`, `js/`,
 `dist/`, `examples/`, `docs/` and `vendor/` in place, so there is nothing to copy and no bundled web
