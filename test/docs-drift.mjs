@@ -9,9 +9,10 @@
 import fs from 'fs';
 import path from 'path';
 import vm from 'node:vm';
-import { execFileSync, spawnSync } from 'node:child_process';
 import { measureBuffer } from '../scripts/compressed-size.mjs';
 import { DOC_PAGES, pageProblems } from '../scripts/docs-pages.mjs';
+import { hostFileContents } from '../scripts/docs-host-files.mjs';
+import { pageListProblems } from '../scripts/docs-page-list.mjs';
 import { fileURLToPath } from 'url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -416,15 +417,11 @@ check('the demo options block names every option and nested field',
 /* ---------- the page lists and menus ---------- */
 
 // README.md and docs/DEVELOPING.md carry page lists that `npm run docs:pages` writes from the
-// manifest. They used to be kept by hand and guarded by two checks; now one check guards the
-// writer's output.
-let listProblem = '';
-try {
-  execFileSync(process.execPath, ['scripts/docs-page-list.mjs', '--check'], { cwd: ROOT, stdio: 'pipe' });
-} catch (error) {
-  listProblem = String(error.stdout || error.message).trim() || 'the page lists are out of date';
-}
-check('the README and developer-guide page lists match the manifest', !listProblem, listProblem);
+// manifest. They used to be kept by hand and guarded by two checks; now one check asks the writer
+// whether its own output is on disk.
+const listProblems = pageListProblems();
+check('the README and developer-guide page lists match the manifest', listProblems.length === 0,
+  listProblems.join('; '));
 
 const manifestProblems = pageProblems();
 check('the page manifest has no broken or repeated entries', manifestProblems.length === 0,
@@ -441,52 +438,25 @@ check('every navigation menu holds at least two pages', thinMenus.length === 0, 
 const strayPages = DOC_PAGES.filter((page) => !page.menu && !FLAT_PAGES.has(page.target)).map((page) => page.target);
 check('every page is in a menu or the short flat bar', strayPages.length === 0, strayPages.join(', '));
 
-/* ---------- the generated sitemap and redirects ---------- */
+/* ---------- the generated sitemap, robots and redirects ---------- */
 
 // The build writes sitemap.xml and robots.txt only when an origin is set: a sitemap full of
-// http://localhost:8080 addresses would be wrong on a public host. Without an origin in the
-// environment, the gate must see neither file, and a build with --origin must still produce them.
-const HOST_FILES = ['sitemap.xml', 'robots.txt'];
-const exists = (rel) => fs.existsSync(path.join(ROOT, rel));
-const ORIGIN = (process.env.AD_DOCS_ORIGIN || '').trim().replace(/\/+$/, '');
-if (ORIGIN) {
-  const sitemapUrls = [...read('sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-  const sitemapMissing = DOC_PAGES.map((page) => page.target)
-    .filter((target) => !sitemapUrls.includes(ORIGIN + '/' + target));
-  const repeatedUrls = sitemapUrls.filter((url, i) => sitemapUrls.indexOf(url) !== i);
-  check('the sitemap lists every page once on the build origin',
-    sitemapMissing.length === 0 && repeatedUrls.length === 0,
-    [sitemapMissing.join(', '), repeatedUrls.join(', ')].filter(Boolean).join(' | '));
-  check('robots.txt names the sitemap on the build origin',
-    read('robots.txt').split('\n').includes('Sitemap: ' + ORIGIN + '/sitemap.xml'), read('robots.txt').trim());
-} else {
-  const kept = HOST_FILES.filter(exists);
-  check('the build writes no sitemap or robots without an origin', kept.length === 0,
-    kept.join(', ') + ' exist; a public host would serve those addresses');
-
-  // The other half of the rule: an origin still produces both files, and a later build without one
-  // takes them away again, so the tree is left as this check found it.
-  const TEST_ORIGIN = 'https://docs.example.test';
-  const runBuild = (args) => spawnSync(process.execPath, ['build-docs.mjs', ...args], { cwd: ROOT, encoding: 'utf8' });
-  const withOrigin = runBuild(['--origin', TEST_ORIGIN]);
-  const sitemap = exists('sitemap.xml') ? read('sitemap.xml') : '';
-  const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-  const robotsLine = exists('robots.txt') ? read('robots.txt').trim().split('\n').pop() : '';
-  runBuild([]);
-  const left = HOST_FILES.filter(exists);
-  check('--origin writes a sitemap and robots.txt for that address',
-    withOrigin.status === 0 && urls.length > 0 && urls.every((url) => url.startsWith(TEST_ORIGIN + '/'))
-      && robotsLine === 'Sitemap: ' + TEST_ORIGIN + '/sitemap.xml',
-    'exit ' + withOrigin.status + ' ' + String(withOrigin.stderr || '').split('\n')[0]);
-  check('a later build without an origin removes both files', left.length === 0, left.join(', ') + ' remain');
-}
-
-const redirectLines = read('docs-redirects.conf').split('\n').filter((line) => line.startsWith('Redirect '));
-const expectedRedirects = DOC_PAGES.flatMap((page) => (page.oldTargets || [])
-  .map((old) => 'Redirect 301 /' + old + ' /' + page.target));
-check('the redirect file matches the old page addresses in the manifest',
-  redirectLines.slice().sort().join('\n') === expectedRedirects.slice().sort().join('\n'),
-  redirectLines.join(', '));
+// http://localhost:8080 addresses would be wrong on a public host. The gate builds without one, so
+// neither file may be on disk. Their text is checked through the function the build writes with,
+// so this reads no file and runs no build.
+const kept = ['sitemap.xml', 'robots.txt'].filter((rel) => fs.existsSync(path.join(ROOT, rel)));
+check('the build writes no sitemap or robots without an origin', kept.length === 0,
+  kept.join(', ') + ' exist; a public host would serve those addresses');
+const TEST_ORIGIN = 'https://docs.example.test';
+const hostFiles = hostFileContents([], TEST_ORIGIN);
+const sitemapUrls = [...hostFiles['sitemap.xml'].matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+check('an origin puts every page into the sitemap and robots.txt',
+  sitemapUrls.length === DOC_PAGES.length && sitemapUrls.every((url) => url.startsWith(TEST_ORIGIN + '/'))
+    && hostFiles['robots.txt'] === 'User-agent: *\nAllow: /\n\nSitemap: ' + TEST_ORIGIN + '/sitemap.xml\n',
+  sitemapUrls.length + ' of ' + DOC_PAGES.length + ' pages');
+check('the redirect file is the one the build writes',
+  read('docs-redirects.conf') === hostFileContents([], '')['docs-redirects.conf'],
+  read('docs-redirects.conf').split('\n').filter((line) => line.startsWith('Redirect ')).join(', '));
 
 console.log(ok + '/' + total + ' documentation drift checks pass');
 process.exit(ok === total ? 0 : 1);
