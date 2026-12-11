@@ -53,6 +53,12 @@ curl -s -X PUT http://127.0.0.1:8820/api/pages/about-the-team \
   -H 'Content-Type: application/json' --data @page.json
 ```
 
+Add `--site .` and the same server also serves this checkout, so the editor page and the API share
+one origin. Open <http://127.0.0.1:8820/examples/cms/save.html>: the page saves its body and its
+`cms.*` data in one request, loads the stored page on the next visit and shows the JSON it read
+back. The page is [`examples/cms/save.html`](../examples/cms/save.html), and `test/cms-save-demo.mjs`
+runs it against a temporary root.
+
 It has no accounts or sessions. `--token` puts one shared secret in front of every write; put real
 sign-in and permissions in front of it before you use it.
 
@@ -91,8 +97,9 @@ write whose `Origin` is another site is refused with `403` even without a token.
 open. A page file that is not valid JSON is left out of `GET /api/pages` and listed in its `skipped`
 array with the reason.
 
-A save button in the browser is the same call. Put it beside the editor and keep the page on the
-same origin as the endpoint, so the host can use its session cookie:
+A save button in the browser is the same call, as the working page above shows. Put it beside the
+editor and keep the page on the same origin as the endpoint, so the host can use its session
+cookie:
 
 ```html
 <button type="button" id="save">Save page</button>

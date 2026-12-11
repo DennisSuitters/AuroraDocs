@@ -119,6 +119,7 @@
 curl -s http://127.0.0.1:8820/api/pages/about-the-team
 curl -s -X PUT http://127.0.0.1:8820/api/pages/about-the-team \
   -H 'Content-Type: application/json' --data @page.json</code></pre>
+<p>Add <code>--site .</code> and the same server also serves this checkout, so the editor page and the API share one origin. Open &lt;http://127.0.0.1:8820/examples/cms/save.html&gt;: the page saves its body and its <code>cms.*</code> data in one request, loads the stored page on the next visit and shows the JSON it read back. The page is <a href="examples/cms/save.html"><code>examples/cms/save.html</code></a>, and <code>test/cms-save-demo.mjs</code> runs it against a temporary root.</p>
 <p>It has no accounts or sessions. <code>--token</code> puts one shared secret in front of every write; put real sign-in and permissions in front of it before you use it.</p>
 <h3 id="save-from-the-editor">Save from the editor</h3>
 <p>The editor's own save posts multipart <code>content</code> to the URL you give it. Add <code>save.data</code> and it sends the <code>cms.*</code> keys as a JSON <code>data</code> field in the same request:</p>
@@ -136,7 +137,7 @@ curl -s -X PUT http://127.0.0.1:8820/api/pages/about-the-team \
 <p>A create-only save sends <code>If-None-Match: '*'</code> (<code>save.ifNoneMatch</code>): the host saves a free id and answers <code>412</code> for an id that already exists. A <code>GET</code> with the current <code>ETag</code> in <code>If-None-Match</code> gets <code>304</code> and no body.</p>
 <p>With <code>save.submitBy: 'button'</code> the form posts the document, so <code>save.data</code> goes into a hidden field instead. Set <code>save.dataField</code> to name it (default <code>data</code>); the editor reuses a field the form already has and refuses a name that cannot hold the value.</p>
 <p>Start the example with <code>--token SECRET</code> and every write needs <code>Authorization: Bearer SECRET</code>. A write whose <code>Origin</code> is another site is refused with <code>403</code> even without a token. Read routes stay open. A page file that is not valid JSON is left out of <code>GET /api/pages</code> and listed in its <code>skipped</code> array with the reason.</p>
-<p>A save button in the browser is the same call. Put it beside the editor and keep the page on the same origin as the endpoint, so the host can use its session cookie:</p>
+<p>A save button in the browser is the same call, as the working page above shows. Put it beside the editor and keep the page on the same origin as the endpoint, so the host can use its session cookie:</p>
 <pre tabindex="0"><code class="language-html">&lt;button type=&quot;button&quot; id=&quot;save&quot;&gt;Save page&lt;/button&gt;
 &lt;p id=&quot;status&quot; role=&quot;status&quot;&gt;&lt;/p&gt;</code></pre>
 <pre tabindex="0"><code class="language-js">const status = document.querySelector('#status');

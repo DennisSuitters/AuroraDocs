@@ -16,6 +16,20 @@ token. GET stays open in both cases.
 Pages are stored as `./data/pages/<id>.json`. Each file holds the document HTML, the
 `cms.*` data and an `updatedAt` stamp. `schema.json` describes that shape.
 
+## Save from a browser
+
+`--site` makes the host serve this checkout as well as its API, so the editor page and its save
+share one origin. That is the shape of a real CMS, and the page needs no CORS rule:
+
+```sh
+node examples/cms/server.mjs --root ./data --port 8820 --site .
+```
+
+Open <http://127.0.0.1:8820/examples/cms/save.html>. The page stages a page body with the
+`content-meta` plugin and sends both the HTML and the `cms.*` data with **Save page**. It reads the
+stored page again on the next visit, and a second tab cannot overwrite a newer copy because the
+editor sends the `ETag` it read as `If-Match`. `test/cms-save-demo.mjs` covers it.
+
 ## Routes
 
 ```sh

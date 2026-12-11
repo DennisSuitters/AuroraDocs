@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – save a page to the CMS</title>
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../../css/auroradocs.css">
+<style>
+  body { max-width: 880px; margin: 0 auto; padding: 1rem; font: 16px/1.5 system-ui, sans-serif; }
+  .bar { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin: .75rem 0; }
+  .bar button { font: inherit; padding: .45rem .8rem; border-radius: 8px; border: 1px solid var(--aurora-border); background: var(--aurora-bg); color: inherit; cursor: pointer; }
+  #status { margin: .5rem 0 0; color: var(--aurora-muted); white-space: pre-wrap; }
+  #host-note { display: none; padding: .75rem 1rem; border: 1px solid var(--aurora-border); border-radius: 10px; margin: 1rem 0; }
+  #host-note.show { display: block; }
+  #editor { border: 1px solid var(--aurora-border); border-radius: 10px; min-height: 280px; }
+</style>
+</head>
+<body class="ao-page">
+<main>
+<h1>Save a page to the CMS</h1>
+<p>This page saves its body and its <code>cms.*</code> data to the reference host in
+<code>examples/cms/server.mjs</code>. It is served by that host, so the page and the API share one
+origin and the save needs no CORS rule.</p>
+
+<p id="host-note">This page needs the reference host. Start it with
+<code>node examples/cms/server.mjs --root ./cms-data --port 8820 --site .</code>, then open
+<code>http://127.0.0.1:8820/examples/cms/save.html</code>.</p>
+
+<p class="label">Page body</p>
+<div id="editor"></div>
+
+<div class="bar">
+  <button type="button" id="save">Save page</button>
+  <button type="button" id="stored">Show stored JSON</button>
+</div>
+<p id="status" role="status" aria-live="polite">Loading…</p>
+
+<h2>What the save sends</h2>
+<pre><code>POST /api/pages/demo-page
+content-type: multipart/form-data
+
+content=&lt;p&gt;…the sanitised editor HTML…&lt;/p&gt;
+data={"cms.meta":{"slug":"demo-page","excerpt":"Saved from the browser","tags":["Example"]}}</code></pre>
+<p>The editor adds the page's <code>ETag</code> as <code>If-Match</code> when the page already
+exists, so a second tab cannot overwrite a newer copy. The host stores one JSON file per page. Its
+<code>data</code> holds the same <code>cms.*</code> keys that <code>editor.getData()</code>
+returns.</p>
+
+<h2>Code</h2>
+<pre><code>var res = await fetch('/api/pages/demo-page');
+var stored = res.ok ? (await res.json()).page : null;
+
+var editor = await AuroraDocs.create('#editor', {
+  id: 'demo-page',
+  plugins: ['content-meta'],
+  iconPath: '../../icons/', langPath: '../../lang/',
+  initialContent: stored ? stored.html : '&lt;p&gt;Write the page here.&lt;/p&gt;',
+  save: {
+    url: '/api/pages/demo-page',
+    method: 'POST',
+    etag: res.ok ? res.headers.get('ETag') : null,
+    data: function (html, editor) { return editor.getData(); }
+  }
+});
+
+if (stored) {
+  Object.keys(stored.data || {}).forEach(function (key) { editor.setData(key, stored.data[key]); });
+} else {
+  editor.getPlugin('content-meta').set({
+    slug: 'demo-page', excerpt: 'Saved from the browser', tags: ['Example']
+  });
+}
+
+await editor.save();   // posts content and data, then updates the ETag</code></pre>
+</main>
+
+<script src="../../js/auroradocs.js"></script>
+<script src="../../js/aurora-format.js"></script>
+<script src="../../js/aurora-sanitize.js"></script>
+<script src="../../js/aurora-tables.js"></script>
+<script src="../../js/aurora-col-resize.js"></script>
+<script src="../../js/aurora-search.js"></script>
+<script src="../../js/aurora-wordcount.js"></script>
+<script src="../../js/aurora-image-resize.js"></script>
+<script src="../../js/aurora-image-slots.js"></script>
+<script src="../../js/aurora-alt-prompt.js"></script>
+<script src="../../js/aurora-ui.js"></script>
+<script src="../../vendor/aurorabox.min.js"></script>
+<script src="../../js/aurora-modals.js"></script>
+<script src="../../js/aurora-commands.js"></script>
+<script src="../../js/aurora-extras.js"></script>
+<script src="../../js/aurora-field.js"></script>
+<script src="../../plugins/content-meta/aurora-content-meta.js"></script>
+<script>
+(function () {
+  var status = document.getElementById('status');
+  var note = document.getElementById('host-note');
+  var PAGE_ID = 'demo-page';
+  var INITIAL = '<h2>Saved from the browser</h2>' +
+    '<p>Change this text, then press <strong>Save page</strong>. The body and the ' +
+    '<code>cms.*</code> data go to the host in one request.</p>';
+
+  function say(text) { status.textContent = text; }
+
+  fetch('/api/pages/' + PAGE_ID).then(function (res) {
+    // A plain static server answers 404 with HTML; the host answers JSON, even for a missing page.
+    if (!/application\/json/.test(res.headers.get('content-type') || '')) {
+      throw new Error('this is not the CMS host');
+    }
+    if (!res.ok && res.status !== 404) throw new Error('the host answered ' + res.status);
+    var etag = res.ok ? res.headers.get('ETag') : null;
+    return res.ok ? res.json().then(function (body) { return { page: body.page, etag: etag }; })
+      : { page: null, etag: null };
+  }).then(function (stored) {
+    return AuroraDocs.create('#editor', {
+      id: PAGE_ID,
+      plugins: ['content-meta'],
+      iconPath: '../../icons/', langPath: '../../lang/',
+      initialContent: stored.page ? stored.page.html : INITIAL,
+      save: {
+        url: '/api/pages/' + PAGE_ID,
+        method: 'POST',
+        etag: stored.etag,
+        data: function (html, editor) { return editor.getData(); }
+      }
+    }).then(function (editor) {
+      window.editor = editor;
+      if (stored.page) {
+        Object.keys(stored.page.data || {}).forEach(function (key) {
+          editor.setData(key, stored.page.data[key]);
+        });
+      } else {
+        editor.getPlugin('content-meta').set({
+          slug: PAGE_ID, excerpt: 'Saved from the browser', tags: ['Example']
+        });
+      }
+      say(stored.page ? 'Loaded the stored page. Edit it, then save.'
+        : 'Ready. Edit the page, then save it.');
+      return stored.page;
+    });
+  }).catch(function () {
+    note.className = 'show';
+    say('Cannot reach the host at this address.');
+  });
+
+  document.getElementById('save').onclick = function () {
+    if (!window.editor) return;
+    say('Saving…');
+    window.editor.save().then(function () {
+      return fetch('/api/pages/' + PAGE_ID);
+    }).then(function (res) {
+      if (!res.ok) throw new Error('the host answered ' + res.status);
+      return res.json();
+    }).then(function (body) {
+      var keys = Object.keys(body.page.data || {});
+      say('Saved at ' + body.page.updatedAt + ' · cms keys: ' + (keys.join(', ') || 'none'));
+    }).catch(function (error) {
+      say('Not saved: ' + error.message);
+    });
+  };
+
+  document.getElementById('stored').onclick = function () {
+    say('Reading…');
+    fetch('/api/pages/' + PAGE_ID).then(function (res) {
+      if (!res.ok) throw new Error('the host answered ' + res.status);
+      return res.json();
+    }).then(function (body) {
+      say(JSON.stringify(body.page, null, 2));
+    }).catch(function (error) {
+      say('Could not read the page: ' + error.message);
+    });
+  };
+})();
+</script>
+</body>
+</html>
