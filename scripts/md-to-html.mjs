@@ -168,9 +168,13 @@ export function documentPage({ title, body, nav, toc = '', prevNext = '', meta =
   .skip { position: absolute; left: -9999px; top: 0; z-index: 10; background: var(--bg); color: var(--fg); padding: .6rem 1rem; border: 1px solid var(--line); border-radius: 0 0 8px 0; }
   .skip:focus { left: 0; }
   body > nav { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: .35rem 1rem; align-items: center; padding: .6rem 1.25rem; background: var(--bg); border-bottom: 1px solid var(--line); }
-  body > nav a { color: var(--fg); text-decoration: none; font-size: 14px; }
+  body > nav a { color: var(--fg); text-decoration: none; font-size: 14px; white-space: nowrap; }
   body > nav a[aria-current] { color: var(--accent); font-weight: 600; }
   body > nav .brand { margin-right: auto; font-weight: 700; }
+  body > nav details { position: relative; }
+  body > nav summary { cursor: pointer; font-size: 14px; white-space: nowrap; }
+  body > nav summary[aria-current] { color: var(--accent); font-weight: 600; }
+  body > nav details > div { position: absolute; top: calc(100% + .5rem); right: 0; z-index: 5; display: flex; flex-direction: column; gap: .15rem; min-width: 11rem; padding: .4rem; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px rgba(0, 0, 0, .14); }
   main { max-width: 900px; margin: 0 auto; padding: 1.5rem 1.25rem 5rem; }
   h1 { font-size: 2rem; line-height: 1.2; margin: 1.5rem 0 .75rem; }
   h2 { font-size: 1.4rem; margin: 2.25rem 0 .5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
@@ -222,9 +226,10 @@ export function documentPage({ title, body, nav, toc = '', prevNext = '', meta =
   [data-tooltip] { position: relative; }
   [data-tooltip]:hover::after, [data-tooltip]:focus-visible::after { content: attr(data-tooltip); position: absolute; left: 50%; top: calc(100% + 6px); transform: translateX(-50%); padding: .25rem .45rem; border-radius: 5px; background: #111827; color: #fff; font-size: 12px; line-height: 1.3; white-space: nowrap; z-index: 50; pointer-events: none; }
   @media (max-width: 640px) {
-    body > nav { flex-wrap: nowrap; overflow-x: auto; gap: .35rem .9rem; }
+    body > nav { gap: .35rem .9rem; }
     body > nav .brand { margin-right: 0; }
-    body > nav a { white-space: nowrap; }
+    /* A menu stays in the page flow here: an absolutely placed panel would be cut off at the edge. */
+    body > nav details > div { position: static; margin-top: .4rem; box-shadow: none; }
     .toc ol { columns: 1; }
     .prev-next a { max-width: 100%; }
   }
@@ -239,6 +244,11 @@ export function documentPage({ title, body, nav, toc = '', prevNext = '', meta =
     .table-wrap, pre { overflow: visible; }
   }
 `;
+  // Every page carries this CSS in its own bytes, so it is compacted here while the template stays
+  // readable. Comments are dropped and whitespace next to a rule character goes; quoted text keeps
+  // its spaces, and `calc()` keeps the spaces around its operator.
+  const compactCss = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ')
+    .replace(/\s*([{};:,])\s*/g, '$1').trim();
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -247,7 +257,7 @@ export function documentPage({ title, body, nav, toc = '', prevNext = '', meta =
 <title>${escapeHtml(title)} · AuroraDocs</title>
 <link rel="icon" href="${base}favicon.svg" type="image/svg+xml">${head ? '\n' + head : ''}
 <style>
-${css}
+${compactCss}
 </style>
 </head>
 <body>

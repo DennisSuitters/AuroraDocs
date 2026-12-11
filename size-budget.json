@@ -9083,7 +9083,7 @@
       },
       "theming.html": {
         "htmlKB": {
-          "ceiling": 26.7,
+          "ceiling": 26.2,
           "floor": 0.3,
           "history": [
             {
@@ -9127,6 +9127,12 @@
               "ceiling": 26.7,
               "measured": 25.93,
               "reason": "the CMS jobs link in the page navigation"
+            },
+            {
+              "date": "2026-12-11",
+              "ceiling": 26.2,
+              "measured": 25.46,
+              "reason": "the CMS jobs link moved into a group, so the old ceiling fits again"
             }
           ]
         }
@@ -9425,7 +9431,7 @@
       },
       "compatibility.html": {
         "htmlKB": {
-          "ceiling": 23.1,
+          "ceiling": 22.6,
           "floor": 0.3,
           "history": [
             {
@@ -9475,6 +9481,12 @@
               "ceiling": 23.1,
               "measured": 22.33,
               "reason": "the CMS jobs link in the page navigation"
+            },
+            {
+              "date": "2026-12-11",
+              "ceiling": 22.6,
+              "measured": 21.86,
+              "reason": "the CMS jobs link moved into a group, so the old ceiling fits again"
             }
           ]
         }

@@ -115,17 +115,44 @@ if (reusableBuild()) process.exit(0);
 
 /* ---------- navigation ---------- */
 
+// The footer already names the version, so the bar does not repeat it.
 const VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
-const VERSION_TAG = '<span style="color:var(--muted);font-size:13px">v' + escapeHtml(VERSION) + '</span>';
+
+// Three page groups keep the navigation to one row on a desktop screen: a flat list of 28 links
+// wrapped to several rows and scrolled sideways on a phone. Every link stays inside the nav, so the
+// docs-site check still finds each page, and <details> opens without a script. A group is drawn at
+// the position of its last page in the manifest, so More sits near the end.
+const NAV_GROUPS = [
+  { label: 'Plugins', targets: ['plugins.html', 'plugin-guide.html', 'plugin-reference.html'] },
+  { label: 'CMS', targets: ['cms.html', 'cms-operations.html'] },
+  { label: 'More', targets: ['files.html', 'theming.html', 'shortcuts.html', 'recipes.html',
+    'compatibility.html', 'troubleshooting.html', 'a11y.html', 'a11y-statement.html',
+    'migrating.html', 'translating.html', 'changelog.html', 'security.html', 'developing.html'] }
+];
+const groupOfTarget = new Map();
+for (const group of NAV_GROUPS) for (const target of group.targets) groupOfTarget.set(target, group);
+const navLink = (page) => '<a href="' + page.target + '">' + escapeHtml(page.label) + '</a>';
 
 /** `base` is the prefix back to the project root: empty at the root, '../../' in a plugin folder. */
 const NAV = '<a class="brand" href="docs.html">AuroraDocs</a>' +
-  DOC_PAGES.map((page) => '<a href="' + page.target + '">' + escapeHtml(page.label) + '</a>').join('') +
-  '<a href="index.html">Editor</a>' + VERSION_TAG;
+  DOC_PAGES.map((page) => {
+    const group = groupOfTarget.get(page.target);
+    if (!group) return navLink(page);
+    const members = DOC_PAGES.filter((other) => groupOfTarget.get(other.target) === group);
+    if (page !== members[members.length - 1]) return '';
+    return '<details><summary>' + escapeHtml(group.label) + '</summary>' +
+      '<div>' + members.map(navLink).join('') + '</div></details>';
+  }).join('') +
+  '<a href="index.html">Editor</a>';
 
 const navFor = (page, base = '') => {
-  const nav = base ? NAV.replace(/href="(?!https?:|#)/g, 'href="' + base) : NAV;
-  return nav.replace('<a href="' + base + page + '">', '<a href="' + base + page + '" aria-current="page">');
+  let nav = base ? NAV.replace(/href="(?!https?:|#)/g, 'href="' + base) : NAV;
+  nav = nav.replace('<a href="' + base + page + '">', '<a href="' + base + page + '" aria-current="page">');
+  const group = groupOfTarget.get(page);
+  return group
+    ? nav.replace('<summary>' + escapeHtml(group.label) + '</summary>',
+      '<summary aria-current="true">' + escapeHtml(group.label) + '</summary>')
+    : nav;
 };
 
 /** The reading order for previous/next links (search is a tool, not a chapter). */
