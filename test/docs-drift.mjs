@@ -432,5 +432,24 @@ check('the generated-page table names every page in the manifest',
   tableStart >= 0 && missingPages.length === 0,
   tableStart < 0 ? 'the table is missing from docs/DEVELOPING.md' : 'docs/DEVELOPING.md does not name: ' + missingPages.join(', '));
 
+/* ---------- the README page list ---------- */
+
+// README.md says which pages `npm run docs` writes. It fell behind the manifest: `cms.html`, the
+// plugin guide and reference, `files.html` and the new `cms-operations.html` were built but not
+// named. The same manifest the build uses is the truth here, so a page cannot be added without a
+// mention in the list a reader starts from.
+const docsStart = README.indexOf('\n## Documentation on localhost');
+const docsEnd = README.indexOf('\n###', docsStart + 1);
+const readmePageNames = new Set();
+if (docsStart >= 0 && docsEnd > docsStart) {
+  for (const m of README.slice(docsStart, docsEnd).matchAll(/`([a-z0-9-]+\.html)`/g)) readmePageNames.add(m[1]);
+}
+const absentFromReadme = DOC_PAGES.map((page) => page.target).filter((target) => !readmePageNames.has(target));
+check('the README documentation list names every page in the manifest',
+  docsStart >= 0 && absentFromReadme.length === 0,
+  docsStart < 0
+    ? 'the "Documentation on localhost" section is missing from README.md'
+    : 'README.md does not name: ' + absentFromReadme.join(', '));
+
 console.log(ok + '/' + total + ' documentation drift checks pass');
 process.exit(ok === total ? 0 : 1);
