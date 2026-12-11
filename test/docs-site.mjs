@@ -497,21 +497,23 @@ check('printing keeps the source footer visible',
 await p.emulateMedia({ media: 'screen' });
 
 // A phone gets a wrapped bar, not a sideways scrollbar that hides links, and each group keeps its
-// own links. The closed panels do not widen the bar.
+// own links. The closed panels do not widen the bar. The builder draws the same bar.
 await p.setViewportSize({ width: 360, height: 780 });
-await p.goto(BASE + '/docs.html', { waitUntil: 'load' });
-const narrowNav = await p.evaluate(() => {
-  const nav = document.querySelector('nav[aria-label="Documentation"]');
-  const groups = [...nav.querySelectorAll('details')];
-  return {
-    overflow: nav.scrollWidth - nav.clientWidth,
-    groups: groups.length,
-    links: groups.map((group) => group.querySelectorAll('div a').length)
-  };
-});
-check('the navigation wraps at phone width and keeps its links in groups',
-  narrowNav.overflow <= 1 && narrowNav.groups === 3 && narrowNav.links.every((n) => n >= 2),
-  JSON.stringify(narrowNav));
+for (const target of ['docs.html', 'builder.html']) {
+  await p.goto(BASE + '/' + target, { waitUntil: 'load' });
+  const narrowNav = await p.evaluate(() => {
+    const nav = document.querySelector('nav[aria-label="Documentation"]');
+    const groups = [...nav.querySelectorAll('details')];
+    return {
+      overflow: nav.scrollWidth - nav.clientWidth,
+      groups: groups.length,
+      links: groups.map((group) => group.querySelectorAll('div a').length)
+    };
+  });
+  check(target + ' wraps its navigation at phone width and keeps its links in groups',
+    narrowNav.overflow <= 1 && narrowNav.groups === 3 && narrowNav.links.every((n) => n >= 2),
+    JSON.stringify(narrowNav));
+}
 await p.setViewportSize({ width: 1280, height: 900 });
 
 // The demo page is the way in: its documentation link must reach the guide.

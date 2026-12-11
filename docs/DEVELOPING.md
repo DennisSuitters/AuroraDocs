@@ -112,7 +112,7 @@ fields, the skeleton at `plugins/_template/plugin.js`, demo content in `scripts/
 per-plugin import paths and the checks — is in `docs/PLUGINS.md` (rendered as `plugin-guide.html`).
 
 `index.html` and `playground.html` are hand-written demo pages, and `builder.html` has its own
-generator. Everything else in that table is generated and is not tracked in git.
+generator (its bar draws the same manifest menus). Everything else in that table is generated and is not tracked in git.
 
 ### One page set, one navigation
 

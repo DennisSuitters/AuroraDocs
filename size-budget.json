@@ -9675,7 +9675,7 @@
       },
       "builder.html": {
         "htmlKB": {
-          "ceiling": 24,
+          "ceiling": 24.6,
           "floor": 0.2,
           "history": [
             {
@@ -9731,6 +9731,12 @@
               "ceiling": 24,
               "measured": 22.9,
               "reason": "the eight CMS follow-up plugins, their pages and docs"
+            },
+            {
+              "date": "2026-12-11",
+              "ceiling": 24.6,
+              "measured": 24.25,
+              "reason": "the builder bar draws the shared page menus"
             }
           ]
         },
