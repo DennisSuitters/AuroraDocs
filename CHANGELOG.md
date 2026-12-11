@@ -312,6 +312,8 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `docs/MIGRATING.md` and `examples/web-component.html`.
 
 ### Build and tests
+- The CMS jobs have their own page: `cms-operations.html` (from `docs/CMS-OPERATIONS.md`) covers the index, redirect and publish jobs, and the README names every generated page. `test/docs-drift.mjs` fails when a page in the manifest is missing from that list.
+- The examples are easier to find and follow: the gallery links the browser save page and lists the two server example folders, the TODO example's published list follows the editor, and `--site` refuses dot files and `node_modules`. New checks cover those refusals, the pre-ticked catalog, the live published list, the server-rendered tick and axe after a click.
 - Size budget: `changelog.html` htmlKB ceiling raised to 319.5 KB (the changelog records the TODO list size raises).
 - Size budget: `plugin-reference.html` htmlKB ceiling raised to 145.5 KB (the checklist section documents the TODO example).
 - Size budget: `features.html` htmlKB ceiling raised to 20 KB (the plugin list now names all 48 files).
