@@ -238,7 +238,8 @@ export const DEMOS = {
   },
   checklist: {
     html: '<h2>Checklist</h2><p>Use the <strong>Checklist</strong> button to start a task list. ' +
-      'Click a box to tick it; Enter adds the next item and Backspace removes an empty one.</p>' +
+      'Click a box to tick it; Enter adds the next item and Backspace removes an empty one. ' +
+      'One item below starts ticked, so the strike-through is visible straight away.</p>' +
       '<ul class="ad-checklist">' +
       '<li class="ad-checklist-item"><label><input type="checkbox" checked> Write the release notes</label></li>' +
       '<li class="ad-checklist-item"><label><input type="checkbox"> Publish the page</label></li>' +

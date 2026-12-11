@@ -22,20 +22,8 @@ in an empty item removes it.</p>
 through. A published page therefore needs <code>plugins/checklist/aurora-checklist.css</code> and no
 script or backend change.</p>
 
-<p class="label">TODO list</p>
+<p class="label">Editor</p>
 <div id="editor"></div>
-
-<h2>Published page</h2>
-<p>The same saved HTML on a page with no editor. The plugin stylesheet alone draws the boxes and
-strikes a ticked item through. A click changes only this view; nothing is saved.</p>
-<div class="ao-published">
-  <h3>Release checklist</h3>
-  <ul class="ad-checklist">
-    <li class="ad-checklist-item"><label><input type="checkbox" checked> Write the release notes</label></li>
-    <li class="ad-checklist-item"><label><input type="checkbox"> Check the links</label></li>
-    <li class="ad-checklist-item"><label><input type="checkbox"> Publish the page</label></li>
-  </ul>
-</div>
 
 <h2>Try it</h2>
 <div class="panel">
@@ -44,6 +32,17 @@ strikes a ticked item through. A click changes only this view; nothing is saved.
     <button type="button" id="btn-html">Show saved HTML</button>
   </div>
   <div class="log" id="log" role="status" aria-live="polite">Ready. Click a box to tick it, or insert a new list.</div>
+</div>
+
+<h2>Published page</h2>
+<p>This is the saved HTML on a page with no editor. The plugin stylesheet alone draws the boxes and
+strikes a ticked item through. A click changes only this view; nothing is saved.</p>
+<div class="ao-published">
+  <ul class="ad-checklist">
+    <li class="ad-checklist-item"><label><input type="checkbox" checked> Write the release notes</label></li>
+    <li class="ad-checklist-item"><label><input type="checkbox"> Check the links</label></li>
+    <li class="ad-checklist-item"><label><input type="checkbox"> Publish the page</label></li>
+  </ul>
 </div>
 
 <h2 id="setup">Code</h2>
