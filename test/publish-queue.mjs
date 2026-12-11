@@ -2,8 +2,9 @@
 // The dialog is also measured at phone width in both themes with two rows and with 200 rows,
 // because an operator reads it on a phone and the list height follows the window height.
 import { chromium } from 'playwright-core';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,6 +31,7 @@ const mixed = [
   { id: 'past', title: 'Duplicate id', publishAt: '2031-01-01T10:00:00Z', status: 'scheduled' },
   { id: 'baddate', title: 'Bad date', publishAt: 'soon', status: 'scheduled' },
   { id: 'localdate', title: 'No zone', publishAt: '2030-01-01T10:00:00' },
+  { id: 'impossible', title: 'Impossible date', publishAt: '2026-02-30T10:00:00Z' },
   { id: 'bad id', title: 'Bad id', publishAt: '2030-01-01T10:00:00Z' },
   { id: 'notitle', publishAt: '2030-01-01T10:00:00Z' },
   { id: 'badurl', title: 'Bad URL', publishAt: '2030-01-01T10:00:00Z', url: 'javascript:alert(1)' },
@@ -121,6 +123,94 @@ note('the status badge shows the due count', badge.exists && badge.text === '2' 
   JSON.stringify(badge));
 note('the status badge carries its styles', badge.styled === '12px', JSON.stringify(badge));
 
+// A failed later read keeps the count, but the badge must say the list may be old.
+let staleFail = false;
+await p.route('**/pq-stale/index.json', (route) => route.fulfill(staleFail
+  ? { status: 500, contentType: 'application/json', body: '{}' }
+  : { status: 200, contentType: 'application/json',
+    body: JSON.stringify([{ id: 'stale1', title: 'Stale one', publishAt: '2020-01-01T10:00:00Z', status: 'scheduled' }]) }));
+await createEditor('pq-stale', { pluginOptions: { publishQueue: { index: BASE + '/pq-stale/index.json' } } });
+await p.waitForFunction(() => {
+  const node = document.querySelector('#pq-stale .aurora-pq-badge');
+  return node && node.textContent === '1';
+}, null, { timeout: 5000 }).catch(() => {});
+await p.waitForTimeout(1100);
+staleFail = true;
+await p.evaluate(() => window.dispatchEvent(new Event('focus')));
+await p.waitForFunction(() => /out of date/i.test((document.querySelector('#pq-stale .aurora-pq-badge') || {}).title || ''),
+  null, { timeout: 4000 }).catch(() => {});
+const staleBadge = await p.evaluate(() => {
+  const node = document.querySelector('#pq-stale .aurora-pq-badge');
+  return { text: node.textContent, hidden: node.hidden, title: node.title, color: node.style.color };
+});
+note('a failed badge refresh keeps the count and marks the list old',
+  staleBadge.text === '1' && staleBadge.hidden === false && /out of date/i.test(staleBadge.title)
+  && !!staleBadge.color, JSON.stringify(staleBadge));
+await p.waitForTimeout(1100);
+staleFail = false;
+await p.evaluate(() => window.dispatchEvent(new Event('focus')));
+await p.waitForFunction(() => !/out of date/i.test((document.querySelector('#pq-stale .aurora-pq-badge') || {}).title || ''),
+  null, { timeout: 4000 }).catch(() => {});
+const freshBadge = await p.evaluate(() => {
+  const node = document.querySelector('#pq-stale .aurora-pq-badge');
+  return { title: node.title, color: node.style.color };
+});
+note('a later read clears the old mark', !/out of date/i.test(freshBadge.title) && !freshBadge.color,
+  JSON.stringify(freshBadge));
+
+// One real loop: the worker's --update-queue write is the file the dialog reads next.
+const hook = createServer((req, res) => {
+  req.resume();
+  req.on('end', () => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end('{"ok":true}');
+  });
+});
+await new Promise((resolve) => hook.listen(0, '127.0.0.1', resolve));
+const workerDir = mkdtempSync(path.join(tmpdir(), 'ad-pq-worker-'));
+const workerQueue = path.join(workerDir, 'queue.json');
+writeFileSync(workerQueue, JSON.stringify([
+  { id: 'wq1', title: 'Worker due', publishAt: '2020-01-01T10:00:00Z', status: 'scheduled', url: '/wq1/' },
+  { id: 'wq2', title: 'Worker later', publishAt: '2035-01-01T10:00:00Z', status: 'scheduled' }
+]));
+await p.route('**/pq-worker/index.json', (route) => route.fulfill({
+  status: 200, contentType: 'application/json', body: readFileSync(workerQueue, 'utf8')
+}));
+await createEditor('pq-worker', { pluginOptions: { publishQueue: { index: BASE + '/pq-worker/index.json' } } });
+await p.waitForFunction(() => {
+  const node = document.querySelector('#pq-worker .aurora-pq-badge');
+  return node && node.textContent === '1' && node.hidden === false;
+}, null, { timeout: 5000 }).catch(() => {});
+// Run it without blocking this process: the hook server below lives in this same event loop.
+const workerOut = await new Promise((resolve, reject) => {
+  const child = spawn(process.execPath, [WORKER, '--queue', workerQueue,
+    '--endpoint', 'http://127.0.0.1:' + hook.address().port + '/api/publish',
+    '--state', path.join(workerDir, 'state.json'), '--update-queue',
+    '--now', '2026-01-01T00:00:00Z'], { stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = '', err = '';
+  child.stdout.on('data', (chunk) => { out += chunk; });
+  child.stderr.on('data', (chunk) => { err += chunk; });
+  child.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error('exit ' + code + ' ' + out + err))));
+});
+const written = JSON.parse(readFileSync(workerQueue, 'utf8'));
+const cleared = await p.evaluate(async () => {
+  await window.eds['pq-worker'].getPlugin('publish-queue').refresh();
+  const node = document.querySelector('#pq-worker .aurora-pq-badge');
+  return { text: node.textContent, hidden: node.hidden };
+});
+note('the worker marks an entry published and the badge clears on the next read',
+  /QUEUE wq1  marked published/.test(workerOut) && written[0].status === 'published'
+  && written[1].status === 'scheduled'
+  && cleared.text === '0' && cleared.hidden === true,
+  JSON.stringify({ out: workerOut.trim(), written, cleared }));
+await p.evaluate(() => window.eds['pq-worker'].runCommand('publishQueue'));
+await p.waitForSelector('.aurora-pq-due', { timeout: 5000 });
+const workerDueText = await p.evaluate(() => (document.querySelector('.aurora-pq-due') || {}).textContent || '');
+note('the dialog shows no due entry after the worker runs', /0/.test(workerDueText), workerDueText);
+await p.click('.aurora-dialog-foot .aurora-secondary');
+await new Promise((resolve) => hook.close(resolve));
+rmSync(workerDir, { recursive: true, force: true });
+
 const noNotify = await p.evaluate(() => window.eds['pq-test'].getPlugin('publish-queue').notify());
 note('notify() is false with no endpoint and sends nothing', noNotify === false && posts === 0, 'posts=' + posts);
 
@@ -156,7 +246,7 @@ note('the due and later groups have their own headings in that order',
   && dialog.heads[1].text === 'Later' && !dialog.heads[1].hidden, JSON.stringify(dialog.heads));
 note('a published entry is hidden by default and the note says so',
   dialog.publishedShown === false && /1 published entry is hidden/.test(dialog.skipped), JSON.stringify(dialog.skipped));
-note('the note reports the rows the index had to skip', /6 entries were skipped/.test(dialog.skipped), dialog.skipped);
+note('the note reports the rows the index had to skip', /7 entries were skipped/.test(dialog.skipped), dialog.skipped);
 note('a row with a URL links to its page', dialog.link === '/blog/past/', dialog.link);
 note('a row says how far its time is from now', dialog.relative === true);
 note('the dialog names the time zone it shows', dialog.zone !== '', dialog.zone);
@@ -168,8 +258,9 @@ const detail = await p.evaluate(() => ({
 note('the dialog names the index and when it was read',
   /pq-fixture\/index\.json/.test(detail.source) && /^Read from /.test(detail.source), detail.source);
 note('the skipped rows are named with their reason',
-  /6/.test(detail.droppedTitle) && detail.dropped.length === 6
+  /7/.test(detail.droppedTitle) && detail.dropped.length === 7
   && detail.dropped.some((row) => /baddate/.test(row) && /missing date/.test(row))
+  && detail.dropped.some((row) => /impossible/.test(row) && /missing date/.test(row))
   && detail.dropped.some((row) => /badurl/.test(row) && /unsafe address/.test(row)),
   JSON.stringify(detail));
 note('the count line is a polite live region', await p.evaluate(() => {

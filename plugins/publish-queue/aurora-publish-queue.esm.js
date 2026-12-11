@@ -9,8 +9,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  *
  * Index: [{ id, title, publishAt, status?, url?, publishedAt? }]. `publishAt` is an ISO date-time with a zone
  * (`Z` or `+hh:mm`); a value with no zone is read in the reader's own zone, so two operators would
- * disagree on what is due, and such a row is dropped. An entry with a bad id, title, date or URL,
- * or a duplicate id, is also dropped. Unknown statuses are treated as scheduled.
+ * disagree on what is due, and such a row is dropped. A day that does not exist, such as
+ * 2026-02-30, is dropped too: the browser would quietly move it to March. An entry with a bad id,
+ * title, date or URL, or a duplicate id, is also dropped. Unknown statuses are treated as scheduled.
  *
  * Options (pluginOptions.publishQueue): `index`, `endpoint`, `timeZone` (an IANA name for the
  * times the dialog shows), `refreshMs` (re-read the index while the dialog is open; 0 is off),
@@ -30,8 +31,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  * The dialog shows the index it read and when, warns when the browser clock differs from the
  * server's `Date` header, names an invalid time zone, names the rows the index dropped, and keeps
  * its due count current while it stays open. The badge warns when the index cannot be read and
- * names the next due time as a fixed local time, so the text does not age. The filter can show
- * the overdue rows on their own.
+ * names the next due time as a fixed local time, so the text does not age. A failed later read
+ * keeps the count but marks it old, so a stale number is not mistaken for a fresh one. The filter
+ * can show the overdue rows on their own.
  *
  * API (editor.getPlugin('publish-queue')): list(), due(now?), refresh(), notify(). A failed read
  * resolves `null`, not an empty list, so a host can tell it apart from "nothing is due".
@@ -196,6 +198,24 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
   function hasZone(value) { return typeof value === 'string' && ZONE.test(value.trim()); }
 
+  /**
+   * The ms of a date-time, or NaN when its calendar day does not exist. Date.parse moves
+   * 2026-02-30 to March, so the day is checked against the month before the value is trusted.
+   */
+  function realTime(value) {
+    if (typeof value !== 'string') return NaN;
+    var at = Date.parse(value.trim());
+    if (isNaN(at)) return NaN;
+    var match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim());
+    if (match) {
+      var year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+      var leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+      var days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+      if (!days || day < 1 || day > days) return NaN;
+    }
+    return at;
+  }
+
   /** The rows, their sort, and the rows the index had to drop with the reason. */
   function normalise(data) {
     var rows = AuroraContentIndex.rows(data, 'items');
@@ -212,18 +232,20 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       if (!safeId(row.id)) { drop(row, 'id'); return; }
       if (seen[String(row.id).toLowerCase()]) { drop(row, 'duplicate'); return; }
       if (typeof row.title !== 'string' || !row.title.trim()) { drop(row, 'title'); return; }
-      if (!hasZone(row.publishAt) || isNaN(Date.parse(row.publishAt))) { drop(row, 'date'); return; }
+      var when = realTime(row.publishAt);
+      if (!hasZone(row.publishAt) || isNaN(when)) { drop(row, 'date'); return; }
       if (!safeUrl(row.url)) { drop(row, 'url'); return; }
       seen[String(row.id).toLowerCase()] = true;
       var entry = {
         id: String(row.id),
         title: text(row.title, 120),
-        publishAt: new Date(Date.parse(row.publishAt)).toISOString(),
+        publishAt: new Date(when).toISOString(),
         status: STATUSES.indexOf(row.status) >= 0 ? row.status : 'scheduled'
       };
       if (row.url) entry.url = String(row.url).trim();
-      if (hasZone(row.publishedAt) && !isNaN(Date.parse(row.publishedAt))) {
-        entry.publishedAt = new Date(Date.parse(row.publishedAt)).toISOString();
+      var wentOut = realTime(row.publishedAt);
+      if (hasZone(row.publishedAt) && !isNaN(wentOut)) {
+        entry.publishedAt = new Date(wentOut).toISOString();
       }
       items.push(entry);
     });
@@ -297,6 +319,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       }, configured, opts || {});
       var t = function (key, vars) { return ed.t(key, vars); };
       var queue = null;
+      // A failed read after a good one leaves the old count in place, but it must not look current.
+      var stale = false;
       var lastSent = cfg.endpoint ? storedSent(cfg.endpoint) : '';
       var lastNotifyError = '';
       var notifyMs = Math.max(250, Number(cfg.notifyMs) || 10000);
@@ -315,6 +339,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
       var index = AuroraContentIndex.source(function () { return AuroraContentIndex.read(cfg.index); }, function (data) {
         queue = normalise(data);
+        stale = false;
         var at = index.at(), serverAt = index.serverAt();
         clockOffset = at && serverAt ? serverAt - at : 0;
         paintBadge();
@@ -407,12 +432,13 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         var title = t('publishQueueDue', { count: count });
         if (overdue) title += ' · ' + t('publishQueueOverdueCount', { count: overdue });
         // A fixed time does not go stale while the badge waits for the entry, unlike 'in 2 hours'.
-        if (next) title += ' · ' + t('publishQueueNextDue', { time: when(new Date(next).toISOString()) });
+        if (next) title += ' · ' + t('publishQueueNextDue', { time: when(next) });
+        if (stale) title = t('publishQueueSourceOld') + ' ' + title;
         badge.textContent = String(count);
         badge.hidden = count === 0;
         badge.title = title;
         badge.setAttribute('aria-label', title);
-        badge.style.color = '';
+        badge.style.color = stale ? 'var(--aurora-dirty, #9a5200)' : '';
         scheduleBadge(next);
       }
 
@@ -435,7 +461,12 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         var at = Date.now();
         if (at - lastFocusRead < 1000) return;
         lastFocusRead = at;
-        index.refresh().then(function (value) { if (!value) paintBadge(); });
+        index.refresh().then(function (value) {
+          if (value) return;
+          // Keep the last count, but say it may be out of date until a read succeeds.
+          stale = true;
+          paintBadge();
+        });
       }
       function onVisible() { if (!document.hidden) checkForChanges(); }
       window.addEventListener('focus', checkForChanges);

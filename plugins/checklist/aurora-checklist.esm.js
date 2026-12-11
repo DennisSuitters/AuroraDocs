@@ -7,7 +7,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 /* Plugin: checklist. Adds a Checklist button that inserts a task list, and turns a clicked box
  * into the saved `checked` attribute.
  *
- * Markup: <ul class="ad-checklist"><li class="ad-checklist-item"><input type="checkbox"> Task</li></ul>
+ * Markup: <ul class="ad-checklist"><li class="ad-checklist-item"><label><input type="checkbox"> Task</label></li></ul>
  * The box is a real checkbox, so a published page needs no script. The editor draws it as an empty
  * outline until it is ticked, in every theme: a native checkbox in a dark theme is a solid square.
  * Load plugins/checklist/aurora-checklist.css where the saved HTML is shown.
@@ -57,8 +57,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
       function itemNode() {
         var li = make('li', { class: 'ad-checklist-item' });
-        li.appendChild(make('input', { type: 'checkbox' }));
-        li.appendChild(document.createTextNode(' '));
+        var label = make('label', {});
+        label.appendChild(make('input', { type: 'checkbox' }));
+        label.appendChild(document.createTextNode(' '));
+        li.appendChild(label);
         return li;
       }
 
@@ -79,8 +81,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
       function caretIn(node, atEnd) {
         if (!node) return;
+        // The item text sits inside the label, so the caret goes there and the box keeps its name.
+        var target = node.querySelector && node.querySelector('label') || node;
         var range = document.createRange();
-        range.selectNodeContents(node);
+        range.selectNodeContents(target);
         range.collapse(!atEnd);
         var sel = window.getSelection();
         sel.removeAllRanges();

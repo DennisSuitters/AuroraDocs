@@ -56,7 +56,7 @@ The Blocks picker is the `snippets` plugin, not the `blocks` plugin: its source 
 | `code-lang` | `plugins/code-lang/aurora-code-lang.js` | — | `markdown-reference-de`, `new-plugins` |
 | `cell-style` | `plugins/cell-style/aurora-cell-style.js` | — | `markdown-reference-de`, `new-plugins` |
 | `toc` | `plugins/toc/aurora-toc.js` | — | `markdown-reference-de`, `new-plugins` |
-| `checklist` | `plugins/checklist/aurora-checklist.js` | — | — |
+| `checklist` | `plugins/checklist/aurora-checklist.js` | — | `todo-list` |
 | `outline` | `plugins/outline/aurora-outline.js` | — | — |
 | `offline` | `plugins/offline/aurora-offline.js` | — | — |
 | `revisions` | `plugins/revisions/aurora-revisions.js` | — | `markdown-reference-de`, `new-plugins`, `revisions-server` |
@@ -614,19 +614,26 @@ Plugin methods: `toMarkdown()` returns the content as Markdown, `fromMarkdown(md
 
 ### Checklist plugin
 
-`checklist` adds a **Checklist** button. It inserts a task list of three empty items, each with a
-  real checkbox. Enter inside an item adds the next one, Backspace in an empty item removes it, and
-  a tick is written back to the saved HTML as `checked`:
+`checklist` is the TODO list plugin. It adds a **Checklist** button that inserts a task list of
+  three empty items, each with a real checkbox. Enter inside an item adds the next one, Backspace in
+  an empty item removes it, and a tick is written back to the saved HTML as `checked`:
 
 ```html
-<ul class="ad-checklist"><li class="ad-checklist-item"><input type="checkbox" checked> Draft</li></ul>
+<ul class="ad-checklist"><li class="ad-checklist-item"><label><input type="checkbox" checked> Draft</label></li></ul>
 ```
 
-A published page needs `plugins/checklist/aurora-checklist.css` for the box; the editor carries the
-  same rules, so an empty box is a white outline and not a filled square. Set
+A published page needs `plugins/checklist/aurora-checklist.css` for the box and the strike-through;
+  the editor carries the same rules, so an empty box is a white outline and not a filled square. A
+  ticked item is struck through from the saved `checked` attribute, so a published page and a
+  reopened document need no script and keep the tick. Set
   `pluginOptions.checklist.items` to change how many items a new list starts with. The API is
   `insert()`, `addItem()` and `items()`, and a tick emits `checklist:change`. The plugin runs in rich
   HTML only: the email profile strips the boxes, so the button is not offered there.
+
+**No backend update is needed.** A tick changes the page HTML and nothing else: the saved record
+  keeps the `checked` attribute, so a CMS saves, loads and publishes a TODO list the same way it
+  saves any other markup. There is no `cms.*` key, no extra request and no database change. The
+  [TODO list example](../examples/todo-list.html) is a working page with one ticked item.
 
 ### Table of contents plugin
 
@@ -1523,7 +1530,8 @@ With `pluginOptions.workflow.lockStatuses` (default `['in-review']`), the editor
   due when its `publishAt` has passed. `publishAt` must be an ISO date-time with a zone
   (`2030-01-01T09:00:00Z` or `2030-01-01T10:00:00+01:00`). A value without a zone would be read in
   the reader's own zone, so two operators would disagree on what is due, and the row is dropped. A
-  row with a bad id, title, URL or date, or a duplicate id, is dropped too. The dialog says how
+  day that does not exist, such as `2026-02-30`, is dropped too: the browser would move it to March.
+  A row with a bad id, title, URL or date, or a duplicate id, is dropped too. The dialog says how
   many rows it skipped and lists each one with the reason (unsafe id, duplicate, missing title,
   missing date or zone, unsafe address). `scripts/publish-worker.mjs` applies the same rules, and a
   check runs both on one fixture, so the queue and the publishing job cannot disagree about which
@@ -1552,7 +1560,9 @@ With `pluginOptions.workflow.lockStatuses` (default `['in-review']`), the editor
   time for **due**, so a laptop with a wrong clock cannot publish early. The badge follows the clock
   with no dialog open, shows `!` when the index cannot be read, and names the next due time as a
   fixed local time, so the text does not age while it waits. A hidden tab does not read the index on the timer, and the badge is read again when the tab
-  comes back, so an entry the host published while the tab was hidden leaves the count.
+  comes back, so an entry the host published while the tab was hidden leaves the count. If that
+  read fails, the badge keeps the last count but marks it old until a read succeeds, so a stale
+  number is not shown as current.
 
   A very large group is capped at `maxRows` (1000 by default); the dialog says how many of how many
   it shows and the search narrows the rest. The cap keeps the DOM small on a queue with thousands of

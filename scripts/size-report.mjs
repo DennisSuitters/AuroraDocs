@@ -623,7 +623,8 @@ function reportDeltas(snap) {
 function syncCounts(text, count) {
   return text
     .replace(/all \d+ plugins/g, 'all ' + count + ' plugins')
-    .replace(/all \d+ plugin files/g, 'all ' + count + ' plugin files');
+    .replace(/all \d+ plugin files/g, 'all ' + count + ' plugin files')
+    .replace(/\b\d+ optional plugins/g, count + ' optional plugins');
 }
 
 /** Growth against the committed baseline, which the per-plugin caps are too coarse to see. */

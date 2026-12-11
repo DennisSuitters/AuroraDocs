@@ -362,6 +362,7 @@ check('the README bundle figures match the files', readmeProblems.length === 0, 
 const shippedCount = (manifest.modules || []).length + (manifest.plugins || []).length;
 const countClaims = [
   ['README', /all (\d+) plugins/, README],
+  ['README', /(\d+) optional plugins/, README],
   ['docs/FILES.md', /all (\d+) plugin files/, FILES]
 ];
 const wrongCounts = countClaims
@@ -372,6 +373,7 @@ const wrongCounts = countClaims
   })
   .filter(Boolean);
 check('the documented plugin count matches the manifest', wrongCounts.length === 0, wrongCounts.join('\n'));
+
 
 /* ---------- changelog claims ---------- */
 

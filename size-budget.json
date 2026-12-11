@@ -5757,7 +5757,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 348.8,
+        "ceiling": 349.2,
         "floor": 2,
         "history": [
           {
@@ -6070,6 +6070,12 @@
             "ceiling": 348.8,
             "measured": 345.79,
             "reason": "the publish queue host loop and clock checks"
+          },
+          {
+            "date": "2026-12-11",
+            "ceiling": 349.2,
+            "measured": 346.95,
+            "reason": "the worker audit, host publish guard and checklist strike-through grew the full bundle"
           }
         ]
       },
@@ -6403,7 +6409,7 @@
         ]
       },
       "raw": {
-        "ceiling": 1329,
+        "ceiling": 1329.9,
         "floor": 4,
         "history": [
           {
@@ -6872,11 +6878,17 @@
             "ceiling": 1329,
             "measured": 1324.12,
             "reason": "the publish queue shows overdue rows, a warning badge, the published time and the next due time"
+          },
+          {
+            "date": "2026-12-11",
+            "ceiling": 1329.9,
+            "measured": 1325.57,
+            "reason": "the worker audit, host publish guard and checklist strike-through grew the full bundle"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 298.2,
+        "ceiling": 298.6,
         "floor": 2,
         "history": [
           {
@@ -7177,6 +7189,12 @@
             "ceiling": 298.2,
             "measured": 295.21,
             "reason": "the publish queue host loop and clock checks"
+          },
+          {
+            "date": "2026-12-11",
+            "ceiling": 298.6,
+            "measured": 296.24,
+            "reason": "the worker audit, host publish guard and checklist strike-through grew the full bundle"
           }
         ]
       }
@@ -9179,7 +9197,7 @@
       },
       "examples.html": {
         "htmlKB": {
-          "ceiling": 48.9,
+          "ceiling": 50.2,
           "floor": 0.2,
           "history": [
             {
@@ -9241,6 +9259,12 @@
               "ceiling": 48.9,
               "measured": 47.8,
               "reason": "CMS form styles layer ordering and opt-out"
+            },
+            {
+              "date": "2026-12-11",
+              "ceiling": 50.2,
+              "measured": 49.63,
+              "reason": "the TODO list example appears in the gallery"
             }
           ]
         }
@@ -9685,7 +9709,7 @@
       },
       "features.html": {
         "htmlKB": {
-          "ceiling": 18.9,
+          "ceiling": 20,
           "floor": 0.5,
           "history": [
             {
@@ -9717,6 +9741,12 @@
               "ceiling": 18.9,
               "measured": 18.17,
               "reason": "the markup profiles and the moved plugin sections"
+            },
+            {
+              "date": "2026-12-11",
+              "ceiling": 20,
+              "measured": 18.97,
+              "reason": "the plugin list now names all 48 files"
             }
           ]
         }
@@ -9939,7 +9969,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 316,
+          "ceiling": 319.5,
           "floor": 0.5,
           "history": [
             {
@@ -10553,6 +10583,24 @@
               "ceiling": 316,
               "measured": 314.79,
               "reason": "the changelog lists the publish queue work and its two size raises"
+            },
+            {
+              "date": "2026-12-11",
+              "ceiling": 317.4,
+              "measured": 316.93,
+              "reason": "the changelog records the worker audit, host guard and checklist strike-through work"
+            },
+            {
+              "date": "2026-12-11",
+              "ceiling": 317.9,
+              "measured": 317.1,
+              "reason": "the changelog records the worker audit, host guard and checklist strike-through work"
+            },
+            {
+              "date": "2026-12-11",
+              "ceiling": 319.5,
+              "measured": 318.24,
+              "reason": "the changelog records the TODO list size raises"
             }
           ]
         }
@@ -10817,7 +10865,7 @@
       },
       "plugin-reference.html": {
         "htmlKB": {
-          "ceiling": 144.5,
+          "ceiling": 145.5,
           "floor": 0.5,
           "history": [
             {
@@ -10987,6 +11035,12 @@
               "ceiling": 144.5,
               "measured": 142.96,
               "reason": "the publish queue reference grew"
+            },
+            {
+              "date": "2026-12-11",
+              "ceiling": 145.5,
+              "measured": 144.44,
+              "reason": "the checklist section documents the TODO example"
             }
           ]
         }
@@ -11457,7 +11511,7 @@
     },
     "docs/PLUGIN-REFERENCE.md": {
       "raw": {
-        "ceiling": 107,
+        "ceiling": 108,
         "floor": 1.5,
         "history": [
           {
@@ -11603,6 +11657,12 @@
             "ceiling": 107,
             "measured": 104.45,
             "reason": "the publish queue reference grew"
+          },
+          {
+            "date": "2026-12-11",
+            "ceiling": 108,
+            "measured": 105.82,
+            "reason": "the TODO list example and its documentation"
           }
         ]
       }

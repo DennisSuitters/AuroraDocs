@@ -5,8 +5,10 @@
 //
 // Routes: GET /api/pages, GET|PUT|POST /api/pages/:id, GET /api/redirects?format=json|htaccess|nginx,
 // POST /api/publish and POST /api/notify. POST /api/publish is for scripts/publish-worker.mjs: it
-// marks one page published, and records its publishId so a repeat after a lost reply is a no-op.
-// POST /api/notify records a noticeId once, so a retry is a no-op. A
+// marks one scheduled page published, and records its publishId so a repeat after a lost reply is a
+// no-op. A page that is not scheduled is refused, so a stale queue cannot publish a draft. The
+// newest 500 publish ids are kept, so the file cannot grow without limit. POST /api/notify records a
+// noticeId once, so a retry is a no-op; the newest 500 notice ids are kept too. A
 // write needs `--token` as `Authorization: Bearer <token>` when that flag is set, and a write
 // whose Origin is another site is refused. GET routes stay open.
 // This is an example, not a production server: it has no accounts, sessions or rate limits.
@@ -16,6 +18,8 @@ import fs from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
 const MAX_BODY = 5 * 1024 * 1024, MAX_HTML = 2000000;
+// A repeat after a lost reply arrives soon, so only the newest ids need to be kept.
+const MAX_PUBLISH_IDS = 500, MAX_NOTICE_IDS = 500;
 /** Limits a test can compare with examples/cms/schema.json. */
 export const LIMITS = { html: MAX_HTML, tags: 50, terms: 500 };
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/, SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -351,7 +355,7 @@ async function handle(req, res, dir, token, root) {
       return send(res, 400, { ok: false, error: 'id and a date-time publishedAt are required' });
     }
     const publishId = body.publishId === undefined ? '' : body.publishId;
-    if (publishId !== '' && (!str(publishId, 200) || !/^[a-z0-9][a-z0-9_@:.+-]{0,199}$/i.test(publishId))) {
+    if (publishId !== '' && !/^[a-z0-9][a-z0-9_@:.+-]{0,199}$/i.test(publishId)) {
       return send(res, 400, { ok: false, error: 'publishId must be a short, safe string' });
     }
     let page;
@@ -365,8 +369,19 @@ async function handle(req, res, dir, token, root) {
     if (publishId) {
       try { ids = JSON.parse(await fs.readFile(idFile, 'utf8')); } catch (e) { ids = {}; }
       if (!isObject(ids)) ids = {};
+      // A repeat after a lost reply is answered before the status check: the first call already
+      // changed the status to published.
       if (ids[publishId]) return send(res, 200, { ok: true, duplicate: true, publishId });
+    }
+    // A draft or in-review page is not ready, and a published one needs no second publish.
+    if (workflow.status !== 'scheduled') {
+      return send(res, 409, { ok: false, error: 'the page is ' + workflow.status + ', not scheduled' });
+    }
+    if (publishId) {
       ids[publishId] = { id: body.id, at: body.publishedAt };
+      // Keep the newest ids in insertion order, so an old entry cannot stop a real retry.
+      const keys = Object.keys(ids);
+      for (const old of keys.slice(0, Math.max(0, keys.length - MAX_PUBLISH_IDS))) delete ids[old];
       await writeJson(idFile, ids);
     }
     workflow.status = 'published';
@@ -416,6 +431,9 @@ async function handle(req, res, dir, token, root) {
         count: notices[body.noticeId].count || count });
     }
     notices[body.noticeId] = { at: new Date().toISOString(), count };
+    // Keep the newest ids, as the publish ids do, so the file cannot grow without limit.
+    const noticeIds = Object.keys(notices);
+    for (const old of noticeIds.slice(0, Math.max(0, noticeIds.length - MAX_NOTICE_IDS))) delete notices[old];
     await writeJson(file, notices);
     return send(res, 200, { ok: true, noticeId: body.noticeId, count });
   }

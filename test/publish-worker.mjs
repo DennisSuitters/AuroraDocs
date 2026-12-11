@@ -1,8 +1,8 @@
 // Checks scripts/publish-worker.mjs against a local endpoint: due items only, one request
 // each, a ledger that makes a rerun idempotent, retryable and permanent failures, auth.
 import { createServer } from 'node:http';
-import { spawn } from 'node:child_process';
-import { mkdtemp, mkdir, chmod, writeFile, readFile, rm } from 'node:fs/promises';
+import { spawn, execFileSync } from 'node:child_process';
+import { mkdtemp, mkdir, chmod, open, rename, writeFile, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -51,7 +51,9 @@ const queue = [
   { id: 'published', title: 'Old page', publishAt: '2020-01-01T00:00:00Z', status: 'published', url: '/old/' },
   { id: 'Bad Id', title: 'Bad id', publishAt: '2020-01-01T00:00:00Z', status: 'scheduled' },
   // The dialog drops a date without a zone; the worker must drop it too.
-  { id: 'nozone', title: 'No zone', publishAt: '2020-01-01T00:00:00', status: 'scheduled' }
+  { id: 'nozone', title: 'No zone', publishAt: '2020-01-01T00:00:00', status: 'scheduled' },
+  // Date.parse would move this day to March; the worker must drop it instead.
+  { id: 'impossible', title: 'Impossible date', publishAt: '2026-02-30T00:00:00Z', status: 'scheduled' }
 ];
 await writeFile(queuePath, JSON.stringify(queue));
 
@@ -86,7 +88,8 @@ note('future, published and invalid entries are not sent',
   JSON.stringify(firstIds));
 note('a row the worker drops is named with its reason',
   /DROP  Bad Id  unsafe or missing id/.test(first.stdout)
-  && /DROP  nozone  missing date or time zone/.test(first.stdout), first.stdout.trim());
+  && /DROP  nozone  missing date or time zone/.test(first.stdout)
+  && /DROP  impossible  missing date or time zone/.test(first.stdout), first.stdout.trim());
 note('the request carries the bearer token and a publish time',
   posts.length === 4 && posts.every((post) => post.authorization === 'Bearer secret')
   && posts.every((post) => post.body.publishedAt === '2026-01-01T00:00:00.000Z'),
@@ -269,6 +272,10 @@ note('a run before the wait ends skips the entry and exits 0',
   && /1 waiting/.test(slowSecond.stdout)
   && posts.filter((post) => post.body.id === 'slow').length === slowPosts,
   'exit=' + slowSecond.status + ' ' + slowSecond.stdout.trim());
+const slowAudit = await run(['--queue', slowPath, '--state', slowState, '--audit']);
+note('--audit does not call an entry stuck while its Retry-After wait runs',
+  slowAudit.status === 0 && /0 problems/.test(slowAudit.stdout),
+  'exit=' + slowAudit.status + ' ' + slowAudit.stdout.trim());
 
 // --resume takes a stopped entry back out of the ledger, so a fix needs no hand edit.
 const resumePath = path.join(dir, 'resume-queue.json');
@@ -285,6 +292,21 @@ note('--resume sends a stopped entry again',
 const resumeDry = await run(['--queue', resumePath, '--state', resumeState, '--resume', 'bad', '--dry-run']);
 note('--resume is refused with --dry-run, which writes nothing',
   resumeDry.status === 2 && /--resume writes the ledger/.test(resumeDry.stderr), 'exit=' + resumeDry.status);
+
+// An item at the attempt cap is given up without a `stopped` reason; --resume must clear it too.
+const capPath = path.join(dir, 'cap-queue.json');
+const capState = path.join(dir, 'cap-state.json');
+await writeFile(capPath, JSON.stringify([
+  { id: 'fail', title: 'Capped page', publishAt: '2020-01-01T00:00:00Z', status: 'scheduled' }
+]));
+await writeFile(capState, JSON.stringify({ published: {}, attempts: { fail: 5 }, stopped: {} }));
+const beforeCap = posts.length;
+const capResume = await run(['--queue', capPath, '--state', capState, '--resume', 'fail']);
+const capLedger = JSON.parse(await readFile(capState, 'utf8'));
+note('--resume also clears an entry that reached the attempt cap',
+  capResume.status === 1 && /RESUME fail  was at the attempt cap/.test(capResume.stdout)
+  && posts.length === beforeCap + 1 && capLedger.attempts.fail === 1,
+  'exit=' + capResume.status + ' ' + capResume.stdout.trim());
 
 // --json prints one object on stdout and keeps the human lines on stderr.
 const jsonRun = await run(['--queue', limitPath, '--state', path.join(dir, 'json-state.json'), '--dry-run', '--json']);
@@ -318,6 +340,110 @@ note('a failed queue write is reported and exits 4, while the publish stays in t
   blocked.status === 4 && /WARN could not write the queue/.test(blocked.stderr)
   && /1 queue write failed/.test(blocked.stdout) && !!blockLedger.published.blockwrite,
   'exit=' + blocked.status + ' ' + blocked.stdout.trim());
+
+// A host write that lands between the queue read and the queue write must be kept. A named pipe
+// makes the window deterministic: the worker blocks on the pipe for its read, so the test can put
+// the host's new file in place before it lets the read finish. Without the retry, the worker would
+// rename its copy, made before the change, over the host's edit.
+const casDir = path.join(dir, 'cas');
+await mkdir(casDir);
+const casPipe = path.join(casDir, 'queue.pipe');
+execFileSync('mkfifo', [casPipe]);
+const casRows = (title) => JSON.stringify([
+  { id: 'cas1', title, publishAt: '2020-01-01T00:00:00Z', status: 'scheduled', url: '/cas/' }
+]);
+const casChild = spawn(process.execPath, [WORKER, '--queue', casPipe, '--endpoint', endpoint,
+  '--state', path.join(dir, 'cas-state.json'), '--now', '2026-01-01T00:00:00Z', '--token',
+  'secret', '--update-queue'], { stdio: ['ignore', 'pipe', 'pipe'] });
+let casOut = '', casErr = '';
+casChild.stdout.on('data', (chunk) => { casOut += chunk; });
+casChild.stderr.on('data', (chunk) => { casErr += chunk; });
+const casClosed = new Promise((resolve) => casChild.on('close', (code) => resolve(code)));
+let signalPosted;
+const casPosted = new Promise((resolve) => { signalPosted = resolve; });
+onPost = (body) => { if (body.id === 'cas1') signalPosted(); };
+// Read one: loadQueue. The write end closes only after the worker has the whole queue.
+const casFirst = await open(casPipe, 'w');
+await casFirst.writeFile(casRows('Original title'));
+await casFirst.close();
+await casPosted;
+// Read two: markPublished. The worker holds this read open until the write end closes, so the
+// rename below is in place before the worker compares the file with the copy it read.
+const casSecond = await open(casPipe, 'w');
+await casSecond.writeFile(casRows('Original title'));
+const hostEdit = path.join(casDir, 'host.json');
+await writeFile(hostEdit, JSON.stringify([
+  { id: 'cas1', title: 'Changed during write', publishAt: '2020-01-01T00:00:00Z', status: 'scheduled', url: '/cas/' },
+  { id: 'host-add', title: 'Added during write', publishAt: '2035-01-01T00:00:00Z', status: 'scheduled' }
+]));
+await rename(hostEdit, casPipe);
+await casSecond.close();
+const casCode = await casClosed;
+const casFinal = JSON.parse(await readFile(casPipe, 'utf8'));
+const casRow = casFinal.find((row) => row.id === 'cas1');
+note('a queue change between the read and the write is retried, not overwritten',
+  casCode === 0 && /queue changed during the write; retrying/.test(casOut)
+  && !!casRow && casRow.status === 'published' && casRow.title === 'Changed during write'
+  && casFinal.some((row) => row.id === 'host-add'),
+  'exit=' + casCode + ' ' + casOut.trim() + ' ' + casErr.trim());
+
+// A row the rules drop never publishes, so the audit fails and names it.
+const badDropPath = path.join(dir, 'drop-queue.json');
+await writeFile(badDropPath, JSON.stringify([
+  { id: 'good', title: 'Good', publishAt: '2035-01-01T00:00:00Z', status: 'scheduled' },
+  { id: 'no-title', publishAt: '2020-01-01T00:00:00Z', status: 'scheduled' }
+]));
+const dropAudit = await run(['--queue', badDropPath, '--state', path.join(dir, 'drop-state.json'), '--audit']);
+note('--audit treats a dropped row as a problem and exits 1',
+  dropAudit.status === 1 && /DROP  no-title  missing title/.test(dropAudit.stdout)
+  && /1 problem/.test(dropAudit.stdout), 'exit=' + dropAudit.status + ' ' + dropAudit.stdout.trim());
+
+// A stopped entry that is still scheduled is a person's job, so the audit names it.
+const stoppedPath = path.join(dir, 'stopped-queue.json');
+const stoppedState = path.join(dir, 'stopped-state.json');
+await writeFile(stoppedPath, JSON.stringify([
+  { id: 'bad', title: 'Bad page', publishAt: '2020-01-01T00:00:00Z', status: 'scheduled' }
+]));
+await writeFile(stoppedState, JSON.stringify({ published: {}, stopped: { bad: 'HTTP 422 nope' } }));
+const stoppedAudit = await run(['--queue', stoppedPath, '--state', stoppedState, '--audit']);
+note('--audit names a stopped entry and exits 1',
+  stoppedAudit.status === 1 && /STOPPED bad  HTTP 422 nope/.test(stoppedAudit.stdout)
+  && /1 problem/.test(stoppedAudit.stdout),
+  'exit=' + stoppedAudit.status + ' ' + stoppedAudit.stdout.trim());
+
+// A newly due entry gets a grace window; --grace 0 restores the strict check.
+const gracePath = path.join(dir, 'grace-queue.json');
+await writeFile(gracePath, JSON.stringify([
+  { id: 'just-due', title: 'Just due', publishAt: '2025-12-31T23:59:00Z', status: 'scheduled' }
+]));
+const graceDefault = await run(['--queue', gracePath, '--state', path.join(dir, 'grace-state.json'), '--audit']);
+note('--audit lets a newly due entry wait out the default grace window',
+  graceDefault.status === 0 && /0 problems/.test(graceDefault.stdout),
+  'exit=' + graceDefault.status + ' ' + graceDefault.stdout.trim());
+const graceZero = await run(['--queue', gracePath, '--state', path.join(dir, 'grace-state.json'),
+  '--audit', '--grace', '0']);
+note('--grace 0 makes an entry due at once a problem',
+  graceZero.status === 1 && /OLDEST just-due/.test(graceZero.stdout),
+  'exit=' + graceZero.status + ' ' + graceZero.stdout.trim());
+const badGrace = await run(['--grace', 'soon']);
+note('--grace refuses a value that is not a number',
+  badGrace.status === 2 && /--grace needs/.test(badGrace.stderr), 'exit=' + badGrace.status);
+
+// A queue file that is not JSON is a clear message, not a stack trace, and takes no lock.
+const brokenPath = path.join(dir, 'broken-queue.json');
+await writeFile(brokenPath, '{ not json');
+const broken = await run(['--queue', brokenPath, '--state', path.join(dir, 'broken-state.json'), '--dry-run']);
+note('a queue that is not valid JSON is reported and exits 2',
+  broken.status === 2 && /FAIL could not read the queue .*not valid JSON/.test(broken.stderr)
+  && !/\n\s+at /.test(broken.stderr), 'exit=' + broken.status + ' ' + broken.stderr.trim());
+const brokenRun = await run(['--queue', brokenPath, '--state', path.join(dir, 'broken-run-state.json')]);
+const brokenLock = await stat(path.join(dir, 'broken-run-state.json.lock')).then(() => true).catch(() => false);
+note('a broken queue in a normal run exits 2 and leaves no lock',
+  brokenRun.status === 2 && !brokenLock, 'exit=' + brokenRun.status + ' lock=' + brokenLock);
+const brokenAudit = await run(['--queue', brokenPath, '--audit']);
+note('--audit reports the unreadable queue in the same way',
+  brokenAudit.status === 2 && /could not read the queue .*not valid JSON/.test(brokenAudit.stderr),
+  'exit=' + brokenAudit.status + ' ' + brokenAudit.stderr.trim());
 
 await new Promise((resolve) => server.close(resolve));
 await rm(dir, { recursive: true, force: true });
