@@ -8419,9 +8419,9 @@
     "maxMB": 4,
     "maxFiles": 330,
     "pluginPages": {
-      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, and to 552 KB for the checklist page.",
+      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button.",
       "maxPageKB": 12.3,
-      "maxTotalKB": 552.5,
+      "maxTotalKB": 557,
       "maxFiles": 6,
       "wireKB": 136
     },
@@ -9083,7 +9083,7 @@
       },
       "theming.html": {
         "htmlKB": {
-          "ceiling": 26.2,
+          "ceiling": 26.7,
           "floor": 0.3,
           "history": [
             {
@@ -9121,6 +9121,12 @@
               "ceiling": 26.2,
               "measured": 25,
               "reason": "CMS form styles layer ordering and opt-out"
+            },
+            {
+              "date": "2026-12-11",
+              "ceiling": 26.7,
+              "measured": 25.93,
+              "reason": "the CMS jobs link in the page navigation"
             }
           ]
         }
@@ -9197,7 +9203,7 @@
       },
       "examples.html": {
         "htmlKB": {
-          "ceiling": 50.2,
+          "ceiling": 51,
           "floor": 0.2,
           "history": [
             {
@@ -9265,6 +9271,12 @@
               "ceiling": 50.2,
               "measured": 49.63,
               "reason": "the TODO list example appears in the gallery"
+            },
+            {
+              "date": "2026-12-11",
+              "ceiling": 51,
+              "measured": 50.51,
+              "reason": "the hosted example card and the more examples list"
             }
           ]
         }
@@ -9413,7 +9425,7 @@
       },
       "compatibility.html": {
         "htmlKB": {
-          "ceiling": 22.6,
+          "ceiling": 23.1,
           "floor": 0.3,
           "history": [
             {
@@ -9457,6 +9469,12 @@
               "ceiling": 22.6,
               "measured": 22.3,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-11",
+              "ceiling": 23.1,
+              "measured": 22.33,
+              "reason": "the CMS jobs link in the page navigation"
             }
           ]
         }
@@ -10713,7 +10731,7 @@
       },
       "search.html": {
         "htmlKB": {
-          "ceiling": 157,
+          "ceiling": 158,
           "floor": 0.5,
           "history": [
             {
@@ -10865,6 +10883,12 @@
               "ceiling": 157,
               "measured": 156,
               "reason": "the CMS runbook and recipe index add headings"
+            },
+            {
+              "date": "2026-12-11",
+              "ceiling": 158,
+              "measured": 156.9,
+              "reason": "the CMS operations page and the hosted example card"
             }
           ]
         }

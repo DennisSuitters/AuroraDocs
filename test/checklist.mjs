@@ -123,6 +123,53 @@ try {
   check('the typed item text survives the list commands',
     /Write the draft/.test(await p.evaluate(() => window.ed.getHTML())),
     String(await p.evaluate(() => window.ed.getHTML())).slice(0, 240));
+  // The real TODO example: the published list is the saved HTML and follows the editor.
+  await p.goto(BASE + '/examples/todo-list.html', { waitUntil: 'load' });
+  await p.waitForFunction(() => window.editor && document.querySelector('#published .ad-checklist'),
+    null, { timeout: 20000 });
+  const start = await p.evaluate(() => ({
+    items: document.querySelectorAll('#published .ad-checklist li').length,
+    struck: [...document.querySelectorAll('#published .ad-checklist li')]
+      .filter((li) => getComputedStyle(li).textDecorationLine === 'line-through').length
+  }));
+  check('the example published page starts from the saved HTML',
+    start.items === 3 && start.struck === 1, JSON.stringify(start));
+
+  await p.click('#editor .ad-checklist input[type="checkbox"]:not(:checked)');
+  await p.waitForFunction(() => [...document.querySelectorAll('#published .ad-checklist li')]
+    .filter((li) => getComputedStyle(li).textDecorationLine === 'line-through').length === 2,
+  null, { timeout: 5000 });
+  const afterTick = await p.evaluate(() => window.editor.getHTML());
+  check('a tick in the editor updates the published list', /checked/.test(afterTick),
+    afterTick.slice(0, 200));
+
+  const htmlBefore = await p.evaluate(() => window.editor.getHTML());
+  await p.click('#published .ad-checklist input[type="checkbox"]:not(:checked)');
+  const afterCopy = await p.evaluate(() => ({
+    html: window.editor.getHTML(),
+    struck: [...document.querySelectorAll('#published .ad-checklist li')]
+      .filter((li) => getComputedStyle(li).textDecorationLine === 'line-through').length
+  }));
+  check('a click in the published copy is not an editor edit',
+    afterCopy.html === htmlBefore && afterCopy.struck === 3,
+    JSON.stringify(afterCopy).slice(0, 240));
+
+  // The catalog demo shows the strike-through before the reader does anything.
+  await p.goto(BASE + '/plugins/checklist/index.html', { waitUntil: 'load' });
+  await p.waitForFunction(() => document.querySelector('#ad-demo-editor .ad-checklist input[checked]'),
+    null, { timeout: 20000 });
+  const demo = await p.evaluate(() => {
+    const li = document.querySelector('#ad-demo-editor .ad-checklist li');
+    return {
+      checked: li.querySelector('input').checked,
+      line: getComputedStyle(li).textDecorationLine,
+      setup: !!document.getElementById('ad-demo-setup')
+    };
+  });
+  check('the catalog demo starts with one ticked item',
+    demo.checked === true && demo.line === 'line-through', JSON.stringify(demo));
+  check('the catalog demo offers its saved HTML', demo.setup === true);
+
   check('no page errors', errors.length === 0, errors.join(' | '));
 } finally {
   await b.close();

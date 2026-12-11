@@ -515,12 +515,40 @@ const cards = entries.map((e) => {
       '</details>' : '') +
     (needsBackend(e.file) ? '<p class="tag">Needs PHP and a backend</p>' : '') + '</li>';
 }).join('\n');
+// Examples in a subfolder that need a server of their own. The curated list in index.html names
+// top-level pages only, so these get a card here instead of staying invisible.
+const SERVER_EXAMPLES = [{
+  href: 'examples/cms/save.html',
+  title: 'Save a page to the CMS',
+  description: 'The editor saves its body and its cms.* data to the reference host, then loads the page again.',
+  command: 'node examples/cms/server.mjs --root ./cms-data --port 8820 --site .',
+  note: 'Needs the reference CMS host'
+}];
+const serverCards = SERVER_EXAMPLES.map((e) =>
+  '<li><a href="' + e.href + '">' + escapeHtml(e.title) + '</a>' +
+  '<p>' + escapeHtml(e.description) + '</p>' +
+  '<p class="loads"><strong>Start</strong> <code>' + escapeHtml(e.command) + '</code></p>' +
+  '<p class="tag">' + escapeHtml(e.note) + '</p></li>').join('\n');
+const otherExamples = '<h2>More examples</h2>' +
+  '<p>These folders hold a small server and a README, not a page of their own. Read the README in ' +
+  'the folder before you start one.</p><ul>' +
+  '<li><code>examples/save-endpoint/</code>: a minimal save endpoint, with ' +
+  '<a href="examples/save-endpoint/server.mjs"><code>server.mjs</code></a>.</li>' +
+  '<li><code>examples/forms-endpoint/</code>: a form submission endpoint and its schema, with ' +
+  '<a href="examples/forms-endpoint/server.mjs"><code>server.mjs</code></a>.</li>' +
+  '</ul>';
 const galleryBody = '<h1>Examples</h1>' +
   '<p class="lead">Every page below is the complete source in <code>examples/</code>. Each card repeats ' +
-  'the setup source its page shows and lists the scripts and styles that page loads, and every page ' +
-  'ends with an <strong>Options on this page</strong> section: the options it sets and the functions it calls.</p>' +
-  '<ul class="cards">' + cards + '</ul>';
+  'the setup source its page shows and lists the scripts and styles that page loads. Every top-level ' +
+  'page ends with an <strong>Options on this page</strong> section: the options it sets and the functions it calls.</p>' +
+  '<ul class="cards">' + cards + '</ul>' +
+  '<h2>Hosted examples</h2><p>These pages need a server. Start it with the command on the card.</p>' +
+  '<ul class="cards">' + serverCards + '</ul>' +
+  otherExamples;
 indexPage('examples.html', 'Examples', galleryBody);
+for (const e of SERVER_EXAMPLES) {
+  SEARCH.push({ p: e.href, t: e.title, h: '', a: '', x: e.description });
+}
 for (const e of entries) {
   SEARCH.push({ p: 'examples/' + e.file, t: e.title, h: '', a: '', x: e.description });
 }
@@ -678,6 +706,7 @@ function demoJs(demo, options) {
         '      })\n'
       : "    Promise.resolve(AuroraDocs.create(document.getElementById('ad-demo-editor'), " + JSON.stringify(options) + '))\n') +
     '      .then(function (ed) {\n' +
+    (demo.setup ? '        window.adDemoEditor = ed;\n' : '') +
     "        set('" + status + "');\n" +
     caret +
     '      })\n' +

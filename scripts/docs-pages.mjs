@@ -16,6 +16,7 @@ export const DOC_PAGES = [
   { target: 'plugin-guide.html', source: 'docs/PLUGINS.md', title: 'Plugin guide', label: 'Plugin guide' },
   { target: 'plugin-reference.html', source: 'docs/PLUGIN-REFERENCE.md', title: 'Plugin reference', label: 'Plugin reference' },
   { target: 'cms.html', source: 'docs/CMS.md', title: 'Build a CMS', label: 'CMS' },
+  { target: 'cms-operations.html', source: 'docs/CMS-OPERATIONS.md', title: 'Run a CMS', label: 'CMS jobs' },
   { target: 'examples.html', title: 'Examples', label: 'Examples' },
   { target: 'builder.html', title: 'Build a bundle', label: 'Build' },
   { target: 'save.html', source: 'docs/SAVE-ENDPOINTS.md', title: 'Saving and serving', label: 'Saving' },
