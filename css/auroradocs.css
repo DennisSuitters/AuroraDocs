@@ -1830,6 +1830,9 @@ code { overflow-wrap: anywhere; }
    outline in every theme, and the accent colour fills it when it is ticked. */
 .aurora-editable .ad-checklist { list-style: none; margin: 6px 0; padding-left: 0; }
 .aurora-editable .ad-checklist-item { margin: 3px 0; }
+/* A ticked task is struck through. The rule reads the saved `checked` attribute, so a published
+   page and a reopened document look the same without a script. */
+.aurora-editable .ad-checklist-item:has(input[type="checkbox"]:checked) { text-decoration: line-through; }
 .aurora-editable .ad-checklist input[type="checkbox"],
 .aurora-editable .ad-form-choice input[type="checkbox"],
 .aurora-editable .ad-form-choice input[type="radio"] {

@@ -64,9 +64,9 @@ try {
     style.scheme === 'light' && style.accent !== 'auto', JSON.stringify(style));
 
   await p.evaluate(() => {
-    const li = document.querySelector('.ad-checklist li');
+    const label = document.querySelector('.ad-checklist li label');
     const range = document.createRange();
-    range.selectNodeContents(li);
+    range.selectNodeContents(label);
     range.collapse(false);
     const sel = window.getSelection();
     sel.removeAllRanges();
@@ -91,9 +91,18 @@ try {
     /checked/.test(ticked.html) && ticked.api[0].checked === true && ticked.events.length === 1
       && ticked.events[0].total === 3 && ticked.dirty === true, JSON.stringify(ticked).slice(0, 300));
 
+  const strike = await p.evaluate(() => {
+    const li = document.querySelector('.ad-checklist li');
+    return { checked: li.querySelector('input').checked, line: getComputedStyle(li).textDecorationLine };
+  });
+  check('a ticked item is struck through', strike.checked === true && strike.line === 'line-through',
+    JSON.stringify(strike));
+
   await p.click('.ad-checklist input[type="checkbox"]');
   const cleared = await p.evaluate(() => window.ed.getHTML());
+  const clearedLine = await p.evaluate(() => getComputedStyle(document.querySelector('.ad-checklist li')).textDecorationLine);
   check('a second click clears the attribute again', !/checked/.test(cleared), cleared.slice(0, 200));
+  check('a cleared item is not struck through', clearedLine === 'none', clearedLine);
 
   check('the typed item text survives the list commands',
     /Write the draft/.test(await p.evaluate(() => window.ed.getHTML())),

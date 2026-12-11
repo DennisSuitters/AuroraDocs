@@ -162,9 +162,11 @@ node scripts/publish-worker.mjs --queue queue.json \
 ```
 
 The worker applies the same row rules as the dialog: a title is required, an id must be safe and
-unique, `publishAt` must carry a zone, an address must be a site path, and an unknown status counts
-as `scheduled`. A row it cannot use is printed as `DROP <id> <reason>`, so a queue that loses an
-entry is visible in the job log. It sends only `scheduled` items whose time has passed, one at a
+unique, `publishAt` must carry a zone and name a real day (`2026-02-30` is dropped, not moved to
+March), an address must be a site path, and an unknown status counts as `scheduled`. A row it
+cannot use is printed as `DROP <id> <reason>`, so a queue that loses an entry is visible in the job
+log. A queue file that is not valid JSON is reported with its reason and exits `2`, not with a
+stack trace. It sends only `scheduled` items whose time has passed, one at a
 time, and records each success so a rerun does not publish twice. A lock file (`<state>.lock`)
 stops two writes from overlapping, and a stale lock from a dead process is cleared. `--dry-run`
 reads only, so it needs no lock. `--limit N` sends at most N entries and says how many wait for the
@@ -182,16 +184,19 @@ the host must rebuild it some other way.
 The worker sends `{ id, publishedAt, publishId }` to `POST /api/publish`. `publishId` stays the
 same for the same entry on a later run, so a host can ignore a repeat after a lost reply. The
 reference host marks that page published with an audit
-row, records the `publishId` in `publish-ids.json`, and answers `{ ok: true, duplicate: true }`
-without a second audit row when it sees that id again. `POST /api/notify` records a `noticeId` once
+row only when its workflow status is `scheduled`; any other status is refused with `409`, so a stale
+queue cannot publish a draft or publish a page twice. It records the `publishId` in
+`publish-ids.json`, and answers `{ ok: true, duplicate: true }` without a second audit row when it
+sees that id again. The file keeps the newest 500 ids, so it cannot grow without limit; a lost reply
+arrives soon, so a repeat still finds its id. `POST /api/notify` records a `noticeId` once
 in `notices.json` and answers `{ ok: true, duplicate: true }` on a repeat; it accepts either the full
-`due` rows or the compact `ids` form.
+`due` rows or the compact `ids` form. `notices.json` keeps the newest 500 notice ids too.
 
 A permanent reply stops an item at once: any `4xx` except `408` and `429` means the request will
 never succeed, so the worker prints `STOP`, records the reason under `stopped` in the state file and
 never sends that id again. After a fix, `--resume ID` (repeatable, or a comma list) takes the id out
-of `stopped`, so nobody has to edit the state file by hand; it writes the file, so it cannot be
-combined with `--dry-run` or `--audit`. A network error, `408`, `429` or a `5xx` is retried as
+of `stopped`, or clears an id that reached `--max-attempts`, so nobody has to edit the state file
+by hand; it writes the file, so it cannot be combined with `--dry-run` or `--audit`. A network error, `408`, `429` or a `5xx` is retried as
 before, but a `Retry-After` header sets a wait: a run before that time skips the item and says when
 it will try again.
 
@@ -203,11 +208,32 @@ a cron alarm tells an abandoned post apart from a temporary failure or a failed 
 also exits `3` when an item is already given up.
 
 `--audit` reads only and takes no lock. It names each ledger entry whose queue row is still
-scheduled, and the oldest due entry that is still waiting. A published id that has left the queue
-is not a problem, because removing it is how a host cleans up. It exits `1` when the ledger and the
-queue disagree, and also when an entry is due and still waiting, because that is the sign that the
-publish job has stopped. Run it after the publish job in the same timer, so a normal run does not
-look stuck.
+scheduled, a stopped entry whose row is still set to go out, each row the rules dropped, and the
+oldest due entry that is still waiting. A published id that has left the queue is not a problem,
+because removing it is how a host cleans up, and neither is a stopped id whose row was removed or
+changed status. It exits `1` when the ledger and the queue disagree, a row was dropped, an entry is
+stopped, or an entry is due and still waiting, because that is the sign that the publish job has
+stopped. An entry that waits out a `Retry-After` is not counted as stuck. A newly due entry gets a
+grace window (`--grace SEC`, 300 by default) before it counts, so an audit that runs between two
+worker passes does not alarm; `--grace 0` restores the strict check.
+
+## Save a TODO list
+
+`checklist` is the TODO list plugin. A tick is saved as the `checked` attribute in the page HTML:
+
+```html
+<ul class="ad-checklist">
+  <li class="ad-checklist-item"><label><input type="checkbox" checked> Write the release notes</label></li>
+  <li class="ad-checklist-item"><label><input type="checkbox"> Publish the page</label></li>
+</ul>
+```
+
+The tick needs no backend change and no new `cms.*` key. Save `editor.getHTML()` as before, and a page
+loaded from that HTML shows the ticks again.
+
+A published page needs `plugins/checklist/aurora-checklist.css` and the two classes, `ad-checklist`
+and `ad-checklist-item`. The stylesheet strikes a ticked item through with no script. The
+[TODO list example](../examples/todo-list.html) shows the editor and its saved HTML.
 
 ## Keep a page under review
 

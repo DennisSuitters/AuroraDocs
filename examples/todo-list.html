@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – TODO list</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../plugins/checklist/aurora-checklist.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<link rel="stylesheet" href="options.css">
+</head>
+<body class="ao-page">
+<main>
+<h1>TODO list</h1>
+<p>The <code>checklist</code> plugin adds a <strong>Checklist</strong> button. It inserts a task list
+of three empty items, each with a real checkbox. Enter inside an item adds the next one, and Backspace
+in an empty item removes it.</p>
+
+<p>A tick is saved in the page HTML as the <code>checked</code> attribute, and CSS strikes the item
+through. A published page therefore needs <code>plugins/checklist/aurora-checklist.css</code> and no
+script or backend change.</p>
+
+<p class="label">TODO list</p>
+<div id="editor"></div>
+
+<h2>Try it</h2>
+<div class="panel">
+  <div class="row">
+    <button type="button" id="btn-insert">Insert a TODO list</button>
+    <button type="button" id="btn-html">Show saved HTML</button>
+  </div>
+  <div class="log" id="log" role="status" aria-live="polite">Ready. Click a box to tick it, or insert a new list.</div>
+</div>
+
+<h2 id="setup">Code</h2>
+<pre><code>AuroraDocs.create('#editor', {
+  iconPath: '../icons/', langPath: '../lang/',
+  plugins: ['checklist'],
+  initialContent: '&lt;h2&gt;Release checklist&lt;/h2&gt;&lt;ul class="ad-checklist"&gt;&lt;li class="ad-checklist-item"&gt;' +
+    '&lt;label&gt;&lt;input type="checkbox" checked&gt; Write the release notes&lt;/label&gt;&lt;/li&gt;' +
+    '&lt;li class="ad-checklist-item"&gt;&lt;label&gt;&lt;input type="checkbox"&gt; Check the links&lt;/label&gt;&lt;/li&gt;' +
+    '&lt;li class="ad-checklist-item"&gt;&lt;label&gt;&lt;input type="checkbox"&gt; Publish the page&lt;/label&gt;&lt;/li&gt;&lt;/ul&gt;'
+}).then(function (editor) {
+  var list = editor.getPlugin('checklist');
+  list.insert();                                // a new list at the caret
+});
+
+// A published page needs the plugin stylesheet, not a script:
+// &lt;link rel="stylesheet" href="plugins/checklist/aurora-checklist.css"&gt;</code></pre>
+<section class="ao-options" aria-labelledby="ao-options-todo-list-html">
+  <h2 id="ao-options-todo-list-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>plugins</code></td><td><code>[]</code></td><td><code>['checklist']</code></td><td>The plugins loaded into this editor.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+      <tr><td><code>initialContent</code></td><td><code>null</code></td><td>A checklist with one ticked item</td><td>Starting HTML.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Plugin options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>checklist.items</code></td><td><code>3</code></td><td>—</td><td>How many empty items a new list starts with.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Functions used on this page</caption>
+    <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>insert()</code></td><td>Inserts a new task list at the caret.</td></tr>
+      <tr><td><code>getHTML()</code></td><td>Returns the saved HTML, including each <code>checked</code> attribute.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../js/aurora-field.js"></script>
+<script src="../plugins/checklist/aurora-checklist.js"></script>
+<script>
+  var log = document.getElementById('log');
+  function say(t) { log.textContent = t; }
+  var INITIAL = '<h2>Release checklist</h2>' +
+    '<ul class="ad-checklist">' +
+    '<li class="ad-checklist-item"><label><input type="checkbox" checked> Write the release notes</label></li>' +
+    '<li class="ad-checklist-item"><label><input type="checkbox"> Check the links</label></li>' +
+    '<li class="ad-checklist-item"><label><input type="checkbox"> Publish the page</label></li>' +
+    '</ul>';
+
+  AuroraDocs.create('#editor', {
+    iconPath: '../icons/', langPath: '../lang/',
+    plugins: ['checklist'],
+    initialContent: INITIAL
+  }).then(function (editor) {
+    window.editor = editor;
+    var list = editor.getPlugin('checklist');
+    window.list = list;
+
+    document.getElementById('btn-insert').onclick = function () {
+      list.insert();
+      say('Inserted a list of three empty items. Enter adds the next item; Backspace removes an empty one.');
+    };
+    document.getElementById('btn-html').onclick = function () {
+      say(editor.getHTML());
+    };
+    say('Ready. Click a box to tick it, or insert a new list.');
+  });
+</script>
+</body>
+</html>

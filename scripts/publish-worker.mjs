@@ -2,7 +2,8 @@
 // Publishes the due entries of a publish-queue index. The queue is the same JSON the
 // publish-queue plugin reads: an array of { id, title, publishAt, status?, url? }, or an
 // object with an `items` array. It applies the plugin's row rules exactly: a title is required,
-// an id must be safe and unique, `publishAt` must carry a zone, an address must be a site path,
+// an id must be safe and unique, `publishAt` must carry a zone and name a real day (2026-02-30 is
+// not one), an address must be a site path,
 // and an unknown status counts as `scheduled`. A row that breaks a rule is named (`DROP`), so a
 // queue that silently loses entries is easy to spot. Only entries with status "scheduled" and a
 // publishAt at or before now are sent, one at a time, as POST { id, publishedAt, publishId } to
@@ -28,9 +29,12 @@
 // is reported and does not undo the publish.
 //
 // --audit reads only and compares the ledger with the queue: it names an entry the ledger says
-// published but the queue still lists as scheduled, and the oldest due entry. It exits 1 when the
-// files disagree or an entry is due and still waiting, so a timer that runs it learns that the
-// publish job has stopped.
+// published but the queue still lists as scheduled, a stopped entry whose row is still set to go
+// out, a row the rules dropped, and the oldest due entry. A due entry waits out --grace SEC
+// (default 300) before it counts, so an audit between two worker passes does not alarm. It exits 1
+// when the files disagree, a row was dropped, an entry is stopped, or an entry is due and still
+// waiting, so a timer that runs it learns that the publish job has stopped. A queue that is not
+// valid JSON is reported and exits 2, not with a stack trace.
 //
 // Exit codes: 0 all done, 1 some requests failed (they retry next run) or the audit found a
 // mismatch or a due entry, 2 usage or lock error, 3 at least one item was given up: after
@@ -44,16 +48,18 @@
 //   node scripts/publish-worker.mjs --queue queue.json --endpoint ... --update-queue
 //   node scripts/publish-worker.mjs --queue queue.json --audit
 //   node scripts/publish-worker.mjs --queue queue.json --endpoint ... --resume bad-id
+//   node scripts/publish-worker.mjs --queue queue.json --audit --grace 600
 //
 // Options: --queue FILE, --endpoint URL, --token STR (Authorization: Bearer), --state FILE
-// (default .publish-state.json), --now ISO, --max-attempts N (default 5), --limit N,
-// --resume ID (repeatable, or a comma list), --update-queue, --dry-run, --audit, --json.
+// (default .publish-state.json), --now ISO, --max-attempts N (default 5), --limit N, --grace SEC
+// (default 300), --resume ID (repeatable, or a comma list), --update-queue, --dry-run, --audit,
+// --json.
 import { readFile, writeFile, rename, mkdir, open, unlink } from 'node:fs/promises';
 import path from 'node:path';
 
 function parseArgs(argv) {
   const out = {};
-  const valued = ['queue', 'endpoint', 'token', 'state', 'now', 'max-attempts', 'limit'];
+  const valued = ['queue', 'endpoint', 'token', 'state', 'now', 'max-attempts', 'limit', 'grace'];
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--dry-run') { out.dryRun = true; continue; }
@@ -98,6 +104,7 @@ const statePath = args.state || '.publish-state.json';
 const lockPath = statePath + '.lock';
 const maxAttempts = Number(args['max-attempts']) > 0 ? Math.floor(Number(args['max-attempts'])) : 5;
 const limit = args.limit === undefined ? 0 : Number(args.limit);
+const grace = args.grace === undefined ? 300 : Number(args.grace);
 const now = args.now ? new Date(args.now) : new Date();
 if (isNaN(now.getTime())) {
   console.error('FAIL --now is not a valid date');
@@ -111,6 +118,11 @@ if (args.limit !== undefined && (!Number.isInteger(limit) || limit < 1)) {
   console.error('FAIL --limit needs a whole number above 0');
   process.exit(2);
 }
+if (!Number.isFinite(grace) || grace < 0) {
+  console.error('FAIL --grace needs a whole number of seconds, 0 or more');
+  process.exit(2);
+}
+const graceMs = grace * 1000;
 if (!endpoint && !args.dryRun && !args.audit) {
   console.error('FAIL pass --endpoint URL (or --dry-run)');
   process.exit(2);
@@ -147,6 +159,24 @@ function rowsOf(data) {
   return Array.isArray(data) ? data : data && Array.isArray(data.items) ? data.items : [];
 }
 
+/**
+ * The ms of a date-time, or NaN when its calendar day does not exist. Date.parse moves
+ * 2026-02-30 to March, so the day is checked against the month before the value is trusted.
+ */
+function realTime(value) {
+  if (typeof value !== 'string') return NaN;
+  const at = Date.parse(value);
+  if (isNaN(at)) return NaN;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim());
+  if (match) {
+    const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+    const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+    const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+    if (!days || day < 1 || day > days) return NaN;
+  }
+  return at;
+}
+
 /** A site path or an absolute http(s) URL; empty is allowed, as in the plugin. */
 function sitePath(value) {
   if (value === undefined || value === null || value === '') return true;
@@ -178,19 +208,34 @@ async function loadQueue() {
     if (typeof row.id !== 'string' || !ID.test(row.id)) { drop(row, 'id'); continue; }
     if (seen.has(row.id.toLowerCase())) { drop(row, 'duplicate'); continue; }
     if (typeof row.title !== 'string' || !row.title.trim()) { drop(row, 'title'); continue; }
-    if (typeof row.publishAt !== 'string' || !ZONE.test(row.publishAt.trim())
-      || isNaN(Date.parse(row.publishAt))) { drop(row, 'date'); continue; }
+    const at = realTime(row.publishAt);
+    if (!ZONE.test(typeof row.publishAt === 'string' ? row.publishAt.trim() : '')
+      || isNaN(at)) { drop(row, 'date'); continue; }
     if (!sitePath(row.url)) { drop(row, 'url'); continue; }
     seen.add(row.id.toLowerCase());
     items.push({
       id: row.id,
       title: row.title.trim().slice(0, 120),
-      publishAt: new Date(Date.parse(row.publishAt)).toISOString(),
+      publishAt: new Date(at).toISOString(),
       status: STATUSES.includes(row.status) ? row.status : 'scheduled'
     });
   }
   items.sort((a, b) => Date.parse(a.publishAt) - Date.parse(b.publishAt));
   return { items, dropped };
+}
+
+/** The queue, or an error a reader can act on: a missing file and bad JSON are not stack traces. */
+async function loadQueueOrFail() {
+  try {
+    return await loadQueue();
+  } catch (error) {
+    const why = error && error.code === 'ENOENT' ? 'no such file'
+      : error instanceof SyntaxError ? 'not valid JSON'
+        : (error && error.message) || String(error);
+    const fail = new Error('could not read the queue ' + args.queue + ': ' + why);
+    fail.queueRead = true;
+    throw fail;
+  }
 }
 
 function reportDrops(dropped) {
@@ -214,8 +259,7 @@ async function saveQueueIfUnchanged(data, before) {
   const file = path.resolve(args.queue);
   const tmp = file + '.' + process.pid + '.' + Math.random().toString(36).slice(2) + '.tmp';
   await writeFile(tmp, JSON.stringify(data, null, 2) + '\n');
-  let current = null;
-  try { current = await readFile(file, 'utf8'); } catch (error) { current = null; }
+  const current = await readFile(file, 'utf8').catch(() => null);
   if (current !== before) {
     await unlink(tmp).catch(() => {});
     return false;
@@ -232,7 +276,7 @@ async function saveQueueIfUnchanged(data, before) {
  */
 async function markPublished(id, at) {
   if (!args.updateQueue || args.dryRun) return true;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 1; attempt <= 3; attempt++) {
     let before;
     let data;
     try {
@@ -252,6 +296,7 @@ async function markPublished(id, at) {
         say('QUEUE ' + id + '  marked published');
         return true;
       }
+      if (attempt < 3) say('QUEUE ' + id + '  queue changed during the write; retrying');
     } catch (error) {
       console.error('WARN could not write the queue: ' + (error && error.message ? error.message : error));
       return false;
@@ -319,17 +364,26 @@ function retryAfterMs(value) {
 
 // An audit reads only, so it takes no lock and sends nothing.
 if (args.audit) {
-  const { items, dropped } = await loadQueue();
+  let queueData;
+  try {
+    queueData = await loadQueueOrFail();
+  } catch (error) {
+    console.error('FAIL ' + error.message);
+    process.exit(2);
+  }
+  const { items, dropped } = queueData;
   reportDrops(dropped);
   const ledger = (await readJson(statePath)) || {};
   const published = ledger.published && typeof ledger.published === 'object' ? ledger.published : {};
   const attempts = ledger.attempts && typeof ledger.attempts === 'object' ? ledger.attempts : {};
   const stopped = ledger.stopped && typeof ledger.stopped === 'object' ? ledger.stopped : {};
+  const retry = ledger.retry && typeof ledger.retry === 'object' ? ledger.retry : {};
   const keys = Object.keys(published);
   const done = new Set(keys.map((id) => id.toLowerCase()));
   const stoppedIds = new Set(Object.keys(stopped).map((id) => id.toLowerCase()));
   const byId = new Map(items.map((item) => [item.id.toLowerCase(), item]));
-  let problems = 0;
+  // A dropped row never reaches the host, so an audit that finds one fails like a mismatch.
+  let problems = dropped.length;
   for (const id of keys) {
     // A published id that has left the queue is normal, so only a surviving row is compared.
     const item = byId.get(id.toLowerCase());
@@ -338,9 +392,19 @@ if (args.audit) {
       say('AUDIT ' + id + '  ledger says ' + published[id] + ', queue says ' + item.status);
     }
   }
+  // A permanent reply is a person's job: name it while its row is still set to go out. A row that
+  // left the queue or changed status is not a problem any more.
+  for (const id of Object.keys(stopped)) {
+    const item = byId.get(id.toLowerCase());
+    if (!item || item.status !== 'scheduled' || done.has(id.toLowerCase())) continue;
+    problems++;
+    say('STOPPED ' + id + '  ' + reasonOf(stopped[id]));
+  }
+  // An entry that waits out a Retry-After is not stuck; the worker will send it when the wait ends.
   const pending = items.filter((item) => item.status === 'scheduled'
-    && Date.parse(item.publishAt) <= now.getTime()
-    && !done.has(item.id.toLowerCase()) && !stoppedIds.has(item.id.toLowerCase()));
+    && Date.parse(item.publishAt) <= now.getTime() - graceMs
+    && !done.has(item.id.toLowerCase()) && !stoppedIds.has(item.id.toLowerCase())
+    && !(retry[item.id] && Date.parse(retry[item.id]) > now.getTime()));
   const oldest = pending[0] || null;
   if (oldest) {
     // A due entry the worker has not published is the sign that the job stopped, so it fails
@@ -378,23 +442,23 @@ try {
   let stoppedNow = 0;
   let waiting = 0;
   let queueErrors = 0;
-  const events = [];
-  const { items, dropped } = await loadQueue();
+  const { items, dropped } = await loadQueueOrFail();
   reportDrops(dropped);
 
   // A person fixed the entry, so let the run send it again.
   if (resumeIds.length) {
     let changed = false;
     for (const id of resumeIds) {
-      if (stopped[id]) {
+      // An entry at the attempt cap is given up too, though it never got a `stopped` reason.
+      if (stopped[id] || (attempts[id] || 0) >= maxAttempts) {
+        const capped = !stopped[id];
         delete stopped[id];
         delete attempts[id];
+        delete retry[id];
         changed = true;
-        say('RESUME ' + id);
-        events.push({ id, action: 'resumed' });
+        say('RESUME ' + id + (capped ? '  was at the attempt cap' : ''));
       } else {
         say('RESUME ' + id + '  was not stopped');
-        events.push({ id, action: 'not-stopped' });
       }
     }
     if (changed) await saveState({ published, attempts, retry, stopped });
@@ -420,7 +484,6 @@ try {
     if (waitUntil && waitUntil > now.getTime()) {
       waiting++;
       say('SKIP  ' + item.id + '  retry after ' + retry[item.id]);
-      events.push({ id: item.id, action: 'waiting', until: retry[item.id] });
       continue;
     }
     if (waitUntil) delete retry[item.id];
@@ -485,7 +548,6 @@ try {
         await saveState({ published, attempts, retry, stopped });
         if (!await markPublished(item.id, nowIso)) queueErrors++;
         say('OK    ' + item.id + '  ' + item.title);
-        events.push({ id: item.id, action: 'published' });
       } else if (isPermanent(status)) {
         // The endpoint refused this item for good: retrying cannot help, so say so and stop.
         stoppedNow++;
@@ -494,7 +556,6 @@ try {
         delete retry[item.id];
         await saveState({ published, attempts, retry, stopped });
         say('STOP  ' + item.id + '  ' + reason);
-        events.push({ id: item.id, action: 'stopped', reason });
       } else {
         failures++;
         attempts[item.id] = (attempts[item.id] || 0) + 1;
@@ -503,7 +564,6 @@ try {
         say('FAIL  ' + item.id + '  ' + reason
           + ' (attempt ' + attempts[item.id] + ' of ' + maxAttempts + ')'
           + (wait ? '  retry after ' + retry[item.id] : ''));
-        events.push({ id: item.id, action: 'failed', reason, retryAt: retry[item.id] || null });
       }
     }
 
@@ -518,11 +578,18 @@ try {
     console.log(JSON.stringify({
       audit: false, queue: args.queue, state: statePath, due: due.length,
       published: done, failed: failures, gaveUp, stopped: stoppedNow, waiting,
-      limited: left, queueErrors, dropped, events
+      limited: left, queueErrors, dropped
     }));
   }
   // A stop in this run counts as given up, even though the summary lists it separately.
   process.exitCode = gaveUp || stoppedNow ? 3 : queueErrors ? 4 : failures ? 1 : 0;
+} catch (error) {
+  if (error && error.queueRead) {
+    console.error('FAIL ' + error.message);
+    process.exitCode = 2;
+  } else {
+    throw error;
+  }
 } finally {
   if (!args.dryRun) await releaseLock();
 }
