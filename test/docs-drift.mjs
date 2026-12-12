@@ -430,6 +430,15 @@ check('the README and developer-guide page lists match the manifest', listProble
 const manifestProblems = pageProblems();
 check('the page manifest has no broken or repeated entries', manifestProblems.length === 0,
   manifestProblems.join('; '));
+// A page target that matches a root file the project ships, or that another build writes, would
+// replace it. The page list is the one thing a person edits to add a page, so it is where to refuse.
+const reservedTarget = pageProblems([
+  { target: 'index.html', source: 'README.md', title: 'Guide', label: 'Guide' },
+  { target: '404.html', source: 'README.md', title: 'Missing', label: 'Missing' }
+]);
+check('a page target that would replace a root file the project ships is refused',
+  reservedTarget.length === 2 && reservedTarget.every((problem) => /ships this file/.test(problem)),
+  reservedTarget.join('; ') || 'no problem was reported');
 
 // A menu needs a second page to be a menu, and a page outside the flat bar needs a menu, so a new
 // page cannot quietly lengthen the row the groups shortened.
@@ -471,6 +480,11 @@ const TEST_ORIGIN = 'https://docs.example.test';
 check('the redirect file is the one the build writes',
   read('docs-redirects.conf') === hostFileContents([], '')['docs-redirects.conf'],
   read('docs-redirects.conf').split('\n').filter((line) => line.startsWith('Redirect ')).join(', '));
+// The not-found page is written for the host to serve; the directive is what tells it to.
+check('the host files serve the not-found page for a missing address',
+  hostFileContents([], '')['docs-redirects.conf'].includes('ErrorDocument 404 /404.html')
+    && hostFileContents([], TEST_ORIGIN)['docs-redirects.conf'].includes('ErrorDocument 404 /404.html'),
+  'docs-redirects.conf has no ErrorDocument line');
 
 // What the sitemap covers is a decision, so it is checked against the text the build writes: every
 // documentation page and every plugin page, and never the hand-written editor demo, the example
@@ -479,13 +493,15 @@ const PLUGIN_PAGE = pluginPage('toc');
 const hostFiles = hostFileContents(['index.html', '404.html', 'examples/tables.html', PLUGIN_PAGE], TEST_ORIGIN);
 const scoped = [...hostFiles['sitemap.xml'].matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
 const outOfScope = scoped.map((url) => url.slice(TEST_ORIGIN.length + 1))
-  .filter((target) => /^(?:index\.html|404\.html|examples\/)/.test(target));
+  .filter((target) => /^(?:index\.html|404\.html|search\.html|examples\/)/.test(target));
+// search.html is a page of the manifest but a tool, not a page to find: it keeps its noindex and
+// the sitemap leaves it out.
 check('the sitemap covers the documentation and plugin pages, and robots.txt names it',
-  outOfScope.length === 0 && scoped.length === DOC_PAGES.length + 1
+  outOfScope.length === 0 && scoped.length === DOC_PAGES.length
     && scoped.includes(TEST_ORIGIN + '/' + PLUGIN_PAGE)
     && scoped.every((url) => url.startsWith(TEST_ORIGIN + '/'))
     && hostFiles['robots.txt'] === 'User-agent: *\nAllow: /\n\nSitemap: ' + TEST_ORIGIN + '/sitemap.xml\n',
-  outOfScope.join(', ') || 'the sitemap holds ' + scoped.length + ' of ' + (DOC_PAGES.length + 1) + ' addresses');
+  outOfScope.join(', ') || 'the sitemap holds ' + scoped.length + ' of ' + DOC_PAGES.length + ' addresses');
 
 // The sitemap is XML a crawler parses, not text: a character that needs escaping in an address
 // would otherwise make the whole file unreadable.
@@ -514,10 +530,10 @@ check('a build without an origin writes no canonical or preview tag',
   !/rel="canonical"|property="og:/.test(read('docs.html')),
   'docs.html names an address; the gate builds without an origin');
 
-// The three host files are written by the build and are not part of the tree: a commit that adds one
-// would pin a test address, or a page a host generates itself.
+// The host files and the search index are written by the build and are not part of the tree: a
+// commit that adds one would pin a test address, or a page a host generates itself.
 const ignoreLines = read('.gitignore').split('\n').map((line) => line.trim());
-const ignoredHostFiles = ['/sitemap.xml', '/robots.txt', '/404.html']
+const ignoredHostFiles = ['/sitemap.xml', '/robots.txt', '/search-index.json', '/404.html']
   .filter((line) => !ignoreLines.includes(line));
 check('the generated host files stay out of git', ignoredHostFiles.length === 0,
   ignoredHostFiles.join(', ') + ' are not in .gitignore');
@@ -590,7 +606,7 @@ if (retireProblem) check('a page that leaves the manifest is deleted and redirec
 const dated = hostFileContents([], TEST_ORIGIN, { lastmod: { 'docs.html': '2026-01-02' } })['sitemap.xml'];
 const datedUrls = [...dated.matchAll(/<url><loc>([^<]+)<\/loc>(?:<lastmod>([^<]*)<\/lastmod>)?<\/url>/g)];
 check('a commit date becomes the sitemap lastmod of its page',
-  datedUrls.length === DOC_PAGES.length && datedUrls.filter((m) => m[2]).length === 1
+  datedUrls.length === DOC_PAGES.length - 1 && datedUrls.filter((m) => m[2]).length === 1
     && datedUrls.find((m) => m[2])[1] === TEST_ORIGIN + '/docs.html'
     && datedUrls.find((m) => m[2])[2] === '2026-01-02',
   dated.match(/<lastmod>[^<]*<\/lastmod>/g)?.join(', ') || 'no lastmod in the sitemap');
@@ -610,6 +626,60 @@ const refused = descriptionProblems([
   { target: 'c.html', description: 'short' }
 ]);
 check('a repeated or too-short description is refused', refused.length === 2, refused.join('; '));
+
+/* ---------- a build stamp that cannot answer ---------- */
+
+// The stamp answers a build without rendering. It must not answer one whose scripts changed, even
+// when the file times say nothing changed: a copy or a cache can restore an old time. The edit here
+// keeps the length of `scripts/md-to-html.mjs` and puts back its file time, so only its content can
+// tell the two trees apart.
+const digestCopy = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-digest-'));
+let digestProblem = '';
+try {
+  fs.cpSync(ROOT, digestCopy, {
+    recursive: true,
+    preserveTimestamps: true,
+    filter: (src) => !['node_modules', '.git', 'test'].includes(path.relative(ROOT, src).split(path.sep)[0])
+  });
+  // The stamp is written only when test/ is there. A copy has no suite, so make the folder.
+  fs.mkdirSync(path.join(digestCopy, 'test'), { recursive: true });
+  const buildHere = (...args) => spawnSync(process.execPath, ['build-docs.mjs', ...args],
+    { cwd: digestCopy, encoding: 'utf8' });
+  buildHere();
+  const script = path.join(digestCopy, 'scripts', 'md-to-html.mjs');
+  const before = fs.statSync(script);
+  const lines = fs.readFileSync(script, 'utf8').split('\n');
+  const comment = lines.findIndex((line) => /^\/\/ [a-z]/.test(line));
+  if (comment < 0) throw new Error('no comment line to edit');
+  lines[comment] = lines[comment].replace(/^(\/\/ )([a-z])/, (m, lead, c) => lead + c.toUpperCase());
+  fs.writeFileSync(script, lines.join('\n'));
+  fs.utimesSync(script, before.atime, before.mtime);
+  const again = buildHere();
+  check('a script that changes with no change of size or file time rebuilds the pages',
+    !/inputs unchanged/.test(again.stdout),
+    'build-docs answered "inputs unchanged" after scripts/md-to-html.mjs changed');
+
+  // A copy has no git history, so no page has a commit date. The sitemap must still hold every
+  // address, and the build must say why the dates are missing instead of shipping them silently.
+  const withOrigin = buildHere('--origin', TEST_ORIGIN);
+  const copySitemap = fs.existsSync(path.join(digestCopy, 'sitemap.xml'))
+    ? fs.readFileSync(path.join(digestCopy, 'sitemap.xml'), 'utf8') : '';
+  const copyUrls = [...copySitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  const copyManifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins/manifest.json'), 'utf8'));
+  const pluginCount = (copyManifest.modules || []).concat(copyManifest.plugins || []).length;
+  check('a tree with no git history still writes every sitemap address, and says why the dates are missing',
+    /no git history here/.test(withOrigin.stdout)
+      && copyUrls.length === DOC_PAGES.length - 1 + pluginCount
+      && copyUrls.every((url) => url.startsWith(TEST_ORIGIN + '/'))
+      && !/<lastmod>/.test(copySitemap),
+    copyUrls.length + ' addresses for ' + (DOC_PAGES.length - 1 + pluginCount) + ' pages; '
+      + (withOrigin.stdout.includes('no git history here') ? 'the note is there' : 'no note'));
+} catch (err) {
+  digestProblem = err.message;
+} finally {
+  fs.rmSync(digestCopy, { recursive: true, force: true });
+}
+if (digestProblem) check('a copy of the tree builds and its sitemap is complete', false, digestProblem);
 
 console.log(ok + '/' + total + ' documentation drift checks pass');
 process.exit(ok === total ? 0 : 1);

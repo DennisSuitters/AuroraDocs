@@ -66,13 +66,23 @@ export function navigation(current) {
  * target, a missing title, label or source, and an old address that is repeated or still a page.
  * A missing source file is the caller's check, because this module does not read the disk.
  */
-export function pageProblems() {
+// Root files the docs build must not name as a page target: the editor demo and the playground page
+// are hand-written, and the not-found page is written by the same build.
+const RESERVED = new Set(['index.html', 'playground.html', '404.html']);
+
+/** The problems in a page list; the default is the one the build uses. */
+export function pageProblems(pages = DOC_PAGES) {
   const problems = [];
   const targets = new Set();
   const old = new Map();
-  for (const page of DOC_PAGES) {
+  for (const page of pages) {
     if (!/^[a-z0-9-]+\.html$/.test(page.target)) {
       problems.push(String(page.target) + ': the target must be a .html file name at the root');
+    }
+    // A page target that matches a file the project ships, or that another build writes, would
+    // replace it: the demo and the not-found page are not documentation pages.
+    if (RESERVED.has(page.target)) {
+      problems.push(page.target + ': the project ships this file, or another build writes it');
     }
     if (targets.has(page.target)) problems.push(page.target + ': the target appears twice');
     targets.add(page.target);

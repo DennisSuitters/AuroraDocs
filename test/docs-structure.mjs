@@ -140,8 +140,12 @@ check('every page carries the current compacted shell CSS', staleCss.length === 
 // ---- search results ----
 // A result is a promise that a page and a heading exist. Some entries are added by hand (the
 // example pages), so a moved page used to leave a hit that went nowhere.
-const searchData = JSON.parse(/<script id="search-data" type="application\/json">([\s\S]*?)<\/script>/
-  .exec(fs.readFileSync(path.join(ROOT, 'search.html'), 'utf8'))[1]);
+// The index is its own file, so the search page stays small and the browser can keep the index.
+const searchData = JSON.parse(fs.readFileSync(path.join(ROOT, 'search-index.json'), 'utf8'));
+check('the search page loads the index from its own file instead of carrying it',
+  !/id="search-data"/.test(fs.readFileSync(path.join(ROOT, 'search.html'), 'utf8'))
+    && /search-index\.json/.test(fs.readFileSync(path.join(ROOT, 'search.html'), 'utf8')),
+  'search.html still carries the index inline, or does not name search-index.json');
 const idsCache = new Map();
 const idsOf = (file) => {
   if (!idsCache.has(file)) {
