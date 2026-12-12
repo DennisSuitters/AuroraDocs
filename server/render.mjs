@@ -20,7 +20,8 @@ export const ALLOWED_TAGS = [
   'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'code', 'hr', 'ul', 'ol', 'li',
   'a', 'img', 'picture', 'figure', 'figcaption', 'video', 'audio', 'source', 'table', 'caption', 'thead',
   'tbody', 'tfoot', 'tr', 'td', 'th', 'colgroup', 'col',
-  'form', 'fieldset', 'legend', 'label', 'input', 'select', 'option', 'optgroup', 'textarea', 'button', 'datalist'
+  'form', 'fieldset', 'legend', 'label', 'input', 'select', 'option', 'optgroup', 'textarea', 'button', 'datalist',
+  'details', 'summary'
 ];
 
 export const ALLOWED_ATTRS = {

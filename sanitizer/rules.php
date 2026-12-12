@@ -62,6 +62,8 @@ return array(
         "textarea",
         "button",
         "datalist",
+        "details",
+        "summary",
     ),
     "attrs" => array(
         "*" => array(

@@ -69,7 +69,9 @@
       "optgroup",
       "textarea",
       "button",
-      "datalist"
+      "datalist",
+      "details",
+      "summary"
     ],
     "attrs": {
       "*": [

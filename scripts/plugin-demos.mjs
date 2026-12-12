@@ -247,6 +247,75 @@ export const DEMOS = {
     interact: 'checklist',
     setup: { label: 'Show saved HTML', code: "set(window.adDemoEditor.getHTML());" },
   },
+  'version-compare': {
+    html: '<h2>Compare versions</h2><p>Save a version, edit the text, then compare the two. ' +
+      'A version is stored in this browser, not on a server.</p>',
+    interact: 'compareVersions',
+  },
+  'cross-references': {
+    html: '<h2>Cross-references</h2><p>The figure below is number 1. Insert a reference and it ' +
+      'keeps that number when the text moves.</p>' +
+      '<figure><img src="../../favicon.svg" width="48" height="48" alt="The AuroraDocs logo">' +
+      '<figcaption>A sample figure</figcaption></figure>',
+    interact: 'crossReferences',
+  },
+  citations: {
+    html: '<h2>Citations</h2><p>Add a source, then cite it. The reference list at the end of the ' +
+      'document follows the citations.</p>',
+    interact: 'citations',
+  },
+  'merge-fields': {
+    html: '<h2>Merge fields</h2><p>Hello {{first_name}}, your order {{order_id}} is ready.</p>' +
+      '<p>Insert a field, or fill the fields from JSON or CSV data.</p>',
+    interact: 'mergeFields',
+  },
+  'ebook-export': {
+    html: '<h2>EPUB and ODT</h2><p>Export this page as an EPUB book or an OpenDocument text ' +
+      'file. Headings become chapters and pictures travel with the file.</p>',
+  },
+  callouts: {
+    html: '<h2>Callouts</h2><p>Put the caret on a line and add a note, tip, warning or danger box. ' +
+      'The colour is inline, so a saved page keeps it.</p>',
+    focus: 'text',
+    interact: 'calloutNote',
+  },
+  collapsible: {
+    html: '<h2>Collapsible sections</h2><p>Select a heading and its text, then wrap them in a ' +
+      'details block. The saved page opens and closes it without a script.</p>',
+    focus: 'text',
+    interact: 'collapsible',
+  },
+  chart: {
+    html: '<h2>Chart</h2><p>Put the caret in the table and draw a bar chart. The chart is saved ' +
+      'as a picture, so every reader sees it.</p>' +
+      '<table><tbody><tr><td>Q1</td><td>120</td></tr><tr><td>Q2</td><td>140</td></tr>' +
+      '<tr><td>Q3</td><td>110</td></tr></tbody></table>',
+    interact: 'chart',
+  },
+  glossary: {
+    html: '<h2>Glossary</h2><p>Mark a term with its definition, then generate the glossary. ' +
+      '<span class="ad-term" title="A plain JavaScript editor with no dependencies.">' +
+      'AuroraDocs</span> is the editor on this page.</p>',
+    interact: 'glossary',
+  },
+  'code-highlight': {
+    html: '<h2>Code highlighting</h2><p>Highlight the code blocks in this document. The colours ' +
+      'are classes, so a theme can repaint them.</p>' +
+      '<pre><code>const ready = true;\nif (ready) {\n  console.log("go");\n}</code></pre>',
+    interact: 'highlightCode',
+  },
+  'document-properties': {
+    html: '<h2>Document properties</h2><p>Insert the title, author, date and version, then ' +
+      'refresh them when the document changes.</p>',
+    interact: 'documentProperties',
+  },
+  'style-check': {
+    html: '<h2>Style check</h2><p>Run the check on this page. It looks for long sentences, passive ' +
+      'voice and wordy phrases. A LanguageTool server can be used as well.</p>' +
+      '<p>The report is provided by the team and was signed off after a long review that was ' +
+      'completed by the committee and the final decision was taken.</p>',
+    interact: 'styleCheck',
+  },
 };
 
 /**

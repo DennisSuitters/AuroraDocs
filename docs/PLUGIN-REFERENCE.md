@@ -82,6 +82,18 @@ The Blocks picker is the `snippets` plugin, not the `blocks` plugin: its source 
 | `content-index` | `plugins/content-index/aurora-content-index.js` | — | — |
 | `direction` | `plugins/direction/aurora-direction.js` | — | `markdown-reference-de`, `new-features` |
 | `google-fonts` | `plugins/google-fonts/aurora-google-fonts.js` | — | `google-fonts`, `markdown-reference-de` |
+| `version-compare` | `plugins/version-compare/aurora-version-compare.js` | — | — |
+| `cross-references` | `plugins/cross-references/aurora-cross-references.js` | — | — |
+| `citations` | `plugins/citations/aurora-citations.js` | — | — |
+| `merge-fields` | `plugins/merge-fields/aurora-merge-fields.js` | — | — |
+| `ebook-export` | `plugins/ebook-export/aurora-ebook-export.js` | — | — |
+| `callouts` | `plugins/callouts/aurora-callouts.js` | — | — |
+| `collapsible` | `plugins/collapsible/aurora-collapsible.js` | — | — |
+| `chart` | `plugins/chart/aurora-chart.js` | — | — |
+| `glossary` | `plugins/glossary/aurora-glossary.js` | — | — |
+| `code-highlight` | `plugins/code-highlight/aurora-code-highlight.js` | — | — |
+| `document-properties` | `plugins/document-properties/aurora-document-properties.js` | — | — |
+| `style-check` | `plugins/style-check/aurora-style-check.js` | — | — |
 
 The `example` plugin shows the plugin API; `plugins/_template/plugin.js` is the starting skeleton
   described below. Every plugin also has a generated page with a live editor in the catalog
@@ -1829,3 +1841,169 @@ A sync that comes back `409 Conflict` keeps the local copy and records the serve
   picks which copy wins. `registerWorker({ url, scope })` registers the shipped service worker
   (`sw/aurora-offline-sw.js`, copy it beside your page); without a `scope` it takes the worker's own
   directory, so a page in a subfolder works without extra configuration.
+
+## Version compare plugin
+
+`plugins/version-compare/aurora-version-compare.js` saves a named copy of the document, compares a
+  copy with the current text, and restores a copy. Versions stay in this browser under
+  `aurora-versions:<key>`; nothing is sent to a server.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `key` | page path and editor id | The local storage key for this document. |
+| `limit` | `20` | How many versions are kept; the oldest are dropped. |
+
+Commands: **Save version** and **Compare versions**. The compare dialog shows the saved copy and the
+  current text with word-level insertions and deletions, and a **Restore this version** button.
+  `getPlugin('version-compare')` exposes `versions()`, `save(label)`, `compare()`, `restore(id)` and
+  `remove(id)`.
+
+```js
+const versions = editor.getPlugin('version-compare');
+versions.save('Before the review');
+versions.compare();
+```
+
+## Cross-references plugin
+
+`plugins/cross-references/aurora-cross-references.js` numbers the figures and tables of a document
+  and inserts references such as “Figure 2”. The number is read from the document order on every
+  pass, so moving or deleting a figure renumbers the rest. A reference is a standard link:
+  `<a class="ad-xref" href="#ad-fig-2">Figure 2</a>`. A target keeps the `id` it already has.
+
+Command: **Cross-reference**. `getPlugin('cross-references')` exposes `targets()`, `insert(index)`
+  and `renumber()`; `targets()` returns `{ kind, n, id, caption, label }` in document order.
+
+## Citations plugin
+
+`plugins/citations/aurora-citations.js` inserts a numbered citation and builds a reference list from
+  the sources that are cited. The source text is the link's `title`, so it survives saving. A
+  repeated source keeps its first number, and the list follows document order.
+
+Saved markup: `<sup class="ad-cite"><a href="#ad-ref-1" title="…">1</a></sup>` in the text and
+  `<div class="ad-refs"><h2>References</h2><ol><li id="ad-ref-1">…</li></ol></div>` at the end.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `heading` | translated “References” | The heading above the reference list. |
+| `maxLength` | `500` | The longest source accepted. |
+
+Command: **Citation**. `getPlugin('citations')` exposes `sources()`, `cite(source)` and `rebuild()`.
+
+## Merge fields plugin
+
+`plugins/merge-fields/aurora-merge-fields.js` writes `{{placeholders}}` and fills them from JSON or
+  CSV data. Filling replaces text only: markup, pictures and tables stay, and an unknown field is
+  left in place.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `data` | `null` | Default data text for the dialog, as JSON or CSV. |
+| `sample` | a small JSON object | The example shown with the data field. |
+
+Commands: **Merge fields** (insert a field) and **Fill fields**. `getPlugin('merge-fields')`
+  exposes `fields(data)`, `insert(key)`, `fill(data)` and `preview(data)`; `fill()` returns
+  `{ filled, missing }`.
+
+## Ebook export plugin
+
+`plugins/ebook-export/aurora-ebook-export.js` writes an EPUB 3 book or an OpenDocument text file.
+  The ZIP writer is part of the plugin, so it has no dependency. Headings become chapters, and
+  pictures are added to the package.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `title` | first heading or page title | The book title. |
+| `author` | `''` | The creator in the book metadata. |
+| `lang` | `'en'` | The book language. |
+| `styles` | `''` | Extra CSS for the EPUB. |
+
+Commands: **Export EPUB** and **Export ODT**. `getPlugin('ebook-export')` exposes `buildEpub()` and
+  `buildOdt()`, which resolve with the bytes, and `download('epub' | 'odt')`.
+
+## Callouts plugin
+
+`plugins/callouts/aurora-callouts.js` inserts a note, tip, warning or danger box. The colours are
+  inline as well as on a class, so the email profile keeps them when it strips classes.
+
+Option: `defaultType` (`'note'`) is the type the dialog starts with. Commands: **Note** inserts a
+  note at the caret, and **Callout** opens the dialog with type, title and text. The API
+  `insert(type, title, body)` and `types()` is available through `getPlugin('callouts')`.
+
+## Collapsible sections plugin
+
+`plugins/collapsible/aurora-collapsible.js` wraps the selected blocks, or the block at the caret and
+  the blocks up to the next heading, in `<details class="ad-collapsible">`. The saved page opens and
+  closes it without a script; the editor keeps it open for editing.
+
+Option: `summary` is the summary text when the wrapped blocks do not start with a heading. Command:
+  **Collapsible section**. `getPlugin('collapsible')` exposes `wrap(summary)` and `unwrap(el)`.
+
+## Chart plugin
+
+`plugins/chart/aurora-chart.js` draws a bar or line chart from a table or typed rows. The chart is a
+  PNG picture, because the sanitiser drops inline SVG; it looks the same in the editor, a saved page
+  and an export. The data and type are kept in the picture's `title`, and its alt text names every
+  value.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `type` | `'bar'` | The default chart type, `bar` or `line`. |
+| `width` / `height` | `640` / `360` | The size of the inserted picture. |
+| `maxRows` | `20` | The rows the dialog accepts. |
+
+Command: **Chart**. `getPlugin('chart')` exposes `fromTable(table)`, `draw(rows, type, title)` and
+  `insert()`.
+
+## Glossary plugin
+
+`plugins/glossary/aurora-glossary.js` marks a term with its definition in the standard `title`
+  attribute, and builds a glossary section from every marked term. The term is
+  `<span class="ad-term" title="…">…</span>`; the section is rebuilt from the terms, so the two
+  cannot disagree.
+
+Option: `heading` (`'Glossary'`) is the heading of the built section. Commands: **Glossary** (mark a
+  term) and **Build glossary**. `getPlugin('glossary')` exposes `mark(term, definition)`, `terms()`
+  and `build()`.
+
+## Code highlight plugin
+
+`plugins/code-highlight/aurora-code-highlight.js` colours code blocks in JavaScript, JSON, HTML, CSS,
+  Python, SQL and shell. The language comes from a `language-*` or `lang-*` class, or from a small
+  guess; any other block stays plain instead of being half-coloured. A token is a span with a class
+  (`ad-tok-keyword`, `ad-tok-string`, and so on), never an inline colour.
+
+Commands: **Highlight code** and **Clear highlighting**. `getPlugin('code-highlight')` exposes
+  `highlight()`, `clear()` and `languages()`.
+
+## Document properties plugin
+
+`plugins/document-properties/aurora-document-properties.js` inserts a table with the title, author,
+  date and version of the document, and refreshes it. The values are stored as JSON in the table's
+  `title`, so the table can be refreshed after a save and reload.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `title` | page title | The document title. |
+| `author` | `''` | The author. |
+| `date` | today | The date, as `YYYY-MM-DD`. |
+| `version` | `'1.0'` | The document version. |
+
+Commands: **Document properties** and **Refresh properties**. `getPlugin('document-properties')`
+  exposes `insert(values)`, `refresh()` and `values()`.
+
+## Style check plugin
+
+`plugins/style-check/aurora-style-check.js` finds long sentences, likely passive voice, wordy
+  phrases, weasel words and double spaces. With `endpoint` set it also asks a LanguageTool-compatible
+  server and merges the answer; a server failure keeps the local report.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `endpoint` | `null` | A LanguageTool URL; the plugin POSTs `{ text, language }`. |
+| `language` | `'en'` | The language sent to the server. |
+| `maxSentence` | `25` | The longest sentence in words before it is reported. |
+| `passive` / `wordy` / `weasel` | `true` | Which local checks run. |
+
+Command: **Style check**. The report lists each finding with a **Go to** button that selects its
+  text. `getPlugin('style-check')` exposes `check()`, `issues()` and `goTo(index)`.

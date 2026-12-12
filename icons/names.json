@@ -1,6 +1,6 @@
 {
   "generated": "scripts/build-icons.mjs",
-  "icons": 101,
+  "icons": 113,
   "named": 85,
   "table": 14,
   "sprite": "icons/sprite.svg",
@@ -93,7 +93,15 @@
   ],
   "extra": [
     "block",
+    "callouts",
+    "chart",
+    "citation",
+    "code-highlight",
     "code-lang",
+    "collapsible",
+    "compare",
+    "document-properties",
+    "ebook-export",
     "fm-delete",
     "fm-folder",
     "fm-grid",
@@ -107,6 +115,10 @@
     "fm-rename",
     "fm-up",
     "fm-upload",
-    "templates-email-export"
+    "glossary",
+    "merge-fields",
+    "style-check",
+    "templates-email-export",
+    "xref"
   ]
 }

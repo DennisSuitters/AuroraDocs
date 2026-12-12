@@ -12,23 +12,27 @@ export const GROUPS = [
   {
     name: 'Structure and review',
     about: 'Navigate, outline and annotate the document.',
-    plugins: ['toc', 'outline', 'blocks', 'comments', 'track-changes', 'revisions'],
+    plugins: ['toc', 'outline', 'blocks', 'comments', 'track-changes', 'revisions',
+      'version-compare', 'cross-references', 'citations'],
   },
   {
     name: 'Links and quality',
     about: 'Checks that run on the content before it is published.',
-    plugins: ['seo', 'a11y-check', 'link-check', 'link-suggest', 'spellcheck', 'limit', 'sitemap'],
+    plugins: ['seo', 'a11y-check', 'link-check', 'link-suggest', 'spellcheck', 'limit', 'sitemap',
+      'style-check'],
   },
   {
     name: 'Editing tools',
     about: 'Formatting, pasting and small authoring helpers.',
     plugins: ['office-paste', 'spreadsheet-paste', 'class-menu', 'cell-style', 'direction',
-      'google-fonts', 'code-lang', 'footnotes', 'math', 'mention', 'markdown', 'docx', 'checklist'],
+      'google-fonts', 'code-lang', 'footnotes', 'math', 'mention', 'markdown', 'docx', 'checklist',
+      'merge-fields', 'callouts', 'collapsible', 'chart', 'glossary', 'code-highlight',
+      'document-properties'],
   },
   {
     name: 'Publishing and collaboration',
     about: 'Server-backed or stateful features around the document.',
-    plugins: ['collab', 'offline', 'forms', 'preview'],
+    plugins: ['collab', 'offline', 'forms', 'preview', 'ebook-export'],
   },
   {
     name: 'Utilities and examples',
