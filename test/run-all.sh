@@ -12,7 +12,8 @@
 # Usage:
 #   bash test/run-all.sh                     every check, one at a time
 #   bash test/run-all.sh --only markdown     only the checks whose name contains "markdown"
-#   bash test/run-all.sh --jobs 4            four at a time (a check that starts its own server runs alone)
+#   bash test/run-all.sh --jobs 4            four at a time (a check that starts its own server, or
+#                                            rebuilds the output, runs alone)
 #
 # `--jobs` is for the local loop: the timing history CI compares against is only meaningful when the
 # checks run one at a time, so CI keeps the default.
@@ -188,7 +189,8 @@ launch() {
 }
 run_slow() { launch 400 "$@"; }
 run() { launch 150 "$@"; }
-# A check that binds a fixed port cannot share the machine with the pool.
+# A check that binds a fixed port, or writes the build output, cannot share the machine with the
+# pool: two writers of dist/ hand each other half a file, and a reader takes the half it finds.
 run_alone() {
   local pid
   matches_only "$1" || return 0
@@ -453,8 +455,11 @@ run timings-report       node timings-report.mjs
 run run-history          node run-history.mjs
 run ratchet-check       node ratchet-check.mjs
 run type-surface        node type-surface.mjs
-run dist-determinism    node dist-determinism.mjs
-run build-freshness     node build-freshness.mjs
+# Both rebuild dist/, the stamp and the minified plugin twins. One rewrites those files while the
+# other compares them, so in a pool the comparison fails for no reason in the change: each runs
+# alone, like the page rebuild above.
+run_alone dist-determinism node dist-determinism.mjs
+run_alone build-freshness  node build-freshness.mjs
 run node-version        node node-version.mjs
 run tracking-issue     node tracking-issue.mjs
 run workflows            node workflows.mjs
