@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 import { DOC_PAGES } from '../scripts/docs-pages.mjs';
 import { PAGE_CSS, compactCss, renderMarkdown } from '../scripts/md-to-html.mjs';
+import { descriptionProblems } from '../scripts/docs-descriptions.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let ok = 0, total = 0;
@@ -157,10 +158,19 @@ const unindexed = DOC_PAGES.filter((page) => !indexed.has(page.target)).map((pag
 check('every page in the manifest is in the search index', unindexed.length === 0, unindexed.join(', '));
 
 // ---- descriptions ----
-// Search engines and link previews read this tag; every page derives one from its opening sentence.
-const undescribed = DOC_PAGES.filter((page) => !/<meta name="description" content="[^"]{20,}"/
-  .test(fs.readFileSync(path.join(ROOT, page.target), 'utf8'))).map((page) => page.target);
-check('every page names a description for search engines', undescribed.length === 0, undescribed.join(', '));
+// Search engines and link previews read this tag, and every page derives one from its opening
+// sentence. Read what the build wrote: a page without one, one over the 160-character cut that a
+// preview would shorten again, or two pages that share one cannot be told apart in a result list.
+const descriptions = DOC_PAGES.map((page) => {
+  const found = /<meta name="description" content="([^"]*)">/.exec(fs.readFileSync(path.join(ROOT, page.target), 'utf8'));
+  const description = (found ? found[1] : '')
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  return { target: page.target, description };
+});
+const descriptionIssues = descriptionProblems(descriptions);
+check('every page names its own description, between 20 and 160 characters',
+  descriptionIssues.length === 0, descriptionIssues.slice(0, 6).join('; '));
 
 console.log((ok === total ? 'PASS ' : 'FAIL ') + ok + '/' + total + ' documentation structure checks pass');
 process.exit(ok === total ? 0 : 1);

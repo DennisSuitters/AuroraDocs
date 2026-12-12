@@ -9,6 +9,7 @@
 //
 // Usage: node build-docs.mjs [--force]
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { readdirSync, statSync, existsSync, writeFileSync, readFileSync, rmSync, mkdirSync } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +17,7 @@ import { renderMarkdown, documentPage, escapeHtml, slugify } from './scripts/md-
 import { splitReleases } from './scripts/changelog-pages.mjs';
 import { DOC_PAGES, navigation, pageProblems, pluginPage } from './scripts/docs-pages.mjs';
 import { hostFileContents } from './scripts/docs-host-files.mjs';
+import { descriptionOf, descriptionProblems } from './scripts/docs-descriptions.mjs';
 import { pluginDemo } from './scripts/plugin-demos.mjs';
 import {
   setupSource as readSetupSource,
@@ -54,13 +56,14 @@ if (manifestProblems.length) {
 // The suite builds these pages about ten times per run — docs-site, site-payload, docs-drift,
 // site-freshness and the size tools each want a built tree — and every build renders all 59 pages
 // again. The inputs are hashed, so a tree the last build already covered is answered without
-// rendering a page again. Only the three host files are written, so a new `--origin` takes effect
-// on a tree that is otherwise current. The check is deliberately conservative: a page that is
+// rendering a page again. The stamp also records the origin, because the pages name it in their
+// canonical and preview tags: a stamp made for another address, or for none, is rebuilt. The check
+// is deliberately conservative: a page that is
 // missing or older than the sources is rebuilt, which is also how `test/site-freshness.mjs` ages a
 // page and gets a real rebuild out of the size tooling. `--force` (or AD_DOCS_FORCE=1) is for a caller that needs the
 // write itself rather than the output, and it is the only bypass.
 const STAMP = join(ROOT, 'test', '.docs-build.json');
-const STAMP_VERSION = 1;
+const STAMP_VERSION = 2;
 const FORCE = process.argv.includes('--force') || process.env.AD_DOCS_FORCE === '1';
 
 /* ---------- sitemap, robots and redirects ---------- */
@@ -78,9 +81,37 @@ if (ORIGIN && !/^https?:\/\/[^/\s]+$/.test(ORIGIN)) {
   process.exit(1);
 }
 
+/**
+ * The date of the newest commit that touched each page's Markdown source, in the sitemap's form.
+ * One pass over the log: the newest commit comes first, so the first line that names a file is the
+ * date to use. A tree without git, or a source not committed yet, has no date, which is allowed.
+ */
+function lastmodDates() {
+  const dates = {};
+  let log;
+  try {
+    log = execFileSync('git', ['log', '--format=@%cs', '--name-only'],
+      { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  } catch {
+    return dates;
+  }
+  const seen = new Set();
+  let date = '';
+  for (const line of log.split('\n')) {
+    if (line.startsWith('@')) { date = line.slice(1).trim(); continue; }
+    const file = line.trim();
+    if (!file || !date || seen.has(file)) continue;
+    seen.add(file);
+    for (const page of DOC_PAGES) {
+      if (page.source === file && !dates[page.target]) dates[page.target] = date;
+    }
+  }
+  return dates;
+}
+
 /** Writes the host files for the page set, and removes the two a build without an origin drops. */
 function writeHostFiles(pages) {
-  const files = hostFileContents(pages, ORIGIN);
+  const files = hostFileContents(pages, ORIGIN, { lastmod: ORIGIN ? lastmodDates() : null });
   for (const [name, text] of Object.entries(files)) {
     if (text === null) rmSync(join(ROOT, name), { force: true });
     else writeFileSync(join(ROOT, name), text);
@@ -91,12 +122,16 @@ function writeHostFiles(pages) {
   console.log('build-docs: docs-redirects.conf is current');
 }
 
-/** Every file the build reads, minus the pages it writes. Over-including is safe; missing one is not. */
+/**
+ * Every file the build reads, minus the pages it writes. Over-including is safe; missing one is not,
+ * so the whole of `scripts/` is walked: a helper the build imports through another module changes the
+ * output just as much as the one it imports by name.
+ */
 function buildInputs() {
-  // `plugins/manifest.json` and everything under docs/, examples/ and plugins/ come from the walk.
+  // `plugins/manifest.json` and everything under docs/, examples/, plugins/ and scripts/ comes from
+  // the walk.
   const files = ['README.md', 'CHANGELOG.md', 'SECURITY-NOTES.md', 'index.html', 'package.json',
-    'build-docs.mjs', 'scripts/md-to-html.mjs', 'scripts/changelog-pages.mjs',
-    'scripts/docs-pages.mjs', 'scripts/plugin-demos.mjs'];
+    'build-docs.mjs'];
   const walk = (rel) => {
     for (const entry of readdirSync(join(ROOT, rel), { withFileTypes: true })) {
       const child = rel + '/' + entry.name;
@@ -105,7 +140,7 @@ function buildInputs() {
       else if (!/^plugins\/[^/]+\/index\.html$/.test(child)) files.push(child);
     }
   };
-  for (const dir of ['docs', 'examples', 'plugins']) walk(dir);
+  for (const dir of ['docs', 'examples', 'plugins', 'scripts']) walk(dir);
   return files;
 }
 
@@ -138,6 +173,7 @@ function reusableBuild() {
     return null;
   }
   if (!stamp || stamp.version !== STAMP_VERSION || !Array.isArray(stamp.pages) || !stamp.pages.length) return null;
+  if ((stamp.origin || '') !== ORIGIN) return null;
   const { digest, newest } = inputDigest();
   if (stamp.inputs !== digest) return null;
   for (const page of stamp.pages) {
@@ -336,30 +372,22 @@ function indexPage(target, title, html) {
 /* ---------- writing ---------- */
 
 // Search engines and link previews read the page's opening sentence. It comes from the rendered
-// body, so a page that changes its first sentence changes its description too.
-const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ', mdash: '—',
-  ndash: '–', hellip: '…', rarr: '→', times: '×' };
-function descriptionOf(body) {
-  // The contents list is page furniture, not an opening sentence; so is its own title paragraph.
-  const afterHeading = body.replace(/<nav class="toc"[\s\S]*?<\/nav>/g, ' ')
-    .replace(/^[\s\S]*?<\/h1>/, ' ');
-  for (const para of afterHeading.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/g)) {
-    const text = para[1].replace(/<[^>]+>/g, ' ')
-      .replace(/&#(\d+);/g, (match, code) => String.fromCharCode(Number(code)))
-      .replace(/&(\w+);/g, (match, name) => ENTITIES[name] ?? match)
-      .replace(/\s+/g, ' ').trim();
-    if (text.length < 20) continue;
-    return text.length > 160 ? text.slice(0, 157).replace(/[,;:\s]+$/, '') + '…' : text;
-  }
-  return '';
-}
-
+// body, so a page that changes its first sentence changes its description too. The rule lives in
+// scripts/docs-descriptions.mjs, where the checks read it as well.
 const written = [];
+// The description each page was written with, checked together once every page is written.
+const descriptions = [];
 
 // The previous build's page set, so a page removed from the manifest does not keep being served.
 const STATE_FILE = join(ROOT, '.docs-pages.json');
 let previousPages = [];
 try { previousPages = JSON.parse(readFileSync(STATE_FILE, 'utf8')); } catch { /* first build */ }
+
+/** The canonical address and the link-preview URL for a page, when the build knows the origin. */
+const canonicalHead = (target) => ORIGIN
+  ? '<link rel="canonical" href="' + escapeHtml(ORIGIN + '/' + target) + '">\n' +
+    '<meta property="og:url" content="' + escapeHtml(ORIGIN + '/' + target) + '">'
+  : '';
 
 function writePage(target, { title, body, toc = true, source = '', from = '', head = '' }) {
   const finalBody = toc ? withToc(body) : body;
@@ -369,12 +397,14 @@ function writePage(target, { title, body, toc = true, source = '', from = '', he
   // A plugin page sits in plugins/<name>/, two levels below the root the assets and links use.
   const base = '../'.repeat(target.split('/').length - 1);
   mkdirSync(dirname(join(ROOT, target)), { recursive: true });
+  const description = descriptionOf(finalBody);
+  descriptions.push({ target, description });
   writeFileSync(join(ROOT, target), documentPage({
     base,
     title,
-    description: descriptionOf(finalBody),
+    description,
     body: finalBody,
-    head,
+    head: [head, canonicalHead(target)].filter(Boolean).join('\n'),
     nav: navFor(target, base),
     prevNext: prevNextFor(target),
     meta: 'AuroraDocs v' + escapeHtml(VERSION) + ' · generated from ' + escapeHtml(provenance)
@@ -1027,15 +1057,50 @@ const searchBody = '<h1>Search the documentation</h1>' +
   '<ul class="search-results" id="search-results"></ul>' +
   '<script id="search-data" type="application/json">' + JSON.stringify(SEARCH).replace(/</g, '\\u003c') + '</script>' +
   '<script>' + SEARCH_JS + '</script>';
+const searchDescription = DOC_PAGES.find((page) => page.target === 'search.html').description;
+descriptions.push({ target: 'search.html', description: searchDescription });
 writeFileSync(join(ROOT, 'search.html'), documentPage({
   title: 'Search',
-  description: DOC_PAGES.find((page) => page.target === 'search.html').description,
+  description: searchDescription,
   body: searchBody,
+  head: canonicalHead('search.html'),
   nav: navFor('search.html'),
   prevNext: prevNextFor('search.html'),
   meta: 'AuroraDocs v' + escapeHtml(VERSION) + ' · generated from the search index collected at build time'
 }));
 written.push('search.html');
+
+/* ---------- the not-found page ---------- */
+
+// A host serves this file for an address that matches no page. It carries the same navigation as
+// every other page, so a mistyped link still lands somewhere that leads back into the guide. It is
+// not a documentation page: it stays out of the sitemap and the developer guide's page table.
+const notFoundDescription = 'This address does not match a page of the AuroraDocs documentation. ' +
+  'The page may have moved, or the link may have a typing mistake.';
+descriptions.push({ target: '404.html', description: notFoundDescription });
+writeFileSync(join(ROOT, '404.html'), documentPage({
+  title: 'Page not found',
+  description: notFoundDescription,
+  body: '<h1>Page not found</h1>\n' +
+    '<p class="lead">This address does not match a page of the documentation. The page may have ' +
+    'moved, or the link may have a typing mistake.</p>\n' +
+    '<p>Start at the <a href="docs.html">guide</a>, look through the ' +
+    '<a href="plugins.html">plugins</a>, or <a href="search.html">search every page</a>. ' +
+    'The navigation above reaches every page as well.</p>',
+  nav: navFor('404.html'),
+  meta: 'AuroraDocs v' + escapeHtml(VERSION) + ' · served for an address that matches no page'
+}));
+written.push('404.html');
+
+/* ---------- the descriptions ---------- */
+
+// A description is what a search engine and a link preview show. A page without one, or two pages
+// that share one, makes both harder to find and tell apart, so the build refuses them.
+const descriptionIssues = descriptionProblems(descriptions);
+if (descriptionIssues.length) {
+  console.error('build-docs: the page descriptions have problems:\n  ' + descriptionIssues.join('\n  '));
+  process.exit(1);
+}
 
 /* ---------- sitemap, robots and redirects ---------- */
 
@@ -1059,6 +1124,7 @@ if (existsSync(dirname(STAMP))) {
   try {
     writeFileSync(STAMP, JSON.stringify({
       version: STAMP_VERSION,
+      origin: ORIGIN,
       inputs: inputDigest().digest,
       pages: written.slice().sort()
     }, null, 2) + '\n');

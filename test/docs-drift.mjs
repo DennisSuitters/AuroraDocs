@@ -10,8 +10,9 @@ import fs from 'fs';
 import path from 'path';
 import vm from 'node:vm';
 import { measureBuffer } from '../scripts/compressed-size.mjs';
-import { DOC_PAGES, pageProblems } from '../scripts/docs-pages.mjs';
-import { hostFileContents } from '../scripts/docs-host-files.mjs';
+import { DOC_PAGES, navigation, pageProblems, pluginPage } from '../scripts/docs-pages.mjs';
+import { hostFileContents, sitemapTargets } from '../scripts/docs-host-files.mjs';
+import { descriptionOf, descriptionProblems } from '../scripts/docs-descriptions.mjs';
 import { pageListProblems } from '../scripts/docs-page-list.mjs';
 import { fileURLToPath } from 'url';
 
@@ -438,6 +439,22 @@ check('every navigation menu holds at least two pages', thinMenus.length === 0, 
 const strayPages = DOC_PAGES.filter((page) => !page.menu && !FLAT_PAGES.has(page.target)).map((page) => page.target);
 check('every page is in a menu or the short flat bar', strayPages.length === 0, strayPages.join(', '));
 
+// The navigation draws each menu at its last member, so a menu's pages need not sit in one block
+// of the manifest. What must not happen is a member drawn twice, left out, or moved out of reading
+// order. Read the bar the function draws: one group per menu, its members once, in page-set order.
+const drawnNav = navigation('');
+const menuProblems = [];
+for (const menu of new Set(DOC_PAGES.filter((page) => page.menu).map((page) => page.menu))) {
+  const block = new RegExp('<details><summary[^>]*>' + menu + '</summary><div>([\\s\\S]*?)</div></details>')
+    .exec(drawnNav);
+  const members = DOC_PAGES.filter((page) => page.menu === menu).map((page) => page.target);
+  const drawn = block ? [...block[1].matchAll(/href="([^"]+)"/g)].map((m) => m[1]) : null;
+  if (!drawn) menuProblems.push(menu + ': not drawn in the bar');
+  else if (drawn.join(',') !== members.join(',')) menuProblems.push(menu + ': drawn as ' + drawn.join(', '));
+}
+check('each navigation menu draws its pages once, in reading order', menuProblems.length === 0,
+  menuProblems.join('; '));
+
 /* ---------- the generated sitemap, robots and redirects ---------- */
 
 // The build writes sitemap.xml and robots.txt only when an origin is set: a sitemap full of
@@ -457,6 +474,51 @@ check('an origin puts every page into the sitemap and robots.txt',
 check('the redirect file is the one the build writes',
   read('docs-redirects.conf') === hostFileContents([], '')['docs-redirects.conf'],
   read('docs-redirects.conf').split('\n').filter((line) => line.startsWith('Redirect ')).join(', '));
+
+// What the sitemap covers is a decision, so it is checked: every documentation page and every
+// plugin page, and never the hand-written editor demo, the example pages or the not-found page.
+const scoped = sitemapTargets(['index.html', '404.html', 'examples/tables.html', pluginPage('toc')]);
+const outOfScope = scoped.filter((target) => /^(?:index\.html|404\.html|examples\/)/.test(target));
+check('the sitemap lists the documentation and plugin pages only',
+  outOfScope.length === 0 && DOC_PAGES.every((page) => scoped.includes(page.target))
+    && scoped.includes(pluginPage('toc')),
+  outOfScope.join(', ') || 'a documentation page is missing from the sitemap');
+
+// A moved page is the one case this file has no page for yet, so the check hands the writer a
+// sample manifest and reads the rule it produces.
+const movedRedirects = hostFileContents([], TEST_ORIGIN, {
+  manifest: [{ target: 'moved.html', title: 'Moved', label: 'Moved', source: 'README.md',
+    oldTargets: ['old-moved.html'] }]
+})['docs-redirects.conf'];
+check('a moved page keeps its old address as a redirect',
+  movedRedirects.includes('Redirect 301 /old-moved.html /moved.html'),
+  movedRedirects.split('\n').filter((line) => line.startsWith('Redirect ')).join(', ') || 'no Redirect line');
+
+// The sitemap dates a page from the newest commit that touched its source, when the build gives it
+// one; the writer keeps that date on its own URL and leaves the others without a lastmod.
+const dated = hostFileContents([], TEST_ORIGIN, { lastmod: { 'docs.html': '2026-01-02' } })['sitemap.xml'];
+const datedUrls = [...dated.matchAll(/<url><loc>([^<]+)<\/loc>(?:<lastmod>([^<]*)<\/lastmod>)?<\/url>/g)];
+check('a commit date becomes the sitemap lastmod of its page',
+  datedUrls.length === DOC_PAGES.length && datedUrls.filter((m) => m[2]).length === 1
+    && datedUrls.find((m) => m[2])[1] === TEST_ORIGIN + '/docs.html'
+    && datedUrls.find((m) => m[2])[2] === '2026-01-02',
+  dated.match(/<lastmod>[^<]*<\/lastmod>/g)?.join(', ') || 'no lastmod in the sitemap');
+
+// A long description is cut between words, so a preview never ends with half a word.
+const longText = Array.from({ length: 80 }, (_, i) => 'word' + i).join(' ') + '.';
+const cutDescription = descriptionOf('<h1>Page</h1><p>' + longText + '</p>');
+const cutPrefix = cutDescription.replace(/…$/, '');
+check('a long description is cut between words at 160 characters',
+  cutDescription.length <= 160 && cutDescription.endsWith('…') && longText.startsWith(cutPrefix + ' '),
+  cutDescription.slice(-24));
+
+// The build refuses a page with no description and two pages that share one.
+const refused = descriptionProblems([
+  { target: 'a.html', description: 'x'.repeat(30) },
+  { target: 'b.html', description: 'x'.repeat(30) },
+  { target: 'c.html', description: 'short' }
+]);
+check('a repeated or too-short description is refused', refused.length === 2, refused.join('; '));
 
 console.log(ok + '/' + total + ' documentation drift checks pass');
 process.exit(ok === total ? 0 : 1);

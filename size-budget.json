@@ -10011,7 +10011,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 321.9,
+          "ceiling": 323,
           "floor": 0.5,
           "history": [
             {
@@ -10661,6 +10661,12 @@
               "ceiling": 321.9,
               "measured": 321.33,
               "reason": "the changelog records the page-list notes and code formatting"
+            },
+            {
+              "date": "2026-12-12",
+              "ceiling": 323,
+              "measured": 322.23,
+              "reason": "the host-file, canonical, lastmod, 404 and menu entry in the changelog"
             }
           ]
         }
@@ -10711,7 +10717,7 @@
       },
       "developing.html": {
         "htmlKB": {
-          "ceiling": 38.4,
+          "ceiling": 39.5,
           "floor": 0.5,
           "history": [
             {
@@ -10797,6 +10803,12 @@
               "ceiling": 38.4,
               "measured": 37.83,
               "reason": "the developer guide documents the note and tableNote fields"
+            },
+            {
+              "date": "2026-12-12",
+              "ceiling": 39.5,
+              "measured": 38.86,
+              "reason": "the canonical, lastmod, 404 and menu notes added to the developer guide"
             }
           ]
         }
