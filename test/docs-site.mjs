@@ -7,7 +7,6 @@ import { fileURLToPath } from 'url';
 import { execFileSync } from 'child_process';
 import { chromium } from 'playwright-core';
 import { JSDOM } from 'jsdom';
-import { siteBudgetChecks } from './site-payload.mjs';
 import { DOC_PAGES, pluginPage } from '../scripts/docs-pages.mjs';
 import { DEMOS } from '../scripts/plugin-demos.mjs';
 
@@ -343,9 +342,9 @@ check('the theming page names custom properties', /--aurora-[a-z-]+/.test(read('
 check('the compatibility page states the PHP requirement', /PHP/.test(read('compatibility.html')));
 check('the documentation links the search page', /href="search\.html"/.test(docs));
 
-// Every browser-free budget is asserted once, in test/site-payload.mjs, which `npm run check`
-// also runs; this file adds the rendering checks below.
-for (const result of siteBudgetChecks()) check(result.name, result.pass, result.detail);
+// Every browser-free budget is asserted once, in test/site-payload.mjs, which `npm run check` and
+// this suite each run as their own check. Repeating that pass here spent most of this check's time
+// limit on the same answer, so this file keeps the rendering checks below and nothing else.
 
 // Rendering, in a real browser. The dev server serves the project root, so the pages are at /.
 const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/chromium', args: ['--no-sandbox'] });
