@@ -57,9 +57,8 @@ that took more than 50% and 2 s longer than the median of the runs it kept, so c
 long before the 60% note. The full run prints those checks under `--- checks that got slower`, one
 line each beside the slowest ones, so a trend is not only visible in CI's step summary. Each
 recorded run also carries a fingerprint of the machine that took it and is compared only with runs
-from the same machine, so a runner image change or a faster laptop cannot name every check at once;
-a row from before the fingerprint existed is reported as not compared, and the gate's own
-`check-duration-<name>` entries are measurements, never intermittent checks. The end of the run
+from the same machine, so a runner image change or a faster laptop cannot name every check at once.
+The end of the run
 lists the three checks closest to their own limit beside the eight slowest, names a check that hit
 its timeout instead of pointing at the truncated log, and says when a `--jobs` run measured nothing
 to compare. `SUITE_DURATION_FAIL=never` reports an over-budget total without failing it; CI sets it
@@ -75,10 +74,9 @@ check; `test/workflows.mjs` asserts the CI levers and the summary step.
 `npm run docs` runs `node build-docs.mjs` and writes the documentation as HTML **into the project
 root**, beside the files the pages describe. A build whose inputs are unchanged prints
 `build-docs: inputs unchanged; 75 pages are current.` and renders no page again; it still writes the
-three host files below. The stamp records the origin too, so a build for another address, or for
-none, renders the pages again and their canonical tags move with it. `--force` (or
-`AD_DOCS_FORCE=1`) rebuilds anyway, and a page that is missing or older than its sources is always
-rebuilt. There is no separate output folder and no documentation
+three host files below. The stamp records the origin and a hash of every page: a build for another
+address renders the pages again, a page it would write byte for byte is left alone, and a page older
+than the inputs gets a new timestamp. `--force` (or `AD_DOCS_FORCE=1`) rebuilds anyway. There is no separate output folder and no documentation
 server: the local Apache vhost (or any static file server) serves the repository itself, so
 `http://localhost/docs.html` works when the project root is the document root.
 
@@ -89,12 +87,14 @@ names it. Without an origin it writes neither file and removes an older copy: a 
 `--origin http://localhost:8080` when you want a sitemap for the address `npm run serve` prints, or
 run `AD_DOCS_ORIGIN=https://docs.example.com npm run docs:origin`, which is the same build with the
 address already in place. The sitemap lists every documentation page and every plugin page; the
-hand-written editor demo, the example pages and the not-found page are not indexed. With an origin,
-each Markdown page also gets a `<lastmod>` from the newest commit that touched its source, and the
-pages this build renders name that address in a `<link rel="canonical">` and an `og:url` tag.
+hand-written editor demo, the example pages and the not-found page stay out of it, and the crawler
+rules allow them, since a reader can find them. With an origin, every page gets a `<lastmod>` from
+the newest commit that touched what it was generated from, and they
+name that address in a `<link rel="canonical">` and the `og:url`, `og:title`, `og:description`,
+`og:type` and `og:site_name` tags. `404.html` carries `noindex` and no address of its own.
 The build also writes `404.html`, with the same navigation, for a host to serve when an address
-matches no page. `test/docs-structure.mjs` reads that page: its bar must hold every page, and every
-link on it must reach a file or an anchor.
+matches no page. `test/docs-site.mjs` reads that page with the rest of the page set: its bar must
+hold every page, and every link on it must reach a file or an anchor.
 `docs-redirects.conf` holds page paths only, so the build always writes it; include it in the vhost,
 or rename it to `.htaccess` beside the pages, so an old address answers with a redirect. The build
 refuses a manifest with a repeated target, a missing source, or an old address that is still a page.
@@ -152,8 +152,8 @@ are all generated from that list, so the pages cannot disagree about what the se
 `menu` field puts its link behind one of three menus, so the row stays short on a phone; every page
 still links every page. The menu is drawn at its last member, so its links stay in one place;
 `test/docs-drift.mjs` reads the drawn bar and fails when a menu repeats, drops or reorders a page.
-The page lists in `README.md` and the table above come from the same
-manifest: run `npm run docs:pages` after a change, and `test/docs-drift.mjs` fails when they lag.
+The page lists in `README.md` and the table above come from the same manifest, and
+`test/docs-drift.mjs` fails when they lag.
 The prose stays with the page too: a `note` is the bracket after its name in the README list, and a
 `tableNote` the bracket after its source in the table, so neither list loses the asides the
 hand-written version had.
@@ -164,7 +164,8 @@ heading in both sources and records which page owns it, so the two files cannot 
 where a section lives, and `test/docs-site.mjs` resolves every link and anchor so a renamed heading
 fails the suite.
 The build records the page set in `.docs-pages.json` and removes a page that has left the manifest,
-so an old page does not keep answering from the project root.
+so an old page does not keep answering from the project root. A page that is gone from the manifest,
+without an `oldTargets` entry on its replacement, stops the build instead.
 
 ### Adding a page
 
@@ -198,8 +199,8 @@ so a moved file fails there instead of only in the rendered page.
 
 `build-docs.mjs` indexes the title, headings and a short excerpt of every page and writes the result
 into `search.html` as JSON. The page filters it in the browser with no dependency and no network, so
-it also works when the folder is opened from disk. Nothing is sent anywhere; there is no server-side
-search. The query is written to the address as it is typed, so a copied link and the Back button show
+it also works when the folder is opened from disk. The query is written to the address as it is typed,
+so a copied link and the Back button show
 the same results, Escape clears the field, and indexed names are cut between tokens rather than
 mid-name.
 
@@ -230,8 +231,7 @@ given, and a hand edit that does not match the last recorded cap fails the check
 `lang/` and each plugin's `content/` payloads (with per-file maximums), the vendor bundle, the
 service worker and the single largest vendor file, the total page payload a visitor downloads, the
 `npm pack` tarball (packed, unpacked, source maps, files), and how much the core, pages and plugins
-may grow between recorded measurements. One limit, not two: a surface must stay its floor below its
-ceiling, so the floor is the room the next change gets and a ratchet keeps it.
+may grow between recorded measurements.
 
 **Raising is not reserving.** A ceiling raised by `sizes:raise` sits at the measured size plus its
 floor (at most 1 KB more), which is the room the next change needs, not headroom to spend later. When

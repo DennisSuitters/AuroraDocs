@@ -6,6 +6,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync } from 'child_process';
 import { chromium } from 'playwright-core';
+import { JSDOM } from 'jsdom';
 import { siteBudgetChecks } from './site-payload.mjs';
 import { DOC_PAGES, pluginPage } from '../scripts/docs-pages.mjs';
 import { DEMOS } from '../scripts/plugin-demos.mjs';
@@ -22,21 +23,80 @@ const TARGETS = DOC_PAGES.map((page) => page.target);
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins/manifest.json'), 'utf8'));
 const shipped = (manifest.modules || []).concat(manifest.plugins || []);
 const PLUGIN_PAGES = shipped.map((entry) => pluginPage(entry.name));
-const ALL_PAGES = [...TARGETS, ...PLUGIN_PAGES];
+// The not-found page is generated too and carries the same shell, so the shared checks below read it
+// as well; nothing in the manifest owns it.
+const ALL_PAGES = [...TARGETS, ...PLUGIN_PAGES, '404.html'];
 let ok = 0, total = 0;
 const check = (name, pass, detail) => {
   total++; if (pass) ok++;
   console.log((pass ? 'PASS ' : 'FAIL ') + name + (detail && !pass ? '  ' + String(detail).slice(0, 200) : ''));
 };
 
-execFileSync(process.execPath, ['build-docs.mjs'], { cwd: ROOT, stdio: 'pipe' });
-// The docs build reuses its pages when no input changed; a broken stamp would rebuild all 59 pages
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const buildDocs = (...args) => execFileSync(process.execPath, ['build-docs.mjs', ...args],
+  { cwd: ROOT, encoding: 'utf8' });
+
+buildDocs();
+// The docs build reuses its pages when no input changed; a broken stamp would rebuild all 75 pages
 // on every run and, worse, serve pages from a tree that did change.
-const reused = execFileSync(process.execPath, ['build-docs.mjs'], { cwd: ROOT, encoding: 'utf8' });
+const reused = buildDocs();
 check('a docs build with no changed input reuses the pages it wrote',
   /inputs unchanged/.test(reused), reused.trim().split('\n').pop());
 
-const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+// The pages name the origin in their canonical and preview tags, so a stamp made for another
+// address, or for none, must not answer a build for a different one. Build for a test host, read
+// what it writes, then build plainly again: the pages must lose the address.
+const TEST_ORIGIN = 'https://docs.example.test';
+const withOrigin = buildDocs('--origin', TEST_ORIGIN);
+check('a build for another origin renders the pages again',
+  !/inputs unchanged/.test(withOrigin) && /wrote \d+ documentation pages/.test(withOrigin),
+  withOrigin.trim().split('\n').pop());
+const sitemap = read('sitemap.xml');
+const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+check('the origin build writes a sitemap for the address it was given',
+  locs.length === TARGETS.length + PLUGIN_PAGES.length
+    && locs.every((url) => url.startsWith(TEST_ORIGIN + '/'))
+    && TARGETS.concat(PLUGIN_PAGES).every((target) => locs.includes(TEST_ORIGIN + '/' + target)),
+  locs.length + ' addresses for ' + (TARGETS.length + PLUGIN_PAGES.length) + ' pages');
+
+// The sitemap is XML a crawler parses, not text: an address with a character that has to be
+// escaped would otherwise make the whole file unreadable.
+const parsed = (() => {
+  try { return new JSDOM(sitemap, { contentType: 'text/xml' }); } catch { return null; }
+})();
+const root = parsed ? parsed.window.document.documentElement : null;
+const MAP = 'http://www.sitemaps.org/schemas/sitemap/0.9';
+check('the sitemap parses as XML in the sitemap namespace',
+  Boolean(root) && root.nodeName === 'urlset' && root.namespaceURI === MAP
+    && parsed.window.document.getElementsByTagNameNS(MAP, 'url').length === locs.length,
+  root ? root.nodeName + ' ' + root.namespaceURI : 'the sitemap does not parse');
+
+// The generated pages name what they are generated from, so their sitemap date is the commit that
+// touched those files too, not only the Markdown sources.
+const dated = new Set([...sitemap.matchAll(/<url><loc>([^<]+)<\/loc><lastmod>/g)].map((m) => m[1]));
+const undated = TARGETS.concat(PLUGIN_PAGES).filter((target) => !dated.has(TEST_ORIGIN + '/' + target));
+check('the sitemap dates every page from the commit that touched its inputs',
+  undated.length === 0, undated.slice(0, 6).join(', '));
+
+const guide = read('docs.html');
+check('the origin build names the address in the page head',
+  guide.includes('<link rel="canonical" href="' + TEST_ORIGIN + '/docs.html">')
+    && guide.includes('<meta property="og:url" content="' + TEST_ORIGIN + '/docs.html">')
+    && guide.includes('<meta property="og:title" content="Guide · AuroraDocs">')
+    && guide.includes('<meta property="og:site_name" content="AuroraDocs">')
+    && guide.includes('<meta property="og:type" content="website">')
+    && /<meta property="og:description" content="[^"]{20,}">/.test(guide),
+  'the canonical or preview tags are missing from docs.html');
+
+const plain = buildDocs();
+check('a build without an origin renders the pages again and drops the address',
+  /wrote \d+ documentation pages/.test(plain)
+    && !/inputs unchanged/.test(plain)
+    && !fs.existsSync(path.join(ROOT, 'sitemap.xml'))
+    && !fs.existsSync(path.join(ROOT, 'robots.txt'))
+    && !read('docs.html').includes('rel="canonical"')
+    && !read('docs.html').includes('og:title'),
+  plain.trim().split('\n').pop());
 const examplePages = fs.readdirSync(path.join(ROOT, 'examples')).filter((f) => f.endsWith('.html')).sort();
 
 // Plugin pages live in plugins/<name>/, so their links are relative to that folder. Resolve every
@@ -104,9 +164,17 @@ for (const page of ALL_PAGES) {
 check('every image, script and stylesheet a page references exists', missingAssets.length === 0,
   missingAssets.slice(0, 8).join(', '));
 
+// The not-found page has no source, so it names the role it plays instead of a source file.
+const sourced = ALL_PAGES.filter((page) => page !== '404.html');
 check('every page names its version and the source it came from',
-  ALL_PAGES.every((page) => /<footer class="doc-meta">AuroraDocs v[^<]*generated from/.test(read(page))),
-  ALL_PAGES.filter((page) => !/<footer class="doc-meta">AuroraDocs v[^<]*generated from/.test(read(page))).slice(0, 8).join(', '));
+  sourced.every((page) => /<footer class="doc-meta">AuroraDocs v[^<]*generated from/.test(read(page))),
+  sourced.filter((page) => !/<footer class="doc-meta">AuroraDocs v[^<]*generated from/.test(read(page))).slice(0, 8).join(', '));
+check('the not-found page names its version and its role',
+  /<footer class="doc-meta">AuroraDocs v[^<]*served for an address that matches no page/.test(read('404.html')));
+// It answers for any address, so it must not be indexed, and it must not claim one of its own.
+check('the not-found page is not indexed and claims no address',
+  /<meta name="robots" content="noindex">/.test(read('404.html')) && !/rel="canonical"/.test(read('404.html')),
+  '404.html lacks noindex or carries a canonical tag');
 
 const docs = read('docs.html');
 check('the guide renders its sections', /id="options"/.test(docs) && /id="quick-start"/.test(docs) && (docs.match(/<table>/g) || []).length >= 5);
