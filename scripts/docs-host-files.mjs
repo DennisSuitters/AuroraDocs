@@ -9,8 +9,8 @@ import { escapeHtml } from './md-to-html.mjs';
  * editor demo (`index.html`), the example pages and the not-found page are demos and a fallback, not
  * documentation a crawler should index, so they stay out even when the build wrote them.
  */
-export function sitemapTargets(pages) {
-  return [...new Set(pages.concat(DOC_PAGES.map((page) => page.target)))]
+function sitemapTargets(pages) {
+  return [...new Set(DOC_PAGES.map((page) => page.target).concat(pages))]
     .filter((target) => !/^(?:index\.html|404\.html|examples\/)/.test(target))
     .sort();
 }

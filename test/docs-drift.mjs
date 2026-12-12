@@ -11,7 +11,7 @@ import path from 'path';
 import vm from 'node:vm';
 import { measureBuffer } from '../scripts/compressed-size.mjs';
 import { DOC_PAGES, navigation, pageProblems, pluginPage } from '../scripts/docs-pages.mjs';
-import { hostFileContents, sitemapTargets } from '../scripts/docs-host-files.mjs';
+import { hostFileContents } from '../scripts/docs-host-files.mjs';
 import { descriptionOf, descriptionProblems } from '../scripts/docs-descriptions.mjs';
 import { pageListProblems } from '../scripts/docs-page-list.mjs';
 import { fileURLToPath } from 'url';
@@ -465,24 +465,24 @@ const kept = ['sitemap.xml', 'robots.txt'].filter((rel) => fs.existsSync(path.jo
 check('the build writes no sitemap or robots without an origin', kept.length === 0,
   kept.join(', ') + ' exist; a public host would serve those addresses');
 const TEST_ORIGIN = 'https://docs.example.test';
-const hostFiles = hostFileContents([], TEST_ORIGIN);
-const sitemapUrls = [...hostFiles['sitemap.xml'].matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-check('an origin puts every page into the sitemap and robots.txt',
-  sitemapUrls.length === DOC_PAGES.length && sitemapUrls.every((url) => url.startsWith(TEST_ORIGIN + '/'))
-    && hostFiles['robots.txt'] === 'User-agent: *\nAllow: /\n\nSitemap: ' + TEST_ORIGIN + '/sitemap.xml\n',
-  sitemapUrls.length + ' of ' + DOC_PAGES.length + ' pages');
 check('the redirect file is the one the build writes',
   read('docs-redirects.conf') === hostFileContents([], '')['docs-redirects.conf'],
   read('docs-redirects.conf').split('\n').filter((line) => line.startsWith('Redirect ')).join(', '));
 
-// What the sitemap covers is a decision, so it is checked: every documentation page and every
-// plugin page, and never the hand-written editor demo, the example pages or the not-found page.
-const scoped = sitemapTargets(['index.html', '404.html', 'examples/tables.html', pluginPage('toc')]);
-const outOfScope = scoped.filter((target) => /^(?:index\.html|404\.html|examples\/)/.test(target));
-check('the sitemap lists the documentation and plugin pages only',
-  outOfScope.length === 0 && DOC_PAGES.every((page) => scoped.includes(page.target))
-    && scoped.includes(pluginPage('toc')),
-  outOfScope.join(', ') || 'a documentation page is missing from the sitemap');
+// What the sitemap covers is a decision, so it is checked against the text the build writes: every
+// documentation page and every plugin page, and never the hand-written editor demo, the example
+// pages or the not-found page, even when the build wrote them. robots.txt names that sitemap.
+const PLUGIN_PAGE = pluginPage('toc');
+const hostFiles = hostFileContents(['index.html', '404.html', 'examples/tables.html', PLUGIN_PAGE], TEST_ORIGIN);
+const scoped = [...hostFiles['sitemap.xml'].matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+const outOfScope = scoped.map((url) => url.slice(TEST_ORIGIN.length + 1))
+  .filter((target) => /^(?:index\.html|404\.html|examples\/)/.test(target));
+check('the sitemap covers the documentation and plugin pages, and robots.txt names it',
+  outOfScope.length === 0 && scoped.length === DOC_PAGES.length + 1
+    && scoped.includes(TEST_ORIGIN + '/' + PLUGIN_PAGE)
+    && scoped.every((url) => url.startsWith(TEST_ORIGIN + '/'))
+    && hostFiles['robots.txt'] === 'User-agent: *\nAllow: /\n\nSitemap: ' + TEST_ORIGIN + '/sitemap.xml\n',
+  outOfScope.join(', ') || 'the sitemap holds ' + scoped.length + ' of ' + (DOC_PAGES.length + 1) + ' addresses');
 
 // A moved page is the one case this file has no page for yet, so the check hands the writer a
 // sample manifest and reads the rule it produces.

@@ -63,7 +63,6 @@ if (manifestProblems.length) {
 // page and gets a real rebuild out of the size tooling. `--force` (or AD_DOCS_FORCE=1) is for a caller that needs the
 // write itself rather than the output, and it is the only bypass.
 const STAMP = join(ROOT, 'test', '.docs-build.json');
-const STAMP_VERSION = 2;
 const FORCE = process.argv.includes('--force') || process.env.AD_DOCS_FORCE === '1';
 
 /* ---------- sitemap, robots and redirects ---------- */
@@ -95,16 +94,13 @@ function lastmodDates() {
   } catch {
     return dates;
   }
-  const seen = new Set();
+  const bySource = new Map(DOC_PAGES.filter((page) => page.source)
+    .map((page) => [page.source, page.target]));
   let date = '';
   for (const line of log.split('\n')) {
     if (line.startsWith('@')) { date = line.slice(1).trim(); continue; }
-    const file = line.trim();
-    if (!file || !date || seen.has(file)) continue;
-    seen.add(file);
-    for (const page of DOC_PAGES) {
-      if (page.source === file && !dates[page.target]) dates[page.target] = date;
-    }
+    const target = bySource.get(line.trim());
+    if (date && target && !dates[target]) dates[target] = date;
   }
   return dates;
 }
@@ -151,7 +147,7 @@ function buildInputs() {
  */
 function inputDigest() {
   const hash = createHash('sha256');
-  hash.update('docs-build-' + STAMP_VERSION + '\0');
+  hash.update('docs-build\0');
   let newest = 0;
   for (const file of buildInputs().sort()) {
     const stat = statSync(join(ROOT, file));
@@ -172,7 +168,7 @@ function reusableBuild() {
   } catch {
     return null;
   }
-  if (!stamp || stamp.version !== STAMP_VERSION || !Array.isArray(stamp.pages) || !stamp.pages.length) return null;
+  if (!stamp || !Array.isArray(stamp.pages) || !stamp.pages.length) return null;
   if ((stamp.origin || '') !== ORIGIN) return null;
   const { digest, newest } = inputDigest();
   if (stamp.inputs !== digest) return null;
@@ -384,10 +380,12 @@ let previousPages = [];
 try { previousPages = JSON.parse(readFileSync(STATE_FILE, 'utf8')); } catch { /* first build */ }
 
 /** The canonical address and the link-preview URL for a page, when the build knows the origin. */
-const canonicalHead = (target) => ORIGIN
-  ? '<link rel="canonical" href="' + escapeHtml(ORIGIN + '/' + target) + '">\n' +
-    '<meta property="og:url" content="' + escapeHtml(ORIGIN + '/' + target) + '">'
-  : '';
+const canonicalHead = (target) => {
+  if (!ORIGIN) return '';
+  const address = escapeHtml(ORIGIN + '/' + target);
+  return '<link rel="canonical" href="' + address + '">\n' +
+    '<meta property="og:url" content="' + address + '">';
+};
 
 function writePage(target, { title, body, toc = true, source = '', from = '', head = '' }) {
   const finalBody = toc ? withToc(body) : body;
@@ -1123,7 +1121,6 @@ writeFileSync(STATE_FILE, JSON.stringify(written.slice().sort(), null, 2) + '\n'
 if (existsSync(dirname(STAMP))) {
   try {
     writeFileSync(STAMP, JSON.stringify({
-      version: STAMP_VERSION,
       origin: ORIGIN,
       inputs: inputDigest().digest,
       pages: written.slice().sort()
