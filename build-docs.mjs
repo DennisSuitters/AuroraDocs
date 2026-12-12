@@ -10,7 +10,7 @@
 // Usage: node build-docs.mjs [--force]
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { readdirSync, statSync, existsSync, writeFileSync, readFileSync, rmSync, mkdirSync, utimesSync } from 'node:fs';
+import { readdirSync, statSync, existsSync, writeFileSync, readFileSync, rmSync, mkdirSync } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderMarkdown, documentPage, escapeHtml, slugify } from './scripts/md-to-html.mjs';
@@ -56,21 +56,14 @@ if (manifestProblems.length) {
 // The suite builds these pages about ten times per run — docs-site, site-payload, docs-drift,
 // site-freshness and the size tools each want a built tree — and every build renders all 75 pages
 // again. The inputs are hashed, so a tree the last build already covered is answered without
-// rendering a page again. The stamp records the origin, because the pages name it in their
-// canonical and preview tags: a stamp made for another address, or for none, is rebuilt. It also
-// records each page's hash, so a page a build would write byte for byte is left alone, and a page
-// that was edited by hand is written again. A page older than the inputs gets a new timestamp,
-// which is how `test/site-freshness.mjs` ages a page and gets a fresh check out of the size tooling.
+// rendering a page again. The stamp also records the origin, because the pages name it in their
+// canonical and preview tags: a stamp made for another address, or for none, is rebuilt. The check
+// is deliberately conservative: a page that is missing or older than the sources is rebuilt, which
+// is also how `test/site-freshness.mjs` ages a page and gets a real rebuild out of the size tooling.
 // `--force` (or AD_DOCS_FORCE=1) is for a caller that needs the write itself rather than the output,
 // and it is the only bypass.
 const STAMP = join(ROOT, 'test', '.docs-build.json');
 const FORCE = process.argv.includes('--force') || process.env.AD_DOCS_FORCE === '1';
-const digestOf = (text) => createHash('sha256').update(text).digest('hex');
-
-// The digest of the inputs and the newest mtime among them, computed once: the reuse check, the
-// timestamp of a page whose bytes are already current, and the stamp all read the same values.
-let inputState = null;
-const inputs = () => inputState || (inputState = inputDigest());
 
 /* ---------- sitemap, robots and redirects ---------- */
 
@@ -115,11 +108,11 @@ function lastmodDates() {
   for (const page of DOC_PAGES) if (page.source) add(page.target, [page.source]);
   const manifest = JSON.parse(readFileSync(join(ROOT, 'plugins/manifest.json'), 'utf8'));
   const entries = (manifest.modules || []).concat(manifest.plugins || []);
-  const pluginFiles = entries.flatMap((entry) => ['plugins/' + entry.file,
-    'plugins/' + entry.file.replace(/\.js$/, '.min.js')]);
+  const pluginFiles = [];
   for (const entry of entries) {
-    add(pluginPage(entry.name), ['plugins/manifest.json', 'plugins/' + entry.file,
-      'plugins/' + entry.file.replace(/\.js$/, '.min.js')]);
+    const files = ['plugins/' + entry.file, 'plugins/' + entry.file.replace(/\.js$/, '.min.js')];
+    pluginFiles.push(...files);
+    add(pluginPage(entry.name), ['plugins/manifest.json'].concat(files));
   }
   add('plugins.html', ['plugins/manifest.json'].concat(pluginFiles));
   add('examples.html', ['index.html'].concat(readdirSync(join(ROOT, 'examples'))
@@ -197,11 +190,7 @@ function inputDigest() {
   return { digest: hash.digest('hex'), newest };
 }
 
-/**
- * The pages an unchanged build already wrote, or null when there is nothing reusable. A page whose
- * bytes differ from the recorded hash was edited by hand, so the build starts again; a page whose
- * bytes are current but whose timestamp is older than the inputs only needs the timestamp.
- */
+/** The stamp of an unchanged build, or null when there is nothing reusable. */
 function reusableBuild() {
   if (FORCE) return null;
   let stamp;
@@ -210,36 +199,26 @@ function reusableBuild() {
   } catch {
     return null;
   }
-  const pages = stamp && stamp.pages && typeof stamp.pages === 'object' ? Object.keys(stamp.pages) : [];
-  if (!pages.length) return null;
+  if (!stamp || !Array.isArray(stamp.pages) || !stamp.pages.length) return null;
   if ((stamp.origin || '') !== ORIGIN) return null;
-  const { digest, newest } = inputs();
+  const { digest, newest } = inputDigest();
   if (stamp.inputs !== digest) return null;
-  const stale = [];
-  for (const page of pages) {
-    let content, stat;
+  for (const page of stamp.pages) {
+    let stat;
     try {
-      content = readFileSync(join(ROOT, page));
       stat = statSync(join(ROOT, page));
     } catch {
       return null;
     }
-    if (digestOf(content) !== stamp.pages[page]) return null;
-    if (stat.mtimeMs < newest) stale.push(page);
+    if (stat.mtimeMs < newest) return null;
   }
-  const now = new Date();
-  for (const page of stale) utimesSync(join(ROOT, page), now, now);
-  console.log('build-docs: inputs unchanged; ' + pages.length + ' pages are current.');
-  if (stale.length) {
-    console.log('build-docs: refreshed the timestamp of ' + stale.length
-      + ' page(s) whose bytes were already current');
-  }
-  return pages;
+  console.log('build-docs: inputs unchanged; ' + stamp.pages.length + ' pages are current.');
+  return stamp;
 }
 
 const reused = reusableBuild();
 if (reused) {
-  writeHostFiles(reused);
+  writeHostFiles(reused.pages);
   process.exit(0);
 }
 
@@ -447,32 +426,6 @@ const previewHead = (target, title, description) => {
     '<meta property="og:description" content="' + escapeHtml(description) + '">';
 };
 
-// The hash of every page this build wrote, so the next build can leave an unchanged file alone.
-const hashes = {};
-
-/**
- * Writes a page unless its bytes on disk are already these bytes. A page whose bytes are current
- * but whose timestamp is older than the inputs is touched, so the size tools never see a current
- * page as stale.
- */
-function writeHtml(target, html) {
-  hashes[target] = digestOf(html);
-  const file = join(ROOT, target);
-  let current = null;
-  try {
-    current = readFileSync(file, 'utf8');
-  } catch { /* a page this build writes for the first time */ }
-  if (current === html) {
-    if (statSync(file).mtimeMs < inputs().newest) {
-      const now = new Date();
-      utimesSync(file, now, now);
-    }
-    return;
-  }
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, html);
-}
-
 function writePage(target, { title, body, toc = true, source = '', from = '', head = '' }) {
   const finalBody = toc ? withToc(body) : body;
   const entry = DOC_PAGES.find((page) => page.target === target);
@@ -480,9 +433,10 @@ function writePage(target, { title, body, toc = true, source = '', from = '', he
   if (!provenance) throw new Error('build-docs: ' + target + ' needs a source or `from` for its footer');
   // A plugin page sits in plugins/<name>/, two levels below the root the assets and links use.
   const base = '../'.repeat(target.split('/').length - 1);
+  mkdirSync(dirname(join(ROOT, target)), { recursive: true });
   const description = descriptionOf(finalBody);
   descriptions.push({ target, description });
-  writeHtml(target, documentPage({
+  writeFileSync(join(ROOT, target), documentPage({
     base,
     title,
     description,
@@ -1142,7 +1096,7 @@ const searchBody = '<h1>Search the documentation</h1>' +
   '<script>' + SEARCH_JS + '</script>';
 const searchDescription = DOC_PAGES.find((page) => page.target === 'search.html').description;
 descriptions.push({ target: 'search.html', description: searchDescription });
-writeHtml('search.html', documentPage({
+writeFileSync(join(ROOT, 'search.html'), documentPage({
   title: 'Search',
   description: searchDescription,
   body: searchBody,
@@ -1162,7 +1116,7 @@ const notFoundDescription = 'This address does not match a page of the AuroraDoc
   'The page may have moved, or the link may have a typing mistake.';
 descriptions.push({ target: '404.html', description: notFoundDescription });
 // It answers for any address, so it must not be indexed and must not claim an address of its own.
-writeHtml('404.html', documentPage({
+writeFileSync(join(ROOT, '404.html'), documentPage({
   title: 'Page not found',
   description: notFoundDescription,
   body: '<h1>Page not found</h1>\n' +
@@ -1226,8 +1180,8 @@ if (existsSync(dirname(STAMP))) {
   try {
     writeFileSync(STAMP, JSON.stringify({
       origin: ORIGIN,
-      inputs: inputs().digest,
-      pages: Object.fromEntries(Object.entries(hashes).sort(([a], [b]) => (a < b ? -1 : 1)))
+      inputs: inputDigest().digest,
+      pages: written.slice().sort()
     }, null, 2) + '\n');
   } catch (err) {
     console.error('build-docs: could not record the build stamp: ' + err.message);

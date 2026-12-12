@@ -74,9 +74,9 @@ check; `test/workflows.mjs` asserts the CI levers and the summary step.
 `npm run docs` runs `node build-docs.mjs` and writes the documentation as HTML **into the project
 root**, beside the files the pages describe. A build whose inputs are unchanged prints
 `build-docs: inputs unchanged; 75 pages are current.` and renders no page again; it still writes the
-three host files below. The stamp records the origin and a hash of every page: a build for another
-address renders the pages again, a page it would write byte for byte is left alone, and a page older
-than the inputs gets a new timestamp. `--force` (or `AD_DOCS_FORCE=1`) rebuilds anyway. There is no separate output folder and no documentation
+three host files below. The stamp records the origin too, so a build for another address renders the
+pages again. `--force` (or `AD_DOCS_FORCE=1`) rebuilds anyway, and a page older than its sources is
+rebuilt. There is no separate output folder and no documentation
 server: the local Apache vhost (or any static file server) serves the repository itself, so
 `http://localhost/docs.html` works when the project root is the document root.
 
