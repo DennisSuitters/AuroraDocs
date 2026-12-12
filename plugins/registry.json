@@ -1174,6 +1174,234 @@
         "bytes": 6735,
         "sha256": "8f7f00269d382506514fa418e6d5f0c5d0951342ef06fdf93d1d1ec746f6284f"
       }
+    },
+    {
+      "name": "version-compare",
+      "kind": "plugin",
+      "description": "Save named versions, compare one with the current text, and restore it.",
+      "api": "version-compare-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "version-compare/aurora-version-compare.js",
+        "bytes": 15836,
+        "sha256": "497cbaeaa2d7edc1ed968d654150e058618b18b4cf5db9509a47e655684aebda"
+      },
+      "min": {
+        "name": "version-compare/aurora-version-compare.min.js",
+        "bytes": 8575,
+        "sha256": "d88b2e387834be11cb67708f5c3eb48a637453a9b28cec4209f4e9b3d20fbf24"
+      }
+    },
+    {
+      "name": "cross-references",
+      "kind": "plugin",
+      "description": "Number figures and tables, and insert references that stay correct after edits.",
+      "api": "cross-references-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "cross-references/aurora-cross-references.js",
+        "bytes": 7812,
+        "sha256": "c93f0eba0ef200516bc90297ced8b9c8b31191a28495678f140f57959894875d"
+      },
+      "min": {
+        "name": "cross-references/aurora-cross-references.min.js",
+        "bytes": 3753,
+        "sha256": "c88bd0c3548b68c68edc3c72ed2a10dc3483a7ede383d18b66016a4b5d70127a"
+      }
+    },
+    {
+      "name": "citations",
+      "kind": "plugin",
+      "description": "Insert numbered citations and build a reference list from the sources you enter.",
+      "api": "citations-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "citations/aurora-citations.js",
+        "bytes": 8988,
+        "sha256": "94918652a3442495c3dea041edb0a4b181cef42a17d344474631d1f4446bb3e3"
+      },
+      "min": {
+        "name": "citations/aurora-citations.min.js",
+        "bytes": 4615,
+        "sha256": "ac872e845c6e5e48b2eb075ce4d9a05914a2c574444469c4e7ca189485e3e156"
+      }
+    },
+    {
+      "name": "merge-fields",
+      "kind": "plugin",
+      "description": "Insert {{fields}} and fill them from JSON or CSV data.",
+      "api": "merge-fields-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "merge-fields/aurora-merge-fields.js",
+        "bytes": 12789,
+        "sha256": "62b6adb0f105b869372ade41c2ac192e25cd9a53e3d6854fcd98649796f73454"
+      },
+      "min": {
+        "name": "merge-fields/aurora-merge-fields.min.js",
+        "bytes": 6575,
+        "sha256": "fd13a6bd8e0c9e56ab595b197bb684c2f02ad852f2a1c8be03758857ee308b2a"
+      }
+    },
+    {
+      "name": "ebook-export",
+      "kind": "plugin",
+      "description": "Export the document as EPUB or ODT, with its pictures and headings.",
+      "api": "ebook-export-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "ebook-export/aurora-ebook-export.js",
+        "bytes": 31609,
+        "sha256": "cc80c6a48a88c7e7c64c638b75994b12bea98ce4740949ed71af59edae6b955e"
+      },
+      "min": {
+        "name": "ebook-export/aurora-ebook-export.min.js",
+        "bytes": 19270,
+        "sha256": "c0f2ba34c3f382ec31dc178858d9beacf166b58f3ae32654d943059944b4f73c"
+      }
+    },
+    {
+      "name": "callouts",
+      "kind": "plugin",
+      "description": "Insert note, tip, warning and danger boxes that survive print and email.",
+      "api": "callouts-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "callouts/aurora-callouts.js",
+        "bytes": 7478,
+        "sha256": "9c486a02a4cf693c837a7c19f3db88fcfa8a687bf891f4c60168072c1f1b7f28"
+      },
+      "min": {
+        "name": "callouts/aurora-callouts.min.js",
+        "bytes": 3996,
+        "sha256": "0a5f7b47c5cfd8711f419d45ca65f8f4f13fa89b3e97fe1d96ea73bbedcdd593"
+      }
+    },
+    {
+      "name": "collapsible",
+      "kind": "plugin",
+      "description": "Wrap a section in a details block that opens and closes in the saved page.",
+      "api": "collapsible-sections-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "collapsible/aurora-collapsible.js",
+        "bytes": 6256,
+        "sha256": "786d1e914577c0f88b976ff8defad4ef7289b123bd76b5ff209b73bf38e32aaa"
+      },
+      "min": {
+        "name": "collapsible/aurora-collapsible.min.js",
+        "bytes": 2854,
+        "sha256": "c0c01f1bf6a43d0465ecf26579a3044387700ebe07c2aa0d20e38f7e028a340a"
+      }
+    },
+    {
+      "name": "chart",
+      "kind": "plugin",
+      "description": "Draw a bar or line chart from a table or pasted numbers, as a saved image.",
+      "api": "chart-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "chart/aurora-chart.js",
+        "bytes": 15378,
+        "sha256": "176e8a5b2cc173383b61f9faa64cae2b4c4a83658827b876b3dba976648abe35"
+      },
+      "min": {
+        "name": "chart/aurora-chart.min.js",
+        "bytes": 7855,
+        "sha256": "8f56422682223e07d4e42e564011a322a450d0fefa227299329c7595ce96ff85"
+      }
+    },
+    {
+      "name": "glossary",
+      "kind": "plugin",
+      "description": "Mark terms with their definitions and generate a glossary section.",
+      "api": "glossary-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "glossary/aurora-glossary.js",
+        "bytes": 9627,
+        "sha256": "64674d46f149adfd41cc0eeee6da62399a0c18faa4df64c52ce651030c79f3ae"
+      },
+      "min": {
+        "name": "glossary/aurora-glossary.min.js",
+        "bytes": 5028,
+        "sha256": "3dfa5b53caea788317a5ad46e3cbfabfab86b9109c68ef846999a6bc54fbf339"
+      }
+    },
+    {
+      "name": "code-highlight",
+      "kind": "plugin",
+      "description": "Colour code blocks in the common languages without a library.",
+      "api": "code-highlight-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "code-highlight/aurora-code-highlight.js",
+        "bytes": 10777,
+        "sha256": "0a8ff61b671448573cd774144704cc26b99f03f2d029cf22eb38aa4b271c1bca"
+      },
+      "min": {
+        "name": "code-highlight/aurora-code-highlight.min.js",
+        "bytes": 6066,
+        "sha256": "8dc79f848439188579bef1cd0efedd1aa1eb2ca1edeaf838bcb85235f2258594"
+      }
+    },
+    {
+      "name": "document-properties",
+      "kind": "plugin",
+      "description": "Insert and refresh the document title, author, date and other properties.",
+      "api": "document-properties-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "document-properties/aurora-document-properties.js",
+        "bytes": 8848,
+        "sha256": "425fbe36b45e84184bc8992d7ff5bb980c664769aec9cf350a0d775b97644c48"
+      },
+      "min": {
+        "name": "document-properties/aurora-document-properties.min.js",
+        "bytes": 4742,
+        "sha256": "83b7a04f83ff8b3108a17aedc6e06f5be8d40f64a7ba8e85b94212ad10f7f529"
+      }
+    },
+    {
+      "name": "style-check",
+      "kind": "plugin",
+      "description": "Find long sentences, passive voice and wordy phrases, or ask a LanguageTool server.",
+      "api": "style-check-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "style-check/aurora-style-check.js",
+        "bytes": 14686,
+        "sha256": "95c2113768f76c0018326fb23f1a13fab3ad834723c25a96a72d9a496ab892e6"
+      },
+      "min": {
+        "name": "style-check/aurora-style-check.min.js",
+        "bytes": 7464,
+        "sha256": "0183e543f82dc4875a7bc684ddd64f07247d9267053e40f570b7f0924a193a18"
+      }
     }
   ]
 }

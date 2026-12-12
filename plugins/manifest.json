@@ -369,6 +369,90 @@
       ],
       "description": "Build sitemap.xml and an RSS feed from a page index.",
       "api": "sitemap-plugin"
+    },
+    {
+      "name": "version-compare",
+      "file": "version-compare/aurora-version-compare.js",
+      "requires": [],
+      "description": "Save named versions, compare one with the current text, and restore it.",
+      "api": "version-compare-plugin"
+    },
+    {
+      "name": "cross-references",
+      "file": "cross-references/aurora-cross-references.js",
+      "requires": [],
+      "description": "Number figures and tables, and insert references that stay correct after edits.",
+      "api": "cross-references-plugin"
+    },
+    {
+      "name": "citations",
+      "file": "citations/aurora-citations.js",
+      "requires": [],
+      "description": "Insert numbered citations and build a reference list from the sources you enter.",
+      "api": "citations-plugin"
+    },
+    {
+      "name": "merge-fields",
+      "file": "merge-fields/aurora-merge-fields.js",
+      "requires": [],
+      "description": "Insert {{fields}} and fill them from JSON or CSV data.",
+      "api": "merge-fields-plugin"
+    },
+    {
+      "name": "ebook-export",
+      "file": "ebook-export/aurora-ebook-export.js",
+      "requires": [],
+      "description": "Export the document as EPUB or ODT, with its pictures and headings.",
+      "api": "ebook-export-plugin"
+    },
+    {
+      "name": "callouts",
+      "file": "callouts/aurora-callouts.js",
+      "requires": [],
+      "description": "Insert note, tip, warning and danger boxes that survive print and email.",
+      "api": "callouts-plugin"
+    },
+    {
+      "name": "collapsible",
+      "file": "collapsible/aurora-collapsible.js",
+      "requires": [],
+      "description": "Wrap a section in a details block that opens and closes in the saved page.",
+      "api": "collapsible-sections-plugin"
+    },
+    {
+      "name": "chart",
+      "file": "chart/aurora-chart.js",
+      "requires": [],
+      "description": "Draw a bar or line chart from a table or pasted numbers, as a saved image.",
+      "api": "chart-plugin"
+    },
+    {
+      "name": "glossary",
+      "file": "glossary/aurora-glossary.js",
+      "requires": [],
+      "description": "Mark terms with their definitions and generate a glossary section.",
+      "api": "glossary-plugin"
+    },
+    {
+      "name": "code-highlight",
+      "file": "code-highlight/aurora-code-highlight.js",
+      "requires": [],
+      "description": "Colour code blocks in the common languages without a library.",
+      "api": "code-highlight-plugin"
+    },
+    {
+      "name": "document-properties",
+      "file": "document-properties/aurora-document-properties.js",
+      "requires": [],
+      "description": "Insert and refresh the document title, author, date and other properties.",
+      "api": "document-properties-plugin"
+    },
+    {
+      "name": "style-check",
+      "file": "style-check/aurora-style-check.js",
+      "requires": [],
+      "description": "Find long sentences, passive voice and wordy phrases, or ask a LanguageTool server.",
+      "api": "style-check-plugin"
     }
   ]
 }

@@ -1851,6 +1851,31 @@ code { overflow-wrap: anywhere; }
 .aurora-editable .ad-form textarea { resize: vertical; min-height: 72px; }
 .aurora-editable .ad-form-submit { font: inherit; padding: 6px 14px; border: 1px solid var(--aurora-accent); border-radius: 6px; background: var(--aurora-accent); color: #fff; cursor: pointer; }
 .aurora-editable .ad-form-block { margin: 10px 0; }
+/* Newer plugin content: callouts, collapsible sections, citations, glossary terms, charts,
+   highlighted code and document properties. The classes are in the saved page, so the rules
+   belong to the shared stylesheet. Callout colours are also written inline by the plugin, so an
+   email copy keeps them after its classes are stripped. */
+.aurora-editable .ad-callout { border: 1px solid var(--aurora-border); padding: 8px 12px; margin: 10px 0; }
+.aurora-editable .ad-callout > :first-child { margin-top: 0; }
+.aurora-editable .ad-callout > :last-child { margin-bottom: 0; }
+.aurora-editable .ad-callout-title { font-weight: 600; margin: 0 0 4px; }
+.aurora-editable .ad-collapsible { border: 1px solid var(--aurora-border); padding: 6px 10px; margin: 10px 0; }
+.aurora-editable .ad-collapsible > summary { cursor: pointer; font-weight: 600; }
+.aurora-editable .ad-xref { white-space: nowrap; }
+.aurora-editable .ad-cite { font-size: .75em; vertical-align: super; line-height: 0; }
+.aurora-editable .ad-refs { margin-top: 16px; }
+.aurora-editable .ad-term { text-decoration: underline dotted; cursor: help; }
+.aurora-editable .ad-chart-img { max-width: 100%; height: auto; }
+.aurora-editable .ad-props { border-collapse: collapse; margin: 10px 0; }
+.aurora-editable .ad-props th, .aurora-editable .ad-props td { border: 1px solid var(--aurora-border); padding: 3px 8px; text-align: left; }
+.aurora-editable .ad-props th { font-weight: 600; }
+.aurora-editable .ad-tok-keyword { color: #7c3aed; }
+.aurora-editable .ad-tok-string { color: #0a7d33; }
+.aurora-editable .ad-tok-number { color: #b45309; }
+.aurora-editable .ad-tok-comment { color: #6b7280; font-style: italic; }
+.aurora-editable .ad-tok-tag { color: #b91c1c; }
+.aurora-editable .ad-tok-attr { color: #1d4ed8; }
+.aurora-editable .ad-tok-builtin { color: #0e7490; }
 
 [dir="rtl"] .aurora-profile-key, .aurora[dir="rtl"] .aurora-profile-key { text-align: right; }
 [dir="rtl"] .aurora-profile-row, .aurora[dir="rtl"] .aurora-profile-row { flex-direction: row-reverse; }
