@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
-import { DOC_PAGES } from '../scripts/docs-pages.mjs';
+import { DOC_PAGES, navigation } from '../scripts/docs-pages.mjs';
 import { PAGE_CSS, compactCss, renderMarkdown } from '../scripts/md-to-html.mjs';
 import { descriptionProblems } from '../scripts/docs-descriptions.mjs';
 
@@ -171,6 +171,33 @@ const descriptions = DOC_PAGES.map((page) => {
 const descriptionIssues = descriptionProblems(descriptions);
 check('every page names its own description, between 20 and 160 characters',
   descriptionIssues.length === 0, descriptionIssues.slice(0, 6).join('; '));
+
+// ---- the not-found page ----
+// A host serves 404.html for an address that matches no page, so this page is a reader's way back
+// into the guide. No page in the manifest owns it, so nothing above reads it. Check the two things
+// a reader needs from it: the navigation every page carries, and links that reach a page.
+const notFound = fs.readFileSync(path.join(ROOT, '404.html'), 'utf8');
+const foundNav = /<nav aria-label="Documentation">([\s\S]*?)<\/nav>/.exec(notFound);
+const navHtml = foundNav ? foundNav[1] : '';
+const navProblems = [];
+if (!navHtml.includes(navigation('404.html'))) {
+  navProblems.push('the bar the manifest draws for a page is not on it');
+}
+if (!/href="index\.html"/.test(navHtml)) navProblems.push('the link to the editor is not in the bar');
+check('the not-found page carries the documentation navigation', navProblems.length === 0,
+  navProblems.join('; '));
+
+// Every link on the page must land on a file the site ships, or on an anchor in that file. A link
+// to another site is not this page's promise to keep.
+const badLinks = [];
+for (const [, href] of notFound.matchAll(/href="([^"]*)"/g)) {
+  if (/^(?:[a-z][\w+.-]*:|\/\/)/i.test(href)) continue;
+  const [file, anchor] = href.split('#');
+  const target = file || '404.html';
+  if (!fs.existsSync(path.join(ROOT, target))) { badLinks.push(href); continue; }
+  if (anchor && !idsOf(target).has(anchor)) badLinks.push(href);
+}
+check('every link on the not-found page resolves', badLinks.length === 0, badLinks.join(', '));
 
 console.log((ok === total ? 'PASS ' : 'FAIL ') + ok + '/' + total + ' documentation structure checks pass');
 process.exit(ok === total ? 0 : 1);

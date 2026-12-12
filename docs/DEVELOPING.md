@@ -93,7 +93,8 @@ hand-written editor demo, the example pages and the not-found page are not index
 each Markdown page also gets a `<lastmod>` from the newest commit that touched its source, and every
 page names that address in a `<link rel="canonical">` and in an `og:url` tag for link previews.
 The build also writes `404.html`, with the same navigation, for a host to serve when an address
-matches no page.
+matches no page. `test/docs-structure.mjs` reads that page: its bar must hold every page, and every
+link on it must reach a file or an anchor.
 `docs-redirects.conf` holds page paths only, so the build always writes it; include it in the vhost,
 or rename it to `.htaccess` beside the pages, so an old address answers with a redirect. The build
 refuses a manifest with a repeated target, a missing source, or an old address that is still a page.
