@@ -7,8 +7,10 @@
 // not documented, a documented method that does not exist, and an example page missing from the
 // demo's list.
 import fs from 'fs';
+import os from 'node:os';
 import path from 'path';
 import vm from 'node:vm';
+import { spawnSync } from 'node:child_process';
 import { JSDOM } from 'jsdom';
 import { measureBuffer } from '../scripts/compressed-size.mjs';
 import { DOC_PAGES, navigation, pageProblems, pluginPage } from '../scripts/docs-pages.mjs';
@@ -535,6 +537,59 @@ const movedRedirects = hostFileContents([], TEST_ORIGIN, {
 check('a moved page keeps its old address as a redirect',
   movedRedirects.includes('Redirect 301 /old-moved.html /moved.html'),
   movedRedirects.split('\n').filter((line) => line.startsWith('Redirect ')).join(', ') || 'no Redirect line');
+
+/* ---------- a page that leaves the page set ---------- */
+
+// The redirect writer is checked above with a sample manifest. Whether the build really deletes the
+// old page and accepts the retirement is a build behaviour, so this runs two builds in a copy of the
+// tree: the manifest loses a page, and the first build must stop and keep the file, because nothing
+// names its old address. The second build, with an `oldTargets` entry on the page that adopts it,
+// must delete the file and write the 301. A copy, because a build here would delete a page the rest
+// of the suite reads.
+const retiredCopy = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-retired-'));
+const retiredPages = path.join(retiredCopy, 'scripts', 'docs-pages.mjs');
+const RETIRED = 'recipes.html';
+const RETIRED_LINE = /\s*\{ target: 'recipes\.html'[^\n]*\n/;
+const GUIDE_ENTRY = "{ target: 'docs.html', source: 'README.md', title: 'Guide', label: 'Guide', note: 'this guide' },";
+const buildCopy = () => spawnSync(process.execPath, ['build-docs.mjs'], { cwd: retiredCopy, encoding: 'utf8' });
+let retireProblem = '';
+try {
+  fs.cpSync(ROOT, retiredCopy, {
+    recursive: true,
+    preserveTimestamps: true,
+    filter: (src) => !['node_modules', '.git', 'test'].includes(path.relative(ROOT, src).split(path.sep)[0])
+  });
+  // The copy's page set, minus the page this check retires.
+  const manifest = fs.readFileSync(retiredPages, 'utf8');
+  if (!RETIRED_LINE.test(manifest) || !manifest.includes(GUIDE_ENTRY)) {
+    retireProblem = 'the copy has no ' + RETIRED + ' entry or no guide entry to change';
+  } else {
+    fs.writeFileSync(retiredPages, manifest.replace(RETIRED_LINE, '\n'));
+    const refused = buildCopy();
+    const kept = fs.existsSync(path.join(retiredCopy, RETIRED));
+    // Now the page that adopts the old address names it, which is the decision the build accepts.
+    fs.writeFileSync(retiredPages, fs.readFileSync(retiredPages, 'utf8')
+      .replace(GUIDE_ENTRY, GUIDE_ENTRY.replace(' },', ", oldTargets: ['" + RETIRED + "'] },")));
+    const retired = buildCopy();
+    const redirects = fs.existsSync(path.join(retiredCopy, 'docs-redirects.conf'))
+      ? fs.readFileSync(path.join(retiredCopy, 'docs-redirects.conf'), 'utf8') : '';
+    const deleted = !fs.existsSync(path.join(retiredCopy, RETIRED));
+    const redirect = redirects.includes('Redirect 301 /' + RETIRED + ' /docs.html');
+    check('a page that leaves the manifest is deleted and redirects, and one without an old address stops the build',
+      refused.status === 1 && kept && retired.status === 0 && deleted && redirect,
+      [
+        refused.status === 1 ? '' : 'the drop built with status ' + refused.status,
+        kept ? '' : 'the drop deleted the page it should have refused',
+        retired.status === 0 ? '' : 'the retirement built with status ' + retired.status,
+        deleted ? '' : RETIRED + ' is still on disk',
+        redirect ? '' : 'docs-redirects.conf holds: '
+          + (redirects.split('\n').filter((line) => line.startsWith('Redirect ')).join(', ') || '(no Redirect line)')
+      ].filter(Boolean).join('; '));
+  }
+} finally {
+  fs.rmSync(retiredCopy, { recursive: true, force: true });
+}
+if (retireProblem) check('a page that leaves the manifest is deleted and redirects', false, retireProblem);
 
 // The sitemap dates a page from the newest commit that touched its source, when the build gives it
 // one; the writer keeps that date on its own URL and leaves the others without a lastmod.
