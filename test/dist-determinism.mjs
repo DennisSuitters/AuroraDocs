@@ -1,5 +1,7 @@
 // Two builds from unchanged sources must ship identical bytes, and the artifacts must be clean:
 // no sourceMappingURL in a minified file, valid maps, no machine paths inside them.
+// The second build writes dist/ itself, so test/run-all.sh runs this check alone: beside another
+// writer of dist/, it compares a half-written file with the one it read.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';

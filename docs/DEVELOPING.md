@@ -42,7 +42,7 @@ WebKit coverage lives in `test/cross-browser.mjs` (`AD_BROWSER=firefox|webkit`) 
 those two legs run on merges to the default branch and on a pull request labelled `cross-browser`.
 
 `npm test -- --only markdown` filters by name and `-- --jobs 4` runs four at a time (the PHP check
-holding port 8771 runs alone). Neither writes timing or outcome history: only a full serial run
+holding port 8771 runs alone, and so do the checks that write `dist/`). Neither writes timing or outcome history: only a full serial run
 does, so the trend CI compares against stays comparable.
 
 Every check runs under a `timeout` limit, and the total suite budget cannot see one check creeping

@@ -1,6 +1,8 @@
 // CI used to build before checking, so a stale dist/ could never be noticed: the check compared
 // fresh output with fresh output. This makes the committed output deliberately stale and proves the
 // freshness check fails, names the files, and leaves the tree healthy for the next run.
+// It rebuilds dist/ three times and leaves one file stale in between, so test/run-all.sh runs it
+// alone: beside the pool, a check that reads those files sees the stale or half-written copy.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
