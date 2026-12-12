@@ -5,20 +5,35 @@ import { DOC_PAGES } from './docs-pages.mjs';
 import { escapeHtml } from './md-to-html.mjs';
 
 /**
+ * The addresses the sitemap lists: every documentation page and every plugin page. The hand-written
+ * editor demo (`index.html`), the example pages and the not-found page are demos and a fallback, not
+ * documentation a crawler should index, so they stay out even when the build wrote them.
+ */
+export function sitemapTargets(pages) {
+  return [...new Set(pages.concat(DOC_PAGES.map((page) => page.target)))]
+    .filter((target) => !/^(?:index\.html|404\.html|examples\/)/.test(target))
+    .sort();
+}
+
+/**
  * The host files for a page set and an origin, keyed by file name. `sitemap.xml` and `robots.txt`
  * are null without an origin; the redirects hold page paths only, so they are always text.
+ *
+ * `manifest` is the page set the redirects come from, and `lastmod` maps a target to a date in the
+ * sitemap's form (`YYYY-MM-DD`); a page with no date gets no `<lastmod>`.
  */
-export function hostFileContents(pages, origin) {
-  // The build does not write builder.html, so the sitemap starts from the manifest, not one run.
-  const targets = [...new Set(pages.concat(DOC_PAGES.map((page) => page.target)))].sort();
+export function hostFileContents(pages, origin, { manifest = DOC_PAGES, lastmod = null } = {}) {
+  const targets = sitemapTargets(pages);
   const url = (target) => origin + '/' + target;
-  const redirects = DOC_PAGES.flatMap((page) => (page.oldTargets || [])
+  const redirects = manifest.flatMap((page) => (page.oldTargets || [])
     .map((old) => ({ old, target: page.target })));
   return {
     'sitemap.xml': origin
       ? '<?xml version="1.0" encoding="UTF-8"?>\n' +
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
-        targets.map((target) => '<url><loc>' + escapeHtml(url(target)) + '</loc></url>').join('\n') +
+        targets.map((target) => '<url><loc>' + escapeHtml(url(target)) + '</loc>' +
+          (lastmod && lastmod[target] ? '<lastmod>' + escapeHtml(lastmod[target]) + '</lastmod>' : '') +
+          '</url>').join('\n') +
         '\n</urlset>\n'
       : null,
     'robots.txt': origin ? 'User-agent: *\nAllow: /\n\nSitemap: ' + url('sitemap.xml') + '\n' : null,

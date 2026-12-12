@@ -74,8 +74,9 @@ check; `test/workflows.mjs` asserts the CI levers and the summary step.
 
 `npm run docs` runs `node build-docs.mjs` and writes the documentation as HTML **into the project
 root**, beside the files the pages describe. A build whose inputs are unchanged prints
-`build-docs: inputs unchanged; 59 pages are current.` and renders no page again; it still writes the
-three host files below, so a new `--origin` takes effect on a current tree. `--force` (or
+`build-docs: inputs unchanged; 75 pages are current.` and renders no page again; it still writes the
+three host files below. The stamp records the origin too, so a build for another address, or for
+none, renders the pages again and their canonical tags move with it. `--force` (or
 `AD_DOCS_FORCE=1`) rebuilds anyway, and a page that is missing or older than its sources is always
 rebuilt. There is no separate output folder and no documentation
 server: the local Apache vhost (or any static file server) serves the repository itself, so
@@ -85,7 +86,14 @@ The same build writes files for the host from the page set. `sitemap.xml` and `r
 address the pages answer on, so the build writes them only when `--origin <url>` or `AD_DOCS_ORIGIN`
 names it. Without an origin it writes neither file and removes an older copy: a sitemap full of
 `http://localhost:8080` would send a public host's crawlers to the wrong machine. Pass
-`--origin http://localhost:8080` when you want a sitemap for the address `npm run serve` prints.
+`--origin http://localhost:8080` when you want a sitemap for the address `npm run serve` prints, or
+run `AD_DOCS_ORIGIN=https://docs.example.com npm run docs:origin`, which is the same build with the
+address already in place. The sitemap lists every documentation page and every plugin page; the
+hand-written editor demo, the example pages and the not-found page are not indexed. With an origin,
+each Markdown page also gets a `<lastmod>` from the newest commit that touched its source, and every
+page names that address in a `<link rel="canonical">` and in an `og:url` tag for link previews.
+The build also writes `404.html`, with the same navigation, for a host to serve when an address
+matches no page.
 `docs-redirects.conf` holds page paths only, so the build always writes it; include it in the vhost,
 or rename it to `.htaccess` beside the pages, so an old address answers with a redirect. The build
 refuses a manifest with a repeated target, a missing source, or an old address that is still a page.
@@ -141,7 +149,9 @@ target file, its Markdown source (when it has one), its page title and its navig
 navigation bar, the "On this page" table of contents, the previous/next links and the search index
 are all generated from that list, so the pages cannot disagree about what the set is. A page's
 `menu` field puts its link behind one of three menus, so the row stays short on a phone; every page
-still links every page. The page lists in `README.md` and the table above come from the same
+still links every page. The menu is drawn at its last member, so its links stay in one place;
+`test/docs-drift.mjs` reads the drawn bar and fails when a menu repeats, drops or reorders a page.
+The page lists in `README.md` and the table above come from the same
 manifest: run `npm run docs:pages` after a change, and `test/docs-drift.mjs` fails when they lag.
 The prose stays with the page too: a `note` is the bracket after its name in the README list, and a
 `tableNote` the bracket after its source in the table, so neither list loses the asides the
@@ -175,7 +185,8 @@ so an old page does not keep answering from the project root.
 A page that moves keeps its old address: add the old file name to the entry's `oldTargets`, and the
 build writes the rules into `docs-redirects.conf`. The manifest check refuses an old target that is
 repeated or is still a page. A page's `<meta name="description">` comes from its opening sentence,
-so there is no description to write by hand.
+cut between words at 160 characters, so there is no description to write by hand; the build refuses
+a page with no description and two pages that share one.
 
 Links and images in the sources use the path the Markdown file has on disk (`API.md`,
 `../examples/tables.html`, `images/toolbar-default.png`); `build-docs.mjs` rewrites them to the

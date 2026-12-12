@@ -40,6 +40,7 @@ revisions/*.sqlite-journal
 /security.html
 /developing.html
 /search.html
+/404.html
 /plugin-*.html
 # The demo page in each plugin folder is generated too, and is not part of the package.
 /plugins/*/index.html
