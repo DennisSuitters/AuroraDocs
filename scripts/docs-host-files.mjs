@@ -7,7 +7,9 @@ import { escapeHtml } from './md-to-html.mjs';
 /**
  * The addresses the sitemap lists: every documentation page and every plugin page. The hand-written
  * editor demo (`index.html`), the example pages and the not-found page are demos and a fallback, not
- * documentation a crawler should index, so they stay out even when the build wrote them.
+ * documentation, so they stay out even when the build wrote them. `robots.txt` still allows them:
+ * the sitemap lists the documentation set, but a working demo is a page a reader can find, so a
+ * `Disallow` would hide it from the searches that bring people to it.
  */
 function sitemapTargets(pages) {
   return [...new Set(DOC_PAGES.map((page) => page.target).concat(pages))]

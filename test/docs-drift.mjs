@@ -9,6 +9,7 @@
 import fs from 'fs';
 import path from 'path';
 import vm from 'node:vm';
+import { JSDOM } from 'jsdom';
 import { measureBuffer } from '../scripts/compressed-size.mjs';
 import { DOC_PAGES, navigation, pageProblems, pluginPage } from '../scripts/docs-pages.mjs';
 import { hostFileContents } from '../scripts/docs-host-files.mjs';
@@ -483,6 +484,47 @@ check('the sitemap covers the documentation and plugin pages, and robots.txt nam
     && scoped.every((url) => url.startsWith(TEST_ORIGIN + '/'))
     && hostFiles['robots.txt'] === 'User-agent: *\nAllow: /\n\nSitemap: ' + TEST_ORIGIN + '/sitemap.xml\n',
   outOfScope.join(', ') || 'the sitemap holds ' + scoped.length + ' of ' + (DOC_PAGES.length + 1) + ' addresses');
+
+// The crawler rules keep the example pages findable: the sitemap lists the documentation set, but a
+// working demo is a page a reader can reach, so a `Disallow` would hide it from a search that would
+// have found it. That is the decision, so a stray rule fails here.
+check('the crawler rules do not hide the example pages', !/Disallow/.test(hostFiles['robots.txt']),
+  hostFiles['robots.txt'].replace(/\n/g, ' | '));
+
+// The sitemap is XML a crawler parses, not text: a character that needs escaping in an address
+// would otherwise make the whole file unreadable.
+const parseXml = (text) => {
+  try { return new JSDOM(text, { contentType: 'text/xml' }); } catch { return null; }
+};
+const MAP = 'http://www.sitemaps.org/schemas/sitemap/0.9';
+const sitemapDom = parseXml(hostFiles['sitemap.xml']);
+const sitemapRoot = sitemapDom ? sitemapDom.window.document.documentElement : null;
+const urlsIn = (dom) => (dom ? [...dom.window.document.getElementsByTagNameNS(MAP, 'url')] : []);
+check('the sitemap parses as XML in the sitemap namespace',
+  Boolean(sitemapRoot) && sitemapRoot.nodeName === 'urlset'
+    && sitemapRoot.namespaceURI === MAP
+    && urlsIn(sitemapDom).length === scoped.length,
+  sitemapRoot ? sitemapRoot.nodeName + ' ' + sitemapRoot.namespaceURI
+    + ', ' + urlsIn(sitemapDom).length + ' urls' : 'the sitemap does not parse');
+const escapedDom = parseXml(hostFileContents([], 'https://a&b.test')['sitemap.xml']);
+const escapedLoc = escapedDom ? escapedDom.window.document.getElementsByTagNameNS(MAP, 'loc')[0] : null;
+check('an address with a character that needs escaping still parses',
+  Boolean(escapedLoc) && escapedLoc.textContent.startsWith('https://a&b.test/'),
+  escapedLoc ? escapedLoc.textContent : 'the escaped sitemap does not parse');
+
+// A page the build did not render for an address carries no address: a preview tag naming one, or a
+// canonical tag, would tell a crawler the wrong thing about a local copy.
+check('a build without an origin writes no canonical or preview tag',
+  !/rel="canonical"|property="og:/.test(read('docs.html')),
+  'docs.html names an address; the gate builds without an origin');
+
+// The three host files are written by the build and are not part of the tree: a commit that adds one
+// would pin a test address, or a page a host generates itself.
+const ignoreLines = read('.gitignore').split('\n').map((line) => line.trim());
+const ignoredHostFiles = ['/sitemap.xml', '/robots.txt', '/404.html']
+  .filter((line) => !ignoreLines.includes(line));
+check('the generated host files stay out of git', ignoredHostFiles.length === 0,
+  ignoredHostFiles.join(', ') + ' are not in .gitignore');
 
 // A moved page is the one case this file has no page for yet, so the check hands the writer a
 // sample manifest and reads the rule it produces.
