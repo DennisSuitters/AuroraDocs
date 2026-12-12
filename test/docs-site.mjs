@@ -74,6 +74,32 @@ check('the origin build names the address in the page head',
     && /<meta property="og:description" content="[^"]{20,}">/.test(guide),
   'the canonical or preview tags are missing from docs.html');
 
+// The head is written from the page's own target, so the guide is not a special case: a page in a
+// plugin folder and the search page must name themselves, and the not-found page must claim no
+// address at all.
+const previewOf = (target) => {
+  const html = read(target);
+  const address = TEST_ORIGIN + '/' + target;
+  const missing = ['og:type', 'og:site_name', 'og:title', 'og:description']
+    .filter((name) => !new RegExp('<meta property="' + name + '" content="[^"]+">').test(html));
+  const named = html.includes('<link rel="canonical" href="' + address + '">')
+    && html.includes('<meta property="og:url" content="' + address + '">');
+  return { pass: named && missing.length === 0,
+    detail: missing.length ? target + ' lacks ' + missing.join(', ')
+      : target + ' names another address in its canonical or og:url tag' };
+};
+const pluginPreview = previewOf(PLUGIN_PAGES[0]);
+check('a plugin page names its own address in the canonical and preview tags', pluginPreview.pass,
+  pluginPreview.detail);
+const searchPreview = previewOf('search.html');
+check('the search page names its own address in the canonical and preview tags', searchPreview.pass,
+  searchPreview.detail);
+const notFound = read('404.html');
+check('the not-found page claims no address and carries no preview tags',
+  !/rel="canonical"/.test(notFound) && !/property="og:/.test(notFound)
+    && /<meta name="robots" content="noindex">/.test(notFound),
+  '404.html carries a canonical or preview tag, or lost its noindex');
+
 const plain = buildDocs();
 check('a build without an origin renders the pages again and drops the address',
   /wrote \d+ documentation pages/.test(plain)
