@@ -487,12 +487,6 @@ check('the sitemap covers the documentation and plugin pages, and robots.txt nam
     && hostFiles['robots.txt'] === 'User-agent: *\nAllow: /\n\nSitemap: ' + TEST_ORIGIN + '/sitemap.xml\n',
   outOfScope.join(', ') || 'the sitemap holds ' + scoped.length + ' of ' + (DOC_PAGES.length + 1) + ' addresses');
 
-// The crawler rules keep the example pages findable: the sitemap lists the documentation set, but a
-// working demo is a page a reader can reach, so a `Disallow` would hide it from a search that would
-// have found it. That is the decision, so a stray rule fails here.
-check('the crawler rules do not hide the example pages', !/Disallow/.test(hostFiles['robots.txt']),
-  hostFiles['robots.txt'].replace(/\n/g, ' | '));
-
 // The sitemap is XML a crawler parses, not text: a character that needs escaping in an address
 // would otherwise make the whole file unreadable.
 const parseXml = (text) => {

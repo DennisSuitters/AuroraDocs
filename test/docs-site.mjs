@@ -6,7 +6,6 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync } from 'child_process';
 import { chromium } from 'playwright-core';
-import { JSDOM } from 'jsdom';
 import { DOC_PAGES, pluginPage } from '../scripts/docs-pages.mjs';
 import { DEMOS } from '../scripts/plugin-demos.mjs';
 
@@ -57,18 +56,6 @@ check('the origin build writes a sitemap for the address it was given',
     && locs.every((url) => url.startsWith(TEST_ORIGIN + '/'))
     && TARGETS.concat(PLUGIN_PAGES).every((target) => locs.includes(TEST_ORIGIN + '/' + target)),
   locs.length + ' addresses for ' + (TARGETS.length + PLUGIN_PAGES.length) + ' pages');
-
-// The sitemap is XML a crawler parses, not text: an address with a character that has to be
-// escaped would otherwise make the whole file unreadable.
-const parsed = (() => {
-  try { return new JSDOM(sitemap, { contentType: 'text/xml' }); } catch { return null; }
-})();
-const root = parsed ? parsed.window.document.documentElement : null;
-const MAP = 'http://www.sitemaps.org/schemas/sitemap/0.9';
-check('the sitemap parses as XML in the sitemap namespace',
-  Boolean(root) && root.nodeName === 'urlset' && root.namespaceURI === MAP
-    && parsed.window.document.getElementsByTagNameNS(MAP, 'url').length === locs.length,
-  root ? root.nodeName + ' ' + root.namespaceURI : 'the sitemap does not parse');
 
 // The generated pages name what they are generated from, so their sitemap date is the commit that
 // touched those files too, not only the Markdown sources.
