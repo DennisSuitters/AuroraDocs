@@ -87,16 +87,20 @@ names it. Without an origin it writes neither file and removes an older copy: a 
 `--origin http://localhost:8080` when you want a sitemap for the address `npm run serve` prints, or
 run `AD_DOCS_ORIGIN=https://docs.example.com npm run docs:origin`, which is the same build with the
 address already in place. The sitemap lists every documentation page and every plugin page; the
-hand-written editor demo, the example pages and the not-found page stay out of it, and the crawler
-rules allow them, since a reader can find them. With an origin, every page gets a `<lastmod>` from
-the newest commit that touched what it was generated from, and they
-name that address in a `<link rel="canonical">` and the `og:url`, `og:title`, `og:description`,
-`og:type` and `og:site_name` tags. `404.html` carries `noindex` and no address of its own.
+hand-written editor demo, the example pages, `search.html` and the not-found page stay out of it,
+and the crawler rules allow them, since a reader can find them. `search.html` answers a query, so it
+keeps its `noindex`. With an origin, every page gets a `<lastmod>` from the newest commit that
+touched what it was generated from; a tree with no git history gets none, and the build says so. The
+pages name that address in a `<link rel="canonical">`, the `og:url`, `og:title`, `og:description`,
+`og:type`, `og:site_name` and `og:image` tags, and `twitter:card`. The image is `og-image.png` at the
+root; the build stops if an origin is set and it is missing. `404.html` carries `noindex` and no
+address of its own.
 The build also writes `404.html`, with the same navigation, for a host to serve when an address
 matches no page. `test/docs-site.mjs` reads that page with the rest of the page set: its bar must
 hold every page, and every link on it must reach a file or an anchor.
 `docs-redirects.conf` holds page paths only, so the build always writes it; include it in the vhost,
-or rename it to `.htaccess` beside the pages, so an old address answers with a redirect. The build
+or rename it to `.htaccess` beside the pages, so an old address answers with a redirect. It starts
+with `ErrorDocument 404 /404.html`, so a missing address shows that page. The build
 refuses a manifest with a repeated target, a missing source, or an old address that is still a page.
 
 | Generated page | Source |
@@ -198,8 +202,9 @@ so a moved file fails there instead of only in the rendered page.
 ### Search
 
 `build-docs.mjs` indexes the title, headings and a short excerpt of every page and writes the result
-into `search.html` as JSON. The page filters it in the browser with no dependency and no network, so
-it also works when the folder is opened from disk. The query is written to the address as it is typed,
+to `search-index.json`, which `search.html` fetches when it loads. The page filters it in the browser
+with no dependency; a later visit reuses the copy the browser kept. Opened from disk there is no
+fetch, and the page says so. The query is written to the address as it is typed,
 so a copied link and the Back button show
 the same results, Escape clears the field, and indexed names are cut between tokens rather than
 mid-name.

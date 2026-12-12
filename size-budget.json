@@ -10717,7 +10717,7 @@
       },
       "developing.html": {
         "htmlKB": {
-          "ceiling": 39.5,
+          "ceiling": 40.5,
           "floor": 0.5,
           "history": [
             {
@@ -10809,6 +10809,12 @@
               "ceiling": 39.5,
               "measured": 38.86,
               "reason": "the canonical, lastmod, 404 and menu notes added to the developer guide"
+            },
+            {
+              "date": "2026-12-12",
+              "ceiling": 40.5,
+              "measured": 39.4,
+              "reason": "the developer guide now names og:image, the search page noindex and the 404 directive"
             }
           ]
         }

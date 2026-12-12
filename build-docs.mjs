@@ -79,6 +79,12 @@ if (ORIGIN && !/^https?:\/\/[^/\s]+$/.test(ORIGIN)) {
   console.error('build-docs: --origin and AD_DOCS_ORIGIN need an http:// or https:// address, without a path: "' + ORIGIN + '"');
   process.exit(1);
 }
+// The preview tags name one image at the root. Without the file, every social service would ask
+// for a picture that is not there, so the build stops instead of writing the tags.
+if (ORIGIN && !existsSync(join(ROOT, 'og-image.png'))) {
+  console.error('build-docs: og-image.png is missing at the project root; the preview tags name it');
+  process.exit(1);
+}
 
 /**
  * The date of the newest commit that touched each page's inputs, in the sitemap's form. One pass
@@ -94,7 +100,8 @@ function lastmodDates() {
     log = execFileSync('git', ['log', '--format=@%cs', '--name-only'],
       { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   } catch {
-    return dates;
+    // A tree without git, such as a copy or an archive, has no history to date a page from.
+    return null;
   }
   const byFile = new Map();
   const add = (target, files) => {
@@ -132,6 +139,8 @@ function lastmodDates() {
 /** Writes the host files for the page set, and removes the two a build without an origin drops. */
 function writeHostFiles(pages) {
   const dates = ORIGIN ? lastmodDates() : null;
+  // Say it: a sitemap without dates is valid, but a reader who expected them should learn why.
+  if (ORIGIN && !dates) console.log('build-docs: no git history here; the sitemap has no <lastmod> dates');
   // A changelog release page is generated from the same file as the changelog itself.
   if (dates) {
     for (const target of pages) {
@@ -173,8 +182,9 @@ function buildInputs() {
 
 /**
  * The tree the build would render from, and the newest moment any of it changed. Text the build
- * renders or copies is hashed whole; an asset, such as a demo image or a minified plugin, only by
- * its presence and size, which is what the page says about it.
+ * renders or copies is hashed whole, and so is every script: a helper that shapes a page changes
+ * the output as much as a Markdown file does. A plugin's own `.js` is an asset its page names, so
+ * that one is read by its presence and size only.
  */
 function inputDigest() {
   const hash = createHash('sha256');
@@ -184,7 +194,7 @@ function inputDigest() {
     const stat = statSync(join(ROOT, file));
     newest = Math.max(newest, stat.mtimeMs);
     hash.update(file + '\0' + stat.size + '\0');
-    if (/\.(?:md|html|json)$/.test(file)) hash.update(readFileSync(join(ROOT, file)));
+    if (/\.(?:md|html|json|mjs)$/.test(file)) hash.update(readFileSync(join(ROOT, file)));
     hash.update('\0');
   }
   return { digest: hash.digest('hex'), newest };
@@ -423,7 +433,10 @@ const previewHead = (target, title, description) => {
     '<meta property="og:type" content="website">\n' +
     '<meta property="og:site_name" content="AuroraDocs">\n' +
     '<meta property="og:title" content="' + escapeHtml(title + ' · AuroraDocs') + '">\n' +
-    '<meta property="og:description" content="' + escapeHtml(description) + '">';
+    '<meta property="og:description" content="' + escapeHtml(description) + '">\n' +
+    '<meta property="og:image" content="' + escapeHtml(ORIGIN + '/og-image.png') + '">\n' +
+    '<meta property="og:image:alt" content="The AuroraDocs editor toolbar">\n' +
+    '<meta name="twitter:card" content="summary_large_image">';
 };
 
 function writePage(target, { title, body, toc = true, source = '', from = '', head = '' }) {
@@ -961,7 +974,9 @@ for (const f of readdirSync(ROOT)) {
 /* ---------- search ---------- */
 
 const SEARCH_JS = String.raw`(function () {
-  var data = JSON.parse(document.getElementById('search-data').textContent);
+  // The index arrives as a file of its own, so the page paints before it and a later visit can
+  // reuse the copy the browser kept.
+  var data = null;
   var form = document.getElementById('search-form');
   var input = document.getElementById('q');
   var list = document.getElementById('search-results');
@@ -981,6 +996,7 @@ const SEARCH_JS = String.raw`(function () {
     return out;
   }
   function run(query) {
+    if (!data) return;
     var terms = query.toLowerCase().split(/\s+/).filter(Boolean);
     var hits = [];
     data.forEach(function (entry) {
@@ -1068,13 +1084,24 @@ const SEARCH_JS = String.raw`(function () {
   });
   var initial = new URLSearchParams(location.search).get('q') || '';
   input.value = initial;
-  run(initial);
   if (!initial) input.focus();
+  meta.textContent = 'Loading the index…';
+  fetch('search-index.json')
+    .then(function (response) {
+      if (!response.ok) throw new Error(response.status);
+      return response.json();
+    })
+    .then(function (index) { data = index; run(input.value.trim()); })
+    .catch(function () {
+      // A page opened from disk has no fetch, so say what search needs instead of staying silent.
+      meta.textContent = 'The index could not be loaded. Open the pages through a web server, ' +
+        'or use the navigation above.';
+    });
 })();`;
 
-// One page carries the index and filters it in the browser. Keeping the data on one page means the
-// other pages stay small, and it works when the folder is opened from disk as well as through Apache.
-// A page made by its own generator is still a page a reader can search for.
+// One page carries the index and filters it in the browser. The index is its own file: the page
+// shell stays small, and the browser keeps the index after the first visit instead of parsing it
+// out of the HTML again. A page made by its own generator is still a page a reader can search for.
 for (const page of DOC_PAGES) {
   if (!SEARCH.some((entry) => entry.p === page.target)) {
     SEARCH.push({ p: page.target, t: page.title, h: '', a: '', x: page.description || '', k: '' });
@@ -1092,15 +1119,17 @@ const searchBody = '<h1>Search the documentation</h1>' +
   '<p class="search-meta" id="search-meta" role="status" aria-live="polite"></p>' +
   '<p class="search-meta">Press <kbd>/</kbd> anywhere on this page to search; <kbd>↓</kbd> and <kbd>↑</kbd> move through results, <kbd>Enter</kbd> opens one.</p>' +
   '<ul class="search-results" id="search-results"></ul>' +
-  '<script id="search-data" type="application/json">' + JSON.stringify(SEARCH).replace(/</g, '\\u003c') + '</script>' +
   '<script>' + SEARCH_JS + '</script>';
+writeFileSync(join(ROOT, 'search-index.json'), JSON.stringify(SEARCH).replace(/</g, '\\u003c') + '\n');
 const searchDescription = DOC_PAGES.find((page) => page.target === 'search.html').description;
 descriptions.push({ target: 'search.html', description: searchDescription });
 writeFileSync(join(ROOT, 'search.html'), documentPage({
   title: 'Search',
   description: searchDescription,
   body: searchBody,
-  head: previewHead('search.html', 'Search', searchDescription),
+  // A search page answers an address and nothing else, so a crawler has no reason to keep it.
+  head: [previewHead('search.html', 'Search', searchDescription),
+    '<meta name="robots" content="noindex">'].filter(Boolean).join('\n'),
   nav: navFor('search.html'),
   prevNext: prevNextFor('search.html'),
   meta: 'AuroraDocs v' + escapeHtml(VERSION) + ' · generated from the search index collected at build time'

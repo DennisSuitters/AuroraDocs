@@ -24,6 +24,8 @@ const PLUGIN_PAGES = shipped.map((entry) => pluginPage(entry.name));
 // The not-found page is generated too and carries the same shell, so the shared checks below read it
 // as well; nothing in the manifest owns it.
 const ALL_PAGES = [...TARGETS, ...PLUGIN_PAGES, '404.html'];
+// search.html is a tool, not a page to find: it carries noindex, and the sitemap leaves it out.
+const SITEMAP_PAGES = TARGETS.concat(PLUGIN_PAGES).filter((target) => target !== 'search.html');
 let ok = 0, total = 0;
 const check = (name, pass, detail) => {
   total++; if (pass) ok++;
@@ -52,15 +54,15 @@ check('a build for another origin renders the pages again',
 const sitemap = read('sitemap.xml');
 const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
 check('the origin build writes a sitemap for the address it was given',
-  locs.length === TARGETS.length + PLUGIN_PAGES.length
+  locs.length === SITEMAP_PAGES.length
     && locs.every((url) => url.startsWith(TEST_ORIGIN + '/'))
-    && TARGETS.concat(PLUGIN_PAGES).every((target) => locs.includes(TEST_ORIGIN + '/' + target)),
-  locs.length + ' addresses for ' + (TARGETS.length + PLUGIN_PAGES.length) + ' pages');
+    && SITEMAP_PAGES.every((target) => locs.includes(TEST_ORIGIN + '/' + target)),
+  locs.length + ' addresses for ' + SITEMAP_PAGES.length + ' pages');
 
 // The generated pages name what they are generated from, so their sitemap date is the commit that
 // touched those files too, not only the Markdown sources.
 const dated = new Set([...sitemap.matchAll(/<url><loc>([^<]+)<\/loc><lastmod>/g)].map((m) => m[1]));
-const undated = TARGETS.concat(PLUGIN_PAGES).filter((target) => !dated.has(TEST_ORIGIN + '/' + target));
+const undated = SITEMAP_PAGES.filter((target) => !dated.has(TEST_ORIGIN + '/' + target));
 check('the sitemap dates every page from the commit that touched its inputs',
   undated.length === 0, undated.slice(0, 6).join(', '));
 
@@ -71,8 +73,14 @@ check('the origin build names the address in the page head',
     && guide.includes('<meta property="og:title" content="Guide · AuroraDocs">')
     && guide.includes('<meta property="og:site_name" content="AuroraDocs">')
     && guide.includes('<meta property="og:type" content="website">')
-    && /<meta property="og:description" content="[^"]{20,}">/.test(guide),
+    && /<meta property="og:description" content="[^"]{20,}">/.test(guide)
+    && guide.includes('<meta property="og:image" content="' + TEST_ORIGIN + '/og-image.png">')
+    && guide.includes('<meta name="twitter:card" content="summary_large_image">'),
   'the canonical or preview tags are missing from docs.html');
+check('the search page stays out of the sitemap and out of search results',
+  !locs.includes(TEST_ORIGIN + '/search.html')
+    && /<meta name="robots" content="noindex">/.test(read('search.html')),
+  'search.html is in the sitemap, or it lost its noindex');
 
 // The head is written from the page's own target, so the guide is not a special case: a page in a
 // plugin folder and the search page must name themselves, and the not-found page must claim no
@@ -520,13 +528,15 @@ await p.setViewportSize({ width: 1100, height: 800 });
 
 check('the documentation pages have no runtime errors', errs.length === 0, errs.slice(0, 3).join(' | '));
 
-// Search filters the index in the page, with no request and no dependency.
+// Search fetches the index once, then filters it in the page with no dependency.
 await p.goto(BASE + '/search.html?q=' + encodeURIComponent('Find and replace'), { waitUntil: 'load' });
+await p.waitForSelector('#search-results a');
 const demoHits = await p.$$eval('#search-results a', (links) => links.map((a) => a.getAttribute('href')));
 check('search finds a section by its own text',
   demoHits.some((href) => href && href.startsWith('api.html#built-in-text-and-image-tools')), demoHits.slice(0, 5).join(', '));
 
 await p.goto(BASE + '/search.html?q=submitBy', { waitUntil: 'load' });
+await p.waitForSelector('#search-results a');
 const hits = await p.$$eval('#search-results a', (links) => links.map((a) => a.getAttribute('href')));
 check('search finds an option by name', hits.some((href) => href && href.startsWith('options.html')), hits.slice(0, 5).join(', '));
 await p.fill('#q', 'ribbon');
@@ -538,18 +548,20 @@ check('the search query follows what was typed into the address',
   new URL(p.url()).searchParams.get('q') === 'ribbon', p.url());
 // Ranking: an exact keyword (a plugin name) must beat a page that only mentions it.
 await p.goto(BASE + '/search.html?q=theme-select', { waitUntil: 'load' });
+await p.waitForSelector('#search-results a');
 const ranked = await p.$$eval('#search-results a', (links) => links.map((a) => a.getAttribute('href')));
 check('search ranks the plugin page first for an exact plugin name',
   ranked[0] === 'plugins/theme-select/index.html', ranked.slice(0, 4).join(', '));
 await p.goto(BASE + '/search.html?q=submitBy', { waitUntil: 'load' });
+await p.waitForSelector('#search-results a');
 const optionRank = await p.$$eval('#search-results a', (links) => links.map((a) => a.getAttribute('href')));
 check('search ranks the options page first for an exact option name',
   Boolean(optionRank[0] && optionRank[0].startsWith('options.html')), optionRank.slice(0, 4).join(', '));
-const optionKeyword = await p.evaluate(() => {
-  const data = JSON.parse(document.getElementById('search-data').textContent);
+const optionKeyword = (() => {
+  const data = JSON.parse(fs.readFileSync(path.join(ROOT, 'search-index.json'), 'utf8'));
   const entry = data.find((e) => e.a === 'save-object');
   return entry ? entry.k.split(/\s+/).includes('submitBy') : false;
-});
+})();
 check('an option table name stays an exact keyword in the original budget', optionKeyword);
 await p.fill('#q', 'ribbon');
 await p.press('#q', 'Escape');
@@ -557,6 +569,7 @@ check('Escape clears the search field and the query',
   (await p.inputValue('#q')) === '' && new URL(p.url()).search === '', p.url());
 
 await p.goto(BASE + '/search.html', { waitUntil: 'load' });
+await p.waitForFunction(() => document.getElementById('search-meta').textContent === 'Type a word to search.');
 await p.evaluate(() => document.activeElement && document.activeElement.blur());
 await p.keyboard.press('/');
 check('pressing / focuses the search field',
