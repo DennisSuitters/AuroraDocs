@@ -90,8 +90,8 @@ names it. Without an origin it writes neither file and removes an older copy: a 
 run `AD_DOCS_ORIGIN=https://docs.example.com npm run docs:origin`, which is the same build with the
 address already in place. The sitemap lists every documentation page and every plugin page; the
 hand-written editor demo, the example pages and the not-found page are not indexed. With an origin,
-each Markdown page also gets a `<lastmod>` from the newest commit that touched its source, and every
-page names that address in a `<link rel="canonical">` and in an `og:url` tag for link previews.
+each Markdown page also gets a `<lastmod>` from the newest commit that touched its source, and the
+pages this build renders name that address in a `<link rel="canonical">` and an `og:url` tag.
 The build also writes `404.html`, with the same navigation, for a host to serve when an address
 matches no page. `test/docs-structure.mjs` reads that page: its bar must hold every page, and every
 link on it must reach a file or an anchor.
