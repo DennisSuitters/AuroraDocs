@@ -10828,14 +10828,60 @@
     this._fullscreenStyleChanges = null;
   };
 
+  // The class rule is the fallback; the same layout is also written inline with !important, because
+  // a host page rule such as `#app .aurora { position: relative !important }` outranks every
+  // stylesheet selector. An inline important value wins over that, and it is removed on exit.
+  function fullscreenLayout() {
+    var view = (typeof window !== 'undefined' && window) || {};
+    var dvh = view.CSS && view.CSS.supports && view.CSS.supports('height', '100dvh');
+    return [
+      ['position', 'fixed'], ['inset', '0'], ['z-index', '10000'],
+      ['width', '100%'], ['height', dvh ? '100dvh' : '100%'], ['max-width', 'none'],
+      ['border-radius', '0'], ['margin', '0'], ['display', 'flex'],
+      ['flex-direction', 'column'], ['overscroll-behavior', 'contain']
+    ];
+  }
+
+  P._applyFullscreenLayout = function () {
+    if (this._fullscreenLayout) return;
+    var layout = fullscreenLayout(), saved = [];
+    for (var i = 0; i < layout.length; i++) {
+      var prop = layout[i][0];
+      saved.push({
+        prop: prop,
+        value: this.root.style.getPropertyValue(prop),
+        priority: this.root.style.getPropertyPriority(prop)
+      });
+      this.root.style.setProperty(prop, layout[i][1], 'important');
+    }
+    this._fullscreenLayout = saved;
+  };
+
+  P._clearFullscreenLayout = function () {
+    var saved = this._fullscreenLayout;
+    if (!saved) return;
+    this._fullscreenLayout = null;
+    for (var i = saved.length - 1; i >= 0; i--) {
+      var item = saved[i];
+      if (item.value) this.root.style.setProperty(item.prop, item.value, item.priority);
+      else this.root.style.removeProperty(item.prop);
+    }
+  };
+
   P.toggleFullscreen = function () {
     var on = !this._fullscreen;
     this._fullscreen = on;
-    // Put the root back before the fixed class comes off, so it never lays out at the viewport
-    // corner for a frame while still inside <body>.
-    if (!on) this._breakOutFullscreen(false);
+    // Take the inline layout off first, so the move home and the style restore see the page's own
+    // inline values and not the ones this mode wrote.
+    if (!on) {
+      this._clearFullscreenLayout();
+      this._breakOutFullscreen(false);
+    }
     this.root.classList.toggle('aurora-fullscreen', on);
-    if (on) this._breakOutFullscreen(true);
+    if (on) {
+      this._breakOutFullscreen(true);
+      this._applyFullscreenLayout();
+    }
     this.emit('fullscreen', { on: on });
     this._updateState && this._updateState();
   };

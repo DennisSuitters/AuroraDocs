@@ -15,6 +15,7 @@
  *   mark(term, definition)  marks the selection, or inserts the term at the caret
  *   terms()                 [{ term, definition, count }] sorted by term
  *   build()                 rebuilds the glossary section
+ *   linkAll(quiet)          marks the first plain-text use of every known term; returns the count
  */
 (function (AuroraDocs) {
   'use strict';
@@ -31,7 +32,11 @@
       glossaryInserted: 'Term marked',
       glossaryBuilt: 'Glossary built',
       glossaryAskTerm: 'Type the term first',
-      glossaryDefinitionShort: 'Definition'
+      glossaryDefinitionShort: 'Definition',
+      glossaryLink: 'Link terms',
+      glossaryLinked: 'Linked {count} terms',
+      glossaryLinkedOne: 'Linked 1 term',
+      glossaryLinkNone: 'No new term to link.'
     },
     de: {
       glossary: 'Glossar',
@@ -44,7 +49,11 @@
       glossaryInserted: 'Begriff markiert',
       glossaryBuilt: 'Glossar erstellt',
       glossaryAskTerm: 'Bitte zuerst den Begriff eingeben',
-      glossaryDefinitionShort: 'Definition'
+      glossaryDefinitionShort: 'Definition',
+      glossaryLink: 'Begriffe verknüpfen',
+      glossaryLinked: '{count} Begriffe verknüpft',
+      glossaryLinkedOne: 'Ein Begriff verknüpft',
+      glossaryLinkNone: 'Kein neuer Begriff zum Verknüpfen.'
     }
   };
 
@@ -55,7 +64,7 @@
 
     init: function (ed, options) {
       var cfg = Object.assign({ heading: null }, options || {});
-      var t = function (key) { return ed.t(key); };
+      var t = function (key, params) { return ed.t(key, params); };
       var heading = cfg.heading || t('glossaryTitle');
 
       function markedTerms() {
@@ -137,6 +146,132 @@
         return true;
       }
 
+      /** True when the character joins words, so a term must not start or end inside it. */
+      function wordChar(ch) {
+        return !!ch && /[0-9A-Za-z_\u00C0-\u02AF\u0370-\uFFFF]/.test(ch);
+      }
+
+      /** True when `term` starts at `pos` in `text` as a whole word, ignoring case. */
+      function matchesAt(text, pos, term) {
+        var end = pos + term.length;
+        if (end > text.length) return false;
+        if (text.substr(pos, term.length).toLowerCase() !== term.toLowerCase()) return false;
+        var before = pos > 0 ? text.charAt(pos - 1) : '';
+        var after = end < text.length ? text.charAt(end) : '';
+        return (!wordChar(term.charAt(0)) || !wordChar(before)) &&
+          (!wordChar(term.charAt(term.length - 1)) || !wordChar(after));
+      }
+
+      /** True when a text node already sits inside a marked term. */
+      function insideTerm(node) {
+        var el = node.parentNode;
+        while (el && el !== ed.editable) {
+          if (el.nodeType === 1 && /(^|\s)ad-term(\s|$)/.test(String(el.className || ''))) return true;
+          el = el.parentNode;
+        }
+        return false;
+      }
+
+      /** True when a text node sits in a place where a term is not marked. */
+      function skipNode(node) {
+        var el = node.parentNode;
+        while (el && el !== ed.editable) {
+          if (el.nodeType === 1) {
+            if (/^(A|CODE|PRE|SCRIPT|STYLE|TEXTAREA|H1|H2|H3|H4|H5|H6)$/.test(el.nodeName)) return true;
+            if (/(^|\s)(ad-term|ad-glossary)(\s|$)/.test(String(el.className || ''))) return true;
+          }
+          el = el.parentNode;
+        }
+        return el !== ed.editable;
+      }
+
+      /** The first position of `term` in `text` as a whole word, or -1. */
+      function firstAt(text, term) {
+        for (var pos = 0; pos <= text.length - term.length; pos++) {
+          if (matchesAt(text, pos, term)) return pos;
+        }
+        return -1;
+      }
+
+      /**
+       * The terms whose first use in the document is already marked. Their next use must stay
+       * plain, so a second pass over the same text changes nothing.
+       */
+      function linkedFirst() {
+        var done = {};
+        terms().forEach(function (item) {
+          var walker = document.createTreeWalker(ed.editable, 4, null, false);
+          var node;
+          while ((node = walker.nextNode())) {
+            if (firstAt(String(node.nodeValue || ''), item.term) < 0) continue;
+            if (insideTerm(node)) { done[item.term.toLowerCase()] = true; break; }
+            // A link, a heading or the glossary is not a candidate, so look further on.
+            if (skipNode(node)) continue;
+            break;
+          }
+        });
+        return done;
+      }
+
+      /**
+       * Wraps the first plain-text use of every known term. The plan is collected before any
+       * change, so the offsets stay valid, and each term is marked once. Returns the count.
+       */
+      function linkAll(quiet) {
+        var list = terms();
+        var count = 0;
+        if (list.length) {
+          // A longer term wins when two start at the same place.
+          list.sort(function (a, b) { return b.term.length - a.term.length; });
+          var taken = linkedFirst();
+          var plans = [];
+          var walker = document.createTreeWalker(ed.editable, 4, null, false);
+          var node;
+          while ((node = walker.nextNode())) {
+            if (skipNode(node)) continue;
+            var text = String(node.nodeValue || '');
+            var matches = [];
+            for (var pos = 0; pos < text.length; pos++) {
+              for (var i = 0; i < list.length; i++) {
+                var key = list[i].term.toLowerCase();
+                if (taken[key] || !matchesAt(text, pos, list[i].term)) continue;
+                matches.push({ at: pos, len: list[i].term.length, item: list[i] });
+                taken[key] = true;
+                pos += list[i].term.length - 1;
+                break;
+              }
+            }
+            if (matches.length) plans.push({ node: node, matches: matches });
+          }
+          if (plans.length) {
+            if (ed._pushHistory) ed._pushHistory();
+            plans.forEach(function (plan) {
+              // Right to left, so an earlier offset in the same text node stays valid.
+              for (var k = plan.matches.length - 1; k >= 0; k--) {
+                var m = plan.matches[k];
+                var range = document.createRange();
+                range.setStart(plan.node, m.at);
+                range.setEnd(plan.node, m.at + m.len);
+                var span = document.createElement('span');
+                span.className = 'ad-term';
+                if (m.item.definition) span.setAttribute('title', m.item.definition);
+                try {
+                  range.surroundContents(span);
+                  count += 1;
+                } catch (e) { /* the node changed under the plan */ }
+              }
+            });
+            if (count) ed.afterEdit();
+          }
+        }
+        if (count) {
+          ed.notify(count === 1 ? t('glossaryLinkedOne') : t('glossaryLinked', { count: count }), 'ok', 1500);
+        } else if (!quiet) {
+          ed.notify(list.length ? t('glossaryLinkNone') : t('glossaryEmpty'), 'info');
+        }
+        return count;
+      }
+
       function build() {
         var list = terms();
         var old = ed.editable.querySelector('.ad-glossary');
@@ -188,6 +323,12 @@
           build();
         });
 
+        var linkButton = kit.button('secondary', t('glossaryLink'));
+        linkButton.addEventListener('click', function () {
+          api.close();
+          linkAll();
+        });
+
         kit.foot(api, t('glossaryMark'), function () {
           if (!termInput.value.trim()) {
             termInput.focus();
@@ -196,8 +337,9 @@
           api.close();
           if (mark(termInput.value, defInput.value)) ed.notify(t('glossaryInserted'), 'ok', 1500);
         });
-        // The mark button is the primary one; Build glossary sits before it.
+        // The mark button is the primary one; the two actions sit before it.
         api.foot.insertBefore(buildButton, api.foot.lastChild);
+        api.foot.insertBefore(linkButton, api.foot.lastChild);
         setTimeout(function () { termInput.focus(); termInput.select(); }, 0);
       });
 
@@ -224,7 +366,8 @@
       return {
         mark: mark,
         terms: terms,
-        build: build
+        build: build,
+        linkAll: linkAll
       };
     }
   });

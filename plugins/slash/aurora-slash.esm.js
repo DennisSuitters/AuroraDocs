@@ -9,9 +9,16 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  * run the command. Escape closes the menu. The "/" and the filter text are removed before
  * the command runs, so the command does not leave them behind.
  *
+ * The block commands come first. After them, an entry for each command the twelve authoring
+ * plugins register (callout, collapsible, chart, reference, citation, glossary, properties,
+ * versions, style check, export, merge field). An entry runs the plugin's own command by name, so
+ * the menu and the toolbar do the same thing, and it is shown only while that command exists. A
+ * page that loads fewer plugins therefore keeps a short menu.
+ *
  * Options:
  *   trigger: '/'                 character that opens the menu
- *   commands: null               replace the default list: [{id, label, keywords?, run(ed)}]
+ *   commands: null               replace the default list: [{id, label, keywords?, run(ed)}] (also
+ *                                replaces the plugin entries)
  *   max: 10                      items shown at once
  *
  * Also exposes api.commands(), api.add(cmd), api.remove(id), api.close().
@@ -36,6 +43,30 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     { key: 'slashTable', id: 'table',   label: 'Table (3 × 3)',   keywords: 'grid tabelle (3 × 3)',         run: function (ed) { ed.insertTable({ rows: 3, cols: 3 }); } }
   ];
 
+  // Commands that the twelve authoring plugins register. `key` is the plugin's own label string,
+  // so the menu text is the same as the toolbar and follows the page language. The list is in the
+  // order a writer works: insert a block, point at something, set the document, then share it.
+  var PLUGIN_COMMANDS = [
+    { cmd: 'calloutNote',      key: 'calloutNote',      keywords: 'note tip warning danger box hinweis' },
+    { cmd: 'collapsible',      key: 'collapsible',      keywords: 'details fold section ausblenden' },
+    { cmd: 'chart',            key: 'chart',            keywords: 'graph diagram bar line diagramm' },
+    { cmd: 'highlightCode',    key: 'codeHighlight',    keywords: 'colour colouring syntax code hervorheben' },
+    { cmd: 'clearHighlight',   key: 'codeHighlightClear', keywords: 'plain code remove text' },
+    { cmd: 'crossReferences',  key: 'crossReferences',  keywords: 'figure table reference verweis abbildung' },
+    { cmd: 'citations',        key: 'citations',        keywords: 'source reference quote zitieren quelle' },
+    { cmd: 'glossary',         key: 'glossary',         keywords: 'term definition begriff glossar' },
+    { cmd: 'glossaryList',     key: 'glossaryBuild',    keywords: 'glossary list build glossar liste' },
+    { cmd: 'documentProperties', key: 'docProperties',  keywords: 'title author date version eigenschaften' },
+    { cmd: 'refreshProperties', key: 'docPropsRefresh', keywords: 'update properties refresh aktualisieren' },
+    { cmd: 'saveVersion',      key: 'versionSave',      keywords: 'snapshot save copy version speichern' },
+    { cmd: 'compareVersions',  key: 'versionCompare',   keywords: 'diff compare history vergleichen' },
+    { cmd: 'styleCheck',       key: 'styleCheck',       keywords: 'spelling style review prüfen' },
+    { cmd: 'mergeFields',      key: 'mergeFields',      keywords: 'placeholder field serienbrief' },
+    { cmd: 'mergeData',        key: 'mergeData',        keywords: 'fill data csv json ausfüllen' },
+    { cmd: 'exportEpub',       key: 'ebookEpub',        keywords: 'book epub export buch' },
+    { cmd: 'exportOdt',        key: 'ebookOdt',         keywords: 'odt writer export text' }
+  ];
+
   AuroraDocs.registerPlugin({
     name: 'slash',
     displayName: 'Slash commands',
@@ -50,10 +81,26 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         popup = null; items = []; anchorRange = null;
       }
 
+      /** The list the menu shows: the block commands, then the plugin commands that exist now. */
+      function entries() {
+        if (cfg.commands) return list;
+        var extra = [];
+        for (var i = 0; i < PLUGIN_COMMANDS.length; i++) {
+          var c = PLUGIN_COMMANDS[i];
+          if (!ed.commands || typeof ed.commands.has !== 'function' || !ed.commands.has(c.cmd)) continue;
+          extra.push({
+            id: 'cmd:' + c.cmd, key: c.key, keywords: c.keywords, cmd: c.cmd, keepCaret: true,
+            run: (function (name) { return function (editor) { editor.exec(name); }; })(c.cmd)
+          });
+        }
+        return list.concat(extra);
+      }
+
       function filter(q) {
         q = q.toLowerCase();
-        return list.filter(function (c) {
-          return (c.label + ' ' + (c.keywords || '')).toLowerCase().indexOf(q) >= 0;
+        return entries().filter(function (c) {
+          var text = c.key ? ed.t(c.key) : c.label;
+          return (text + ' ' + (c.keywords || '')).toLowerCase().indexOf(q) >= 0;
         }).slice(0, cfg.max);
       }
 
@@ -136,10 +183,14 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         ed._setSelectionRange(caret);
         close();
         try { c.run(ed); } catch (err) { ed.notify(String(err && err.message || err), 'error'); return; }
-        // Commands that change the block (heading, list, quote) can leave the caret on the old container.
-        // Put it at the start of the block the command produced, so typing continues there.
-        placeCaretInBlock(caret.startContainer);
-        ed.afterEdit();
+        // A plugin command keeps the caret it was given: it inserts at the caret, or opens a
+        // dialog that reads it. It also records its own edit, so this must not add a second one.
+        if (!c.keepCaret) {
+          // Commands that change the block (heading, list, quote) can leave the caret on the old
+          // container. Put it at the start of the block the command produced, so typing continues there.
+          placeCaretInBlock(caret.startContainer);
+          ed.afterEdit();
+        }
         ed.emit('slash', { id: c.id });
       }
 
@@ -165,7 +216,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       ed.on('blur', close);
 
       return {
-        commands: function () { return list.map(function (c) { return { id: c.id, label: c.label }; }); },
+        commands: function () {
+          return entries().map(function (c) { return { id: c.id, label: c.key ? ed.t(c.key) : c.label }; });
+        },
         add: function (c) { list.push(c); },
         remove: function (id) { list = list.filter(function (c) { return c.id !== id; }); },
         close: close

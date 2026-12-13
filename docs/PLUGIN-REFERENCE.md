@@ -1176,7 +1176,9 @@ Type `/` at the start of a line, or after a space, to open a menu of block comma
   new block so typing continues there. Mid-word slashes such as `1/2` do not open the menu.
 
 The default commands are Paragraph, Heading 1–3, Bulleted list, Numbered list, Quote, Code block,
-  Divider and Table (3 × 3).
+  Divider and Table (3 × 3). When a plugin that registers a command is loaded, its commands join the
+  list under the same translated labels the toolbar uses, so `/chart` and the Chart button run the
+  same command.
 
 ```js
 pluginOptions: { slash: { trigger: '/', max: 10, commands: null } }
@@ -1271,7 +1273,8 @@ It always checks, without any network request:
 - a link with no address (this includes `javascript:`, `vbscript:` and `data:` addresses, which the
   sanitiser removes when content loads, so they arrive as empty links),
 - an address that is not `http(s)`, `mailto`, `tel`, a site path or an in-page anchor,
-- an in-page link (`#name`) whose target id is not in the content.
+- an in-page link (`#name`) whose target id is not in the content. When that link is a figure or
+  table reference (`a.ad-xref`), the message says the figure or table is gone instead.
 
 With `checkRemote: true`, each `http(s)` link is also requested: a 404 or 410, or a failed request,
   is reported as broken. Remote checks run only when you press the button or call
@@ -1858,7 +1861,9 @@ Commands: **Save version** and **Compare versions**. The compare dialog shows th
   saved copy and the current text word by word, using the same `AuroraDocs.diffHTML` the revisions
   dialog uses, and a **Restore this version** button.
   `getPlugin('version-compare')` exposes `versions()`, `save(label)`, `compare()`, `restore(id)` and
-  `remove(id)`.
+  `remove(id)`. When browser storage is full, a save drops the oldest copies to make room. A copy
+  that still does not fit stays for this session only, and the notice says so; nothing reports a
+  save that did not happen.
 
 ```js
 const versions = editor.getPlugin('version-compare');
@@ -1873,8 +1878,11 @@ versions.compare();
   pass, so moving or deleting a figure renumbers the rest. A reference is a standard link:
   `<a class="ad-xref" href="#ad-fig-2">Figure 2</a>`. A target keeps the `id` it already has.
 
-Command: **Cross-reference**. `getPlugin('cross-references')` exposes `targets()`, `insert(index)`
-  and `renumber()`; `targets()` returns `{ kind, n, id, caption, label }` in document order.
+Command: **Cross-reference**. `getPlugin('cross-references')` exposes `targets()`, `insert(index)`,
+  `renumber()` and `broken()`; `targets()` returns `{ kind, n, id, caption, label }` in document
+  order, and `broken()` returns the references whose figure or table is gone, as `{ href, text }`.
+  A deleted figure leaves its reference in place with a notice, so the writer can remove or repoint
+  it.
 
 ## Citations plugin
 
@@ -1889,8 +1897,12 @@ Saved markup: `<sup class="ad-cite"><a href="#ad-ref-1" title="…">1</a></sup>`
 | --- | --- | --- |
 | `heading` | translated “References” | The heading above the reference list. |
 | `maxLength` | `500` | The longest source accepted. |
+| `style` | `'numbered'` | `'numbered'`, or `'author-date'` for `(Author Year)` and a list sorted by author. |
 
-Command: **Citation**. `getPlugin('citations')` exposes `sources()`, `cite(source)` and `rebuild()`.
+Command: **Citation**. The dialog has a **Paste a source** box that reads a DOI, a web address or
+  one BibTeX entry. `getPlugin('citations')` exposes `sources()`, `cite(source)`, `rebuild()` and
+  `parse(text)`, which returns `{ source }` or `{ error }`. Author-date is read from the source
+  text: a source without an author and a year keeps its number.
 
 ## Merge fields plugin
 
@@ -1905,7 +1917,7 @@ Command: **Citation**. `getPlugin('citations')` exposes `sources()`, `cite(sourc
 
 Commands: **Merge fields** (insert a field) and **Fill fields**. `getPlugin('merge-fields')`
   exposes `fields(data)`, `insert(key)`, `fill(data)` and `preview(data)`; `fill()` returns
-  `{ filled, missing }`.
+  `{ filled, missing }`. One fill is one undo step, so Undo brings every placeholder back.
 
 ## Ebook export plugin
 
@@ -1915,13 +1927,16 @@ Commands: **Merge fields** (insert a field) and **Fill fields**. `getPlugin('mer
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `title` | first heading or page title | The book title. |
-| `author` | `''` | The creator in the book metadata. |
+| `title` | first heading, page title or properties table | The book title. |
+| `author` | `''` or the properties table | The creator in the book metadata. |
 | `lang` | `'en'` | The book language. |
 | `styles` | `''` | Extra CSS for the EPUB. |
 
 Commands: **Export EPUB** and **Export ODT**. `getPlugin('ebook-export')` exposes `buildEpub()` and
-  `buildOdt()`, which resolve with the bytes, and `download('epub' | 'odt')`.
+  `buildOdt()`, which resolve with the bytes, and `download('epub' | 'odt')`. An empty `title` or
+  `author` option is filled from the document properties table when that plugin is loaded, and the
+  table's date and version become `dc:date` and the version field of the package. Table header
+  cells keep their `scope` in the export.
 
 ## Callouts plugin
 
@@ -1938,6 +1953,7 @@ Option: `defaultType` (`'note'`) is the type the dialog starts with. Commands: *
   the blocks up to the next heading, in `<details class="ad-collapsible">`. The saved page opens and
   closes it without a script; the editor keeps it open for editing. Several email clients ignore
   `<details>` and show the block open, or drop it, so do not hide text that must be read in an email.
+  The ODT export writes the hidden blocks as normal body text, because the format has no fold.
 
 Option: `summary` is the summary text when the wrapped blocks do not start with a heading. Command:
   **Collapsible section**. `getPlugin('collapsible')` exposes `wrap(summary)` and `unwrap(el)`.
@@ -1955,8 +1971,12 @@ Option: `summary` is the summary text when the wrapped blocks do not start with 
 | `type` | `'bar'` | The default chart type, `bar` or `line`. |
 | `width` / `height` | `640` / `360` | The size of the inserted picture. |
 | `maxRows` | `20` | The rows the dialog accepts. |
+| `colors` | five colours with 4.5:1 contrast | The bars and their labels. |
+| `alt` | `''` | Alt text; empty writes the generated description. |
 
-Command: **Chart**. `getPlugin('chart')` exposes `fromTable(table)`, `draw(rows, type, title)` and
+Command: **Chart**. The data box reads comma, semicolon and tab separated rows, quoted labels and a
+  header row, and a **CSV file** button loads a `.csv` file. The dialog has a colour set and an alt
+  text field. `getPlugin('chart')` exposes `fromTable(table)`, `draw(rows, type, title)` and
   `insert()`.
 
 ## Glossary plugin
@@ -1967,8 +1987,8 @@ Command: **Chart**. `getPlugin('chart')` exposes `fromTable(table)`, `draw(rows,
   cannot disagree.
 
 Option: `heading` (`'Glossary'`) is the heading of the built section. Commands: **Glossary** (mark a
-  term) and **Build glossary**. `getPlugin('glossary')` exposes `mark(term, definition)`, `terms()`
-  and `build()`.
+  term) and **Build glossary**; the dialog adds **Link terms** for the first use of each term.
+  `getPlugin('glossary')` exposes `mark(term, definition)`, `terms()`, `build()` and `linkAll()`.
 
 ## Code highlight plugin
 
@@ -2009,6 +2029,10 @@ Commands: **Document properties** and **Refresh properties**. `getPlugin('docume
 | `language` | `'en'` | The language sent to the server. |
 | `maxSentence` | `25` | The longest sentence in words before it is reported. |
 | `passive` / `wordy` / `weasel` | `true` | Which local checks run. |
+| `profile` | `'default'` | `'ste'` applies the ASD-STE100 limits: 20 words a sentence, active voice, no wordy phrases. It does not apply the STE dictionary, so it is not a full STE check. |
+| `also` | `['a11y-check', 'link-check']` | Plugins whose checks join the report; `[]` turns the merge off. |
 
 Command: **Style check**. The report lists each finding with a **Go to** button that selects its
-  text. `getPlugin('style-check')` exposes `check()`, `issues()` and `goTo(index)`.
+  text, and a source label when the finding comes from another check. **Check all** also runs the
+  accessibility and link checks that are loaded, when `also` names them, and shows one list.
+  `getPlugin('style-check')` exposes `check()`, `checkAll()`, `issues()` and `goTo(index)`.

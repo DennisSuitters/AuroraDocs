@@ -1,5 +1,5 @@
-/* Plugin: chart. Draws a bar or line chart from a table or from typed rows and inserts it as
- * a PNG picture. A picture is used because the sanitiser drops inline SVG, so the chart looks
+/* Plugin: chart. Draws a bar or line chart from a table, from typed rows or from a pasted CSV
+ * file and inserts it as a PNG picture. A picture is used because the sanitiser drops inline SVG, so the chart looks
  * the same in the editor, in a saved page and in an export.
  *
  * Saved markup:
@@ -11,11 +11,17 @@
  * <table class="ad-chart-data"> in the same block as the picture, so a reader that drops the
  * image still gets the values and one undo removes both.
  *
+ * The data box takes a label and a number per line, separated by a tab, a comma or a semicolon,
+ * with an optional header row, and the dialog can read a CSV file. The colours are a palette
+ * with a colour select, and the alt text can be replaced.
+ *
  * Options:
  *   type: 'bar' | 'line'     default chart type
  *   width: 640               width of the inserted picture
  *   height: 360              height of the inserted picture
  *   maxRows: 20              rows the dialog accepts
+ *   colors: []               bar and line colours; the default set keeps 4.5:1 against white
+ *   alt: ''                  alt text for every new chart; empty names the values
  *
  * Public API (editor.getPlugin('chart')):
  *   fromTable(table)          rows [{ label, value }] from a table
@@ -34,7 +40,11 @@
       chartNoTable: 'Put the caret in a table, or type the data.', chartReadTable: 'Read the table',
       chartRows: 'Use at most {max} rows.', chartInserted: 'Chart inserted',
       chartTable: 'Add the data as a table', chartDataLabel: 'Label', chartDataValue: 'Value',
-      chartFailed: 'The chart could not be drawn in this browser.'
+      chartFailed: 'The chart could not be drawn in this browser.',
+      chartCsv: 'Read a CSV file', chartBadFile: 'The file is empty or could not be read.',
+      chartAlt: 'Alt text', chartAltHint: 'Leave empty to name the values',
+      chartColor: 'Colour', chartPalette: 'Palette', chartBlue: 'Blue', chartTeal: 'Teal',
+      chartViolet: 'Violet', chartAmber: 'Amber', chartGreen: 'Green'
     },
     de: {
       chart: 'Diagramm', chartType: 'Diagrammtyp', chartBar: 'Balkendiagramm',
@@ -47,7 +57,11 @@
       chartReadTable: 'Tabelle lesen', chartRows: 'Verwenden Sie höchstens {max} Zeilen.',
       chartInserted: 'Diagramm eingefügt', chartTable: 'Daten als Tabelle einfügen',
       chartDataLabel: 'Bezeichnung', chartDataValue: 'Wert',
-      chartFailed: 'Das Diagramm konnte in diesem Browser nicht gezeichnet werden.'
+      chartFailed: 'Das Diagramm konnte in diesem Browser nicht gezeichnet werden.',
+      chartCsv: 'CSV-Datei lesen', chartBadFile: 'Die Datei ist leer oder nicht lesbar.',
+      chartAlt: 'Alternativtext', chartAltHint: 'Leer lassen: die Werte werden genannt',
+      chartColor: 'Farbe', chartPalette: 'Palette', chartBlue: 'Blau', chartTeal: 'Petrol',
+      chartViolet: 'Violett', chartAmber: 'Bernstein', chartGreen: 'Grün'
     }
   };
 
@@ -62,14 +76,32 @@
     return s.length > max ? s.slice(0, Math.max(1, max - 1)) + '…' : s;
   }
 
+  // Each colour is at least 4.5:1 against white, so a bar and its value stay readable
+  // (blue 5.2:1, teal 5.0:1, violet 5.7:1, amber 5.0:1, green 5.5:1).
+  var COLORS = ['#2563eb', '#0e7490', '#7c3aed', '#b45309', '#047857'];
+  var COLOR_NAMES = ['chartBlue', 'chartTeal', 'chartViolet', 'chartAmber', 'chartGreen'];
+
   AuroraDocs.registerPlugin({
     name: 'chart',
     displayName: 'Chart',
     strings: strings,
     init: function (ed, options) {
-      var cfg = Object.assign({ type: 'bar', width: 640, height: 360, maxRows: 20 }, options || {});
+      var cfg = Object.assign({ type: 'bar', width: 640, height: 360, maxRows: 20, colors: [], alt: '' },
+        options || {});
       var t = function (key, params) { return ed.t(key, params); };
       var seq = 0;
+
+      /** The palette the author asked for, or the default set. */
+      function paletteFor(list) {
+        var out = [];
+        (Array.isArray(list) ? list : []).forEach(function (colour) {
+          var hex = String(colour || '').trim();
+          if (/^#[0-9a-f]{6}$/i.test(hex)) out.push(hex);
+        });
+        return out.length ? out : COLORS.slice();
+      }
+
+      var colors = paletteFor(cfg.colors);
 
       /** The table around the caret, or null. */
       function tableAtCaret(editor) {
@@ -98,20 +130,61 @@
         return rows.slice(0, cfg.maxRows);
       }
 
-      /** Rows from the textarea. Returns { rows, bad } with the first line that failed. */
-      function fromText(text) {
-        var rows = [], bad = null;
-        String(text || '').split(/\r?\n/).forEach(function (line) {
-          var trimmed = line.trim();
-          if (!trimmed) return;
-          if (rows.length >= cfg.maxRows) return;
-          var m = /^(.*?)[,;\t]\s*(-?\d+(?:[.,]\d+)?)\s*$/.exec(trimmed);
-          if (!m) { if (!bad) bad = trimmed; return; }
-          var label = m[1].trim();
-          var value = number(m[2]);
-          if (!label || isNaN(value)) { if (!bad) bad = trimmed; return; }
-          rows.push({ label: label, value: value });
+      /** The cells of one line, with a quoted value kept as one cell. */
+      function cellsOf(line, delim) {
+        var out = [], cur = '', quoted = false, i, ch;
+        for (i = 0; i < line.length; i++) {
+          ch = line.charAt(i);
+          if (quoted) {
+            if (ch === '"') {
+              if (line.charAt(i + 1) === '"') { cur += '"'; i += 1; } else quoted = false;
+            } else {
+              cur += ch;
+            }
+          } else if (ch === '"') {
+            quoted = true;
+          } else if (ch === delim) {
+            out.push(cur);
+            cur = '';
+          } else {
+            cur += ch;
+          }
+        }
+        out.push(cur);
+        return out;
+      }
+
+      /** The separator the line uses most: a tab, a comma or a semicolon. */
+      function delimiterOf(line) {
+        var best = ',', most = 0;
+        ['\t', ',', ';'].forEach(function (d) {
+          var n = cellsOf(line, d).length - 1;
+          if (n > most) { most = n; best = d; }
         });
+        return best;
+      }
+
+      /**
+       * Rows from typed or pasted text: a label and a number per line. A header row is skipped,
+       * and a quoted label keeps its commas. Returns { rows, bad } with the first line that failed.
+       */
+      function fromText(text) {
+        var rows = [], bad = null, delim = null;
+        var lines = String(text || '').split(/\r?\n/);
+        for (var n = 0; n < lines.length; n++) {
+          var line = lines[n].trim();
+          if (!line) continue;
+          if (delim === null) delim = delimiterOf(line);
+          var cells = cellsOf(line, delim);
+          if (cells.length < 2) { if (!bad) bad = line; continue; }
+          var label = String(cells[0] || '').trim();
+          var value = number(cells[1]);
+          // The first line may be a header such as "Month,Value".
+          if (!rows.length && !bad && isNaN(value)) continue;
+          if (!label || isNaN(value)) { if (!bad) bad = line; continue; }
+          if (rows.length >= cfg.maxRows) break;
+          rows.push({ label: label, value: value });
+        }
         return { rows: rows, bad: bad };
       }
 
@@ -124,12 +197,13 @@
       }
 
       /** Draws the rows on a canvas at twice the insert size, then returns a PNG data URL. */
-      function draw(rows, type, title) {
+      function draw(rows, type, title, chosen) {
         rows = (rows || []).filter(function (row) {
           return row && String(row.label || '').trim() && !isNaN(row.value);
         }).slice(0, cfg.maxRows);
         if (!rows.length) return null;
         var kind = type === 'line' ? 'line' : 'bar';
+        var paint = chosen && chosen.length ? chosen : colors;
         var canvas = document.createElement('canvas');
         canvas.width = cfg.width * 2;
         canvas.height = cfg.height * 2;
@@ -198,7 +272,7 @@
           rows.forEach(function (row, i) {
             var cx = left + slot * i + slot / 2;
             var topY = y(row.value);
-            ctx.fillStyle = '#2563eb';
+            ctx.fillStyle = paint[i % paint.length];
             ctx.fillRect(cx - barW / 2, Math.min(topY, baseline), barW, Math.max(2, Math.abs(topY - baseline)));
 
             ctx.fillStyle = '#111827';
@@ -215,7 +289,7 @@
           var points = rows.map(function (row, i) {
             return { x: left + slot * i + slot / 2, y: y(row.value), row: row };
           });
-          ctx.strokeStyle = '#2563eb';
+          ctx.strokeStyle = paint[0];
           ctx.lineWidth = 5;
           ctx.beginPath();
           points.forEach(function (p, i) {
@@ -223,7 +297,7 @@
           });
           ctx.stroke();
           points.forEach(function (p) {
-            ctx.fillStyle = '#2563eb';
+            ctx.fillStyle = paint[0];
             ctx.beginPath();
             ctx.arc(p.x, p.y, 7, 0, Math.PI * 2);
             ctx.fill();
@@ -277,13 +351,13 @@
        * `withTable` the picture goes into one block with the data table, so a single undo
        * removes the chart and its numbers together.
        */
-      function insertRows(rows, type, title, withTable) {
-        var drawn = draw(rows, type, title);
+      function insertRows(rows, type, title, withTable, chosen, alt) {
+        var drawn = draw(rows, type, title, chosen);
         if (!drawn) { ed.notify(t('chartFailed'), 'error'); return false; }
         var img = document.createElement('img');
         img.className = 'ad-chart-img';
         img.setAttribute('src', drawn.dataUrl);
-        img.setAttribute('alt', drawn.alt);
+        img.setAttribute('alt', String(alt || '').trim() || drawn.alt);
         img.setAttribute('width', String(cfg.width));
         img.setAttribute('height', String(cfg.height));
         img.setAttribute('title', JSON.stringify({ title: String(title || ''), type: drawn.type, rows: drawn.rows }));
@@ -342,11 +416,43 @@
 
         var tableBox = kit.checkbox(t('chartTable'), false);
 
+        var alt = kit.input('text', cfg.alt || '', { id: id + '-alt', placeholder: t('chartAltHint') });
+
+        // The first entry keeps the whole palette; the others use one colour for every bar.
+        var choices = [['palette', t('chartPalette')]];
+        colors.forEach(function (hex, i) {
+          choices.push([hex, COLOR_NAMES[i] ? t(COLOR_NAMES[i]) : hex]);
+        });
+        var colour = kit.select(choices, { id: id + '-colour' }, 'palette');
+
+        var fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.accept = '.csv,text/csv,text/plain';
+        fileInput.hidden = true;
+        fileInput.setAttribute('aria-label', t('chartCsv'));
+        fileInput.addEventListener('change', function () {
+          var file = fileInput.files && fileInput.files[0];
+          if (!file) return;
+          var reader = new FileReader();
+          reader.onload = function () {
+            data.value = String(reader.result || '');
+            error.hidden = true;
+          };
+          reader.onerror = function () { fail(t('chartBadFile')); };
+          reader.readAsText(file);
+        });
+        var readFile = kit.button('secondary', t('chartCsv'));
+        readFile.addEventListener('click', function () { fileInput.click(); });
+
         wrap.appendChild(kit.field(t('chartType'), type));
         wrap.appendChild(kit.field(t('chartTitle'), title));
         wrap.appendChild(kit.field(t('chartData'), data));
         wrap.appendChild(hint);
         wrap.appendChild(read);
+        wrap.appendChild(readFile);
+        wrap.appendChild(fileInput);
+        wrap.appendChild(kit.field(t('chartAlt'), alt));
+        wrap.appendChild(kit.field(t('chartColor'), colour));
         wrap.appendChild(tableBox.el);
         wrap.appendChild(error);
         dlg.body.appendChild(wrap);
@@ -363,7 +469,8 @@
           if (parsed.bad) { fail(t('chartBadNumber', { label: parsed.bad })); data.focus(); return; }
           if (!parsed.rows.length) { fail(t('chartEmpty')); data.focus(); return; }
           dlg.close();
-          insertRows(parsed.rows, type.value, title.value.trim(), tableBox.input.checked);
+          insertRows(parsed.rows, type.value, title.value.trim(), tableBox.input.checked,
+            colour.value === 'palette' ? colors : [colour.value], alt.value);
         });
       });
 

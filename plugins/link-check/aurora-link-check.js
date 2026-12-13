@@ -5,7 +5,9 @@
  *     and data: addresses when content loads, so those links also appear here as empty.
  *   - malformed: an address that is not http(s), mailto, tel, a site path or an in-page anchor,
  *     including a typed link with no usable host, address or digits
- *   - missing section: a "#name" link whose target id is not in the content
+ *   - missing section: a "#name" link whose target id is not in the content. A figure or
+ *     table reference from the cross-references plugin gets wording of its own, because the
+ *     author wrote it as "Figure 3", not as a section link
  *   - policy: a valid link type the current markup profile will not carry, such as tel: or
  *     sms: in email markup. This is reported separately from broken links.
  *
@@ -48,6 +50,7 @@
       linkCheckEmpty: 'Link has no address',
       linkCheckMalformed: 'Address is not a valid link',
       linkCheckMissingAnchor: 'No section with this id exists in the content',
+      linkCheckMissingXref: 'This figure or table reference points to something that is gone',
       linkCheckUnknown: 'Could not confirm this link (the site did not allow the check)',
       linkCheckChecking: 'Checking links…',
       linkCheckDone: 'Link check finished',
@@ -63,6 +66,7 @@
       linkCheckEmpty: 'Link hat keine Adresse',
       linkCheckMalformed: 'Adresse ist kein gültiger Link',
       linkCheckMissingAnchor: 'Kein Abschnitt mit dieser ID im Inhalt',
+      linkCheckMissingXref: 'Dieser Abbildungs- oder Tabellenverweis zeigt auf ein Element, das nicht mehr vorhanden ist',
       linkCheckUnknown: 'Link nicht bestätigbar (die Seite hat die Prüfung nicht erlaubt)',
       linkCheckChecking: 'Links werden geprüft…',
       linkCheckDone: 'Linkprüfung abgeschlossen',
@@ -274,8 +278,11 @@
         all.forEach(function (a) {
           var p = localProblem(a, ids);
           if (!p) return;
+          // A cross-reference reads as "Figure 3" to the author, so its dead address is not
+          // reported as a missing section. The class name is fixed by the other plugin's markup.
+          var isXref = p === 'anchor' && (' ' + (a.getAttribute('class') || '') + ' ').indexOf(' ad-xref ') >= 0;
           var text = p === 'unsafe' ? t('linkCheckUnsafe') : p === 'empty' ? t('linkCheckEmpty')
-            : p === 'anchor' ? t('linkCheckMissingAnchor') : t('linkCheckMalformed');
+            : p === 'anchor' ? t(isXref ? 'linkCheckMissingXref' : 'linkCheckMissingAnchor') : t('linkCheckMalformed');
           mark(a, p === 'unsafe' ? 'error' : 'broken', text);
           (p === 'unsafe' ? report.unsafe : report.broken).push({ text: a.textContent.trim().slice(0, 80), href: a.getAttribute('href') || '', reason: p });
         });

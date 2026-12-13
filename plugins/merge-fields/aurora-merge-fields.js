@@ -13,6 +13,9 @@
  *   insert(key)             inserts {{key}} at the caret
  *   fill(data)              fills the document; returns { filled, missing }
  *   preview(data)           returns the filled text without changing the document
+ *
+ * A fill takes one history snapshot before it changes a text node, so one undo brings the
+ * placeholders back. An unknown field is left as it was, and that counts in `missing`.
  */
 (function (AuroraDocs) {
   'use strict';
@@ -162,6 +165,7 @@
       function insert(key) {
         var name = String(key || '').trim();
         if (!KEY.test(name)) { ed.notify(t('mergeNoFields'), 'error'); return false; }
+        if (ed._pushHistory) ed._pushHistory();
         ed._restoreRange();
         var range = ed._currentRange();
         var text = doc.createTextNode('{{' + name + '}}');
@@ -195,11 +199,18 @@
       function fill(data) {
         if (!data || typeof data !== 'object') return { filled: 0, missing: 0 };
         var stats = { filled: 0, missing: {} };
+        var pushed = false;
         textNodes().forEach(function (node) {
           var value = node.nodeValue || '';
           if (value.indexOf('{{') < 0) return;
           var changed = apply(value, data, stats);
-          if (changed !== value) node.nodeValue = changed;
+          if (changed === value) return;
+          // One snapshot before the first change, so one undo brings every placeholder back.
+          if (!pushed) {
+            if (ed._pushHistory) ed._pushHistory();
+            pushed = true;
+          }
+          node.nodeValue = changed;
         });
         var missingCount = Object.keys(stats.missing).length;
         if (stats.filled) {
