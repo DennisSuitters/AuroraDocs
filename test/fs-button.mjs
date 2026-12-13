@@ -77,6 +77,100 @@ note('fullscreen keeps ancestor-scoped styling on the editor and its chrome',
   && /15,\s*118,\s*110/.test(breakout.shown.toolbarBorder), JSON.stringify(breakout.shown));
 note('leaving fullscreen restores the transformed parent and its styling',
   breakout.restored && /15,\s*118,\s*110/.test(breakout.afterBorder), JSON.stringify(breakout));
+
+// A host page rule with an id is more specific than the fullscreen class. Fullscreen has to beat it,
+// or the editor stays in the flow at the window's width and the right-hand toolbar buttons sit
+// outside the window.
+const specific = await p.evaluate(async () => {
+  const ed = window.auroraEditors.top;
+  const root = ed.root;
+  const home = root.parentNode;
+  const style = document.createElement('style');
+  style.textContent = '#fs-page .aurora { position: relative; display: block; z-index: 1;' +
+    ' margin: 40px; border-radius: 12px; }';
+  document.head.appendChild(style);
+  const wrap = document.createElement('div');
+  wrap.id = 'fs-page';
+  wrap.style.cssText = 'width: 420px; padding: 8px;';
+  home.insertBefore(wrap, root);
+  wrap.appendChild(root);
+  ed.toggleFullscreen();
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const rect = root.getBoundingClientRect();
+  const bar = root.querySelector('.aurora-toolbar');
+  const buttons = bar ? Array.prototype.filter.call(bar.querySelectorAll('button'), (b) => !b.hidden) : [];
+  const last = buttons[buttons.length - 1];
+  const out = {
+    pos: getComputedStyle(root).position,
+    x: Math.round(rect.x), y: Math.round(rect.y),
+    w: Math.round(rect.width), h: Math.round(rect.height),
+    inner: [innerWidth, innerHeight],
+    overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    lastRight: last ? Math.round(last.getBoundingClientRect().right) : null,
+  };
+  ed.toggleFullscreen();
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  out.restored = root.parentNode === wrap;
+  wrap.parentNode.replaceChild(root, wrap);
+  style.remove();
+  return out;
+});
+note('a host id rule cannot stop fullscreen covering the viewport',
+  specific.pos === 'fixed' && specific.x === 0 && specific.y === 0
+  && specific.w === specific.inner[0] && specific.h === specific.inner[1] && !specific.overflow
+  && specific.lastRight !== null && specific.lastRight <= specific.inner[0], JSON.stringify(specific));
+note('leaving fullscreen restores the wrapper after the host rule test',
+  specific.restored, JSON.stringify(specific));
+
+// A page rule with !important outranks every stylesheet selector, so fullscreen writes its layout
+// inline as well, and takes that inline layout off again on exit.
+const forcing = await p.evaluate(async () => {
+  const ed = window.auroraEditors.top;
+  const root = ed.root;
+  const home = root.parentNode;
+  const style = document.createElement('style');
+  style.textContent = '#fs-forcing .aurora { position: relative !important; display: block !important;' +
+    ' margin: 40px !important; width: 300px !important; z-index: 1 !important; }';
+  document.head.appendChild(style);
+  const wrap = document.createElement('div');
+  wrap.id = 'fs-forcing';
+  wrap.style.cssText = 'width: 420px; padding: 8px;';
+  home.insertBefore(wrap, root);
+  wrap.appendChild(root);
+  ed.toggleFullscreen();
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const rect = root.getBoundingClientRect();
+  const cs = getComputedStyle(root);
+  const bar = root.querySelector('.aurora-toolbar');
+  const buttons = bar ? Array.prototype.filter.call(bar.querySelectorAll('button'), (b) => !b.hidden) : [];
+  const last = buttons[buttons.length - 1];
+  const out = {
+    pos: cs.position, display: cs.display, margin: cs.marginTop,
+    x: Math.round(rect.x), y: Math.round(rect.y),
+    w: Math.round(rect.width), h: Math.round(rect.height),
+    inner: [innerWidth, innerHeight],
+    overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    lastRight: last ? Math.round(last.getBoundingClientRect().right) : null,
+    priority: root.style.getPropertyPriority('position'),
+  };
+  ed.toggleFullscreen();
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  out.cleared = root.style.getPropertyValue('position') === ''
+    && root.style.getPropertyValue('display') === ''
+    && root.style.getPropertyValue('margin') === '';
+  out.restored = root.parentNode === wrap;
+  wrap.parentNode.replaceChild(root, wrap);
+  style.remove();
+  return out;
+});
+note('an !important host rule cannot stop fullscreen covering the viewport',
+  forcing.pos === 'fixed' && forcing.display === 'flex' && forcing.margin === '0px'
+  && forcing.x === 0 && forcing.y === 0
+  && forcing.w === forcing.inner[0] && forcing.h === forcing.inner[1] && !forcing.overflow
+  && forcing.lastRight !== null && forcing.lastRight <= forcing.inner[0]
+  && forcing.priority === 'important', JSON.stringify(forcing));
+note('fullscreen removes its own inline layout on exit',
+  forcing.cleared && forcing.restored, JSON.stringify(forcing));
 await p.evaluate(() => {
   const root = window.auroraEditors.top.root;
   const wrap = document.getElementById('fs-parent');

@@ -4,9 +4,14 @@
  * lists, tables, links and pictures. Both packages are ZIP archives written here, so the plugin
  * has no dependency; pictures are fetched from the page, decoded and added to the archive.
  *
+ * The properties table of the `document-properties` plugin, when it is loaded, fills the title
+ * and the author and adds the date and the version to both packages. An option wins over the
+ * table, so a host can still name the book itself.
+ *
  * Options:
- *   title: null             book title; the first heading or the page title is the fallback
- *   author: ''              the creator in the EPUB metadata and the ODT meta file
+ *   title: null             book title; the properties table, the first heading or the page
+ *                           title is the fallback
+ *   author: ''              the creator; the properties table is the fallback
  *   lang: 'en'              the book language
  *   styles: ''              extra CSS for the EPUB
  *
@@ -188,6 +193,8 @@
     if (name && /^\d+$/.test(name)) out += ' width="' + name + '"';
     name = node.getAttribute('height');
     if (name && /^\d+$/.test(name)) out += ' height="' + name + '"';
+    name = node.getAttribute('scope');
+    if (name && /^(?:row|col|rowgroup|colgroup)$/.test(name)) out += ' scope="' + name + '"';
     name = node.getAttribute('colspan');
     if (name && /^\d+$/.test(name)) out += ' colspan="' + name + '"';
     name = node.getAttribute('rowspan');
@@ -483,6 +490,8 @@
         '<dc:title>' + esc(meta.title) + '</dc:title>' +
         (meta.author ? '<dc:creator>' + esc(meta.author) + '</dc:creator>' : '') +
         '<dc:language>' + esc(meta.lang) + '</dc:language>' +
+        (meta.date ? '<dc:date>' + esc(meta.date) + '</dc:date>' : '') +
+        (meta.version ? '<meta property="schema:version" content="' + esc(meta.version) + '"/>' : '') +
         '<meta property="dcterms:modified">' + new Date().toISOString().replace(/\.\d+Z$/, 'Z') + '</meta>';
       files.push({
         name: 'OEBPS/content.opf',
@@ -554,7 +563,9 @@
       'xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.2"><office:meta>' +
       '<dc:title>' + esc(meta.title) + '</dc:title>' +
       (meta.author ? '<meta:initial-creator>' + esc(meta.author) + '</meta:initial-creator>' : '') +
-      '<dc:date>' + new Date().toISOString() + '</dc:date>' +
+      '<dc:date>' + esc(meta.date || new Date().toISOString()) + '</dc:date>' +
+      (meta.version ? '<meta:user-defined meta:name="Version">' + esc(meta.version) +
+        '</meta:user-defined>' : '') +
       '</office:meta></office:document-meta>';
   }
 
@@ -586,12 +597,27 @@
       var opts = Object.assign({ title: null, author: '', lang: 'en', styles: '' }, options || {});
       var t = function (key, vars) { return ed.t(key, vars); };
 
+      /** The stored properties table, or an empty object when that plugin is absent or empty. */
+      function properties() {
+        var api = ed.getPlugin && ed.getPlugin('document-properties');
+        var values = api && typeof api.values === 'function' ? api.values() : null;
+        return values && typeof values === 'object' ? values : {};
+      }
+
       function metadata() {
         var root = parseRoot(ed.getHTML());
-        var title = String(opts.title || '').trim() || firstHeading(root) ||
-          String(document.title || '').trim() || 'Document';
+        var props = properties();
+        var title = String(opts.title || '').trim() || String(props.title || '').trim() ||
+          firstHeading(root) || String(document.title || '').trim() || 'Document';
         var lang = langTag(opts.lang || ed.options.lang || document.documentElement.getAttribute('lang'));
-        return { title: title, author: String(opts.author || '').trim(), lang: lang, styles: String(opts.styles || '') };
+        return {
+          title: title,
+          author: String(opts.author || '').trim() || String(props.author || '').trim(),
+          date: String(props.date || '').trim(),
+          version: String(props.version || '').trim(),
+          lang: lang,
+          styles: String(opts.styles || '')
+        };
       }
 
       function build(kind, meta) {

@@ -5,6 +5,10 @@
  * Versions live in this browser, under `aurora-versions:<key>`, so nothing leaves the page. The
  * saved copy is the editor's own sanitised HTML.
  *
+ * When the browser storage is full, the oldest copies are dropped so the newest one is stored. If
+ * not even the newest one fits, it stays in this session and the editor says so: it never reports
+ * a save that did not happen.
+ *
  * Options:
  *   key: null        the storage key; the page path and editor id by default
  *   limit: 20        the number of versions kept; older ones are dropped
@@ -24,6 +28,7 @@
       versionCompare: 'Compare versions',
       versionSave: 'Save version',
       versionSaved: 'Version saved',
+      versionSessionOnly: 'This browser cannot store the version. It stays for this session only.',
       versionLabel: 'Version name',
       versionList: 'Saved versions',
       versionNone: 'No saved versions yet. Save one first.',
@@ -41,6 +46,7 @@
       versionCompare: 'Versionen vergleichen',
       versionSave: 'Version speichern',
       versionSaved: 'Version gespeichert',
+      versionSessionOnly: 'Dieser Browser kann die Version nicht speichern. Sie bleibt nur f\u00fcr diese Sitzung erhalten.',
       versionLabel: 'Name der Version',
       versionList: 'Gespeicherte Versionen',
       versionNone: 'Noch keine gespeicherte Version. Speichern Sie zuerst eine.',
@@ -85,13 +91,22 @@
 
       var versions = load();
 
+      /**
+       * Writes the list. When the browser storage is full, the oldest copies are dropped and the
+       * write is tried again, so the newest copy is the one that survives. The list in memory
+       * changes only when a smaller list was actually stored.
+       */
       function persist() {
-        try {
-          window.localStorage.setItem(storageKey(), JSON.stringify(versions));
-          return true;
-        } catch (e) {
-          ed.notify(t('versionStorage'), 'error');
-          return false;
+        var list = versions;
+        for (;;) {
+          try {
+            window.localStorage.setItem(storageKey(), JSON.stringify(list));
+            versions = list;
+            return true;
+          } catch (e) {
+            if (list.length <= 1) return false;
+            list = list.slice(0, list.length - 1);
+          }
         }
       }
 
@@ -106,8 +121,11 @@
         };
         versions.unshift(entry);
         if (cfg.limit > 0 && versions.length > cfg.limit) versions = versions.slice(0, cfg.limit);
-        persist();
-        ed.notify(t('versionSaved'), 'ok', 1500);
+        if (persist()) {
+          ed.notify(t('versionSaved'), 'ok', 1500);
+        } else {
+          ed.notify(t('versionSessionOnly'), 'error', 3000);
+        }
         return entry;
       }
 

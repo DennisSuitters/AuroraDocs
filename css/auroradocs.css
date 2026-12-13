@@ -1105,11 +1105,18 @@ code { overflow-wrap: anywhere; }
 /* Specificity 3: the host-isolation block later in this file re-asserts `.aurora.aurora`
    { position: relative }, which would otherwise win at equal specificity and leave fullscreen in
    the page flow. */
+/* Every layout value is !important on purpose. A host page rule with an id, such as
+   `#app .aurora { position: relative }`, is more specific than this class selector. Before, that
+   rule won for `position` while the width stayed 100vw, so the editor stayed in the flow at the
+   window's width, pushed its parent wide and hid the right-hand toolbar buttons. The width is 100%
+   of the fixed containing block rather than 100vw, so a classic scrollbar cannot add overflow.
+   This is the fallback: the script also writes the same layout inline with !important when the
+   mode turns on, because a page rule that uses !important would still beat this rule. */
 .aurora.aurora.aurora-fullscreen {
-  position: fixed; inset: 0; z-index: 10000;
-  width: 100vw !important; height: 100vh !important; height: 100dvh !important; max-width: none !important;
-  border-radius: 0; margin: 0; overscroll-behavior: contain;
-  display: flex; flex-direction: column;
+  position: fixed !important; inset: 0 !important; z-index: 10000 !important;
+  width: 100% !important; height: 100vh !important; height: 100dvh !important; max-width: none !important;
+  border-radius: 0 !important; margin: 0 !important; overscroll-behavior: contain !important;
+  display: flex !important; flex-direction: column !important;
 }
 .aurora.aurora-fullscreen .aurora-editable,
 .aurora.aurora-fullscreen .aurora-body {

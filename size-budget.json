@@ -344,7 +344,7 @@
         ]
       },
       "raw": {
-        "ceiling": 289.6,
+        "ceiling": 291.4,
         "floor": 2,
         "history": [
           {
@@ -591,6 +591,12 @@
             "ceiling": 289.6,
             "measured": 287.59,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 291.4,
+            "measured": 288.5,
+            "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
           }
         ]
       },
@@ -1057,7 +1063,7 @@
         ]
       },
       "raw": {
-        "ceiling": 271.6,
+        "ceiling": 273.4,
         "floor": 1.5,
         "history": [
           {
@@ -1298,6 +1304,12 @@
             "ceiling": 271.6,
             "measured": 270.08,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 273.4,
+            "measured": 271,
+            "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
           }
         ]
       },
@@ -1448,7 +1460,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 221,
+        "ceiling": 224,
         "floor": 2,
         "history": [
           {
@@ -1701,11 +1713,17 @@
             "ceiling": 221,
             "measured": 218.12,
             "reason": "twelve new authoring plugins and the shared plugin styles"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 224,
+            "measured": 221.1,
+            "reason": "the twelve authoring follow-ups: CSV charts, imported citations, one check report, export metadata"
           }
         ]
       },
       "brotli": {
-        "ceiling": 177,
+        "ceiling": 180,
         "floor": 2,
         "history": [
           {
@@ -1952,11 +1970,17 @@
             "ceiling": 177,
             "measured": 174.22,
             "reason": "twelve new authoring plugins and the shared plugin styles"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 180,
+            "measured": 177.1,
+            "reason": "the twelve authoring follow-ups: CSV charts, imported citations, one check report, export metadata"
           }
         ]
       },
       "raw": {
-        "ceiling": 765,
+        "ceiling": 769.4,
         "floor": 4,
         "history": [
           {
@@ -2323,11 +2347,23 @@
             "ceiling": 765,
             "measured": 760.66,
             "reason": "twelve new authoring plugins and the shared plugin styles"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 768.4,
+            "measured": 763.5,
+            "reason": "the twelve authoring follow-ups: CSV charts, imported citations, one check report, export metadata"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 769.4,
+            "measured": 764.5,
+            "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 190,
+        "ceiling": 193.9,
         "floor": 2,
         "history": [
           {
@@ -2562,6 +2598,12 @@
             "ceiling": 190,
             "measured": 187.9,
             "reason": "twelve new authoring plugins and the shared plugin styles"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 193.9,
+            "measured": 191,
+            "reason": "the twelve authoring follow-ups: CSV charts, imported citations, one check report, export metadata"
           }
         ]
       }
@@ -2856,7 +2898,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 152,
+        "ceiling": 153.3,
         "floor": 1,
         "history": [
           {
@@ -3073,11 +3115,17 @@
             "ceiling": 152,
             "measured": 150.92,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 153.3,
+            "measured": 151.4,
+            "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
           }
         ]
       },
       "brotli": {
-        "ceiling": 122.7,
+        "ceiling": 123.9,
         "floor": 1,
         "history": [
           {
@@ -3276,11 +3324,17 @@
             "ceiling": 122.7,
             "measured": 121.69,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 123.9,
+            "measured": 122,
+            "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
           }
         ]
       },
       "raw": {
-        "ceiling": 567.7,
+        "ceiling": 570.3,
         "floor": 2,
         "history": [
           {
@@ -3629,11 +3683,17 @@
             "ceiling": 567.7,
             "measured": 565.68,
             "reason": "the shared plugin kit: escape, field, input, checkbox, option, select, button and foot in the dialog module, plus fetchJson"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 570.3,
+            "measured": 567.4,
+            "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 134,
+        "ceiling": 135.2,
         "floor": 1,
         "history": [
           {
@@ -3844,6 +3904,12 @@
             "ceiling": 134,
             "measured": 132.92,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 135.2,
+            "measured": 133.3,
+            "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
           }
         ]
       }
@@ -3851,7 +3917,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 152,
+        "ceiling": 153.3,
         "floor": 1,
         "history": [
           {
@@ -4062,11 +4128,17 @@
             "ceiling": 152,
             "measured": 150.92,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 153.3,
+            "measured": 151.4,
+            "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
           }
         ]
       },
       "brotli": {
-        "ceiling": 122.7,
+        "ceiling": 124,
         "floor": 1,
         "history": [
           {
@@ -4265,11 +4337,17 @@
             "ceiling": 122.7,
             "measured": 121.66,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 124,
+            "measured": 122.1,
+            "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
           }
         ]
       },
       "raw": {
-        "ceiling": 568,
+        "ceiling": 570.2,
         "floor": 2,
         "history": [
           {
@@ -4636,11 +4714,17 @@
             "ceiling": 568,
             "measured": 565.63,
             "reason": "the shared plugin kit: escape, field, input, checkbox, option, select, button and foot in the dialog module, plus fetchJson"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 570.2,
+            "measured": 567.3,
+            "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 134,
+        "ceiling": 135.3,
         "floor": 1,
         "history": [
           {
@@ -4851,6 +4935,12 @@
             "ceiling": 134,
             "measured": 132.95,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 135.3,
+            "measured": 133.4,
+            "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
           }
         ]
       }
@@ -4858,7 +4948,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 144.1,
+        "ceiling": 145.4,
         "floor": 1,
         "history": [
           {
@@ -5069,11 +5159,17 @@
             "ceiling": 144.1,
             "measured": 143.09,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 145.4,
+            "measured": 143.5,
+            "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
           }
         ]
       },
       "brotli": {
-        "ceiling": 116.4,
+        "ceiling": 117.6,
         "floor": 1,
         "history": [
           {
@@ -5272,11 +5368,17 @@
             "ceiling": 116.4,
             "measured": 115.36,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 117.6,
+            "measured": 115.7,
+            "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
           }
         ]
       },
       "raw": {
-        "ceiling": 534.1,
+        "ceiling": 536.7,
         "floor": 2,
         "history": [
           {
@@ -5655,11 +5757,17 @@
             "ceiling": 534.1,
             "measured": 532.08,
             "reason": "the shared plugin kit: escape, field, input, checkbox, option, select, button and foot in the dialog module, plus fetchJson"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 536.7,
+            "measured": 533.8,
+            "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 127.1,
+        "ceiling": 128.4,
         "floor": 1,
         "history": [
           {
@@ -5870,6 +5978,12 @@
             "ceiling": 127.1,
             "measured": 126.03,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 128.4,
+            "measured": 126.5,
+            "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
           }
         ]
       }
@@ -5877,7 +5991,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 384,
+        "ceiling": 392.2,
         "floor": 2,
         "history": [
           {
@@ -6202,11 +6316,17 @@
             "ceiling": 384,
             "measured": 381.84,
             "reason": "twelve new authoring plugins and the shared plugin styles"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 392.2,
+            "measured": 389.3,
+            "reason": "the twelve authoring follow-ups: CSV charts, imported citations, one check report, export metadata"
           }
         ]
       },
       "brotli": {
-        "ceiling": 296,
+        "ceiling": 302.8,
         "floor": 2,
         "history": [
           {
@@ -6537,11 +6657,17 @@
             "ceiling": 296,
             "measured": 293.35,
             "reason": "twelve new authoring plugins and the shared plugin styles"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 302.8,
+            "measured": 299.9,
+            "reason": "the twelve authoring follow-ups: CSV charts, imported citations, one check report, export metadata"
           }
         ]
       },
       "raw": {
-        "ceiling": 1478,
+        "ceiling": 1498,
         "floor": 4,
         "history": [
           {
@@ -7022,11 +7148,23 @@
             "ceiling": 1478,
             "measured": 1473.17,
             "reason": "twelve new authoring plugins and the shared plugin styles"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 1496.3,
+            "measured": 1491.4,
+            "reason": "the twelve authoring follow-ups: CSV charts, imported citations, one check report, export metadata"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 1498,
+            "measured": 1493.1,
+            "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 327,
+        "ceiling": 334.1,
         "floor": 2,
         "history": [
           {
@@ -7339,6 +7477,12 @@
             "ceiling": 327,
             "measured": 323.97,
             "reason": "twelve new authoring plugins and the shared plugin styles"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 334.1,
+            "measured": 331.2,
+            "reason": "the twelve authoring follow-ups: CSV charts, imported citations, one check report, export metadata"
           }
         ]
       }
@@ -7347,7 +7491,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 184.6,
+        "ceiling": 186,
         "floor": 2,
         "history": [
           {
@@ -7540,11 +7684,17 @@
             "ceiling": 184.6,
             "measured": 182.1,
             "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 186,
+            "measured": 183.1,
+            "reason": "the twelve authoring follow-ups: CSV charts, imported citations, one check report, export metadata"
           }
         ]
       },
       "brotli": {
-        "ceiling": 159,
+        "ceiling": 159.9,
         "floor": 2,
         "history": [
           {
@@ -7725,6 +7875,12 @@
             "ceiling": 159,
             "measured": 156.38,
             "reason": "twelve new authoring plugins and the shared plugin styles"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 159.9,
+            "measured": 157,
+            "reason": "the twelve authoring follow-ups: CSV charts, imported citations, one check report, export metadata"
           }
         ]
       }
@@ -7737,7 +7893,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 98.2,
+        "ceiling": 99.3,
         "floor": 1.5,
         "history": [
           {
@@ -7906,11 +8062,17 @@
             "ceiling": 98.2,
             "measured": 96.66,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 99.3,
+            "measured": 96.9,
+            "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
           }
         ]
       },
       "brotli": {
-        "ceiling": 82.4,
+        "ceiling": 83.4,
         "floor": 1.5,
         "history": [
           {
@@ -8055,12 +8217,18 @@
             "ceiling": 82.4,
             "measured": 80,
             "reason": "CMS dialog review: phone-width field layout, picker and compare styles, and the workflow panel in read-only"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 83.4,
+            "measured": 81,
+            "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
           }
         ]
       },
       "maxFiles": 2,
       "wire": {
-        "ceiling": 97.4,
+        "ceiling": 98.5,
         "floor": 0.1,
         "history": [
           {
@@ -8098,6 +8266,12 @@
             "ceiling": 97.4,
             "measured": 97.24,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 98.5,
+            "measured": 97.5,
+            "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
           }
         ]
       }
@@ -8115,7 +8289,7 @@
         "plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
-        "ceiling": 137.8,
+        "ceiling": 138.8,
         "floor": 2,
         "history": [
           {
@@ -8308,6 +8482,12 @@
             "ceiling": 137.8,
             "measured": 134.9,
             "reason": "CMS dialog review: phone-width field layout, picker and compare styles, and the workflow panel in read-only"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 138.8,
+            "measured": 135.9,
+            "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
           }
         ]
       },
@@ -8498,7 +8678,7 @@
       },
       "maxFiles": 10,
       "wire": {
-        "ceiling": 138.5,
+        "ceiling": 139.5,
         "floor": 0.1,
         "history": [
           {
@@ -8572,6 +8752,12 @@
             "ceiling": 138.5,
             "measured": 137.5,
             "reason": "CMS dialog review: phone-width field layout, picker and compare styles, and the workflow panel in read-only"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 139.5,
+            "measured": 138.5,
+            "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
           }
         ]
       }
@@ -8973,7 +9159,7 @@
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 149.7,
+          "ceiling": 153,
           "floor": 0.5,
           "history": [
             {
@@ -9257,6 +9443,18 @@
               "ceiling": 149.7,
               "measured": 149.07,
               "reason": "the file size tables grew with the core figures after the plugin kit landed"
+            },
+            {
+              "date": "2026-12-13",
+              "ceiling": 151.8,
+              "measured": 150.4,
+              "reason": "the twelve authoring follow-ups: CSV charts, imported citations, one check report, export metadata"
+            },
+            {
+              "date": "2026-12-13",
+              "ceiling": 153,
+              "measured": 151.6,
+              "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
             }
           ]
         }
@@ -10227,7 +10425,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 325.5,
+          "ceiling": 327,
           "floor": 0.5,
           "history": [
             {
@@ -10907,6 +11105,12 @@
               "ceiling": 325.5,
               "measured": 324.61,
               "reason": "the review follow-ups are recorded"
+            },
+            {
+              "date": "2026-12-13",
+              "ceiling": 327,
+              "measured": 325.6,
+              "reason": "the twelve authoring follow-ups: CSV charts, imported citations, one check report, export metadata"
             }
           ]
         }
@@ -11225,7 +11429,7 @@
       },
       "plugin-reference.html": {
         "htmlKB": {
-          "ceiling": 155.7,
+          "ceiling": 159.1,
           "floor": 0.5,
           "history": [
             {
@@ -11407,13 +11611,19 @@
               "ceiling": 155.7,
               "measured": 154.22,
               "reason": "twelve new authoring plugins and the shared plugin styles"
+            },
+            {
+              "date": "2026-12-13",
+              "ceiling": 159.1,
+              "measured": 157.7,
+              "reason": "the twelve authoring follow-ups: CSV charts, imported citations, one check report, export metadata"
             }
           ]
         }
       }
     },
-    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet.",
-    "exampleMaxKB": 267,
+    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline.",
+    "exampleMaxKB": 269,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,
@@ -11883,7 +12093,7 @@
     },
     "docs/PLUGIN-REFERENCE.md": {
       "raw": {
-        "ceiling": 116.5,
+        "ceiling": 119.7,
         "floor": 1.5,
         "history": [
           {
@@ -12041,24 +12251,30 @@
             "ceiling": 116.5,
             "measured": 114.29,
             "reason": "twelve new authoring plugins and the shared plugin styles"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 119.7,
+            "measured": 117.3,
+            "reason": "the twelve authoring follow-ups: CSV charts, imported citations, one check report, export metadata"
           }
         ]
       }
     }
   },
   "plugins": {
-    "$comment": "The forms plugin carries a builder, an element editor, validation, conditional fields and draft storage, at 44.3 KB minified. The totals include the standalone forms-runtime module that published pages use without the editor. The total moved to 268 KB minified and 85.5 KB brotli for the picker and first export, then to 280 KB and 88.5 KB for the export rewrite for the template picker's search, thumbnail preview, alt wiring, localised labels and the email export with its copy dialog, and to 288 KB and 91 KB for the export's brand palette, layout chooser, multipart `.eml`, image-blocked preview and CSV download, to 360 KB and 116 KB for the eight CMS follow-up plugins, to 366 KB and 117 KB for their revision data, review lock, redirect rules, index link check, term list, compare and server search, and to 367 KB for the picker row guard, the tag and term limits and the notice that carries no token. The checklist plugin takes the set to 370 KB and 118 KB brotli, and the publish queue's wrapped rows and themed Due mark to 371 KB. The queue's refresh, group headings, page links, relative times, filter, copy button, skip notes and notice safeguards take it to 379 KB and 120 KB brotli, and its settled lists, confirmed notice and badge work to 381 KB and 121 KB, and the host loop, details, clock, focus and cap checks to 387 KB and 123 KB, and to 466 KB and 148 KB brotli for the twelve authoring plugins: version compare, cross-references, citations, merge fields, EPUB and ODT export, callouts, collapsible sections, charts, glossary, code highlighting, document properties and style check.",
+    "$comment": "The forms plugin carries a builder, an element editor, validation, conditional fields and draft storage, at 44.3 KB minified. The totals include the standalone forms-runtime module that published pages use without the editor. The total moved to 268 KB minified and 85.5 KB brotli for the picker and first export, then to 280 KB and 88.5 KB for the export rewrite for the template picker's search, thumbnail preview, alt wiring, localised labels and the email export with its copy dialog, and to 288 KB and 91 KB for the export's brand palette, layout chooser, multipart `.eml`, image-blocked preview and CSV download, to 360 KB and 116 KB for the eight CMS follow-up plugins, to 366 KB and 117 KB for their revision data, review lock, redirect rules, index link check, term list, compare and server search, and to 367 KB for the picker row guard, the tag and term limits and the notice that carries no token. The checklist plugin takes the set to 370 KB and 118 KB brotli, and the publish queue's wrapped rows and themed Due mark to 371 KB. The queue's refresh, group headings, page links, relative times, filter, copy button, skip notes and notice safeguards take it to 379 KB and 120 KB brotli, and its settled lists, confirmed notice and badge work to 381 KB and 121 KB, and the host loop, details, clock, focus and cap checks to 387 KB and 123 KB, and to 466 KB and 148 KB brotli for the twelve authoring plugins: version compare, cross-references, citations, merge fields, EPUB and ODT export, callouts, collapsible sections, charts, glossary, code highlighting, document properties and style check. The authoring follow-ups take the set to 470 KB minified and 151 KB brotli for CSV charts, imported citations, the merged check report, first-use glossary terms and export metadata.",
     "maxEachKB": 47,
     "growthKB": 2,
     "maxEachBrotliKB": 12.5,
-    "totalMinifiedKB": 466,
-    "totalBrotliKB": 148
+    "totalMinifiedKB": 470,
+    "totalBrotliKB": 151
   },
   "pack": {
-    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers.",
+    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups.",
     "maxPackedRatio": 0.3,
     "maxRatioSlack": 0.03,
-    "maxUnpackedMB": 11.3,
+    "maxUnpackedMB": 11.4,
     "maxMapKB": 2850,
     "maxFiles": 440
   },

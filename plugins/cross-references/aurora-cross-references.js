@@ -9,12 +9,18 @@
  * pass, so inserting, moving or deleting one renumbers the rest. A target keeps the id it
  * already has, so a reference never points at a renamed element.
  *
+ * A reference whose target is gone keeps its address, so the author can see what it pointed at,
+ * and is reported through broken(). The change pass tells the author once when the count rises,
+ * instead of on every keystroke. link-check reports the same link as a missing section, with its
+ * own wording for a figure or table reference.
+ *
  * Options: none.
  *
  * Public API (editor.getPlugin('cross-references')):
  *   targets()        [{ kind, n, id, caption, label }] in document order
  *   insert(index)    inserts the reference to that target at the caret
  *   renumber()       rewrites every reference from the current order
+ *   broken()         [{ href, text }] for references whose target is gone
  */
 (function (AuroraDocs) {
   'use strict';
@@ -26,7 +32,8 @@
       crossRefNone: 'There are no figures or tables to reference.',
       crossRefFigure: 'Figure',
       crossRefTable: 'Table',
-      crossRefHint: 'Pick a figure or table to reference.'
+      crossRefHint: 'Pick a figure or table to reference.',
+      crossRefBroken: '{count} figure or table reference(s) point to something that is gone.'
     },
     de: {
       crossReferences: 'Querverweis',
@@ -34,7 +41,8 @@
       crossRefNone: 'Es gibt keine Abbildungen oder Tabellen zum Verweisen.',
       crossRefFigure: 'Abbildung',
       crossRefTable: 'Tabelle',
-      crossRefHint: 'Wählen Sie eine Abbildung oder Tabelle für den Verweis.'
+      crossRefHint: 'Wählen Sie eine Abbildung oder Tabelle für den Verweis.',
+      crossRefBroken: '{count} Abbildungs- oder Tabellenverweis(e) zeigen auf ein Element, das nicht mehr vorhanden ist.'
     }
   };
 
@@ -127,6 +135,19 @@
         return changed;
       }
 
+      /** References whose target id is not in the content, in document order. */
+      function broken() {
+        var byId = {};
+        targets().forEach(function (item) { byId[item.id] = item; });
+        var out = [];
+        Array.prototype.forEach.call(ed.editable.querySelectorAll('a.ad-xref'), function (link) {
+          var href = link.getAttribute('href') || '';
+          if (href.charAt(0) !== '#' || byId[href.slice(1)]) return;
+          out.push({ href: href, text: (link.textContent || '').replace(/\s+/g, ' ').trim() });
+        });
+        return out;
+      }
+
       function insert(index) {
         var list = targets();
         var item = list[index];
@@ -186,16 +207,21 @@
       // Keep numbers right after any edit. The pass changes only link text, so it does not
       // call afterEdit() and cannot feed itself.
       var pending = false;
+      // The last count the author was told about, so a held key does not repeat the notice.
+      var told = 0;
       ed.on('change', function () {
         if (pending) return;
         pending = true;
         setTimeout(function () {
           pending = false;
           renumber();
+          var count = broken().length;
+          if (count && count !== told) ed.notify(t('crossRefBroken', { count: count }), 'error');
+          told = count;
         }, 0);
       });
 
-      return { targets: targets, insert: insert, renumber: renumber };
+      return { targets: targets, insert: insert, renumber: renumber, broken: broken };
     }
   });
 })(window.AuroraDocs);

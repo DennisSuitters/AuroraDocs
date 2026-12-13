@@ -11594,14 +11594,60 @@
     this._fullscreenStyleChanges = null;
   };
 
+  // The class rule is the fallback; the same layout is also written inline with !important, because
+  // a host page rule such as `#app .aurora { position: relative !important }` outranks every
+  // stylesheet selector. An inline important value wins over that, and it is removed on exit.
+  function fullscreenLayout() {
+    var view = (typeof window !== 'undefined' && window) || {};
+    var dvh = view.CSS && view.CSS.supports && view.CSS.supports('height', '100dvh');
+    return [
+      ['position', 'fixed'], ['inset', '0'], ['z-index', '10000'],
+      ['width', '100%'], ['height', dvh ? '100dvh' : '100%'], ['max-width', 'none'],
+      ['border-radius', '0'], ['margin', '0'], ['display', 'flex'],
+      ['flex-direction', 'column'], ['overscroll-behavior', 'contain']
+    ];
+  }
+
+  P._applyFullscreenLayout = function () {
+    if (this._fullscreenLayout) return;
+    var layout = fullscreenLayout(), saved = [];
+    for (var i = 0; i < layout.length; i++) {
+      var prop = layout[i][0];
+      saved.push({
+        prop: prop,
+        value: this.root.style.getPropertyValue(prop),
+        priority: this.root.style.getPropertyPriority(prop)
+      });
+      this.root.style.setProperty(prop, layout[i][1], 'important');
+    }
+    this._fullscreenLayout = saved;
+  };
+
+  P._clearFullscreenLayout = function () {
+    var saved = this._fullscreenLayout;
+    if (!saved) return;
+    this._fullscreenLayout = null;
+    for (var i = saved.length - 1; i >= 0; i--) {
+      var item = saved[i];
+      if (item.value) this.root.style.setProperty(item.prop, item.value, item.priority);
+      else this.root.style.removeProperty(item.prop);
+    }
+  };
+
   P.toggleFullscreen = function () {
     var on = !this._fullscreen;
     this._fullscreen = on;
-    // Put the root back before the fixed class comes off, so it never lays out at the viewport
-    // corner for a frame while still inside <body>.
-    if (!on) this._breakOutFullscreen(false);
+    // Take the inline layout off first, so the move home and the style restore see the page's own
+    // inline values and not the ones this mode wrote.
+    if (!on) {
+      this._clearFullscreenLayout();
+      this._breakOutFullscreen(false);
+    }
     this.root.classList.toggle('aurora-fullscreen', on);
-    if (on) this._breakOutFullscreen(true);
+    if (on) {
+      this._breakOutFullscreen(true);
+      this._applyFullscreenLayout();
+    }
     this.emit('fullscreen', { on: on });
     this._updateState && this._updateState();
   };
@@ -19900,9 +19946,16 @@
  * run the command. Escape closes the menu. The "/" and the filter text are removed before
  * the command runs, so the command does not leave them behind.
  *
+ * The block commands come first. After them, an entry for each command the twelve authoring
+ * plugins register (callout, collapsible, chart, reference, citation, glossary, properties,
+ * versions, style check, export, merge field). An entry runs the plugin's own command by name, so
+ * the menu and the toolbar do the same thing, and it is shown only while that command exists. A
+ * page that loads fewer plugins therefore keeps a short menu.
+ *
  * Options:
  *   trigger: '/'                 character that opens the menu
- *   commands: null               replace the default list: [{id, label, keywords?, run(ed)}]
+ *   commands: null               replace the default list: [{id, label, keywords?, run(ed)}] (also
+ *                                replaces the plugin entries)
  *   max: 10                      items shown at once
  *
  * Also exposes api.commands(), api.add(cmd), api.remove(id), api.close().
@@ -19927,6 +19980,30 @@
     { key: 'slashTable', id: 'table',   label: 'Table (3 × 3)',   keywords: 'grid tabelle (3 × 3)',         run: function (ed) { ed.insertTable({ rows: 3, cols: 3 }); } }
   ];
 
+  // Commands that the twelve authoring plugins register. `key` is the plugin's own label string,
+  // so the menu text is the same as the toolbar and follows the page language. The list is in the
+  // order a writer works: insert a block, point at something, set the document, then share it.
+  var PLUGIN_COMMANDS = [
+    { cmd: 'calloutNote',      key: 'calloutNote',      keywords: 'note tip warning danger box hinweis' },
+    { cmd: 'collapsible',      key: 'collapsible',      keywords: 'details fold section ausblenden' },
+    { cmd: 'chart',            key: 'chart',            keywords: 'graph diagram bar line diagramm' },
+    { cmd: 'highlightCode',    key: 'codeHighlight',    keywords: 'colour colouring syntax code hervorheben' },
+    { cmd: 'clearHighlight',   key: 'codeHighlightClear', keywords: 'plain code remove text' },
+    { cmd: 'crossReferences',  key: 'crossReferences',  keywords: 'figure table reference verweis abbildung' },
+    { cmd: 'citations',        key: 'citations',        keywords: 'source reference quote zitieren quelle' },
+    { cmd: 'glossary',         key: 'glossary',         keywords: 'term definition begriff glossar' },
+    { cmd: 'glossaryList',     key: 'glossaryBuild',    keywords: 'glossary list build glossar liste' },
+    { cmd: 'documentProperties', key: 'docProperties',  keywords: 'title author date version eigenschaften' },
+    { cmd: 'refreshProperties', key: 'docPropsRefresh', keywords: 'update properties refresh aktualisieren' },
+    { cmd: 'saveVersion',      key: 'versionSave',      keywords: 'snapshot save copy version speichern' },
+    { cmd: 'compareVersions',  key: 'versionCompare',   keywords: 'diff compare history vergleichen' },
+    { cmd: 'styleCheck',       key: 'styleCheck',       keywords: 'spelling style review prüfen' },
+    { cmd: 'mergeFields',      key: 'mergeFields',      keywords: 'placeholder field serienbrief' },
+    { cmd: 'mergeData',        key: 'mergeData',        keywords: 'fill data csv json ausfüllen' },
+    { cmd: 'exportEpub',       key: 'ebookEpub',        keywords: 'book epub export buch' },
+    { cmd: 'exportOdt',        key: 'ebookOdt',         keywords: 'odt writer export text' }
+  ];
+
   AuroraDocs.registerPlugin({
     name: 'slash',
     displayName: 'Slash commands',
@@ -19941,10 +20018,26 @@
         popup = null; items = []; anchorRange = null;
       }
 
+      /** The list the menu shows: the block commands, then the plugin commands that exist now. */
+      function entries() {
+        if (cfg.commands) return list;
+        var extra = [];
+        for (var i = 0; i < PLUGIN_COMMANDS.length; i++) {
+          var c = PLUGIN_COMMANDS[i];
+          if (!ed.commands || typeof ed.commands.has !== 'function' || !ed.commands.has(c.cmd)) continue;
+          extra.push({
+            id: 'cmd:' + c.cmd, key: c.key, keywords: c.keywords, cmd: c.cmd, keepCaret: true,
+            run: (function (name) { return function (editor) { editor.exec(name); }; })(c.cmd)
+          });
+        }
+        return list.concat(extra);
+      }
+
       function filter(q) {
         q = q.toLowerCase();
-        return list.filter(function (c) {
-          return (c.label + ' ' + (c.keywords || '')).toLowerCase().indexOf(q) >= 0;
+        return entries().filter(function (c) {
+          var text = c.key ? ed.t(c.key) : c.label;
+          return (text + ' ' + (c.keywords || '')).toLowerCase().indexOf(q) >= 0;
         }).slice(0, cfg.max);
       }
 
@@ -20027,10 +20120,14 @@
         ed._setSelectionRange(caret);
         close();
         try { c.run(ed); } catch (err) { ed.notify(String(err && err.message || err), 'error'); return; }
-        // Commands that change the block (heading, list, quote) can leave the caret on the old container.
-        // Put it at the start of the block the command produced, so typing continues there.
-        placeCaretInBlock(caret.startContainer);
-        ed.afterEdit();
+        // A plugin command keeps the caret it was given: it inserts at the caret, or opens a
+        // dialog that reads it. It also records its own edit, so this must not add a second one.
+        if (!c.keepCaret) {
+          // Commands that change the block (heading, list, quote) can leave the caret on the old
+          // container. Put it at the start of the block the command produced, so typing continues there.
+          placeCaretInBlock(caret.startContainer);
+          ed.afterEdit();
+        }
         ed.emit('slash', { id: c.id });
       }
 
@@ -20056,7 +20153,9 @@
       ed.on('blur', close);
 
       return {
-        commands: function () { return list.map(function (c) { return { id: c.id, label: c.label }; }); },
+        commands: function () {
+          return entries().map(function (c) { return { id: c.id, label: c.key ? ed.t(c.key) : c.label }; });
+        },
         add: function (c) { list.push(c); },
         remove: function (id) { list = list.filter(function (c) { return c.id !== id; }); },
         close: close
@@ -22055,7 +22154,9 @@
  *     and data: addresses when content loads, so those links also appear here as empty.
  *   - malformed: an address that is not http(s), mailto, tel, a site path or an in-page anchor,
  *     including a typed link with no usable host, address or digits
- *   - missing section: a "#name" link whose target id is not in the content
+ *   - missing section: a "#name" link whose target id is not in the content. A figure or
+ *     table reference from the cross-references plugin gets wording of its own, because the
+ *     author wrote it as "Figure 3", not as a section link
  *   - policy: a valid link type the current markup profile will not carry, such as tel: or
  *     sms: in email markup. This is reported separately from broken links.
  *
@@ -22098,6 +22199,7 @@
       linkCheckEmpty: 'Link has no address',
       linkCheckMalformed: 'Address is not a valid link',
       linkCheckMissingAnchor: 'No section with this id exists in the content',
+      linkCheckMissingXref: 'This figure or table reference points to something that is gone',
       linkCheckUnknown: 'Could not confirm this link (the site did not allow the check)',
       linkCheckChecking: 'Checking links…',
       linkCheckDone: 'Link check finished',
@@ -22113,6 +22215,7 @@
       linkCheckEmpty: 'Link hat keine Adresse',
       linkCheckMalformed: 'Adresse ist kein gültiger Link',
       linkCheckMissingAnchor: 'Kein Abschnitt mit dieser ID im Inhalt',
+      linkCheckMissingXref: 'Dieser Abbildungs- oder Tabellenverweis zeigt auf ein Element, das nicht mehr vorhanden ist',
       linkCheckUnknown: 'Link nicht bestätigbar (die Seite hat die Prüfung nicht erlaubt)',
       linkCheckChecking: 'Links werden geprüft…',
       linkCheckDone: 'Linkprüfung abgeschlossen',
@@ -22324,8 +22427,11 @@
         all.forEach(function (a) {
           var p = localProblem(a, ids);
           if (!p) return;
+          // A cross-reference reads as "Figure 3" to the author, so its dead address is not
+          // reported as a missing section. The class name is fixed by the other plugin's markup.
+          var isXref = p === 'anchor' && (' ' + (a.getAttribute('class') || '') + ' ').indexOf(' ad-xref ') >= 0;
           var text = p === 'unsafe' ? t('linkCheckUnsafe') : p === 'empty' ? t('linkCheckEmpty')
-            : p === 'anchor' ? t('linkCheckMissingAnchor') : t('linkCheckMalformed');
+            : p === 'anchor' ? t(isXref ? 'linkCheckMissingXref' : 'linkCheckMissingAnchor') : t('linkCheckMalformed');
           mark(a, p === 'unsafe' ? 'error' : 'broken', text);
           (p === 'unsafe' ? report.unsafe : report.broken).push({ text: a.textContent.trim().slice(0, 80), href: a.getAttribute('href') || '', reason: p });
         });
@@ -28606,6 +28712,10 @@
  * Versions live in this browser, under `aurora-versions:<key>`, so nothing leaves the page. The
  * saved copy is the editor's own sanitised HTML.
  *
+ * When the browser storage is full, the oldest copies are dropped so the newest one is stored. If
+ * not even the newest one fits, it stays in this session and the editor says so: it never reports
+ * a save that did not happen.
+ *
  * Options:
  *   key: null        the storage key; the page path and editor id by default
  *   limit: 20        the number of versions kept; older ones are dropped
@@ -28625,6 +28735,7 @@
       versionCompare: 'Compare versions',
       versionSave: 'Save version',
       versionSaved: 'Version saved',
+      versionSessionOnly: 'This browser cannot store the version. It stays for this session only.',
       versionLabel: 'Version name',
       versionList: 'Saved versions',
       versionNone: 'No saved versions yet. Save one first.',
@@ -28642,6 +28753,7 @@
       versionCompare: 'Versionen vergleichen',
       versionSave: 'Version speichern',
       versionSaved: 'Version gespeichert',
+      versionSessionOnly: 'Dieser Browser kann die Version nicht speichern. Sie bleibt nur f\u00fcr diese Sitzung erhalten.',
       versionLabel: 'Name der Version',
       versionList: 'Gespeicherte Versionen',
       versionNone: 'Noch keine gespeicherte Version. Speichern Sie zuerst eine.',
@@ -28686,13 +28798,22 @@
 
       var versions = load();
 
+      /**
+       * Writes the list. When the browser storage is full, the oldest copies are dropped and the
+       * write is tried again, so the newest copy is the one that survives. The list in memory
+       * changes only when a smaller list was actually stored.
+       */
       function persist() {
-        try {
-          window.localStorage.setItem(storageKey(), JSON.stringify(versions));
-          return true;
-        } catch (e) {
-          ed.notify(t('versionStorage'), 'error');
-          return false;
+        var list = versions;
+        for (;;) {
+          try {
+            window.localStorage.setItem(storageKey(), JSON.stringify(list));
+            versions = list;
+            return true;
+          } catch (e) {
+            if (list.length <= 1) return false;
+            list = list.slice(0, list.length - 1);
+          }
         }
       }
 
@@ -28707,8 +28828,11 @@
         };
         versions.unshift(entry);
         if (cfg.limit > 0 && versions.length > cfg.limit) versions = versions.slice(0, cfg.limit);
-        persist();
-        ed.notify(t('versionSaved'), 'ok', 1500);
+        if (persist()) {
+          ed.notify(t('versionSaved'), 'ok', 1500);
+        } else {
+          ed.notify(t('versionSessionOnly'), 'error', 3000);
+        }
         return entry;
       }
 
@@ -28888,12 +29012,18 @@
  * pass, so inserting, moving or deleting one renumbers the rest. A target keeps the id it
  * already has, so a reference never points at a renamed element.
  *
+ * A reference whose target is gone keeps its address, so the author can see what it pointed at,
+ * and is reported through broken(). The change pass tells the author once when the count rises,
+ * instead of on every keystroke. link-check reports the same link as a missing section, with its
+ * own wording for a figure or table reference.
+ *
  * Options: none.
  *
  * Public API (editor.getPlugin('cross-references')):
  *   targets()        [{ kind, n, id, caption, label }] in document order
  *   insert(index)    inserts the reference to that target at the caret
  *   renumber()       rewrites every reference from the current order
+ *   broken()         [{ href, text }] for references whose target is gone
  */
 (function (AuroraDocs) {
   'use strict';
@@ -28905,7 +29035,8 @@
       crossRefNone: 'There are no figures or tables to reference.',
       crossRefFigure: 'Figure',
       crossRefTable: 'Table',
-      crossRefHint: 'Pick a figure or table to reference.'
+      crossRefHint: 'Pick a figure or table to reference.',
+      crossRefBroken: '{count} figure or table reference(s) point to something that is gone.'
     },
     de: {
       crossReferences: 'Querverweis',
@@ -28913,7 +29044,8 @@
       crossRefNone: 'Es gibt keine Abbildungen oder Tabellen zum Verweisen.',
       crossRefFigure: 'Abbildung',
       crossRefTable: 'Tabelle',
-      crossRefHint: 'Wählen Sie eine Abbildung oder Tabelle für den Verweis.'
+      crossRefHint: 'Wählen Sie eine Abbildung oder Tabelle für den Verweis.',
+      crossRefBroken: '{count} Abbildungs- oder Tabellenverweis(e) zeigen auf ein Element, das nicht mehr vorhanden ist.'
     }
   };
 
@@ -29006,6 +29138,19 @@
         return changed;
       }
 
+      /** References whose target id is not in the content, in document order. */
+      function broken() {
+        var byId = {};
+        targets().forEach(function (item) { byId[item.id] = item; });
+        var out = [];
+        Array.prototype.forEach.call(ed.editable.querySelectorAll('a.ad-xref'), function (link) {
+          var href = link.getAttribute('href') || '';
+          if (href.charAt(0) !== '#' || byId[href.slice(1)]) return;
+          out.push({ href: href, text: (link.textContent || '').replace(/\s+/g, ' ').trim() });
+        });
+        return out;
+      }
+
       function insert(index) {
         var list = targets();
         var item = list[index];
@@ -29065,16 +29210,21 @@
       // Keep numbers right after any edit. The pass changes only link text, so it does not
       // call afterEdit() and cannot feed itself.
       var pending = false;
+      // The last count the author was told about, so a held key does not repeat the notice.
+      var told = 0;
       ed.on('change', function () {
         if (pending) return;
         pending = true;
         setTimeout(function () {
           pending = false;
           renumber();
+          var count = broken().length;
+          if (count && count !== told) ed.notify(t('crossRefBroken', { count: count }), 'error');
+          told = count;
         }, 0);
       });
 
-      return { targets: targets, insert: insert, renumber: renumber };
+      return { targets: targets, insert: insert, renumber: renumber, broken: broken };
     }
   });
 })(window.AuroraDocs);
@@ -29093,11 +29243,19 @@
  * number of its first citation. Numbers follow document order, so moving a citation
  * renumbers the rest.
  *
+ * The dialog also takes a paste: a DOI, a URL or one BibTeX entry, read by `parse()` and
+ * put in the source field for the author to edit.
+ *
  * Options:
  *   heading: null           heading above the list (default: the translated "References")
  *   maxLength: 500          longest source accepted
+ *   style: 'numbered'       'numbered' numbers every source. 'author-date' writes
+ *                           "(Author Year)" and sorts the list by author, then year; the
+ *                           author and the year are read from the source text, and a source
+ *                           without either keeps its number.
  *
  * Public API (editor.getPlugin('citations')):
+ *   parse(text)             a DOI, a URL or one BibTeX entry as { source }, else { error: true }
  *   sources()               returns [{ n, text }] in the order of first citation
  *   cite(source)            cites a source at the caret
  *   rebuild()               rebuilds numbering and the reference list
@@ -29117,7 +29275,12 @@
       citationLabel: 'Citation {n}',
       citationEmpty: 'Type a source first',
       citationAdded: 'Citation added',
-      citationHint: 'For example: Ada Lovelace, Notes on the Analytical Engine (1843).'
+      citationHint: 'For example: Ada Lovelace, Notes on the Analytical Engine (1843).',
+      citationPasteLabel: 'Paste a source',
+      citationPasteHint: 'A DOI (10.1000/xyz), a web address, or one BibTeX entry',
+      citationPasteUse: 'Use this source',
+      citationParseFailed: 'This is not a DOI, a web address or one BibTeX entry.',
+      citationDateLabel: '{author} {year}'
     },
     de: {
       citations: 'Quellenangabe', citationsTitle: 'Quellenangaben',
@@ -29130,7 +29293,12 @@
       citationLabel: 'Quelle {n}',
       citationEmpty: 'Bitte zuerst eine Quelle eingeben',
       citationAdded: 'Quellenangabe eingefügt',
-      citationHint: 'Zum Beispiel: Ada Lovelace, Notes on the Analytical Engine (1843).'
+      citationHint: 'Zum Beispiel: Ada Lovelace, Notes on the Analytical Engine (1843).',
+      citationPasteLabel: 'Quelle einfügen',
+      citationPasteHint: 'Eine DOI (10.1000/xyz), eine Webadresse oder ein BibTeX-Eintrag',
+      citationPasteUse: 'Diese Quelle übernehmen',
+      citationParseFailed: 'Das ist keine DOI, keine Webadresse und kein BibTeX-Eintrag.',
+      citationDateLabel: '{author} {year}'
     }
   };
 
@@ -29139,7 +29307,7 @@
     displayName: 'Citations',
     strings: strings,
     init: function (ed, options) {
-      var cfg = Object.assign({ heading: null, maxLength: 500 }, options || {});
+      var cfg = Object.assign({ heading: null, maxLength: 500, style: 'numbered' }, options || {});
       var t = function (k, vars) { return ed.t(k, vars); };
       var heading = cfg.heading || t('citationList');
 
@@ -29150,6 +29318,100 @@
 
       function clean(text) {
         return String(text || '').replace(/\s+/g, ' ').trim().slice(0, cfg.maxLength);
+      }
+
+      /** Drops BibTeX braces and commands, and trailing punctuation. */
+      function plain(value) {
+        return String(value || '')
+          .replace(/\\[a-zA-Z]+/g, '')
+          .replace(/[{}]/g, '')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .replace(/[.,;:]+$/, '')
+          .trim();
+      }
+
+      /** One field value from the body of a BibTeX entry, or an empty string. */
+      function bibField(body, name) {
+        var re = new RegExp('(?:^|[,{])\\s*' + name + '\\s*=\\s*', 'i');
+        var m = re.exec(body);
+        if (!m) return '';
+        var at = m.index + m[0].length;
+        var open = body.charAt(at);
+        var value = '';
+        if (open === '{' || open === '"') {
+          var close = open === '{' ? '}' : '"';
+          var depth = 0;
+          for (var i = at; i < body.length; i++) {
+            var ch = body.charAt(i);
+            if (ch === open) depth++;
+            else if (ch === close) {
+              depth--;
+              if (!depth) { value = body.slice(at + 1, i); break; }
+            }
+          }
+        } else {
+          var end = body.indexOf(',', at);
+          value = body.slice(at, end < 0 ? body.length : end);
+        }
+        return plain(value);
+      }
+
+      /** "Lovelace, Ada and Babbage, Charles" as "Ada Lovelace, Charles Babbage". */
+      function bibAuthors(value) {
+        var list = plain(value).split(/\s+and\s+/i);
+        var out = [];
+        for (var i = 0; i < list.length; i++) {
+          var name = list[i].trim();
+          if (!name) continue;
+          if (name.indexOf(',') >= 0) {
+            var parts = name.split(',');
+            name = (parts[1] || '').trim() + ' ' + parts[0].trim();
+          }
+          out.push(name.replace(/\s+/g, ' ').trim());
+        }
+        return out.join(', ');
+      }
+
+      /** A DOI, a web address or one BibTeX entry as a source string. */
+      function parse(text) {
+        var raw = String(text || '').trim();
+        if (!raw) return { error: true };
+        if (raw.charAt(0) === '@') {
+          var brace = raw.indexOf('{');
+          if (brace < 0) return { error: true };
+          var body = raw.slice(brace + 1);
+          var author = bibAuthors(bibField(body, 'author'));
+          var year = bibField(body, 'year');
+          var title = bibField(body, 'title');
+          if (!author && !year && !title) return { error: true };
+          var source = author || '';
+          if (year) source += (source ? ' ' : '') + '(' + year + ')';
+          if (title) source += (source ? '. ' : '') + title;
+          source = clean(source);
+          return source ? { source: source } : { error: true };
+        }
+        var doi = /^(?:doi:\s*|https?:\/\/(?:dx\.)?doi\.org\/)?(10\.\d{4,9}\/\S+)$/i.exec(raw);
+        if (doi) return { source: clean('https://doi.org/' + doi[1]) };
+        if (/^https?:\/\/\S+$/i.test(raw)) return { source: clean(raw) };
+        return { error: true };
+      }
+
+      /** The first four-digit year in the source, or an empty string. */
+      function yearOf(text) {
+        var m = /\b(1[0-9]{3}|20[0-9]{2})\b/.exec(text);
+        return m ? m[1] : '';
+      }
+
+      /** The family name in front of the year, or an empty string when there is none. */
+      function authorOf(text) {
+        var year = yearOf(text);
+        if (!year) return '';
+        var head = text.slice(0, text.indexOf(year)).replace(/[\(\[{,;.\s]+$/, '').trim();
+        if (!head) return '';
+        if (head.indexOf(',') >= 0) head = head.split(',')[0];
+        var words = head.replace(/\s+/g, ' ').trim().split(' ');
+        return (words[words.length - 1] || '').replace(/[^A-Za-z\u00C0-\u024F'’.\-]/g, '').slice(0, 40);
       }
 
       /** The unique sources, numbered by their first citation. */
@@ -29171,32 +29433,57 @@
       function rebuild() {
         var list = refs();
         var byText = {};
-        var order = [];
+        var entries = [];
         list.forEach(function (a) {
           var text = clean(a.getAttribute('title'));
           if (!text) text = t('citationSource');
           a.setAttribute('title', text);
           if (!Object.prototype.hasOwnProperty.call(byText, text)) {
-            byText[text] = order.length + 1;
-            order.push(text);
+            byText[text] = entries.length;
+            entries.push({ text: text, author: authorOf(text), year: yearOf(text) });
           }
-          var n = byText[text];
-          a.textContent = String(n);
+        });
+        // The list order: first citation, or author then year in the author-date style. A
+        // source without an author or a year keeps its place at the end.
+        var order = entries.map(function (entry, i) { return i; });
+        var authorDate = cfg.style === 'author-date';
+        if (authorDate) {
+          order.sort(function (i, j) {
+            var a = entries[i], b = entries[j];
+            var ad = !!(a.author && a.year), bd = !!(b.author && b.year);
+            if (ad !== bd) return ad ? -1 : 1;
+            if (!ad) return i - j;
+            var an = a.author.toLowerCase(), bn = b.author.toLowerCase();
+            if (an !== bn) return an < bn ? -1 : 1;
+            if (a.year !== b.year) return a.year < b.year ? -1 : 1;
+            return i - j;
+          });
+        }
+        var idOf = {};
+        order.forEach(function (idx, pos) { idOf[entries[idx].text] = pos + 1; });
+        list.forEach(function (a) {
+          var text = a.getAttribute('title') || t('citationSource');
+          var entry = entries[byText[text]];
+          var n = idOf[text] || (byText[text] + 1);
+          var dated = authorDate && entry && entry.author && entry.year;
+          a.textContent = dated ? '(' + entry.author + ' ' + entry.year + ')' : String(n);
           a.setAttribute('href', '#ad-ref-' + n);
-          a.setAttribute('aria-label', t('citationLabel', { n: n }));
+          a.setAttribute('aria-label', dated
+            ? t('citationDateLabel', { author: entry.author, year: entry.year })
+            : t('citationLabel', { n: n }));
         });
         var old = ed.editable.querySelector('div.ad-refs');
         if (old) old.parentNode.removeChild(old);
-        if (!order.length) return;
+        if (!entries.length) return;
         var box = document.createElement('div');
         box.className = 'ad-refs';
         var h = document.createElement('h2');
         h.textContent = heading;
         var ol = document.createElement('ol');
-        order.forEach(function (text, i) {
+        order.forEach(function (idx, pos) {
           var li = document.createElement('li');
-          li.id = 'ad-ref-' + (i + 1);
-          li.textContent = text;
+          li.id = 'ad-ref-' + (pos + 1);
+          li.textContent = entries[idx].text;
           ol.appendChild(li);
         });
         box.appendChild(h);
@@ -29234,10 +29521,38 @@
 
       ed.registerModal('citations', function (dlg) {
         var kit = AuroraDocs.dialog;
+        var paste = document.createElement('textarea');
+        paste.rows = 2;
+        paste.setAttribute('placeholder', t('citationPasteHint'));
+        var pasteRow = document.createElement('div');
+        pasteRow.className = 'aurora-field-row';
+        var usePaste = kit.button('secondary', t('citationPasteUse'));
+        pasteRow.appendChild(usePaste);
+        var pasteNote = document.createElement('p');
+        pasteNote.className = 'aurora-hint';
+        pasteNote.setAttribute('role', 'status');
+        dlg.body.appendChild(kit.field(t('citationPasteLabel'), paste));
+        dlg.body.appendChild(pasteRow);
+        dlg.body.appendChild(pasteNote);
+
         var field = document.createElement('textarea');
         field.rows = 3;
         field.setAttribute('placeholder', t('citationHint'));
         dlg.body.appendChild(kit.field(t('citationSourceLabel'), field));
+
+        usePaste.addEventListener('click', function () {
+          var found = parse(paste.value);
+          if (found.error) {
+            pasteNote.textContent = t('citationParseFailed');
+            paste.setAttribute('aria-invalid', 'true');
+            paste.focus();
+            return;
+          }
+          paste.removeAttribute('aria-invalid');
+          pasteNote.textContent = '';
+          field.value = found.source;
+          field.focus();
+        });
 
         var existing = sources();
         if (existing.length) {
@@ -29290,6 +29605,7 @@
       });
 
       return {
+        parse: parse,
         sources: sources,
         cite: cite,
         rebuild: rebuild
@@ -29315,6 +29631,9 @@
  *   insert(key)             inserts {{key}} at the caret
  *   fill(data)              fills the document; returns { filled, missing }
  *   preview(data)           returns the filled text without changing the document
+ *
+ * A fill takes one history snapshot before it changes a text node, so one undo brings the
+ * placeholders back. An unknown field is left as it was, and that counts in `missing`.
  */
 (function (AuroraDocs) {
   'use strict';
@@ -29464,6 +29783,7 @@
       function insert(key) {
         var name = String(key || '').trim();
         if (!KEY.test(name)) { ed.notify(t('mergeNoFields'), 'error'); return false; }
+        if (ed._pushHistory) ed._pushHistory();
         ed._restoreRange();
         var range = ed._currentRange();
         var text = doc.createTextNode('{{' + name + '}}');
@@ -29497,11 +29817,18 @@
       function fill(data) {
         if (!data || typeof data !== 'object') return { filled: 0, missing: 0 };
         var stats = { filled: 0, missing: {} };
+        var pushed = false;
         textNodes().forEach(function (node) {
           var value = node.nodeValue || '';
           if (value.indexOf('{{') < 0) return;
           var changed = apply(value, data, stats);
-          if (changed !== value) node.nodeValue = changed;
+          if (changed === value) return;
+          // One snapshot before the first change, so one undo brings every placeholder back.
+          if (!pushed) {
+            if (ed._pushHistory) ed._pushHistory();
+            pushed = true;
+          }
+          node.nodeValue = changed;
         });
         var missingCount = Object.keys(stats.missing).length;
         if (stats.filled) {
@@ -29634,9 +29961,14 @@
  * lists, tables, links and pictures. Both packages are ZIP archives written here, so the plugin
  * has no dependency; pictures are fetched from the page, decoded and added to the archive.
  *
+ * The properties table of the `document-properties` plugin, when it is loaded, fills the title
+ * and the author and adds the date and the version to both packages. An option wins over the
+ * table, so a host can still name the book itself.
+ *
  * Options:
- *   title: null             book title; the first heading or the page title is the fallback
- *   author: ''              the creator in the EPUB metadata and the ODT meta file
+ *   title: null             book title; the properties table, the first heading or the page
+ *                           title is the fallback
+ *   author: ''              the creator; the properties table is the fallback
  *   lang: 'en'              the book language
  *   styles: ''              extra CSS for the EPUB
  *
@@ -29818,6 +30150,8 @@
     if (name && /^\d+$/.test(name)) out += ' width="' + name + '"';
     name = node.getAttribute('height');
     if (name && /^\d+$/.test(name)) out += ' height="' + name + '"';
+    name = node.getAttribute('scope');
+    if (name && /^(?:row|col|rowgroup|colgroup)$/.test(name)) out += ' scope="' + name + '"';
     name = node.getAttribute('colspan');
     if (name && /^\d+$/.test(name)) out += ' colspan="' + name + '"';
     name = node.getAttribute('rowspan');
@@ -30113,6 +30447,8 @@
         '<dc:title>' + esc(meta.title) + '</dc:title>' +
         (meta.author ? '<dc:creator>' + esc(meta.author) + '</dc:creator>' : '') +
         '<dc:language>' + esc(meta.lang) + '</dc:language>' +
+        (meta.date ? '<dc:date>' + esc(meta.date) + '</dc:date>' : '') +
+        (meta.version ? '<meta property="schema:version" content="' + esc(meta.version) + '"/>' : '') +
         '<meta property="dcterms:modified">' + new Date().toISOString().replace(/\.\d+Z$/, 'Z') + '</meta>';
       files.push({
         name: 'OEBPS/content.opf',
@@ -30184,7 +30520,9 @@
       'xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.2"><office:meta>' +
       '<dc:title>' + esc(meta.title) + '</dc:title>' +
       (meta.author ? '<meta:initial-creator>' + esc(meta.author) + '</meta:initial-creator>' : '') +
-      '<dc:date>' + new Date().toISOString() + '</dc:date>' +
+      '<dc:date>' + esc(meta.date || new Date().toISOString()) + '</dc:date>' +
+      (meta.version ? '<meta:user-defined meta:name="Version">' + esc(meta.version) +
+        '</meta:user-defined>' : '') +
       '</office:meta></office:document-meta>';
   }
 
@@ -30216,12 +30554,27 @@
       var opts = Object.assign({ title: null, author: '', lang: 'en', styles: '' }, options || {});
       var t = function (key, vars) { return ed.t(key, vars); };
 
+      /** The stored properties table, or an empty object when that plugin is absent or empty. */
+      function properties() {
+        var api = ed.getPlugin && ed.getPlugin('document-properties');
+        var values = api && typeof api.values === 'function' ? api.values() : null;
+        return values && typeof values === 'object' ? values : {};
+      }
+
       function metadata() {
         var root = parseRoot(ed.getHTML());
-        var title = String(opts.title || '').trim() || firstHeading(root) ||
-          String(document.title || '').trim() || 'Document';
+        var props = properties();
+        var title = String(opts.title || '').trim() || String(props.title || '').trim() ||
+          firstHeading(root) || String(document.title || '').trim() || 'Document';
         var lang = langTag(opts.lang || ed.options.lang || document.documentElement.getAttribute('lang'));
-        return { title: title, author: String(opts.author || '').trim(), lang: lang, styles: String(opts.styles || '') };
+        return {
+          title: title,
+          author: String(opts.author || '').trim() || String(props.author || '').trim(),
+          date: String(props.date || '').trim(),
+          version: String(props.version || '').trim(),
+          lang: lang,
+          styles: String(opts.styles || '')
+        };
       }
 
       function build(kind, meta) {
@@ -30635,8 +30988,8 @@
 
 
 /* ===== plugins/chart/aurora-chart.js ===== */
-/* Plugin: chart. Draws a bar or line chart from a table or from typed rows and inserts it as
- * a PNG picture. A picture is used because the sanitiser drops inline SVG, so the chart looks
+/* Plugin: chart. Draws a bar or line chart from a table, from typed rows or from a pasted CSV
+ * file and inserts it as a PNG picture. A picture is used because the sanitiser drops inline SVG, so the chart looks
  * the same in the editor, in a saved page and in an export.
  *
  * Saved markup:
@@ -30648,11 +31001,17 @@
  * <table class="ad-chart-data"> in the same block as the picture, so a reader that drops the
  * image still gets the values and one undo removes both.
  *
+ * The data box takes a label and a number per line, separated by a tab, a comma or a semicolon,
+ * with an optional header row, and the dialog can read a CSV file. The colours are a palette
+ * with a colour select, and the alt text can be replaced.
+ *
  * Options:
  *   type: 'bar' | 'line'     default chart type
  *   width: 640               width of the inserted picture
  *   height: 360              height of the inserted picture
  *   maxRows: 20              rows the dialog accepts
+ *   colors: []               bar and line colours; the default set keeps 4.5:1 against white
+ *   alt: ''                  alt text for every new chart; empty names the values
  *
  * Public API (editor.getPlugin('chart')):
  *   fromTable(table)          rows [{ label, value }] from a table
@@ -30671,7 +31030,11 @@
       chartNoTable: 'Put the caret in a table, or type the data.', chartReadTable: 'Read the table',
       chartRows: 'Use at most {max} rows.', chartInserted: 'Chart inserted',
       chartTable: 'Add the data as a table', chartDataLabel: 'Label', chartDataValue: 'Value',
-      chartFailed: 'The chart could not be drawn in this browser.'
+      chartFailed: 'The chart could not be drawn in this browser.',
+      chartCsv: 'Read a CSV file', chartBadFile: 'The file is empty or could not be read.',
+      chartAlt: 'Alt text', chartAltHint: 'Leave empty to name the values',
+      chartColor: 'Colour', chartPalette: 'Palette', chartBlue: 'Blue', chartTeal: 'Teal',
+      chartViolet: 'Violet', chartAmber: 'Amber', chartGreen: 'Green'
     },
     de: {
       chart: 'Diagramm', chartType: 'Diagrammtyp', chartBar: 'Balkendiagramm',
@@ -30684,7 +31047,11 @@
       chartReadTable: 'Tabelle lesen', chartRows: 'Verwenden Sie höchstens {max} Zeilen.',
       chartInserted: 'Diagramm eingefügt', chartTable: 'Daten als Tabelle einfügen',
       chartDataLabel: 'Bezeichnung', chartDataValue: 'Wert',
-      chartFailed: 'Das Diagramm konnte in diesem Browser nicht gezeichnet werden.'
+      chartFailed: 'Das Diagramm konnte in diesem Browser nicht gezeichnet werden.',
+      chartCsv: 'CSV-Datei lesen', chartBadFile: 'Die Datei ist leer oder nicht lesbar.',
+      chartAlt: 'Alternativtext', chartAltHint: 'Leer lassen: die Werte werden genannt',
+      chartColor: 'Farbe', chartPalette: 'Palette', chartBlue: 'Blau', chartTeal: 'Petrol',
+      chartViolet: 'Violett', chartAmber: 'Bernstein', chartGreen: 'Grün'
     }
   };
 
@@ -30699,14 +31066,32 @@
     return s.length > max ? s.slice(0, Math.max(1, max - 1)) + '…' : s;
   }
 
+  // Each colour is at least 4.5:1 against white, so a bar and its value stay readable
+  // (blue 5.2:1, teal 5.0:1, violet 5.7:1, amber 5.0:1, green 5.5:1).
+  var COLORS = ['#2563eb', '#0e7490', '#7c3aed', '#b45309', '#047857'];
+  var COLOR_NAMES = ['chartBlue', 'chartTeal', 'chartViolet', 'chartAmber', 'chartGreen'];
+
   AuroraDocs.registerPlugin({
     name: 'chart',
     displayName: 'Chart',
     strings: strings,
     init: function (ed, options) {
-      var cfg = Object.assign({ type: 'bar', width: 640, height: 360, maxRows: 20 }, options || {});
+      var cfg = Object.assign({ type: 'bar', width: 640, height: 360, maxRows: 20, colors: [], alt: '' },
+        options || {});
       var t = function (key, params) { return ed.t(key, params); };
       var seq = 0;
+
+      /** The palette the author asked for, or the default set. */
+      function paletteFor(list) {
+        var out = [];
+        (Array.isArray(list) ? list : []).forEach(function (colour) {
+          var hex = String(colour || '').trim();
+          if (/^#[0-9a-f]{6}$/i.test(hex)) out.push(hex);
+        });
+        return out.length ? out : COLORS.slice();
+      }
+
+      var colors = paletteFor(cfg.colors);
 
       /** The table around the caret, or null. */
       function tableAtCaret(editor) {
@@ -30735,20 +31120,61 @@
         return rows.slice(0, cfg.maxRows);
       }
 
-      /** Rows from the textarea. Returns { rows, bad } with the first line that failed. */
-      function fromText(text) {
-        var rows = [], bad = null;
-        String(text || '').split(/\r?\n/).forEach(function (line) {
-          var trimmed = line.trim();
-          if (!trimmed) return;
-          if (rows.length >= cfg.maxRows) return;
-          var m = /^(.*?)[,;\t]\s*(-?\d+(?:[.,]\d+)?)\s*$/.exec(trimmed);
-          if (!m) { if (!bad) bad = trimmed; return; }
-          var label = m[1].trim();
-          var value = number(m[2]);
-          if (!label || isNaN(value)) { if (!bad) bad = trimmed; return; }
-          rows.push({ label: label, value: value });
+      /** The cells of one line, with a quoted value kept as one cell. */
+      function cellsOf(line, delim) {
+        var out = [], cur = '', quoted = false, i, ch;
+        for (i = 0; i < line.length; i++) {
+          ch = line.charAt(i);
+          if (quoted) {
+            if (ch === '"') {
+              if (line.charAt(i + 1) === '"') { cur += '"'; i += 1; } else quoted = false;
+            } else {
+              cur += ch;
+            }
+          } else if (ch === '"') {
+            quoted = true;
+          } else if (ch === delim) {
+            out.push(cur);
+            cur = '';
+          } else {
+            cur += ch;
+          }
+        }
+        out.push(cur);
+        return out;
+      }
+
+      /** The separator the line uses most: a tab, a comma or a semicolon. */
+      function delimiterOf(line) {
+        var best = ',', most = 0;
+        ['\t', ',', ';'].forEach(function (d) {
+          var n = cellsOf(line, d).length - 1;
+          if (n > most) { most = n; best = d; }
         });
+        return best;
+      }
+
+      /**
+       * Rows from typed or pasted text: a label and a number per line. A header row is skipped,
+       * and a quoted label keeps its commas. Returns { rows, bad } with the first line that failed.
+       */
+      function fromText(text) {
+        var rows = [], bad = null, delim = null;
+        var lines = String(text || '').split(/\r?\n/);
+        for (var n = 0; n < lines.length; n++) {
+          var line = lines[n].trim();
+          if (!line) continue;
+          if (delim === null) delim = delimiterOf(line);
+          var cells = cellsOf(line, delim);
+          if (cells.length < 2) { if (!bad) bad = line; continue; }
+          var label = String(cells[0] || '').trim();
+          var value = number(cells[1]);
+          // The first line may be a header such as "Month,Value".
+          if (!rows.length && !bad && isNaN(value)) continue;
+          if (!label || isNaN(value)) { if (!bad) bad = line; continue; }
+          if (rows.length >= cfg.maxRows) break;
+          rows.push({ label: label, value: value });
+        }
         return { rows: rows, bad: bad };
       }
 
@@ -30761,12 +31187,13 @@
       }
 
       /** Draws the rows on a canvas at twice the insert size, then returns a PNG data URL. */
-      function draw(rows, type, title) {
+      function draw(rows, type, title, chosen) {
         rows = (rows || []).filter(function (row) {
           return row && String(row.label || '').trim() && !isNaN(row.value);
         }).slice(0, cfg.maxRows);
         if (!rows.length) return null;
         var kind = type === 'line' ? 'line' : 'bar';
+        var paint = chosen && chosen.length ? chosen : colors;
         var canvas = document.createElement('canvas');
         canvas.width = cfg.width * 2;
         canvas.height = cfg.height * 2;
@@ -30835,7 +31262,7 @@
           rows.forEach(function (row, i) {
             var cx = left + slot * i + slot / 2;
             var topY = y(row.value);
-            ctx.fillStyle = '#2563eb';
+            ctx.fillStyle = paint[i % paint.length];
             ctx.fillRect(cx - barW / 2, Math.min(topY, baseline), barW, Math.max(2, Math.abs(topY - baseline)));
 
             ctx.fillStyle = '#111827';
@@ -30852,7 +31279,7 @@
           var points = rows.map(function (row, i) {
             return { x: left + slot * i + slot / 2, y: y(row.value), row: row };
           });
-          ctx.strokeStyle = '#2563eb';
+          ctx.strokeStyle = paint[0];
           ctx.lineWidth = 5;
           ctx.beginPath();
           points.forEach(function (p, i) {
@@ -30860,7 +31287,7 @@
           });
           ctx.stroke();
           points.forEach(function (p) {
-            ctx.fillStyle = '#2563eb';
+            ctx.fillStyle = paint[0];
             ctx.beginPath();
             ctx.arc(p.x, p.y, 7, 0, Math.PI * 2);
             ctx.fill();
@@ -30914,13 +31341,13 @@
        * `withTable` the picture goes into one block with the data table, so a single undo
        * removes the chart and its numbers together.
        */
-      function insertRows(rows, type, title, withTable) {
-        var drawn = draw(rows, type, title);
+      function insertRows(rows, type, title, withTable, chosen, alt) {
+        var drawn = draw(rows, type, title, chosen);
         if (!drawn) { ed.notify(t('chartFailed'), 'error'); return false; }
         var img = document.createElement('img');
         img.className = 'ad-chart-img';
         img.setAttribute('src', drawn.dataUrl);
-        img.setAttribute('alt', drawn.alt);
+        img.setAttribute('alt', String(alt || '').trim() || drawn.alt);
         img.setAttribute('width', String(cfg.width));
         img.setAttribute('height', String(cfg.height));
         img.setAttribute('title', JSON.stringify({ title: String(title || ''), type: drawn.type, rows: drawn.rows }));
@@ -30979,11 +31406,43 @@
 
         var tableBox = kit.checkbox(t('chartTable'), false);
 
+        var alt = kit.input('text', cfg.alt || '', { id: id + '-alt', placeholder: t('chartAltHint') });
+
+        // The first entry keeps the whole palette; the others use one colour for every bar.
+        var choices = [['palette', t('chartPalette')]];
+        colors.forEach(function (hex, i) {
+          choices.push([hex, COLOR_NAMES[i] ? t(COLOR_NAMES[i]) : hex]);
+        });
+        var colour = kit.select(choices, { id: id + '-colour' }, 'palette');
+
+        var fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.accept = '.csv,text/csv,text/plain';
+        fileInput.hidden = true;
+        fileInput.setAttribute('aria-label', t('chartCsv'));
+        fileInput.addEventListener('change', function () {
+          var file = fileInput.files && fileInput.files[0];
+          if (!file) return;
+          var reader = new FileReader();
+          reader.onload = function () {
+            data.value = String(reader.result || '');
+            error.hidden = true;
+          };
+          reader.onerror = function () { fail(t('chartBadFile')); };
+          reader.readAsText(file);
+        });
+        var readFile = kit.button('secondary', t('chartCsv'));
+        readFile.addEventListener('click', function () { fileInput.click(); });
+
         wrap.appendChild(kit.field(t('chartType'), type));
         wrap.appendChild(kit.field(t('chartTitle'), title));
         wrap.appendChild(kit.field(t('chartData'), data));
         wrap.appendChild(hint);
         wrap.appendChild(read);
+        wrap.appendChild(readFile);
+        wrap.appendChild(fileInput);
+        wrap.appendChild(kit.field(t('chartAlt'), alt));
+        wrap.appendChild(kit.field(t('chartColor'), colour));
         wrap.appendChild(tableBox.el);
         wrap.appendChild(error);
         dlg.body.appendChild(wrap);
@@ -31000,7 +31459,8 @@
           if (parsed.bad) { fail(t('chartBadNumber', { label: parsed.bad })); data.focus(); return; }
           if (!parsed.rows.length) { fail(t('chartEmpty')); data.focus(); return; }
           dlg.close();
-          insertRows(parsed.rows, type.value, title.value.trim(), tableBox.input.checked);
+          insertRows(parsed.rows, type.value, title.value.trim(), tableBox.input.checked,
+            colour.value === 'palette' ? colors : [colour.value], alt.value);
         });
       });
 
@@ -31037,6 +31497,7 @@
  *   mark(term, definition)  marks the selection, or inserts the term at the caret
  *   terms()                 [{ term, definition, count }] sorted by term
  *   build()                 rebuilds the glossary section
+ *   linkAll(quiet)          marks the first plain-text use of every known term; returns the count
  */
 (function (AuroraDocs) {
   'use strict';
@@ -31053,7 +31514,11 @@
       glossaryInserted: 'Term marked',
       glossaryBuilt: 'Glossary built',
       glossaryAskTerm: 'Type the term first',
-      glossaryDefinitionShort: 'Definition'
+      glossaryDefinitionShort: 'Definition',
+      glossaryLink: 'Link terms',
+      glossaryLinked: 'Linked {count} terms',
+      glossaryLinkedOne: 'Linked 1 term',
+      glossaryLinkNone: 'No new term to link.'
     },
     de: {
       glossary: 'Glossar',
@@ -31066,7 +31531,11 @@
       glossaryInserted: 'Begriff markiert',
       glossaryBuilt: 'Glossar erstellt',
       glossaryAskTerm: 'Bitte zuerst den Begriff eingeben',
-      glossaryDefinitionShort: 'Definition'
+      glossaryDefinitionShort: 'Definition',
+      glossaryLink: 'Begriffe verknüpfen',
+      glossaryLinked: '{count} Begriffe verknüpft',
+      glossaryLinkedOne: 'Ein Begriff verknüpft',
+      glossaryLinkNone: 'Kein neuer Begriff zum Verknüpfen.'
     }
   };
 
@@ -31077,7 +31546,7 @@
 
     init: function (ed, options) {
       var cfg = Object.assign({ heading: null }, options || {});
-      var t = function (key) { return ed.t(key); };
+      var t = function (key, params) { return ed.t(key, params); };
       var heading = cfg.heading || t('glossaryTitle');
 
       function markedTerms() {
@@ -31159,6 +31628,132 @@
         return true;
       }
 
+      /** True when the character joins words, so a term must not start or end inside it. */
+      function wordChar(ch) {
+        return !!ch && /[0-9A-Za-z_\u00C0-\u02AF\u0370-\uFFFF]/.test(ch);
+      }
+
+      /** True when `term` starts at `pos` in `text` as a whole word, ignoring case. */
+      function matchesAt(text, pos, term) {
+        var end = pos + term.length;
+        if (end > text.length) return false;
+        if (text.substr(pos, term.length).toLowerCase() !== term.toLowerCase()) return false;
+        var before = pos > 0 ? text.charAt(pos - 1) : '';
+        var after = end < text.length ? text.charAt(end) : '';
+        return (!wordChar(term.charAt(0)) || !wordChar(before)) &&
+          (!wordChar(term.charAt(term.length - 1)) || !wordChar(after));
+      }
+
+      /** True when a text node already sits inside a marked term. */
+      function insideTerm(node) {
+        var el = node.parentNode;
+        while (el && el !== ed.editable) {
+          if (el.nodeType === 1 && /(^|\s)ad-term(\s|$)/.test(String(el.className || ''))) return true;
+          el = el.parentNode;
+        }
+        return false;
+      }
+
+      /** True when a text node sits in a place where a term is not marked. */
+      function skipNode(node) {
+        var el = node.parentNode;
+        while (el && el !== ed.editable) {
+          if (el.nodeType === 1) {
+            if (/^(A|CODE|PRE|SCRIPT|STYLE|TEXTAREA|H1|H2|H3|H4|H5|H6)$/.test(el.nodeName)) return true;
+            if (/(^|\s)(ad-term|ad-glossary)(\s|$)/.test(String(el.className || ''))) return true;
+          }
+          el = el.parentNode;
+        }
+        return el !== ed.editable;
+      }
+
+      /** The first position of `term` in `text` as a whole word, or -1. */
+      function firstAt(text, term) {
+        for (var pos = 0; pos <= text.length - term.length; pos++) {
+          if (matchesAt(text, pos, term)) return pos;
+        }
+        return -1;
+      }
+
+      /**
+       * The terms whose first use in the document is already marked. Their next use must stay
+       * plain, so a second pass over the same text changes nothing.
+       */
+      function linkedFirst() {
+        var done = {};
+        terms().forEach(function (item) {
+          var walker = document.createTreeWalker(ed.editable, 4, null, false);
+          var node;
+          while ((node = walker.nextNode())) {
+            if (firstAt(String(node.nodeValue || ''), item.term) < 0) continue;
+            if (insideTerm(node)) { done[item.term.toLowerCase()] = true; break; }
+            // A link, a heading or the glossary is not a candidate, so look further on.
+            if (skipNode(node)) continue;
+            break;
+          }
+        });
+        return done;
+      }
+
+      /**
+       * Wraps the first plain-text use of every known term. The plan is collected before any
+       * change, so the offsets stay valid, and each term is marked once. Returns the count.
+       */
+      function linkAll(quiet) {
+        var list = terms();
+        var count = 0;
+        if (list.length) {
+          // A longer term wins when two start at the same place.
+          list.sort(function (a, b) { return b.term.length - a.term.length; });
+          var taken = linkedFirst();
+          var plans = [];
+          var walker = document.createTreeWalker(ed.editable, 4, null, false);
+          var node;
+          while ((node = walker.nextNode())) {
+            if (skipNode(node)) continue;
+            var text = String(node.nodeValue || '');
+            var matches = [];
+            for (var pos = 0; pos < text.length; pos++) {
+              for (var i = 0; i < list.length; i++) {
+                var key = list[i].term.toLowerCase();
+                if (taken[key] || !matchesAt(text, pos, list[i].term)) continue;
+                matches.push({ at: pos, len: list[i].term.length, item: list[i] });
+                taken[key] = true;
+                pos += list[i].term.length - 1;
+                break;
+              }
+            }
+            if (matches.length) plans.push({ node: node, matches: matches });
+          }
+          if (plans.length) {
+            if (ed._pushHistory) ed._pushHistory();
+            plans.forEach(function (plan) {
+              // Right to left, so an earlier offset in the same text node stays valid.
+              for (var k = plan.matches.length - 1; k >= 0; k--) {
+                var m = plan.matches[k];
+                var range = document.createRange();
+                range.setStart(plan.node, m.at);
+                range.setEnd(plan.node, m.at + m.len);
+                var span = document.createElement('span');
+                span.className = 'ad-term';
+                if (m.item.definition) span.setAttribute('title', m.item.definition);
+                try {
+                  range.surroundContents(span);
+                  count += 1;
+                } catch (e) { /* the node changed under the plan */ }
+              }
+            });
+            if (count) ed.afterEdit();
+          }
+        }
+        if (count) {
+          ed.notify(count === 1 ? t('glossaryLinkedOne') : t('glossaryLinked', { count: count }), 'ok', 1500);
+        } else if (!quiet) {
+          ed.notify(list.length ? t('glossaryLinkNone') : t('glossaryEmpty'), 'info');
+        }
+        return count;
+      }
+
       function build() {
         var list = terms();
         var old = ed.editable.querySelector('.ad-glossary');
@@ -31210,6 +31805,12 @@
           build();
         });
 
+        var linkButton = kit.button('secondary', t('glossaryLink'));
+        linkButton.addEventListener('click', function () {
+          api.close();
+          linkAll();
+        });
+
         kit.foot(api, t('glossaryMark'), function () {
           if (!termInput.value.trim()) {
             termInput.focus();
@@ -31218,8 +31819,9 @@
           api.close();
           if (mark(termInput.value, defInput.value)) ed.notify(t('glossaryInserted'), 'ok', 1500);
         });
-        // The mark button is the primary one; Build glossary sits before it.
+        // The mark button is the primary one; the two actions sit before it.
         api.foot.insertBefore(buildButton, api.foot.lastChild);
+        api.foot.insertBefore(linkButton, api.foot.lastChild);
         setTimeout(function () { termInput.focus(); termInput.select(); }, 0);
       });
 
@@ -31246,7 +31848,8 @@
       return {
         mark: mark,
         terms: terms,
-        build: build
+        build: build,
+        linkAll: linkAll
       };
     }
   });
@@ -31764,6 +32367,14 @@
  * document. With the `endpoint` option it also asks a LanguageTool server and merges the answer.
  * Every finding points at its text: the report has a "Go to" button that selects it.
  *
+ * The `profile: 'ste'` option applies the measurable limits of ASD-STE100: 20 words per sentence
+ * and the active voice. It is not a full STE check: the approved dictionary and the approved
+ * terminology are not applied.
+ *
+ * The report also has a "Check all" button. It runs this plugin, then the accessibility checker
+ * and the link checker when those plugins are loaded, and shows one list from all of them. The
+ * `also` option names the extra plugins; an empty array turns the button off.
+ *
  * Options:
  *   endpoint: null          a LanguageTool-compatible URL, or null for local checks only
  *   language: 'en'          the language sent to the server
@@ -31771,9 +32382,12 @@
  *   passive: true           report likely passive voice
  *   wordy: true             report wordy phrases
  *   weasel: true            report weakening words
+ *   profile: 'default'      'ste' applies the STE limits above, whatever the options say
+ *   also: ['a11y-check', 'link-check']  plugins the "Check all" button also runs
  *
  * Public API (editor.getPlugin('style-check')):
  *   check()                 runs the checks, resolves with the findings
+ *   checkAll()              runs the checks and the `also` plugins, resolves with one list
  *   issues()                the findings from the last check
  *   goTo(index)             selects the text of one finding
  */
@@ -31791,6 +32405,14 @@
       styleCheckDoubleSpace: 'There are two spaces here.',
       styleCheckGoTo: 'Go to', styleCheckClose: 'Close',
       styleCheckLabel: 'Style report',
+      styleCheckCheckAll: 'Check all',
+      styleCheckSourceA11y: 'Accessibility',
+      styleCheckSourceLinks: 'Links',
+      styleCheckSte: 'STE limits: 20 words per sentence and the active voice. This is not a full ASD-STE100 check; the approved dictionary is not applied.',
+      styleCheckLinkBroken: 'This link is broken, or it points at a section that is gone.',
+      styleCheckLinkUnsafe: 'This link has an unsafe address.',
+      styleCheckLinkPolicy: 'This markup profile cannot carry this link type.',
+      styleCheckLinkMissing: 'This link points at a page that is not in the site index.',
       styleEnglishOnly: 'The rules check English text.',
       styleCheckServerFailed: 'The LanguageTool server did not answer: {message}'
     },
@@ -31804,6 +32426,14 @@
       styleCheckDoubleSpace: 'Hier stehen zwei Leerzeichen.',
       styleCheckGoTo: 'Dorthin', styleCheckClose: 'Schließen',
       styleCheckLabel: 'Stilbericht',
+      styleCheckCheckAll: 'Alles prüfen',
+      styleCheckSourceA11y: 'Barrierefreiheit',
+      styleCheckSourceLinks: 'Links',
+      styleCheckSte: 'STE-Grenzen: 20 Wörter pro Satz und Aktiv. Das ist keine vollständige ASD-STE100-Prüfung; das zugelassene Wörterbuch wird nicht angewendet.',
+      styleCheckLinkBroken: 'Dieser Link ist defekt oder zeigt auf einen Abschnitt, der nicht mehr da ist.',
+      styleCheckLinkUnsafe: 'Dieser Link hat eine unsichere Adresse.',
+      styleCheckLinkPolicy: 'Dieses Markup-Profil kann diesen Linktyp nicht übernehmen.',
+      styleCheckLinkMissing: 'Dieser Link zeigt auf eine Seite, die nicht im Seitenindex ist.',
       styleEnglishOnly: 'Die Regeln prüfen englischen Text.',
       styleCheckServerFailed: 'Der LanguageTool-Server hat nicht geantwortet: {message}'
     }
@@ -31840,7 +32470,8 @@
 
     init: function (ed, options) {
       var opts = Object.assign({
-        endpoint: null, language: 'en', maxSentence: 25, passive: true, wordy: true, weasel: true
+        endpoint: null, language: 'en', maxSentence: 25, passive: true, wordy: true, weasel: true,
+        profile: 'default', also: ['a11y-check', 'link-check']
       }, options || {});
       var t = function (key, vars) { return ed.t(key, vars); };
       var findings = [];
@@ -31912,6 +32543,12 @@
 
       function localFindings() {
         var out = [], blocks = ed.editable.querySelectorAll(BLOCK_SELECTOR), i;
+        // The STE profile fixes the limit and the rules, so a page cannot half-apply it.
+        var ste = opts.profile === 'ste';
+        var limit = ste ? 20 : opts.maxSentence;
+        var wantPassive = ste || opts.passive;
+        var wantWordy = ste || opts.wordy;
+        var wantWeasel = ste || opts.weasel;
         for (i = 0; i < blocks.length; i++) {
           var block = blocks[i];
           if (block.parentNode && block.parentNode.closest && block.parentNode.closest(BLOCK_SELECTOR)) continue;
@@ -31929,15 +32566,15 @@
             var start = match.index + lead;
             var end = start + sentence.length;
             var words = sentence.split(/\s+/).length;
-            if (words > opts.maxSentence) {
+            if (words > limit) {
               out.push({
-                kind: 'long', message: t('styleCheckLong', { count: words, max: opts.maxSentence }),
+                kind: 'long', message: t('styleCheckLong', { count: words, max: limit }),
                 text: sentence, block: block, start: start, end: end
               });
             }
           }
 
-          if (opts.passive) {
+          if (wantPassive) {
             PASSIVE.lastIndex = 0;
             while ((match = PASSIVE.exec(text)) !== null) {
               out.push({
@@ -31947,7 +32584,7 @@
             }
           }
 
-          if (opts.wordy) {
+          if (wantWordy) {
             var lower = text.toLowerCase(), w;
             for (w = 0; w < WORDY.length; w++) {
               var phrase = WORDY[w][0], at = lower.indexOf(phrase);
@@ -31961,7 +32598,7 @@
             }
           }
 
-          if (opts.weasel) {
+          if (wantWeasel) {
             WEASEL.lastIndex = 0;
             while ((match = WEASEL.exec(text)) !== null) {
               out.push({
@@ -32013,17 +32650,97 @@
         return t('styleCheckIssues', { count: findings.length });
       }
 
+      /** The first place in the text that holds `snippet`, or null. Used for another plugin's
+       * finding, which names its text but not the node it sits in. */
+      function textRange(snippet) {
+        var needle = String(snippet || '').replace(/\s+/g, ' ').trim();
+        if (!needle) return null;
+        var tries = [needle], walker, node;
+        if (needle.length > 40) tries.push(needle.slice(0, 40));
+        var n;
+        for (n = 0; n < tries.length; n++) {
+          walker = document.createTreeWalker(ed.editable, 4, null, false);
+          while ((node = walker.nextNode())) {
+            var at = (node.nodeValue || '').indexOf(tries[n]);
+            if (at < 0) continue;
+            try {
+              var range = document.createRange();
+              range.setStart(node, at);
+              range.setEnd(node, at + tries[n].length);
+              return range;
+            } catch (err) { return null; }
+          }
+        }
+        return null;
+      }
+
       function goTo(index) {
         var finding = findings[index];
         if (!finding) return false;
-        var range = finding.global
-          ? globalRange(globalMap(), finding.start, finding.end)
-          : blockRange(finding.block, finding.start, finding.end);
+        var range;
+        if (finding.foreign) {
+          range = textRange(finding.text);
+        } else {
+          range = finding.global
+            ? globalRange(globalMap(), finding.start, finding.end)
+            : blockRange(finding.block, finding.start, finding.end);
+        }
         if (!range) return false;
         ed.editable.focus();
         ed._setSelectionRange(range);
         if (typeof ed.closeModals === 'function') ed.closeModals();
         return true;
+      }
+
+      function sourceKey(finding) {
+        return finding.source === 'link' ? 'styleCheckSourceLinks' : 'styleCheckSourceA11y';
+      }
+
+      function addA11y(report) {
+        if (!report) return;
+        ['errors', 'warnings'].forEach(function (key) {
+          (report[key] || []).forEach(function (item) {
+            findings.push({
+              kind: 'a11y-' + key, message: String(item && item.message || ''),
+              text: String(item && item.text || ''), source: 'a11y', foreign: true
+            });
+          });
+        });
+      }
+
+      function addLink(report) {
+        if (!report) return;
+        [
+          ['broken', 'styleCheckLinkBroken'],
+          ['unsafe', 'styleCheckLinkUnsafe'],
+          ['policy', 'styleCheckLinkPolicy'],
+          ['missing', 'styleCheckLinkMissing']
+        ].forEach(function (pair) {
+          (report[pair[0]] || []).forEach(function (item) {
+            findings.push({
+              kind: 'link-' + pair[0], message: t(pair[1]),
+              text: String(item && item.text || ''), href: String(item && item.href || ''),
+              source: 'link', foreign: true
+            });
+          });
+        });
+      }
+
+      /** Runs the `also` plugins and merges their findings. A missing plugin is skipped. */
+      function foreignFindings() {
+        var names = Array.isArray(opts.also) ? opts.also : [], jobs = [];
+        names.forEach(function (name) {
+          if (typeof ed.getPlugin !== 'function') return;
+          var plugin = null;
+          try { plugin = ed.getPlugin(name); } catch (err) { plugin = null; }
+          if (!plugin || typeof plugin.run !== 'function') return;
+          if (name === 'a11y-check') {
+            jobs.push(Promise.resolve(plugin.run()).then(addA11y, function () {}));
+          } else if (name === 'link-check') {
+            jobs.push(Promise.resolve(plugin.run()).then(addLink, function () {}));
+          }
+        });
+        return Promise.all(jobs);
       }
 
       function run() {
@@ -32045,12 +32762,29 @@
         return Promise.resolve(findings);
       }
 
+      /** `open` is false when the button is used inside the open report. */
+      function startAll(open) {
+        if (open) ed.openModal('style-check', { title: 'styleCheckLabel' });
+        return run().then(function () {
+          return foreignFindings();
+        }).then(function () {
+          if (renderReport) renderReport();
+          return findings.slice();
+        });
+      }
+
       ed.registerModal('style-check', function (api) {
         // The word lists are English, so a German report is empty rather than clean.
         var english = document.createElement('p');
         english.className = 'aurora-field-hint';
         english.textContent = t('styleEnglishOnly');
         api.body.appendChild(english);
+        if (opts.profile === 'ste') {
+          var ste = document.createElement('p');
+          ste.className = 'aurora-field-hint';
+          ste.textContent = t('styleCheckSte');
+          api.body.appendChild(ste);
+        }
         var status = document.createElement('p');
         var note = document.createElement('p');
         var list = document.createElement('ol');
@@ -32061,6 +32795,12 @@
         api.body.appendChild(status);
         api.body.appendChild(note);
         api.body.appendChild(list);
+
+        if (Array.isArray(opts.also) && opts.also.length) {
+          var all = AuroraDocs.dialog.button('secondary', t('styleCheckCheckAll'));
+          all.addEventListener('click', function () { startAll(false); });
+          api.foot.appendChild(all);
+        }
 
         var close = AuroraDocs.dialog.button('secondary', t('styleCheckClose'));
         close.addEventListener('click', api.close);
@@ -32081,6 +32821,12 @@
               message.className = 'aurora-field-hint';
               message.textContent = msg;
               text.textContent = finding.text ? '“' + finding.text + '”' : '';
+              if (finding.foreign) {
+                var source = document.createElement('p');
+                source.className = 'aurora-field-hint';
+                source.textContent = t(sourceKey(finding));
+                item.appendChild(source);
+              }
               item.appendChild(text);
               item.appendChild(message);
               if (finding.text) {
@@ -32105,6 +32851,7 @@
 
       return {
         check: function () { return run(); },
+        checkAll: function () { return startAll(true); },
         issues: function () { return findings.slice(); },
         goTo: goTo
       };

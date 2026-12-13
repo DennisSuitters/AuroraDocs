@@ -4,6 +4,14 @@
  * document. With the `endpoint` option it also asks a LanguageTool server and merges the answer.
  * Every finding points at its text: the report has a "Go to" button that selects it.
  *
+ * The `profile: 'ste'` option applies the measurable limits of ASD-STE100: 20 words per sentence
+ * and the active voice. It is not a full STE check: the approved dictionary and the approved
+ * terminology are not applied.
+ *
+ * The report also has a "Check all" button. It runs this plugin, then the accessibility checker
+ * and the link checker when those plugins are loaded, and shows one list from all of them. The
+ * `also` option names the extra plugins; an empty array turns the button off.
+ *
  * Options:
  *   endpoint: null          a LanguageTool-compatible URL, or null for local checks only
  *   language: 'en'          the language sent to the server
@@ -11,9 +19,12 @@
  *   passive: true           report likely passive voice
  *   wordy: true             report wordy phrases
  *   weasel: true            report weakening words
+ *   profile: 'default'      'ste' applies the STE limits above, whatever the options say
+ *   also: ['a11y-check', 'link-check']  plugins the "Check all" button also runs
  *
  * Public API (editor.getPlugin('style-check')):
  *   check()                 runs the checks, resolves with the findings
+ *   checkAll()              runs the checks and the `also` plugins, resolves with one list
  *   issues()                the findings from the last check
  *   goTo(index)             selects the text of one finding
  */
@@ -31,6 +42,14 @@
       styleCheckDoubleSpace: 'There are two spaces here.',
       styleCheckGoTo: 'Go to', styleCheckClose: 'Close',
       styleCheckLabel: 'Style report',
+      styleCheckCheckAll: 'Check all',
+      styleCheckSourceA11y: 'Accessibility',
+      styleCheckSourceLinks: 'Links',
+      styleCheckSte: 'STE limits: 20 words per sentence and the active voice. This is not a full ASD-STE100 check; the approved dictionary is not applied.',
+      styleCheckLinkBroken: 'This link is broken, or it points at a section that is gone.',
+      styleCheckLinkUnsafe: 'This link has an unsafe address.',
+      styleCheckLinkPolicy: 'This markup profile cannot carry this link type.',
+      styleCheckLinkMissing: 'This link points at a page that is not in the site index.',
       styleEnglishOnly: 'The rules check English text.',
       styleCheckServerFailed: 'The LanguageTool server did not answer: {message}'
     },
@@ -44,6 +63,14 @@
       styleCheckDoubleSpace: 'Hier stehen zwei Leerzeichen.',
       styleCheckGoTo: 'Dorthin', styleCheckClose: 'Schließen',
       styleCheckLabel: 'Stilbericht',
+      styleCheckCheckAll: 'Alles prüfen',
+      styleCheckSourceA11y: 'Barrierefreiheit',
+      styleCheckSourceLinks: 'Links',
+      styleCheckSte: 'STE-Grenzen: 20 Wörter pro Satz und Aktiv. Das ist keine vollständige ASD-STE100-Prüfung; das zugelassene Wörterbuch wird nicht angewendet.',
+      styleCheckLinkBroken: 'Dieser Link ist defekt oder zeigt auf einen Abschnitt, der nicht mehr da ist.',
+      styleCheckLinkUnsafe: 'Dieser Link hat eine unsichere Adresse.',
+      styleCheckLinkPolicy: 'Dieses Markup-Profil kann diesen Linktyp nicht übernehmen.',
+      styleCheckLinkMissing: 'Dieser Link zeigt auf eine Seite, die nicht im Seitenindex ist.',
       styleEnglishOnly: 'Die Regeln prüfen englischen Text.',
       styleCheckServerFailed: 'Der LanguageTool-Server hat nicht geantwortet: {message}'
     }
@@ -80,7 +107,8 @@
 
     init: function (ed, options) {
       var opts = Object.assign({
-        endpoint: null, language: 'en', maxSentence: 25, passive: true, wordy: true, weasel: true
+        endpoint: null, language: 'en', maxSentence: 25, passive: true, wordy: true, weasel: true,
+        profile: 'default', also: ['a11y-check', 'link-check']
       }, options || {});
       var t = function (key, vars) { return ed.t(key, vars); };
       var findings = [];
@@ -152,6 +180,12 @@
 
       function localFindings() {
         var out = [], blocks = ed.editable.querySelectorAll(BLOCK_SELECTOR), i;
+        // The STE profile fixes the limit and the rules, so a page cannot half-apply it.
+        var ste = opts.profile === 'ste';
+        var limit = ste ? 20 : opts.maxSentence;
+        var wantPassive = ste || opts.passive;
+        var wantWordy = ste || opts.wordy;
+        var wantWeasel = ste || opts.weasel;
         for (i = 0; i < blocks.length; i++) {
           var block = blocks[i];
           if (block.parentNode && block.parentNode.closest && block.parentNode.closest(BLOCK_SELECTOR)) continue;
@@ -169,15 +203,15 @@
             var start = match.index + lead;
             var end = start + sentence.length;
             var words = sentence.split(/\s+/).length;
-            if (words > opts.maxSentence) {
+            if (words > limit) {
               out.push({
-                kind: 'long', message: t('styleCheckLong', { count: words, max: opts.maxSentence }),
+                kind: 'long', message: t('styleCheckLong', { count: words, max: limit }),
                 text: sentence, block: block, start: start, end: end
               });
             }
           }
 
-          if (opts.passive) {
+          if (wantPassive) {
             PASSIVE.lastIndex = 0;
             while ((match = PASSIVE.exec(text)) !== null) {
               out.push({
@@ -187,7 +221,7 @@
             }
           }
 
-          if (opts.wordy) {
+          if (wantWordy) {
             var lower = text.toLowerCase(), w;
             for (w = 0; w < WORDY.length; w++) {
               var phrase = WORDY[w][0], at = lower.indexOf(phrase);
@@ -201,7 +235,7 @@
             }
           }
 
-          if (opts.weasel) {
+          if (wantWeasel) {
             WEASEL.lastIndex = 0;
             while ((match = WEASEL.exec(text)) !== null) {
               out.push({
@@ -253,17 +287,97 @@
         return t('styleCheckIssues', { count: findings.length });
       }
 
+      /** The first place in the text that holds `snippet`, or null. Used for another plugin's
+       * finding, which names its text but not the node it sits in. */
+      function textRange(snippet) {
+        var needle = String(snippet || '').replace(/\s+/g, ' ').trim();
+        if (!needle) return null;
+        var tries = [needle], walker, node;
+        if (needle.length > 40) tries.push(needle.slice(0, 40));
+        var n;
+        for (n = 0; n < tries.length; n++) {
+          walker = document.createTreeWalker(ed.editable, 4, null, false);
+          while ((node = walker.nextNode())) {
+            var at = (node.nodeValue || '').indexOf(tries[n]);
+            if (at < 0) continue;
+            try {
+              var range = document.createRange();
+              range.setStart(node, at);
+              range.setEnd(node, at + tries[n].length);
+              return range;
+            } catch (err) { return null; }
+          }
+        }
+        return null;
+      }
+
       function goTo(index) {
         var finding = findings[index];
         if (!finding) return false;
-        var range = finding.global
-          ? globalRange(globalMap(), finding.start, finding.end)
-          : blockRange(finding.block, finding.start, finding.end);
+        var range;
+        if (finding.foreign) {
+          range = textRange(finding.text);
+        } else {
+          range = finding.global
+            ? globalRange(globalMap(), finding.start, finding.end)
+            : blockRange(finding.block, finding.start, finding.end);
+        }
         if (!range) return false;
         ed.editable.focus();
         ed._setSelectionRange(range);
         if (typeof ed.closeModals === 'function') ed.closeModals();
         return true;
+      }
+
+      function sourceKey(finding) {
+        return finding.source === 'link' ? 'styleCheckSourceLinks' : 'styleCheckSourceA11y';
+      }
+
+      function addA11y(report) {
+        if (!report) return;
+        ['errors', 'warnings'].forEach(function (key) {
+          (report[key] || []).forEach(function (item) {
+            findings.push({
+              kind: 'a11y-' + key, message: String(item && item.message || ''),
+              text: String(item && item.text || ''), source: 'a11y', foreign: true
+            });
+          });
+        });
+      }
+
+      function addLink(report) {
+        if (!report) return;
+        [
+          ['broken', 'styleCheckLinkBroken'],
+          ['unsafe', 'styleCheckLinkUnsafe'],
+          ['policy', 'styleCheckLinkPolicy'],
+          ['missing', 'styleCheckLinkMissing']
+        ].forEach(function (pair) {
+          (report[pair[0]] || []).forEach(function (item) {
+            findings.push({
+              kind: 'link-' + pair[0], message: t(pair[1]),
+              text: String(item && item.text || ''), href: String(item && item.href || ''),
+              source: 'link', foreign: true
+            });
+          });
+        });
+      }
+
+      /** Runs the `also` plugins and merges their findings. A missing plugin is skipped. */
+      function foreignFindings() {
+        var names = Array.isArray(opts.also) ? opts.also : [], jobs = [];
+        names.forEach(function (name) {
+          if (typeof ed.getPlugin !== 'function') return;
+          var plugin = null;
+          try { plugin = ed.getPlugin(name); } catch (err) { plugin = null; }
+          if (!plugin || typeof plugin.run !== 'function') return;
+          if (name === 'a11y-check') {
+            jobs.push(Promise.resolve(plugin.run()).then(addA11y, function () {}));
+          } else if (name === 'link-check') {
+            jobs.push(Promise.resolve(plugin.run()).then(addLink, function () {}));
+          }
+        });
+        return Promise.all(jobs);
       }
 
       function run() {
@@ -285,12 +399,29 @@
         return Promise.resolve(findings);
       }
 
+      /** `open` is false when the button is used inside the open report. */
+      function startAll(open) {
+        if (open) ed.openModal('style-check', { title: 'styleCheckLabel' });
+        return run().then(function () {
+          return foreignFindings();
+        }).then(function () {
+          if (renderReport) renderReport();
+          return findings.slice();
+        });
+      }
+
       ed.registerModal('style-check', function (api) {
         // The word lists are English, so a German report is empty rather than clean.
         var english = document.createElement('p');
         english.className = 'aurora-field-hint';
         english.textContent = t('styleEnglishOnly');
         api.body.appendChild(english);
+        if (opts.profile === 'ste') {
+          var ste = document.createElement('p');
+          ste.className = 'aurora-field-hint';
+          ste.textContent = t('styleCheckSte');
+          api.body.appendChild(ste);
+        }
         var status = document.createElement('p');
         var note = document.createElement('p');
         var list = document.createElement('ol');
@@ -301,6 +432,12 @@
         api.body.appendChild(status);
         api.body.appendChild(note);
         api.body.appendChild(list);
+
+        if (Array.isArray(opts.also) && opts.also.length) {
+          var all = AuroraDocs.dialog.button('secondary', t('styleCheckCheckAll'));
+          all.addEventListener('click', function () { startAll(false); });
+          api.foot.appendChild(all);
+        }
 
         var close = AuroraDocs.dialog.button('secondary', t('styleCheckClose'));
         close.addEventListener('click', api.close);
@@ -321,6 +458,12 @@
               message.className = 'aurora-field-hint';
               message.textContent = msg;
               text.textContent = finding.text ? '“' + finding.text + '”' : '';
+              if (finding.foreign) {
+                var source = document.createElement('p');
+                source.className = 'aurora-field-hint';
+                source.textContent = t(sourceKey(finding));
+                item.appendChild(source);
+              }
               item.appendChild(text);
               item.appendChild(message);
               if (finding.text) {
@@ -345,6 +488,7 @@
 
       return {
         check: function () { return run(); },
+        checkAll: function () { return startAll(true); },
         issues: function () { return findings.slice(); },
         goTo: goTo
       };

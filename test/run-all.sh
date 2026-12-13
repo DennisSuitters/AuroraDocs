@@ -317,6 +317,16 @@ run plugin-icons         node plugin-icons.mjs
 run dialog-titles        node dialog-titles.mjs
 run ebook-export         node ebook-export.mjs
 run chart-save           node chart-save.mjs
+run chart-csv            node chart-csv.mjs
+run xref-broken          node xref-broken.mjs
+run style-check-all      node style-check-all.mjs
+run citations-import     node citations-import.mjs
+run glossary-link        node glossary-link.mjs
+run merge-fields-undo    node merge-fields-undo.mjs
+run version-storage      node version-storage.mjs
+run slash-twelve         node slash-twelve.mjs
+run authoring-export     node authoring-export.mjs
+run preset-budget        node preset-budget.mjs
 run slot-sanitize        node slot-sanitize.mjs
 run image-slots          node image-slots.mjs
 run image-slots-unsafe   node image-slots-unsafe.mjs
