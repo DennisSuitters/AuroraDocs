@@ -28,14 +28,12 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     en: {
       codeHighlight: 'Highlight code', codeHighlightClear: 'Clear highlighting',
       codeHighlighted: 'Code highlighted', codeCleared: 'Highlighting cleared',
-      codeNoBlocks: 'There are no code blocks on this page.', codeLanguage: 'Language',
-      codeAuto: 'Detect'
+      codeNoBlocks: 'There are no code blocks on this page.'
     },
     de: {
       codeHighlight: 'Code hervorheben', codeHighlightClear: 'Hervorhebung entfernen',
       codeHighlighted: 'Code hervorgehoben', codeCleared: 'Hervorhebung entfernt',
-      codeNoBlocks: 'Auf dieser Seite gibt es keine Codeblöcke.', codeLanguage: 'Sprache',
-      codeAuto: 'Erkennen'
+      codeNoBlocks: 'Auf dieser Seite gibt es keine Codeblöcke.'
     }
   };
 
@@ -54,13 +52,13 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     javascript: 'break case catch class const continue debugger default delete do else export extends finally for function if import in instanceof let new return super switch this throw try typeof var void while with yield async await of static get set true false null undefined',
     python: 'and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield True False None',
     sql: 'select from where insert into values update set delete create table alter drop join left right inner outer on group by order having limit offset union all as and or not null is like between distinct case when then else end primary key foreign references default index view',
-    shell: 'if then else elif fi for while do done case esac function in return exit export local readonly echo cd pwd test'
+    shell: 'if then else elif fi for while do done case esac function in return exit export local readonly'
   };
 
   var BUILTINS = {
     javascript: 'console document window Math JSON Object Array String Number Boolean Promise Date RegExp Error Map Set Symbol parseInt parseFloat isNaN require module exports',
     python: 'print len range str int float list dict set tuple open enumerate zip map filter sum min max abs sorted type isinstance super self',
-    shell: 'echo cd pwd export source read test printf'
+    shell: 'echo cd pwd test source read printf'
   };
 
   /** One pass of anchored rules; the first match at the caret wins, everything else is plain. */
@@ -68,7 +66,6 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     var word = function (list, cls, flags) {
       return { re: new RegExp('^\\b(?:' + list.replace(/ /g, '|') + ')\\b', flags || ''), cls: cls };
     };
-    var triple = /^(?:"""[\s\S]*?"""|'''[\s\S]*?''')/;
     if (language === 'javascript') {
       return [
         { re: /^\/\/[^\n]*/, cls: 'comment' },
@@ -108,7 +105,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     if (language === 'python') {
       return [
         { re: /^#[^\n]*/, cls: 'comment' },
-        { re: triple, cls: 'string' },
+        { re: /^(?:"""[\s\S]*?"""|'''[\s\S]*?''')/, cls: 'string' },
         { re: /^(?:[rRbBuUfF]{0,2})(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')/, cls: 'string' },
         word(KEYWORDS.python, 'keyword'),
         word(BUILTINS.python, 'builtin'),

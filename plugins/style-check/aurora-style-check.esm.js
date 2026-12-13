@@ -35,10 +35,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       styleCheckWordy: 'This phrase is wordy: “{phrase}”. Use “{better}”.',
       styleCheckWeasel: 'This word weakens the sentence: “{word}”.',
       styleCheckDoubleSpace: 'There are two spaces here.',
-      styleCheckGoTo: 'Go to', styleCheckClose: 'Close', styleCheckAll: 'All',
+      styleCheckGoTo: 'Go to', styleCheckClose: 'Close',
       styleCheckLabel: 'Style report',
-      styleCheckServerFailed: 'The LanguageTool server did not answer: {message}',
-      styleCheckPassiveWord: 'passive voice', styleCheckWords: 'Words'
+      styleEnglishOnly: 'The rules check English text.',
+      styleCheckServerFailed: 'The LanguageTool server did not answer: {message}'
     },
     de: {
       styleCheck: 'Stilprüfung', styleCheckRunning: 'Stil wird geprüft…',
@@ -48,10 +48,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       styleCheckWordy: 'Diese Wendung ist weitschweifig: „{phrase}“. Nutzen Sie „{better}“.',
       styleCheckWeasel: 'Dieses Wort schwächt den Satz: „{word}“.',
       styleCheckDoubleSpace: 'Hier stehen zwei Leerzeichen.',
-      styleCheckGoTo: 'Dorthin', styleCheckClose: 'Schließen', styleCheckAll: 'Alle',
+      styleCheckGoTo: 'Dorthin', styleCheckClose: 'Schließen',
       styleCheckLabel: 'Stilbericht',
-      styleCheckServerFailed: 'Der LanguageTool-Server hat nicht geantwortet: {message}',
-      styleCheckPassiveWord: 'Passiv', styleCheckWords: 'Wörter'
+      styleEnglishOnly: 'Die Regeln prüfen englischen Text.',
+      styleCheckServerFailed: 'Der LanguageTool-Server hat nicht geantwortet: {message}'
     }
   };
 
@@ -93,8 +93,6 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       var renderReport = null;
       var serverNote = '';
       var running = false;
-
-      function push(list, finding) { list.push(finding); }
 
       function blockRange(block, start, end) {
         var walker = document.createTreeWalker(block, 4, null, false);
@@ -178,7 +176,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             var end = start + sentence.length;
             var words = sentence.split(/\s+/).length;
             if (words > opts.maxSentence) {
-              push(out, {
+              out.push({
                 kind: 'long', message: t('styleCheckLong', { count: words, max: opts.maxSentence }),
                 text: sentence, block: block, start: start, end: end
               });
@@ -188,7 +186,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           if (opts.passive) {
             PASSIVE.lastIndex = 0;
             while ((match = PASSIVE.exec(text)) !== null) {
-              push(out, {
+              out.push({
                 kind: 'passive', message: t('styleCheckPassive'),
                 text: match[0], block: block, start: match.index, end: match.index + match[0].length
               });
@@ -200,7 +198,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             for (w = 0; w < WORDY.length; w++) {
               var phrase = WORDY[w][0], at = lower.indexOf(phrase);
               while (at !== -1) {
-                push(out, {
+                out.push({
                   kind: 'wordy', message: t('styleCheckWordy', { phrase: text.substr(at, phrase.length), better: WORDY[w][1] }),
                   text: text.substr(at, phrase.length), block: block, start: at, end: at + phrase.length
                 });
@@ -212,7 +210,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           if (opts.weasel) {
             WEASEL.lastIndex = 0;
             while ((match = WEASEL.exec(text)) !== null) {
-              push(out, {
+              out.push({
                 kind: 'weasel', message: t('styleCheckWeasel', { word: match[0] }),
                 text: match[0], block: block, start: match.index, end: match.index + match[0].length
               });
@@ -221,7 +219,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
           var spaces = /  +/g;
           while ((match = spaces.exec(text)) !== null) {
-            push(out, {
+            out.push({
               kind: 'space', message: t('styleCheckDoubleSpace'),
               text: match[0], block: block, start: match.index, end: match.index + match[0].length
             });
@@ -234,13 +232,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       function serverFindings() {
         if (!opts.endpoint) return Promise.resolve([]);
         var map = globalMap();
-        return fetch(opts.endpoint, {
+        return AuroraDocs.fetchJson(opts.endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ text: map.text, language: opts.language || 'en' })
-        }).then(function (res) {
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          return res.json();
         }).then(function (data) {
           var matches = data && data.matches || [], out = [], i;
           for (i = 0; i < matches.length; i++) {
@@ -256,11 +251,6 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           }
           return out;
         });
-      }
-
-      function messageFor(finding) {
-        if (finding.message) return finding.message;
-        return String(finding.text || '');
       }
 
       function statusText() {
@@ -302,7 +292,11 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       }
 
       ed.registerModal('style-check', function (api) {
-        var wrap = document.createElement('div');
+        // The word lists are English, so a German report is empty rather than clean.
+        var english = document.createElement('p');
+        english.className = 'aurora-field-hint';
+        english.textContent = t('styleEnglishOnly');
+        api.body.appendChild(english);
         var status = document.createElement('p');
         var note = document.createElement('p');
         var list = document.createElement('ol');
@@ -310,15 +304,11 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         note.setAttribute('role', 'alert');
         note.hidden = true;
         list.className = 'ad-style-list';
-        wrap.appendChild(status);
-        wrap.appendChild(note);
-        wrap.appendChild(list);
-        api.body.appendChild(wrap);
+        api.body.appendChild(status);
+        api.body.appendChild(note);
+        api.body.appendChild(list);
 
-        var close = document.createElement('button');
-        close.type = 'button';
-        close.className = 'aurora-secondary';
-        close.textContent = t('styleCheckClose');
+        var close = AuroraDocs.dialog.button('secondary', t('styleCheckClose'));
         close.addEventListener('click', api.close);
         api.foot.appendChild(close);
 
@@ -333,8 +323,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
               var item = document.createElement('li');
               var text = document.createElement('p');
               var message = document.createElement('p');
+              var msg = finding.message ? finding.message : String(finding.text || '');
               message.className = 'aurora-field-hint';
-              message.textContent = messageFor(finding);
+              message.textContent = msg;
               text.textContent = finding.text ? '“' + finding.text + '”' : '';
               item.appendChild(text);
               item.appendChild(message);
@@ -342,7 +333,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
                 var go = document.createElement('button');
                 go.type = 'button';
                 go.textContent = t('styleCheckGoTo');
-                go.setAttribute('aria-label', t('styleCheckGoTo') + ': ' + messageFor(finding));
+                go.setAttribute('aria-label', t('styleCheckGoTo') + ': ' + msg);
                 go.addEventListener('click', function () { goTo(index); });
                 item.appendChild(go);
               }

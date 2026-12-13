@@ -52,10 +52,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
   function make(tag, attrs, text) { return AuroraContentIndex.make(tag, attrs, text); }
 
+  // `&#39;` and `&apos;` are the same character in XML, so the shared helper serves here.
   function xmlEscape(value) {
-    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c];
-    });
+    return AuroraDocs.dialog.escape(value);
   }
 
   function isSiteUrl(value) { return AuroraContentIndex.siteUrl(value); }
@@ -169,12 +168,14 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         var pre = make('pre', { class: 'aurora-sm-preview', 'aria-label': t('sitemapPreview'), tabindex: '0' });
         pre.style.cssText = 'max-height:14rem;overflow:auto;white-space:pre-wrap;font-size:12px;' +
           'background:#f6f7f9;padding:.5rem;border:1px solid #d0d5dd;border-radius:4px';
-        var copy = make('button', { type: 'button', class: 'aurora-secondary aurora-sm-copy', text: t('sitemapCopy') });
-        var download = make('button', { type: 'button', class: 'aurora-primary aurora-sm-download', text: t('sitemapDownload') });
-        var close = make('button', { type: 'button', class: 'aurora-secondary aurora-sm-close', text: t('sitemapClose') });
-        var field = make('div', { class: 'aurora-field' });
-        field.appendChild(make('label', { for: 'aurora-sm-site', text: t('sitemapSiteUrl') }));
-        field.appendChild(site);
+        var kit = AuroraDocs.dialog;
+        var copy = kit.button('secondary', t('sitemapCopy'));
+        copy.classList.add('aurora-sm-copy');
+        var download = kit.button('primary', t('sitemapDownload'));
+        download.classList.add('aurora-sm-download');
+        var close = kit.button('secondary', t('sitemapClose'));
+        close.classList.add('aurora-sm-close');
+        var field = kit.field(t('sitemapSiteUrl'), site);
         field.appendChild(error);
         api.body.appendChild(field);
         api.body.appendChild(make('p', { class: 'aurora-sm-note', text: t('sitemapNote') }));

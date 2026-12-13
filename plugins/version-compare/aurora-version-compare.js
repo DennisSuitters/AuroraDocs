@@ -1,5 +1,6 @@
 /* Plugin: version compare. Save a named copy of the document, then compare a saved copy with
- * the current text and restore it when needed.
+ * the current text and restore it when needed. The comparison is the core's `AuroraDocs.diffHTML`,
+ * the same word diff the revisions and language-version dialogs show.
  *
  * Versions live in this browser, under `aurora-versions:<key>`, so nothing leaves the page. The
  * saved copy is the editor's own sanitised HTML.
@@ -26,12 +27,9 @@
       versionLabel: 'Version name',
       versionList: 'Saved versions',
       versionNone: 'No saved versions yet. Save one first.',
-      versionCurrent: 'Current text',
-      versionOld: 'Saved version',
       versionRestore: 'Restore this version',
       versionDelete: 'Delete',
       versionRestored: 'Version restored',
-      versionAsk: 'Name this version',
       versionDiff: 'Differences',
       versionIdentical: 'The two texts are the same.',
       versionStorage: 'Versions are stored in this browser.',
@@ -46,12 +44,9 @@
       versionLabel: 'Name der Version',
       versionList: 'Gespeicherte Versionen',
       versionNone: 'Noch keine gespeicherte Version. Speichern Sie zuerst eine.',
-      versionCurrent: 'Aktueller Text',
-      versionOld: 'Gespeicherte Version',
       versionRestore: 'Diese Version wiederherstellen',
       versionDelete: 'Löschen',
       versionRestored: 'Version wiederhergestellt',
-      versionAsk: 'Benennen Sie diese Version',
       versionDiff: 'Unterschiede',
       versionIdentical: 'Beide Texte sind gleich.',
       versionStorage: 'Versionen werden in diesem Browser gespeichert.',
@@ -135,172 +130,48 @@
         return true;
       }
 
-      /* ---------- the text diff ---------- */
-
-      /** The plain lines of a document, one per block, so a diff reads like the page. */
-      function linesOf(html) {
-        var box = document.createElement('div');
-        AuroraDocs.setHTML(box, html || '');
-        var parts = [];
-        collect(box, parts);
-        var text = parts.join('').replace(/\u200B/g, '').replace(/\r/g, '');
-        var lines = [];
-        text.split('\n').forEach(function (line) {
-          var clean = line.replace(/[ \t]+/g, ' ').trim();
-          if (clean) lines.push(clean);
-        });
-        return lines;
-      }
-
-      function collect(node, out) {
-        for (var child = node.firstChild; child; child = child.nextSibling) {
-          if (child.nodeType === 3) {
-            out.push(child.nodeValue);
-          } else if (child.nodeType === 1) {
-            var block = /^(P|DIV|H[1-6]|LI|BLOCKQUOTE|PRE|FIGCAPTION|TR|TD|TH|DT|DD)$/.test(child.nodeName);
-            if (block && out.length) out.push('\n');
-            collect(child, out);
-            if (block) out.push('\n');
-          }
-        }
-      }
-
-      /** Longest common subsequence over lines; small documents only, with a plain fallback. */
-      function diffLines(oldText, newText) {
-        var a = oldText || [];
-        var b = newText || [];
-        var n = a.length, m = b.length;
-        if (n * m > 250000) {
-          var simple = [];
-          var shared = Math.min(n, m);
-          for (var s = 0; s < shared; s++) {
-            simple.push({ type: a[s] === b[s] ? 'same' : 'del', text: a[s] });
-            if (a[s] !== b[s]) simple.push({ type: 'ins', text: b[s] });
-          }
-          for (var x = shared; x < n; x++) simple.push({ type: 'del', text: a[x] });
-          for (var y = shared; y < m; y++) simple.push({ type: 'ins', text: b[y] });
-          return simple;
-        }
-        var table = [];
-        for (var i = 0; i <= n; i++) {
-          table[i] = [];
-          for (var j = 0; j <= m; j++) table[i][j] = 0;
-        }
-        for (i = n - 1; i >= 0; i--) {
-          for (j = m - 1; j >= 0; j--) {
-            table[i][j] = a[i] === b[j] ? table[i + 1][j + 1] + 1
-              : Math.max(table[i + 1][j], table[i][j + 1]);
-          }
-        }
-        var out = [];
-        i = 0; j = 0;
-        while (i < n && j < m) {
-          if (a[i] === b[j]) { out.push({ type: 'same', text: a[i] }); i++; j++; }
-          else if (table[i + 1][j] >= table[i][j + 1]) { out.push({ type: 'del', text: a[i] }); i++; }
-          else { out.push({ type: 'ins', text: b[j] }); j++; }
-        }
-        while (i < n) { out.push({ type: 'del', text: a[i] }); i++; }
-        while (j < m) { out.push({ type: 'ins', text: b[j] }); j++; }
-        return out;
-      }
-
-      function lineNode(text, type) {
-        var row = document.createElement('div');
-        row.textContent = (type === 'ins' ? '+ ' : type === 'del' ? '- ' : '  ') + text;
-        row.className = 'ad-diff-' + type;
-        if (type === 'ins') row.style.backgroundColor = '#d9f2dd';
-        if (type === 'del') row.style.backgroundColor = '#fbdcdc';
-        row.style.padding = '1px 4px';
-        row.style.fontFamily = 'monospace';
-        row.style.whiteSpace = 'pre-wrap';
-        return row;
-      }
-
-      function pane(title, items, side) {
-        var box = document.createElement('div');
-        box.style.display = 'inline-block';
-        box.style.verticalAlign = 'top';
-        box.style.width = '49%';
-        box.style.maxHeight = '45vh';
-        box.style.overflow = 'auto';
-        box.style.border = '1px solid #ccc';
-        box.style.padding = '4px';
-        box.style.margin = '0 1% 8px 0';
-        var head = document.createElement('div');
-        head.textContent = title;
-        head.style.fontWeight = '600';
-        head.style.margin = '0 0 4px';
-        box.appendChild(head);
-        var shown = 0;
-        for (var i = 0; i < items.length; i++) {
-          var item = items[i];
-          var use = item.type === 'same' || (side === 'old' ? item.type === 'del' : item.type === 'ins');
-          if (!use) continue;
-          box.appendChild(lineNode(item.text, item.type));
-          shown++;
-        }
-        if (!shown) {
-          var none = document.createElement('div');
-          none.textContent = '—';
-          none.style.color = '#666';
-          box.appendChild(none);
-        }
-        return box;
-      }
-
       /* ---------- dialogs ---------- */
 
       ed.registerModal('version-save', function (dlg, modalOpts) {
-        var wrap = document.createElement('div');
-        wrap.className = 'aurora-field';
-        var label = document.createElement('label');
-        label.textContent = t('versionLabel');
-        var input = document.createElement('input');
-        input.type = 'text';
-        input.id = 'aurora-version-name-' + Math.random().toString(36).slice(2, 8);
-        label.htmlFor = input.id;
-        input.value = (modalOpts && modalOpts.label) || new Date().toLocaleString();
-        wrap.appendChild(label);
-        wrap.appendChild(input);
-        dlg.body.appendChild(wrap);
+        var kit = AuroraDocs.dialog;
+        var input = kit.input('text', (modalOpts && modalOpts.label) || new Date().toLocaleString());
+        dlg.body.appendChild(kit.field(t('versionLabel'), input));
 
-        var saveBtn = document.createElement('button');
-        saveBtn.type = 'button';
-        saveBtn.className = 'aurora-primary';
-        saveBtn.textContent = t('versionSaveButton');
-        saveBtn.addEventListener('click', function () {
+        kit.foot(dlg, t('versionSaveButton'), function () {
           var name = input.value.replace(/\s+/g, ' ').trim();
           if (!name) { input.focus(); ed.notify(t('versionEmptyName'), 'error'); return; }
           dlg.close();
           save(name);
         });
-        var cancel = document.createElement('button');
-        cancel.type = 'button';
-        cancel.className = 'aurora-secondary';
-        cancel.textContent = ed.t('cancel');
-        cancel.addEventListener('click', dlg.close);
-        dlg.foot.appendChild(cancel);
-        dlg.foot.appendChild(saveBtn);
         setTimeout(function () { input.focus(); input.select(); }, 0);
       });
 
       ed.registerModal('version-compare', function (dlg) {
-        dlg.body.appendChild(makeNote(t('versionStorage')));
+        var kit = AuroraDocs.dialog;
         var listBox = document.createElement('div');
         var diffBox = document.createElement('div');
-        diffBox.style.margin = '8px 0 0';
+        diffBox.className = 'ad-vc-diff';
+        dlg.body.appendChild(makeNote(t('versionStorage')));
+        dlg.body.appendChild(listBox);
+        dlg.body.appendChild(diffBox);
+
+        function makeNote(text) {
+          var p = document.createElement('p');
+          p.className = 'ad-vc-note';
+          p.textContent = text;
+          return p;
+        }
 
         function rebuild() {
-          while (listBox.firstChild) listBox.removeChild(listBox.firstChild);
-          while (diffBox.firstChild) diffBox.removeChild(diffBox.firstChild);
+          listBox.textContent = '';
+          diffBox.textContent = '';
           if (!versions.length) {
             listBox.appendChild(makeNote(t('versionNone')));
             return;
           }
           var title = document.createElement('div');
+          title.className = 'ad-vc-title';
           title.textContent = t('versionList');
-          title.style.fontWeight = '600';
-          title.style.margin = '0 0 4px';
           listBox.appendChild(title);
           versions.forEach(function (version) {
             listBox.appendChild(versionRow(version));
@@ -308,89 +179,65 @@
           showDiff(versions[0]);
         }
 
-        function makeNote(text) {
-          var p = document.createElement('p');
-          p.textContent = text;
-          p.style.margin = '0 0 8px';
-          p.style.color = '#555';
-          return p;
-        }
-
         function versionRow(version) {
           var row = document.createElement('div');
-          row.style.border = '1px solid #ddd';
-          row.style.padding = '6px 8px';
-          row.style.margin = '0 0 6px';
-
+          row.className = 'ad-vc-row';
           var name = document.createElement('div');
+          name.className = 'ad-vc-label';
           name.textContent = version.label;
-          name.style.fontWeight = '600';
           row.appendChild(name);
-
           var when = document.createElement('div');
+          when.className = 'ad-vc-when';
           when.textContent = new Date(version.at).toLocaleString();
-          when.style.color = '#666';
-          when.style.fontSize = '0.9em';
           row.appendChild(when);
-
           var actions = document.createElement('div');
-          actions.style.marginTop = '4px';
-
-          var compare = document.createElement('button');
-          compare.type = 'button';
-          compare.className = 'aurora-secondary';
-          compare.textContent = t('versionCompare');
+          actions.className = 'ad-vc-actions';
+          var compare = kit.button('secondary', t('versionCompare'));
           compare.addEventListener('click', function () { showDiff(version); });
           actions.appendChild(compare);
-
-          var restore = document.createElement('button');
-          restore.type = 'button';
-          restore.className = 'aurora-primary';
-          restore.textContent = t('versionRestore');
-          restore.style.marginLeft = '4px';
+          var restore = kit.button('primary', t('versionRestore'));
           restore.addEventListener('click', function () {
             dlg.close();
             restore(version.id);
           });
           actions.appendChild(restore);
-
-          var del = document.createElement('button');
-          del.type = 'button';
-          del.className = 'aurora-secondary';
-          del.textContent = t('versionDelete');
-          del.style.marginLeft = '4px';
+          var del = kit.button('secondary', t('versionDelete'));
           del.addEventListener('click', function () {
             remove(version.id);
             rebuild();
           });
           actions.appendChild(del);
-
           row.appendChild(actions);
           return row;
         }
 
+        /** The change between a saved copy and the page, word by word, from the core's diff. */
         function showDiff(version) {
-          while (diffBox.firstChild) diffBox.removeChild(diffBox.firstChild);
-          var oldLines = linesOf(version.html);
-          var newLines = linesOf(ed.getHTML());
-          var items = diffLines(oldLines, newLines);
-          var changed = false;
-          for (var i = 0; i < items.length; i++) if (items[i].type !== 'same') { changed = true; break; }
-          if (!changed) {
+          diffBox.textContent = '';
+          var result = AuroraDocs.diffHTML(version.html, ed.getHTML());
+          if (!result.added && !result.removed) {
             diffBox.appendChild(makeNote(t('versionIdentical')));
             return;
           }
-          var heading = document.createElement('div');
-          heading.textContent = t('versionDiff');
-          heading.style.fontWeight = '600';
-          heading.style.margin = '0 0 4px';
-          diffBox.appendChild(heading);
-          diffBox.appendChild(pane(t('versionOld') + ': ' + version.label, items, 'old'));
-          diffBox.appendChild(pane(t('versionCurrent'), items, 'new'));
+          var title = document.createElement('div');
+          title.className = 'ad-vc-title';
+          title.textContent = t('versionDiff') + ': ' + version.label;
+          diffBox.appendChild(title);
+          var text = document.createElement('div');
+          text.className = 'ad-vc-text';
+          result.segments.forEach(function (segment) {
+            if (segment.type === 'same') {
+              text.appendChild(document.createTextNode(' ' + segment.text));
+              return;
+            }
+            var mark = document.createElement('span');
+            mark.className = segment.type === 'add' ? 'ad-diff-add' : 'ad-diff-del';
+            mark.textContent = ' ' + segment.text;
+            text.appendChild(mark);
+          });
+          diffBox.appendChild(text);
         }
 
-        dlg.body.appendChild(listBox);
-        dlg.body.appendChild(diffBox);
         rebuild();
       });
 

@@ -20,41 +20,29 @@
   var strings = {
     en: {
       mergeFields: 'Merge fields',
-      mergeFieldsTitle: 'Merge fields',
       mergeData: 'Fill fields',
-      mergeJsonCsv: 'Data (JSON or CSV)',
       mergeInsertField: 'Insert field',
       mergeApply: 'Fill fields',
-      mergeField: 'Field',
       mergeNone: 'No fields found in the data.',
       mergeMissing: '{count} field(s) had no value and were left as they were.',
       mergeDone: 'Fields filled',
       mergeHint: 'Paste a JSON object, or CSV with a header row and one data row.',
-      mergePreview: 'Preview',
       mergeEmpty: 'Paste JSON or CSV data first.',
-      mergeFieldLabel: 'Field name',
       mergeDataLabel: 'Merge data',
-      mergeKeep: 'Leave missing fields in place',
       mergeBadData: 'That data could not be read. Use JSON or CSV with a header row.',
       mergeNoFields: 'Insert a field first'
     },
     de: {
       mergeFields: 'Serienfelder',
-      mergeFieldsTitle: 'Serienfelder',
       mergeData: 'Felder füllen',
-      mergeJsonCsv: 'Daten (JSON oder CSV)',
       mergeInsertField: 'Feld einfügen',
       mergeApply: 'Felder füllen',
-      mergeField: 'Feld',
       mergeNone: 'Keine Felder in den Daten gefunden.',
       mergeMissing: '{count} Feld(er) hatten keinen Wert und wurden unverändert gelassen.',
       mergeDone: 'Felder gefüllt',
       mergeHint: 'Fügen Sie ein JSON-Objekt ein oder CSV mit einer Kopfzeile und einer Datenzeile.',
-      mergePreview: 'Vorschau',
       mergeEmpty: 'Bitte zuerst JSON- oder CSV-Daten einfügen.',
-      mergeFieldLabel: 'Feldname',
       mergeDataLabel: 'Seriendaten',
-      mergeKeep: 'Fehlende Felder unverändert lassen',
       mergeBadData: 'Diese Daten konnten nicht gelesen werden. Verwenden Sie JSON oder CSV mit Kopfzeile.',
       mergeNoFields: 'Bitte zuerst ein Feld einfügen'
     }
@@ -154,7 +142,7 @@
       }
 
       function fields(data) {
-        var source = data === undefined ? (cfg.data || SAMPLE) : data;
+        var source = data === undefined ? (cfg.data || cfg.sample || SAMPLE) : data;
         try {
           var parsed = parseData(source);
           return parsed ? Object.keys(parsed) : [];
@@ -192,53 +180,52 @@
         return true;
       }
 
+      /** One text with every known field replaced; an unknown field stays as it was. */
+      function apply(text, data, stats) {
+        return String(text).replace(FIELD, function (match, key) {
+          if (has(data, key)) {
+            if (stats) stats.filled += 1;
+            return String(data[key]);
+          }
+          if (stats) stats.missing[key] = 1;
+          return match;
+        });
+      }
+
       function fill(data) {
         if (!data || typeof data !== 'object') return { filled: 0, missing: 0 };
-        var filled = 0, missing = {};
+        var stats = { filled: 0, missing: {} };
         textNodes().forEach(function (node) {
           var value = node.nodeValue || '';
           if (value.indexOf('{{') < 0) return;
-          var changed = value.replace(FIELD, function (match, key) {
-            if (has(data, key)) { filled += 1; return String(data[key]); }
-            missing[key] = 1;
-            return match;
-          });
+          var changed = apply(value, data, stats);
           if (changed !== value) node.nodeValue = changed;
         });
-        var missingCount = Object.keys(missing).length;
-        if (filled) {
+        var missingCount = Object.keys(stats.missing).length;
+        if (stats.filled) {
           ed.afterEdit();
           ed.notify(t('mergeDone'), 'info');
         }
         if (missingCount) ed.notify(t('mergeMissing', { count: missingCount }), 'info');
-        return { filled: filled, missing: missingCount };
+        return { filled: stats.filled, missing: missingCount };
       }
 
       function preview(data) {
         if (!data || typeof data !== 'object') return '';
         var text = ed.getText ? ed.getText() : ed.editable.textContent;
-        return String(text).replace(FIELD, function (match, key) {
-          return has(data, key) ? String(data[key]) : match;
-        });
+        return apply(text, data, null);
       }
 
       ed.registerModal('merge-fields', function (dlg, opts) {
+        var kit = AuroraDocs.dialog;
         var options2 = opts || {};
         var mode = options2.mode === 'fill' ? 'fill' : 'insert';
-        var wrap = document.createElement('div');
-        wrap.className = 'aurora-field';
-        var label = document.createElement('label');
-        label.textContent = t('mergeDataLabel');
-        label.htmlFor = 'ad-merge-' + Math.random().toString(36).slice(2, 8);
         var field = document.createElement('textarea');
-        field.id = label.htmlFor;
         field.rows = 4;
         field.setAttribute('placeholder', t('mergeHint'));
         field.value = options2.data !== undefined ? String(options2.data)
-          : (cfg.data !== null ? String(cfg.data) : SAMPLE);
-        wrap.appendChild(label);
-        wrap.appendChild(field);
-        dlg.body.appendChild(wrap);
+          : (cfg.data !== null ? String(cfg.data) : (cfg.sample !== null ? String(cfg.sample) : SAMPLE));
+        dlg.body.appendChild(kit.field(t('mergeDataLabel'), field));
 
         var status = document.createElement('p');
         status.setAttribute('aria-live', 'polite');
@@ -273,10 +260,7 @@
           title.textContent = t('mergeInsertField');
           list.appendChild(title);
           keys.forEach(function (key) {
-            var button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'aurora-secondary';
-            button.textContent = '{{' + key + '}}';
+            var button = kit.button('secondary', '{{' + key + '}}');
             button.setAttribute('aria-label', t('mergeInsertField') + ': ' + key);
             button.addEventListener('click', function () {
               dlg.close();
@@ -292,25 +276,17 @@
         field.addEventListener('input', refresh);
         refresh();
 
-        var cancel = document.createElement('button');
-        cancel.type = 'button';
-        cancel.className = 'aurora-secondary';
-        cancel.textContent = ed.t('cancel');
-        cancel.addEventListener('click', dlg.close);
-        dlg.foot.appendChild(cancel);
-
         if (mode === 'fill') {
-          var apply = document.createElement('button');
-          apply.type = 'button';
-          apply.className = 'aurora-primary';
-          apply.textContent = t('mergeApply');
-          apply.addEventListener('click', function () {
+          kit.foot(dlg, t('mergeApply'), function () {
             var data = current();
             if (!data) { field.focus(); return; }
             dlg.close();
             fill(data);
           });
-          dlg.foot.appendChild(apply);
+        } else {
+          var cancel = kit.button('secondary', ed.t('cancel'));
+          cancel.addEventListener('click', dlg.close);
+          dlg.foot.appendChild(cancel);
         }
 
         setTimeout(function () { field.focus(); }, 0);
@@ -323,7 +299,7 @@
         label: 'mergeFields',
         icon: 'merge-fields',
         run: function () {
-          ed.openModal('merge-fields', { mode: 'insert' });
+          ed.openModal('merge-fields', { title: 'mergeFields', mode: 'insert' });
         }
       });
 
@@ -334,7 +310,7 @@
         label: 'mergeData',
         icon: 'merge-fields',
         run: function () {
-          ed.openModal('merge-fields', { mode: 'fill' });
+          ed.openModal('merge-fields', { title: 'mergeFields', mode: 'fill' });
         }
       });
 

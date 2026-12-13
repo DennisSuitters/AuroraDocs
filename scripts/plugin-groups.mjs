@@ -49,6 +49,22 @@ for (const group of GROUPS) {
   }
 }
 
+/**
+ * Presets for the bundle builder. The twelve authoring plugins were added as a set, but the picker
+ * is a flat list of groups, so nothing there says which ones go together. A preset selects exactly
+ * its plugins (and what they need) and clears the rest, so the size it reports is the set's size.
+ */
+export const PRESETS = [
+  {
+    id: 'authoring',
+    label: 'Authoring set',
+    about: 'Compare, cite, chart and export one document: the twelve plugins added together.',
+    plugins: ['version-compare', 'cross-references', 'citations', 'merge-fields', 'callouts',
+      'collapsible', 'chart', 'glossary', 'code-highlight', 'document-properties', 'style-check',
+      'ebook-export'],
+  },
+];
+
 export function groupOf(name) {
   const group = BY_NAME.get(name);
   if (!group) throw new Error('plugin-groups: ' + name + ' has no UI group');

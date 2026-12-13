@@ -56,7 +56,7 @@
 
   function make(tag, attrs, text) { return AuroraContentIndex.make(tag, attrs, text); }
   function text(value, max) { return AuroraContentIndex.text(value, max); }
-  function escapeHtml(value) { return AuroraContentIndex.escapeHtml(value); }
+  function escapeHtml(value) { return AuroraDocs.dialog.escape(value); }
 
 
   AuroraDocs.registerPlugin({

@@ -102,11 +102,7 @@
       function load() {
         if (list) return Promise.resolve(list);
         if (loading) return loading;
-        loading = fetch(cfg.index, { credentials: 'same-origin', cache: 'no-cache' })
-          .then(function (response) {
-            if (!response.ok) throw new Error('HTTP ' + response.status);
-            return response.json();
-          })
+        loading = AuroraDocs.fetchJson(cfg.index, { credentials: 'same-origin', cache: 'no-cache' })
           .then(function (data) {
             list = normalise(data, folderOf(cfg.index));
             return list;
@@ -210,8 +206,9 @@
         grid.style.gridTemplateColumns = 'repeat(auto-fill, minmax(140px, 1fr))';
         grid.style.gap = '.5rem';
         grid.style.margin = '.75rem 0';
-        var cancel = make('button', { type: 'button', class: 'aurora-secondary', text: t('mediaLibraryCancel') });
-        var primary = make('button', { type: 'button', class: 'aurora-primary', text: t('mediaLibraryInsert') });
+        var kit = AuroraDocs.dialog;
+        var cancel = kit.button('secondary', t('mediaLibraryCancel'));
+        var primary = kit.button('primary', t('mediaLibraryInsert'));
         primary.disabled = true;
         api.body.appendChild(search);
         api.body.appendChild(msg);

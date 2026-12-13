@@ -60,7 +60,6 @@
     init: function (ed, options) {
       var cfg = Object.assign({ defaultType: 'note' }, options || {});
       var t = function (k) { return ed.t(k); };
-      var seq = 0;
 
       function typeOf(name) {
         return TYPES[name] ? name : 'note';
@@ -134,55 +133,24 @@
         return box;
       }
 
-      function field(id, labelText, control) {
-        var wrap = document.createElement('div');
-        wrap.className = 'aurora-field';
-        var label = document.createElement('label');
-        label.setAttribute('for', id);
-        label.textContent = labelText;
-        control.id = id;
-        wrap.appendChild(label);
-        wrap.appendChild(control);
-        return wrap;
-      }
-
       ed.registerModal('callouts', function (api) {
-        var n = ++seq;
-        var select = document.createElement('select');
+        var kit = AuroraDocs.dialog;
         var names = Object.keys(TYPES);
-        for (var i = 0; i < names.length; i++) {
-          var opt = document.createElement('option');
-          opt.value = names[i];
-          opt.textContent = t(TYPES[names[i]].label);
-          if (names[i] === typeOf(cfg.defaultType)) opt.selected = true;
-          select.appendChild(opt);
-        }
-        var title = document.createElement('input');
-        title.type = 'text';
-        title.setAttribute('aria-label', t('calloutTitle'));
+        var options = names.map(function (name) { return [name, t(TYPES[name].label)]; });
+        var select = kit.select(options, null, typeOf(cfg.defaultType));
+        var title = kit.input('text', '', { 'aria-label': t('calloutTitle') });
         var body = document.createElement('textarea');
         body.rows = 3;
         body.setAttribute('aria-label', t('calloutBody'));
 
-        api.body.appendChild(field('ad-callout-type-' + n, t('calloutType'), select));
-        api.body.appendChild(field('ad-callout-title-' + n, t('calloutTitle'), title));
-        api.body.appendChild(field('ad-callout-body-' + n, t('calloutBody'), body));
+        api.body.appendChild(kit.field(t('calloutType'), select));
+        api.body.appendChild(kit.field(t('calloutTitle'), title));
+        api.body.appendChild(kit.field(t('calloutBody'), body));
 
-        var add = document.createElement('button');
-        add.type = 'button';
-        add.className = 'aurora-primary';
-        add.textContent = t('calloutInsert');
-        add.addEventListener('click', function () {
+        kit.foot(api, t('calloutInsert'), function () {
           api.close();
           insert(select.value, title.value, body.value);
         });
-        var cancel = document.createElement('button');
-        cancel.type = 'button';
-        cancel.className = 'aurora-secondary';
-        cancel.textContent = ed.t('cancel');
-        cancel.addEventListener('click', api.close);
-        api.foot.appendChild(cancel);
-        api.foot.appendChild(add);
         setTimeout(function () { select.focus(); }, 0);
       });
 
@@ -194,7 +162,7 @@
 
       ed.addCommand({
         name: 'callouts', group: 'insert', type: 'button', label: 'callouts', icon: 'callouts',
-        run: function () { ed.openModal('callouts'); }
+        run: function () { ed.openModal('callouts', { title: 'callouts' }); }
       });
 
       return {

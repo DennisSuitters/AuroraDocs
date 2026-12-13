@@ -174,6 +174,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       });
 
       ed.registerModal('relations', function (api) {
+        var kit = AuroraDocs.dialog;
         var items = [];
         var chosen = Object.create(null);
         var search = make('input', { type: 'search', class: 'aurora-relations-search',
@@ -181,10 +182,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         var msg = make('p', { class: 'aurora-relations-msg', role: 'status' });
         var count = make('p', { class: 'aurora-relations-count', role: 'status' });
         var grid = make('div', { class: 'aurora-relations-list' });
-        var saveBtn = make('button', { type: 'button', class: 'aurora-primary aurora-relations-save',
-          text: t('relationsSave') });
-        var cancel = make('button', { type: 'button', class: 'aurora-secondary aurora-relations-cancel',
-          text: t('relationsCancel') });
+        var saveBtn = kit.button('primary', t('relationsSave'));
+        saveBtn.classList.add('aurora-relations-save');
+        var cancel = kit.button('secondary', t('relationsCancel'));
+        cancel.classList.add('aurora-relations-cancel');
         saveBtn.disabled = true;
         cancel.addEventListener('click', api.close);
 

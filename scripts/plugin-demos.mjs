@@ -272,6 +272,9 @@ export const DEMOS = {
   'ebook-export': {
     html: '<h2>EPUB and ODT</h2><p>Export this page as an EPUB book or an OpenDocument text ' +
       'file. Headings become chapters and pictures travel with the file.</p>',
+    // The toolbar commands download a file, which a check cannot click: this button builds the
+    // same EPUB and only reports its size, so the export path runs on the page.
+    setup: { label: 'Build the EPUB', code: "window.adDemoEditor.getPlugin('ebook-export').buildEpub().then(\n      function (bytes) { set('EPUB built: ' + Math.round(bytes.length / 1024) + ' KB'); },\n      function (err) { set('EPUB failed: ' + ((err && err.message) || err)); });\n" },
   },
   callouts: {
     html: '<h2>Callouts</h2><p>Put the caret on a line and add a note, tip, warning or danger box. ' +

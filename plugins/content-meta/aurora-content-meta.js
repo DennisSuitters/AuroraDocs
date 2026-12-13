@@ -236,15 +236,9 @@
         var values = stored();
 
         function field(labelKey, hintKey, control) {
-          var wrap = document.createElement('div');
-          wrap.className = 'aurora-field';
-          var label = document.createElement('label');
-          label.textContent = t(labelKey);
           var id = 'aurora-cm-' + n + '-' + labelKey;
-          label.htmlFor = id;
           control.id = id;
-          wrap.appendChild(label);
-          wrap.appendChild(control);
+          var wrap = AuroraDocs.dialog.field(t(labelKey), control);
           if (hintKey) {
             var hint = document.createElement('p');
             hint.className = 'aurora-cm-hint';
@@ -382,10 +376,8 @@
         termInput.className = 'aurora-cm-term-input';
         termInput.placeholder = t('contentMetaTermPlaceholder');
         termInput.setAttribute('aria-label', t('contentMetaTermPlaceholder'));
-        var addTerm = document.createElement('button');
-        addTerm.type = 'button';
-        addTerm.className = 'aurora-cm-term-add aurora-secondary';
-        addTerm.textContent = t('contentMetaTermAdd');
+        var addTerm = AuroraDocs.dialog.button('secondary', t('contentMetaTermAdd'));
+        addTerm.classList.add('aurora-cm-term-add');
         var termError = document.createElement('p');
         termError.className = 'aurora-cm-error';
         termError.setAttribute('role', 'alert');
@@ -397,10 +389,8 @@
             var item = document.createElement('li');
             var name = document.createElement('span');
             name.textContent = term;
-            var remove = document.createElement('button');
-            remove.type = 'button';
-            remove.className = 'aurora-cm-term-remove aurora-secondary';
-            remove.textContent = t('contentMetaTermRemove');
+            var remove = AuroraDocs.dialog.button('secondary', t('contentMetaTermRemove'));
+            remove.classList.add('aurora-cm-term-remove');
             remove.setAttribute('aria-label', t('contentMetaTermRemove') + ': ' + term);
             remove.addEventListener('click', function () {
               setTerms(storedTerms().filter(function (value) { return value !== term; }));
@@ -514,15 +504,9 @@
           return true;
         }
 
-        var cancel = document.createElement('button');
-        cancel.type = 'button';
-        cancel.className = 'aurora-secondary';
-        cancel.textContent = t('contentMetaCancel');
+        var cancel = AuroraDocs.dialog.button('secondary', t('contentMetaCancel'));
         cancel.addEventListener('click', api.close);
-        var saveBtn = document.createElement('button');
-        saveBtn.type = 'button';
-        saveBtn.className = 'aurora-primary';
-        saveBtn.textContent = t('contentMetaSave');
+        var saveBtn = AuroraDocs.dialog.button('primary', t('contentMetaSave'));
         saveBtn.addEventListener('click', commit);
         api.foot.appendChild(cancel);
         api.foot.appendChild(saveBtn);

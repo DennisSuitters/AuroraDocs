@@ -3984,6 +3984,17 @@
   /** The editor's only HTML sink. */
   AuroraDocs.setHTML = function (el, value) { el.innerHTML = AuroraDocs.html(value); };
 
+  /**
+   * One JSON read: a reply that is not ok rejects with 'HTTP ' + status, so a caller writes one
+   * then() for the data and one for the failure. Plugins that read a JSON file share this read.
+   */
+  AuroraDocs.fetchJson = function (url, opts) {
+    return global.fetch(url, opts).then(function (response) {
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      return response.json();
+    });
+  };
+
   AuroraDocs.make = make;
   AuroraDocs.isBlockTag = isBlockTag;
   AuroraDocs.unwrap = unwrap;
@@ -10202,9 +10213,15 @@
       : (control.querySelectorAll ? control.querySelectorAll('input, select, textarea') : []);
     for (var i = 0; i < all.length; i++) if (all[i].classList) all[i].classList.add('aurora-field-input');
   }
+  // A field's label points at its control: the control takes an id when it has none, so the
+  // association is real and not only visual.
+  var fieldSeq = 0;
   function field(label, control) {
     markFieldControls(control);
-    return make('div', { class: 'aurora-field' }, [make('label', { text: label }), control]);
+    var formControl = control && /^(INPUT|SELECT|TEXTAREA)$/.test(control.nodeName);
+    if (formControl && !control.id) control.id = 'aurora-fld-' + (++fieldSeq);
+    var labelAttrs = formControl ? { for: control.id, text: label } : { text: label };
+    return make('div', { class: 'aurora-field' }, [make('label', labelAttrs), control]);
   }
   function input(type, value, attrs) {
     return make('input', Object.assign({ type: type, value: value == null ? '' : value }, attrs || {}));
@@ -10223,6 +10240,45 @@
     api.foot.appendChild(ok);
     return ok;
   }
+  function escape(value) {
+    return AuroraDocs.escapeText(value == null ? '' : value).replace(/'/g, '&#39;');
+  }
+  function option(value, text) {
+    return make('option', { value: value, text: text });
+  }
+  function select(options, attrs, value) {
+    var el = make('select', attrs || {}, (options || []).map(function (pair) { return option(pair[0], pair[1]); }));
+    if (value !== undefined && value !== null) el.value = value;
+    return el;
+  }
+  function button(kind, text) {
+    return make('button', { type: 'button', class: kind === 'primary' ? 'aurora-primary' : 'aurora-secondary', text: text });
+  }
+
+  /**
+   * The plugin kit. A plugin dialog needs the same few pieces as a built-in one, and copying them
+   * into every plugin made the same markup and the same escaping run through many files. They live
+   * here once, beside the dialogs that use them:
+   *
+   *   AuroraDocs.dialog.escape(v)                  v escaped for text or a quoted attribute
+   *   AuroraDocs.dialog.field(label, control)      a labelled field, the control marked and named
+   *   AuroraDocs.dialog.input(type, value, attrs)  an input with a value and extra attributes
+   *   AuroraDocs.dialog.checkbox(label, checked)   { el, input } for a labelled checkbox
+   *   AuroraDocs.dialog.option(value, text)        one <option>
+   *   AuroraDocs.dialog.select(options, attrs, v)  a select from [value, text] pairs, set to v
+   *   AuroraDocs.dialog.button(kind, text)         a primary or secondary button
+   *   AuroraDocs.dialog.foot(api, text, run)       the cancel button and the primary button
+   */
+  AuroraDocs.dialog = {
+    escape: escape,
+    field: field,
+    input: input,
+    checkbox: checkbox,
+    option: option,
+    select: select,
+    button: button,
+    foot: footButtons
+  };
 
   /* ---------- image modal (figure + figcaption) ---------- */
 
@@ -13848,12 +13904,10 @@
         var controls = {};
 
         function box(key, label) {
-          var c = document.createElement('input'); c.type = 'checkbox'; c.checked = !!state[key];
-          c.addEventListener('change', function () { state[key] = c.checked; refresh(); });
-          var l = document.createElement('label'); l.className = 'aurora-field-check';
-          l.appendChild(c); l.appendChild(document.createTextNode(t(label)));
-          controls[key] = c;
-          body.appendChild(l);
+          var check = AuroraDocs.dialog.checkbox(t(label), !!state[key]);
+          check.input.addEventListener('change', function () { state[key] = check.input.checked; refresh(); });
+          controls[key] = check.input;
+          body.appendChild(check.el);
         }
         box('headings', 'keepHeadings');
         box('lists', 'keepLists');
@@ -13863,20 +13917,11 @@
         box('images', 'keepImages');
         box('stripFonts', 'stripFonts');
 
-        var modeWrap = document.createElement('div');
-        modeWrap.className = 'aurora-field';
-        var modeLabel = document.createElement('label'); modeLabel.textContent = t('imgMode');
-        var mode = document.createElement('select');
-        mode.id = 'aurora-office-mode-' + Math.random().toString(36).slice(2, 8);
-        modeLabel.htmlFor = mode.id;
-        [['data', 'imgData'], ['reference', 'imgRef'], ['skip', 'imgSkip']].forEach(function (pair) {
-          var opt = document.createElement('option'); opt.value = pair[0]; opt.textContent = t(pair[1]);
-          mode.appendChild(opt);
-        });
-        mode.value = state.imageMode;
+        var mode = AuroraDocs.dialog.select([['data', 'imgData'], ['reference', 'imgRef'], ['skip', 'imgSkip']].map(function (pair) {
+          return [pair[0], t(pair[1])];
+        }), null, state.imageMode);
         mode.addEventListener('change', function () { state.imageMode = mode.value; refresh(); });
-        modeWrap.appendChild(modeLabel); modeWrap.appendChild(mode);
-        body.appendChild(modeWrap);
+        body.appendChild(AuroraDocs.dialog.field(t('imgMode'), mode));
 
         var preview = document.createElement('div');
         preview.className = 'aurora-editable';
@@ -13892,9 +13937,7 @@
         }
         refresh();
 
-        var insertBtn = document.createElement('button');
-        insertBtn.type = 'button'; insertBtn.className = 'aurora-primary';
-        insertBtn.textContent = t('insert');
+        var insertBtn = AuroraDocs.dialog.button('primary', t('insert'));
         insertBtn.addEventListener('click', function () {
           var finish = function () {
             ed._restoreRange();
@@ -13904,8 +13947,7 @@
           };
           if (state.imageMode === 'data') embedImages(preview, finish, state.threshold); else finish();
         });
-        var cancel = document.createElement('button');
-        cancel.type = 'button'; cancel.className = 'aurora-secondary'; cancel.textContent = t('cancel');
+        var cancel = AuroraDocs.dialog.button('secondary', t('cancel'));
         cancel.addEventListener('click', dlgApi.close);
         dlgApi.foot.appendChild(cancel);
         dlgApi.foot.appendChild(insertBtn);
@@ -14053,8 +14095,7 @@
       /** Asks the server for matches. Resolves to a list, which is empty on any failure. */
       function searchServer(q) {
         var url = cfg.endpoint + (cfg.endpoint.indexOf('?') < 0 ? '?' : '&') + 'q=' + encodeURIComponent(q);
-        return fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
-          .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        return AuroraDocs.fetchJson(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
           .then(function (list) { return (Array.isArray(list) ? list : []).map(validPerson).filter(Boolean).slice(0, cfg.max); })
           .catch(function () { return []; });
       }
@@ -14409,12 +14450,10 @@
   // Image placeholders take a file instead of a pasted URL: a whole name or its last word.
   var IMAGE_FIELD = /(^|_)(image|photo|logo|cover|hero|banner|avatar|picture)$/i;
 
-  // The browser's own text escaper, so this file carries neither the replace chain nor the lookup
-  // table the other plugins copy; quotes are added here because values also land in attributes.
-  var escapeScratch = document.createElement('div');
+  // The core's escaping helper, so this file carries no copy of the replace chain. It covers the
+  // quotes too, because values also land in attributes.
   function escapeHTML(v) {
-    escapeScratch.textContent = String(v);
-    return escapeScratch.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    return AuroraDocs.dialog.escape(v);
   }
 
   /** The unique placeholder names in a template, in the order they first appear. */
@@ -15236,13 +15275,14 @@
         body.appendChild(grid);
         body.appendChild(form);
 
-        var back = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesBack') });
+        var kit = AuroraDocs.dialog;
+        var back = kit.button('secondary', t('templatesBack'));
         back.hidden = true;
-        var cancel = make('button', { type: 'button', class: 'aurora-secondary', text: t('cancel') });
-        var primary = make('button', { type: 'button', class: 'aurora-primary', text: t('templatesInsert') });
+        var cancel = kit.button('secondary', t('cancel'));
+        var primary = kit.button('primary', t('templatesInsert'));
         primary.hidden = true;
         // The email layouts can also leave the editor: a newsletter tool wants their styles inline.
-        var emailBtn = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesEmail') });
+        var emailBtn = kit.button('secondary', t('templatesEmail'));
         emailBtn.hidden = true;
         cancel.addEventListener('click', api.close);
         back.addEventListener('click', showPicker);
@@ -15386,7 +15426,7 @@
               var preview = make('img', { class: 'aurora-tpl-preview', alt: '', hidden: 'hidden' });
               var clear = make('button', { type: 'button', class: 'aurora-tpl-clear', text: '×',
                 'aria-label': t('templatesRemoveImage'), title: t('templatesRemoveImage'), hidden: 'hidden' });
-              var pick = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesChooseImage') });
+              var pick = AuroraDocs.dialog.button('secondary', t('templatesChooseImage'));
               // Show what the path points at, so a wrong pick is visible before Insert rather than
               // after. Only the URL shapes an image can safely take are previewed.
               function syncPreview() {
@@ -15715,20 +15755,13 @@
       /* 5. A plugin-defined modal (native dialog) with a form, opened from a context menu entry. */
       ed.registerModal('example', function (api) {
         var ed2 = api.editor;
-        var input = document.createElement('input');
-        input.type = 'text';
-        input.value = cfg.greeting;
-        input.setAttribute('aria-label', t('exampleModalFields'));
-        var field = document.createElement('div');
-        field.className = 'aurora-field';
-        var lab = document.createElement('label'); lab.textContent = t('exampleModalFields');
-        field.appendChild(lab); field.appendChild(input);
-        api.body.appendChild(field);
-        var ok = document.createElement('button');
-        ok.type = 'button'; ok.className = 'aurora-primary'; ok.textContent = t('insert');
+        var kit = AuroraDocs.dialog;
+        var input = kit.input('text', cfg.greeting, { 'aria-label': t('exampleModalFields') });
+        api.body.appendChild(kit.field(t('exampleModalFields'), input));
+        var ok = kit.button('primary', t('insert'));
         ok.addEventListener('click', function () {
           ed2._restoreRange();
-          ed2.insertHTML('<p>' + escape(input.value) + '</p>');
+          ed2.insertHTML('<p>' + kit.escape(input.value) + '</p>');
           api.close();
         });
         api.foot.appendChild(ok);
@@ -15780,8 +15813,6 @@
         blockCount: function () { return ed.editable.children.length; },
         version: '1.0.0'
       };
-
-      function escape(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     },
 
     destroy: function () { /* remove timers, global listeners, and highlight objects here */ }
@@ -17673,27 +17704,13 @@
         field.setAttribute('aria-label', ed.t('commentPrompt'));
         // Wrap the label and field in the shared field layout, so the textarea lines up with
         // its label and fills the dialog like the other dialog fields.
-        var wrap = document.createElement('div');
-        wrap.className = 'aurora-field';
-        var label = document.createElement('label');
-        label.textContent = ed.t('commentPrompt');
-        label.htmlFor = 'aurora-comment-' + Math.random().toString(36).slice(2, 8);
-        field.id = label.htmlFor;
-        wrap.appendChild(label);
-        wrap.appendChild(field);
-        dlg.body.appendChild(wrap);
-        var addBtn = document.createElement('button');
-        addBtn.type = 'button'; addBtn.className = 'aurora-primary'; addBtn.textContent = ed.t('commentAdd');
-        addBtn.addEventListener('click', function () {
+        dlg.body.appendChild(AuroraDocs.dialog.field(ed.t('commentPrompt'), field));
+        AuroraDocs.dialog.foot(dlg, ed.t('commentAdd'), function () {
           var text = field.value.trim();
           if (!text) { field.focus(); return; }
           dlg.close();
           add(text);
         });
-        var cancel = document.createElement('button');
-        cancel.type = 'button'; cancel.className = 'aurora-secondary'; cancel.textContent = ed.t('cancel');
-        cancel.addEventListener('click', dlg.close);
-        dlg.foot.appendChild(cancel); dlg.foot.appendChild(addBtn);
         setTimeout(function () { field.focus(); }, 0);
       });
 
@@ -18224,7 +18241,7 @@
         document.createTextNode(ed.t('mdRefLimitsList'))
       ]);
       dlg.body.appendChild(lim);
-      var close = AuroraDocs.make('button', { type: 'button', class: 'aurora-primary', text: ed.t('mdRefClose') });
+      var close = AuroraDocs.dialog.button('primary', ed.t('mdRefClose'));
       close.addEventListener('click', dlg.close);
       dlg.foot.appendChild(close);
       setTimeout(function () { close.focus(); }, 0);
@@ -18275,17 +18292,16 @@
         field.setAttribute('aria-label', ed.t('mdImport'));
         dlg.body.appendChild(hint);
         dlg.body.appendChild(field);
-        var apply = document.createElement('button');
-        apply.type = 'button'; apply.className = 'aurora-primary'; apply.textContent = ed.t('mdApply');
+        // The import dialog's cancel button keeps its own label, so the pair is built by hand.
+        var cancel = AuroraDocs.dialog.button('secondary', ed.t('mdCancel'));
+        cancel.addEventListener('click', dlg.close);
+        var apply = AuroraDocs.dialog.button('primary', ed.t('mdApply'));
         apply.addEventListener('click', function () {
           var md = field.value;
           if (!md.trim()) { field.focus(); return; }
           dlg.close();
           importMd(md);
         });
-        var cancel = document.createElement('button');
-        cancel.type = 'button'; cancel.className = 'aurora-secondary'; cancel.textContent = ed.t('mdCancel');
-        cancel.addEventListener('click', dlg.close);
         dlg.foot.appendChild(cancel); dlg.foot.appendChild(apply);
         setTimeout(function () { field.focus(); }, 0);
       });
@@ -20314,11 +20330,6 @@
   // A placeholder is {{name}} with a name of letters, digits, underscores, hyphens or dots.
   var PLACEHOLDER = /\{\{\s*([A-Za-z0-9_.\-]+)\s*\}\}/g;
 
-  function escapeHTML(v) {
-    return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-  }
-
   /** The unique placeholder names in a block, in the order they first appear. */
   function placeholdersOf(html) {
     var seen = Object.create(null), names = [], m;
@@ -20333,7 +20344,7 @@
   function fill(html, values) {
     PLACEHOLDER.lastIndex = 0;
     return html.replace(PLACEHOLDER, function (_, name) {
-      return Object.prototype.hasOwnProperty.call(values, name) ? escapeHTML(values[name]) : '';
+      return Object.prototype.hasOwnProperty.call(values, name) ? AuroraDocs.dialog.escape(values[name]) : '';
     });
   }
 
@@ -20369,10 +20380,7 @@
         if (list) return Promise.resolve(list);
         if (cfg.blocks) { list = normalise(cfg.blocks, ''); return Promise.resolve(list); }
         if (loading) return loading;
-        loading = fetch(cfg.index, { credentials: 'same-origin' }).then(function (r) {
-          if (!r.ok) throw new Error('HTTP ' + r.status);
-          return r.json();
-        }).then(function (data) {
+        loading = AuroraDocs.fetchJson(cfg.index, { credentials: 'same-origin' }).then(function (data) {
           list = normalise(data, folderOf(cfg.index));
           return list;
         }).catch(function () {
@@ -20482,9 +20490,10 @@
         api.body.appendChild(grid);
         api.body.appendChild(form);
 
-        var back = make('button', { type: 'button', class: 'aurora-secondary', text: t(ed, 'snippetsBack') });
-        var cancel = make('button', { type: 'button', class: 'aurora-secondary', text: t(ed, 'snippetsCancel') });
-        var primary = make('button', { type: 'button', class: 'aurora-primary', text: t(ed, 'snippetsInsert') });
+        var kit = AuroraDocs.dialog;
+        var back = kit.button('secondary', t(ed, 'snippetsBack'));
+        var cancel = kit.button('secondary', t(ed, 'snippetsCancel'));
+        var primary = kit.button('primary', t(ed, 'snippetsInsert'));
         back.hidden = true; primary.hidden = true;
         api.foot.appendChild(back); api.foot.appendChild(cancel); api.foot.appendChild(primary);
         cancel.addEventListener('click', api.close);
@@ -20689,8 +20698,7 @@
         var url = cfg.searchUrl + '?format=json&limit=6&q=' + encodeURIComponent(q);
         var headers = { Accept: 'application/json' };
         if (cfg.language) headers['Accept-Language'] = cfg.language;
-        return fetch(url, { headers: headers, credentials: 'omit' })
-          .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        return AuroraDocs.fetchJson(url, { headers: headers, credentials: 'omit' })
           .then(function (list) {
             return (Array.isArray(list) ? list : []).map(function (p) {
               return { name: String(p.display_name || '').slice(0, 200), lat: parseFloat(p.lat), lon: parseFloat(p.lon) };
@@ -20899,24 +20907,16 @@
         var body = api.body;
         body.classList.add('osm-map-dialog');
 
-        var findRow = document.createElement('div');
-        findRow.className = 'aurora-field';
-        var findLabel = document.createElement('label');
-        findLabel.textContent = t('mapFind');
-        var findInput = document.createElement('input');
-        findInput.type = 'search';
-        findInput.id = 'osm-map-find';
-        findLabel.htmlFor = findInput.id;
-        var findBtn = document.createElement('button');
-        findBtn.type = 'button';
-        findBtn.className = 'aurora-secondary';
-        findBtn.textContent = t('mapFindBtn');
+        var kit = AuroraDocs.dialog;
+        var findInput = kit.input('search', '', { id: 'osm-map-find' });
+        var findBtn = kit.button('secondary', t('mapFindBtn'));
         var findBox = document.createElement('div');
         findBox.className = 'osm-map-find-box';
         findBox.appendChild(findInput);
         findBox.appendChild(findBtn);
-        findRow.appendChild(findLabel);
-        findRow.appendChild(findBox);
+        var findRow = kit.field(t('mapFind'), findBox);
+        // The box holds the button as well, so the label names the input it belongs to.
+        findRow.querySelector('label').htmlFor = findInput.id;
         body.appendChild(findRow);
 
         var results = document.createElement('ul');
@@ -20951,15 +20951,8 @@
         body.appendChild(err);
 
         function inputRow(parent, label, type, value, id) {
-          var row = document.createElement('div');
-          row.className = 'aurora-field';
-          var l = document.createElement('label');
-          l.textContent = label;
-          var i = document.createElement('input');
-          i.type = type; i.value = String(value); i.id = id;
-          l.htmlFor = id;
-          row.appendChild(l); row.appendChild(i);
-          parent.appendChild(row);
+          var i = kit.input(type, String(value), { id: id });
+          parent.appendChild(kit.field(label, i));
           return i;
         }
 
@@ -21043,22 +21036,11 @@
           i.addEventListener('change', fromInputs);
         });
 
-        var cancel = document.createElement('button');
-        cancel.type = 'button';
-        cancel.className = 'aurora-secondary';
-        cancel.textContent = ed.t('cancel') || 'Cancel';
-        cancel.addEventListener('click', api.close);
-        var insert = document.createElement('button');
-        insert.type = 'button';
-        insert.className = 'aurora-primary';
-        insert.textContent = t('mapInsert');
-        insert.addEventListener('click', function () {
+        kit.foot(api, t('mapInsert'), function () {
           if (!fromInputs()) return;
           insertMap(state.lat, state.lon, { zoom: state.zoom });
           api.close();
         });
-        api.foot.appendChild(cancel);
-        api.foot.appendChild(insert);
 
         draw();
       });
@@ -21474,8 +21456,7 @@
           }).slice(0, cfg.max));
         }
         var url = cfg.endpoint + (cfg.endpoint.indexOf('?') < 0 ? '?' : '&') + 'q=' + encodeURIComponent(q);
-        return fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
-          .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        return AuroraDocs.fetchJson(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
           .then(function (list) { return (Array.isArray(list) ? list : []).map(safePage).filter(Boolean).slice(0, cfg.max); })
           .catch(function () { return []; });
       }
@@ -21490,30 +21471,21 @@
       }
 
       function addSearch(editor, api) {
-        var wrap = document.createElement('div');
-        wrap.className = 'aurora-field aurora-link-suggest';
-        var label = document.createElement('label');
-        label.textContent = t('linkSuggestLabel');
-        label.htmlFor = 'aurora-link-suggest-input-' + (seq + 1);
-        var input = document.createElement('input');
-        input.type = 'search';
-        input.id = 'aurora-link-suggest-input-' + (seq + 1);
-        input.setAttribute('aria-label', t('linkSuggestLabel'));
-        input.placeholder = t('linkSuggestHint');
-        var list = document.createElement('ul');
-        list.className = 'aurora-link-suggest-list';
-        list.setAttribute('role', 'listbox');
+        var inputId = 'aurora-link-suggest-input-' + (seq + 1);
+        var input = AuroraDocs.dialog.input('search', '', {
+          id: inputId, 'aria-label': t('linkSuggestLabel'), placeholder: t('linkSuggestHint')
+        });
+        var list = AuroraDocs.make('ul', { class: 'aurora-link-suggest-list', role: 'listbox' });
         list.hidden = true;
         var id = 'aurora-link-suggest-' + (++seq);
         list.id = id;
         input.setAttribute('aria-controls', id);
         input.setAttribute('aria-autocomplete', 'list');
-        wrap.appendChild(label);
-        var holder = document.createElement('div');
-        holder.className = 'aurora-link-suggest-box';
-        holder.appendChild(input);
-        holder.appendChild(list);
-        wrap.appendChild(holder);
+        var holder = AuroraDocs.make('div', { class: 'aurora-link-suggest-box' }, [input, list]);
+        var wrap = AuroraDocs.make('div', { class: 'aurora-field aurora-link-suggest' }, [
+          AuroraDocs.make('label', { for: inputId, text: t('linkSuggestLabel') }),
+          holder
+        ]);
 
         var urlField = api.body.querySelector('input[type="url"]');
         var textField = api.body.querySelector('input[type="text"]');
@@ -22032,13 +22004,8 @@
 
       ed.registerModal('math', function (dlg, opts) {
         var target = opts && opts.target;
-        var wrap = document.createElement('div');
-        wrap.className = 'aurora-field';
-        var label = document.createElement('label');
-        label.textContent = t('mathTitle');
-        label.htmlFor = 'aurora-math-' + Math.random().toString(36).slice(2, 8);
+        var kit = AuroraDocs.dialog;
         var field = document.createElement('textarea');
-        field.id = label.htmlFor;
         field.rows = 2;
         field.className = 'aurora-math-field';
         field.setAttribute('placeholder', t('mathHint'));
@@ -22050,11 +22017,10 @@
         }
         field.addEventListener('input', refresh);
         refresh();
-        wrap.appendChild(label); wrap.appendChild(field); wrap.appendChild(preview);
+        var wrap = kit.field(t('mathTitle'), field);
+        wrap.appendChild(preview);
         dlg.body.appendChild(wrap);
-        var add = document.createElement('button');
-        add.type = 'button'; add.className = 'aurora-primary'; add.textContent = t('mathInsert');
-        add.addEventListener('click', function () {
+        kit.foot(dlg, t('mathInsert'), function () {
           var tex = field.value.trim();
           if (!tex) { field.focus(); return; }
           dlg.close();
@@ -22067,10 +22033,6 @@
             insert(tex);
           }
         });
-        var cancel = document.createElement('button');
-        cancel.type = 'button'; cancel.className = 'aurora-secondary'; cancel.textContent = ed.t('cancel');
-        cancel.addEventListener('click', dlg.close);
-        dlg.foot.appendChild(cancel); dlg.foot.appendChild(add);
         setTimeout(function () { field.focus(); field.select(); }, 0);
       });
 
@@ -22452,6 +22414,7 @@
  *   - an empty heading (1.3.1, 2.4.6)
  *   - a link with no text, which a screen reader cannot announce (2.4.4, 4.1.2)
  *   - a table without a header row or header cells (1.3.1)
+ *   - a collapsible block whose summary is missing or empty (1.3.1, 4.1.2)
  *   - text that is too small to read comfortably: below minFontPx (1.4.4)
  *
  * Severity: 'error' for problems that block a user, 'warning' for ones to review.
@@ -22480,6 +22443,8 @@
       a11yHeadingEmpty: 'This heading is empty.',
       a11yLinkEmpty: 'This link has no text a screen reader can read.',
       a11yTableHeaders: 'This table has no header cells. Mark the first row as headers.',
+      a11yDetailsLabel: 'This collapsible block has no summary, so a screen reader cannot name it.',
+      a11yDetailsEmpty: 'This summary is empty, so the block has no name.',
       a11yFontSmall: 'Text is %1px. Use at least %2px for body text.',
       a11yNone: 'No accessibility problems found.'
     },
@@ -22491,6 +22456,8 @@
       a11yHeadingEmpty: 'Diese Überschrift ist leer.',
       a11yLinkEmpty: 'Dieser Link hat keinen Text, den ein Screenreader vorlesen kann.',
       a11yTableHeaders: 'Diese Tabelle hat keine Kopfzellen. Markiere die erste Zeile als Kopfzeile.',
+      a11yDetailsLabel: 'Dieser aufklappbare Block hat keine Zusammenfassung, ein Screenreader kann ihn nicht benennen.',
+      a11yDetailsEmpty: 'Diese Zusammenfassung ist leer, der Block hat keinen Namen.',
       a11yFontSmall: 'Text ist %1px. Verwende für Fließtext mindestens %2px.',
       a11yNone: 'Keine Barrierefreiheitsprobleme gefunden.'
     }
@@ -22567,6 +22534,18 @@
         if (on('tableHeaders')) {
           Array.prototype.forEach.call(ed.editable.querySelectorAll('table'), function (tbl) {
             if (!tbl.querySelector('th')) add(tbl, 'warning', t('a11yTableHeaders'));
+          });
+        }
+
+        if (on('detailsLabel') || on('detailsEmpty')) {
+          Array.prototype.forEach.call(ed.editable.querySelectorAll('details'), function (block) {
+            // Only the first child names the block; a summary deeper inside is not its label.
+            var head = block.firstElementChild;
+            if (!head || head.tagName !== 'SUMMARY') {
+              if (on('detailsLabel')) add(block, 'error', t('a11yDetailsLabel'));
+              return;
+            }
+            if (on('detailsEmpty') && !head.textContent.trim()) add(head, 'error', t('a11yDetailsEmpty'));
           });
         }
 
@@ -22890,7 +22869,7 @@
       });
 
       ed.registerModal('google-fonts', function (api) {
-        var body = api.body, foot = api.foot, editor = api.editor;
+        var body = api.body, foot = api.foot, editor = api.editor, kit = AuroraDocs.dialog;
 
         var search = make('input', { type: 'search', class: 'aurora-gf-search', id: 'aurora-gf-search',
           placeholder: t('gfSearch') });
@@ -22900,7 +22879,7 @@
         CATEGORIES.forEach(function (c) {
           var key = { all: 'gfAll', sans: 'gfSans', serif: 'gfSerif', display: 'gfDisplay',
                       handwriting: 'gfHandwriting', mono: 'gfMono' }[c];
-          cat.appendChild(make('option', { value: c }, t(key)));
+          cat.appendChild(kit.option(c, t(key)));
         });
         var controls = make('div', { class: 'aurora-gf-controls' });
         controls.appendChild(label); controls.appendChild(search);
@@ -22911,7 +22890,7 @@
         body.appendChild(status);
         body.appendChild(grid);
 
-        var close = make('button', { type: 'button', class: 'aurora-secondary', text: t('gfClose') });
+        var close = kit.button('secondary', t('gfClose'));
         close.addEventListener('click', api.close);
         foot.appendChild(close);
 
@@ -23042,6 +23021,7 @@
       formsTemplateContact: 'Contact form',
       formsTemplateSignup: 'Sign-up form',
       formsTemplateSurvey: 'Survey',
+      formsTitle: 'Insert form',
       formsApplyTemplate: 'Apply template',
       formsDraft: 'Unsaved draft',
       formsDraftHint: 'An unsaved form draft was found on this device.',
@@ -23176,6 +23156,7 @@
       formsTemplateContact: 'Kontaktformular',
       formsTemplateSignup: 'Anmeldeformular',
       formsTemplateSurvey: 'Umfrage',
+      formsTitle: 'Formular einfügen',
       formsApplyTemplate: 'Vorlage anwenden',
       formsDraft: 'Ungespeicherter Entwurf',
       formsDraftHint: 'Auf diesem Gerät wurde ein ungespeicherter Formularentwurf gefunden.',
@@ -23366,10 +23347,9 @@
     return el;
   }
 
+  /** The shared escaping helper: `&`, `<`, `>`, `"` and `'`, for an attribute or a text node. */
   function escapeHtml(value) {
-    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
+    return AuroraDocs.dialog.escape(value);
   }
 
   function cleanText(value) { return String(value == null ? '' : value).replace(/\s+/g, ' ').trim(); }
@@ -23875,10 +23855,7 @@
       }
 
       function fieldRow(text, control) {
-        var row = make('div', { class: 'aurora-field' });
-        row.appendChild(make('label', { text: text }));
-        row.appendChild(control);
-        return row;
+        return AuroraDocs.dialog.field(text, control);
       }
 
       function textInput(name, value, label, extra) {
@@ -24596,7 +24573,7 @@
         group: 'insert',
         label: 'forms',
         icon: 'forms',
-        run: function () { ed.openModal('forms'); }
+        run: function () { ed.openModal('forms', { title: 'formsTitle' }); }
       });
 
       submitHandler = function (event) {
@@ -24912,15 +24889,9 @@
         var values = stored();
 
         function field(labelKey, hintKey, control) {
-          var wrap = document.createElement('div');
-          wrap.className = 'aurora-field';
-          var label = document.createElement('label');
-          label.textContent = t(labelKey);
           var id = 'aurora-cm-' + n + '-' + labelKey;
-          label.htmlFor = id;
           control.id = id;
-          wrap.appendChild(label);
-          wrap.appendChild(control);
+          var wrap = AuroraDocs.dialog.field(t(labelKey), control);
           if (hintKey) {
             var hint = document.createElement('p');
             hint.className = 'aurora-cm-hint';
@@ -25058,10 +25029,8 @@
         termInput.className = 'aurora-cm-term-input';
         termInput.placeholder = t('contentMetaTermPlaceholder');
         termInput.setAttribute('aria-label', t('contentMetaTermPlaceholder'));
-        var addTerm = document.createElement('button');
-        addTerm.type = 'button';
-        addTerm.className = 'aurora-cm-term-add aurora-secondary';
-        addTerm.textContent = t('contentMetaTermAdd');
+        var addTerm = AuroraDocs.dialog.button('secondary', t('contentMetaTermAdd'));
+        addTerm.classList.add('aurora-cm-term-add');
         var termError = document.createElement('p');
         termError.className = 'aurora-cm-error';
         termError.setAttribute('role', 'alert');
@@ -25073,10 +25042,8 @@
             var item = document.createElement('li');
             var name = document.createElement('span');
             name.textContent = term;
-            var remove = document.createElement('button');
-            remove.type = 'button';
-            remove.className = 'aurora-cm-term-remove aurora-secondary';
-            remove.textContent = t('contentMetaTermRemove');
+            var remove = AuroraDocs.dialog.button('secondary', t('contentMetaTermRemove'));
+            remove.classList.add('aurora-cm-term-remove');
             remove.setAttribute('aria-label', t('contentMetaTermRemove') + ': ' + term);
             remove.addEventListener('click', function () {
               setTerms(storedTerms().filter(function (value) { return value !== term; }));
@@ -25190,15 +25157,9 @@
           return true;
         }
 
-        var cancel = document.createElement('button');
-        cancel.type = 'button';
-        cancel.className = 'aurora-secondary';
-        cancel.textContent = t('contentMetaCancel');
+        var cancel = AuroraDocs.dialog.button('secondary', t('contentMetaCancel'));
         cancel.addEventListener('click', api.close);
-        var saveBtn = document.createElement('button');
-        saveBtn.type = 'button';
-        saveBtn.className = 'aurora-primary';
-        saveBtn.textContent = t('contentMetaSave');
+        var saveBtn = AuroraDocs.dialog.button('primary', t('contentMetaSave'));
         saveBtn.addEventListener('click', commit);
         api.foot.appendChild(cancel);
         api.foot.appendChild(saveBtn);
@@ -25331,11 +25292,7 @@
       function load() {
         if (list) return Promise.resolve(list);
         if (loading) return loading;
-        loading = fetch(cfg.index, { credentials: 'same-origin', cache: 'no-cache' })
-          .then(function (response) {
-            if (!response.ok) throw new Error('HTTP ' + response.status);
-            return response.json();
-          })
+        loading = AuroraDocs.fetchJson(cfg.index, { credentials: 'same-origin', cache: 'no-cache' })
           .then(function (data) {
             list = normalise(data, folderOf(cfg.index));
             return list;
@@ -25439,8 +25396,9 @@
         grid.style.gridTemplateColumns = 'repeat(auto-fill, minmax(140px, 1fr))';
         grid.style.gap = '.5rem';
         grid.style.margin = '.75rem 0';
-        var cancel = make('button', { type: 'button', class: 'aurora-secondary', text: t('mediaLibraryCancel') });
-        var primary = make('button', { type: 'button', class: 'aurora-primary', text: t('mediaLibraryInsert') });
+        var kit = AuroraDocs.dialog;
+        var cancel = kit.button('secondary', t('mediaLibraryCancel'));
+        var primary = kit.button('primary', t('mediaLibraryInsert'));
         primary.disabled = true;
         api.body.appendChild(search);
         api.body.appendChild(msg);
@@ -25806,6 +25764,7 @@
       });
 
       ed.registerModal('workflow', function (api) {
+        var kit = AuroraDocs.dialog;
         var current = copy();
         var msg = make('p', { class: 'aurora-workflow-msg', role: 'status' });
         var line = make('p', { class: 'aurora-workflow-current', role: 'status',
@@ -25833,13 +25792,6 @@
           'aria-label': t('workflowNote'), placeholder: t('workflowNote') });
         note.value = current.note || '';
 
-        function field(labelKey, control) {
-          var id = 'aurora-wf-' + labelKey + '-' + Math.random().toString(36).slice(2, 7);
-          control.id = id;
-          var label = make('label', { for: id, text: t(labelKey) });
-          return make('div', { class: 'aurora-field' }, [label, control]);
-        }
-
         var audit = make('ul', { class: 'aurora-workflow-audit', 'aria-label': t('workflowAudit') });
         if (!current.audit.length) {
           audit.appendChild(make('li', { text: t('workflowAuditEmpty') }));
@@ -25864,18 +25816,15 @@
           api.body.appendChild(make('p', { class: 'aurora-workflow-locked', role: 'status',
             text: t('workflowLocked') }));
         }
-        api.body.appendChild(field('workflowStatus', status));
-        api.body.appendChild(field('workflowPublishAt', publishAt));
-        api.body.appendChild(field('workflowReviewer', reviewer));
-        api.body.appendChild(field('workflowNote', note));
+        api.body.appendChild(kit.field(t('workflowStatus'), status));
+        api.body.appendChild(kit.field(t('workflowPublishAt'), publishAt));
+        api.body.appendChild(kit.field(t('workflowReviewer'), reviewer));
+        api.body.appendChild(kit.field(t('workflowNote'), note));
         api.body.appendChild(make('h3', { class: 'aurora-workflow-audit-title', text: t('workflowAudit') }));
         api.body.appendChild(audit);
         api.body.appendChild(msg);
 
-        var cancel = make('button', { type: 'button', class: 'aurora-secondary', text: t('cancel') });
-        cancel.addEventListener('click', api.close);
-        var save = make('button', { type: 'button', class: 'aurora-primary', text: t('workflowSave') });
-        save.addEventListener('click', function () {
+        kit.foot(api, t('workflowSave'), function () {
           var ok = set({
             status: status.value,
             publishAt: publishAt.value,
@@ -25889,8 +25838,6 @@
           ed.notify(t('workflowSaved'), 'ok');
           api.close();
         });
-        api.foot.appendChild(cancel);
-        api.foot.appendChild(save);
       });
 
       return {
@@ -25966,7 +25913,7 @@
 
   function make(tag, attrs, text) { return AuroraContentIndex.make(tag, attrs, text); }
   function text(value, max) { return AuroraContentIndex.text(value, max); }
-  function escapeHtml(value) { return AuroraContentIndex.escapeHtml(value); }
+  function escapeHtml(value) { return AuroraDocs.dialog.escape(value); }
 
 
   AuroraDocs.registerPlugin({
@@ -26280,6 +26227,7 @@
       });
 
       ed.registerModal('slug-history', function (api) {
+        var kit = AuroraDocs.dialog;
         var current = state.current
           ? t('slugHistoryCurrent', { slug: state.current })
           : t('slugHistoryNoSlug');
@@ -26310,17 +26258,12 @@
           api.body.appendChild(list);
 
           var n = ++seq;
-          var format = make('select', {
+          var format = kit.select([['htaccess', 'Apache (.htaccess)'], ['nginx', 'nginx'], ['json', 'JSON']], {
             class: 'aurora-sh-rules-format', id: 'aurora-sh-format-' + n,
             'aria-label': t('slugHistoryRules')
           });
-          [['htaccess', 'Apache (.htaccess)'], ['nginx', 'nginx'], ['json', 'JSON']].forEach(function (pair) {
-            format.appendChild(make('option', { value: pair[0], text: pair[1] }));
-          });
           // The label and select are one field row; the rules box below takes the full width.
-          var rulesField = make('div', { class: 'aurora-field' });
-          rulesField.appendChild(make('label', { for: 'aurora-sh-format-' + n, text: t('slugHistoryRules') }));
-          rulesField.appendChild(format);
+          var rulesField = kit.field(t('slugHistoryRules'), format);
           var area = make('textarea', {
             class: 'aurora-sh-rules', rows: '5', readonly: 'readonly', spellcheck: 'false',
             'aria-label': t('slugHistoryRules')
@@ -26332,10 +26275,9 @@
           api.body.appendChild(make('p', { class: 'aurora-sh-rules-hint', text: t('slugHistoryRulesHint') }));
         }
 
-        var clear = make('button', {
-          type: 'button', class: 'aurora-sh-clear aurora-secondary', text: t('slugHistoryClear')
-        });
-        var close = make('button', { type: 'button', class: 'aurora-primary', text: t('slugHistoryClose') });
+        var clear = kit.button('secondary', t('slugHistoryClear'));
+        clear.classList.add('aurora-sh-clear');
+        var close = kit.button('primary', t('slugHistoryClose'));
         clear.disabled = !state.entries.length;
         clear.addEventListener('click', function () {
           reset();
@@ -26586,13 +26528,7 @@
         var make = AuroraContentIndex.make;
 
         function field(labelText, control) {
-          var wrap = make('div', { class: 'aurora-field' });
-          var id = 'aurora-tr-' + Math.random().toString(36).slice(2, 9);
-          control.id = id;
-          var label = make('label', { for: id, text: labelText });
-          wrap.appendChild(label);
-          wrap.appendChild(control);
-          return wrap;
+          return AuroraDocs.dialog.field(labelText, control);
         }
 
         var used = function () {
@@ -26726,8 +26662,8 @@
           autocomplete: 'off', placeholder: '/de/' });
         var error = make('p', { class: 'aurora-translations-error', role: 'alert' });
         error.hidden = true;
-        var add = make('button', { type: 'button', class: 'aurora-primary aurora-translations-add',
-          text: t('translationsAdd') });
+        var add = AuroraDocs.dialog.button('primary', t('translationsAdd'));
+        add.className += ' aurora-translations-add';
 
         add.addEventListener('click', function () {
           var ok = link({ locale: locale.value, title: title.value, url: url.value });
@@ -26959,6 +26895,7 @@
       });
 
       ed.registerModal('relations', function (api) {
+        var kit = AuroraDocs.dialog;
         var items = [];
         var chosen = Object.create(null);
         var search = make('input', { type: 'search', class: 'aurora-relations-search',
@@ -26966,10 +26903,10 @@
         var msg = make('p', { class: 'aurora-relations-msg', role: 'status' });
         var count = make('p', { class: 'aurora-relations-count', role: 'status' });
         var grid = make('div', { class: 'aurora-relations-list' });
-        var saveBtn = make('button', { type: 'button', class: 'aurora-primary aurora-relations-save',
-          text: t('relationsSave') });
-        var cancel = make('button', { type: 'button', class: 'aurora-secondary aurora-relations-cancel',
-          text: t('relationsCancel') });
+        var saveBtn = kit.button('primary', t('relationsSave'));
+        saveBtn.classList.add('aurora-relations-save');
+        var cancel = kit.button('secondary', t('relationsCancel'));
+        cancel.classList.add('aurora-relations-cancel');
         saveBtn.disabled = true;
         cancel.addEventListener('click', api.close);
 
@@ -28130,7 +28067,7 @@
     + 'th,td{border-color:#3a4150}pre,blockquote{background:#242932;border-color:#3a4150}}';
 
   function make(tag, attrs) { return AuroraContentIndex.make(tag, attrs); }
-  function escapeHtml(value) { return AuroraContentIndex.escapeHtml(value); }
+  function escapeHtml(value) { return AuroraDocs.dialog.escape(value); }
 
   AuroraDocs.registerPlugin({
     name: 'preview',
@@ -28184,14 +28121,14 @@
         frame.style.background = '#fff';
         frame.srcdoc = documentHTML();
 
-        var close = make('button', { type: 'button', class: 'aurora-secondary', text: t('previewClose') });
+        var close = AuroraDocs.dialog.button('secondary', t('previewClose'));
         close.addEventListener('click', api.close);
         api.body.appendChild(note);
         api.body.appendChild(frame);
         api.foot.appendChild(close);
 
         if (cfg.previewUrl) {
-          var open = make('button', { type: 'button', class: 'aurora-primary', text: t('previewOpenTab') });
+          var open = AuroraDocs.dialog.button('primary', t('previewOpenTab'));
           open.addEventListener('click', function () {
             window.open(String(cfg.previewUrl), '_blank', 'noopener');
           });
@@ -28465,10 +28402,9 @@
 
   function make(tag, attrs, text) { return AuroraContentIndex.make(tag, attrs, text); }
 
+  // `&#39;` and `&apos;` are the same character in XML, so the shared helper serves here.
   function xmlEscape(value) {
-    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c];
-    });
+    return AuroraDocs.dialog.escape(value);
   }
 
   function isSiteUrl(value) { return AuroraContentIndex.siteUrl(value); }
@@ -28582,12 +28518,14 @@
         var pre = make('pre', { class: 'aurora-sm-preview', 'aria-label': t('sitemapPreview'), tabindex: '0' });
         pre.style.cssText = 'max-height:14rem;overflow:auto;white-space:pre-wrap;font-size:12px;' +
           'background:#f6f7f9;padding:.5rem;border:1px solid #d0d5dd;border-radius:4px';
-        var copy = make('button', { type: 'button', class: 'aurora-secondary aurora-sm-copy', text: t('sitemapCopy') });
-        var download = make('button', { type: 'button', class: 'aurora-primary aurora-sm-download', text: t('sitemapDownload') });
-        var close = make('button', { type: 'button', class: 'aurora-secondary aurora-sm-close', text: t('sitemapClose') });
-        var field = make('div', { class: 'aurora-field' });
-        field.appendChild(make('label', { for: 'aurora-sm-site', text: t('sitemapSiteUrl') }));
-        field.appendChild(site);
+        var kit = AuroraDocs.dialog;
+        var copy = kit.button('secondary', t('sitemapCopy'));
+        copy.classList.add('aurora-sm-copy');
+        var download = kit.button('primary', t('sitemapDownload'));
+        download.classList.add('aurora-sm-download');
+        var close = kit.button('secondary', t('sitemapClose'));
+        close.classList.add('aurora-sm-close');
+        var field = kit.field(t('sitemapSiteUrl'), site);
         field.appendChild(error);
         api.body.appendChild(field);
         api.body.appendChild(make('p', { class: 'aurora-sm-note', text: t('sitemapNote') }));
@@ -28662,7 +28600,8 @@
 
 /* ===== plugins/version-compare/aurora-version-compare.js ===== */
 /* Plugin: version compare. Save a named copy of the document, then compare a saved copy with
- * the current text and restore it when needed.
+ * the current text and restore it when needed. The comparison is the core's `AuroraDocs.diffHTML`,
+ * the same word diff the revisions and language-version dialogs show.
  *
  * Versions live in this browser, under `aurora-versions:<key>`, so nothing leaves the page. The
  * saved copy is the editor's own sanitised HTML.
@@ -28689,12 +28628,9 @@
       versionLabel: 'Version name',
       versionList: 'Saved versions',
       versionNone: 'No saved versions yet. Save one first.',
-      versionCurrent: 'Current text',
-      versionOld: 'Saved version',
       versionRestore: 'Restore this version',
       versionDelete: 'Delete',
       versionRestored: 'Version restored',
-      versionAsk: 'Name this version',
       versionDiff: 'Differences',
       versionIdentical: 'The two texts are the same.',
       versionStorage: 'Versions are stored in this browser.',
@@ -28709,12 +28645,9 @@
       versionLabel: 'Name der Version',
       versionList: 'Gespeicherte Versionen',
       versionNone: 'Noch keine gespeicherte Version. Speichern Sie zuerst eine.',
-      versionCurrent: 'Aktueller Text',
-      versionOld: 'Gespeicherte Version',
       versionRestore: 'Diese Version wiederherstellen',
       versionDelete: 'Löschen',
       versionRestored: 'Version wiederhergestellt',
-      versionAsk: 'Benennen Sie diese Version',
       versionDiff: 'Unterschiede',
       versionIdentical: 'Beide Texte sind gleich.',
       versionStorage: 'Versionen werden in diesem Browser gespeichert.',
@@ -28798,172 +28731,48 @@
         return true;
       }
 
-      /* ---------- the text diff ---------- */
-
-      /** The plain lines of a document, one per block, so a diff reads like the page. */
-      function linesOf(html) {
-        var box = document.createElement('div');
-        AuroraDocs.setHTML(box, html || '');
-        var parts = [];
-        collect(box, parts);
-        var text = parts.join('').replace(/\u200B/g, '').replace(/\r/g, '');
-        var lines = [];
-        text.split('\n').forEach(function (line) {
-          var clean = line.replace(/[ \t]+/g, ' ').trim();
-          if (clean) lines.push(clean);
-        });
-        return lines;
-      }
-
-      function collect(node, out) {
-        for (var child = node.firstChild; child; child = child.nextSibling) {
-          if (child.nodeType === 3) {
-            out.push(child.nodeValue);
-          } else if (child.nodeType === 1) {
-            var block = /^(P|DIV|H[1-6]|LI|BLOCKQUOTE|PRE|FIGCAPTION|TR|TD|TH|DT|DD)$/.test(child.nodeName);
-            if (block && out.length) out.push('\n');
-            collect(child, out);
-            if (block) out.push('\n');
-          }
-        }
-      }
-
-      /** Longest common subsequence over lines; small documents only, with a plain fallback. */
-      function diffLines(oldText, newText) {
-        var a = oldText || [];
-        var b = newText || [];
-        var n = a.length, m = b.length;
-        if (n * m > 250000) {
-          var simple = [];
-          var shared = Math.min(n, m);
-          for (var s = 0; s < shared; s++) {
-            simple.push({ type: a[s] === b[s] ? 'same' : 'del', text: a[s] });
-            if (a[s] !== b[s]) simple.push({ type: 'ins', text: b[s] });
-          }
-          for (var x = shared; x < n; x++) simple.push({ type: 'del', text: a[x] });
-          for (var y = shared; y < m; y++) simple.push({ type: 'ins', text: b[y] });
-          return simple;
-        }
-        var table = [];
-        for (var i = 0; i <= n; i++) {
-          table[i] = [];
-          for (var j = 0; j <= m; j++) table[i][j] = 0;
-        }
-        for (i = n - 1; i >= 0; i--) {
-          for (j = m - 1; j >= 0; j--) {
-            table[i][j] = a[i] === b[j] ? table[i + 1][j + 1] + 1
-              : Math.max(table[i + 1][j], table[i][j + 1]);
-          }
-        }
-        var out = [];
-        i = 0; j = 0;
-        while (i < n && j < m) {
-          if (a[i] === b[j]) { out.push({ type: 'same', text: a[i] }); i++; j++; }
-          else if (table[i + 1][j] >= table[i][j + 1]) { out.push({ type: 'del', text: a[i] }); i++; }
-          else { out.push({ type: 'ins', text: b[j] }); j++; }
-        }
-        while (i < n) { out.push({ type: 'del', text: a[i] }); i++; }
-        while (j < m) { out.push({ type: 'ins', text: b[j] }); j++; }
-        return out;
-      }
-
-      function lineNode(text, type) {
-        var row = document.createElement('div');
-        row.textContent = (type === 'ins' ? '+ ' : type === 'del' ? '- ' : '  ') + text;
-        row.className = 'ad-diff-' + type;
-        if (type === 'ins') row.style.backgroundColor = '#d9f2dd';
-        if (type === 'del') row.style.backgroundColor = '#fbdcdc';
-        row.style.padding = '1px 4px';
-        row.style.fontFamily = 'monospace';
-        row.style.whiteSpace = 'pre-wrap';
-        return row;
-      }
-
-      function pane(title, items, side) {
-        var box = document.createElement('div');
-        box.style.display = 'inline-block';
-        box.style.verticalAlign = 'top';
-        box.style.width = '49%';
-        box.style.maxHeight = '45vh';
-        box.style.overflow = 'auto';
-        box.style.border = '1px solid #ccc';
-        box.style.padding = '4px';
-        box.style.margin = '0 1% 8px 0';
-        var head = document.createElement('div');
-        head.textContent = title;
-        head.style.fontWeight = '600';
-        head.style.margin = '0 0 4px';
-        box.appendChild(head);
-        var shown = 0;
-        for (var i = 0; i < items.length; i++) {
-          var item = items[i];
-          var use = item.type === 'same' || (side === 'old' ? item.type === 'del' : item.type === 'ins');
-          if (!use) continue;
-          box.appendChild(lineNode(item.text, item.type));
-          shown++;
-        }
-        if (!shown) {
-          var none = document.createElement('div');
-          none.textContent = '—';
-          none.style.color = '#666';
-          box.appendChild(none);
-        }
-        return box;
-      }
-
       /* ---------- dialogs ---------- */
 
       ed.registerModal('version-save', function (dlg, modalOpts) {
-        var wrap = document.createElement('div');
-        wrap.className = 'aurora-field';
-        var label = document.createElement('label');
-        label.textContent = t('versionLabel');
-        var input = document.createElement('input');
-        input.type = 'text';
-        input.id = 'aurora-version-name-' + Math.random().toString(36).slice(2, 8);
-        label.htmlFor = input.id;
-        input.value = (modalOpts && modalOpts.label) || new Date().toLocaleString();
-        wrap.appendChild(label);
-        wrap.appendChild(input);
-        dlg.body.appendChild(wrap);
+        var kit = AuroraDocs.dialog;
+        var input = kit.input('text', (modalOpts && modalOpts.label) || new Date().toLocaleString());
+        dlg.body.appendChild(kit.field(t('versionLabel'), input));
 
-        var saveBtn = document.createElement('button');
-        saveBtn.type = 'button';
-        saveBtn.className = 'aurora-primary';
-        saveBtn.textContent = t('versionSaveButton');
-        saveBtn.addEventListener('click', function () {
+        kit.foot(dlg, t('versionSaveButton'), function () {
           var name = input.value.replace(/\s+/g, ' ').trim();
           if (!name) { input.focus(); ed.notify(t('versionEmptyName'), 'error'); return; }
           dlg.close();
           save(name);
         });
-        var cancel = document.createElement('button');
-        cancel.type = 'button';
-        cancel.className = 'aurora-secondary';
-        cancel.textContent = ed.t('cancel');
-        cancel.addEventListener('click', dlg.close);
-        dlg.foot.appendChild(cancel);
-        dlg.foot.appendChild(saveBtn);
         setTimeout(function () { input.focus(); input.select(); }, 0);
       });
 
       ed.registerModal('version-compare', function (dlg) {
-        dlg.body.appendChild(makeNote(t('versionStorage')));
+        var kit = AuroraDocs.dialog;
         var listBox = document.createElement('div');
         var diffBox = document.createElement('div');
-        diffBox.style.margin = '8px 0 0';
+        diffBox.className = 'ad-vc-diff';
+        dlg.body.appendChild(makeNote(t('versionStorage')));
+        dlg.body.appendChild(listBox);
+        dlg.body.appendChild(diffBox);
+
+        function makeNote(text) {
+          var p = document.createElement('p');
+          p.className = 'ad-vc-note';
+          p.textContent = text;
+          return p;
+        }
 
         function rebuild() {
-          while (listBox.firstChild) listBox.removeChild(listBox.firstChild);
-          while (diffBox.firstChild) diffBox.removeChild(diffBox.firstChild);
+          listBox.textContent = '';
+          diffBox.textContent = '';
           if (!versions.length) {
             listBox.appendChild(makeNote(t('versionNone')));
             return;
           }
           var title = document.createElement('div');
+          title.className = 'ad-vc-title';
           title.textContent = t('versionList');
-          title.style.fontWeight = '600';
-          title.style.margin = '0 0 4px';
           listBox.appendChild(title);
           versions.forEach(function (version) {
             listBox.appendChild(versionRow(version));
@@ -28971,89 +28780,65 @@
           showDiff(versions[0]);
         }
 
-        function makeNote(text) {
-          var p = document.createElement('p');
-          p.textContent = text;
-          p.style.margin = '0 0 8px';
-          p.style.color = '#555';
-          return p;
-        }
-
         function versionRow(version) {
           var row = document.createElement('div');
-          row.style.border = '1px solid #ddd';
-          row.style.padding = '6px 8px';
-          row.style.margin = '0 0 6px';
-
+          row.className = 'ad-vc-row';
           var name = document.createElement('div');
+          name.className = 'ad-vc-label';
           name.textContent = version.label;
-          name.style.fontWeight = '600';
           row.appendChild(name);
-
           var when = document.createElement('div');
+          when.className = 'ad-vc-when';
           when.textContent = new Date(version.at).toLocaleString();
-          when.style.color = '#666';
-          when.style.fontSize = '0.9em';
           row.appendChild(when);
-
           var actions = document.createElement('div');
-          actions.style.marginTop = '4px';
-
-          var compare = document.createElement('button');
-          compare.type = 'button';
-          compare.className = 'aurora-secondary';
-          compare.textContent = t('versionCompare');
+          actions.className = 'ad-vc-actions';
+          var compare = kit.button('secondary', t('versionCompare'));
           compare.addEventListener('click', function () { showDiff(version); });
           actions.appendChild(compare);
-
-          var restore = document.createElement('button');
-          restore.type = 'button';
-          restore.className = 'aurora-primary';
-          restore.textContent = t('versionRestore');
-          restore.style.marginLeft = '4px';
+          var restore = kit.button('primary', t('versionRestore'));
           restore.addEventListener('click', function () {
             dlg.close();
             restore(version.id);
           });
           actions.appendChild(restore);
-
-          var del = document.createElement('button');
-          del.type = 'button';
-          del.className = 'aurora-secondary';
-          del.textContent = t('versionDelete');
-          del.style.marginLeft = '4px';
+          var del = kit.button('secondary', t('versionDelete'));
           del.addEventListener('click', function () {
             remove(version.id);
             rebuild();
           });
           actions.appendChild(del);
-
           row.appendChild(actions);
           return row;
         }
 
+        /** The change between a saved copy and the page, word by word, from the core's diff. */
         function showDiff(version) {
-          while (diffBox.firstChild) diffBox.removeChild(diffBox.firstChild);
-          var oldLines = linesOf(version.html);
-          var newLines = linesOf(ed.getHTML());
-          var items = diffLines(oldLines, newLines);
-          var changed = false;
-          for (var i = 0; i < items.length; i++) if (items[i].type !== 'same') { changed = true; break; }
-          if (!changed) {
+          diffBox.textContent = '';
+          var result = AuroraDocs.diffHTML(version.html, ed.getHTML());
+          if (!result.added && !result.removed) {
             diffBox.appendChild(makeNote(t('versionIdentical')));
             return;
           }
-          var heading = document.createElement('div');
-          heading.textContent = t('versionDiff');
-          heading.style.fontWeight = '600';
-          heading.style.margin = '0 0 4px';
-          diffBox.appendChild(heading);
-          diffBox.appendChild(pane(t('versionOld') + ': ' + version.label, items, 'old'));
-          diffBox.appendChild(pane(t('versionCurrent'), items, 'new'));
+          var title = document.createElement('div');
+          title.className = 'ad-vc-title';
+          title.textContent = t('versionDiff') + ': ' + version.label;
+          diffBox.appendChild(title);
+          var text = document.createElement('div');
+          text.className = 'ad-vc-text';
+          result.segments.forEach(function (segment) {
+            if (segment.type === 'same') {
+              text.appendChild(document.createTextNode(' ' + segment.text));
+              return;
+            }
+            var mark = document.createElement('span');
+            mark.className = segment.type === 'add' ? 'ad-diff-add' : 'ad-diff-del';
+            mark.textContent = ' ' + segment.text;
+            text.appendChild(mark);
+          });
+          diffBox.appendChild(text);
         }
 
-        dlg.body.appendChild(listBox);
-        dlg.body.appendChild(diffBox);
         rebuild();
       });
 
@@ -29120,9 +28905,7 @@
       crossRefNone: 'There are no figures or tables to reference.',
       crossRefFigure: 'Figure',
       crossRefTable: 'Table',
-      crossRefHint: 'Pick a figure or table to reference.',
-      crossRefRenumbered: 'References updated',
-      crossRefTarget: 'Target'
+      crossRefHint: 'Pick a figure or table to reference.'
     },
     de: {
       crossReferences: 'Querverweis',
@@ -29130,9 +28913,7 @@
       crossRefNone: 'Es gibt keine Abbildungen oder Tabellen zum Verweisen.',
       crossRefFigure: 'Abbildung',
       crossRefTable: 'Tabelle',
-      crossRefHint: 'Wählen Sie eine Abbildung oder Tabelle für den Verweis.',
-      crossRefRenumbered: 'Verweise aktualisiert',
-      crossRefTarget: 'Ziel'
+      crossRefHint: 'Wählen Sie eine Abbildung oder Tabelle für den Verweis.'
     }
   };
 
@@ -29162,11 +28943,12 @@
 
       function captionOf(el) {
         var cap = el.querySelector('figcaption') || el.querySelector('caption');
-        var text = cap ? cap.textContent : '';
-        if (!text && el.querySelector('img')) {
-          text = el.querySelector('img').getAttribute('alt') || '';
+        var text = cap && cap.textContent;
+        if (!text) {
+          var img = el.querySelector('img');
+          text = img && img.getAttribute('alt');
         }
-        return String(text).replace(/\s+/g, ' ').trim();
+        return String(text || '').replace(/\s+/g, ' ').trim();
       }
 
       /** Keeps an existing id; gives a new target one that no other element uses. */
@@ -29250,32 +29032,23 @@
       }
 
       ed.registerModal('cross-references', function (api) {
+        var kit = AuroraDocs.dialog;
         var list = targets();
-        var wrap = document.createElement('div');
         if (!list.length) {
-          var empty = document.createElement('p');
-          empty.textContent = t('crossRefNone');
-          wrap.appendChild(empty);
-        } else {
-          var hint = document.createElement('p');
-          hint.textContent = t('crossRefHint');
-          wrap.appendChild(hint);
-          list.forEach(function (item, index) {
-            var row = document.createElement('div');
-            var button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'aurora-secondary';
-            button.textContent = item.label;
-            button.setAttribute('aria-label', t('crossRefInsert') + ': ' + item.label);
-            button.addEventListener('click', function () {
-              api.close();
-              insert(index);
-            });
-            row.appendChild(button);
-            wrap.appendChild(row);
-          });
+          api.body.appendChild(AuroraDocs.make('p', { text: t('crossRefNone') }));
+          return;
         }
-        api.body.appendChild(wrap);
+        api.body.appendChild(AuroraDocs.make('p', { text: t('crossRefHint') }));
+        list.forEach(function (item, index) {
+          var button = kit.button('secondary', item.label);
+          button.setAttribute('aria-label', t('crossRefInsert') + ': ' + item.label);
+          button.addEventListener('click', function () {
+            api.close();
+            insert(index);
+          });
+          // One row each, so a long list of figures reads as a list and not a row of buttons.
+          api.body.appendChild(AuroraDocs.make('div', null, [button]));
+        });
       });
 
       ed.addCommand({
@@ -29301,15 +29074,7 @@
         }, 0);
       });
 
-      return {
-        targets: function () {
-          return targets().map(function (item) {
-            return { kind: item.kind, n: item.n, id: item.id, caption: item.caption, label: item.label };
-          });
-        },
-        insert: insert,
-        renumber: renumber
-      };
+      return { targets: targets, insert: insert, renumber: renumber };
     }
   });
 })(window.AuroraDocs);
@@ -29342,7 +29107,7 @@
 
   var strings = {
     en: {
-      citations: 'Citation',
+      citations: 'Citation', citationsTitle: 'Citations',
       citationSource: 'Source',
       citationSourceLabel: 'Source text',
       citationAdd: 'Insert citation',
@@ -29352,13 +29117,10 @@
       citationLabel: 'Citation {n}',
       citationEmpty: 'Type a source first',
       citationAdded: 'Citation added',
-      citationNone: 'There are no citations yet.',
-      citationHint: 'For example: Ada Lovelace, Notes on the Analytical Engine (1843).',
-      citationEdit: 'Edit source',
-      citationRemove: 'Remove citation'
+      citationHint: 'For example: Ada Lovelace, Notes on the Analytical Engine (1843).'
     },
     de: {
-      citations: 'Quellenangabe',
+      citations: 'Quellenangabe', citationsTitle: 'Quellenangaben',
       citationSource: 'Quelle',
       citationSourceLabel: 'Quellentext',
       citationAdd: 'Quellenangabe einfügen',
@@ -29368,10 +29130,7 @@
       citationLabel: 'Quelle {n}',
       citationEmpty: 'Bitte zuerst eine Quelle eingeben',
       citationAdded: 'Quellenangabe eingefügt',
-      citationNone: 'Es gibt noch keine Quellenangaben.',
-      citationHint: 'Zum Beispiel: Ada Lovelace, Notes on the Analytical Engine (1843).',
-      citationEdit: 'Quelle bearbeiten',
-      citationRemove: 'Quellenangabe entfernen'
+      citationHint: 'Zum Beispiel: Ada Lovelace, Notes on the Analytical Engine (1843).'
     }
   };
 
@@ -29474,18 +29233,11 @@
       }
 
       ed.registerModal('citations', function (dlg) {
-        var wrap = document.createElement('div');
-        wrap.className = 'aurora-field';
-        var label = document.createElement('label');
-        label.textContent = t('citationSourceLabel');
-        label.htmlFor = 'ad-citation-' + Math.random().toString(36).slice(2, 8);
+        var kit = AuroraDocs.dialog;
         var field = document.createElement('textarea');
-        field.id = label.htmlFor;
         field.rows = 3;
         field.setAttribute('placeholder', t('citationHint'));
-        wrap.appendChild(label);
-        wrap.appendChild(field);
-        dlg.body.appendChild(wrap);
+        dlg.body.appendChild(kit.field(t('citationSourceLabel'), field));
 
         var existing = sources();
         if (existing.length) {
@@ -29496,11 +29248,8 @@
           list.className = 'ad-citation-sources';
           existing.forEach(function (item) {
             var row = document.createElement('p');
-            var button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'aurora-secondary';
             var shortText = item.text.length > 70 ? item.text.slice(0, 67) + '…' : item.text;
-            button.textContent = item.n + '. ' + shortText;
+            var button = kit.button('secondary', item.n + '. ' + shortText);
             button.setAttribute('aria-label', t('citationCite') + ': ' + item.text);
             button.addEventListener('click', function () {
               dlg.close();
@@ -29512,23 +29261,12 @@
           dlg.body.appendChild(list);
         }
 
-        var add = document.createElement('button');
-        add.type = 'button';
-        add.className = 'aurora-primary';
-        add.textContent = t('citationAdd');
-        add.addEventListener('click', function () {
+        kit.foot(dlg, t('citationAdd'), function () {
           var text = field.value.trim();
           if (!text) { field.focus(); return; }
           dlg.close();
           cite(text);
         });
-        var cancel = document.createElement('button');
-        cancel.type = 'button';
-        cancel.className = 'aurora-secondary';
-        cancel.textContent = ed.t('cancel');
-        cancel.addEventListener('click', dlg.close);
-        dlg.foot.appendChild(cancel);
-        dlg.foot.appendChild(add);
         setTimeout(function () { field.focus(); }, 0);
       });
 
@@ -29539,7 +29277,7 @@
         label: 'citations',
         icon: 'citation',
         run: function () {
-          ed.openModal('citations');
+          ed.openModal('citations', { title: 'citationsTitle' });
         }
       });
 
@@ -29584,41 +29322,29 @@
   var strings = {
     en: {
       mergeFields: 'Merge fields',
-      mergeFieldsTitle: 'Merge fields',
       mergeData: 'Fill fields',
-      mergeJsonCsv: 'Data (JSON or CSV)',
       mergeInsertField: 'Insert field',
       mergeApply: 'Fill fields',
-      mergeField: 'Field',
       mergeNone: 'No fields found in the data.',
       mergeMissing: '{count} field(s) had no value and were left as they were.',
       mergeDone: 'Fields filled',
       mergeHint: 'Paste a JSON object, or CSV with a header row and one data row.',
-      mergePreview: 'Preview',
       mergeEmpty: 'Paste JSON or CSV data first.',
-      mergeFieldLabel: 'Field name',
       mergeDataLabel: 'Merge data',
-      mergeKeep: 'Leave missing fields in place',
       mergeBadData: 'That data could not be read. Use JSON or CSV with a header row.',
       mergeNoFields: 'Insert a field first'
     },
     de: {
       mergeFields: 'Serienfelder',
-      mergeFieldsTitle: 'Serienfelder',
       mergeData: 'Felder füllen',
-      mergeJsonCsv: 'Daten (JSON oder CSV)',
       mergeInsertField: 'Feld einfügen',
       mergeApply: 'Felder füllen',
-      mergeField: 'Feld',
       mergeNone: 'Keine Felder in den Daten gefunden.',
       mergeMissing: '{count} Feld(er) hatten keinen Wert und wurden unverändert gelassen.',
       mergeDone: 'Felder gefüllt',
       mergeHint: 'Fügen Sie ein JSON-Objekt ein oder CSV mit einer Kopfzeile und einer Datenzeile.',
-      mergePreview: 'Vorschau',
       mergeEmpty: 'Bitte zuerst JSON- oder CSV-Daten einfügen.',
-      mergeFieldLabel: 'Feldname',
       mergeDataLabel: 'Seriendaten',
-      mergeKeep: 'Fehlende Felder unverändert lassen',
       mergeBadData: 'Diese Daten konnten nicht gelesen werden. Verwenden Sie JSON oder CSV mit Kopfzeile.',
       mergeNoFields: 'Bitte zuerst ein Feld einfügen'
     }
@@ -29718,7 +29444,7 @@
       }
 
       function fields(data) {
-        var source = data === undefined ? (cfg.data || SAMPLE) : data;
+        var source = data === undefined ? (cfg.data || cfg.sample || SAMPLE) : data;
         try {
           var parsed = parseData(source);
           return parsed ? Object.keys(parsed) : [];
@@ -29756,53 +29482,52 @@
         return true;
       }
 
+      /** One text with every known field replaced; an unknown field stays as it was. */
+      function apply(text, data, stats) {
+        return String(text).replace(FIELD, function (match, key) {
+          if (has(data, key)) {
+            if (stats) stats.filled += 1;
+            return String(data[key]);
+          }
+          if (stats) stats.missing[key] = 1;
+          return match;
+        });
+      }
+
       function fill(data) {
         if (!data || typeof data !== 'object') return { filled: 0, missing: 0 };
-        var filled = 0, missing = {};
+        var stats = { filled: 0, missing: {} };
         textNodes().forEach(function (node) {
           var value = node.nodeValue || '';
           if (value.indexOf('{{') < 0) return;
-          var changed = value.replace(FIELD, function (match, key) {
-            if (has(data, key)) { filled += 1; return String(data[key]); }
-            missing[key] = 1;
-            return match;
-          });
+          var changed = apply(value, data, stats);
           if (changed !== value) node.nodeValue = changed;
         });
-        var missingCount = Object.keys(missing).length;
-        if (filled) {
+        var missingCount = Object.keys(stats.missing).length;
+        if (stats.filled) {
           ed.afterEdit();
           ed.notify(t('mergeDone'), 'info');
         }
         if (missingCount) ed.notify(t('mergeMissing', { count: missingCount }), 'info');
-        return { filled: filled, missing: missingCount };
+        return { filled: stats.filled, missing: missingCount };
       }
 
       function preview(data) {
         if (!data || typeof data !== 'object') return '';
         var text = ed.getText ? ed.getText() : ed.editable.textContent;
-        return String(text).replace(FIELD, function (match, key) {
-          return has(data, key) ? String(data[key]) : match;
-        });
+        return apply(text, data, null);
       }
 
       ed.registerModal('merge-fields', function (dlg, opts) {
+        var kit = AuroraDocs.dialog;
         var options2 = opts || {};
         var mode = options2.mode === 'fill' ? 'fill' : 'insert';
-        var wrap = document.createElement('div');
-        wrap.className = 'aurora-field';
-        var label = document.createElement('label');
-        label.textContent = t('mergeDataLabel');
-        label.htmlFor = 'ad-merge-' + Math.random().toString(36).slice(2, 8);
         var field = document.createElement('textarea');
-        field.id = label.htmlFor;
         field.rows = 4;
         field.setAttribute('placeholder', t('mergeHint'));
         field.value = options2.data !== undefined ? String(options2.data)
-          : (cfg.data !== null ? String(cfg.data) : SAMPLE);
-        wrap.appendChild(label);
-        wrap.appendChild(field);
-        dlg.body.appendChild(wrap);
+          : (cfg.data !== null ? String(cfg.data) : (cfg.sample !== null ? String(cfg.sample) : SAMPLE));
+        dlg.body.appendChild(kit.field(t('mergeDataLabel'), field));
 
         var status = document.createElement('p');
         status.setAttribute('aria-live', 'polite');
@@ -29837,10 +29562,7 @@
           title.textContent = t('mergeInsertField');
           list.appendChild(title);
           keys.forEach(function (key) {
-            var button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'aurora-secondary';
-            button.textContent = '{{' + key + '}}';
+            var button = kit.button('secondary', '{{' + key + '}}');
             button.setAttribute('aria-label', t('mergeInsertField') + ': ' + key);
             button.addEventListener('click', function () {
               dlg.close();
@@ -29856,25 +29578,17 @@
         field.addEventListener('input', refresh);
         refresh();
 
-        var cancel = document.createElement('button');
-        cancel.type = 'button';
-        cancel.className = 'aurora-secondary';
-        cancel.textContent = ed.t('cancel');
-        cancel.addEventListener('click', dlg.close);
-        dlg.foot.appendChild(cancel);
-
         if (mode === 'fill') {
-          var apply = document.createElement('button');
-          apply.type = 'button';
-          apply.className = 'aurora-primary';
-          apply.textContent = t('mergeApply');
-          apply.addEventListener('click', function () {
+          kit.foot(dlg, t('mergeApply'), function () {
             var data = current();
             if (!data) { field.focus(); return; }
             dlg.close();
             fill(data);
           });
-          dlg.foot.appendChild(apply);
+        } else {
+          var cancel = kit.button('secondary', ed.t('cancel'));
+          cancel.addEventListener('click', dlg.close);
+          dlg.foot.appendChild(cancel);
         }
 
         setTimeout(function () { field.focus(); }, 0);
@@ -29887,7 +29601,7 @@
         label: 'mergeFields',
         icon: 'merge-fields',
         run: function () {
-          ed.openModal('merge-fields', { mode: 'insert' });
+          ed.openModal('merge-fields', { title: 'mergeFields', mode: 'insert' });
         }
       });
 
@@ -29898,7 +29612,7 @@
         label: 'mergeData',
         icon: 'merge-fields',
         run: function () {
-          ed.openModal('merge-fields', { mode: 'fill' });
+          ed.openModal('merge-fields', { title: 'mergeFields', mode: 'fill' });
         }
       });
 
@@ -29936,20 +29650,18 @@
 
   var strings = {
     en: {
-      ebook: 'EPUB / ODT', ebookEpub: 'Export EPUB', ebookOdt: 'Export ODT',
+      ebookEpub: 'Export EPUB', ebookOdt: 'Export ODT',
       ebookWorking: 'Building the file…', ebookDone: 'File saved',
       ebookFailed: 'The file could not be built: {message}',
       ebookNoContent: 'The document is empty.',
-      ebookImagesSkipped: '{count} picture(s) were left out because they could not be read.',
-      ebookTitle: 'Book title', ebookAuthor: 'Author', ebookLanguage: 'Language'
+      ebookImagesSkipped: '{count} picture(s) were left out because they could not be read.'
     },
     de: {
-      ebook: 'EPUB / ODT', ebookEpub: 'EPUB exportieren', ebookOdt: 'ODT exportieren',
+      ebookEpub: 'EPUB exportieren', ebookOdt: 'ODT exportieren',
       ebookWorking: 'Datei wird erstellt…', ebookDone: 'Datei gespeichert',
       ebookFailed: 'Die Datei konnte nicht erstellt werden: {message}',
       ebookNoContent: 'Das Dokument ist leer.',
-      ebookImagesSkipped: '{count} Bild(er) wurden ausgelassen, weil sie nicht gelesen werden konnten.',
-      ebookTitle: 'Buchtitel', ebookAuthor: 'Autor', ebookLanguage: 'Sprache'
+      ebookImagesSkipped: '{count} Bild(er) wurden ausgelassen, weil sie nicht gelesen werden konnten.'
     }
   };
 
@@ -30050,10 +29762,10 @@
 
   /* ---------- text and XML ---------- */
 
+  // The core's escaping helper, which escapes the same five characters. It writes the apostrophe
+  // as &#39;, a numeric reference that XML reads as &apos;.
   function esc(value) {
-    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c];
-    });
+    return AuroraDocs.dialog.escape(value);
   }
 
   function cleanXml(value) {
@@ -30512,8 +30224,8 @@
         return { title: title, author: String(opts.author || '').trim(), lang: lang, styles: String(opts.styles || '') };
       }
 
-      function build(kind) {
-        var meta = metadata();
+      function build(kind, meta) {
+        meta = meta || metadata();
         var root = parseRoot(ed.getHTML());
         if (!hasContent(root)) return Promise.reject(new Error(t('ebookNoContent')));
         lastSkipped = 0;
@@ -30540,12 +30252,13 @@
 
       function save(kind) {
         if (kind !== 'odt') kind = 'epub';
+        var meta = metadata();
         ed.notify(t('ebookWorking'), 'info', 1500);
-        return build(kind).then(function (bytes) {
+        return build(kind, meta).then(function (bytes) {
           var mime = kind === 'odt'
             ? 'application/vnd.oasis.opendocument.text'
             : 'application/epub+zip';
-          var name = slug(metadata().title) + '.' + (kind === 'odt' ? 'odt' : 'epub');
+          var name = slug(meta.title) + '.' + (kind === 'odt' ? 'odt' : 'epub');
           var url = URL.createObjectURL(new Blob([bytes], { type: mime }));
           var link = document.createElement('a');
           link.href = url;
@@ -30573,15 +30286,9 @@
       });
 
       return {
-        buildEpub: function () {
-          var meta = metadata();
-          var root = parseRoot(ed.getHTML());
-          if (!hasContent(root)) return Promise.reject(new Error(t('ebookNoContent')));
-          lastSkipped = 0;
-          return buildEpub(meta, root);
-        },
+        buildEpub: function () { return build('epub'); },
         buildOdt: function () { return build('odt'); },
-        download: function (kind) { return save(kind); }
+        download: save
       };
     },
 
@@ -30653,7 +30360,6 @@
     init: function (ed, options) {
       var cfg = Object.assign({ defaultType: 'note' }, options || {});
       var t = function (k) { return ed.t(k); };
-      var seq = 0;
 
       function typeOf(name) {
         return TYPES[name] ? name : 'note';
@@ -30727,55 +30433,24 @@
         return box;
       }
 
-      function field(id, labelText, control) {
-        var wrap = document.createElement('div');
-        wrap.className = 'aurora-field';
-        var label = document.createElement('label');
-        label.setAttribute('for', id);
-        label.textContent = labelText;
-        control.id = id;
-        wrap.appendChild(label);
-        wrap.appendChild(control);
-        return wrap;
-      }
-
       ed.registerModal('callouts', function (api) {
-        var n = ++seq;
-        var select = document.createElement('select');
+        var kit = AuroraDocs.dialog;
         var names = Object.keys(TYPES);
-        for (var i = 0; i < names.length; i++) {
-          var opt = document.createElement('option');
-          opt.value = names[i];
-          opt.textContent = t(TYPES[names[i]].label);
-          if (names[i] === typeOf(cfg.defaultType)) opt.selected = true;
-          select.appendChild(opt);
-        }
-        var title = document.createElement('input');
-        title.type = 'text';
-        title.setAttribute('aria-label', t('calloutTitle'));
+        var options = names.map(function (name) { return [name, t(TYPES[name].label)]; });
+        var select = kit.select(options, null, typeOf(cfg.defaultType));
+        var title = kit.input('text', '', { 'aria-label': t('calloutTitle') });
         var body = document.createElement('textarea');
         body.rows = 3;
         body.setAttribute('aria-label', t('calloutBody'));
 
-        api.body.appendChild(field('ad-callout-type-' + n, t('calloutType'), select));
-        api.body.appendChild(field('ad-callout-title-' + n, t('calloutTitle'), title));
-        api.body.appendChild(field('ad-callout-body-' + n, t('calloutBody'), body));
+        api.body.appendChild(kit.field(t('calloutType'), select));
+        api.body.appendChild(kit.field(t('calloutTitle'), title));
+        api.body.appendChild(kit.field(t('calloutBody'), body));
 
-        var add = document.createElement('button');
-        add.type = 'button';
-        add.className = 'aurora-primary';
-        add.textContent = t('calloutInsert');
-        add.addEventListener('click', function () {
+        kit.foot(api, t('calloutInsert'), function () {
           api.close();
           insert(select.value, title.value, body.value);
         });
-        var cancel = document.createElement('button');
-        cancel.type = 'button';
-        cancel.className = 'aurora-secondary';
-        cancel.textContent = ed.t('cancel');
-        cancel.addEventListener('click', api.close);
-        api.foot.appendChild(cancel);
-        api.foot.appendChild(add);
         setTimeout(function () { select.focus(); }, 0);
       });
 
@@ -30787,7 +30462,7 @@
 
       ed.addCommand({
         name: 'callouts', group: 'insert', type: 'button', label: 'callouts', icon: 'callouts',
-        run: function () { ed.openModal('callouts'); }
+        run: function () { ed.openModal('callouts', { title: 'callouts' }); }
       });
 
       return {
@@ -30822,18 +30497,14 @@
   var strings = {
     en: {
       collapsible: 'Collapsible section',
-      collapsibleSummary: 'Summary',
       collapsibleDefault: 'Details',
       collapsibleBody: 'Type the hidden text.',
-      collapsibleInsert: 'Wrap in collapsible section',
       collapsibleInserted: 'Section wrapped'
     },
     de: {
       collapsible: 'Einklappbarer Abschnitt',
-      collapsibleSummary: 'Zusammenfassung',
       collapsibleDefault: 'Details',
       collapsibleBody: 'Den verborgenen Text hier eingeben.',
-      collapsibleInsert: 'In einklappbaren Abschnitt setzen',
       collapsibleInserted: 'Abschnitt eingeklappt'
     }
   };
@@ -30873,25 +30544,24 @@
         return t('collapsibleDefault');
       }
 
-      function startRangeAt(el) {
-        var r = document.createRange();
-        r.setStart(el, 0);
-        r.collapse(true);
-        ed._setSelectionRange(r);
+      /** A details element with its summary, open so the writer can edit it. */
+      function detailsBlock(summary) {
+        var details = document.createElement('details');
+        details.className = 'ad-collapsible';
+        details.open = true;
+        var head = document.createElement('summary');
+        head.textContent = summary;
+        details.appendChild(head);
+        return details;
       }
 
       /** An empty details block, placed after the block at the caret or at the end. */
       function insertEmpty(summary) {
         var range = ed._currentRange() || ed._restoreRange();
         var block = range ? blockAt(range.startContainer) : null;
-        var details = document.createElement('details');
-        details.className = 'ad-collapsible';
-        details.open = true;
-        var head = document.createElement('summary');
-        head.textContent = summary || cfg.summary || t('collapsibleDefault');
+        var details = detailsBlock(summary || cfg.summary || t('collapsibleDefault'));
         var p = document.createElement('p');
         p.textContent = t('collapsibleBody');
-        details.appendChild(head);
         details.appendChild(p);
         if (block && block.parentNode) block.parentNode.insertBefore(details, block.nextSibling);
         else ed.editable.appendChild(details);
@@ -30925,12 +30595,8 @@
         }
         if (!blocks.length) return insertEmpty(summary);
 
-        var details = document.createElement('details');
-        details.className = 'ad-collapsible';
-        details.open = true;
-        var head = document.createElement('summary');
-        head.textContent = summaryFor(first, summary);
-        details.appendChild(head);
+        var details = detailsBlock(summaryFor(first, summary));
+        var head = details.firstChild;
         parent.insertBefore(details, first);
         for (var i = 0; i < blocks.length; i++) details.appendChild(blocks[i]);
 
@@ -30978,7 +30644,9 @@
  *        title="{&quot;title&quot;:&quot;Sales&quot;,&quot;type&quot;:&quot;bar&quot;,&quot;rows&quot;:[...]}">
  *
  * The title attribute keeps the data and the type, so a host can read the chart back. The alt
- * text names the type, the title and every value.
+ * text names the type, the title and every value. The dialog can add the numbers as a
+ * <table class="ad-chart-data"> in the same block as the picture, so a reader that drops the
+ * image still gets the values and one undo removes both.
  *
  * Options:
  *   type: 'bar' | 'line'     default chart type
@@ -31002,6 +30670,7 @@
       chartBadNumber: 'The value for {label} is not a number.',
       chartNoTable: 'Put the caret in a table, or type the data.', chartReadTable: 'Read the table',
       chartRows: 'Use at most {max} rows.', chartInserted: 'Chart inserted',
+      chartTable: 'Add the data as a table', chartDataLabel: 'Label', chartDataValue: 'Value',
       chartFailed: 'The chart could not be drawn in this browser.'
     },
     de: {
@@ -31013,7 +30682,8 @@
       chartBadNumber: 'Der Wert für {label} ist keine Zahl.',
       chartNoTable: 'Setzen Sie den Cursor in eine Tabelle oder geben Sie die Daten ein.',
       chartReadTable: 'Tabelle lesen', chartRows: 'Verwenden Sie höchstens {max} Zeilen.',
-      chartInserted: 'Diagramm eingefügt',
+      chartInserted: 'Diagramm eingefügt', chartTable: 'Daten als Tabelle einfügen',
+      chartDataLabel: 'Bezeichnung', chartDataValue: 'Wert',
       chartFailed: 'Das Diagramm konnte in diesem Browser nicht gezeichnet werden.'
     }
   };
@@ -31144,7 +30814,6 @@
         ctx.lineTo(left + plotW, top + plotH);
         ctx.stroke();
         if (baseline !== top + plotH) {
-          ctx.strokeStyle = '#9ca3af';
           ctx.beginPath();
           ctx.moveTo(left, baseline);
           ctx.lineTo(left + plotW, baseline);
@@ -31210,8 +30879,42 @@
         return { dataUrl: dataUrl, alt: altText(rows, kind, title), rows: rows, type: kind };
       }
 
-      /** Inserts the drawn picture at the caret, with its data in the title attribute. */
-      function insertRows(rows, type, title) {
+      /** The numbers under the picture: one header row and one row per value. */
+      function dataTable(rows) {
+        var table = document.createElement('table');
+        table.className = 'ad-chart-data';
+        var head = document.createElement('thead');
+        var headRow = document.createElement('tr');
+        var names = [t('chartDataLabel'), t('chartDataValue')], i;
+        for (i = 0; i < names.length; i++) {
+          var th = document.createElement('th');
+          th.setAttribute('scope', 'col');
+          th.textContent = names[i];
+          headRow.appendChild(th);
+        }
+        head.appendChild(headRow);
+        table.appendChild(head);
+        var body = document.createElement('tbody');
+        for (i = 0; i < rows.length; i++) {
+          var row = document.createElement('tr');
+          var label = document.createElement('td');
+          var value = document.createElement('td');
+          label.textContent = rows[i].label;
+          value.textContent = String(rows[i].value);
+          row.appendChild(label);
+          row.appendChild(value);
+          body.appendChild(row);
+        }
+        table.appendChild(body);
+        return table;
+      }
+
+      /**
+       * Inserts the drawn picture at the caret, with its data in the title attribute. With
+       * `withTable` the picture goes into one block with the data table, so a single undo
+       * removes the chart and its numbers together.
+       */
+      function insertRows(rows, type, title, withTable) {
         var drawn = draw(rows, type, title);
         if (!drawn) { ed.notify(t('chartFailed'), 'error'); return false; }
         var img = document.createElement('img');
@@ -31222,40 +30925,30 @@
         img.setAttribute('height', String(cfg.height));
         img.setAttribute('title', JSON.stringify({ title: String(title || ''), type: drawn.type, rows: drawn.rows }));
         ed._restoreRange();
-        ed.insertNode(img);
+        if (withTable) {
+          var block = document.createElement('div');
+          block.className = 'ad-chart-block';
+          block.appendChild(img);
+          block.appendChild(dataTable(drawn.rows));
+          ed.insertNode(block);
+        } else {
+          ed.insertNode(img);
+        }
         ed.notify(t('chartInserted'), 'ok', 1500);
         return true;
       }
 
       ed.registerModal('chart', function (dlg, opts) {
+        var kit = AuroraDocs.dialog;
         var table = opts && opts.table;
         var id = 'ad-chart-' + (++seq);
         var wrap = document.createElement('div');
 
-        var typeLabel = document.createElement('label');
-        typeLabel.textContent = t('chartType');
-        typeLabel.htmlFor = id + '-type';
-        var type = document.createElement('select');
-        type.id = id + '-type';
-        [['bar', t('chartBar')], ['line', t('chartLine')]].forEach(function (pair) {
-          var option = document.createElement('option');
-          option.value = pair[0];
-          option.textContent = pair[1];
-          type.appendChild(option);
-        });
-        type.value = cfg.type === 'line' ? 'line' : 'bar';
+        var type = kit.select([['bar', t('chartBar')], ['line', t('chartLine')]],
+          { id: id + '-type' }, cfg.type === 'line' ? 'line' : 'bar');
 
-        var titleLabel = document.createElement('label');
-        titleLabel.textContent = t('chartTitle');
-        titleLabel.htmlFor = id + '-title';
-        var title = document.createElement('input');
-        title.type = 'text';
-        title.id = id + '-title';
-        title.value = '';
+        var title = kit.input('text', '', { id: id + '-title' });
 
-        var dataLabel = document.createElement('label');
-        dataLabel.textContent = t('chartData');
-        dataLabel.htmlFor = id + '-data';
         var data = document.createElement('textarea');
         data.id = id + '-data';
         data.rows = 7;
@@ -31270,76 +30963,56 @@
         error.setAttribute('role', 'alert');
         error.hidden = true;
 
-        function fillFromTable(source) {
-          if (!source) { ed.notify(t('chartNoTable'), 'error'); return; }
-          var rows = fromTable(source);
-          if (!rows.length) { ed.notify(t('chartNoTable'), 'error'); return; }
+        /** Reads a table into the data box; `quiet` skips the notice when the dialog opens. */
+        function fillFromTable(source, quiet) {
+          var rows = source ? fromTable(source) : [];
+          if (!rows.length) {
+            if (!quiet) ed.notify(t('chartNoTable'), 'error');
+            return;
+          }
           data.value = rows.map(function (row) { return row.label + ', ' + row.value; }).join('\n');
           error.hidden = true;
         }
 
-        var read = document.createElement('button');
-        read.type = 'button';
-        read.className = 'aurora-secondary';
-        read.textContent = t('chartReadTable');
+        var read = kit.button('secondary', t('chartReadTable'));
         read.addEventListener('click', function () { fillFromTable(table || tableAtCaret(ed)); });
 
-        wrap.appendChild(typeLabel);
-        wrap.appendChild(type);
-        wrap.appendChild(titleLabel);
-        wrap.appendChild(title);
-        wrap.appendChild(dataLabel);
-        wrap.appendChild(data);
+        var tableBox = kit.checkbox(t('chartTable'), false);
+
+        wrap.appendChild(kit.field(t('chartType'), type));
+        wrap.appendChild(kit.field(t('chartTitle'), title));
+        wrap.appendChild(kit.field(t('chartData'), data));
         wrap.appendChild(hint);
         wrap.appendChild(read);
+        wrap.appendChild(tableBox.el);
         wrap.appendChild(error);
         dlg.body.appendChild(wrap);
 
-        if (table) {
-          var initial = fromTable(table);
-          data.value = initial.map(function (row) { return row.label + ', ' + row.value; }).join('\n');
+        if (table) fillFromTable(table, true);
+
+        function fail(message) {
+          error.textContent = message;
+          error.hidden = false;
         }
 
-        var cancel = document.createElement('button');
-        cancel.type = 'button';
-        cancel.className = 'aurora-secondary';
-        cancel.textContent = ed.t('cancel');
-        cancel.addEventListener('click', dlg.close);
-
-        var insert = document.createElement('button');
-        insert.type = 'button';
-        insert.className = 'aurora-primary';
-        insert.textContent = t('chartInsert');
-        insert.addEventListener('click', function () {
+        kit.foot(dlg, t('chartInsert'), function () {
           var parsed = fromText(data.value);
-          if (!parsed.rows.length) {
-            error.textContent = parsed.bad ? t('chartBadNumber', { label: parsed.bad }) : t('chartEmpty');
-            error.hidden = false;
-            data.focus();
-            return;
-          }
-          if (parsed.bad) {
-            error.textContent = t('chartBadNumber', { label: parsed.bad });
-            error.hidden = false;
-            return;
-          }
+          if (parsed.bad) { fail(t('chartBadNumber', { label: parsed.bad })); data.focus(); return; }
+          if (!parsed.rows.length) { fail(t('chartEmpty')); data.focus(); return; }
           dlg.close();
-          insertRows(parsed.rows, type.value, title.value.trim());
+          insertRows(parsed.rows, type.value, title.value.trim(), tableBox.input.checked);
         });
-
-        dlg.foot.appendChild(cancel);
-        dlg.foot.appendChild(insert);
       });
 
       ed.addCommand({
         name: 'chart', group: 'insert', type: 'button', label: 'chart', icon: 'chart',
-        run: function (editor) { editor.openModal('chart', { table: tableAtCaret(editor) }); }
+        run: function (editor) { editor.openModal('chart', { title: 'chartInsert', table: tableAtCaret(editor) }); }
       });
 
       return {
         fromTable: fromTable,
         draw: draw,
-        insert: function () { ed.openModal('chart', { table: tableAtCaret(ed) }); }
+        insert: function () { ed.openModal('chart', { title: 'chartInsert', table: tableAtCaret(ed) }); }
       };
     }
   });
@@ -31380,7 +31053,6 @@
       glossaryInserted: 'Term marked',
       glossaryBuilt: 'Glossary built',
       glossaryAskTerm: 'Type the term first',
-      glossaryListLabel: 'Glossary terms',
       glossaryDefinitionShort: 'Definition'
     },
     de: {
@@ -31394,7 +31066,6 @@
       glossaryInserted: 'Begriff markiert',
       glossaryBuilt: 'Glossar erstellt',
       glossaryAskTerm: 'Bitte zuerst den Begriff eingeben',
-      glossaryListLabel: 'Glossarbegriffe',
       glossaryDefinitionShort: 'Definition'
     }
   };
@@ -31520,59 +31191,26 @@
       }
 
       ed.registerModal('glossary', function (api) {
+        var kit = AuroraDocs.dialog;
         var range = ed._currentRange();
         var existing = termAt(range);
         var selected = selectionText();
 
-        var wrap = document.createElement('div');
-        var termWrap = document.createElement('div');
-        var termLabel = document.createElement('label');
-        termLabel.textContent = t('glossaryTerm');
-        termLabel.htmlFor = 'ad-glossary-term-' + Math.random().toString(36).slice(2, 8);
-        var termInput = document.createElement('input');
-        termInput.type = 'text';
-        termInput.id = termLabel.htmlFor;
-        termInput.value = existing ? existing.textContent : selected;
-        termInput.setAttribute('aria-label', t('glossaryTerm'));
-        termWrap.appendChild(termLabel);
-        termWrap.appendChild(termInput);
-
-        var defWrap = document.createElement('div');
-        var defLabel = document.createElement('label');
-        defLabel.textContent = t('glossaryDefinition');
-        defLabel.htmlFor = 'ad-glossary-def-' + Math.random().toString(36).slice(2, 8);
+        var termInput = kit.input('text', existing ? existing.textContent : selected, { 'aria-label': t('glossaryTerm') });
         var defInput = document.createElement('textarea');
-        defInput.id = defLabel.htmlFor;
         defInput.rows = 3;
         defInput.value = existing ? existing.getAttribute('title') || '' : '';
         defInput.setAttribute('aria-label', t('glossaryDefinition'));
-        defWrap.appendChild(defLabel);
-        defWrap.appendChild(defInput);
+        api.body.appendChild(kit.field(t('glossaryTerm'), termInput));
+        api.body.appendChild(kit.field(t('glossaryDefinition'), defInput));
 
-        wrap.appendChild(termWrap);
-        wrap.appendChild(defWrap);
-        api.body.appendChild(wrap);
-
-        var cancel = document.createElement('button');
-        cancel.type = 'button';
-        cancel.className = 'aurora-secondary';
-        cancel.textContent = ed.t('cancel');
-        cancel.addEventListener('click', api.close);
-
-        var buildButton = document.createElement('button');
-        buildButton.type = 'button';
-        buildButton.className = 'aurora-secondary';
-        buildButton.textContent = t('glossaryBuild');
+        var buildButton = kit.button('secondary', t('glossaryBuild'));
         buildButton.addEventListener('click', function () {
           api.close();
           build();
         });
 
-        var markButton = document.createElement('button');
-        markButton.type = 'button';
-        markButton.className = 'aurora-primary';
-        markButton.textContent = t('glossaryMark');
-        markButton.addEventListener('click', function () {
+        kit.foot(api, t('glossaryMark'), function () {
           if (!termInput.value.trim()) {
             termInput.focus();
             return;
@@ -31580,10 +31218,8 @@
           api.close();
           if (mark(termInput.value, defInput.value)) ed.notify(t('glossaryInserted'), 'ok', 1500);
         });
-
-        api.foot.appendChild(cancel);
-        api.foot.appendChild(buildButton);
-        api.foot.appendChild(markButton);
+        // The mark button is the primary one; Build glossary sits before it.
+        api.foot.insertBefore(buildButton, api.foot.lastChild);
         setTimeout(function () { termInput.focus(); termInput.select(); }, 0);
       });
 
@@ -31642,14 +31278,12 @@
     en: {
       codeHighlight: 'Highlight code', codeHighlightClear: 'Clear highlighting',
       codeHighlighted: 'Code highlighted', codeCleared: 'Highlighting cleared',
-      codeNoBlocks: 'There are no code blocks on this page.', codeLanguage: 'Language',
-      codeAuto: 'Detect'
+      codeNoBlocks: 'There are no code blocks on this page.'
     },
     de: {
       codeHighlight: 'Code hervorheben', codeHighlightClear: 'Hervorhebung entfernen',
       codeHighlighted: 'Code hervorgehoben', codeCleared: 'Hervorhebung entfernt',
-      codeNoBlocks: 'Auf dieser Seite gibt es keine Codeblöcke.', codeLanguage: 'Sprache',
-      codeAuto: 'Erkennen'
+      codeNoBlocks: 'Auf dieser Seite gibt es keine Codeblöcke.'
     }
   };
 
@@ -31668,13 +31302,13 @@
     javascript: 'break case catch class const continue debugger default delete do else export extends finally for function if import in instanceof let new return super switch this throw try typeof var void while with yield async await of static get set true false null undefined',
     python: 'and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield True False None',
     sql: 'select from where insert into values update set delete create table alter drop join left right inner outer on group by order having limit offset union all as and or not null is like between distinct case when then else end primary key foreign references default index view',
-    shell: 'if then else elif fi for while do done case esac function in return exit export local readonly echo cd pwd test'
+    shell: 'if then else elif fi for while do done case esac function in return exit export local readonly'
   };
 
   var BUILTINS = {
     javascript: 'console document window Math JSON Object Array String Number Boolean Promise Date RegExp Error Map Set Symbol parseInt parseFloat isNaN require module exports',
     python: 'print len range str int float list dict set tuple open enumerate zip map filter sum min max abs sorted type isinstance super self',
-    shell: 'echo cd pwd export source read test printf'
+    shell: 'echo cd pwd test source read printf'
   };
 
   /** One pass of anchored rules; the first match at the caret wins, everything else is plain. */
@@ -31682,7 +31316,6 @@
     var word = function (list, cls, flags) {
       return { re: new RegExp('^\\b(?:' + list.replace(/ /g, '|') + ')\\b', flags || ''), cls: cls };
     };
-    var triple = /^(?:"""[\s\S]*?"""|'''[\s\S]*?''')/;
     if (language === 'javascript') {
       return [
         { re: /^\/\/[^\n]*/, cls: 'comment' },
@@ -31722,7 +31355,7 @@
     if (language === 'python') {
       return [
         { re: /^#[^\n]*/, cls: 'comment' },
-        { re: triple, cls: 'string' },
+        { re: /^(?:"""[\s\S]*?"""|'''[\s\S]*?''')/, cls: 'string' },
         { re: /^(?:[rRbBuUfF]{0,2})(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')/, cls: 'string' },
         word(KEYWORDS.python, 'keyword'),
         word(BUILTINS.python, 'builtin'),
@@ -31922,12 +31555,9 @@
       docPropsVersion: 'Version',
       docPropsInsert: 'Insert properties',
       docPropsRefresh: 'Refresh properties',
-      docPropsRefreshButton: 'Refresh',
       docPropsInserted: 'Properties inserted',
       docPropsUpdated: 'Properties updated',
-      docPropsEmpty: 'The document has no properties table yet.',
-      docPropsLabel: 'Properties table',
-      docPropsTable: 'Document'
+      docPropsEmpty: 'The document has no properties table yet.'
     },
     de: {
       docProperties: 'Dokumenteigenschaften',
@@ -31937,12 +31567,9 @@
       docPropsVersion: 'Version',
       docPropsInsert: 'Eigenschaften einfügen',
       docPropsRefresh: 'Eigenschaften aktualisieren',
-      docPropsRefreshButton: 'Aktualisieren',
       docPropsInserted: 'Eigenschaften eingefügt',
       docPropsUpdated: 'Eigenschaften aktualisiert',
-      docPropsEmpty: 'Das Dokument hat noch keine Eigenschaftstabelle.',
-      docPropsLabel: 'Eigenschaftstabelle',
-      docPropsTable: 'Dokument'
+      docPropsEmpty: 'Das Dokument hat noch keine Eigenschaftstabelle.'
     }
   };
 
@@ -31995,22 +31622,17 @@
         return defaults();
       }
 
+      // The table's look is the stylesheet's `.ad-props` rules, so the cells carry no style.
       function cell(text, header) {
         var el = document.createElement(header ? 'th' : 'td');
         if (header) el.setAttribute('scope', 'row');
         el.textContent = text;
-        el.style.border = '1px solid #999';
-        el.style.padding = '3px 8px';
-        el.style.textAlign = 'left';
         return el;
       }
 
       function build(data) {
         var table = document.createElement('table');
         table.className = 'ad-props';
-        table.setAttribute('title', JSON.stringify(data));
-        table.style.borderCollapse = 'collapse';
-        table.style.margin = '10px 0';
         var tbody = document.createElement('tbody');
         table.appendChild(tbody);
         fill(table, tbody, data);
@@ -32104,30 +31726,17 @@
           { key: 'version', label: 'docPropsVersion' }
         ];
 
-        var wrap = document.createElement('div');
-        wrap.className = 'aurora-field';
+        var kit = AuroraDocs.dialog;
         var inputs = {};
 
-        fields.forEach(function (field, index) {
-          var label = document.createElement('label');
-          label.textContent = t(field.label);
-          var input = document.createElement('input');
-          input.type = 'text';
-          input.id = 'aurora-prop-' + index + '-' + Math.random().toString(36).slice(2, 8);
-          label.htmlFor = input.id;
-          input.value = start[field.key] || '';
-          if (field.key === 'date') input.placeholder = today();
-          wrap.appendChild(label);
-          wrap.appendChild(input);
+        fields.forEach(function (field) {
+          var attrs = field.key === 'date' ? { placeholder: today() } : null;
+          var input = kit.input('text', start[field.key] || '', attrs);
+          dlg.body.appendChild(kit.field(t(field.label), input));
           inputs[field.key] = input;
         });
-        dlg.body.appendChild(wrap);
 
-        var insertBtn = document.createElement('button');
-        insertBtn.type = 'button';
-        insertBtn.className = 'aurora-primary';
-        insertBtn.textContent = t('docPropsInsert');
-        insertBtn.addEventListener('click', function () {
+        kit.foot(dlg, t('docPropsInsert'), function () {
           var data = {};
           for (var key in inputs) {
             if (Object.prototype.hasOwnProperty.call(inputs, key)) data[key] = inputs[key].value;
@@ -32135,15 +31744,6 @@
           dlg.close();
           insert(data);
         });
-
-        var cancel = document.createElement('button');
-        cancel.type = 'button';
-        cancel.className = 'aurora-secondary';
-        cancel.textContent = ed.t('cancel');
-        cancel.addEventListener('click', dlg.close);
-
-        dlg.foot.appendChild(cancel);
-        dlg.foot.appendChild(insertBtn);
         setTimeout(function () { inputs.title.focus(); inputs.title.select(); }, 0);
       });
 
@@ -32189,10 +31789,10 @@
       styleCheckWordy: 'This phrase is wordy: “{phrase}”. Use “{better}”.',
       styleCheckWeasel: 'This word weakens the sentence: “{word}”.',
       styleCheckDoubleSpace: 'There are two spaces here.',
-      styleCheckGoTo: 'Go to', styleCheckClose: 'Close', styleCheckAll: 'All',
+      styleCheckGoTo: 'Go to', styleCheckClose: 'Close',
       styleCheckLabel: 'Style report',
-      styleCheckServerFailed: 'The LanguageTool server did not answer: {message}',
-      styleCheckPassiveWord: 'passive voice', styleCheckWords: 'Words'
+      styleEnglishOnly: 'The rules check English text.',
+      styleCheckServerFailed: 'The LanguageTool server did not answer: {message}'
     },
     de: {
       styleCheck: 'Stilprüfung', styleCheckRunning: 'Stil wird geprüft…',
@@ -32202,10 +31802,10 @@
       styleCheckWordy: 'Diese Wendung ist weitschweifig: „{phrase}“. Nutzen Sie „{better}“.',
       styleCheckWeasel: 'Dieses Wort schwächt den Satz: „{word}“.',
       styleCheckDoubleSpace: 'Hier stehen zwei Leerzeichen.',
-      styleCheckGoTo: 'Dorthin', styleCheckClose: 'Schließen', styleCheckAll: 'Alle',
+      styleCheckGoTo: 'Dorthin', styleCheckClose: 'Schließen',
       styleCheckLabel: 'Stilbericht',
-      styleCheckServerFailed: 'Der LanguageTool-Server hat nicht geantwortet: {message}',
-      styleCheckPassiveWord: 'Passiv', styleCheckWords: 'Wörter'
+      styleEnglishOnly: 'Die Regeln prüfen englischen Text.',
+      styleCheckServerFailed: 'Der LanguageTool-Server hat nicht geantwortet: {message}'
     }
   };
 
@@ -32247,8 +31847,6 @@
       var renderReport = null;
       var serverNote = '';
       var running = false;
-
-      function push(list, finding) { list.push(finding); }
 
       function blockRange(block, start, end) {
         var walker = document.createTreeWalker(block, 4, null, false);
@@ -32332,7 +31930,7 @@
             var end = start + sentence.length;
             var words = sentence.split(/\s+/).length;
             if (words > opts.maxSentence) {
-              push(out, {
+              out.push({
                 kind: 'long', message: t('styleCheckLong', { count: words, max: opts.maxSentence }),
                 text: sentence, block: block, start: start, end: end
               });
@@ -32342,7 +31940,7 @@
           if (opts.passive) {
             PASSIVE.lastIndex = 0;
             while ((match = PASSIVE.exec(text)) !== null) {
-              push(out, {
+              out.push({
                 kind: 'passive', message: t('styleCheckPassive'),
                 text: match[0], block: block, start: match.index, end: match.index + match[0].length
               });
@@ -32354,7 +31952,7 @@
             for (w = 0; w < WORDY.length; w++) {
               var phrase = WORDY[w][0], at = lower.indexOf(phrase);
               while (at !== -1) {
-                push(out, {
+                out.push({
                   kind: 'wordy', message: t('styleCheckWordy', { phrase: text.substr(at, phrase.length), better: WORDY[w][1] }),
                   text: text.substr(at, phrase.length), block: block, start: at, end: at + phrase.length
                 });
@@ -32366,7 +31964,7 @@
           if (opts.weasel) {
             WEASEL.lastIndex = 0;
             while ((match = WEASEL.exec(text)) !== null) {
-              push(out, {
+              out.push({
                 kind: 'weasel', message: t('styleCheckWeasel', { word: match[0] }),
                 text: match[0], block: block, start: match.index, end: match.index + match[0].length
               });
@@ -32375,7 +31973,7 @@
 
           var spaces = /  +/g;
           while ((match = spaces.exec(text)) !== null) {
-            push(out, {
+            out.push({
               kind: 'space', message: t('styleCheckDoubleSpace'),
               text: match[0], block: block, start: match.index, end: match.index + match[0].length
             });
@@ -32388,13 +31986,10 @@
       function serverFindings() {
         if (!opts.endpoint) return Promise.resolve([]);
         var map = globalMap();
-        return fetch(opts.endpoint, {
+        return AuroraDocs.fetchJson(opts.endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ text: map.text, language: opts.language || 'en' })
-        }).then(function (res) {
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          return res.json();
         }).then(function (data) {
           var matches = data && data.matches || [], out = [], i;
           for (i = 0; i < matches.length; i++) {
@@ -32410,11 +32005,6 @@
           }
           return out;
         });
-      }
-
-      function messageFor(finding) {
-        if (finding.message) return finding.message;
-        return String(finding.text || '');
       }
 
       function statusText() {
@@ -32456,7 +32046,11 @@
       }
 
       ed.registerModal('style-check', function (api) {
-        var wrap = document.createElement('div');
+        // The word lists are English, so a German report is empty rather than clean.
+        var english = document.createElement('p');
+        english.className = 'aurora-field-hint';
+        english.textContent = t('styleEnglishOnly');
+        api.body.appendChild(english);
         var status = document.createElement('p');
         var note = document.createElement('p');
         var list = document.createElement('ol');
@@ -32464,15 +32058,11 @@
         note.setAttribute('role', 'alert');
         note.hidden = true;
         list.className = 'ad-style-list';
-        wrap.appendChild(status);
-        wrap.appendChild(note);
-        wrap.appendChild(list);
-        api.body.appendChild(wrap);
+        api.body.appendChild(status);
+        api.body.appendChild(note);
+        api.body.appendChild(list);
 
-        var close = document.createElement('button');
-        close.type = 'button';
-        close.className = 'aurora-secondary';
-        close.textContent = t('styleCheckClose');
+        var close = AuroraDocs.dialog.button('secondary', t('styleCheckClose'));
         close.addEventListener('click', api.close);
         api.foot.appendChild(close);
 
@@ -32487,8 +32077,9 @@
               var item = document.createElement('li');
               var text = document.createElement('p');
               var message = document.createElement('p');
+              var msg = finding.message ? finding.message : String(finding.text || '');
               message.className = 'aurora-field-hint';
-              message.textContent = messageFor(finding);
+              message.textContent = msg;
               text.textContent = finding.text ? '“' + finding.text + '”' : '';
               item.appendChild(text);
               item.appendChild(message);
@@ -32496,7 +32087,7 @@
                 var go = document.createElement('button');
                 go.type = 'button';
                 go.textContent = t('styleCheckGoTo');
-                go.setAttribute('aria-label', t('styleCheckGoTo') + ': ' + messageFor(finding));
+                go.setAttribute('aria-label', t('styleCheckGoTo') + ': ' + msg);
                 go.addEventListener('click', function () { goTo(index); });
                 item.appendChild(go);
               }

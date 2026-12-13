@@ -63,6 +63,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       formsTemplateContact: 'Contact form',
       formsTemplateSignup: 'Sign-up form',
       formsTemplateSurvey: 'Survey',
+      formsTitle: 'Insert form',
       formsApplyTemplate: 'Apply template',
       formsDraft: 'Unsaved draft',
       formsDraftHint: 'An unsaved form draft was found on this device.',
@@ -197,6 +198,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       formsTemplateContact: 'Kontaktformular',
       formsTemplateSignup: 'Anmeldeformular',
       formsTemplateSurvey: 'Umfrage',
+      formsTitle: 'Formular einfügen',
       formsApplyTemplate: 'Vorlage anwenden',
       formsDraft: 'Ungespeicherter Entwurf',
       formsDraftHint: 'Auf diesem Gerät wurde ein ungespeicherter Formularentwurf gefunden.',
@@ -387,10 +389,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     return el;
   }
 
+  /** The shared escaping helper: `&`, `<`, `>`, `"` and `'`, for an attribute or a text node. */
   function escapeHtml(value) {
-    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
+    return AuroraDocs.dialog.escape(value);
   }
 
   function cleanText(value) { return String(value == null ? '' : value).replace(/\s+/g, ' ').trim(); }
@@ -896,10 +897,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       }
 
       function fieldRow(text, control) {
-        var row = make('div', { class: 'aurora-field' });
-        row.appendChild(make('label', { text: text }));
-        row.appendChild(control);
-        return row;
+        return AuroraDocs.dialog.field(text, control);
       }
 
       function textInput(name, value, label, extra) {
@@ -1617,7 +1615,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         group: 'insert',
         label: 'forms',
         icon: 'forms',
-        run: function () { ed.openModal('forms'); }
+        run: function () { ed.openModal('forms', { title: 'formsTitle' }); }
       });
 
       submitHandler = function (event) {

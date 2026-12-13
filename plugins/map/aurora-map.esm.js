@@ -102,8 +102,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         var url = cfg.searchUrl + '?format=json&limit=6&q=' + encodeURIComponent(q);
         var headers = { Accept: 'application/json' };
         if (cfg.language) headers['Accept-Language'] = cfg.language;
-        return fetch(url, { headers: headers, credentials: 'omit' })
-          .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        return AuroraDocs.fetchJson(url, { headers: headers, credentials: 'omit' })
           .then(function (list) {
             return (Array.isArray(list) ? list : []).map(function (p) {
               return { name: String(p.display_name || '').slice(0, 200), lat: parseFloat(p.lat), lon: parseFloat(p.lon) };
@@ -312,24 +311,16 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         var body = api.body;
         body.classList.add('osm-map-dialog');
 
-        var findRow = document.createElement('div');
-        findRow.className = 'aurora-field';
-        var findLabel = document.createElement('label');
-        findLabel.textContent = t('mapFind');
-        var findInput = document.createElement('input');
-        findInput.type = 'search';
-        findInput.id = 'osm-map-find';
-        findLabel.htmlFor = findInput.id;
-        var findBtn = document.createElement('button');
-        findBtn.type = 'button';
-        findBtn.className = 'aurora-secondary';
-        findBtn.textContent = t('mapFindBtn');
+        var kit = AuroraDocs.dialog;
+        var findInput = kit.input('search', '', { id: 'osm-map-find' });
+        var findBtn = kit.button('secondary', t('mapFindBtn'));
         var findBox = document.createElement('div');
         findBox.className = 'osm-map-find-box';
         findBox.appendChild(findInput);
         findBox.appendChild(findBtn);
-        findRow.appendChild(findLabel);
-        findRow.appendChild(findBox);
+        var findRow = kit.field(t('mapFind'), findBox);
+        // The box holds the button as well, so the label names the input it belongs to.
+        findRow.querySelector('label').htmlFor = findInput.id;
         body.appendChild(findRow);
 
         var results = document.createElement('ul');
@@ -364,15 +355,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         body.appendChild(err);
 
         function inputRow(parent, label, type, value, id) {
-          var row = document.createElement('div');
-          row.className = 'aurora-field';
-          var l = document.createElement('label');
-          l.textContent = label;
-          var i = document.createElement('input');
-          i.type = type; i.value = String(value); i.id = id;
-          l.htmlFor = id;
-          row.appendChild(l); row.appendChild(i);
-          parent.appendChild(row);
+          var i = kit.input(type, String(value), { id: id });
+          parent.appendChild(kit.field(label, i));
           return i;
         }
 
@@ -456,22 +440,11 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           i.addEventListener('change', fromInputs);
         });
 
-        var cancel = document.createElement('button');
-        cancel.type = 'button';
-        cancel.className = 'aurora-secondary';
-        cancel.textContent = ed.t('cancel') || 'Cancel';
-        cancel.addEventListener('click', api.close);
-        var insert = document.createElement('button');
-        insert.type = 'button';
-        insert.className = 'aurora-primary';
-        insert.textContent = t('mapInsert');
-        insert.addEventListener('click', function () {
+        kit.foot(api, t('mapInsert'), function () {
           if (!fromInputs()) return;
           insertMap(state.lat, state.lon, { zoom: state.zoom });
           api.close();
         });
-        api.foot.appendChild(cancel);
-        api.foot.appendChild(insert);
 
         draw();
       });

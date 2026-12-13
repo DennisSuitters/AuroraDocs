@@ -90,11 +90,6 @@
   // A placeholder is {{name}} with a name of letters, digits, underscores, hyphens or dots.
   var PLACEHOLDER = /\{\{\s*([A-Za-z0-9_.\-]+)\s*\}\}/g;
 
-  function escapeHTML(v) {
-    return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-  }
-
   /** The unique placeholder names in a block, in the order they first appear. */
   function placeholdersOf(html) {
     var seen = Object.create(null), names = [], m;
@@ -109,7 +104,7 @@
   function fill(html, values) {
     PLACEHOLDER.lastIndex = 0;
     return html.replace(PLACEHOLDER, function (_, name) {
-      return Object.prototype.hasOwnProperty.call(values, name) ? escapeHTML(values[name]) : '';
+      return Object.prototype.hasOwnProperty.call(values, name) ? AuroraDocs.dialog.escape(values[name]) : '';
     });
   }
 
@@ -145,10 +140,7 @@
         if (list) return Promise.resolve(list);
         if (cfg.blocks) { list = normalise(cfg.blocks, ''); return Promise.resolve(list); }
         if (loading) return loading;
-        loading = fetch(cfg.index, { credentials: 'same-origin' }).then(function (r) {
-          if (!r.ok) throw new Error('HTTP ' + r.status);
-          return r.json();
-        }).then(function (data) {
+        loading = AuroraDocs.fetchJson(cfg.index, { credentials: 'same-origin' }).then(function (data) {
           list = normalise(data, folderOf(cfg.index));
           return list;
         }).catch(function () {
@@ -258,9 +250,10 @@
         api.body.appendChild(grid);
         api.body.appendChild(form);
 
-        var back = make('button', { type: 'button', class: 'aurora-secondary', text: t(ed, 'snippetsBack') });
-        var cancel = make('button', { type: 'button', class: 'aurora-secondary', text: t(ed, 'snippetsCancel') });
-        var primary = make('button', { type: 'button', class: 'aurora-primary', text: t(ed, 'snippetsInsert') });
+        var kit = AuroraDocs.dialog;
+        var back = kit.button('secondary', t(ed, 'snippetsBack'));
+        var cancel = kit.button('secondary', t(ed, 'snippetsCancel'));
+        var primary = kit.button('primary', t(ed, 'snippetsInsert'));
         back.hidden = true; primary.hidden = true;
         api.foot.appendChild(back); api.foot.appendChild(cancel); api.foot.appendChild(primary);
         cancel.addEventListener('click', api.close);

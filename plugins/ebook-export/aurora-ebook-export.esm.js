@@ -26,20 +26,18 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
   var strings = {
     en: {
-      ebook: 'EPUB / ODT', ebookEpub: 'Export EPUB', ebookOdt: 'Export ODT',
+      ebookEpub: 'Export EPUB', ebookOdt: 'Export ODT',
       ebookWorking: 'Building the file…', ebookDone: 'File saved',
       ebookFailed: 'The file could not be built: {message}',
       ebookNoContent: 'The document is empty.',
-      ebookImagesSkipped: '{count} picture(s) were left out because they could not be read.',
-      ebookTitle: 'Book title', ebookAuthor: 'Author', ebookLanguage: 'Language'
+      ebookImagesSkipped: '{count} picture(s) were left out because they could not be read.'
     },
     de: {
-      ebook: 'EPUB / ODT', ebookEpub: 'EPUB exportieren', ebookOdt: 'ODT exportieren',
+      ebookEpub: 'EPUB exportieren', ebookOdt: 'ODT exportieren',
       ebookWorking: 'Datei wird erstellt…', ebookDone: 'Datei gespeichert',
       ebookFailed: 'Die Datei konnte nicht erstellt werden: {message}',
       ebookNoContent: 'Das Dokument ist leer.',
-      ebookImagesSkipped: '{count} Bild(er) wurden ausgelassen, weil sie nicht gelesen werden konnten.',
-      ebookTitle: 'Buchtitel', ebookAuthor: 'Autor', ebookLanguage: 'Sprache'
+      ebookImagesSkipped: '{count} Bild(er) wurden ausgelassen, weil sie nicht gelesen werden konnten.'
     }
   };
 
@@ -140,10 +138,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
   /* ---------- text and XML ---------- */
 
+  // The core's escaping helper, which escapes the same five characters. It writes the apostrophe
+  // as &#39;, a numeric reference that XML reads as &apos;.
   function esc(value) {
-    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c];
-    });
+    return AuroraDocs.dialog.escape(value);
   }
 
   function cleanXml(value) {
@@ -602,8 +600,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         return { title: title, author: String(opts.author || '').trim(), lang: lang, styles: String(opts.styles || '') };
       }
 
-      function build(kind) {
-        var meta = metadata();
+      function build(kind, meta) {
+        meta = meta || metadata();
         var root = parseRoot(ed.getHTML());
         if (!hasContent(root)) return Promise.reject(new Error(t('ebookNoContent')));
         lastSkipped = 0;
@@ -630,12 +628,13 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
       function save(kind) {
         if (kind !== 'odt') kind = 'epub';
+        var meta = metadata();
         ed.notify(t('ebookWorking'), 'info', 1500);
-        return build(kind).then(function (bytes) {
+        return build(kind, meta).then(function (bytes) {
           var mime = kind === 'odt'
             ? 'application/vnd.oasis.opendocument.text'
             : 'application/epub+zip';
-          var name = slug(metadata().title) + '.' + (kind === 'odt' ? 'odt' : 'epub');
+          var name = slug(meta.title) + '.' + (kind === 'odt' ? 'odt' : 'epub');
           var url = URL.createObjectURL(new Blob([bytes], { type: mime }));
           var link = document.createElement('a');
           link.href = url;
@@ -663,15 +662,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       });
 
       return {
-        buildEpub: function () {
-          var meta = metadata();
-          var root = parseRoot(ed.getHTML());
-          if (!hasContent(root)) return Promise.reject(new Error(t('ebookNoContent')));
-          lastSkipped = 0;
-          return buildEpub(meta, root);
-        },
+        buildEpub: function () { return build('epub'); },
         buildOdt: function () { return build('odt'); },
-        download: function (kind) { return save(kind); }
+        download: save
       };
     },
 

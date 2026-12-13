@@ -483,6 +483,17 @@ for (const entry of shipped) {
         : null).catch(() => {});
     }
 
+    // A demo whose button builds a file instead of changing the document reports the result in
+    // the status line, which is the only proof the export path ran.
+    if (entry.name === 'ebook-export' && await p.locator('#ad-demo-setup').count()) {
+      await p.click('#ad-demo-setup');
+      const status = await p.waitForFunction(() => {
+        const text = (document.getElementById('ad-demo-status') || {}).textContent || '';
+        return /EPUB built: \d+ KB|EPUB failed/i.test(text) ? text : null;
+      }, null, { timeout: 10000 }).then((handle) => handle.jsonValue()).catch(() => '');
+      check(page + ' builds an EPUB and reports it', /EPUB built: \d+ KB/i.test(status), status);
+    }
+
     const cmd = DEMOS[entry.name] && DEMOS[entry.name].interact;
     if (cmd) {
       const before = await p.evaluate(() => document.getElementById('ad-demo-editor').innerHTML.length);

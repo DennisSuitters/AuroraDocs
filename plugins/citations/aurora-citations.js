@@ -24,7 +24,7 @@
 
   var strings = {
     en: {
-      citations: 'Citation',
+      citations: 'Citation', citationsTitle: 'Citations',
       citationSource: 'Source',
       citationSourceLabel: 'Source text',
       citationAdd: 'Insert citation',
@@ -34,13 +34,10 @@
       citationLabel: 'Citation {n}',
       citationEmpty: 'Type a source first',
       citationAdded: 'Citation added',
-      citationNone: 'There are no citations yet.',
-      citationHint: 'For example: Ada Lovelace, Notes on the Analytical Engine (1843).',
-      citationEdit: 'Edit source',
-      citationRemove: 'Remove citation'
+      citationHint: 'For example: Ada Lovelace, Notes on the Analytical Engine (1843).'
     },
     de: {
-      citations: 'Quellenangabe',
+      citations: 'Quellenangabe', citationsTitle: 'Quellenangaben',
       citationSource: 'Quelle',
       citationSourceLabel: 'Quellentext',
       citationAdd: 'Quellenangabe einfügen',
@@ -50,10 +47,7 @@
       citationLabel: 'Quelle {n}',
       citationEmpty: 'Bitte zuerst eine Quelle eingeben',
       citationAdded: 'Quellenangabe eingefügt',
-      citationNone: 'Es gibt noch keine Quellenangaben.',
-      citationHint: 'Zum Beispiel: Ada Lovelace, Notes on the Analytical Engine (1843).',
-      citationEdit: 'Quelle bearbeiten',
-      citationRemove: 'Quellenangabe entfernen'
+      citationHint: 'Zum Beispiel: Ada Lovelace, Notes on the Analytical Engine (1843).'
     }
   };
 
@@ -156,18 +150,11 @@
       }
 
       ed.registerModal('citations', function (dlg) {
-        var wrap = document.createElement('div');
-        wrap.className = 'aurora-field';
-        var label = document.createElement('label');
-        label.textContent = t('citationSourceLabel');
-        label.htmlFor = 'ad-citation-' + Math.random().toString(36).slice(2, 8);
+        var kit = AuroraDocs.dialog;
         var field = document.createElement('textarea');
-        field.id = label.htmlFor;
         field.rows = 3;
         field.setAttribute('placeholder', t('citationHint'));
-        wrap.appendChild(label);
-        wrap.appendChild(field);
-        dlg.body.appendChild(wrap);
+        dlg.body.appendChild(kit.field(t('citationSourceLabel'), field));
 
         var existing = sources();
         if (existing.length) {
@@ -178,11 +165,8 @@
           list.className = 'ad-citation-sources';
           existing.forEach(function (item) {
             var row = document.createElement('p');
-            var button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'aurora-secondary';
             var shortText = item.text.length > 70 ? item.text.slice(0, 67) + '…' : item.text;
-            button.textContent = item.n + '. ' + shortText;
+            var button = kit.button('secondary', item.n + '. ' + shortText);
             button.setAttribute('aria-label', t('citationCite') + ': ' + item.text);
             button.addEventListener('click', function () {
               dlg.close();
@@ -194,23 +178,12 @@
           dlg.body.appendChild(list);
         }
 
-        var add = document.createElement('button');
-        add.type = 'button';
-        add.className = 'aurora-primary';
-        add.textContent = t('citationAdd');
-        add.addEventListener('click', function () {
+        kit.foot(dlg, t('citationAdd'), function () {
           var text = field.value.trim();
           if (!text) { field.focus(); return; }
           dlg.close();
           cite(text);
         });
-        var cancel = document.createElement('button');
-        cancel.type = 'button';
-        cancel.className = 'aurora-secondary';
-        cancel.textContent = ed.t('cancel');
-        cancel.addEventListener('click', dlg.close);
-        dlg.foot.appendChild(cancel);
-        dlg.foot.appendChild(add);
         setTimeout(function () { field.focus(); }, 0);
       });
 
@@ -221,7 +194,7 @@
         label: 'citations',
         icon: 'citation',
         run: function () {
-          ed.openModal('citations');
+          ed.openModal('citations', { title: 'citationsTitle' });
         }
       });
 

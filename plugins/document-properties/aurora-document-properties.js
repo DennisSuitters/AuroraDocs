@@ -27,12 +27,9 @@
       docPropsVersion: 'Version',
       docPropsInsert: 'Insert properties',
       docPropsRefresh: 'Refresh properties',
-      docPropsRefreshButton: 'Refresh',
       docPropsInserted: 'Properties inserted',
       docPropsUpdated: 'Properties updated',
-      docPropsEmpty: 'The document has no properties table yet.',
-      docPropsLabel: 'Properties table',
-      docPropsTable: 'Document'
+      docPropsEmpty: 'The document has no properties table yet.'
     },
     de: {
       docProperties: 'Dokumenteigenschaften',
@@ -42,12 +39,9 @@
       docPropsVersion: 'Version',
       docPropsInsert: 'Eigenschaften einfügen',
       docPropsRefresh: 'Eigenschaften aktualisieren',
-      docPropsRefreshButton: 'Aktualisieren',
       docPropsInserted: 'Eigenschaften eingefügt',
       docPropsUpdated: 'Eigenschaften aktualisiert',
-      docPropsEmpty: 'Das Dokument hat noch keine Eigenschaftstabelle.',
-      docPropsLabel: 'Eigenschaftstabelle',
-      docPropsTable: 'Dokument'
+      docPropsEmpty: 'Das Dokument hat noch keine Eigenschaftstabelle.'
     }
   };
 
@@ -100,22 +94,17 @@
         return defaults();
       }
 
+      // The table's look is the stylesheet's `.ad-props` rules, so the cells carry no style.
       function cell(text, header) {
         var el = document.createElement(header ? 'th' : 'td');
         if (header) el.setAttribute('scope', 'row');
         el.textContent = text;
-        el.style.border = '1px solid #999';
-        el.style.padding = '3px 8px';
-        el.style.textAlign = 'left';
         return el;
       }
 
       function build(data) {
         var table = document.createElement('table');
         table.className = 'ad-props';
-        table.setAttribute('title', JSON.stringify(data));
-        table.style.borderCollapse = 'collapse';
-        table.style.margin = '10px 0';
         var tbody = document.createElement('tbody');
         table.appendChild(tbody);
         fill(table, tbody, data);
@@ -209,30 +198,17 @@
           { key: 'version', label: 'docPropsVersion' }
         ];
 
-        var wrap = document.createElement('div');
-        wrap.className = 'aurora-field';
+        var kit = AuroraDocs.dialog;
         var inputs = {};
 
-        fields.forEach(function (field, index) {
-          var label = document.createElement('label');
-          label.textContent = t(field.label);
-          var input = document.createElement('input');
-          input.type = 'text';
-          input.id = 'aurora-prop-' + index + '-' + Math.random().toString(36).slice(2, 8);
-          label.htmlFor = input.id;
-          input.value = start[field.key] || '';
-          if (field.key === 'date') input.placeholder = today();
-          wrap.appendChild(label);
-          wrap.appendChild(input);
+        fields.forEach(function (field) {
+          var attrs = field.key === 'date' ? { placeholder: today() } : null;
+          var input = kit.input('text', start[field.key] || '', attrs);
+          dlg.body.appendChild(kit.field(t(field.label), input));
           inputs[field.key] = input;
         });
-        dlg.body.appendChild(wrap);
 
-        var insertBtn = document.createElement('button');
-        insertBtn.type = 'button';
-        insertBtn.className = 'aurora-primary';
-        insertBtn.textContent = t('docPropsInsert');
-        insertBtn.addEventListener('click', function () {
+        kit.foot(dlg, t('docPropsInsert'), function () {
           var data = {};
           for (var key in inputs) {
             if (Object.prototype.hasOwnProperty.call(inputs, key)) data[key] = inputs[key].value;
@@ -240,15 +216,6 @@
           dlg.close();
           insert(data);
         });
-
-        var cancel = document.createElement('button');
-        cancel.type = 'button';
-        cancel.className = 'aurora-secondary';
-        cancel.textContent = ed.t('cancel');
-        cancel.addEventListener('click', dlg.close);
-
-        dlg.foot.appendChild(cancel);
-        dlg.foot.appendChild(insertBtn);
         setTimeout(function () { inputs.title.focus(); inputs.title.select(); }, 0);
       });
 
