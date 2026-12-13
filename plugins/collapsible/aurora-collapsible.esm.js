@@ -26,18 +26,14 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
   var strings = {
     en: {
       collapsible: 'Collapsible section',
-      collapsibleSummary: 'Summary',
       collapsibleDefault: 'Details',
       collapsibleBody: 'Type the hidden text.',
-      collapsibleInsert: 'Wrap in collapsible section',
       collapsibleInserted: 'Section wrapped'
     },
     de: {
       collapsible: 'Einklappbarer Abschnitt',
-      collapsibleSummary: 'Zusammenfassung',
       collapsibleDefault: 'Details',
       collapsibleBody: 'Den verborgenen Text hier eingeben.',
-      collapsibleInsert: 'In einklappbaren Abschnitt setzen',
       collapsibleInserted: 'Abschnitt eingeklappt'
     }
   };
@@ -77,25 +73,24 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         return t('collapsibleDefault');
       }
 
-      function startRangeAt(el) {
-        var r = document.createRange();
-        r.setStart(el, 0);
-        r.collapse(true);
-        ed._setSelectionRange(r);
+      /** A details element with its summary, open so the writer can edit it. */
+      function detailsBlock(summary) {
+        var details = document.createElement('details');
+        details.className = 'ad-collapsible';
+        details.open = true;
+        var head = document.createElement('summary');
+        head.textContent = summary;
+        details.appendChild(head);
+        return details;
       }
 
       /** An empty details block, placed after the block at the caret or at the end. */
       function insertEmpty(summary) {
         var range = ed._currentRange() || ed._restoreRange();
         var block = range ? blockAt(range.startContainer) : null;
-        var details = document.createElement('details');
-        details.className = 'ad-collapsible';
-        details.open = true;
-        var head = document.createElement('summary');
-        head.textContent = summary || cfg.summary || t('collapsibleDefault');
+        var details = detailsBlock(summary || cfg.summary || t('collapsibleDefault'));
         var p = document.createElement('p');
         p.textContent = t('collapsibleBody');
-        details.appendChild(head);
         details.appendChild(p);
         if (block && block.parentNode) block.parentNode.insertBefore(details, block.nextSibling);
         else ed.editable.appendChild(details);
@@ -129,12 +124,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         }
         if (!blocks.length) return insertEmpty(summary);
 
-        var details = document.createElement('details');
-        details.className = 'ad-collapsible';
-        details.open = true;
-        var head = document.createElement('summary');
-        head.textContent = summaryFor(first, summary);
-        details.appendChild(head);
+        var details = detailsBlock(summaryFor(first, summary));
+        var head = details.firstChild;
         parent.insertBefore(details, first);
         for (var i = 0; i < blocks.length; i++) details.appendChild(blocks[i]);
 

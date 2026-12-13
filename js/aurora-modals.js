@@ -300,9 +300,15 @@
       : (control.querySelectorAll ? control.querySelectorAll('input, select, textarea') : []);
     for (var i = 0; i < all.length; i++) if (all[i].classList) all[i].classList.add('aurora-field-input');
   }
+  // A field's label points at its control: the control takes an id when it has none, so the
+  // association is real and not only visual.
+  var fieldSeq = 0;
   function field(label, control) {
     markFieldControls(control);
-    return make('div', { class: 'aurora-field' }, [make('label', { text: label }), control]);
+    var formControl = control && /^(INPUT|SELECT|TEXTAREA)$/.test(control.nodeName);
+    if (formControl && !control.id) control.id = 'aurora-fld-' + (++fieldSeq);
+    var labelAttrs = formControl ? { for: control.id, text: label } : { text: label };
+    return make('div', { class: 'aurora-field' }, [make('label', labelAttrs), control]);
   }
   function input(type, value, attrs) {
     return make('input', Object.assign({ type: type, value: value == null ? '' : value }, attrs || {}));
@@ -321,6 +327,45 @@
     api.foot.appendChild(ok);
     return ok;
   }
+  function escape(value) {
+    return AuroraDocs.escapeText(value == null ? '' : value).replace(/'/g, '&#39;');
+  }
+  function option(value, text) {
+    return make('option', { value: value, text: text });
+  }
+  function select(options, attrs, value) {
+    var el = make('select', attrs || {}, (options || []).map(function (pair) { return option(pair[0], pair[1]); }));
+    if (value !== undefined && value !== null) el.value = value;
+    return el;
+  }
+  function button(kind, text) {
+    return make('button', { type: 'button', class: kind === 'primary' ? 'aurora-primary' : 'aurora-secondary', text: text });
+  }
+
+  /**
+   * The plugin kit. A plugin dialog needs the same few pieces as a built-in one, and copying them
+   * into every plugin made the same markup and the same escaping run through many files. They live
+   * here once, beside the dialogs that use them:
+   *
+   *   AuroraDocs.dialog.escape(v)                  v escaped for text or a quoted attribute
+   *   AuroraDocs.dialog.field(label, control)      a labelled field, the control marked and named
+   *   AuroraDocs.dialog.input(type, value, attrs)  an input with a value and extra attributes
+   *   AuroraDocs.dialog.checkbox(label, checked)   { el, input } for a labelled checkbox
+   *   AuroraDocs.dialog.option(value, text)        one <option>
+   *   AuroraDocs.dialog.select(options, attrs, v)  a select from [value, text] pairs, set to v
+   *   AuroraDocs.dialog.button(kind, text)         a primary or secondary button
+   *   AuroraDocs.dialog.foot(api, text, run)       the cancel button and the primary button
+   */
+  AuroraDocs.dialog = {
+    escape: escape,
+    field: field,
+    input: input,
+    checkbox: checkbox,
+    option: option,
+    select: select,
+    button: button,
+    foot: footButtons
+  };
 
   /* ---------- image modal (figure + figcaption) ---------- */
 

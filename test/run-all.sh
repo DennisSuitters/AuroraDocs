@@ -314,7 +314,9 @@ run media-files          node media-files.mjs
 run sitemap              node sitemap.mjs
 run email-inbox          node email-inbox.mjs
 run plugin-icons         node plugin-icons.mjs
-run plugin-strings       node plugin-strings.mjs
+run dialog-titles        node dialog-titles.mjs
+run ebook-export         node ebook-export.mjs
+run chart-save           node chart-save.mjs
 run slot-sanitize        node slot-sanitize.mjs
 run image-slots          node image-slots.mjs
 run image-slots-unsafe   node image-slots-unsafe.mjs

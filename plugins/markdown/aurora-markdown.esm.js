@@ -350,7 +350,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         document.createTextNode(ed.t('mdRefLimitsList'))
       ]);
       dlg.body.appendChild(lim);
-      var close = AuroraDocs.make('button', { type: 'button', class: 'aurora-primary', text: ed.t('mdRefClose') });
+      var close = AuroraDocs.dialog.button('primary', ed.t('mdRefClose'));
       close.addEventListener('click', dlg.close);
       dlg.foot.appendChild(close);
       setTimeout(function () { close.focus(); }, 0);
@@ -401,17 +401,16 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         field.setAttribute('aria-label', ed.t('mdImport'));
         dlg.body.appendChild(hint);
         dlg.body.appendChild(field);
-        var apply = document.createElement('button');
-        apply.type = 'button'; apply.className = 'aurora-primary'; apply.textContent = ed.t('mdApply');
+        // The import dialog's cancel button keeps its own label, so the pair is built by hand.
+        var cancel = AuroraDocs.dialog.button('secondary', ed.t('mdCancel'));
+        cancel.addEventListener('click', dlg.close);
+        var apply = AuroraDocs.dialog.button('primary', ed.t('mdApply'));
         apply.addEventListener('click', function () {
           var md = field.value;
           if (!md.trim()) { field.focus(); return; }
           dlg.close();
           importMd(md);
         });
-        var cancel = document.createElement('button');
-        cancel.type = 'button'; cancel.className = 'aurora-secondary'; cancel.textContent = ed.t('mdCancel');
-        cancel.addEventListener('click', dlg.close);
         dlg.foot.appendChild(cancel); dlg.foot.appendChild(apply);
         setTimeout(function () { field.focus(); }, 0);
       });

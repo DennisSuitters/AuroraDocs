@@ -218,12 +218,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         var controls = {};
 
         function box(key, label) {
-          var c = document.createElement('input'); c.type = 'checkbox'; c.checked = !!state[key];
-          c.addEventListener('change', function () { state[key] = c.checked; refresh(); });
-          var l = document.createElement('label'); l.className = 'aurora-field-check';
-          l.appendChild(c); l.appendChild(document.createTextNode(t(label)));
-          controls[key] = c;
-          body.appendChild(l);
+          var check = AuroraDocs.dialog.checkbox(t(label), !!state[key]);
+          check.input.addEventListener('change', function () { state[key] = check.input.checked; refresh(); });
+          controls[key] = check.input;
+          body.appendChild(check.el);
         }
         box('headings', 'keepHeadings');
         box('lists', 'keepLists');
@@ -233,20 +231,11 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         box('images', 'keepImages');
         box('stripFonts', 'stripFonts');
 
-        var modeWrap = document.createElement('div');
-        modeWrap.className = 'aurora-field';
-        var modeLabel = document.createElement('label'); modeLabel.textContent = t('imgMode');
-        var mode = document.createElement('select');
-        mode.id = 'aurora-office-mode-' + Math.random().toString(36).slice(2, 8);
-        modeLabel.htmlFor = mode.id;
-        [['data', 'imgData'], ['reference', 'imgRef'], ['skip', 'imgSkip']].forEach(function (pair) {
-          var opt = document.createElement('option'); opt.value = pair[0]; opt.textContent = t(pair[1]);
-          mode.appendChild(opt);
-        });
-        mode.value = state.imageMode;
+        var mode = AuroraDocs.dialog.select([['data', 'imgData'], ['reference', 'imgRef'], ['skip', 'imgSkip']].map(function (pair) {
+          return [pair[0], t(pair[1])];
+        }), null, state.imageMode);
         mode.addEventListener('change', function () { state.imageMode = mode.value; refresh(); });
-        modeWrap.appendChild(modeLabel); modeWrap.appendChild(mode);
-        body.appendChild(modeWrap);
+        body.appendChild(AuroraDocs.dialog.field(t('imgMode'), mode));
 
         var preview = document.createElement('div');
         preview.className = 'aurora-editable';
@@ -262,9 +251,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         }
         refresh();
 
-        var insertBtn = document.createElement('button');
-        insertBtn.type = 'button'; insertBtn.className = 'aurora-primary';
-        insertBtn.textContent = t('insert');
+        var insertBtn = AuroraDocs.dialog.button('primary', t('insert'));
         insertBtn.addEventListener('click', function () {
           var finish = function () {
             ed._restoreRange();
@@ -274,8 +261,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           };
           if (state.imageMode === 'data') embedImages(preview, finish, state.threshold); else finish();
         });
-        var cancel = document.createElement('button');
-        cancel.type = 'button'; cancel.className = 'aurora-secondary'; cancel.textContent = t('cancel');
+        var cancel = AuroraDocs.dialog.button('secondary', t('cancel'));
         cancel.addEventListener('click', dlgApi.close);
         dlgApi.foot.appendChild(cancel);
         dlgApi.foot.appendChild(insertBtn);

@@ -252,6 +252,7 @@
       });
 
       ed.registerModal('workflow', function (api) {
+        var kit = AuroraDocs.dialog;
         var current = copy();
         var msg = make('p', { class: 'aurora-workflow-msg', role: 'status' });
         var line = make('p', { class: 'aurora-workflow-current', role: 'status',
@@ -279,13 +280,6 @@
           'aria-label': t('workflowNote'), placeholder: t('workflowNote') });
         note.value = current.note || '';
 
-        function field(labelKey, control) {
-          var id = 'aurora-wf-' + labelKey + '-' + Math.random().toString(36).slice(2, 7);
-          control.id = id;
-          var label = make('label', { for: id, text: t(labelKey) });
-          return make('div', { class: 'aurora-field' }, [label, control]);
-        }
-
         var audit = make('ul', { class: 'aurora-workflow-audit', 'aria-label': t('workflowAudit') });
         if (!current.audit.length) {
           audit.appendChild(make('li', { text: t('workflowAuditEmpty') }));
@@ -310,18 +304,15 @@
           api.body.appendChild(make('p', { class: 'aurora-workflow-locked', role: 'status',
             text: t('workflowLocked') }));
         }
-        api.body.appendChild(field('workflowStatus', status));
-        api.body.appendChild(field('workflowPublishAt', publishAt));
-        api.body.appendChild(field('workflowReviewer', reviewer));
-        api.body.appendChild(field('workflowNote', note));
+        api.body.appendChild(kit.field(t('workflowStatus'), status));
+        api.body.appendChild(kit.field(t('workflowPublishAt'), publishAt));
+        api.body.appendChild(kit.field(t('workflowReviewer'), reviewer));
+        api.body.appendChild(kit.field(t('workflowNote'), note));
         api.body.appendChild(make('h3', { class: 'aurora-workflow-audit-title', text: t('workflowAudit') }));
         api.body.appendChild(audit);
         api.body.appendChild(msg);
 
-        var cancel = make('button', { type: 'button', class: 'aurora-secondary', text: t('cancel') });
-        cancel.addEventListener('click', api.close);
-        var save = make('button', { type: 'button', class: 'aurora-primary', text: t('workflowSave') });
-        save.addEventListener('click', function () {
+        kit.foot(api, t('workflowSave'), function () {
           var ok = set({
             status: status.value,
             publishAt: publishAt.value,
@@ -335,8 +326,6 @@
           ed.notify(t('workflowSaved'), 'ok');
           api.close();
         });
-        api.foot.appendChild(cancel);
-        api.foot.appendChild(save);
       });
 
       return {

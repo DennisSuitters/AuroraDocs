@@ -3978,6 +3978,17 @@
   /** The editor's only HTML sink. */
   AuroraDocs.setHTML = function (el, value) { el.innerHTML = AuroraDocs.html(value); };
 
+  /**
+   * One JSON read: a reply that is not ok rejects with 'HTTP ' + status, so a caller writes one
+   * then() for the data and one for the failure. Plugins that read a JSON file share this read.
+   */
+  AuroraDocs.fetchJson = function (url, opts) {
+    return global.fetch(url, opts).then(function (response) {
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      return response.json();
+    });
+  };
+
   AuroraDocs.make = make;
   AuroraDocs.isBlockTag = isBlockTag;
   AuroraDocs.unwrap = unwrap;

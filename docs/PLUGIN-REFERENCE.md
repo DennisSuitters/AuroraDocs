@@ -1301,6 +1301,7 @@ The `a11y-check` plugin adds an **Accessibility check** button. It marks problem
 - a link with no text a screen reader can read (error),
 - a skipped heading level, such as H2 straight to H4 (warning),
 - a table with no header cells (warning),
+- a collapsible block with no summary, or an empty one (error),
 - text below `minFontPx` (default 12) in paragraphs and list items (warning).
 
 Each check can be turned off with `checks: { headingOrder: false }`, and `minFontPx: 0` turns the
@@ -1853,8 +1854,9 @@ A sync that comes back `409 Conflict` keeps the local copy and records the serve
 | `key` | page path and editor id | The local storage key for this document. |
 | `limit` | `20` | How many versions are kept; the oldest are dropped. |
 
-Commands: **Save version** and **Compare versions**. The compare dialog shows the saved copy and the
-  current text with word-level insertions and deletions, and a **Restore this version** button.
+Commands: **Save version** and **Compare versions**. The compare dialog shows the change between a
+  saved copy and the current text word by word, using the same `AuroraDocs.diffHTML` the revisions
+  dialog uses, and a **Restore this version** button.
   `getPlugin('version-compare')` exposes `versions()`, `save(label)`, `compare()`, `restore(id)` and
   `remove(id)`.
 
@@ -1934,7 +1936,8 @@ Option: `defaultType` (`'note'`) is the type the dialog starts with. Commands: *
 
 `plugins/collapsible/aurora-collapsible.js` wraps the selected blocks, or the block at the caret and
   the blocks up to the next heading, in `<details class="ad-collapsible">`. The saved page opens and
-  closes it without a script; the editor keeps it open for editing.
+  closes it without a script; the editor keeps it open for editing. Several email clients ignore
+  `<details>` and show the block open, or drop it, so do not hide text that must be read in an email.
 
 Option: `summary` is the summary text when the wrapped blocks do not start with a heading. Command:
   **Collapsible section**. `getPlugin('collapsible')` exposes `wrap(summary)` and `unwrap(el)`.
@@ -1944,7 +1947,8 @@ Option: `summary` is the summary text when the wrapped blocks do not start with 
 `plugins/chart/aurora-chart.js` draws a bar or line chart from a table or typed rows. The chart is a
   PNG picture, because the sanitiser drops inline SVG; it looks the same in the editor, a saved page
   and an export. The data and type are kept in the picture's `title`, and its alt text names every
-  value.
+  value. The dialog can also insert the rows as a table beside the picture, which keeps the numbers
+  readable when the image is not shown; the picture is capped to the width of its column.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
@@ -1996,7 +2000,8 @@ Commands: **Document properties** and **Refresh properties**. `getPlugin('docume
 
 `plugins/style-check/aurora-style-check.js` finds long sentences, likely passive voice, wordy
   phrases, weasel words and double spaces. With `endpoint` set it also asks a LanguageTool-compatible
-  server and merges the answer; a server failure keeps the local report.
+  server and merges the answer; a server failure keeps the local report. The local rules and word
+  lists are English, so on text in another language the check finds little; that is not a pass.
 
 | Option | Default | Meaning |
 | --- | --- | --- |

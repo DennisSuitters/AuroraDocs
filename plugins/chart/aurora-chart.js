@@ -7,7 +7,9 @@
  *        title="{&quot;title&quot;:&quot;Sales&quot;,&quot;type&quot;:&quot;bar&quot;,&quot;rows&quot;:[...]}">
  *
  * The title attribute keeps the data and the type, so a host can read the chart back. The alt
- * text names the type, the title and every value.
+ * text names the type, the title and every value. The dialog can add the numbers as a
+ * <table class="ad-chart-data"> in the same block as the picture, so a reader that drops the
+ * image still gets the values and one undo removes both.
  *
  * Options:
  *   type: 'bar' | 'line'     default chart type
@@ -31,6 +33,7 @@
       chartBadNumber: 'The value for {label} is not a number.',
       chartNoTable: 'Put the caret in a table, or type the data.', chartReadTable: 'Read the table',
       chartRows: 'Use at most {max} rows.', chartInserted: 'Chart inserted',
+      chartTable: 'Add the data as a table', chartDataLabel: 'Label', chartDataValue: 'Value',
       chartFailed: 'The chart could not be drawn in this browser.'
     },
     de: {
@@ -42,7 +45,8 @@
       chartBadNumber: 'Der Wert für {label} ist keine Zahl.',
       chartNoTable: 'Setzen Sie den Cursor in eine Tabelle oder geben Sie die Daten ein.',
       chartReadTable: 'Tabelle lesen', chartRows: 'Verwenden Sie höchstens {max} Zeilen.',
-      chartInserted: 'Diagramm eingefügt',
+      chartInserted: 'Diagramm eingefügt', chartTable: 'Daten als Tabelle einfügen',
+      chartDataLabel: 'Bezeichnung', chartDataValue: 'Wert',
       chartFailed: 'Das Diagramm konnte in diesem Browser nicht gezeichnet werden.'
     }
   };
@@ -173,7 +177,6 @@
         ctx.lineTo(left + plotW, top + plotH);
         ctx.stroke();
         if (baseline !== top + plotH) {
-          ctx.strokeStyle = '#9ca3af';
           ctx.beginPath();
           ctx.moveTo(left, baseline);
           ctx.lineTo(left + plotW, baseline);
@@ -239,8 +242,42 @@
         return { dataUrl: dataUrl, alt: altText(rows, kind, title), rows: rows, type: kind };
       }
 
-      /** Inserts the drawn picture at the caret, with its data in the title attribute. */
-      function insertRows(rows, type, title) {
+      /** The numbers under the picture: one header row and one row per value. */
+      function dataTable(rows) {
+        var table = document.createElement('table');
+        table.className = 'ad-chart-data';
+        var head = document.createElement('thead');
+        var headRow = document.createElement('tr');
+        var names = [t('chartDataLabel'), t('chartDataValue')], i;
+        for (i = 0; i < names.length; i++) {
+          var th = document.createElement('th');
+          th.setAttribute('scope', 'col');
+          th.textContent = names[i];
+          headRow.appendChild(th);
+        }
+        head.appendChild(headRow);
+        table.appendChild(head);
+        var body = document.createElement('tbody');
+        for (i = 0; i < rows.length; i++) {
+          var row = document.createElement('tr');
+          var label = document.createElement('td');
+          var value = document.createElement('td');
+          label.textContent = rows[i].label;
+          value.textContent = String(rows[i].value);
+          row.appendChild(label);
+          row.appendChild(value);
+          body.appendChild(row);
+        }
+        table.appendChild(body);
+        return table;
+      }
+
+      /**
+       * Inserts the drawn picture at the caret, with its data in the title attribute. With
+       * `withTable` the picture goes into one block with the data table, so a single undo
+       * removes the chart and its numbers together.
+       */
+      function insertRows(rows, type, title, withTable) {
         var drawn = draw(rows, type, title);
         if (!drawn) { ed.notify(t('chartFailed'), 'error'); return false; }
         var img = document.createElement('img');
@@ -251,40 +288,30 @@
         img.setAttribute('height', String(cfg.height));
         img.setAttribute('title', JSON.stringify({ title: String(title || ''), type: drawn.type, rows: drawn.rows }));
         ed._restoreRange();
-        ed.insertNode(img);
+        if (withTable) {
+          var block = document.createElement('div');
+          block.className = 'ad-chart-block';
+          block.appendChild(img);
+          block.appendChild(dataTable(drawn.rows));
+          ed.insertNode(block);
+        } else {
+          ed.insertNode(img);
+        }
         ed.notify(t('chartInserted'), 'ok', 1500);
         return true;
       }
 
       ed.registerModal('chart', function (dlg, opts) {
+        var kit = AuroraDocs.dialog;
         var table = opts && opts.table;
         var id = 'ad-chart-' + (++seq);
         var wrap = document.createElement('div');
 
-        var typeLabel = document.createElement('label');
-        typeLabel.textContent = t('chartType');
-        typeLabel.htmlFor = id + '-type';
-        var type = document.createElement('select');
-        type.id = id + '-type';
-        [['bar', t('chartBar')], ['line', t('chartLine')]].forEach(function (pair) {
-          var option = document.createElement('option');
-          option.value = pair[0];
-          option.textContent = pair[1];
-          type.appendChild(option);
-        });
-        type.value = cfg.type === 'line' ? 'line' : 'bar';
+        var type = kit.select([['bar', t('chartBar')], ['line', t('chartLine')]],
+          { id: id + '-type' }, cfg.type === 'line' ? 'line' : 'bar');
 
-        var titleLabel = document.createElement('label');
-        titleLabel.textContent = t('chartTitle');
-        titleLabel.htmlFor = id + '-title';
-        var title = document.createElement('input');
-        title.type = 'text';
-        title.id = id + '-title';
-        title.value = '';
+        var title = kit.input('text', '', { id: id + '-title' });
 
-        var dataLabel = document.createElement('label');
-        dataLabel.textContent = t('chartData');
-        dataLabel.htmlFor = id + '-data';
         var data = document.createElement('textarea');
         data.id = id + '-data';
         data.rows = 7;
@@ -299,76 +326,56 @@
         error.setAttribute('role', 'alert');
         error.hidden = true;
 
-        function fillFromTable(source) {
-          if (!source) { ed.notify(t('chartNoTable'), 'error'); return; }
-          var rows = fromTable(source);
-          if (!rows.length) { ed.notify(t('chartNoTable'), 'error'); return; }
+        /** Reads a table into the data box; `quiet` skips the notice when the dialog opens. */
+        function fillFromTable(source, quiet) {
+          var rows = source ? fromTable(source) : [];
+          if (!rows.length) {
+            if (!quiet) ed.notify(t('chartNoTable'), 'error');
+            return;
+          }
           data.value = rows.map(function (row) { return row.label + ', ' + row.value; }).join('\n');
           error.hidden = true;
         }
 
-        var read = document.createElement('button');
-        read.type = 'button';
-        read.className = 'aurora-secondary';
-        read.textContent = t('chartReadTable');
+        var read = kit.button('secondary', t('chartReadTable'));
         read.addEventListener('click', function () { fillFromTable(table || tableAtCaret(ed)); });
 
-        wrap.appendChild(typeLabel);
-        wrap.appendChild(type);
-        wrap.appendChild(titleLabel);
-        wrap.appendChild(title);
-        wrap.appendChild(dataLabel);
-        wrap.appendChild(data);
+        var tableBox = kit.checkbox(t('chartTable'), false);
+
+        wrap.appendChild(kit.field(t('chartType'), type));
+        wrap.appendChild(kit.field(t('chartTitle'), title));
+        wrap.appendChild(kit.field(t('chartData'), data));
         wrap.appendChild(hint);
         wrap.appendChild(read);
+        wrap.appendChild(tableBox.el);
         wrap.appendChild(error);
         dlg.body.appendChild(wrap);
 
-        if (table) {
-          var initial = fromTable(table);
-          data.value = initial.map(function (row) { return row.label + ', ' + row.value; }).join('\n');
+        if (table) fillFromTable(table, true);
+
+        function fail(message) {
+          error.textContent = message;
+          error.hidden = false;
         }
 
-        var cancel = document.createElement('button');
-        cancel.type = 'button';
-        cancel.className = 'aurora-secondary';
-        cancel.textContent = ed.t('cancel');
-        cancel.addEventListener('click', dlg.close);
-
-        var insert = document.createElement('button');
-        insert.type = 'button';
-        insert.className = 'aurora-primary';
-        insert.textContent = t('chartInsert');
-        insert.addEventListener('click', function () {
+        kit.foot(dlg, t('chartInsert'), function () {
           var parsed = fromText(data.value);
-          if (!parsed.rows.length) {
-            error.textContent = parsed.bad ? t('chartBadNumber', { label: parsed.bad }) : t('chartEmpty');
-            error.hidden = false;
-            data.focus();
-            return;
-          }
-          if (parsed.bad) {
-            error.textContent = t('chartBadNumber', { label: parsed.bad });
-            error.hidden = false;
-            return;
-          }
+          if (parsed.bad) { fail(t('chartBadNumber', { label: parsed.bad })); data.focus(); return; }
+          if (!parsed.rows.length) { fail(t('chartEmpty')); data.focus(); return; }
           dlg.close();
-          insertRows(parsed.rows, type.value, title.value.trim());
+          insertRows(parsed.rows, type.value, title.value.trim(), tableBox.input.checked);
         });
-
-        dlg.foot.appendChild(cancel);
-        dlg.foot.appendChild(insert);
       });
 
       ed.addCommand({
         name: 'chart', group: 'insert', type: 'button', label: 'chart', icon: 'chart',
-        run: function (editor) { editor.openModal('chart', { table: tableAtCaret(editor) }); }
+        run: function (editor) { editor.openModal('chart', { title: 'chartInsert', table: tableAtCaret(editor) }); }
       });
 
       return {
         fromTable: fromTable,
         draw: draw,
-        insert: function () { ed.openModal('chart', { table: tableAtCaret(ed) }); }
+        insert: function () { ed.openModal('chart', { title: 'chartInsert', table: tableAtCaret(ed) }); }
       };
     }
   });

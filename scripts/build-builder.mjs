@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { measureBuffer } from './compressed-size.mjs';
 import { navigation } from './docs-pages.mjs';
-import { groupOf } from './plugin-groups.mjs';
+import { groupOf, PRESETS } from './plugin-groups.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'builder.html');
@@ -56,7 +56,9 @@ const entries = (manifest.modules || []).concat(manifest.plugins || []).map((e) 
 
 const data = {
   core: { file: coreFile, bytes: coreBytes, gzip: coreSize.gzip, brotli: coreSize.brotli },
-  entries
+  entries,
+  // Whole-plugin sets, so a reader does not have to find twelve names in a list of sixty.
+  presets: PRESETS
 };
 
 const kb = (bytes) => (bytes / 1024).toFixed(1);
@@ -108,6 +110,9 @@ const html = `<!doctype html>
   button:hover { border-color:var(--accent); }
   button:focus-visible, textarea:focus-visible, input:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
   .note { font-size:13px; color:var(--muted); margin-top:.75rem; }
+  .presets { display:flex; flex-wrap:wrap; gap:.5rem; align-items:baseline; margin:.25rem 0 .75rem; }
+  .presets button { font-size:14px; }
+  .presets .hint { margin:0; }
 </style>
 </head>
 <body>
@@ -121,6 +126,7 @@ const html = `<!doctype html>
   <section aria-labelledby="pick">
     <h2 id="pick">Choose what ships</h2>
     <p class="hint">The core is always included. Ticking a plugin also ticks what it needs; unticking something another plugin needs unticks those too.</p>
+    <div class="presets" id="presets"></div>
     <div id="list"></div>
   </section>
   <section class="panel" aria-labelledby="result">
@@ -154,6 +160,34 @@ const html = `<!doctype html>
   data.entries.forEach(function (e) { state[e.name] = false; });
 
   var list = document.getElementById('list');
+
+  // A preset selects exactly its set (and what the set needs) and clears everything else, so the
+  // size beside it is what that set costs. It is a preset, not a mode: the boxes stay editable.
+  (data.presets || []).forEach(function (preset) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.id = 'preset-' + preset.id;
+    button.title = preset.about;
+    button.textContent = preset.label;
+    button.addEventListener('click', function () {
+      data.entries.forEach(function (e) { state[e.name] = false; });
+      preset.plugins.forEach(function (name) { state[name] = true; });
+      data.entries.forEach(function (e) {
+        if (state[e.name]) e.requires.forEach(function (dep) { state[dep] = true; });
+      });
+      update();
+    });
+    document.getElementById('presets').appendChild(button);
+  });
+  var clear = document.createElement('button');
+  clear.type = 'button';
+  clear.id = 'preset-clear';
+  clear.textContent = 'Clear';
+  clear.addEventListener('click', function () {
+    data.entries.forEach(function (e) { state[e.name] = false; });
+    update();
+  });
+  document.getElementById('presets').appendChild(clear);
   var fieldsets = {};
   function fieldsetFor(kind) {
     if (fieldsets[kind]) return fieldsets[kind];

@@ -8,6 +8,7 @@
  *   - an empty heading (1.3.1, 2.4.6)
  *   - a link with no text, which a screen reader cannot announce (2.4.4, 4.1.2)
  *   - a table without a header row or header cells (1.3.1)
+ *   - a collapsible block whose summary is missing or empty (1.3.1, 4.1.2)
  *   - text that is too small to read comfortably: below minFontPx (1.4.4)
  *
  * Severity: 'error' for problems that block a user, 'warning' for ones to review.
@@ -36,6 +37,8 @@
       a11yHeadingEmpty: 'This heading is empty.',
       a11yLinkEmpty: 'This link has no text a screen reader can read.',
       a11yTableHeaders: 'This table has no header cells. Mark the first row as headers.',
+      a11yDetailsLabel: 'This collapsible block has no summary, so a screen reader cannot name it.',
+      a11yDetailsEmpty: 'This summary is empty, so the block has no name.',
       a11yFontSmall: 'Text is %1px. Use at least %2px for body text.',
       a11yNone: 'No accessibility problems found.'
     },
@@ -47,6 +50,8 @@
       a11yHeadingEmpty: 'Diese Überschrift ist leer.',
       a11yLinkEmpty: 'Dieser Link hat keinen Text, den ein Screenreader vorlesen kann.',
       a11yTableHeaders: 'Diese Tabelle hat keine Kopfzellen. Markiere die erste Zeile als Kopfzeile.',
+      a11yDetailsLabel: 'Dieser aufklappbare Block hat keine Zusammenfassung, ein Screenreader kann ihn nicht benennen.',
+      a11yDetailsEmpty: 'Diese Zusammenfassung ist leer, der Block hat keinen Namen.',
       a11yFontSmall: 'Text ist %1px. Verwende für Fließtext mindestens %2px.',
       a11yNone: 'Keine Barrierefreiheitsprobleme gefunden.'
     }
@@ -123,6 +128,18 @@
         if (on('tableHeaders')) {
           Array.prototype.forEach.call(ed.editable.querySelectorAll('table'), function (tbl) {
             if (!tbl.querySelector('th')) add(tbl, 'warning', t('a11yTableHeaders'));
+          });
+        }
+
+        if (on('detailsLabel') || on('detailsEmpty')) {
+          Array.prototype.forEach.call(ed.editable.querySelectorAll('details'), function (block) {
+            // Only the first child names the block; a summary deeper inside is not its label.
+            var head = block.firstElementChild;
+            if (!head || head.tagName !== 'SUMMARY') {
+              if (on('detailsLabel')) add(block, 'error', t('a11yDetailsLabel'));
+              return;
+            }
+            if (on('detailsEmpty') && !head.textContent.trim()) add(head, 'error', t('a11yDetailsEmpty'));
           });
         }
 

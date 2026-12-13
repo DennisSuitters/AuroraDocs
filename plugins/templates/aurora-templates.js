@@ -208,12 +208,10 @@
   // Image placeholders take a file instead of a pasted URL: a whole name or its last word.
   var IMAGE_FIELD = /(^|_)(image|photo|logo|cover|hero|banner|avatar|picture)$/i;
 
-  // The browser's own text escaper, so this file carries neither the replace chain nor the lookup
-  // table the other plugins copy; quotes are added here because values also land in attributes.
-  var escapeScratch = document.createElement('div');
+  // The core's escaping helper, so this file carries no copy of the replace chain. It covers the
+  // quotes too, because values also land in attributes.
   function escapeHTML(v) {
-    escapeScratch.textContent = String(v);
-    return escapeScratch.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    return AuroraDocs.dialog.escape(v);
   }
 
   /** The unique placeholder names in a template, in the order they first appear. */
@@ -1035,13 +1033,14 @@
         body.appendChild(grid);
         body.appendChild(form);
 
-        var back = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesBack') });
+        var kit = AuroraDocs.dialog;
+        var back = kit.button('secondary', t('templatesBack'));
         back.hidden = true;
-        var cancel = make('button', { type: 'button', class: 'aurora-secondary', text: t('cancel') });
-        var primary = make('button', { type: 'button', class: 'aurora-primary', text: t('templatesInsert') });
+        var cancel = kit.button('secondary', t('cancel'));
+        var primary = kit.button('primary', t('templatesInsert'));
         primary.hidden = true;
         // The email layouts can also leave the editor: a newsletter tool wants their styles inline.
-        var emailBtn = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesEmail') });
+        var emailBtn = kit.button('secondary', t('templatesEmail'));
         emailBtn.hidden = true;
         cancel.addEventListener('click', api.close);
         back.addEventListener('click', showPicker);
@@ -1185,7 +1184,7 @@
               var preview = make('img', { class: 'aurora-tpl-preview', alt: '', hidden: 'hidden' });
               var clear = make('button', { type: 'button', class: 'aurora-tpl-clear', text: '×',
                 'aria-label': t('templatesRemoveImage'), title: t('templatesRemoveImage'), hidden: 'hidden' });
-              var pick = make('button', { type: 'button', class: 'aurora-secondary', text: t('templatesChooseImage') });
+              var pick = AuroraDocs.dialog.button('secondary', t('templatesChooseImage'));
               // Show what the path points at, so a wrong pick is visible before Insert rather than
               // after. Only the URL shapes an image can safely take are previewed.
               function syncPreview() {

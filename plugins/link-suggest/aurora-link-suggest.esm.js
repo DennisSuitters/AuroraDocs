@@ -58,8 +58,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           }).slice(0, cfg.max));
         }
         var url = cfg.endpoint + (cfg.endpoint.indexOf('?') < 0 ? '?' : '&') + 'q=' + encodeURIComponent(q);
-        return fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
-          .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        return AuroraDocs.fetchJson(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
           .then(function (list) { return (Array.isArray(list) ? list : []).map(safePage).filter(Boolean).slice(0, cfg.max); })
           .catch(function () { return []; });
       }
@@ -74,30 +73,21 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       }
 
       function addSearch(editor, api) {
-        var wrap = document.createElement('div');
-        wrap.className = 'aurora-field aurora-link-suggest';
-        var label = document.createElement('label');
-        label.textContent = t('linkSuggestLabel');
-        label.htmlFor = 'aurora-link-suggest-input-' + (seq + 1);
-        var input = document.createElement('input');
-        input.type = 'search';
-        input.id = 'aurora-link-suggest-input-' + (seq + 1);
-        input.setAttribute('aria-label', t('linkSuggestLabel'));
-        input.placeholder = t('linkSuggestHint');
-        var list = document.createElement('ul');
-        list.className = 'aurora-link-suggest-list';
-        list.setAttribute('role', 'listbox');
+        var inputId = 'aurora-link-suggest-input-' + (seq + 1);
+        var input = AuroraDocs.dialog.input('search', '', {
+          id: inputId, 'aria-label': t('linkSuggestLabel'), placeholder: t('linkSuggestHint')
+        });
+        var list = AuroraDocs.make('ul', { class: 'aurora-link-suggest-list', role: 'listbox' });
         list.hidden = true;
         var id = 'aurora-link-suggest-' + (++seq);
         list.id = id;
         input.setAttribute('aria-controls', id);
         input.setAttribute('aria-autocomplete', 'list');
-        wrap.appendChild(label);
-        var holder = document.createElement('div');
-        holder.className = 'aurora-link-suggest-box';
-        holder.appendChild(input);
-        holder.appendChild(list);
-        wrap.appendChild(holder);
+        var holder = AuroraDocs.make('div', { class: 'aurora-link-suggest-box' }, [input, list]);
+        var wrap = AuroraDocs.make('div', { class: 'aurora-field aurora-link-suggest' }, [
+          AuroraDocs.make('label', { for: inputId, text: t('linkSuggestLabel') }),
+          holder
+        ]);
 
         var urlField = api.body.querySelector('input[type="url"]');
         var textField = api.body.querySelector('input[type="text"]');

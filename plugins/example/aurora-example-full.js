@@ -95,20 +95,13 @@
       /* 5. A plugin-defined modal (native dialog) with a form, opened from a context menu entry. */
       ed.registerModal('example', function (api) {
         var ed2 = api.editor;
-        var input = document.createElement('input');
-        input.type = 'text';
-        input.value = cfg.greeting;
-        input.setAttribute('aria-label', t('exampleModalFields'));
-        var field = document.createElement('div');
-        field.className = 'aurora-field';
-        var lab = document.createElement('label'); lab.textContent = t('exampleModalFields');
-        field.appendChild(lab); field.appendChild(input);
-        api.body.appendChild(field);
-        var ok = document.createElement('button');
-        ok.type = 'button'; ok.className = 'aurora-primary'; ok.textContent = t('insert');
+        var kit = AuroraDocs.dialog;
+        var input = kit.input('text', cfg.greeting, { 'aria-label': t('exampleModalFields') });
+        api.body.appendChild(kit.field(t('exampleModalFields'), input));
+        var ok = kit.button('primary', t('insert'));
         ok.addEventListener('click', function () {
           ed2._restoreRange();
-          ed2.insertHTML('<p>' + escape(input.value) + '</p>');
+          ed2.insertHTML('<p>' + kit.escape(input.value) + '</p>');
           api.close();
         });
         api.foot.appendChild(ok);
@@ -160,8 +153,6 @@
         blockCount: function () { return ed.editable.children.length; },
         version: '1.0.0'
       };
-
-      function escape(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     },
 
     destroy: function () { /* remove timers, global listeners, and highlight objects here */ }

@@ -1383,8 +1383,25 @@ export interface AuroraDocsStatic {
   /** Defines <aurora-docs> (or another tag) from adapters/element.js. */
   defineElement?(name?: string): string;
   make(tag: string, attrs?: Record<string, any> | null, children?: Node[]): HTMLElement;
+  /** Reads JSON; a reply that is not ok rejects with `HTTP <status>`. */
+  fetchJson(url: string, opts?: RequestInit): Promise<any>;
   /** Escapes `&`, `<`, `>` and `"` for an HTML attribute or a text node. */
   escapeText(value: any): string;
+  /**
+   * The helpers a plugin dialog shares, so a plugin does not copy the field markup or the escaping:
+   * `escape` (also `'`), `field` (a labelled field), `input`, `checkbox`, `option`, `select`,
+   * `button` and `foot` (the cancel and primary buttons).
+   */
+  dialog: {
+    escape(value: any): string;
+    field(label: string, control: HTMLElement): HTMLElement;
+    input(type: string, value?: any, attrs?: Record<string, any>): HTMLInputElement;
+    checkbox(label: string, checked?: boolean): { el: HTMLElement; input: HTMLInputElement };
+    option(value: string, text: string): HTMLOptionElement;
+    select(options: Array<[string, string]>, attrs?: Record<string, any>, value?: string): HTMLSelectElement;
+    button(kind: 'primary' | 'secondary', text: string): HTMLButtonElement;
+    foot(api: any, text: string, run: () => void): HTMLButtonElement;
+  };
   isBlockTag(node: Node | string): boolean;
   unwrap(node: Node): void;
   merge(from: Node, to: Node): void;

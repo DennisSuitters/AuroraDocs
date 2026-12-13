@@ -56,7 +56,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     + 'th,td{border-color:#3a4150}pre,blockquote{background:#242932;border-color:#3a4150}}';
 
   function make(tag, attrs) { return AuroraContentIndex.make(tag, attrs); }
-  function escapeHtml(value) { return AuroraContentIndex.escapeHtml(value); }
+  function escapeHtml(value) { return AuroraDocs.dialog.escape(value); }
 
   AuroraDocs.registerPlugin({
     name: 'preview',
@@ -110,14 +110,14 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         frame.style.background = '#fff';
         frame.srcdoc = documentHTML();
 
-        var close = make('button', { type: 'button', class: 'aurora-secondary', text: t('previewClose') });
+        var close = AuroraDocs.dialog.button('secondary', t('previewClose'));
         close.addEventListener('click', api.close);
         api.body.appendChild(note);
         api.body.appendChild(frame);
         api.foot.appendChild(close);
 
         if (cfg.previewUrl) {
-          var open = make('button', { type: 'button', class: 'aurora-primary', text: t('previewOpenTab') });
+          var open = AuroraDocs.dialog.button('primary', t('previewOpenTab'));
           open.addEventListener('click', function () {
             window.open(String(cfg.previewUrl), '_blank', 'noopener');
           });

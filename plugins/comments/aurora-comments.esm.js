@@ -114,27 +114,13 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         field.setAttribute('aria-label', ed.t('commentPrompt'));
         // Wrap the label and field in the shared field layout, so the textarea lines up with
         // its label and fills the dialog like the other dialog fields.
-        var wrap = document.createElement('div');
-        wrap.className = 'aurora-field';
-        var label = document.createElement('label');
-        label.textContent = ed.t('commentPrompt');
-        label.htmlFor = 'aurora-comment-' + Math.random().toString(36).slice(2, 8);
-        field.id = label.htmlFor;
-        wrap.appendChild(label);
-        wrap.appendChild(field);
-        dlg.body.appendChild(wrap);
-        var addBtn = document.createElement('button');
-        addBtn.type = 'button'; addBtn.className = 'aurora-primary'; addBtn.textContent = ed.t('commentAdd');
-        addBtn.addEventListener('click', function () {
+        dlg.body.appendChild(AuroraDocs.dialog.field(ed.t('commentPrompt'), field));
+        AuroraDocs.dialog.foot(dlg, ed.t('commentAdd'), function () {
           var text = field.value.trim();
           if (!text) { field.focus(); return; }
           dlg.close();
           add(text);
         });
-        var cancel = document.createElement('button');
-        cancel.type = 'button'; cancel.className = 'aurora-secondary'; cancel.textContent = ed.t('cancel');
-        cancel.addEventListener('click', dlg.close);
-        dlg.foot.appendChild(cancel); dlg.foot.appendChild(addBtn);
         setTimeout(function () { field.focus(); }, 0);
       });
 

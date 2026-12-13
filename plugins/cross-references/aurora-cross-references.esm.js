@@ -32,9 +32,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       crossRefNone: 'There are no figures or tables to reference.',
       crossRefFigure: 'Figure',
       crossRefTable: 'Table',
-      crossRefHint: 'Pick a figure or table to reference.',
-      crossRefRenumbered: 'References updated',
-      crossRefTarget: 'Target'
+      crossRefHint: 'Pick a figure or table to reference.'
     },
     de: {
       crossReferences: 'Querverweis',
@@ -42,9 +40,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       crossRefNone: 'Es gibt keine Abbildungen oder Tabellen zum Verweisen.',
       crossRefFigure: 'Abbildung',
       crossRefTable: 'Tabelle',
-      crossRefHint: 'Wählen Sie eine Abbildung oder Tabelle für den Verweis.',
-      crossRefRenumbered: 'Verweise aktualisiert',
-      crossRefTarget: 'Ziel'
+      crossRefHint: 'Wählen Sie eine Abbildung oder Tabelle für den Verweis.'
     }
   };
 
@@ -74,11 +70,12 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
       function captionOf(el) {
         var cap = el.querySelector('figcaption') || el.querySelector('caption');
-        var text = cap ? cap.textContent : '';
-        if (!text && el.querySelector('img')) {
-          text = el.querySelector('img').getAttribute('alt') || '';
+        var text = cap && cap.textContent;
+        if (!text) {
+          var img = el.querySelector('img');
+          text = img && img.getAttribute('alt');
         }
-        return String(text).replace(/\s+/g, ' ').trim();
+        return String(text || '').replace(/\s+/g, ' ').trim();
       }
 
       /** Keeps an existing id; gives a new target one that no other element uses. */
@@ -162,32 +159,23 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       }
 
       ed.registerModal('cross-references', function (api) {
+        var kit = AuroraDocs.dialog;
         var list = targets();
-        var wrap = document.createElement('div');
         if (!list.length) {
-          var empty = document.createElement('p');
-          empty.textContent = t('crossRefNone');
-          wrap.appendChild(empty);
-        } else {
-          var hint = document.createElement('p');
-          hint.textContent = t('crossRefHint');
-          wrap.appendChild(hint);
-          list.forEach(function (item, index) {
-            var row = document.createElement('div');
-            var button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'aurora-secondary';
-            button.textContent = item.label;
-            button.setAttribute('aria-label', t('crossRefInsert') + ': ' + item.label);
-            button.addEventListener('click', function () {
-              api.close();
-              insert(index);
-            });
-            row.appendChild(button);
-            wrap.appendChild(row);
-          });
+          api.body.appendChild(AuroraDocs.make('p', { text: t('crossRefNone') }));
+          return;
         }
-        api.body.appendChild(wrap);
+        api.body.appendChild(AuroraDocs.make('p', { text: t('crossRefHint') }));
+        list.forEach(function (item, index) {
+          var button = kit.button('secondary', item.label);
+          button.setAttribute('aria-label', t('crossRefInsert') + ': ' + item.label);
+          button.addEventListener('click', function () {
+            api.close();
+            insert(index);
+          });
+          // One row each, so a long list of figures reads as a list and not a row of buttons.
+          api.body.appendChild(AuroraDocs.make('div', null, [button]));
+        });
       });
 
       ed.addCommand({
@@ -213,15 +201,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         }, 0);
       });
 
-      return {
-        targets: function () {
-          return targets().map(function (item) {
-            return { kind: item.kind, n: item.n, id: item.id, caption: item.caption, label: item.label };
-          });
-        },
-        insert: insert,
-        renumber: renumber
-      };
+      return { targets: targets, insert: insert, renumber: renumber };
     }
   });
 })(AuroraDocs);

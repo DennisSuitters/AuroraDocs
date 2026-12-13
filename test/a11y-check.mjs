@@ -47,6 +47,22 @@ await p.evaluate((g) => window.auroraEditors.top.setHTML('<h1>Clear</h1><h2>Sect
 await p.waitForTimeout(150);
 const clean = await p.evaluate(() => window.auroraEditors.top.getPlugin('a11y-check').run());
 note('a page with no problems reports no errors', clean.errors.length === 0, JSON.stringify(clean.errors));
+// A <details> block is named by its first summary, so a missing or empty one leaves the block nameless.
+await p.evaluate(() => window.auroraEditors.top.setHTML(
+  '<h1>Collapsible blocks</h1>' +
+  '<details><p>No summary.</p></details>' +
+  '<details><summary></summary><p>Empty summary.</p></details>' +
+  '<details><summary>Good summary</summary><p>Named block.</p></details>'));
+await p.waitForTimeout(150);
+const shapes = await p.evaluate(() => window.auroraEditors.top.getPlugin('a11y-check').run());
+const found = (list, re) => list.filter((x) => re.test(x.message)).length;
+const errText = shapes.errors.map((x) => x.message).join(' || ');
+const warnText = shapes.warnings.map((x) => x.message).join(' || ');
+note('a collapsible block with no summary is an error', found(shapes.errors, /no summary/i) === 1, errText);
+note('an empty summary is an error', found(shapes.errors, /summary is empty/i) === 1, errText);
+note('the named block is not flagged', shapes.errors.length === 2 && shapes.warnings.length === 0,
+  shapes.errors.length + ' errors, ' + shapes.warnings.length + ' warnings: ' + errText + ' || ' + warnText);
+
 note('no page errors', errs.length === 0, errs.join(' | '));
 console.log(ok ? 'PASS accessibility checker' : 'FAIL accessibility checker');
 await b.close(); process.exit(ok ? 0 : 1);

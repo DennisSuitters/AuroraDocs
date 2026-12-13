@@ -344,7 +344,7 @@
         ]
       },
       "raw": {
-        "ceiling": 289.4,
+        "ceiling": 289.6,
         "floor": 2,
         "history": [
           {
@@ -585,6 +585,12 @@
             "ceiling": 289.4,
             "measured": 286.89,
             "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 289.6,
+            "measured": 287.59,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
@@ -1051,7 +1057,7 @@
         ]
       },
       "raw": {
-        "ceiling": 271.4,
+        "ceiling": 271.6,
         "floor": 1.5,
         "history": [
           {
@@ -1286,6 +1292,12 @@
             "ceiling": 271.4,
             "measured": 269.38,
             "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 271.6,
+            "measured": 270.08,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
@@ -2844,7 +2856,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 151.6,
+        "ceiling": 152,
         "floor": 1,
         "history": [
           {
@@ -3055,11 +3067,17 @@
             "ceiling": 151.6,
             "measured": 150.14,
             "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 152,
+            "measured": 150.92,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 122.2,
+        "ceiling": 122.7,
         "floor": 1,
         "history": [
           {
@@ -3252,11 +3270,17 @@
             "ceiling": 122.2,
             "measured": 120.3,
             "reason": "the fullscreen style context preservation"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 122.7,
+            "measured": 121.69,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "raw": {
-        "ceiling": 565.6,
+        "ceiling": 567.7,
         "floor": 2,
         "history": [
           {
@@ -3599,11 +3623,17 @@
             "ceiling": 565.6,
             "measured": 563.08,
             "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 567.7,
+            "measured": 565.68,
+            "reason": "the shared plugin kit: escape, field, input, checkbox, option, select, button and foot in the dialog module, plus fetchJson"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 133.3,
+        "ceiling": 134,
         "floor": 1,
         "history": [
           {
@@ -3808,6 +3838,12 @@
             "ceiling": 133.3,
             "measured": 131.4,
             "reason": "the fullscreen style context preservation"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 134,
+            "measured": 132.92,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       }
@@ -3815,7 +3851,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 151.6,
+        "ceiling": 152,
         "floor": 1,
         "history": [
           {
@@ -4020,11 +4056,17 @@
             "ceiling": 151.6,
             "measured": 150.14,
             "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 152,
+            "measured": 150.92,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 122.1,
+        "ceiling": 122.7,
         "floor": 1,
         "history": [
           {
@@ -4217,11 +4259,17 @@
             "ceiling": 122.1,
             "measured": 120.2,
             "reason": "the fullscreen style context preservation"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 122.7,
+            "measured": 121.66,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "raw": {
-        "ceiling": 565.5,
+        "ceiling": 568,
         "floor": 2,
         "history": [
           {
@@ -4576,11 +4624,23 @@
             "ceiling": 565.5,
             "measured": 563.02,
             "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 567.6,
+            "measured": 565.63,
+            "reason": "the shared plugin kit: escape, field, input, checkbox, option, select, button and foot in the dialog module, plus fetchJson"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 568,
+            "measured": 565.63,
+            "reason": "the shared plugin kit: escape, field, input, checkbox, option, select, button and foot in the dialog module, plus fetchJson"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 133.3,
+        "ceiling": 134,
         "floor": 1,
         "history": [
           {
@@ -4785,6 +4845,12 @@
             "ceiling": 133.3,
             "measured": 131.4,
             "reason": "the fullscreen style context preservation"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 134,
+            "measured": 132.95,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       }
@@ -4792,7 +4858,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 143.8,
+        "ceiling": 144.1,
         "floor": 1,
         "history": [
           {
@@ -4997,11 +5063,17 @@
             "ceiling": 143.8,
             "measured": 142.31,
             "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 144.1,
+            "measured": 143.09,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 115.9,
+        "ceiling": 116.4,
         "floor": 1,
         "history": [
           {
@@ -5194,11 +5266,17 @@
             "ceiling": 115.9,
             "measured": 114,
             "reason": "the fullscreen style context preservation"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 116.4,
+            "measured": 115.36,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "raw": {
-        "ceiling": 532,
+        "ceiling": 534.1,
         "floor": 2,
         "history": [
           {
@@ -5571,11 +5649,17 @@
             "ceiling": 532,
             "measured": 529.48,
             "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 534.1,
+            "measured": 532.08,
+            "reason": "the shared plugin kit: escape, field, input, checkbox, option, select, button and foot in the dialog module, plus fetchJson"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 126.4,
+        "ceiling": 127.1,
         "floor": 1,
         "history": [
           {
@@ -5780,6 +5864,12 @@
             "ceiling": 126.4,
             "measured": 124.5,
             "reason": "the fullscreen style context preservation"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 127.1,
+            "measured": 126.03,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       }
@@ -7647,7 +7737,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 98.1,
+        "ceiling": 98.2,
         "floor": 1.5,
         "history": [
           {
@@ -7810,6 +7900,12 @@
             "ceiling": 98.1,
             "measured": 95.7,
             "reason": "CMS dialog review: phone-width field layout, picker and compare styles, and the workflow panel in read-only"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 98.2,
+            "measured": 96.66,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
@@ -7964,7 +8060,7 @@
       },
       "maxFiles": 2,
       "wire": {
-        "ceiling": 97.3,
+        "ceiling": 97.4,
         "floor": 0.1,
         "history": [
           {
@@ -7996,6 +8092,12 @@
             "ceiling": 97.3,
             "measured": 96.3,
             "reason": "CMS dialog review: phone-width field layout, picker and compare styles, and the workflow panel in read-only"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 97.4,
+            "measured": 97.24,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       }
@@ -8871,7 +8973,7 @@
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 149,
+          "ceiling": 149.7,
           "floor": 0.5,
           "history": [
             {
@@ -9149,6 +9251,12 @@
               "ceiling": 149,
               "measured": 147.65,
               "reason": "the twelve authoring plugins and their sizes in the file reference"
+            },
+            {
+              "date": "2026-12-13",
+              "ceiling": 149.7,
+              "measured": 149.07,
+              "reason": "the file size tables grew with the core figures after the plugin kit landed"
             }
           ]
         }
@@ -9243,7 +9351,7 @@
       },
       "recipes.html": {
         "htmlKB": {
-          "ceiling": 18.6,
+          "ceiling": 19.5,
           "floor": 0.5,
           "history": [
             {
@@ -9275,13 +9383,19 @@
               "ceiling": 18.6,
               "measured": 17.2,
               "reason": "CMS form styles layer ordering and opt-out"
+            },
+            {
+              "date": "2026-12-13",
+              "ceiling": 19.5,
+              "measured": 18.14,
+              "reason": "the authoring recipe paragraph and its example link"
             }
           ]
         }
       },
       "examples.html": {
         "htmlKB": {
-          "ceiling": 51,
+          "ceiling": 53,
           "floor": 0.2,
           "history": [
             {
@@ -9355,13 +9469,19 @@
               "ceiling": 51,
               "measured": 50.51,
               "reason": "the hosted example card and the more examples list"
+            },
+            {
+              "date": "2026-12-13",
+              "ceiling": 53,
+              "measured": 52.01,
+              "reason": "the authoring example joins the gallery"
             }
           ]
         }
       },
       "plugins.html": {
         "htmlKB": {
-          "ceiling": 30.3,
+          "ceiling": 31,
           "floor": 0.2,
           "history": [
             {
@@ -9465,6 +9585,12 @@
               "ceiling": 30.3,
               "measured": 29.12,
               "reason": "twelve new authoring plugins and the shared plugin styles"
+            },
+            {
+              "date": "2026-12-13",
+              "ceiling": 31,
+              "measured": 30.23,
+              "reason": "the authoring example is listed with the plugin pages"
             }
           ]
         }
@@ -9753,7 +9879,7 @@
       },
       "builder.html": {
         "htmlKB": {
-          "ceiling": 28.5,
+          "ceiling": 30,
           "floor": 0.2,
           "history": [
             {
@@ -9827,6 +9953,12 @@
               "ceiling": 28.5,
               "measured": 27.45,
               "reason": "the twelve authoring plugins in the builder's plugin groups"
+            },
+            {
+              "date": "2026-12-13",
+              "ceiling": 30,
+              "measured": 29.13,
+              "reason": "the builder gained a preset row"
             }
           ]
         },
@@ -10095,7 +10227,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 323,
+          "ceiling": 325.5,
           "floor": 0.5,
           "history": [
             {
@@ -10751,6 +10883,30 @@
               "ceiling": 323,
               "measured": 322.23,
               "reason": "the host-file, canonical, lastmod, 404 and menu entry in the changelog"
+            },
+            {
+              "date": "2026-12-13",
+              "ceiling": 323.5,
+              "measured": 322.76,
+              "reason": "the changelog gained the plugin dialog kit entry"
+            },
+            {
+              "date": "2026-12-13",
+              "ceiling": 324,
+              "measured": 323.36,
+              "reason": "the changelog gained the plugin review entry"
+            },
+            {
+              "date": "2026-12-13",
+              "ceiling": 324.5,
+              "measured": 323.65,
+              "reason": "the changelog entry names the three dialog headings that were wrong"
+            },
+            {
+              "date": "2026-12-13",
+              "ceiling": 325.5,
+              "measured": 324.61,
+              "reason": "the review follow-ups are recorded"
             }
           ]
         }
@@ -11256,8 +11412,8 @@
         }
       }
     },
-    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page.",
-    "exampleMaxKB": 266,
+    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet.",
+    "exampleMaxKB": 267,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,
@@ -11920,10 +12076,10 @@
   },
   "requestOverheadBytes": 300,
   "duplicates": {
-    "maxTotalBytes": 41000,
-    "maxRunTokens": 100,
+    "maxTotalBytes": 28000,
+    "maxRunTokens": 90,
     "maxPairBytes": 300,
-    "$comment": "Total shared bytes between any two files. Raised from 15500 B to 18500 B for the three CMS plugins, which share panel and dialog scaffolding. The eight CMS follow-up plugins repeated that pattern, which first needed 36500 B; the `content-index` module now holds the index loading, validation, element, search and single-select picker code they shared, so the cap is back to 28000 B and the original 90-token run. The CMS follow-ups then copied the escaping helper, the index row read and the index fetch, which took the total to 29000 B. The core now exposes one `escapeText`, `content-index` one `rows`, and link-check reads the index through `content-index.load`, so those copies are gone and the total is back under 28000 B. The remaining shared bytes are small generic dialog runs across the older plugin set, not the repeated page-index code. The twelve authoring plugins repeat the escaping helper and the labelled-dialog scaffolding, which takes the total to 41000 B and the longest run to 100 tokens."
+    "$comment": "Total shared bytes between any two files. Raised from 15500 B to 18500 B for the three CMS plugins, which share panel and dialog scaffolding. The eight CMS follow-up plugins repeated that pattern, which first needed 36500 B; the `content-index` module now holds the index loading, validation, element, search and single-select picker code they shared, so the cap is back to 28000 B and the original 90-token run. The CMS follow-ups then copied the escaping helper, the index row read and the index fetch, which took the total to 29000 B. The core now exposes one `escapeText`, `content-index` one `rows`, and link-check reads the index through `content-index.load`, so those copies are gone and the total is back under 28000 B. The remaining shared bytes are small generic dialog runs across the older plugin set, not the repeated page-index code. The twelve authoring plugins repeat the escaping helper and the labelled-dialog scaffolding, which took the total to 41000 B and the longest run to 100 tokens. The plugins now call one kit instead: `AuroraDocs.dialog` holds `escape`, `field`, `input`, `checkbox`, `option`, `select`, `button` and `foot` beside the dialogs that use them, and `AuroraDocs.fetchJson` holds the JSON read the dialog plugins shared. Those copies are gone, so the cap is back to 28000 B and the 90-token run."
   },
   "runtime": {
     "startupMaxRequests": 110,
@@ -11948,7 +12104,7 @@
   },
   "types": {
     "$comment": "index.d.ts, the declarations a TypeScript user downloads. One cap rather than a ceiling and a floor, because the file is too small for a floor to be a meaningful part of it; scripts/file-caps.mjs measures this and the files the `styles` and `icons` sections cap.",
-    "maxKB": 52,
+    "maxKB": 53,
     "history": [
       {
         "date": "2026-12-08",
@@ -11979,6 +12135,12 @@
         "maxKB": 52,
         "measured": 51.49,
         "reason": "save.dataField in the type surface"
+      },
+      {
+        "date": "2026-12-13",
+        "maxKB": 53,
+        "measured": 52.6,
+        "reason": "the shared plugin kit: escape, field, input, checkbox, option, select, button and foot in the dialog module, plus fetchJson"
       }
     ]
   },

@@ -191,6 +191,7 @@
       });
 
       ed.registerModal('slug-history', function (api) {
+        var kit = AuroraDocs.dialog;
         var current = state.current
           ? t('slugHistoryCurrent', { slug: state.current })
           : t('slugHistoryNoSlug');
@@ -221,17 +222,12 @@
           api.body.appendChild(list);
 
           var n = ++seq;
-          var format = make('select', {
+          var format = kit.select([['htaccess', 'Apache (.htaccess)'], ['nginx', 'nginx'], ['json', 'JSON']], {
             class: 'aurora-sh-rules-format', id: 'aurora-sh-format-' + n,
             'aria-label': t('slugHistoryRules')
           });
-          [['htaccess', 'Apache (.htaccess)'], ['nginx', 'nginx'], ['json', 'JSON']].forEach(function (pair) {
-            format.appendChild(make('option', { value: pair[0], text: pair[1] }));
-          });
           // The label and select are one field row; the rules box below takes the full width.
-          var rulesField = make('div', { class: 'aurora-field' });
-          rulesField.appendChild(make('label', { for: 'aurora-sh-format-' + n, text: t('slugHistoryRules') }));
-          rulesField.appendChild(format);
+          var rulesField = kit.field(t('slugHistoryRules'), format);
           var area = make('textarea', {
             class: 'aurora-sh-rules', rows: '5', readonly: 'readonly', spellcheck: 'false',
             'aria-label': t('slugHistoryRules')
@@ -243,10 +239,9 @@
           api.body.appendChild(make('p', { class: 'aurora-sh-rules-hint', text: t('slugHistoryRulesHint') }));
         }
 
-        var clear = make('button', {
-          type: 'button', class: 'aurora-sh-clear aurora-secondary', text: t('slugHistoryClear')
-        });
-        var close = make('button', { type: 'button', class: 'aurora-primary', text: t('slugHistoryClose') });
+        var clear = kit.button('secondary', t('slugHistoryClear'));
+        clear.classList.add('aurora-sh-clear');
+        var close = kit.button('primary', t('slugHistoryClose'));
         clear.disabled = !state.entries.length;
         clear.addEventListener('click', function () {
           reset();

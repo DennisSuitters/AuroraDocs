@@ -310,13 +310,8 @@
 
       ed.registerModal('math', function (dlg, opts) {
         var target = opts && opts.target;
-        var wrap = document.createElement('div');
-        wrap.className = 'aurora-field';
-        var label = document.createElement('label');
-        label.textContent = t('mathTitle');
-        label.htmlFor = 'aurora-math-' + Math.random().toString(36).slice(2, 8);
+        var kit = AuroraDocs.dialog;
         var field = document.createElement('textarea');
-        field.id = label.htmlFor;
         field.rows = 2;
         field.className = 'aurora-math-field';
         field.setAttribute('placeholder', t('mathHint'));
@@ -328,11 +323,10 @@
         }
         field.addEventListener('input', refresh);
         refresh();
-        wrap.appendChild(label); wrap.appendChild(field); wrap.appendChild(preview);
+        var wrap = kit.field(t('mathTitle'), field);
+        wrap.appendChild(preview);
         dlg.body.appendChild(wrap);
-        var add = document.createElement('button');
-        add.type = 'button'; add.className = 'aurora-primary'; add.textContent = t('mathInsert');
-        add.addEventListener('click', function () {
+        kit.foot(dlg, t('mathInsert'), function () {
           var tex = field.value.trim();
           if (!tex) { field.focus(); return; }
           dlg.close();
@@ -345,10 +339,6 @@
             insert(tex);
           }
         });
-        var cancel = document.createElement('button');
-        cancel.type = 'button'; cancel.className = 'aurora-secondary'; cancel.textContent = ed.t('cancel');
-        cancel.addEventListener('click', dlg.close);
-        dlg.foot.appendChild(cancel); dlg.foot.appendChild(add);
         setTimeout(function () { field.focus(); field.select(); }, 0);
       });
 

@@ -47,8 +47,7 @@
       /** Asks the server for matches. Resolves to a list, which is empty on any failure. */
       function searchServer(q) {
         var url = cfg.endpoint + (cfg.endpoint.indexOf('?') < 0 ? '?' : '&') + 'q=' + encodeURIComponent(q);
-        return fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
-          .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        return AuroraDocs.fetchJson(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
           .then(function (list) { return (Array.isArray(list) ? list : []).map(validPerson).filter(Boolean).slice(0, cfg.max); })
           .catch(function () { return []; });
       }

@@ -147,7 +147,7 @@
       });
 
       ed.registerModal('google-fonts', function (api) {
-        var body = api.body, foot = api.foot, editor = api.editor;
+        var body = api.body, foot = api.foot, editor = api.editor, kit = AuroraDocs.dialog;
 
         var search = make('input', { type: 'search', class: 'aurora-gf-search', id: 'aurora-gf-search',
           placeholder: t('gfSearch') });
@@ -157,7 +157,7 @@
         CATEGORIES.forEach(function (c) {
           var key = { all: 'gfAll', sans: 'gfSans', serif: 'gfSerif', display: 'gfDisplay',
                       handwriting: 'gfHandwriting', mono: 'gfMono' }[c];
-          cat.appendChild(make('option', { value: c }, t(key)));
+          cat.appendChild(kit.option(c, t(key)));
         });
         var controls = make('div', { class: 'aurora-gf-controls' });
         controls.appendChild(label); controls.appendChild(search);
@@ -168,7 +168,7 @@
         body.appendChild(status);
         body.appendChild(grid);
 
-        var close = make('button', { type: 'button', class: 'aurora-secondary', text: t('gfClose') });
+        var close = kit.button('secondary', t('gfClose'));
         close.addEventListener('click', api.close);
         foot.appendChild(close);
 

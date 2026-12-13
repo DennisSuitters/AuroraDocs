@@ -225,13 +225,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         var make = AuroraContentIndex.make;
 
         function field(labelText, control) {
-          var wrap = make('div', { class: 'aurora-field' });
-          var id = 'aurora-tr-' + Math.random().toString(36).slice(2, 9);
-          control.id = id;
-          var label = make('label', { for: id, text: labelText });
-          wrap.appendChild(label);
-          wrap.appendChild(control);
-          return wrap;
+          return AuroraDocs.dialog.field(labelText, control);
         }
 
         var used = function () {
@@ -365,8 +359,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           autocomplete: 'off', placeholder: '/de/' });
         var error = make('p', { class: 'aurora-translations-error', role: 'alert' });
         error.hidden = true;
-        var add = make('button', { type: 'button', class: 'aurora-primary aurora-translations-add',
-          text: t('translationsAdd') });
+        var add = AuroraDocs.dialog.button('primary', t('translationsAdd'));
+        add.className += ' aurora-translations-add';
 
         add.addEventListener('click', function () {
           var ok = link({ locale: locale.value, title: title.value, url: url.value });

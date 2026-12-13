@@ -195,6 +195,24 @@ Table editing is on by default. Column widths are saved with the content in a `<
 caption and header scope are part of the document, not editor chrome. The
 [API reference](API.md#tables) lists the row, column and cell methods.
 
+## Load the twelve authoring plugins together
+
+The authoring set is one call: comparison, cross-references, citations, merge fields, callouts,
+collapsible sections, charts, a glossary, code highlighting, document properties, a style check and
+the EPUB/ODT export. Load the core, then one script per plugin, then name them in `plugins`:
+
+```js
+AuroraDocs.create('#editor', {
+  plugins: ['version-compare', 'cross-references', 'citations', 'merge-fields', 'callouts',
+    'collapsible', 'chart', 'glossary', 'code-highlight', 'document-properties', 'style-check',
+    'ebook-export']
+});
+```
+
+The [authoring example](../examples/authoring.html) runs exactly that call on a report that uses all twelve, and
+the [bundle builder](../builder.html) has an **Authoring set** button that ticks the same twelve and
+reports what they cost.
+
 ## See also
 
 - [Keyboard shortcuts](SHORTCUTS.md) for the default keys and how to override one.
