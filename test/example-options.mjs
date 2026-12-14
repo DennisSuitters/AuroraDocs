@@ -207,7 +207,8 @@ const INDIRECT = new Map([
   ['web-component.html', 'configured through <aurora-docs> attributes and the adapter defaults'],
   ['collapsed-side-toolbar.html', 'builds its three editors through its own opts() helper, which merges shared base options'],
   ['multiple-editors.html', 'mounts its three editors with per-element options from a function, so there is no single options literal'],
-  ['dialog-transitions.html', 'builds the dialog option with Object.assign({}, state) from the form, so it is not an object literal']
+  ['dialog-transitions.html', 'builds the dialog option with Object.assign({}, state) from the form, so it is not an object literal'],
+  ['dialogs.html', 'takes its lang from the ?lang= query, so the options are not a single literal']
 ]);
 
 const RENDER_OPTIONS = new Set(['className', 'id', 'sanitize']);

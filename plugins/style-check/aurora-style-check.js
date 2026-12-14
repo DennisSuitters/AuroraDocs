@@ -22,11 +22,17 @@
  *   profile: 'default'      'ste' applies the STE limits above, whatever the options say
  *   also: ['a11y-check', 'link-check']  plugins the "Check all" button also runs
  *
+ * Every finding can be ignored. An ignored wording is keyed by its rule and its text, so the
+ * same words at another place are skipped too, and the count drops with it. The list lives for
+ * the session only; `clearIgnores()` brings the findings back.
+ *
  * Public API (editor.getPlugin('style-check')):
  *   check()                 runs the checks, resolves with the findings
  *   checkAll()              runs the checks and the `also` plugins, resolves with one list
- *   issues()                the findings from the last check
+ *   issues()                the findings from the last check, without the ignored ones
  *   goTo(index)             selects the text of one finding
+ *   ignore(index)           ignores one finding and everything with the same wording
+ *   clearIgnores()          drops the ignore list; returns how many wordings came back
  */
 (function (AuroraDocs) {
   'use strict';
@@ -34,7 +40,8 @@
   var strings = {
     en: {
       styleCheck: 'Style check', styleCheckRunning: 'Checking style…',
-      styleCheckNone: 'No style problems found.', styleCheckIssues: '{count} style issue(s)',
+      styleCheckNone: 'No style problems found.', styleCheckIssuesOne: '1 style issue',
+      styleCheckIssues: '{count} style issues',
       styleCheckLong: 'This sentence has {count} words. Aim for {max} or fewer.',
       styleCheckPassive: 'This sentence may use the passive voice. Consider the active voice.',
       styleCheckWordy: 'This phrase is wordy: “{phrase}”. Use “{better}”.',
@@ -51,11 +58,17 @@
       styleCheckLinkPolicy: 'This markup profile cannot carry this link type.',
       styleCheckLinkMissing: 'This link points at a page that is not in the site index.',
       styleEnglishOnly: 'The rules check English text.',
-      styleCheckServerFailed: 'The LanguageTool server did not answer: {message}'
+      styleCheckServerFailed: 'The LanguageTool server did not answer: {message}',
+      styleCheckIgnore: 'Ignore',
+      styleCheckIgnoreAria: 'Ignore this wording everywhere: {message}',
+      styleCheckRestoreIgnores: 'Restore ignored',
+      styleCheckIgnoredNote: 'Ignored wordings are skipped until the page reloads.',
+      styleCheckIgnoredRestored: 'Ignored wordings restored'
     },
     de: {
       styleCheck: 'Stilprüfung', styleCheckRunning: 'Stil wird geprüft…',
-      styleCheckNone: 'Keine Stilprobleme gefunden.', styleCheckIssues: '{count} Stilproblem(e)',
+      styleCheckNone: 'Keine Stilprobleme gefunden.', styleCheckIssuesOne: '1 Stilproblem',
+      styleCheckIssues: '{count} Stilprobleme',
       styleCheckLong: 'Dieser Satz hat {count} Wörter. Streben Sie {max} oder weniger an.',
       styleCheckPassive: 'Dieser Satz verwendet möglicherweise das Passiv. Verwenden Sie das Aktiv.',
       styleCheckWordy: 'Diese Wendung ist weitschweifig: „{phrase}“. Nutzen Sie „{better}“.',
@@ -72,7 +85,12 @@
       styleCheckLinkPolicy: 'Dieses Markup-Profil kann diesen Linktyp nicht übernehmen.',
       styleCheckLinkMissing: 'Dieser Link zeigt auf eine Seite, die nicht im Seitenindex ist.',
       styleEnglishOnly: 'Die Regeln prüfen englischen Text.',
-      styleCheckServerFailed: 'Der LanguageTool-Server hat nicht geantwortet: {message}'
+      styleCheckServerFailed: 'Der LanguageTool-Server hat nicht geantwortet: {message}',
+      styleCheckIgnore: 'Ignorieren',
+      styleCheckIgnoreAria: 'Diese Formulierung überall ignorieren: {message}',
+      styleCheckRestoreIgnores: 'Ignorierte Formulierungen wiederherstellen',
+      styleCheckIgnoredNote: 'Ignorierte Formulierungen werden bis zum Neuladen der Seite übersprungen.',
+      styleCheckIgnoredRestored: 'Ignorierte Formulierungen wiederhergestellt'
     }
   };
 
@@ -112,6 +130,8 @@
       }, options || {});
       var t = function (key, vars) { return ed.t(key, vars); };
       var findings = [];
+      // Rule and wording of every finding the author asked to skip, for this session.
+      var ignoredKeys = {};
       var renderReport = null;
       var serverNote = '';
       var running = false;
@@ -281,9 +301,41 @@
         });
       }
 
+      /** The rule and the wording, so the same words at another place are skipped too. */
+      function keyOf(finding) {
+        return String(finding.kind || '') + '|' +
+          String(finding.text || '').replace(/\s+/g, ' ').trim().toLowerCase();
+      }
+
+      /** True for a finding the author did not ignore. */
+      function visible(finding) {
+        return !ignoredKeys[keyOf(finding)];
+      }
+
+      function ignore(index) {
+        var finding = findings[index];
+        if (!finding || !String(finding.text || '').trim()) return false;
+        var key = keyOf(finding);
+        ignoredKeys[key] = 1;
+        // The same wording at another place goes with it, so the report matches the next run.
+        findings = findings.filter(function (item) { return keyOf(item) !== key; });
+        if (renderReport) renderReport();
+        return true;
+      }
+
+      /** Drops the ignore list and runs the local checks again, so the findings come back. */
+      function clearIgnores() {
+        var count = Object.keys(ignoredKeys).length;
+        if (!count) return 0;
+        ignoredKeys = {};
+        run(false);
+        return count;
+      }
+
       function statusText() {
         if (running) return t('styleCheckRunning');
         if (!findings.length) return t('styleCheckNone');
+        if (findings.length === 1) return t('styleCheckIssuesOne');
         return t('styleCheckIssues', { count: findings.length });
       }
 
@@ -337,10 +389,11 @@
         if (!report) return;
         ['errors', 'warnings'].forEach(function (key) {
           (report[key] || []).forEach(function (item) {
-            findings.push({
+            var finding = {
               kind: 'a11y-' + key, message: String(item && item.message || ''),
               text: String(item && item.text || ''), source: 'a11y', foreign: true
-            });
+            };
+            if (visible(finding)) findings.push(finding);
           });
         });
       }
@@ -354,11 +407,12 @@
           ['missing', 'styleCheckLinkMissing']
         ].forEach(function (pair) {
           (report[pair[0]] || []).forEach(function (item) {
-            findings.push({
+            var finding = {
               kind: 'link-' + pair[0], message: t(pair[1]),
               text: String(item && item.text || ''), href: String(item && item.href || ''),
               source: 'link', foreign: true
-            });
+            };
+            if (visible(finding)) findings.push(finding);
           });
         });
       }
@@ -380,14 +434,15 @@
         return Promise.all(jobs);
       }
 
-      function run() {
-        findings = localFindings();
+      /** `open` is false for a run that starts inside the report, so the report is not replaced. */
+      function run(open) {
+        findings = localFindings().filter(visible);
         serverNote = '';
         running = !!opts.endpoint;
-        ed.openModal('style-check', { title: 'styleCheckLabel' });
+        if (open) ed.openModal('style-check', { title: 'styleCheckLabel' });
         if (opts.endpoint) {
           serverFindings().then(function (list) {
-            findings = findings.concat(list);
+            findings = findings.concat(list.filter(visible));
             running = false;
             if (renderReport) renderReport();
           }).catch(function (err) {
@@ -401,8 +456,7 @@
 
       /** `open` is false when the button is used inside the open report. */
       function startAll(open) {
-        if (open) ed.openModal('style-check', { title: 'styleCheckLabel' });
-        return run().then(function () {
+        return run(open).then(function () {
           return foreignFindings();
         }).then(function () {
           if (renderReport) renderReport();
@@ -423,15 +477,27 @@
           api.body.appendChild(ste);
         }
         var status = document.createElement('p');
+        var ignoredNote = document.createElement('p');
         var note = document.createElement('p');
         var list = document.createElement('ol');
         status.setAttribute('role', 'status');
         note.setAttribute('role', 'alert');
         note.hidden = true;
         list.className = 'ad-style-list';
+        ignoredNote.className = 'aurora-field-hint';
+        ignoredNote.hidden = true;
         api.body.appendChild(status);
+        api.body.appendChild(ignoredNote);
         api.body.appendChild(note);
         api.body.appendChild(list);
+
+        // Shown only while there is an ignore list to restore.
+        var restore = AuroraDocs.dialog.button('secondary', t('styleCheckRestoreIgnores'));
+        restore.hidden = true;
+        restore.addEventListener('click', function () {
+          if (clearIgnores()) ed.notify(t('styleCheckIgnoredRestored'), 'info');
+        });
+        api.foot.appendChild(restore);
 
         if (Array.isArray(opts.also) && opts.also.length) {
           var all = AuroraDocs.dialog.button('secondary', t('styleCheckCheckAll'));
@@ -447,6 +513,10 @@
           status.textContent = statusText();
           note.textContent = serverNote;
           note.hidden = !serverNote;
+          var ignoredCount = Object.keys(ignoredKeys).length;
+          ignoredNote.textContent = ignoredCount ? t('styleCheckIgnoredNote') : '';
+          ignoredNote.hidden = !ignoredCount;
+          restore.hidden = !ignoredCount;
           list.textContent = '';
           var i;
           for (i = 0; i < findings.length; i++) {
@@ -473,6 +543,12 @@
                 go.setAttribute('aria-label', t('styleCheckGoTo') + ': ' + msg);
                 go.addEventListener('click', function () { goTo(index); });
                 item.appendChild(go);
+                var skip = document.createElement('button');
+                skip.type = 'button';
+                skip.textContent = t('styleCheckIgnore');
+                skip.setAttribute('aria-label', t('styleCheckIgnoreAria', { message: msg }));
+                skip.addEventListener('click', function () { ignore(index); });
+                item.appendChild(skip);
               }
               list.appendChild(item);
             })(findings[i], i);
@@ -483,14 +559,16 @@
 
       ed.addCommand({
         name: 'styleCheck', group: 'tools', type: 'button', label: 'styleCheck', icon: 'style-check',
-        run: function () { run(); }
+        run: function () { run(true); }
       });
 
       return {
-        check: function () { return run(); },
+        check: function () { return run(true); },
         checkAll: function () { return startAll(true); },
         issues: function () { return findings.slice(); },
-        goTo: goTo
+        goTo: goTo,
+        ignore: ignore,
+        clearIgnores: clearIgnores
       };
     },
 

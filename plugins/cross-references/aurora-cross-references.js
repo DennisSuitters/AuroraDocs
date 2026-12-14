@@ -21,6 +21,11 @@
  *   insert(index)    inserts the reference to that target at the caret
  *   renumber()       rewrites every reference from the current order
  *   broken()         [{ href, text }] for references whose target is gone
+ *
+ * The "All references" command lists every figure and table with the number of references
+ * that point at it, and every reference whose target is gone, each with a "Go to" button.
+ * That is the one place where the author sees a reference that no text uses and a target that
+ * no reference reaches.
  */
 (function (AuroraDocs) {
   'use strict';
@@ -33,6 +38,12 @@
       crossRefFigure: 'Figure',
       crossRefTable: 'Table',
       crossRefHint: 'Pick a figure or table to reference.',
+      crossRefPanel: 'All references',
+      crossRefUses: '{count} references',
+      crossRefUsesOne: '1 reference',
+      crossRefUnused: 'No reference yet',
+      crossRefBrokenList: 'References whose target is gone',
+      crossRefGoTo: 'Go to',
       crossRefBroken: '{count} figure or table reference(s) point to something that is gone.'
     },
     de: {
@@ -42,6 +53,12 @@
       crossRefFigure: 'Abbildung',
       crossRefTable: 'Tabelle',
       crossRefHint: 'Wählen Sie eine Abbildung oder Tabelle für den Verweis.',
+      crossRefPanel: 'Alle Verweise',
+      crossRefUses: '{count} Verweise',
+      crossRefUsesOne: 'Ein Verweis',
+      crossRefUnused: 'Noch kein Verweis',
+      crossRefBrokenList: 'Verweise ohne Ziel',
+      crossRefGoTo: 'Dorthin',
       crossRefBroken: '{count} Abbildungs- oder Tabellenverweis(e) zeigen auf ein Element, das nicht mehr vorhanden ist.'
     }
   };
@@ -52,7 +69,7 @@
     strings: strings,
 
     init: function (ed) {
-      var t = function (key) { return ed.t(key); };
+      var t = function (key, vars) { return ed.t(key, vars); };
 
       function figureList() {
         var out = [];
@@ -148,6 +165,49 @@
         return out;
       }
 
+      /** The reference links that point at one target id. */
+      function usesOf(id) {
+        var out = [];
+        Array.prototype.forEach.call(ed.editable.querySelectorAll('a.ad-xref'), function (link) {
+          if ((link.getAttribute('href') || '') === '#' + id) out.push(link);
+        });
+        return out;
+      }
+
+      /** Builds a selection over one element and closes the dialogs. */
+      function selectElement(el) {
+        if (!el) return false;
+        var range = document.createRange();
+        range.selectNode(el);
+        ed.editable.focus();
+        ed._setSelectionRange(range);
+        if (typeof el.scrollIntoView === 'function') {
+          try { el.scrollIntoView({ block: 'center' }); } catch (err) { el.scrollIntoView(); }
+        }
+        if (typeof ed.closeModals === 'function') ed.closeModals();
+        return true;
+      }
+
+      /** Selects the target with this id, so the author can see where the reference points. */
+      function goTo(id) {
+        return selectElement(ed.editable.querySelector('[id="' + String(id).replace(/"/g, '\\"') + '"]'));
+      }
+
+      /** Selects the reference link with this address, for a target that is gone. */
+      function goToRef(href) {
+        var links = ed.editable.querySelectorAll('a.ad-xref'), i;
+        for (i = 0; i < links.length; i++) {
+          if ((links[i].getAttribute('href') || '') === href) return selectElement(links[i]);
+        }
+        return false;
+      }
+
+      /** The count of references, in words: "1 reference", "2 references", "No reference yet". */
+      function usesText(count) {
+        if (!count) return t('crossRefUnused');
+        return count === 1 ? t('crossRefUsesOne') : t('crossRefUses', { count: count });
+      }
+
       function insert(index) {
         var list = targets();
         var item = list[index];
@@ -204,6 +264,64 @@
         }
       });
 
+      ed.registerModal('cross-reference-panel', function (api) {
+        var kit = AuroraDocs.dialog;
+        var list = targets();
+        if (!list.length) {
+          api.body.appendChild(AuroraDocs.make('p', { text: t('crossRefNone') }));
+          return;
+        }
+        var ul = document.createElement('ul');
+        ul.className = 'ad-xref-panel';
+        list.forEach(function (item) {
+          var li = document.createElement('li');
+          var label = document.createElement('span');
+          label.textContent = item.label;
+          li.appendChild(label);
+          var count = document.createElement('span');
+          count.className = 'aurora-field-hint';
+          count.textContent = usesText(usesOf(item.id).length);
+          li.appendChild(count);
+          var go = kit.button('secondary', t('crossRefGoTo'));
+          go.setAttribute('aria-label', t('crossRefGoTo') + ': ' + item.label);
+          go.addEventListener('click', function () { goTo(item.id); });
+          li.appendChild(go);
+          ul.appendChild(li);
+        });
+        api.body.appendChild(ul);
+
+        var dead = broken();
+        if (!dead.length) return;
+        var heading = document.createElement('p');
+        heading.textContent = t('crossRefBrokenList');
+        api.body.appendChild(heading);
+        var box = document.createElement('ul');
+        box.className = 'ad-xref-panel';
+        dead.forEach(function (item) {
+          var li = document.createElement('li');
+          var label = document.createElement('span');
+          label.textContent = item.text || item.href;
+          li.appendChild(label);
+          var go = kit.button('secondary', t('crossRefGoTo'));
+          go.setAttribute('aria-label', t('crossRefGoTo') + ': ' + (item.text || item.href));
+          go.addEventListener('click', function () { goToRef(item.href); });
+          li.appendChild(go);
+          box.appendChild(li);
+        });
+        api.body.appendChild(box);
+      });
+
+      ed.addCommand({
+        name: 'crossReferencePanel',
+        group: 'insert',
+        type: 'button',
+        label: 'crossRefPanel',
+        icon: 'xref',
+        run: function () {
+          ed.openModal('cross-reference-panel', { title: 'crossRefPanel' });
+        }
+      });
+
       // Keep numbers right after any edit. The pass changes only link text, so it does not
       // call afterEdit() and cannot feed itself.
       var pending = false;
@@ -221,7 +339,7 @@
         }, 0);
       });
 
-      return { targets: targets, insert: insert, renumber: renumber, broken: broken };
+      return { targets: targets, insert: insert, renumber: renumber, broken: broken, goTo: goTo };
     }
   });
 })(window.AuroraDocs);

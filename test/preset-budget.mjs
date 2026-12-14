@@ -1,4 +1,4 @@
-// The twelve authoring plugins ship as one set (the builder's "Authoring set" preset), but the size
+// The authoring plugins ship as one set (the builder's "Authoring set" preset), but the size
 // budgets are per plugin or for all plugins together. Nothing watched the set itself, so it could
 // grow one plugin at a time without any single ceiling moving.
 //
@@ -15,10 +15,11 @@ import { PRESETS } from '../scripts/plugin-groups.mjs';
 import { kb } from '../scripts/compressed-size.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-// 23.7 KB brotli for the twelve in the committed baseline when this guard was written, and about
-// 28.4 KB once the set's pending changes are measured. 32 KB is that plus about 10% headroom,
-// rounded up. Lower it with a deliberate edit when the set settles.
-const LIMIT_KB = 32;
+// 23.7 KB brotli for the set in the committed baseline when this guard was written, about 28.4 KB
+// once the set's then-pending changes were measured, and 33.9 KB when the lorem ipsum plugin joined
+// it. The limit is the last measurement plus a little headroom, rounded up. Lower it with a
+// deliberate edit when the set settles.
+const LIMIT_KB = 35;
 
 let ok = 0, total = 0;
 const check = (name, pass, detail) => {

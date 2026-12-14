@@ -1387,6 +1387,16 @@
     // The resize listener is on window and the notice/history timers outlive the root element,
     // so both have to be released here or a destroyed editor keeps running in the page.
     if (this._resizeHandler) { window.removeEventListener('resize', this._resizeHandler); this._resizeHandler = null; }
+    // Fullscreen (extras) locks the page and listens for a print: a destroyed editor must leave
+    // neither behind.
+    if (this._fsResize) { window.removeEventListener('resize', this._fsResize); this._fsResize = null; }
+    if (this._onBeforePrint) {
+      window.removeEventListener('beforeprint', this._onBeforePrint);
+      window.removeEventListener('afterprint', this._onAfterPrint);
+      this._onBeforePrint = null;
+      this._onAfterPrint = null;
+    }
+    if (typeof this._lockPageScroll === 'function') this._lockPageScroll(false);
     if (this._iconRecovery) { this._iconRecovery(); this._iconRecovery = null; }
     // The prefetch waits for the first click or key press; a destroyed editor must not keep those
     // listeners on a root that outlives it.
@@ -8582,17 +8592,37 @@
   // Auto-hide the toolbar: it stays out of the way until the editor is focused or hovered.
   // A pin button keeps it open. The pin state is kept on the editor, not in the saved content.
   P._setupAutoHide = function () {
+    if (this._autoHideHandlers) return;   // one set of listeners, however often the mode is asked for
     var self = this, tb = this.toolbar;
     tb.classList.add('aurora-tb-autohide');
     this._tbPinned = false;   // pin state lives on the editor, so it survives toolbar rebuilds
-    var show = function () { if (self._locked) return; tb.classList.add('aurora-tb-show'); };
+    // The fullscreen fold holds the bar down until the reader touches the editor; a focus that a
+    // command returns to the text must not open it again (see _setFullscreenToolbar).
+    var show = function () { if (self._locked || self._fsFoldHold) return; tb.classList.add('aurora-tb-show'); };
     var hide = function () { if (!self._tbPinned) tb.classList.remove('aurora-tb-show'); };
+    var focusout = function () { setTimeout(function () {
+      if (!self.main.contains(document.activeElement)) hide();
+    }, 0); };
     this.main.addEventListener('mouseenter', show);
     this.main.addEventListener('mouseleave', hide);
     this.main.addEventListener('focusin', show);
-    this.main.addEventListener('focusout', function () { setTimeout(function () {
-      if (!self.main.contains(document.activeElement)) hide();
-    }, 0); });
+    this.main.addEventListener('focusout', focusout);
+    this._autoHideHandlers = { show: show, hide: hide, focusout: focusout };
+  };
+
+  /**
+   * Takes the auto-hide behaviour off again. Fullscreen on a phone folds the toolbar itself, and that
+   * fold must not survive the mode, so it is removed here rather than left on the page.
+   */
+  P._teardownAutoHide = function () {
+    var h = this._autoHideHandlers;
+    if (!h) return;
+    this.main.removeEventListener('mouseenter', h.show);
+    this.main.removeEventListener('mouseleave', h.hide);
+    this.main.removeEventListener('focusin', h.show);
+    this.main.removeEventListener('focusout', h.focusout);
+    this._autoHideHandlers = null;
+    if (this.toolbar) this.toolbar.classList.remove('aurora-tb-autohide', 'aurora-tb-show');
   };
 
   // Builds the pin button for the toolbar. It is called on every render, because rendering clears the bar.
@@ -11634,6 +11664,36 @@
     }
   };
 
+  /**
+   * The page behind a fullscreen editor must not scroll: its scrollbar takes width from the mode,
+   * and the page moves under a box that already covers it. The two overflow values come back with
+   * their priority on exit, so a host's own setup is kept.
+   */
+  P._lockPageScroll = function (on) {
+    if (typeof document === 'undefined' || !document.body) return;
+    if (on) {
+      if (this._pageScrollSaved) return;
+      this._pageScrollSaved = [document.documentElement, document.body].map(function (node) {
+        return {
+          node: node,
+          value: node.style.getPropertyValue('overflow'),
+          priority: node.style.getPropertyPriority('overflow')
+        };
+      });
+      this._pageScrollSaved.forEach(function (item) {
+        item.node.style.setProperty('overflow', 'hidden', 'important');
+      });
+      return;
+    }
+    var saved = this._pageScrollSaved;
+    if (!saved) return;
+    this._pageScrollSaved = null;
+    saved.forEach(function (item) {
+      if (item.value) item.node.style.setProperty('overflow', item.value, item.priority);
+      else item.node.style.removeProperty('overflow');
+    });
+  };
+
   P.toggleFullscreen = function () {
     var on = !this._fullscreen;
     this._fullscreen = on;
@@ -11641,15 +11701,103 @@
     // inline values and not the ones this mode wrote.
     if (!on) {
       this._clearFullscreenLayout();
+      this._lockPageScroll(false);
       this._breakOutFullscreen(false);
     }
     this.root.classList.toggle('aurora-fullscreen', on);
     if (on) {
       this._breakOutFullscreen(true);
       this._applyFullscreenLayout();
+      this._lockPageScroll(true);
     }
+    this._setFullscreenToolbar(on);
+    this._fullscreenPrintHook(on);
     this.emit('fullscreen', { on: on });
     this._updateState && this._updateState();
+  };
+
+  // A phone has no room for a row of buttons above the text, so fullscreen there folds the toolbar
+  // to a thin grip. A touch opens it, a second touch on the text folds it, and a window that is
+  // widened again brings the whole bar back, because the fold is checked on every resize.
+  P._setFullscreenToolbar = function (on, resized) {
+    var self = this, tb = this.toolbar;
+    if (!tb) return;
+    var narrow = typeof window !== 'undefined' && window.innerWidth <= 560;
+    var fold = !!(on && narrow && !this.options.autoHideToolbar);
+    this.root.classList.toggle('aurora-fs-compact', fold);
+    if (on && !this._fsResize) {
+      this._fsResize = function () { self._setFullscreenToolbar(true, true); };
+      window.addEventListener('resize', this._fsResize);
+    }
+    if (!on && this._fsResize) {
+      window.removeEventListener('resize', this._fsResize);
+      this._fsResize = null;
+    }
+    if (fold === !!this._fsToolbarFolded) return;
+    this._fsToolbarFolded = fold;
+    if (fold) {
+      this._setupAutoHide();
+      // The command returns focus to the text, and focus would open the bar. Hold it down until
+      // the reader touches the editor, or moves focus away from it. A second touch on the text
+      // folds the bar again; a touch on the bar itself keeps it for the command.
+      this._fsFoldHold = true;
+      if (!this._fsWake) {
+        this._fsWake = function (e) {
+          if (self._fsFoldHold) {
+            self._fsFoldHold = false;
+            tb.classList.add('aurora-tb-show');
+            return;
+          }
+          if (!tb.contains(e.target)) tb.classList.remove('aurora-tb-show');
+        };
+        this._fsHoldEnd = function () { self._fsFoldHold = false; };
+        this.main.addEventListener('mousedown', this._fsWake, true);
+        this.main.addEventListener('touchstart', this._fsWake, true);
+        this.main.addEventListener('focusout', this._fsHoldEnd, true);
+      }
+      if (!resized) tb.classList.remove('aurora-tb-show');
+    } else {
+      this._teardownAutoHide();
+      this._fsFoldHold = false;
+      if (this._fsWake) {
+        this.main.removeEventListener('mousedown', this._fsWake, true);
+        this.main.removeEventListener('touchstart', this._fsWake, true);
+        this.main.removeEventListener('focusout', this._fsHoldEnd, true);
+        this._fsWake = null;
+        this._fsHoldEnd = null;
+      }
+    }
+  };
+
+  /**
+   * A browser print of the page while the editor fills the window would print one viewport-tall box
+   * instead of the document. The editor leaves fullscreen for the print and comes back after it.
+   * The listeners last for one fullscreen pass, so nothing is left on the page when the mode ends.
+   */
+  P._fullscreenPrintHook = function (on) {
+    var self = this;
+    var want = !!(on || this._fsPrintResume);
+    if (want && !this._onBeforePrint) {
+      this._onBeforePrint = function () {
+        if (!self._fullscreen) return;
+        self._fsPrintResume = true;
+        self.toggleFullscreen();
+      };
+      this._onAfterPrint = function () {
+        if (!self._fsPrintResume) return;
+        self._fsPrintResume = false;
+        self.toggleFullscreen();
+      };
+      window.addEventListener('beforeprint', this._onBeforePrint);
+      window.addEventListener('afterprint', this._onAfterPrint);
+      return;
+    }
+    if (!want && this._onBeforePrint) {
+      window.removeEventListener('beforeprint', this._onBeforePrint);
+      window.removeEventListener('afterprint', this._onAfterPrint);
+      this._onBeforePrint = null;
+      this._onAfterPrint = null;
+    }
   };
 
   /**
@@ -14319,6 +14467,7 @@
       templatesEmail: 'Email HTML', templatesEmailTitle: 'Email-ready HTML', templatesEmailCopy: 'Copy',
       templatesEmailCopied: 'Copied.', templatesEmailSelect: 'Select the text and copy it.',
       templatesEmailNote: 'Most email clients strip classes, so the card, media and button styles sit on the elements themselves. A small style block keeps the narrow-screen order and stops a dark client from inverting the palette; the shell and the button are tables, links are absolute and images carry their width. Check it in the client you send with.',
+      templatesEmailAbout: 'About email clients',
       templatesEmailSubject: 'Subject', templatesEmailPreheader: 'Preview text',
       templatesEmailDark: 'Dark palette',
       templatesEmailEml: 'Download .eml', templatesEmailTags: 'Merge tags',
@@ -14400,6 +14549,7 @@
       templatesEmail: 'E-Mail-HTML', templatesEmailTitle: 'E-Mail-fähiges HTML', templatesEmailCopy: 'Kopieren',
       templatesEmailCopied: 'Kopiert.', templatesEmailSelect: 'Text markieren und kopieren.',
       templatesEmailNote: 'Die meisten E-Mail-Programme entfernen Klassen; diese Fassung trägt die Stile für Karten, Medien und Schaltfläche direkt an den Elementen. Ein kleines Stilpaket hält die Reihenfolge auf schmalen Bildschirmen und verhindert, dass ein dunkles Programm die Farben umkehrt; Rahmen und Schaltfläche sind Tabellen, Links absolut und Bilder tragen ihre Breite. Prüfen Sie sie im Versandprogramm.',
+      templatesEmailAbout: 'Über E-Mail-Programme',
       templatesEmailSubject: 'Betreff', templatesEmailPreheader: 'Vorschautext',
       templatesEmailDark: 'Dunkle Farben',
       templatesEmailEml: '.eml herunterladen', templatesEmailTags: 'Platzhalter',
@@ -22574,6 +22724,15 @@
 
   function fill(s, a, b) { return s.replace('%1', a).replace('%2', b); }
 
+  /** A table's first row as evidence: the cells joined, not one run of every word in the table. */
+  function tableText(tbl) {
+    var row = tbl.querySelector('tr');
+    var cells = row ? Array.prototype.slice.call(row.querySelectorAll('th,td')) : [];
+    return cells.map(function (cell) {
+      return (cell.textContent || '').trim();
+    }).filter(Boolean).join(' | ');
+  }
+
   AuroraDocs.registerPlugin({
     name: 'a11y-check',
     displayName: 'Accessibility checker',
@@ -22602,9 +22761,10 @@
       function run() {
         clear();
         var report = { errors: [], warnings: [] };
-        function add(el, severity, message) {
+        function add(el, severity, message, text) {
           mark(el, severity, message);
-          (severity === 'error' ? report.errors : report.warnings).push({ message: message, text: (el.textContent || '').trim().slice(0, 80) });
+          var shown = text === undefined ? (el.textContent || '') : text;
+          (severity === 'error' ? report.errors : report.warnings).push({ message: message, text: shown.trim().slice(0, 80) });
         }
 
         if (on('altMissing')) {
@@ -22639,7 +22799,7 @@
 
         if (on('tableHeaders')) {
           Array.prototype.forEach.call(ed.editable.querySelectorAll('table'), function (tbl) {
-            if (!tbl.querySelector('th')) add(tbl, 'warning', t('a11yTableHeaders'));
+            if (!tbl.querySelector('th')) add(tbl, 'warning', t('a11yTableHeaders'), tableText(tbl));
           });
         }
 
@@ -28724,8 +28884,13 @@
  *   versions()       [{ id, label, at, html }], newest first
  *   save(label)      store the current document under a name
  *   compare()        open the compare dialog
+ *   diff(from, to)   the word diff between two saved copies, or between a copy and the
+ *                    text now; `'current'` means the live text
  *   restore(id)      put a saved copy back in the editor
  *   remove(id)       delete one saved copy
+ *
+ * The compare dialog has two selects, so any two saved copies can be compared without
+ * restoring either one; the second choice can also be the text as it is now.
  */
 (function (AuroraDocs) {
   'use strict';
@@ -28744,6 +28909,7 @@
       versionRestored: 'Version restored',
       versionDiff: 'Differences',
       versionIdentical: 'The two texts are the same.',
+      versionFrom: 'From', versionTo: 'To', versionCurrent: 'Current text',
       versionStorage: 'Versions are stored in this browser.',
       versionEmptyName: 'Type a name for the version.',
       versionSaveButton: 'Save',
@@ -28762,6 +28928,7 @@
       versionRestored: 'Version wiederhergestellt',
       versionDiff: 'Unterschiede',
       versionIdentical: 'Beide Texte sind gleich.',
+      versionFrom: 'Von', versionTo: 'Bis', versionCurrent: 'Aktueller Text',
       versionStorage: 'Versionen werden in diesem Browser gespeichert.',
       versionEmptyName: 'Geben Sie einen Namen für die Version ein.',
       versionSaveButton: 'Speichern',
@@ -28845,6 +29012,20 @@
         return true;
       }
 
+      /** The HTML of a saved copy, or the text as it is now; null for an unknown id. */
+      function htmlOf(id) {
+        if (id === 'current') return ed.getHTML();
+        for (var i = 0; i < versions.length; i++) if (versions[i].id === id) return versions[i].html;
+        return null;
+      }
+
+      /** The word diff between two saved copies, or between a copy and the text now. */
+      function diff(fromId, toId) {
+        var a = htmlOf(fromId), b = htmlOf(toId);
+        if (a === null || b === null) return null;
+        return AuroraDocs.diffHTML(a, b);
+      }
+
       function remove(id) {
         var next = [];
         for (var i = 0; i < versions.length; i++) if (versions[i].id !== id) next.push(versions[i]);
@@ -28877,8 +29058,45 @@
         var diffBox = document.createElement('div');
         diffBox.className = 'ad-vc-diff';
         dlg.body.appendChild(makeNote(t('versionStorage')));
+
+        // Two choices: any saved copy, or the text as it is now. The diff below follows them,
+        // so two saved copies can be compared without restoring either one.
+        var pickRow = document.createElement('div');
+        pickRow.className = 'ad-vc-pick';
+        var fromPick = kit.select([], { 'aria-label': t('versionFrom') });
+        var toPick = kit.select([], { 'aria-label': t('versionTo') });
+        pickRow.appendChild(kit.field(t('versionFrom'), fromPick));
+        pickRow.appendChild(kit.field(t('versionTo'), toPick));
+        dlg.body.appendChild(pickRow);
         dlg.body.appendChild(listBox);
         dlg.body.appendChild(diffBox);
+        fromPick.addEventListener('change', function () { showDiff(fromPick.value, toPick.value); });
+        toPick.addEventListener('change', function () { showDiff(fromPick.value, toPick.value); });
+
+        /** One option per saved copy, then the text as it is now. */
+        function fillPicks(fromId, toId) {
+          [fromPick, toPick].forEach(function (select) {
+            select.textContent = '';
+            versions.forEach(function (version) {
+              var option = document.createElement('option');
+              option.value = version.id;
+              option.textContent = version.label + ' — ' + new Date(version.at).toLocaleString();
+              select.appendChild(option);
+            });
+            var current = document.createElement('option');
+            current.value = 'current';
+            current.textContent = t('versionCurrent');
+            select.appendChild(current);
+          });
+          fromPick.value = fromId;
+          toPick.value = toId;
+        }
+
+        function labelOf(id) {
+          if (id === 'current') return t('versionCurrent');
+          for (var i = 0; i < versions.length; i++) if (versions[i].id === id) return versions[i].label;
+          return '';
+        }
 
         function makeNote(text) {
           var p = document.createElement('p');
@@ -28891,9 +29109,11 @@
           listBox.textContent = '';
           diffBox.textContent = '';
           if (!versions.length) {
+            pickRow.hidden = true;
             listBox.appendChild(makeNote(t('versionNone')));
             return;
           }
+          pickRow.hidden = false;
           var title = document.createElement('div');
           title.className = 'ad-vc-title';
           title.textContent = t('versionList');
@@ -28901,7 +29121,8 @@
           versions.forEach(function (version) {
             listBox.appendChild(versionRow(version));
           });
-          showDiff(versions[0]);
+          fillPicks(versions[0].id, 'current');
+          showDiff(versions[0].id, 'current');
         }
 
         function versionRow(version) {
@@ -28918,7 +29139,11 @@
           var actions = document.createElement('div');
           actions.className = 'ad-vc-actions';
           var compare = kit.button('secondary', t('versionCompare'));
-          compare.addEventListener('click', function () { showDiff(version); });
+          compare.addEventListener('click', function () {
+            fromPick.value = version.id;
+            toPick.value = 'current';
+            showDiff(version.id, 'current');
+          });
           actions.appendChild(compare);
           var restore = kit.button('primary', t('versionRestore'));
           restore.addEventListener('click', function () {
@@ -28936,17 +29161,21 @@
           return row;
         }
 
-        /** The change between a saved copy and the page, word by word, from the core's diff. */
-        function showDiff(version) {
+        /** The change between the two chosen texts, word by word, from the core's diff. */
+        function showDiff(fromId, toId) {
           diffBox.textContent = '';
-          var result = AuroraDocs.diffHTML(version.html, ed.getHTML());
+          var result = diff(fromId, toId);
+          if (!result) {
+            diffBox.appendChild(makeNote(t('versionNone')));
+            return;
+          }
           if (!result.added && !result.removed) {
             diffBox.appendChild(makeNote(t('versionIdentical')));
             return;
           }
           var title = document.createElement('div');
           title.className = 'ad-vc-title';
-          title.textContent = t('versionDiff') + ': ' + version.label;
+          title.textContent = t('versionDiff') + ': ' + labelOf(fromId) + ' → ' + labelOf(toId);
           diffBox.appendChild(title);
           var text = document.createElement('div');
           text.className = 'ad-vc-text';
@@ -28992,6 +29221,7 @@
         },
         save: save,
         compare: function () { ed.openModal('version-compare', { title: 'versionCompare' }); },
+        diff: diff,
         restore: restore,
         remove: remove
       };
@@ -29024,6 +29254,11 @@
  *   insert(index)    inserts the reference to that target at the caret
  *   renumber()       rewrites every reference from the current order
  *   broken()         [{ href, text }] for references whose target is gone
+ *
+ * The "All references" command lists every figure and table with the number of references
+ * that point at it, and every reference whose target is gone, each with a "Go to" button.
+ * That is the one place where the author sees a reference that no text uses and a target that
+ * no reference reaches.
  */
 (function (AuroraDocs) {
   'use strict';
@@ -29036,6 +29271,12 @@
       crossRefFigure: 'Figure',
       crossRefTable: 'Table',
       crossRefHint: 'Pick a figure or table to reference.',
+      crossRefPanel: 'All references',
+      crossRefUses: '{count} references',
+      crossRefUsesOne: '1 reference',
+      crossRefUnused: 'No reference yet',
+      crossRefBrokenList: 'References whose target is gone',
+      crossRefGoTo: 'Go to',
       crossRefBroken: '{count} figure or table reference(s) point to something that is gone.'
     },
     de: {
@@ -29045,6 +29286,12 @@
       crossRefFigure: 'Abbildung',
       crossRefTable: 'Tabelle',
       crossRefHint: 'Wählen Sie eine Abbildung oder Tabelle für den Verweis.',
+      crossRefPanel: 'Alle Verweise',
+      crossRefUses: '{count} Verweise',
+      crossRefUsesOne: 'Ein Verweis',
+      crossRefUnused: 'Noch kein Verweis',
+      crossRefBrokenList: 'Verweise ohne Ziel',
+      crossRefGoTo: 'Dorthin',
       crossRefBroken: '{count} Abbildungs- oder Tabellenverweis(e) zeigen auf ein Element, das nicht mehr vorhanden ist.'
     }
   };
@@ -29055,7 +29302,7 @@
     strings: strings,
 
     init: function (ed) {
-      var t = function (key) { return ed.t(key); };
+      var t = function (key, vars) { return ed.t(key, vars); };
 
       function figureList() {
         var out = [];
@@ -29151,6 +29398,49 @@
         return out;
       }
 
+      /** The reference links that point at one target id. */
+      function usesOf(id) {
+        var out = [];
+        Array.prototype.forEach.call(ed.editable.querySelectorAll('a.ad-xref'), function (link) {
+          if ((link.getAttribute('href') || '') === '#' + id) out.push(link);
+        });
+        return out;
+      }
+
+      /** Builds a selection over one element and closes the dialogs. */
+      function selectElement(el) {
+        if (!el) return false;
+        var range = document.createRange();
+        range.selectNode(el);
+        ed.editable.focus();
+        ed._setSelectionRange(range);
+        if (typeof el.scrollIntoView === 'function') {
+          try { el.scrollIntoView({ block: 'center' }); } catch (err) { el.scrollIntoView(); }
+        }
+        if (typeof ed.closeModals === 'function') ed.closeModals();
+        return true;
+      }
+
+      /** Selects the target with this id, so the author can see where the reference points. */
+      function goTo(id) {
+        return selectElement(ed.editable.querySelector('[id="' + String(id).replace(/"/g, '\\"') + '"]'));
+      }
+
+      /** Selects the reference link with this address, for a target that is gone. */
+      function goToRef(href) {
+        var links = ed.editable.querySelectorAll('a.ad-xref'), i;
+        for (i = 0; i < links.length; i++) {
+          if ((links[i].getAttribute('href') || '') === href) return selectElement(links[i]);
+        }
+        return false;
+      }
+
+      /** The count of references, in words: "1 reference", "2 references", "No reference yet". */
+      function usesText(count) {
+        if (!count) return t('crossRefUnused');
+        return count === 1 ? t('crossRefUsesOne') : t('crossRefUses', { count: count });
+      }
+
       function insert(index) {
         var list = targets();
         var item = list[index];
@@ -29207,6 +29497,64 @@
         }
       });
 
+      ed.registerModal('cross-reference-panel', function (api) {
+        var kit = AuroraDocs.dialog;
+        var list = targets();
+        if (!list.length) {
+          api.body.appendChild(AuroraDocs.make('p', { text: t('crossRefNone') }));
+          return;
+        }
+        var ul = document.createElement('ul');
+        ul.className = 'ad-xref-panel';
+        list.forEach(function (item) {
+          var li = document.createElement('li');
+          var label = document.createElement('span');
+          label.textContent = item.label;
+          li.appendChild(label);
+          var count = document.createElement('span');
+          count.className = 'aurora-field-hint';
+          count.textContent = usesText(usesOf(item.id).length);
+          li.appendChild(count);
+          var go = kit.button('secondary', t('crossRefGoTo'));
+          go.setAttribute('aria-label', t('crossRefGoTo') + ': ' + item.label);
+          go.addEventListener('click', function () { goTo(item.id); });
+          li.appendChild(go);
+          ul.appendChild(li);
+        });
+        api.body.appendChild(ul);
+
+        var dead = broken();
+        if (!dead.length) return;
+        var heading = document.createElement('p');
+        heading.textContent = t('crossRefBrokenList');
+        api.body.appendChild(heading);
+        var box = document.createElement('ul');
+        box.className = 'ad-xref-panel';
+        dead.forEach(function (item) {
+          var li = document.createElement('li');
+          var label = document.createElement('span');
+          label.textContent = item.text || item.href;
+          li.appendChild(label);
+          var go = kit.button('secondary', t('crossRefGoTo'));
+          go.setAttribute('aria-label', t('crossRefGoTo') + ': ' + (item.text || item.href));
+          go.addEventListener('click', function () { goToRef(item.href); });
+          li.appendChild(go);
+          box.appendChild(li);
+        });
+        api.body.appendChild(box);
+      });
+
+      ed.addCommand({
+        name: 'crossReferencePanel',
+        group: 'insert',
+        type: 'button',
+        label: 'crossRefPanel',
+        icon: 'xref',
+        run: function () {
+          ed.openModal('cross-reference-panel', { title: 'crossRefPanel' });
+        }
+      });
+
       // Keep numbers right after any edit. The pass changes only link text, so it does not
       // call afterEdit() and cannot feed itself.
       var pending = false;
@@ -29224,7 +29572,7 @@
         }, 0);
       });
 
-      return { targets: targets, insert: insert, renumber: renumber, broken: broken };
+      return { targets: targets, insert: insert, renumber: renumber, broken: broken, goTo: goTo };
     }
   });
 })(window.AuroraDocs);
@@ -29237,27 +29585,38 @@
  *
  * Saved markup (only standard, sanitised elements and attributes):
  *   in the text:   <sup class="ad-cite"><a href="#ad-ref-1" title="SOURCE">1</a></sup>
+ *   with a place:  <sup class="ad-cite"><a href="#ad-ref-1" title="SOURCE">1</a><span class="ad-cite-loc">, p. 12</span></sup>
  *   at the end:    <div class="ad-refs"><h2>References</h2><ol><li id="ad-ref-1">SOURCE</li></ol></div>
  *
  * A source is the link's title, which the sanitiser keeps. A repeated source keeps the
  * number of its first citation. Numbers follow document order, so moving a citation
  * renumbers the rest.
  *
+ * A locator (a page, a chapter, a section) sits in a span after the link, so the citation
+ * reads "1, p. 12" or "(Lovelace 1843, p. 12)". It is read back from that span on every
+ * rebuild, so it survives saving and renumbering, and it is not part of the source text.
+ *
  * The dialog also takes a paste: a DOI, a URL or one BibTeX entry, read by `parse()` and
- * put in the source field for the author to edit.
+ * put in the source field for the author to edit. A BibTeX entry with a `date` field but no
+ * `year` takes the year of the date.
+ *
+ * In the author-date style, three or more names in front of the year read as "Author et al."
+ * so the citation stays short; two names keep the first family name.
  *
  * Options:
  *   heading: null           heading above the list (default: the translated "References")
  *   maxLength: 500          longest source accepted
  *   style: 'numbered'       'numbered' numbers every source. 'author-date' writes
- *                           "(Author Year)" and sorts the list by author, then year; the
- *                           author and the year are read from the source text, and a source
- *                           without either keeps its number.
+ *                           "(Author Year)" and sorts the list by author, then year. The
+ *                           author is the family name before a comma that comes before the
+ *                           year in brackets, so "Notes on the Engine (1843)" is not read
+ *                           as "(Engine 1843)" and keeps its number. A BibTeX entry is
+ *                           written in that shape, so a pasted entry always has an author.
  *
  * Public API (editor.getPlugin('citations')):
  *   parse(text)             a DOI, a URL or one BibTeX entry as { source }, else { error: true }
  *   sources()               returns [{ n, text }] in the order of first citation
- *   cite(source)            cites a source at the caret
+ *   cite(source, locator)   cites a source at the caret, with an optional locator
  *   rebuild()               rebuilds numbering and the reference list
  */
 (function (AuroraDocs) {
@@ -29280,7 +29639,9 @@
       citationPasteHint: 'A DOI (10.1000/xyz), a web address, or one BibTeX entry',
       citationPasteUse: 'Use this source',
       citationParseFailed: 'This is not a DOI, a web address or one BibTeX entry.',
-      citationDateLabel: '{author} {year}'
+      citationDateLabel: '{author} {year}',
+      citationLocator: 'Locator (optional)',
+      citationLocatorHint: 'For example p. 12 or chapter 3'
     },
     de: {
       citations: 'Quellenangabe', citationsTitle: 'Quellenangaben',
@@ -29298,7 +29659,9 @@
       citationPasteHint: 'Eine DOI (10.1000/xyz), eine Webadresse oder ein BibTeX-Eintrag',
       citationPasteUse: 'Diese Quelle übernehmen',
       citationParseFailed: 'Das ist keine DOI, keine Webadresse und kein BibTeX-Eintrag.',
-      citationDateLabel: '{author} {year}'
+      citationDateLabel: '{author} {year}',
+      citationLocator: 'Fundstelle (optional)',
+      citationLocatorHint: 'Zum Beispiel S. 12 oder Kapitel 3'
     }
   };
 
@@ -29357,20 +29720,30 @@
         return plain(value);
       }
 
-      /** "Lovelace, Ada and Babbage, Charles" as "Ada Lovelace, Charles Babbage". */
+      /**
+       * "Ada Lovelace and Babbage, Charles" as "Lovelace, Ada and Babbage, Charles". The
+       * family name comes first, so the source has the comma that author-date needs and no
+       * name has to be guessed from the words in front of the year.
+       */
       function bibAuthors(value) {
         var list = plain(value).split(/\s+and\s+/i);
         var out = [];
         for (var i = 0; i < list.length; i++) {
-          var name = list[i].trim();
+          var name = list[i].replace(/\s+/g, ' ').trim();
           if (!name) continue;
-          if (name.indexOf(',') >= 0) {
-            var parts = name.split(',');
-            name = (parts[1] || '').trim() + ' ' + parts[0].trim();
+          if (name.indexOf(',') < 0) {
+            var at = name.lastIndexOf(' ');
+            if (at > 0) name = name.slice(at + 1) + ', ' + name.slice(0, at);
           }
-          out.push(name.replace(/\s+/g, ' ').trim());
+          out.push(name);
         }
-        return out.join(', ');
+        return out.join(' and ');
+      }
+
+      /** The year at the start of a BibTeX `date`, such as "1843-05" or "1843", or "". */
+      function yearOfDate(value) {
+        var m = /^(\d{4})(?:-|\/|$)/.exec(plain(value));
+        return m ? m[1] : '';
       }
 
       /** A DOI, a web address or one BibTeX entry as a source string. */
@@ -29382,7 +29755,8 @@
           if (brace < 0) return { error: true };
           var body = raw.slice(brace + 1);
           var author = bibAuthors(bibField(body, 'author'));
-          var year = bibField(body, 'year');
+          // A `date` field such as 1843-05 gives the year when `year` is missing.
+          var year = bibField(body, 'year') || yearOfDate(bibField(body, 'date'));
           var title = bibField(body, 'title');
           if (!author && !year && !title) return { error: true };
           var source = author || '';
@@ -29403,15 +29777,47 @@
         return m ? m[1] : '';
       }
 
-      /** The family name in front of the year, or an empty string when there is none. */
+      /**
+       * The family name in front of the year, when the source has the shape a list writes:
+       * "Lovelace, Ada (1843). …". The comma must come before the year in brackets, so
+       * "Notes on the Engine (1843)" and "Notes, 1843" have no author and keep their number.
+       * A BibTeX entry is built with that comma, so a pasted entry has one.
+       *
+       * Three or more names in front of the year read as "Lovelace et al.", so a citation
+       * with many authors stays short. Two names keep the first family name.
+       */
       function authorOf(text) {
         var year = yearOf(text);
         if (!year) return '';
-        var head = text.slice(0, text.indexOf(year)).replace(/[\(\[{,;.\s]+$/, '').trim();
+        var mark = text.indexOf('(' + year + ')');
+        if (mark < 0) return '';
+        var at = text.indexOf(',');
+        if (at < 0 || at > mark) return '';
+        var head = text.slice(0, at).replace(/\s+/g, ' ').trim();
         if (!head) return '';
-        if (head.indexOf(',') >= 0) head = head.split(',')[0];
-        var words = head.replace(/\s+/g, ' ').trim().split(' ');
-        return (words[words.length - 1] || '').replace(/[^A-Za-z\u00C0-\u024F'’.\-]/g, '').slice(0, 40);
+        var words = head.split(' ');
+        var name = (words[words.length - 1] || '').replace(/[^A-Za-z\u00C0-\u024F'’.\-]/g, '').slice(0, 40);
+        if (!name) return '';
+        var names = text.slice(0, mark).split(/\s+and\s+/i).length;
+        return names > 2 ? name + ' et al.' : name;
+      }
+
+      /** The text of the locator span, without the leading comma and the closing bracket. */
+      function locatorOf(span, dated) {
+        if (!span) return '';
+        var text = String(span.textContent || '').replace(/^,\s*/, '').trim();
+        if (dated && text.charAt(text.length - 1) === ')') text = text.slice(0, -1).trim();
+        return text;
+      }
+
+      /** The locator span of one citation, or null. */
+      function locatorSpan(a) {
+        var sup = a && a.parentNode;
+        if (!sup || sup.nodeName !== 'SUP') return null;
+        for (var node = sup.firstChild; node; node = node.nextSibling) {
+          if (node.nodeType === 1 && /(^|\s)ad-cite-loc(\s|$)/.test(String(node.className || ''))) return node;
+        }
+        return null;
       }
 
       /** The unique sources, numbered by their first citation. */
@@ -29466,7 +29872,17 @@
           var entry = entries[byText[text]];
           var n = idOf[text] || (byText[text] + 1);
           var dated = authorDate && entry && entry.author && entry.year;
-          a.textContent = dated ? '(' + entry.author + ' ' + entry.year + ')' : String(n);
+          // The locator lives in its own span, after the link; in author-date the link carries
+          // the opening bracket and the span closes it, so the place sits inside the brackets.
+          var span = locatorSpan(a);
+          var loc = locatorOf(span, !!dated);
+          a.textContent = dated
+            ? '(' + entry.author + ' ' + entry.year + (loc ? '' : ')')
+            : String(n);
+          if (span) {
+            if (!loc) span.parentNode.removeChild(span);
+            else span.textContent = dated ? ', ' + loc + ')' : ', ' + loc;
+          }
           a.setAttribute('href', '#ad-ref-' + n);
           a.setAttribute('aria-label', dated
             ? t('citationDateLabel', { author: entry.author, year: entry.year })
@@ -29491,8 +29907,13 @@
         ed.editable.appendChild(box);
       }
 
+      /** A locator as shown after the citation: no leading comma, no line breaks, 40 characters. */
+      function cleanLocator(value) {
+        return String(value || '').replace(/^[,;\s]+/, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+      }
+
       /** Inserts a citation at the caret and puts the caret after it. */
-      function cite(source) {
+      function cite(source, locator) {
         var text = clean(source);
         if (!text) { ed.notify(t('citationEmpty'), 'error'); return false; }
         ed._restoreRange();
@@ -29507,6 +29928,13 @@
         a.setAttribute('title', text);
         a.textContent = '0';
         sup.appendChild(a);
+        var place = cleanLocator(locator);
+        if (place) {
+          var span = document.createElement('span');
+          span.className = 'ad-cite-loc';
+          span.textContent = ', ' + place;
+          sup.appendChild(span);
+        }
         r.collapse(false);
         r.insertNode(sup);
         var after = document.createRange();
@@ -29540,6 +29968,11 @@
         field.setAttribute('placeholder', t('citationHint'));
         dlg.body.appendChild(kit.field(t('citationSourceLabel'), field));
 
+        // The place inside the source. It stays visible for an existing source too, which has no
+        // text in the field above.
+        var locator = kit.input('text', '', { placeholder: t('citationLocatorHint') });
+        dlg.body.appendChild(kit.field(t('citationLocator'), locator));
+
         usePaste.addEventListener('click', function () {
           var found = parse(paste.value);
           if (found.error) {
@@ -29568,7 +30001,7 @@
             button.setAttribute('aria-label', t('citationCite') + ': ' + item.text);
             button.addEventListener('click', function () {
               dlg.close();
-              cite(item.text);
+              cite(item.text, locator.value);
             });
             row.appendChild(button);
             list.appendChild(row);
@@ -29580,7 +30013,7 @@
           var text = field.value.trim();
           if (!text) { field.focus(); return; }
           dlg.close();
-          cite(text);
+          cite(text, locator.value);
         });
         setTimeout(function () { field.focus(); }, 0);
       });
@@ -29626,10 +30059,17 @@
  *   data: null              default data text for the dialog (JSON or CSV)
  *   sample: {...}           default JSON shown in the dialog
  *
+ * CSV text holds one data row per copy: the fill dialog offers "one copy per row" when the
+ * text has more than one row, and adds one filled copy of the content for every row, each after
+ * a page break. The reference list and the glossary are not copied, and all the copies come back
+ * with one undo.
+ *
  * Public API (editor.getPlugin('merge-fields')):
  *   fields(data)            field names from JSON/CSV text (default data when omitted)
+ *   rows(data)              every row as { field: value }; one object per CSV row
  *   insert(key)             inserts {{key}} at the caret
  *   fill(data)              fills the document; returns { filled, missing }
+ *   fillAll(list)           appends one filled copy per row; returns { copies, filled, missing }
  *   preview(data)           returns the filled text without changing the document
  *
  * A fill takes one history snapshot before it changes a text node, so one undo brings the
@@ -29647,7 +30087,10 @@
       mergeNone: 'No fields found in the data.',
       mergeMissing: '{count} field(s) had no value and were left as they were.',
       mergeDone: 'Fields filled',
-      mergeHint: 'Paste a JSON object, or CSV with a header row and one data row.',
+      mergeHint: 'Paste a JSON object, or CSV with a header row and one row per copy.',
+      mergeOneCopy: 'Add one copy per row',
+      mergeCopies: '{count} copies added',
+      mergeCopiesOne: 'One copy added',
       mergeEmpty: 'Paste JSON or CSV data first.',
       mergeDataLabel: 'Merge data',
       mergeBadData: 'That data could not be read. Use JSON or CSV with a header row.',
@@ -29661,7 +30104,10 @@
       mergeNone: 'Keine Felder in den Daten gefunden.',
       mergeMissing: '{count} Feld(er) hatten keinen Wert und wurden unverändert gelassen.',
       mergeDone: 'Felder gefüllt',
-      mergeHint: 'Fügen Sie ein JSON-Objekt ein oder CSV mit einer Kopfzeile und einer Datenzeile.',
+      mergeHint: 'Fügen Sie ein JSON-Objekt ein oder CSV mit einer Kopfzeile und einer Zeile pro Kopie.',
+      mergeOneCopy: 'Eine Kopie pro Zeile anfügen',
+      mergeCopies: '{count} Kopien angefügt',
+      mergeCopiesOne: 'Eine Kopie angefügt',
       mergeEmpty: 'Bitte zuerst JSON- oder CSV-Daten einfügen.',
       mergeDataLabel: 'Seriendaten',
       mergeBadData: 'Diese Daten konnten nicht gelesen werden. Verwenden Sie JSON oder CSV mit Kopfzeile.',
@@ -29733,33 +30179,51 @@
       }
 
       /**
-       * JSON object or CSV text to { field: value }. Throws when the text is not usable,
-       * so the dialog can say so instead of silently filling nothing.
+       * JSON or CSV text to every row as { field: value }. A JSON object is one row and a JSON
+       * array is one row per object; a CSV file is one row per data row under the header.
+       * Throws when the text is not usable, so the dialog can say so instead of filling nothing.
        */
-      function parseData(raw) {
+      function rowsOf(raw) {
         var text = String(raw === undefined || raw === null ? '' : raw).trim();
-        if (!text) return null;
+        if (!text) return [];
         if (text.charAt(0) === '{' || text.charAt(0) === '[') {
           var parsed;
           try { parsed = JSON.parse(text); } catch (e) { throw new Error('json'); }
-          if (!parsed || typeof parsed !== 'object' || Object.prototype.toString.call(parsed) === '[object Array]') {
-            throw new Error('json');
-          }
-          var out = flatten(parsed, '', {});
-          if (!Object.keys(out).length) throw new Error('json');
+          if (!parsed || typeof parsed !== 'object') throw new Error('json');
+          var list = Object.prototype.toString.call(parsed) === '[object Array]' ? parsed : [parsed];
+          var out = [];
+          list.forEach(function (item) {
+            if (!item || typeof item !== 'object' ||
+              Object.prototype.toString.call(item) === '[object Array]') throw new Error('json');
+            var flat = flatten(item, '', {});
+            if (!Object.keys(flat).length) throw new Error('json');
+            out.push(flat);
+          });
           return out;
         }
-        var rows = csvRows(text);
-        if (!rows.length) return null;
-        var header = rows[0];
-        var values = rows[1] || [];
-        var data = {};
-        header.forEach(function (name, index) {
-          var key = String(name || '').trim();
-          if (key) data[key] = values[index] === undefined ? '' : String(values[index]);
-        });
-        if (!Object.keys(data).length) throw new Error('csv');
-        return data;
+        var lines = csvRows(text);
+        if (!lines.length) return [];
+        var header = lines[0];
+        var all = [];
+        for (var r = 1; r < lines.length; r++) {
+          var data = {};
+          var any = false;
+          header.forEach(function (name, index) {
+            var key = String(name || '').trim();
+            if (!key) return;
+            data[key] = lines[r][index] === undefined ? '' : String(lines[r][index]);
+            any = true;
+          });
+          if (any) all.push(data);
+        }
+        if (!all.length) throw new Error('csv');
+        return all;
+      }
+
+      /** The first row as { field: value }, or null. */
+      function parseData(raw) {
+        var list = rowsOf(raw);
+        return list.length ? list[0] : null;
       }
 
       function fields(data) {
@@ -29839,6 +30303,59 @@
         return { filled: stats.filled, missing: missingCount };
       }
 
+      /** Replaces the known fields in the text nodes inside `container`. */
+      function fillContainer(container, data, stats) {
+        var walker = doc.createTreeWalker(container, 4 /* NodeFilter.SHOW_TEXT */, null, false);
+        var node;
+        while ((node = walker.nextNode())) {
+          var value = node.nodeValue || '';
+          if (value.indexOf('{{') < 0) continue;
+          var changed = apply(value, data, stats);
+          if (changed !== value) node.nodeValue = changed;
+        }
+      }
+
+      /** True for the sections a copy must not repeat: the references and the glossary. */
+      function section(node) {
+        return node.nodeType === 1 && /(^|\s)(ad-refs|ad-glossary)(\s|$)/.test(String(node.className || ''));
+      }
+
+      /**
+       * Appends one filled copy of the content per row, each after a page break. The template is
+       * read once, before any copy is added, and one history snapshot covers every copy.
+       */
+      function fillAll(list) {
+        var rows = Object.prototype.toString.call(list) === '[object Array]' ? list : [];
+        rows = rows.filter(function (row) { return row && typeof row === 'object'; });
+        if (!rows.length) return { copies: 0, filled: 0, missing: 0 };
+        var template = [];
+        var child;
+        for (child = ed.editable.firstChild; child; child = child.nextSibling) {
+          if (section(child)) continue;
+          template.push(child.cloneNode(true));
+        }
+        if (!template.length) return { copies: 0, filled: 0, missing: 0 };
+        var stats = { filled: 0, missing: {} };
+        if (ed._pushHistory) ed._pushHistory();
+        var copies = 0;
+        rows.forEach(function (row) {
+          var rule = doc.createElement('hr');
+          rule.className = 'page-break';
+          ed.editable.appendChild(rule);
+          template.forEach(function (node) {
+            var copy = node.cloneNode(true);
+            ed.editable.appendChild(copy);
+            fillContainer(copy, row, stats);
+          });
+          copies += 1;
+        });
+        var missingCount = Object.keys(stats.missing).length;
+        ed.afterEdit();
+        ed.notify(copies === 1 ? t('mergeCopiesOne') : t('mergeCopies', { count: copies }), 'info');
+        if (missingCount) ed.notify(t('mergeMissing', { count: missingCount }), 'info');
+        return { copies: copies, filled: stats.filled, missing: missingCount };
+      }
+
       function preview(data) {
         if (!data || typeof data !== 'object') return '';
         var text = ed.getText ? ed.getText() : ed.editable.textContent;
@@ -29900,8 +30417,21 @@
         }
 
         function refresh() {
-          showFields(current());
+          var data = current();
+          var found = null;
+          try { found = rowsOf(field.value); } catch (e) { found = null; }
+          copyRow.hidden = !(data && found && found.length > 1);
+          showFields(data);
         }
+        // Only a sheet with more than one data row can make more than one copy. The box sits in
+        // a plain div, because the label's own flex rule would keep it visible when hidden.
+        var rowBox = kit.checkbox(t('mergeOneCopy'), true);
+        var copyRow = document.createElement('div');
+        copyRow.className = 'ad-merge-copy';
+        copyRow.hidden = true;
+        copyRow.appendChild(rowBox.el);
+        dlg.body.appendChild(copyRow);
+
         field.addEventListener('input', refresh);
         refresh();
 
@@ -29909,8 +30439,11 @@
           kit.foot(dlg, t('mergeApply'), function () {
             var data = current();
             if (!data) { field.focus(); return; }
+            var list = null;
+            try { list = rowsOf(field.value); } catch (e) { list = null; }
+            var many = !!list && list.length > 1 && rowBox.input.checked;
             dlg.close();
-            fill(data);
+            if (many) fillAll(list); else fill(data);
           });
         } else {
           var cancel = kit.button('secondary', ed.t('cancel'));
@@ -29945,8 +30478,10 @@
 
       return {
         fields: fields,
+        rows: rowsOf,
         insert: insert,
         fill: fill,
+        fillAll: fillAll,
         preview: preview
       };
     }
@@ -29971,11 +30506,16 @@
  *   author: ''              the creator; the properties table is the fallback
  *   lang: 'en'              the book language
  *   styles: ''              extra CSS for the EPUB
+ *   cover: null             a cover picture, as a web address or a data: URL. It becomes
+ *                           OEBPS/cover.xhtml, a manifest item with properties="cover-image"
+ *                           and the first spine entry. A cover that cannot be read is left out
+ *                           and the export says so; it never stops the file.
  *
  * Public API (editor.getPlugin('ebook-export')):
  *   buildEpub()             resolves with the EPUB bytes (Uint8Array)
  *   buildOdt()              resolves with the ODT bytes (Uint8Array)
  *   download(kind)          builds and saves 'epub' or 'odt'
+ *   qa()                    [{ kind, text, message }] to fix before an export
  */
 (function (AuroraDocs) {
   'use strict';
@@ -29986,14 +30526,29 @@
       ebookWorking: 'Building the file…', ebookDone: 'File saved',
       ebookFailed: 'The file could not be built: {message}',
       ebookNoContent: 'The document is empty.',
-      ebookImagesSkipped: '{count} picture(s) were left out because they could not be read.'
+      ebookImagesSkipped: '{count} picture(s) were left out because they could not be read.',
+      ebookCheck: 'Check before export', ebookQaClean: 'The document is ready to export.',
+      ebookQaAlt: 'Picture {n} has no alt text.', ebookQaSrc: 'Picture {n} has no address.',
+      ebookQaHeading: 'A heading level is skipped here: {from}, then {to}.',
+      ebookQaLink: 'This link does not point at a web page, an email address or a phone number.',
+      ebookContinueEpub: 'Continue to EPUB', ebookContinueOdt: 'Continue to ODT',
+      ebookCover: 'Cover',
+      ebookCoverSkipped: 'The cover picture could not be read and was left out.'
     },
     de: {
       ebookEpub: 'EPUB exportieren', ebookOdt: 'ODT exportieren',
       ebookWorking: 'Datei wird erstellt…', ebookDone: 'Datei gespeichert',
       ebookFailed: 'Die Datei konnte nicht erstellt werden: {message}',
       ebookNoContent: 'Das Dokument ist leer.',
-      ebookImagesSkipped: '{count} Bild(er) wurden ausgelassen, weil sie nicht gelesen werden konnten.'
+      ebookImagesSkipped: '{count} Bild(er) wurden ausgelassen, weil sie nicht gelesen werden konnten.',
+      ebookCheck: 'Vor dem Export prüfen',
+      ebookQaClean: 'Das Dokument ist zum Export bereit.',
+      ebookQaAlt: 'Bild {n} hat keinen Alternativtext.', ebookQaSrc: 'Bild {n} hat keine Adresse.',
+      ebookQaHeading: 'Hier fehlt eine Überschriftenebene: {from}, dann {to}.',
+      ebookQaLink: 'Dieser Link zeigt nicht auf eine Webseite, eine E-Mail-Adresse oder eine Telefonnummer.',
+      ebookContinueEpub: 'Weiter zu EPUB', ebookContinueOdt: 'Weiter zu ODT',
+      ebookCover: 'Umschlag',
+      ebookCoverSkipped: 'Das Umschlagbild konnte nicht gelesen werden und wurde ausgelassen.'
     }
   };
 
@@ -30392,13 +30947,23 @@
     'table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:.3em;text-align:left}' +
     'blockquote{border-left:1px solid #999;margin-left:0;padding-left:1em;color:#444}' +
     'figcaption{font-size:.9em;color:#444}.ad-callout{border:1px solid #999;padding:.6em}' +
+    'body.cover{margin:0;text-align:center}body.cover img{max-width:100%;max-height:100%}' +
     '.ad-term{text-decoration:underline dotted}';
 
   /* ---------- EPUB ---------- */
 
-  function buildEpub(meta, root) {
+  function buildEpub(meta, root, t) {
     var images = [], state = { skipped: 0 };
+    // The cover is fetched alongside the document pictures, so a slow address delays neither.
+    var coverJob = meta.cover ? readImage(meta.cover) : Promise.resolve(null);
     return prepareImages(root, 'images/', images, state).then(function () {
+      return coverJob;
+    }).then(function (found) {
+      var cover = null;
+      if (meta.cover && found) {
+        cover = { name: 'cover.' + extFor(found.mime, meta.cover), mime: found.mime, bytes: found.bytes };
+      }
+      lastCoverSkipped = !!(meta.cover && !found);
       var chapters = chaptersOf(root, meta.title);
       if (!chapters.length) chapters = [{ title: meta.title, nodes: [root] }];
       var files = [], manifest = [], spine = [], nav = '', i;
@@ -30410,6 +30975,20 @@
           '<rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>' +
           '</rootfiles></container>')
       });
+      if (cover) {
+        files.push({
+          name: 'OEBPS/cover.xhtml',
+          data: utf8('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n' +
+            '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="' + esc(meta.lang) + '">' +
+            '<head><title>' + esc(t('ebookCover')) + '</title>' +
+            '<link rel="stylesheet" type="text/css" href="style.css"/></head>' +
+            '<body class="cover"><img src="images/' + esc(cover.name) + '" alt="' + esc(meta.title) + '"/></body></html>')
+        });
+        files.push({ name: 'OEBPS/images/' + cover.name, data: cover.bytes });
+        manifest.push('<item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/>' +
+          '<item id="cover-image" href="images/' + cover.name + '" media-type="' + esc(cover.mime) +
+          '" properties="cover-image"/>');
+      }
       for (i = 0; i < chapters.length; i++) {
         var chapter = chapters[i];
         var href = 'chapter-' + (i + 1) + '.xhtml';
@@ -30430,6 +31009,11 @@
         spine.push('<itemref idref="ch' + (i + 1) + '"/>');
         nav += '<li><a href="' + href + '">' + esc(chapter.title) + '</a></li>';
       }
+      // The cover page opens the book, so it is first in the reading order and the contents.
+      if (cover) {
+        spine.unshift('<itemref idref="cover" linear="yes"/>');
+        nav = '<li><a href="cover.xhtml">' + esc(t('ebookCover')) + '</a></li>' + nav;
+      }
       for (i = 0; i < images.length; i++) {
         files.push({ name: 'OEBPS/images/' + images[i].name, data: images[i].data });
         manifest.push('<item id="img' + (i + 1) + '" href="images/' + images[i].name +
@@ -30449,6 +31033,7 @@
         '<dc:language>' + esc(meta.lang) + '</dc:language>' +
         (meta.date ? '<dc:date>' + esc(meta.date) + '</dc:date>' : '') +
         (meta.version ? '<meta property="schema:version" content="' + esc(meta.version) + '"/>' : '') +
+        (cover ? '<meta name="cover" content="cover-image"/>' : '') +
         '<meta property="dcterms:modified">' + new Date().toISOString().replace(/\.\d+Z$/, 'Z') + '</meta>';
       files.push({
         name: 'OEBPS/content.opf',
@@ -30543,7 +31128,7 @@
 
   /* ---------- the plugin ---------- */
 
-  var lastSkipped = 0;
+  var lastSkipped = 0, lastCoverSkipped = false;
 
   AuroraDocs.registerPlugin({
     name: 'ebook-export',
@@ -30551,7 +31136,7 @@
     strings: strings,
 
     init: function (ed, options) {
-      var opts = Object.assign({ title: null, author: '', lang: 'en', styles: '' }, options || {});
+      var opts = Object.assign({ title: null, author: '', lang: 'en', styles: '', cover: null }, options || {});
       var t = function (key, vars) { return ed.t(key, vars); };
 
       /** The stored properties table, or an empty object when that plugin is absent or empty. */
@@ -30573,7 +31158,8 @@
           date: String(props.date || '').trim(),
           version: String(props.version || '').trim(),
           lang: lang,
-          styles: String(opts.styles || '')
+          styles: String(opts.styles || ''),
+          cover: String(props.cover || '').trim() || String(opts.cover || '').trim()
         };
       }
 
@@ -30582,6 +31168,7 @@
         var root = parseRoot(ed.getHTML());
         if (!hasContent(root)) return Promise.reject(new Error(t('ebookNoContent')));
         lastSkipped = 0;
+        lastCoverSkipped = false;
         if (kind === 'odt') {
           var images = [], state = { skipped: 0 };
           return prepareImages(root, 'Pictures/', images, state).then(function () {
@@ -30600,7 +31187,7 @@
             return zipStore(files);
           });
         }
-        return buildEpub(meta, root);
+        return buildEpub(meta, root, t);
       }
 
       function save(kind) {
@@ -30622,12 +31209,86 @@
           setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
           ed.notify(t('ebookDone'), 'ok', 2000);
           if (lastSkipped) ed.notify(t('ebookImagesSkipped', { count: lastSkipped }), 'info', 5000);
+          if (lastCoverSkipped) ed.notify(t('ebookCoverSkipped'), 'info', 5000);
           return bytes;
         }).catch(function (err) {
           ed.notify(t('ebookFailed', { message: err && err.message || String(err) }), 'error', 6000);
           return null;
         });
       }
+
+      /**
+       * What a reader would trip over: a picture with no words, a broken picture, a skipped
+       * heading level and a link that is not a web page, an email address or a phone number.
+       * Each item names the place, so the author can fix it before the file leaves the page.
+       */
+      function qa() {
+        var root = parseRoot(ed.getHTML());
+        var out = [];
+        if (!hasContent(root)) {
+          out.push({ kind: 'empty', text: '', message: t('ebookNoContent') });
+          return out;
+        }
+        var images = root.querySelectorAll('img'), i;
+        for (i = 0; i < images.length; i++) {
+          var alt = String(images[i].getAttribute('alt') || '').trim();
+          if (!images[i].getAttribute('src')) {
+            out.push({ kind: 'src', text: '', message: t('ebookQaSrc', { n: i + 1 }) });
+          } else if (!alt) {
+            out.push({ kind: 'alt', text: '', message: t('ebookQaAlt', { n: i + 1 }) });
+          }
+        }
+        var blocks = Array.prototype.slice.call(root.querySelectorAll('h1, h2, h3, h4, h5, h6'));
+        var last = 0;
+        for (i = 0; i < blocks.length; i++) {
+          var level = Number(blocks[i].nodeName.charAt(1));
+          if (last && level > last + 1) {
+            out.push({
+              kind: 'heading', text: textOf(blocks[i]),
+              message: t('ebookQaHeading', { from: 'h' + last, to: 'h' + level })
+            });
+          }
+          last = level;
+        }
+        var links = root.querySelectorAll('a');
+        for (i = 0; i < links.length; i++) {
+          var href = String(links[i].getAttribute('href') || '').trim();
+          if (!href || /^(?:https?:|mailto:|tel:|#)/i.test(href)) continue;
+          out.push({ kind: 'link', text: textOf(links[i]), message: t('ebookQaLink') });
+        }
+        return out;
+      }
+
+      ed.registerModal('ebook-qa', function (dlg) {
+        var kit = AuroraDocs.dialog;
+        var list = qa();
+        if (!list.length) {
+          dlg.body.appendChild(AuroraDocs.make('p', { text: t('ebookQaClean') }));
+        } else {
+          var ul = document.createElement('ul');
+          ul.className = 'ad-ebook-qa';
+          list.forEach(function (item) {
+            var li = document.createElement('li');
+            li.textContent = item.message + (item.text ? ' (' + item.text + ')' : '');
+            ul.appendChild(li);
+          });
+          dlg.body.appendChild(ul);
+        }
+        var epub = kit.button('primary', t('ebookContinueEpub'));
+        epub.addEventListener('click', function () { dlg.close(); save('epub'); });
+        dlg.foot.appendChild(epub);
+        var odt = kit.button('secondary', t('ebookContinueOdt'));
+        odt.addEventListener('click', function () { dlg.close(); save('odt'); });
+        dlg.foot.appendChild(odt);
+        var cancel = kit.button('secondary', t('cancel'));
+        cancel.addEventListener('click', dlg.close);
+        dlg.foot.appendChild(cancel);
+      });
+
+      ed.addCommand({
+        name: 'exportCheck', group: 'file', type: 'button', label: 'ebookCheck', icon: 'ebook-export',
+        run: function () { ed.openModal('ebook-qa', { title: 'ebookCheck' }); }
+      });
 
       ed.addCommand({
         name: 'exportEpub', group: 'file', type: 'button', label: 'ebookEpub', icon: 'ebook-export',
@@ -30641,7 +31302,8 @@
       return {
         buildEpub: function () { return build('epub'); },
         buildOdt: function () { return build('odt'); },
-        download: save
+        download: save,
+        qa: qa
       };
     },
 
@@ -31013,10 +31675,15 @@
  *   colors: []               bar and line colours; the default set keeps 4.5:1 against white
  *   alt: ''                  alt text for every new chart; empty names the values
  *
+ * The chart button edits the picture it finds at the caret: the dialog opens with the saved
+ * type, title, rows and alt text, and confirming replaces that picture where it stands (its
+ * data table too, when it has one), so a correction does not leave a second chart behind.
+ *
  * Public API (editor.getPlugin('chart')):
  *   fromTable(table)          rows [{ label, value }] from a table
  *   draw(rows, type, title)   { dataUrl, alt } for the rows
  *   insert()                  opens the chart dialog
+ *   edit(img)                 opens a chart picture for editing; the one at the caret by default
  */
 (function (AuroraDocs) {
   'use strict';
@@ -31034,7 +31701,9 @@
       chartCsv: 'Read a CSV file', chartBadFile: 'The file is empty or could not be read.',
       chartAlt: 'Alt text', chartAltHint: 'Leave empty to name the values',
       chartColor: 'Colour', chartPalette: 'Palette', chartBlue: 'Blue', chartTeal: 'Teal',
-      chartViolet: 'Violet', chartAmber: 'Amber', chartGreen: 'Green'
+      chartViolet: 'Violet', chartAmber: 'Amber', chartGreen: 'Green',
+      chartEdit: 'Edit chart', chartUpdate: 'Update chart', chartUpdated: 'Chart updated',
+      chartNoChart: 'Put the caret on a chart picture.'
     },
     de: {
       chart: 'Diagramm', chartType: 'Diagrammtyp', chartBar: 'Balkendiagramm',
@@ -31051,7 +31720,10 @@
       chartCsv: 'CSV-Datei lesen', chartBadFile: 'Die Datei ist leer oder nicht lesbar.',
       chartAlt: 'Alternativtext', chartAltHint: 'Leer lassen: die Werte werden genannt',
       chartColor: 'Farbe', chartPalette: 'Palette', chartBlue: 'Blau', chartTeal: 'Petrol',
-      chartViolet: 'Violett', chartAmber: 'Bernstein', chartGreen: 'Grün'
+      chartViolet: 'Violett', chartAmber: 'Bernstein', chartGreen: 'Grün',
+      chartEdit: 'Diagramm bearbeiten', chartUpdate: 'Diagramm aktualisieren',
+      chartUpdated: 'Diagramm aktualisiert',
+      chartNoChart: 'Setzen Sie den Cursor auf ein Diagrammbild.'
     }
   };
 
@@ -31101,6 +31773,51 @@
         if (node && node.nodeType === 3) node = node.parentNode;
         var table = node && node.closest ? node.closest('table') : null;
         return table && editor.editable.contains(table) ? table : null;
+      }
+
+      /** The chart picture at or around `node`, or null. */
+      function chartAt(node) {
+        if (!node) return null;
+        if (node.nodeType === 3) node = node.parentNode;
+        var img = node && node.closest ? node.closest('img.ad-chart-img') : null;
+        return img && ed.editable.contains(img) ? img : null;
+      }
+
+      /** The chart picture at the caret or inside the selection, or null. */
+      function chartAtCaret() {
+        var r = ed._currentRange();
+        if (!r) return null;
+        var found = chartAt(r.startContainer) || chartAt(r.endContainer);
+        if (found) return found;
+        if (r.collapsed) return null;
+        var common = r.commonAncestorContainer;
+        if (common && common.nodeType === 3) common = common.parentNode;
+        var inside = common && common.nodeType === 1 && common.querySelector
+          ? common.querySelector('img.ad-chart-img') : null;
+        return inside && ed.editable.contains(inside) ? inside : null;
+      }
+
+      /** The saved type, title, rows and alt text of a chart picture, or null when it is not ours. */
+      function dataOf(img) {
+        var parsed = null;
+        try { parsed = JSON.parse(img.getAttribute('title') || 'null'); } catch (e) { parsed = null; }
+        if (!parsed || typeof parsed !== 'object'
+          || Object.prototype.toString.call(parsed.rows) !== '[object Array]') return null;
+        var rows = [];
+        parsed.rows.forEach(function (row) {
+          if (!row) return;
+          var value = number(row.value);
+          var label = String(row.label == null ? '' : row.label).trim();
+          if (!label || isNaN(value)) return;
+          rows.push({ label: label, value: value });
+        });
+        if (!rows.length) return null;
+        return {
+          type: parsed.type === 'line' ? 'line' : 'bar',
+          title: String(parsed.title == null ? '' : parsed.title),
+          rows: rows,
+          alt: String(img.getAttribute('alt') || '')
+        };
       }
 
       /** Labels and numbers from the first two cells of each row. A header row is skipped. */
@@ -31336,6 +32053,15 @@
         return table;
       }
 
+      /** Writes a drawn chart onto an image: the picture, its alt text and its data. */
+      function paint(img, drawn, title, alt) {
+        img.setAttribute('src', drawn.dataUrl);
+        img.setAttribute('alt', String(alt || '').trim() || drawn.alt);
+        img.setAttribute('width', String(cfg.width));
+        img.setAttribute('height', String(cfg.height));
+        img.setAttribute('title', JSON.stringify({ title: String(title || ''), type: drawn.type, rows: drawn.rows }));
+      }
+
       /**
        * Inserts the drawn picture at the caret, with its data in the title attribute. With
        * `withTable` the picture goes into one block with the data table, so a single undo
@@ -31346,11 +32072,7 @@
         if (!drawn) { ed.notify(t('chartFailed'), 'error'); return false; }
         var img = document.createElement('img');
         img.className = 'ad-chart-img';
-        img.setAttribute('src', drawn.dataUrl);
-        img.setAttribute('alt', String(alt || '').trim() || drawn.alt);
-        img.setAttribute('width', String(cfg.width));
-        img.setAttribute('height', String(cfg.height));
-        img.setAttribute('title', JSON.stringify({ title: String(title || ''), type: drawn.type, rows: drawn.rows }));
+        paint(img, drawn, title, alt);
         ed._restoreRange();
         if (withTable) {
           var block = document.createElement('div');
@@ -31365,16 +32087,62 @@
         return true;
       }
 
+      /**
+       * Rewrites an existing chart picture from the rows, in the place it already has. A data
+       * table beside it is rebuilt, or removed when the box is cleared, so the numbers never
+       * disagree with the picture. One snapshot before the change keeps one undo for the edit.
+       */
+      function replaceRows(img, rows, type, title, withTable, chosen, alt) {
+        var drawn = draw(rows, type, title, chosen);
+        if (!drawn) { ed.notify(t('chartFailed'), 'error'); return false; }
+        if (ed._pushHistory) ed._pushHistory();
+        paint(img, drawn, title, alt);
+        var parent = img.parentNode;
+        var block = parent && /(^|\s)ad-chart-block(\s|$)/.test(String(parent.className || '')) ? parent : null;
+        if (withTable) {
+          var table = dataTable(drawn.rows);
+          if (block) {
+            var old = block.querySelector('table.ad-chart-data');
+            if (old) block.replaceChild(table, old);
+            else block.appendChild(table);
+          } else {
+            // A div may not sit in a paragraph, so the block follows the paragraph that held the
+            // picture, and that paragraph goes when the picture was all it held.
+            block = document.createElement('div');
+            block.className = 'ad-chart-block';
+            var host = img;
+            while (host.parentNode && host.parentNode !== ed.editable) host = host.parentNode;
+            ed.editable.insertBefore(block, host.nextSibling);
+            block.appendChild(img);
+            block.appendChild(table);
+            if (host !== img && host.parentNode === ed.editable
+              && !String(host.textContent || '').replace(/\s+/g, '')) ed.editable.removeChild(host);
+          }
+        } else if (block && block.parentNode) {
+          var oldTable = block.querySelector('table.ad-chart-data');
+          if (oldTable) block.removeChild(oldTable);
+          // With no numbers beside it the wrapper carries nothing, so the picture goes back alone.
+          block.parentNode.insertBefore(img, block);
+          block.parentNode.removeChild(block);
+        }
+        ed.afterEdit();
+        ed.notify(t('chartUpdated'), 'ok', 1500);
+        return true;
+      }
+
       ed.registerModal('chart', function (dlg, opts) {
         var kit = AuroraDocs.dialog;
-        var table = opts && opts.table;
+        // A chart picture at the caret is edited where it stands, not added a second time.
+        var image = opts && opts.image ? opts.image : null;
+        var initial = image ? dataOf(image) : null;
+        var table = !image && opts ? opts.table : null;
         var id = 'ad-chart-' + (++seq);
         var wrap = document.createElement('div');
 
         var type = kit.select([['bar', t('chartBar')], ['line', t('chartLine')]],
-          { id: id + '-type' }, cfg.type === 'line' ? 'line' : 'bar');
+          { id: id + '-type' }, initial ? initial.type : (cfg.type === 'line' ? 'line' : 'bar'));
 
-        var title = kit.input('text', '', { id: id + '-title' });
+        var title = kit.input('text', initial ? initial.title : '', { id: id + '-title' });
 
         var data = document.createElement('textarea');
         data.id = id + '-data';
@@ -31406,7 +32174,12 @@
 
         var tableBox = kit.checkbox(t('chartTable'), false);
 
-        var alt = kit.input('text', cfg.alt || '', { id: id + '-alt', placeholder: t('chartAltHint') });
+        // An alt text the author wrote is kept; one the plugin made up is replaced with the new rows.
+        var autoAlt = initial ? altText(initial.rows, initial.type, initial.title) : '';
+        var altStart = initial
+          ? (initial.alt && initial.alt !== autoAlt ? initial.alt : '')
+          : (cfg.alt || '');
+        var alt = kit.input('text', altStart, { id: id + '-alt', placeholder: t('chartAltHint') });
 
         // The first entry keeps the whole palette; the others use one colour for every bar.
         var choices = [['palette', t('chartPalette')]];
@@ -31448,31 +32221,56 @@
         dlg.body.appendChild(wrap);
 
         if (table) fillFromTable(table, true);
+        if (initial) {
+          data.value = initial.rows.map(function (row) { return row.label + ', ' + row.value; }).join('\n');
+          tableBox.input.checked = !!(image.parentNode
+            && /(^|\s)ad-chart-block(\s|$)/.test(String(image.parentNode.className || ''))
+            && image.parentNode.querySelector('table.ad-chart-data'));
+        }
 
         function fail(message) {
           error.textContent = message;
           error.hidden = false;
         }
 
-        kit.foot(dlg, t('chartInsert'), function () {
+        kit.foot(dlg, image ? t('chartUpdate') : t('chartInsert'), function () {
           var parsed = fromText(data.value);
           if (parsed.bad) { fail(t('chartBadNumber', { label: parsed.bad })); data.focus(); return; }
           if (!parsed.rows.length) { fail(t('chartEmpty')); data.focus(); return; }
           dlg.close();
-          insertRows(parsed.rows, type.value, title.value.trim(), tableBox.input.checked,
-            colour.value === 'palette' ? colors : [colour.value], alt.value);
+          var paint = colour.value === 'palette' ? colors : [colour.value];
+          if (image) {
+            replaceRows(image, parsed.rows, type.value, title.value.trim(), tableBox.input.checked,
+              paint, alt.value);
+          } else {
+            insertRows(parsed.rows, type.value, title.value.trim(), tableBox.input.checked,
+              paint, alt.value);
+          }
         });
       });
 
       ed.addCommand({
         name: 'chart', group: 'insert', type: 'button', label: 'chart', icon: 'chart',
-        run: function (editor) { editor.openModal('chart', { title: 'chartInsert', table: tableAtCaret(editor) }); }
+        run: function (editor) {
+          var img = chartAtCaret();
+          if (img) {
+            editor.openModal('chart', { title: 'chartEdit', image: img });
+            return;
+          }
+          editor.openModal('chart', { title: 'chartInsert', table: tableAtCaret(editor) });
+        }
       });
 
       return {
         fromTable: fromTable,
         draw: draw,
-        insert: function () { ed.openModal('chart', { title: 'chartInsert', table: tableAtCaret(ed) }); }
+        insert: function () { ed.openModal('chart', { title: 'chartInsert', table: tableAtCaret(ed) }); },
+        edit: function (img) {
+          var target = img || chartAtCaret();
+          if (!target) { ed.notify(t('chartNoChart'), 'error'); return false; }
+          ed.openModal('chart', { title: 'chartEdit', image: target });
+          return true;
+        }
       };
     }
   });
@@ -31498,6 +32296,7 @@
  *   terms()                 [{ term, definition, count }] sorted by term
  *   build()                 rebuilds the glossary section
  *   linkAll(quiet)          marks the first plain-text use of every known term; returns the count
+ *   markAll(term, def)      marks every whole-word use of one term; returns the count
  */
 (function (AuroraDocs) {
   'use strict';
@@ -31518,7 +32317,11 @@
       glossaryLink: 'Link terms',
       glossaryLinked: 'Linked {count} terms',
       glossaryLinkedOne: 'Linked 1 term',
-      glossaryLinkNone: 'No new term to link.'
+      glossaryLinkNone: 'No new term to link.',
+      glossaryMarkAll: 'Mark all uses',
+      glossaryMarkedAll: '{count} uses marked',
+      glossaryMarkedOne: 'One use marked',
+      glossaryNoNew: 'No plain use of this term was found.'
     },
     de: {
       glossary: 'Glossar',
@@ -31535,7 +32338,11 @@
       glossaryLink: 'Begriffe verknüpfen',
       glossaryLinked: '{count} Begriffe verknüpft',
       glossaryLinkedOne: 'Ein Begriff verknüpft',
-      glossaryLinkNone: 'Kein neuer Begriff zum Verknüpfen.'
+      glossaryLinkNone: 'Kein neuer Begriff zum Verknüpfen.',
+      glossaryMarkAll: 'Alle Vorkommen markieren',
+      glossaryMarkedAll: '{count} Vorkommen markiert',
+      glossaryMarkedOne: 'Ein Vorkommen markiert',
+      glossaryNoNew: 'Kein einfaches Vorkommen dieses Begriffs gefunden.'
     }
   };
 
@@ -31754,6 +32561,60 @@
         return count;
       }
 
+      /**
+       * Wraps every whole-word use of one term in the plain text. The matches are found before
+       * any change, so their offsets stay valid, and each use is wrapped from the end of its text
+       * node backwards. One snapshot keeps one undo for the whole pass. Returns the count.
+       */
+      function markAll(term, definition) {
+        var text = String(term || '').replace(/\s+/g, ' ').trim();
+        if (!text) {
+          ed.notify(t('glossaryAskTerm'), 'error');
+          return 0;
+        }
+        var def = String(definition || '').replace(/\s+/g, ' ').trim();
+        var plans = [];
+        var walker = document.createTreeWalker(ed.editable, 4, null, false);
+        var node;
+        while ((node = walker.nextNode())) {
+          if (skipNode(node)) continue;
+          var value = String(node.nodeValue || '');
+          var at = [];
+          for (var pos = 0; pos <= value.length - text.length; pos++) {
+            if (!matchesAt(value, pos, text)) continue;
+            at.push(pos);
+            pos += text.length - 1;
+          }
+          if (at.length) plans.push({ node: node, at: at });
+        }
+        var count = 0;
+        if (plans.length) {
+          if (ed._pushHistory) ed._pushHistory();
+          plans.forEach(function (plan) {
+            // Right to left, so an earlier offset in the same text node stays valid.
+            for (var k = plan.at.length - 1; k >= 0; k--) {
+              var range = document.createRange();
+              range.setStart(plan.node, plan.at[k]);
+              range.setEnd(plan.node, plan.at[k] + text.length);
+              var span = document.createElement('span');
+              span.className = 'ad-term';
+              if (def) span.setAttribute('title', def);
+              try {
+                range.surroundContents(span);
+                count += 1;
+              } catch (e) { /* the node changed under the plan */ }
+            }
+          });
+          if (count) ed.afterEdit();
+        }
+        if (count) {
+          ed.notify(count === 1 ? t('glossaryMarkedOne') : t('glossaryMarkedAll', { count: count }), 'ok', 1500);
+        } else {
+          ed.notify(t('glossaryNoNew'), 'info');
+        }
+        return count;
+      }
+
       function build() {
         var list = terms();
         var old = ed.editable.querySelector('.ad-glossary');
@@ -31811,6 +32672,16 @@
           linkAll();
         });
 
+        var markAllButton = kit.button('secondary', t('glossaryMarkAll'));
+        markAllButton.addEventListener('click', function () {
+          if (!termInput.value.trim()) {
+            termInput.focus();
+            return;
+          }
+          api.close();
+          markAll(termInput.value, defInput.value);
+        });
+
         kit.foot(api, t('glossaryMark'), function () {
           if (!termInput.value.trim()) {
             termInput.focus();
@@ -31819,9 +32690,10 @@
           api.close();
           if (mark(termInput.value, defInput.value)) ed.notify(t('glossaryInserted'), 'ok', 1500);
         });
-        // The mark button is the primary one; the two actions sit before it.
+        // The mark button is the primary one; the three actions sit before it.
         api.foot.insertBefore(buildButton, api.foot.lastChild);
         api.foot.insertBefore(linkButton, api.foot.lastChild);
+        api.foot.insertBefore(markAllButton, api.foot.lastChild);
         setTimeout(function () { termInput.focus(); termInput.select(); }, 0);
       });
 
@@ -31849,7 +32721,162 @@
         mark: mark,
         terms: terms,
         build: build,
-        linkAll: linkAll
+        linkAll: linkAll,
+        markAll: markAll
+      };
+    }
+  });
+})(window.AuroraDocs);
+
+
+/* ===== plugins/lorem-ipsum/aurora-lorem-ipsum.js ===== */
+/* Plugin: lorem ipsum. Inserts placeholder paragraphs at the caret.
+ *
+ * The words are generated, not one fixed block of text: the same count gives the same paragraphs
+ * every time, so a template looks the same after a reload and a test can read it. The first
+ * paragraph starts with the classic "Lorem ipsum dolor sit amet…".
+ *
+ * Saved markup is plain paragraphs, so nothing here needs a class or a style:
+ *   <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. …</p>
+ *
+ * Options:
+ *   paragraphs: 3   the count the dialog opens with (1 to 30)
+ *
+ * Public API (editor.getPlugin('lorem-ipsum')):
+ *   paragraphs(count)   one string per paragraph
+ *   html(count)         the same paragraphs as <p> markup
+ *   insert(count)       inserts them at the caret; returns the count
+ *
+ * One insert is one history step, so one undo removes the whole placeholder.
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  var LIMIT = 30;
+  var FIRST = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit.';
+  var WORDS = ('lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor ' +
+    'incididunt ut labore et dolore magna aliqua enim ad minim veniam quis nostrud exercitation ' +
+    'ullamco laboris nisi aliquip ex ea commodo consequat duis aute irure in reprehenderit ' +
+    'voluptate velit esse cillum eu fugiat nulla pariatur excepteur sint occaecat cupidatat non ' +
+    'proident sunt culpa qui officia deserunt mollit anim id est laborum').split(' ');
+
+  var strings = {
+    en: {
+      loremIpsum: 'Lorem ipsum',
+      loremParagraphs: 'Paragraphs',
+      loremHint: 'How many paragraphs to insert (1 to 30).',
+      loremInsert: 'Insert text',
+      loremDone: 'Placeholder text inserted'
+    },
+    de: {
+      loremIpsum: 'Lorem ipsum',
+      loremParagraphs: 'Absätze',
+      loremHint: 'Wie viele Absätze eingefügt werden (1 bis 30).',
+      loremInsert: 'Text einfügen',
+      loremDone: 'Platzhaltertext eingefügt'
+    }
+  };
+
+  AuroraDocs.registerPlugin({
+    name: 'lorem-ipsum',
+    displayName: 'Lorem ipsum',
+    strings: strings,
+
+    init: function (ed, options) {
+      var cfg = Object.assign({ paragraphs: 3 }, options || {});
+      var t = function (key) { return ed.t(key); };
+
+      /** A small seeded generator, so the same count always gives the same words. */
+      function random(seed) {
+        var state = seed % 2147483647;
+        if (state <= 0) state += 2147483646;
+        return function () {
+          state = (state * 16807) % 2147483647;
+          return state;
+        };
+      }
+
+      /** A count from the option or the dialog, kept between 1 and LIMIT. */
+      function countOf(value) {
+        var n = Math.floor(Number(value));
+        if (!isFinite(n)) n = Math.floor(Number(cfg.paragraphs));
+        if (!isFinite(n)) n = 3;
+        return Math.max(1, Math.min(LIMIT, n));
+      }
+
+      function sentence(rnd) {
+        var length = 8 + rnd() % 6;
+        var words = [];
+        for (var i = 0; i < length; i++) words.push(WORDS[rnd() % WORDS.length]);
+        var text = words.join(' ');
+        return text.charAt(0).toUpperCase() + text.slice(1) + '.';
+      }
+
+      function paragraph(rnd) {
+        var parts = [];
+        var count = 3 + rnd() % 3;
+        for (var i = 0; i < count; i++) parts.push(sentence(rnd));
+        return parts.join(' ');
+      }
+
+      function paragraphs(count) {
+        var n = countOf(count);
+        var rnd = random(7);
+        var out = [];
+        for (var i = 0; i < n; i++) out.push(paragraph(rnd));
+        if (out.length) out[0] = FIRST + ' ' + out[0];
+        return out;
+      }
+
+      function htmlOf(count) {
+        return paragraphs(count).map(function (text) {
+          return '<p>' + text + '</p>';
+        }).join('');
+      }
+
+      function insert(count) {
+        var list = paragraphs(count);
+        if (ed._restoreRange) ed._restoreRange();
+        ed.insertHTML(htmlOf(list.length));
+        ed.notify(t('loremDone'), 'ok', 1500);
+        return list.length;
+      }
+
+      ed.registerModal('lorem-ipsum', function (dlg) {
+        var kit = AuroraDocs.dialog;
+        var field = kit.input('number', String(countOf(cfg.paragraphs)), {
+          min: '1',
+          max: String(LIMIT),
+          step: '1',
+          'aria-label': t('loremParagraphs')
+        });
+        dlg.body.appendChild(kit.field(t('loremParagraphs'), field));
+        var hint = document.createElement('p');
+        hint.textContent = t('loremHint');
+        dlg.body.appendChild(hint);
+        kit.foot(dlg, t('loremInsert'), function () {
+          var count = countOf(field.value);
+          dlg.close();
+          insert(count);
+        });
+        setTimeout(function () { field.focus(); field.select(); }, 0);
+      });
+
+      ed.addCommand({
+        name: 'loremIpsum',
+        group: 'insert',
+        type: 'button',
+        label: 'loremIpsum',
+        icon: 'lorem-ipsum',
+        run: function () {
+          ed.openModal('lorem-ipsum', { title: 'loremIpsum' });
+        }
+      });
+
+      return {
+        paragraphs: paragraphs,
+        html: htmlOf,
+        insert: insert
       };
     }
   });
@@ -32385,11 +33412,17 @@
  *   profile: 'default'      'ste' applies the STE limits above, whatever the options say
  *   also: ['a11y-check', 'link-check']  plugins the "Check all" button also runs
  *
+ * Every finding can be ignored. An ignored wording is keyed by its rule and its text, so the
+ * same words at another place are skipped too, and the count drops with it. The list lives for
+ * the session only; `clearIgnores()` brings the findings back.
+ *
  * Public API (editor.getPlugin('style-check')):
  *   check()                 runs the checks, resolves with the findings
  *   checkAll()              runs the checks and the `also` plugins, resolves with one list
- *   issues()                the findings from the last check
+ *   issues()                the findings from the last check, without the ignored ones
  *   goTo(index)             selects the text of one finding
+ *   ignore(index)           ignores one finding and everything with the same wording
+ *   clearIgnores()          drops the ignore list; returns how many wordings came back
  */
 (function (AuroraDocs) {
   'use strict';
@@ -32397,7 +33430,8 @@
   var strings = {
     en: {
       styleCheck: 'Style check', styleCheckRunning: 'Checking style…',
-      styleCheckNone: 'No style problems found.', styleCheckIssues: '{count} style issue(s)',
+      styleCheckNone: 'No style problems found.', styleCheckIssuesOne: '1 style issue',
+      styleCheckIssues: '{count} style issues',
       styleCheckLong: 'This sentence has {count} words. Aim for {max} or fewer.',
       styleCheckPassive: 'This sentence may use the passive voice. Consider the active voice.',
       styleCheckWordy: 'This phrase is wordy: “{phrase}”. Use “{better}”.',
@@ -32414,11 +33448,17 @@
       styleCheckLinkPolicy: 'This markup profile cannot carry this link type.',
       styleCheckLinkMissing: 'This link points at a page that is not in the site index.',
       styleEnglishOnly: 'The rules check English text.',
-      styleCheckServerFailed: 'The LanguageTool server did not answer: {message}'
+      styleCheckServerFailed: 'The LanguageTool server did not answer: {message}',
+      styleCheckIgnore: 'Ignore',
+      styleCheckIgnoreAria: 'Ignore this wording everywhere: {message}',
+      styleCheckRestoreIgnores: 'Restore ignored',
+      styleCheckIgnoredNote: 'Ignored wordings are skipped until the page reloads.',
+      styleCheckIgnoredRestored: 'Ignored wordings restored'
     },
     de: {
       styleCheck: 'Stilprüfung', styleCheckRunning: 'Stil wird geprüft…',
-      styleCheckNone: 'Keine Stilprobleme gefunden.', styleCheckIssues: '{count} Stilproblem(e)',
+      styleCheckNone: 'Keine Stilprobleme gefunden.', styleCheckIssuesOne: '1 Stilproblem',
+      styleCheckIssues: '{count} Stilprobleme',
       styleCheckLong: 'Dieser Satz hat {count} Wörter. Streben Sie {max} oder weniger an.',
       styleCheckPassive: 'Dieser Satz verwendet möglicherweise das Passiv. Verwenden Sie das Aktiv.',
       styleCheckWordy: 'Diese Wendung ist weitschweifig: „{phrase}“. Nutzen Sie „{better}“.',
@@ -32435,7 +33475,12 @@
       styleCheckLinkPolicy: 'Dieses Markup-Profil kann diesen Linktyp nicht übernehmen.',
       styleCheckLinkMissing: 'Dieser Link zeigt auf eine Seite, die nicht im Seitenindex ist.',
       styleEnglishOnly: 'Die Regeln prüfen englischen Text.',
-      styleCheckServerFailed: 'Der LanguageTool-Server hat nicht geantwortet: {message}'
+      styleCheckServerFailed: 'Der LanguageTool-Server hat nicht geantwortet: {message}',
+      styleCheckIgnore: 'Ignorieren',
+      styleCheckIgnoreAria: 'Diese Formulierung überall ignorieren: {message}',
+      styleCheckRestoreIgnores: 'Ignorierte Formulierungen wiederherstellen',
+      styleCheckIgnoredNote: 'Ignorierte Formulierungen werden bis zum Neuladen der Seite übersprungen.',
+      styleCheckIgnoredRestored: 'Ignorierte Formulierungen wiederhergestellt'
     }
   };
 
@@ -32475,6 +33520,8 @@
       }, options || {});
       var t = function (key, vars) { return ed.t(key, vars); };
       var findings = [];
+      // Rule and wording of every finding the author asked to skip, for this session.
+      var ignoredKeys = {};
       var renderReport = null;
       var serverNote = '';
       var running = false;
@@ -32644,9 +33691,41 @@
         });
       }
 
+      /** The rule and the wording, so the same words at another place are skipped too. */
+      function keyOf(finding) {
+        return String(finding.kind || '') + '|' +
+          String(finding.text || '').replace(/\s+/g, ' ').trim().toLowerCase();
+      }
+
+      /** True for a finding the author did not ignore. */
+      function visible(finding) {
+        return !ignoredKeys[keyOf(finding)];
+      }
+
+      function ignore(index) {
+        var finding = findings[index];
+        if (!finding || !String(finding.text || '').trim()) return false;
+        var key = keyOf(finding);
+        ignoredKeys[key] = 1;
+        // The same wording at another place goes with it, so the report matches the next run.
+        findings = findings.filter(function (item) { return keyOf(item) !== key; });
+        if (renderReport) renderReport();
+        return true;
+      }
+
+      /** Drops the ignore list and runs the local checks again, so the findings come back. */
+      function clearIgnores() {
+        var count = Object.keys(ignoredKeys).length;
+        if (!count) return 0;
+        ignoredKeys = {};
+        run(false);
+        return count;
+      }
+
       function statusText() {
         if (running) return t('styleCheckRunning');
         if (!findings.length) return t('styleCheckNone');
+        if (findings.length === 1) return t('styleCheckIssuesOne');
         return t('styleCheckIssues', { count: findings.length });
       }
 
@@ -32700,10 +33779,11 @@
         if (!report) return;
         ['errors', 'warnings'].forEach(function (key) {
           (report[key] || []).forEach(function (item) {
-            findings.push({
+            var finding = {
               kind: 'a11y-' + key, message: String(item && item.message || ''),
               text: String(item && item.text || ''), source: 'a11y', foreign: true
-            });
+            };
+            if (visible(finding)) findings.push(finding);
           });
         });
       }
@@ -32717,11 +33797,12 @@
           ['missing', 'styleCheckLinkMissing']
         ].forEach(function (pair) {
           (report[pair[0]] || []).forEach(function (item) {
-            findings.push({
+            var finding = {
               kind: 'link-' + pair[0], message: t(pair[1]),
               text: String(item && item.text || ''), href: String(item && item.href || ''),
               source: 'link', foreign: true
-            });
+            };
+            if (visible(finding)) findings.push(finding);
           });
         });
       }
@@ -32743,14 +33824,15 @@
         return Promise.all(jobs);
       }
 
-      function run() {
-        findings = localFindings();
+      /** `open` is false for a run that starts inside the report, so the report is not replaced. */
+      function run(open) {
+        findings = localFindings().filter(visible);
         serverNote = '';
         running = !!opts.endpoint;
-        ed.openModal('style-check', { title: 'styleCheckLabel' });
+        if (open) ed.openModal('style-check', { title: 'styleCheckLabel' });
         if (opts.endpoint) {
           serverFindings().then(function (list) {
-            findings = findings.concat(list);
+            findings = findings.concat(list.filter(visible));
             running = false;
             if (renderReport) renderReport();
           }).catch(function (err) {
@@ -32764,8 +33846,7 @@
 
       /** `open` is false when the button is used inside the open report. */
       function startAll(open) {
-        if (open) ed.openModal('style-check', { title: 'styleCheckLabel' });
-        return run().then(function () {
+        return run(open).then(function () {
           return foreignFindings();
         }).then(function () {
           if (renderReport) renderReport();
@@ -32786,15 +33867,27 @@
           api.body.appendChild(ste);
         }
         var status = document.createElement('p');
+        var ignoredNote = document.createElement('p');
         var note = document.createElement('p');
         var list = document.createElement('ol');
         status.setAttribute('role', 'status');
         note.setAttribute('role', 'alert');
         note.hidden = true;
         list.className = 'ad-style-list';
+        ignoredNote.className = 'aurora-field-hint';
+        ignoredNote.hidden = true;
         api.body.appendChild(status);
+        api.body.appendChild(ignoredNote);
         api.body.appendChild(note);
         api.body.appendChild(list);
+
+        // Shown only while there is an ignore list to restore.
+        var restore = AuroraDocs.dialog.button('secondary', t('styleCheckRestoreIgnores'));
+        restore.hidden = true;
+        restore.addEventListener('click', function () {
+          if (clearIgnores()) ed.notify(t('styleCheckIgnoredRestored'), 'info');
+        });
+        api.foot.appendChild(restore);
 
         if (Array.isArray(opts.also) && opts.also.length) {
           var all = AuroraDocs.dialog.button('secondary', t('styleCheckCheckAll'));
@@ -32810,6 +33903,10 @@
           status.textContent = statusText();
           note.textContent = serverNote;
           note.hidden = !serverNote;
+          var ignoredCount = Object.keys(ignoredKeys).length;
+          ignoredNote.textContent = ignoredCount ? t('styleCheckIgnoredNote') : '';
+          ignoredNote.hidden = !ignoredCount;
+          restore.hidden = !ignoredCount;
           list.textContent = '';
           var i;
           for (i = 0; i < findings.length; i++) {
@@ -32836,6 +33933,12 @@
                 go.setAttribute('aria-label', t('styleCheckGoTo') + ': ' + msg);
                 go.addEventListener('click', function () { goTo(index); });
                 item.appendChild(go);
+                var skip = document.createElement('button');
+                skip.type = 'button';
+                skip.textContent = t('styleCheckIgnore');
+                skip.setAttribute('aria-label', t('styleCheckIgnoreAria', { message: msg }));
+                skip.addEventListener('click', function () { ignore(index); });
+                item.appendChild(skip);
               }
               list.appendChild(item);
             })(findings[i], i);
@@ -32846,14 +33949,16 @@
 
       ed.addCommand({
         name: 'styleCheck', group: 'tools', type: 'button', label: 'styleCheck', icon: 'style-check',
-        run: function () { run(); }
+        run: function () { run(true); }
       });
 
       return {
-        check: function () { return run(); },
+        check: function () { return run(true); },
         checkAll: function () { return startAll(true); },
         issues: function () { return findings.slice(); },
-        goTo: goTo
+        goTo: goTo,
+        ignore: ignore,
+        clearIgnores: clearIgnores
       };
     },
 
@@ -32900,7 +34005,12 @@
     // subject and preview text are written back to it, so reopening does not forget them.
     var currentEl = first && first.el ? first.el : null;
     var palette = null;
-    var note = make('p', { class: 'aurora-tpl-email-note', text: t('templatesEmailNote') });
+    // The note runs long and a sender reads it once. It folds away, so the subject and the
+    // preview text sit at the top of the dialog where the eye starts.
+    var note = make('details', { class: 'aurora-tpl-email-note' }, [
+      make('summary', { text: t('templatesEmailAbout') }),
+      make('p', { text: t('templatesEmailNote') })
+    ]);
     var options = make('div', { class: 'aurora-tpl-email-options' });
     var subject = make('input', { type: 'text', class: 'aurora-tpl-email-subject',
       placeholder: t('templatesEmailSubject'), 'aria-label': t('templatesEmailSubject') });

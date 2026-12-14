@@ -96,6 +96,37 @@ try {
     jump.moved === true && jump.ranges === 1 && jump.collapsed === false &&
     jump.inEditor === true && jump.anchor === 'Open the section', JSON.stringify(jump));
 
+  // The button inside the report used to open a second report on top of the first.
+  const single = await p.evaluate(async () => {
+    // Both editors on the page may hold a report; close the second one too.
+    window.edSte.closeModals();
+    window.edDef.closeModals();
+    await new Promise((r) => setTimeout(r, 1400));
+    const closed = document.querySelectorAll('dialog[open]').length;
+    window.edSte.getPlugin('style-check').check();
+    await new Promise((r) => setTimeout(r, 300));
+    const before = document.querySelectorAll('dialog[open]').length;
+    const dlg = [...document.querySelectorAll('dialog[open]')].pop();
+    const button = dlg && [...dlg.querySelectorAll('button')].find((b) => /Check all/.test(b.textContent));
+    if (!button) return { error: 'no Check all button', before };
+    button.click();
+    await new Promise((r) => setTimeout(r, 800));
+    const status = [...document.querySelectorAll('dialog[open] p[role="status"]')].pop();
+    return {
+      closed: closed,
+      before: before,
+      after: document.querySelectorAll('dialog[open]').length,
+      findings: window.edSte.getPlugin('style-check').issues().length,
+      status: status ? status.textContent.trim() : ''
+    };
+  });
+  check('Check all inside the report keeps one report open',
+    single.closed === 0 && single.before === 1 && single.after === 1, JSON.stringify(single));
+  check('the status line counts the findings in plain words',
+    single.findings === 1
+      ? single.status === '1 style issue'
+      : single.status === single.findings + ' style issues', JSON.stringify(single));
+
   check('no page errors', errs.length === 0, errs.join(' | '));
 } finally {
   await b.close();

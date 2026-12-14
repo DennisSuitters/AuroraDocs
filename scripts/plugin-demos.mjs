@@ -301,6 +301,11 @@ export const DEMOS = {
       'AuroraDocs</span> is the editor on this page.</p>',
     interact: 'glossary',
   },
+  'lorem-ipsum': {
+    html: '<h2>Lorem ipsum</h2><p>Use the <strong>Lorem ipsum</strong> button to insert ' +
+      'placeholder paragraphs. Set the count in the dialog; one undo removes them again.</p>',
+    interact: 'loremIpsum',
+  },
   'code-highlight': {
     html: '<h2>Code highlighting</h2><p>Highlight the code blocks in this document. The colours ' +
       'are classes, so a theme can repaint them.</p>' +

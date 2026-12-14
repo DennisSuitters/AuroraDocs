@@ -439,6 +439,36 @@
     }
   };
 
+  /**
+   * The page behind a fullscreen editor must not scroll: its scrollbar takes width from the mode,
+   * and the page moves under a box that already covers it. The two overflow values come back with
+   * their priority on exit, so a host's own setup is kept.
+   */
+  P._lockPageScroll = function (on) {
+    if (typeof document === 'undefined' || !document.body) return;
+    if (on) {
+      if (this._pageScrollSaved) return;
+      this._pageScrollSaved = [document.documentElement, document.body].map(function (node) {
+        return {
+          node: node,
+          value: node.style.getPropertyValue('overflow'),
+          priority: node.style.getPropertyPriority('overflow')
+        };
+      });
+      this._pageScrollSaved.forEach(function (item) {
+        item.node.style.setProperty('overflow', 'hidden', 'important');
+      });
+      return;
+    }
+    var saved = this._pageScrollSaved;
+    if (!saved) return;
+    this._pageScrollSaved = null;
+    saved.forEach(function (item) {
+      if (item.value) item.node.style.setProperty('overflow', item.value, item.priority);
+      else item.node.style.removeProperty('overflow');
+    });
+  };
+
   P.toggleFullscreen = function () {
     var on = !this._fullscreen;
     this._fullscreen = on;
@@ -446,15 +476,103 @@
     // inline values and not the ones this mode wrote.
     if (!on) {
       this._clearFullscreenLayout();
+      this._lockPageScroll(false);
       this._breakOutFullscreen(false);
     }
     this.root.classList.toggle('aurora-fullscreen', on);
     if (on) {
       this._breakOutFullscreen(true);
       this._applyFullscreenLayout();
+      this._lockPageScroll(true);
     }
+    this._setFullscreenToolbar(on);
+    this._fullscreenPrintHook(on);
     this.emit('fullscreen', { on: on });
     this._updateState && this._updateState();
+  };
+
+  // A phone has no room for a row of buttons above the text, so fullscreen there folds the toolbar
+  // to a thin grip. A touch opens it, a second touch on the text folds it, and a window that is
+  // widened again brings the whole bar back, because the fold is checked on every resize.
+  P._setFullscreenToolbar = function (on, resized) {
+    var self = this, tb = this.toolbar;
+    if (!tb) return;
+    var narrow = typeof window !== 'undefined' && window.innerWidth <= 560;
+    var fold = !!(on && narrow && !this.options.autoHideToolbar);
+    this.root.classList.toggle('aurora-fs-compact', fold);
+    if (on && !this._fsResize) {
+      this._fsResize = function () { self._setFullscreenToolbar(true, true); };
+      window.addEventListener('resize', this._fsResize);
+    }
+    if (!on && this._fsResize) {
+      window.removeEventListener('resize', this._fsResize);
+      this._fsResize = null;
+    }
+    if (fold === !!this._fsToolbarFolded) return;
+    this._fsToolbarFolded = fold;
+    if (fold) {
+      this._setupAutoHide();
+      // The command returns focus to the text, and focus would open the bar. Hold it down until
+      // the reader touches the editor, or moves focus away from it. A second touch on the text
+      // folds the bar again; a touch on the bar itself keeps it for the command.
+      this._fsFoldHold = true;
+      if (!this._fsWake) {
+        this._fsWake = function (e) {
+          if (self._fsFoldHold) {
+            self._fsFoldHold = false;
+            tb.classList.add('aurora-tb-show');
+            return;
+          }
+          if (!tb.contains(e.target)) tb.classList.remove('aurora-tb-show');
+        };
+        this._fsHoldEnd = function () { self._fsFoldHold = false; };
+        this.main.addEventListener('mousedown', this._fsWake, true);
+        this.main.addEventListener('touchstart', this._fsWake, true);
+        this.main.addEventListener('focusout', this._fsHoldEnd, true);
+      }
+      if (!resized) tb.classList.remove('aurora-tb-show');
+    } else {
+      this._teardownAutoHide();
+      this._fsFoldHold = false;
+      if (this._fsWake) {
+        this.main.removeEventListener('mousedown', this._fsWake, true);
+        this.main.removeEventListener('touchstart', this._fsWake, true);
+        this.main.removeEventListener('focusout', this._fsHoldEnd, true);
+        this._fsWake = null;
+        this._fsHoldEnd = null;
+      }
+    }
+  };
+
+  /**
+   * A browser print of the page while the editor fills the window would print one viewport-tall box
+   * instead of the document. The editor leaves fullscreen for the print and comes back after it.
+   * The listeners last for one fullscreen pass, so nothing is left on the page when the mode ends.
+   */
+  P._fullscreenPrintHook = function (on) {
+    var self = this;
+    var want = !!(on || this._fsPrintResume);
+    if (want && !this._onBeforePrint) {
+      this._onBeforePrint = function () {
+        if (!self._fullscreen) return;
+        self._fsPrintResume = true;
+        self.toggleFullscreen();
+      };
+      this._onAfterPrint = function () {
+        if (!self._fsPrintResume) return;
+        self._fsPrintResume = false;
+        self.toggleFullscreen();
+      };
+      window.addEventListener('beforeprint', this._onBeforePrint);
+      window.addEventListener('afterprint', this._onAfterPrint);
+      return;
+    }
+    if (!want && this._onBeforePrint) {
+      window.removeEventListener('beforeprint', this._onBeforePrint);
+      window.removeEventListener('afterprint', this._onAfterPrint);
+      this._onBeforePrint = null;
+      this._onAfterPrint = null;
+    }
   };
 
   /**

@@ -138,6 +138,8 @@
     "./plugins/chart/esm": "./plugins/chart/aurora-chart.esm.js",
     "./plugins/glossary": "./plugins/glossary/aurora-glossary.min.js",
     "./plugins/glossary/esm": "./plugins/glossary/aurora-glossary.esm.js",
+    "./plugins/lorem-ipsum": "./plugins/lorem-ipsum/aurora-lorem-ipsum.min.js",
+    "./plugins/lorem-ipsum/esm": "./plugins/lorem-ipsum/aurora-lorem-ipsum.esm.js",
     "./plugins/code-highlight": "./plugins/code-highlight/aurora-code-highlight.min.js",
     "./plugins/code-highlight/esm": "./plugins/code-highlight/aurora-code-highlight.esm.js",
     "./plugins/document-properties": "./plugins/document-properties/aurora-document-properties.min.js",

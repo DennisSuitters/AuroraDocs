@@ -14,10 +14,17 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  *   data: null              default data text for the dialog (JSON or CSV)
  *   sample: {...}           default JSON shown in the dialog
  *
+ * CSV text holds one data row per copy: the fill dialog offers "one copy per row" when the
+ * text has more than one row, and adds one filled copy of the content for every row, each after
+ * a page break. The reference list and the glossary are not copied, and all the copies come back
+ * with one undo.
+ *
  * Public API (editor.getPlugin('merge-fields')):
  *   fields(data)            field names from JSON/CSV text (default data when omitted)
+ *   rows(data)              every row as { field: value }; one object per CSV row
  *   insert(key)             inserts {{key}} at the caret
  *   fill(data)              fills the document; returns { filled, missing }
+ *   fillAll(list)           appends one filled copy per row; returns { copies, filled, missing }
  *   preview(data)           returns the filled text without changing the document
  *
  * A fill takes one history snapshot before it changes a text node, so one undo brings the
@@ -35,7 +42,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       mergeNone: 'No fields found in the data.',
       mergeMissing: '{count} field(s) had no value and were left as they were.',
       mergeDone: 'Fields filled',
-      mergeHint: 'Paste a JSON object, or CSV with a header row and one data row.',
+      mergeHint: 'Paste a JSON object, or CSV with a header row and one row per copy.',
+      mergeOneCopy: 'Add one copy per row',
+      mergeCopies: '{count} copies added',
+      mergeCopiesOne: 'One copy added',
       mergeEmpty: 'Paste JSON or CSV data first.',
       mergeDataLabel: 'Merge data',
       mergeBadData: 'That data could not be read. Use JSON or CSV with a header row.',
@@ -49,7 +59,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       mergeNone: 'Keine Felder in den Daten gefunden.',
       mergeMissing: '{count} Feld(er) hatten keinen Wert und wurden unverändert gelassen.',
       mergeDone: 'Felder gefüllt',
-      mergeHint: 'Fügen Sie ein JSON-Objekt ein oder CSV mit einer Kopfzeile und einer Datenzeile.',
+      mergeHint: 'Fügen Sie ein JSON-Objekt ein oder CSV mit einer Kopfzeile und einer Zeile pro Kopie.',
+      mergeOneCopy: 'Eine Kopie pro Zeile anfügen',
+      mergeCopies: '{count} Kopien angefügt',
+      mergeCopiesOne: 'Eine Kopie angefügt',
       mergeEmpty: 'Bitte zuerst JSON- oder CSV-Daten einfügen.',
       mergeDataLabel: 'Seriendaten',
       mergeBadData: 'Diese Daten konnten nicht gelesen werden. Verwenden Sie JSON oder CSV mit Kopfzeile.',
@@ -121,33 +134,51 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       }
 
       /**
-       * JSON object or CSV text to { field: value }. Throws when the text is not usable,
-       * so the dialog can say so instead of silently filling nothing.
+       * JSON or CSV text to every row as { field: value }. A JSON object is one row and a JSON
+       * array is one row per object; a CSV file is one row per data row under the header.
+       * Throws when the text is not usable, so the dialog can say so instead of filling nothing.
        */
-      function parseData(raw) {
+      function rowsOf(raw) {
         var text = String(raw === undefined || raw === null ? '' : raw).trim();
-        if (!text) return null;
+        if (!text) return [];
         if (text.charAt(0) === '{' || text.charAt(0) === '[') {
           var parsed;
           try { parsed = JSON.parse(text); } catch (e) { throw new Error('json'); }
-          if (!parsed || typeof parsed !== 'object' || Object.prototype.toString.call(parsed) === '[object Array]') {
-            throw new Error('json');
-          }
-          var out = flatten(parsed, '', {});
-          if (!Object.keys(out).length) throw new Error('json');
+          if (!parsed || typeof parsed !== 'object') throw new Error('json');
+          var list = Object.prototype.toString.call(parsed) === '[object Array]' ? parsed : [parsed];
+          var out = [];
+          list.forEach(function (item) {
+            if (!item || typeof item !== 'object' ||
+              Object.prototype.toString.call(item) === '[object Array]') throw new Error('json');
+            var flat = flatten(item, '', {});
+            if (!Object.keys(flat).length) throw new Error('json');
+            out.push(flat);
+          });
           return out;
         }
-        var rows = csvRows(text);
-        if (!rows.length) return null;
-        var header = rows[0];
-        var values = rows[1] || [];
-        var data = {};
-        header.forEach(function (name, index) {
-          var key = String(name || '').trim();
-          if (key) data[key] = values[index] === undefined ? '' : String(values[index]);
-        });
-        if (!Object.keys(data).length) throw new Error('csv');
-        return data;
+        var lines = csvRows(text);
+        if (!lines.length) return [];
+        var header = lines[0];
+        var all = [];
+        for (var r = 1; r < lines.length; r++) {
+          var data = {};
+          var any = false;
+          header.forEach(function (name, index) {
+            var key = String(name || '').trim();
+            if (!key) return;
+            data[key] = lines[r][index] === undefined ? '' : String(lines[r][index]);
+            any = true;
+          });
+          if (any) all.push(data);
+        }
+        if (!all.length) throw new Error('csv');
+        return all;
+      }
+
+      /** The first row as { field: value }, or null. */
+      function parseData(raw) {
+        var list = rowsOf(raw);
+        return list.length ? list[0] : null;
       }
 
       function fields(data) {
@@ -227,6 +258,59 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         return { filled: stats.filled, missing: missingCount };
       }
 
+      /** Replaces the known fields in the text nodes inside `container`. */
+      function fillContainer(container, data, stats) {
+        var walker = doc.createTreeWalker(container, 4 /* NodeFilter.SHOW_TEXT */, null, false);
+        var node;
+        while ((node = walker.nextNode())) {
+          var value = node.nodeValue || '';
+          if (value.indexOf('{{') < 0) continue;
+          var changed = apply(value, data, stats);
+          if (changed !== value) node.nodeValue = changed;
+        }
+      }
+
+      /** True for the sections a copy must not repeat: the references and the glossary. */
+      function section(node) {
+        return node.nodeType === 1 && /(^|\s)(ad-refs|ad-glossary)(\s|$)/.test(String(node.className || ''));
+      }
+
+      /**
+       * Appends one filled copy of the content per row, each after a page break. The template is
+       * read once, before any copy is added, and one history snapshot covers every copy.
+       */
+      function fillAll(list) {
+        var rows = Object.prototype.toString.call(list) === '[object Array]' ? list : [];
+        rows = rows.filter(function (row) { return row && typeof row === 'object'; });
+        if (!rows.length) return { copies: 0, filled: 0, missing: 0 };
+        var template = [];
+        var child;
+        for (child = ed.editable.firstChild; child; child = child.nextSibling) {
+          if (section(child)) continue;
+          template.push(child.cloneNode(true));
+        }
+        if (!template.length) return { copies: 0, filled: 0, missing: 0 };
+        var stats = { filled: 0, missing: {} };
+        if (ed._pushHistory) ed._pushHistory();
+        var copies = 0;
+        rows.forEach(function (row) {
+          var rule = doc.createElement('hr');
+          rule.className = 'page-break';
+          ed.editable.appendChild(rule);
+          template.forEach(function (node) {
+            var copy = node.cloneNode(true);
+            ed.editable.appendChild(copy);
+            fillContainer(copy, row, stats);
+          });
+          copies += 1;
+        });
+        var missingCount = Object.keys(stats.missing).length;
+        ed.afterEdit();
+        ed.notify(copies === 1 ? t('mergeCopiesOne') : t('mergeCopies', { count: copies }), 'info');
+        if (missingCount) ed.notify(t('mergeMissing', { count: missingCount }), 'info');
+        return { copies: copies, filled: stats.filled, missing: missingCount };
+      }
+
       function preview(data) {
         if (!data || typeof data !== 'object') return '';
         var text = ed.getText ? ed.getText() : ed.editable.textContent;
@@ -288,8 +372,21 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         }
 
         function refresh() {
-          showFields(current());
+          var data = current();
+          var found = null;
+          try { found = rowsOf(field.value); } catch (e) { found = null; }
+          copyRow.hidden = !(data && found && found.length > 1);
+          showFields(data);
         }
+        // Only a sheet with more than one data row can make more than one copy. The box sits in
+        // a plain div, because the label's own flex rule would keep it visible when hidden.
+        var rowBox = kit.checkbox(t('mergeOneCopy'), true);
+        var copyRow = document.createElement('div');
+        copyRow.className = 'ad-merge-copy';
+        copyRow.hidden = true;
+        copyRow.appendChild(rowBox.el);
+        dlg.body.appendChild(copyRow);
+
         field.addEventListener('input', refresh);
         refresh();
 
@@ -297,8 +394,11 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           kit.foot(dlg, t('mergeApply'), function () {
             var data = current();
             if (!data) { field.focus(); return; }
+            var list = null;
+            try { list = rowsOf(field.value); } catch (e) { list = null; }
+            var many = !!list && list.length > 1 && rowBox.input.checked;
             dlg.close();
-            fill(data);
+            if (many) fillAll(list); else fill(data);
           });
         } else {
           var cancel = kit.button('secondary', ed.t('cancel'));
@@ -333,8 +433,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
       return {
         fields: fields,
+        rows: rowsOf,
         insert: insert,
         fill: fill,
+        fillAll: fillAll,
         preview: preview
       };
     }

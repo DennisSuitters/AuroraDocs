@@ -52,10 +52,10 @@ try {
       bad: parse('not a source at all')
     };
   });
-  check('a BibTeX entry becomes author, year and title',
-    parsed.bib.source === 'Ada Lovelace (1843). Notes on the Analytical Engine', JSON.stringify(parsed.bib));
-  check('two BibTeX authors are joined',
-    parsed.two.source === 'Ada Lovelace, Charles Babbage (1843). Notes', JSON.stringify(parsed.two));
+  check('a BibTeX entry becomes family name, year and title',
+    parsed.bib.source === 'Lovelace, Ada (1843). Notes on the Analytical Engine', JSON.stringify(parsed.bib));
+  check('two BibTeX authors keep the family name first',
+    parsed.two.source === 'Lovelace, Ada and Babbage, Charles (1843). Notes', JSON.stringify(parsed.two));
   check('a bare DOI becomes a DOI address',
     parsed.doi.source === 'https://doi.org/10.1000/xyz123', JSON.stringify(parsed.doi));
   check('a DOI address stays one address',
@@ -141,9 +141,13 @@ try {
       ed._setSelectionRange(r);
       ed.getPlugin('citations').cite(text);
     };
-    cite('Ada Lovelace (1843). Notes');
-    cite('Charles Babbage (1864). Passages');
+    cite('Lovelace, Ada (1843). Notes');
+    cite('Babbage, Charles (1864). Passages');
     cite('Anonymous notes');
+    // A source with no name before a comma must keep its number: the words in front of the
+    // year are the title, not the author.
+    cite('Notes on the Engine (1843)');
+    cite('Notes on the Engine, 1843');
     await new Promise((r) => setTimeout(r, 50));
     const links = [...ed.editable.querySelectorAll('sup.ad-cite > a')];
     const items = [...ed.editable.querySelectorAll('div.ad-refs li')];
@@ -156,12 +160,15 @@ try {
   check('author-date citations read (Author Year)',
     dated.texts[0] === '(Lovelace 1843)' && dated.texts[1] === '(Babbage 1864)', JSON.stringify(dated.texts));
   check('the list is sorted by author',
-    dated.items[0].startsWith('Charles Babbage') && dated.items[1].startsWith('Ada Lovelace'),
+    dated.items[0].startsWith('Babbage, Charles') && dated.items[1].startsWith('Lovelace, Ada'),
     JSON.stringify(dated.items));
   check('a citation follows its source after the sort',
     dated.hrefs[0] === '#ad-ref-2', JSON.stringify(dated.hrefs));
   check('a source with no year keeps a number',
     dated.texts[2] === '3' && dated.hrefs[2] === '#ad-ref-3', JSON.stringify(dated.texts));
+  check('a title before the year is not read as an author',
+    dated.texts[3] === '4' && dated.hrefs[3] === '#ad-ref-4' &&
+    dated.texts[4] === '5' && dated.hrefs[4] === '#ad-ref-5', JSON.stringify(dated.texts));
 
   const saved = await p.evaluate(() => window.one.getHTML());
   check('the saved HTML keeps the citations and the list',

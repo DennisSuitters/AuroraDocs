@@ -91,6 +91,7 @@ The Blocks picker is the `snippets` plugin, not the `blocks` plugin: its source 
 | `collapsible` | `plugins/collapsible/aurora-collapsible.js` | — | — |
 | `chart` | `plugins/chart/aurora-chart.js` | — | — |
 | `glossary` | `plugins/glossary/aurora-glossary.js` | — | — |
+| `lorem-ipsum` | `plugins/lorem-ipsum/aurora-lorem-ipsum.js` | — | — |
 | `code-highlight` | `plugins/code-highlight/aurora-code-highlight.js` | — | — |
 | `document-properties` | `plugins/document-properties/aurora-document-properties.js` | — | — |
 | `style-check` | `plugins/style-check/aurora-style-check.js` | — | — |
@@ -230,6 +231,9 @@ Templates are listed in `plugins/templates/content/index.json`:
     "thumb": "receipt.svg", "file": "receipt.html" }
 ]
 ```
+
+The email dialog's long note about email clients folds away under **About email clients**, so the
+  fields and the preview keep the dialog.
 
 `kind` groups the tile under **Documents** or **Email layouts** (`email`); an entry without it is a
   document. `subject` and `preheader` are what an email export starts with, so a receipt opens with
@@ -1859,9 +1863,12 @@ A sync that comes back `409 Conflict` keeps the local copy and records the serve
 
 Commands: **Save version** and **Compare versions**. The compare dialog shows the change between a
   saved copy and the current text word by word, using the same `AuroraDocs.diffHTML` the revisions
-  dialog uses, and a **Restore this version** button.
-  `getPlugin('version-compare')` exposes `versions()`, `save(label)`, `compare()`, `restore(id)` and
-  `remove(id)`. When browser storage is full, a save drops the oldest copies to make room. A copy
+  dialog uses, and a **Restore this version** button. Two selects, **From** and **To**, each list
+  every saved copy plus **Current text**, so any two copies can be compared, not only a copy and the
+  page.
+  `getPlugin('version-compare')` exposes `versions()`, `save(label)`, `compare()`, `diff(from, to)`,
+  `restore(id)` and `remove(id)`; `diff()` takes two version ids, and `'current'` means the text on
+  the page. When browser storage is full, a save drops the oldest copies to make room. A copy
   that still does not fit stays for this session only, and the notice says so; nothing reports a
   save that did not happen.
 
@@ -1878,11 +1885,13 @@ versions.compare();
   pass, so moving or deleting a figure renumbers the rest. A reference is a standard link:
   `<a class="ad-xref" href="#ad-fig-2">Figure 2</a>`. A target keeps the `id` it already has.
 
-Command: **Cross-reference**. `getPlugin('cross-references')` exposes `targets()`, `insert(index)`,
-  `renumber()` and `broken()`; `targets()` returns `{ kind, n, id, caption, label }` in document
-  order, and `broken()` returns the references whose figure or table is gone, as `{ href, text }`.
-  A deleted figure leaves its reference in place with a notice, so the writer can remove or repoint
-  it.
+Commands: **Cross-reference** and **All references**. The second opens a panel that lists every
+  figure and table with the number of references that point at it, and every reference whose target
+  is gone, each with a **Go to** button.
+  `getPlugin('cross-references')` exposes `targets()`, `insert(index)`, `renumber()`, `broken()` and
+  `goTo(id)`; `targets()` returns `{ kind, n, id, caption, label }` in document order, and
+  `broken()` returns the references whose figure or table is gone, as `{ href, text }`. A deleted
+  figure leaves its reference in place with a notice, so the writer can remove or repoint it.
 
 ## Citations plugin
 
@@ -1900,9 +1909,19 @@ Saved markup: `<sup class="ad-cite"><a href="#ad-ref-1" title="…">1</a></sup>`
 | `style` | `'numbered'` | `'numbered'`, or `'author-date'` for `(Author Year)` and a list sorted by author. |
 
 Command: **Citation**. The dialog has a **Paste a source** box that reads a DOI, a web address or
-  one BibTeX entry. `getPlugin('citations')` exposes `sources()`, `cite(source)`, `rebuild()` and
-  `parse(text)`, which returns `{ source }` or `{ error }`. Author-date is read from the source
-  text: a source without an author and a year keeps its number.
+  one BibTeX entry. `getPlugin('citations')` exposes `sources()`, `cite(source, locator)`,
+  `rebuild()` and `parse(text)`, which returns `{ source }` or `{ error }`. Author-date needs a
+  source of the form `Lovelace, Ada (1843). Notes`: the family name comes before a comma, and the
+  year sits in brackets after it. Any other source keeps its number, so `Notes on the Engine (1843)`
+  does not become `(Engine 1843)` and `Notes, 1843` has no author either. A BibTeX entry is written
+  in that form (family name first), so a pasted entry always gets the author-date form. A BibTeX
+  entry without a `year` takes the year of its `date` field, so `date = {1843-05}` reads as 1843.
+
+A citation can carry a **locator** — a page, chapter or section. Type it in the dialog's locator
+  field, or pass it to `cite(source, locator)`; it is saved after the citation in
+  `<span class="ad-cite-loc">, p. 12</span>`, so it survives saving and renumbering, and an
+  author-date citation reads `(Lovelace 1843, p. 12)`. In the author-date style a source with three
+  or more names reads as `(Lovelace et al. 1843)`.
 
 ## Merge fields plugin
 
@@ -1916,8 +1935,15 @@ Command: **Citation**. The dialog has a **Paste a source** box that reads a DOI,
 | `sample` | a small JSON object | The example shown with the data field. |
 
 Commands: **Merge fields** (insert a field) and **Fill fields**. `getPlugin('merge-fields')`
-  exposes `fields(data)`, `insert(key)`, `fill(data)` and `preview(data)`; `fill()` returns
-  `{ filled, missing }`. One fill is one undo step, so Undo brings every placeholder back.
+  exposes `fields(data)`, `insert(key)`, `fill(data)`, `preview(data)`, `rows(text)` and
+  `fillAll(list)`; `fill()` returns `{ filled, missing }`. One fill is one undo step, so Undo brings
+  every placeholder back.
+
+`rows(text)` returns every row of the sheet: one object per CSV data row, or one per object of a
+  JSON array. When the sheet has more than one data row the fill dialog offers **Add one copy per
+  row**, and the primary button then runs `fillAll(rows)`: one filled copy per row, each after a
+  page break, in one undo step. The reference list and the glossary are not copied, so a mail merge
+  does not repeat them for every copy.
 
 ## Ebook export plugin
 
@@ -1931,9 +1957,13 @@ Commands: **Merge fields** (insert a field) and **Fill fields**. `getPlugin('mer
 | `author` | `''` or the properties table | The creator in the book metadata. |
 | `lang` | `'en'` | The book language. |
 | `styles` | `''` | Extra CSS for the EPUB. |
+| `cover` | `null` | A web address or `data:` URL for the book cover; it becomes `cover.xhtml` and a `cover-image` manifest item. A cover that cannot be read is left out, and the export says so. |
 
-Commands: **Export EPUB** and **Export ODT**. `getPlugin('ebook-export')` exposes `buildEpub()` and
-  `buildOdt()`, which resolve with the bytes, and `download('epub' | 'odt')`. An empty `title` or
+Commands: **Export EPUB**, **Export ODT** and **Check before export**. The third lists the pictures
+  without alt text, pictures without a source, skipped heading levels and links that are not
+  http(s), mailto, tel or a section, then offers the two exports or Cancel.
+  `getPlugin('ebook-export')` exposes `buildEpub()` and `buildOdt()`, which resolve with the
+  bytes, `download('epub' | 'odt')` and `qa()` with that list of problems. An empty `title` or
   `author` option is filled from the document properties table when that plugin is loaded, and the
   table's date and version become `dc:date` and the version field of the package. Table header
   cells keep their `scope` in the export.
@@ -1976,8 +2006,10 @@ Option: `summary` is the summary text when the wrapped blocks do not start with 
 
 Command: **Chart**. The data box reads comma, semicolon and tab separated rows, quoted labels and a
   header row, and a **CSV file** button loads a `.csv` file. The dialog has a colour set and an alt
-  text field. `getPlugin('chart')` exposes `fromTable(table)`, `draw(rows, type, title)` and
-  `insert()`.
+  text field. With the caret on a chart picture the same command opens that chart filled from its
+  saved data, and the primary button becomes **Update chart**: the picture, its alt text and its data
+  table are replaced in place, in one undo step. `getPlugin('chart')` exposes `fromTable(table)`,
+  `draw(rows, type, title)`, `insert()` and `edit(img)`.
 
 ## Glossary plugin
 
@@ -1987,8 +2019,22 @@ Command: **Chart**. The data box reads comma, semicolon and tab separated rows, 
   cannot disagree.
 
 Option: `heading` (`'Glossary'`) is the heading of the built section. Commands: **Glossary** (mark a
-  term) and **Build glossary**; the dialog adds **Link terms** for the first use of each term.
-  `getPlugin('glossary')` exposes `mark(term, definition)`, `terms()`, `build()` and `linkAll()`.
+  term) and **Build glossary**; the dialog adds **Link terms** for the first use of each term, and
+  **Mark all uses**, which wraps every whole-word use of the typed term in plain text with the same
+  definition, in one undo step.
+  `getPlugin('glossary')` exposes `mark(term, definition)`, `markAll(term, definition)`, `terms()`,
+  `build()` and `linkAll()`.
+
+## Lorem ipsum plugin
+
+`plugins/lorem-ipsum/aurora-lorem-ipsum.js` inserts placeholder paragraphs, as many as the reader
+  chooses. The words are generated from a fixed seed, so the same count gives the same text on every
+  page; the first paragraph starts with the classic “Lorem ipsum dolor sit amet…”. The insert is
+  plain `<p>` markup, so a class or a theme cannot change how it saves.
+
+Option: `paragraphs` (`3`) is the count the dialog opens with. The dialog accepts 1 to 30.
+  Command: **Lorem ipsum**. `getPlugin('lorem-ipsum')` exposes `paragraphs(count)`, `html(count)`
+  and `insert(count)`.
 
 ## Code highlight plugin
 
@@ -2035,4 +2081,9 @@ Commands: **Document properties** and **Refresh properties**. `getPlugin('docume
 Command: **Style check**. The report lists each finding with a **Go to** button that selects its
   text, and a source label when the finding comes from another check. **Check all** also runs the
   accessibility and link checks that are loaded, when `also` names them, and shows one list.
-  `getPlugin('style-check')` exposes `check()`, `checkAll()`, `issues()` and `goTo(index)`.
+  `getPlugin('style-check')` exposes `check()`, `checkAll()`, `issues()`, `goTo(index)`,
+  `ignore(index)` and `clearIgnores()`.
+
+Each finding also has an **Ignore** button. An ignored wording leaves the report and later runs,
+  including **Check all**, until the page reloads; it is keyed by the rule and the wording, so the
+  same words elsewhere are skipped too. **Restore ignored** puts them back.

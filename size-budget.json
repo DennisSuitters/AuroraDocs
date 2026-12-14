@@ -4,7 +4,7 @@
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 81.9,
+        "ceiling": 83.1,
         "floor": 1.5,
         "history": [
           {
@@ -173,11 +173,17 @@
             "ceiling": 81.9,
             "measured": 79.5,
             "reason": "the fullscreen style context layout coverage"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 83.1,
+            "measured": 80.7,
+            "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
           }
         ]
       },
       "brotli": {
-        "ceiling": 67.1,
+        "ceiling": 68.1,
         "floor": 0.2,
         "history": [
           {
@@ -340,11 +346,17 @@
             "ceiling": 67.1,
             "measured": 66,
             "reason": "the fullscreen style context preservation"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 68.1,
+            "measured": 67,
+            "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
           }
         ]
       },
       "raw": {
-        "ceiling": 291.4,
+        "ceiling": 295,
         "floor": 2,
         "history": [
           {
@@ -597,11 +609,23 @@
             "ceiling": 291.4,
             "measured": 288.5,
             "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 293,
+            "measured": 290.1,
+            "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 295,
+            "measured": 291.86,
+            "reason": "the fullscreen fold hold and wake listeners"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 73,
+        "ceiling": 74,
         "floor": 1,
         "history": [
           {
@@ -758,6 +782,12 @@
             "ceiling": 73,
             "measured": 71.1,
             "reason": "the dialog field observer for late controls"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 74,
+            "measured": 72.1,
+            "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
           }
         ]
       }
@@ -765,7 +795,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 76.8,
+        "ceiling": 78,
         "floor": 1,
         "history": [
           {
@@ -922,11 +952,17 @@
             "ceiling": 76.8,
             "measured": 74.9,
             "reason": "the fullscreen style context layout coverage"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 78,
+            "measured": 76.1,
+            "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
           }
         ]
       },
       "brotli": {
-        "ceiling": 63.6,
+        "ceiling": 64.6,
         "floor": 0.5,
         "history": [
           {
@@ -1059,11 +1095,17 @@
             "ceiling": 63.6,
             "measured": 62.2,
             "reason": "the fullscreen style context preservation"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 64.6,
+            "measured": 63.2,
+            "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
           }
         ]
       },
       "raw": {
-        "ceiling": 273.4,
+        "ceiling": 277,
         "floor": 1.5,
         "history": [
           {
@@ -1310,11 +1352,23 @@
             "ceiling": 273.4,
             "measured": 271,
             "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 275,
+            "measured": 272.6,
+            "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 277,
+            "measured": 274.35,
+            "reason": "the fullscreen fold hold and wake listeners"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 68.9,
+        "ceiling": 69.7,
         "floor": 0.75,
         "history": [
           {
@@ -1453,6 +1507,12 @@
             "ceiling": 68.9,
             "measured": 67.1,
             "reason": "the German template language, layout identity and export-dialog batch"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 69.7,
+            "measured": 68.34,
+            "reason": "the fullscreen fold hold and wake listeners"
           }
         ]
       }
@@ -1460,7 +1520,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 224,
+        "ceiling": 229.3,
         "floor": 2,
         "history": [
           {
@@ -1719,11 +1779,29 @@
             "ceiling": 224,
             "measured": 221.1,
             "reason": "the twelve authoring follow-ups: CSV charts, imported citations, one check report, export metadata"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 225,
+            "measured": 222.1,
+            "reason": "the lorem ipsum plugin adds its source, icon and page to the full bundle and the pack"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 230.8,
+            "measured": 227.9,
+            "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 229.3,
+            "measured": 227.3,
+            "reason": "ratcheted to measured size plus the floor"
           }
         ]
       },
       "brotli": {
-        "ceiling": 180,
+        "ceiling": 183.9,
         "floor": 2,
         "history": [
           {
@@ -1976,11 +2054,23 @@
             "ceiling": 180,
             "measured": 177.1,
             "reason": "the twelve authoring follow-ups: CSV charts, imported citations, one check report, export metadata"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 185.3,
+            "measured": 182.4,
+            "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 183.9,
+            "measured": 181.9,
+            "reason": "ratcheted to measured size plus the floor"
           }
         ]
       },
       "raw": {
-        "ceiling": 769.4,
+        "ceiling": 790.3,
         "floor": 4,
         "history": [
           {
@@ -2359,11 +2449,29 @@
             "ceiling": 769.4,
             "measured": 764.5,
             "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 771.1,
+            "measured": 766.2,
+            "reason": "the lorem ipsum plugin adds its source, icon and page to the full bundle and the pack"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 792.3,
+            "measured": 787.4,
+            "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 790.3,
+            "measured": 786.3,
+            "reason": "ratcheted to measured size plus the floor"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 193.9,
+        "ceiling": 198.3,
         "floor": 2,
         "history": [
           {
@@ -2604,6 +2712,18 @@
             "ceiling": 193.9,
             "measured": 191,
             "reason": "the twelve authoring follow-ups: CSV charts, imported citations, one check report, export metadata"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 199.6,
+            "measured": 196.7,
+            "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 198.3,
+            "measured": 196.3,
+            "reason": "ratcheted to measured size plus the floor"
           }
         ]
       }
@@ -2723,7 +2843,7 @@
         ]
       },
       "raw": {
-        "ceiling": 104,
+        "ceiling": 105.2,
         "floor": 1,
         "history": [
           {
@@ -2838,6 +2958,12 @@
             "ceiling": 104,
             "measured": 101.98,
             "reason": "twelve new authoring plugins and the shared plugin styles"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 105.2,
+            "measured": 103.3,
+            "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
           }
         ]
       },
@@ -2898,7 +3024,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 153.3,
+        "ceiling": 155.5,
         "floor": 1,
         "history": [
           {
@@ -3121,11 +3247,17 @@
             "ceiling": 153.3,
             "measured": 151.4,
             "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 155.5,
+            "measured": 152.99,
+            "reason": "the fullscreen fold hold and wake listeners"
           }
         ]
       },
       "brotli": {
-        "ceiling": 123.9,
+        "ceiling": 125,
         "floor": 1,
         "history": [
           {
@@ -3330,11 +3462,17 @@
             "ceiling": 123.9,
             "measured": 122,
             "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 125,
+            "measured": 123.18,
+            "reason": "the fullscreen fold hold and wake listeners"
           }
         ]
       },
       "raw": {
-        "ceiling": 570.3,
+        "ceiling": 577,
         "floor": 2,
         "history": [
           {
@@ -3689,11 +3827,23 @@
             "ceiling": 570.3,
             "measured": 567.4,
             "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 573.4,
+            "measured": 570.5,
+            "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 577,
+            "measured": 573.75,
+            "reason": "the fullscreen fold hold and wake listeners"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 135.2,
+        "ceiling": 136.2,
         "floor": 1,
         "history": [
           {
@@ -3910,6 +4060,12 @@
             "ceiling": 135.2,
             "measured": 133.3,
             "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 136.2,
+            "measured": 134.66,
+            "reason": "the fullscreen fold hold and wake listeners"
           }
         ]
       }
@@ -3917,7 +4073,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 153.3,
+        "ceiling": 155.5,
         "floor": 1,
         "history": [
           {
@@ -4134,11 +4290,17 @@
             "ceiling": 153.3,
             "measured": 151.4,
             "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 155.5,
+            "measured": 152.99,
+            "reason": "the fullscreen fold hold and wake listeners"
           }
         ]
       },
       "brotli": {
-        "ceiling": 124,
+        "ceiling": 125,
         "floor": 1,
         "history": [
           {
@@ -4343,11 +4505,17 @@
             "ceiling": 124,
             "measured": 122.1,
             "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 125,
+            "measured": 123.27,
+            "reason": "the fullscreen fold hold and wake listeners"
           }
         ]
       },
       "raw": {
-        "ceiling": 570.2,
+        "ceiling": 577,
         "floor": 2,
         "history": [
           {
@@ -4720,11 +4888,29 @@
             "ceiling": 570.2,
             "measured": 567.3,
             "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 573.4,
+            "measured": 570.5,
+            "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 574.5,
+            "measured": 573.69,
+            "reason": "the fullscreen fold hold and wake listeners"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 577,
+            "measured": 573.69,
+            "reason": "the fullscreen fold hold and wake listeners"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 135.3,
+        "ceiling": 136.5,
         "floor": 1,
         "history": [
           {
@@ -4941,6 +5127,18 @@
             "ceiling": 135.3,
             "measured": 133.4,
             "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 135.5,
+            "measured": 134.65,
+            "reason": "the fullscreen fold hold and wake listeners"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 136.5,
+            "measured": 134.65,
+            "reason": "the fullscreen fold hold and wake listeners"
           }
         ]
       }
@@ -4948,7 +5146,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 145.4,
+        "ceiling": 147.5,
         "floor": 1,
         "history": [
           {
@@ -5165,11 +5363,23 @@
             "ceiling": 145.4,
             "measured": 143.5,
             "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 146,
+            "measured": 145.12,
+            "reason": "the fullscreen fold hold and wake listeners"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 147.5,
+            "measured": 145.12,
+            "reason": "the fullscreen fold hold and wake listeners"
           }
         ]
       },
       "brotli": {
-        "ceiling": 117.6,
+        "ceiling": 118,
         "floor": 1,
         "history": [
           {
@@ -5374,11 +5584,17 @@
             "ceiling": 117.6,
             "measured": 115.7,
             "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 118,
+            "measured": 116.99,
+            "reason": "the fullscreen fold hold and wake listeners"
           }
         ]
       },
       "raw": {
-        "ceiling": 536.7,
+        "ceiling": 543,
         "floor": 2,
         "history": [
           {
@@ -5763,11 +5979,23 @@
             "ceiling": 536.7,
             "measured": 533.8,
             "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 539.8,
+            "measured": 536.9,
+            "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 543,
+            "measured": 540.15,
+            "reason": "the fullscreen fold hold and wake listeners"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 128.4,
+        "ceiling": 128.8,
         "floor": 1,
         "history": [
           {
@@ -5984,6 +6212,18 @@
             "ceiling": 128.4,
             "measured": 126.5,
             "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 128.5,
+            "measured": 127.8,
+            "reason": "the fullscreen fold hold and wake listeners"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 128.8,
+            "measured": 127.8,
+            "reason": "the fullscreen fold hold and wake listeners"
           }
         ]
       }
@@ -5991,7 +6231,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 392.2,
+        "ceiling": 403.1,
         "floor": 2,
         "history": [
           {
@@ -6322,11 +6562,29 @@
             "ceiling": 392.2,
             "measured": 389.3,
             "reason": "the twelve authoring follow-ups: CSV charts, imported citations, one check report, export metadata"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 393.7,
+            "measured": 390.8,
+            "reason": "the lorem ipsum plugin adds its source, icon and page to the full bundle and the pack"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 404.4,
+            "measured": 401.5,
+            "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 403.1,
+            "measured": 401.1,
+            "reason": "ratcheted to measured size plus the floor"
           }
         ]
       },
       "brotli": {
-        "ceiling": 302.8,
+        "ceiling": 311,
         "floor": 2,
         "history": [
           {
@@ -6663,11 +6921,29 @@
             "ceiling": 302.8,
             "measured": 299.9,
             "reason": "the twelve authoring follow-ups: CSV charts, imported citations, one check report, export metadata"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 304.2,
+            "measured": 301.3,
+            "reason": "the lorem ipsum plugin adds its source, icon and page to the full bundle and the pack"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 312.3,
+            "measured": 309.4,
+            "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 311,
+            "measured": 309,
+            "reason": "ratcheted to measured size plus the floor"
           }
         ]
       },
       "raw": {
-        "ceiling": 1498,
+        "ceiling": 1545.2,
         "floor": 4,
         "history": [
           {
@@ -7160,11 +7436,41 @@
             "ceiling": 1498,
             "measured": 1493.1,
             "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 1501.8,
+            "measured": 1496.9,
+            "reason": "the lorem ipsum plugin adds its source, icon and page to the full bundle and the pack"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 1501,
+            "measured": 1498.25,
+            "reason": "the dialog footer now wraps, which changed no bundle size"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 1503,
+            "measured": 1498.25,
+            "reason": "the dialog footer wrap and the table evidence keep the full bundle within 4 KB of its measured size"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 1547.6,
+            "measured": 1542.7,
+            "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 1545.2,
+            "measured": 1541.2,
+            "reason": "ratcheted to measured size plus the floor"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 334.1,
+        "ceiling": 343.2,
         "floor": 2,
         "history": [
           {
@@ -7483,6 +7789,24 @@
             "ceiling": 334.1,
             "measured": 331.2,
             "reason": "the twelve authoring follow-ups: CSV charts, imported citations, one check report, export metadata"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 335.6,
+            "measured": 332.7,
+            "reason": "the lorem ipsum plugin adds its source, icon and page to the full bundle and the pack"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 344.6,
+            "measured": 341.7,
+            "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 343.2,
+            "measured": 341.2,
+            "reason": "ratcheted to measured size plus the floor"
           }
         ]
       }
@@ -7491,7 +7815,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 186,
+        "ceiling": 187,
         "floor": 2,
         "history": [
           {
@@ -7690,6 +8014,12 @@
             "ceiling": 186,
             "measured": 183.1,
             "reason": "the twelve authoring follow-ups: CSV charts, imported citations, one check report, export metadata"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 187,
+            "measured": 184.24,
+            "reason": "the fullscreen fold hold and wake listeners"
           }
         ]
       },
@@ -8492,7 +8822,7 @@
         ]
       },
       "brotli": {
-        "ceiling": 117.7,
+        "ceiling": 118.8,
         "floor": 2,
         "history": [
           {
@@ -8673,6 +9003,12 @@
             "ceiling": 117.7,
             "measured": 114.8,
             "reason": "CMS dialog review: phone-width field layout, picker and compare styles, and the workflow panel in read-only"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 118.8,
+            "measured": 115.9,
+            "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
           }
         ]
       },
@@ -8767,9 +9103,9 @@
     "maxMB": 4,
     "maxFiles": 330,
     "pluginPages": {
-      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, and to 680 KB for the twelve authoring plugin pages.",
+      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page.",
       "maxPageKB": 12.3,
-      "maxTotalKB": 680,
+      "maxTotalKB": 695,
       "maxFiles": 6,
       "wireKB": 136
     },
@@ -9159,7 +9495,7 @@
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 153,
+          "ceiling": 157.5,
           "floor": 0.5,
           "history": [
             {
@@ -9455,6 +9791,24 @@
               "ceiling": 153,
               "measured": 151.6,
               "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 153.9,
+              "measured": 152.5,
+              "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 156.6,
+              "measured": 155.2,
+              "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 157.5,
+              "measured": 156.51,
+              "reason": "the size report records the raised bundle ceilings"
             }
           ]
         }
@@ -9593,7 +9947,7 @@
       },
       "examples.html": {
         "htmlKB": {
-          "ceiling": 53,
+          "ceiling": 55,
           "floor": 0.2,
           "history": [
             {
@@ -9673,6 +10027,12 @@
               "ceiling": 53,
               "measured": 52.01,
               "reason": "the authoring example joins the gallery"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 55,
+              "measured": 53.9,
+              "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
             }
           ]
         }
@@ -10165,7 +10525,7 @@
       },
       "features.html": {
         "htmlKB": {
-          "ceiling": 20,
+          "ceiling": 18,
           "floor": 0.5,
           "history": [
             {
@@ -10203,6 +10563,12 @@
               "ceiling": 20,
               "measured": 18.97,
               "reason": "the plugin list now names all 48 files"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 18,
+              "measured": 17.5,
+              "reason": "ratcheted to measured size plus the floor"
             }
           ]
         }
@@ -10425,7 +10791,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 327,
+          "ceiling": 331.6,
           "floor": 0.5,
           "history": [
             {
@@ -11111,6 +11477,24 @@
               "ceiling": 327,
               "measured": 325.6,
               "reason": "the twelve authoring follow-ups: CSV charts, imported citations, one check report, export metadata"
+            },
+            {
+              "date": "2026-12-13",
+              "ceiling": 328.5,
+              "measured": 327.1,
+              "reason": "the changelog records the lorem ipsum plugin"
+            },
+            {
+              "date": "2026-12-13",
+              "ceiling": 329.5,
+              "measured": 328.23,
+              "reason": "the changelog records the dialog footer and report fixes"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 331.6,
+              "measured": 330.2,
+              "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
             }
           ]
         }
@@ -11265,7 +11649,7 @@
       },
       "search.html": {
         "htmlKB": {
-          "ceiling": 158,
+          "ceiling": 13.8,
           "floor": 0.5,
           "history": [
             {
@@ -11423,13 +11807,19 @@
               "ceiling": 158,
               "measured": 156.9,
               "reason": "the CMS operations page and the hosted example card"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 13.8,
+              "measured": 13.3,
+              "reason": "ratcheted to measured size plus the floor"
             }
           ]
         }
       },
       "plugin-reference.html": {
         "htmlKB": {
-          "ceiling": 159.1,
+          "ceiling": 163.8,
           "floor": 0.5,
           "history": [
             {
@@ -11617,13 +12007,25 @@
               "ceiling": 159.1,
               "measured": 157.7,
               "reason": "the twelve authoring follow-ups: CSV charts, imported citations, one check report, export metadata"
+            },
+            {
+              "date": "2026-12-13",
+              "ceiling": 160.3,
+              "measured": 158.9,
+              "reason": "the citations reference explains the author-date rule and the BibTeX name order"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 163.8,
+              "measured": 162.4,
+              "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
             }
           ]
         }
       }
     },
-    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline.",
-    "exampleMaxKB": 269,
+    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule.",
+    "exampleMaxKB": 272,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,
@@ -12093,7 +12495,7 @@
     },
     "docs/PLUGIN-REFERENCE.md": {
       "raw": {
-        "ceiling": 119.7,
+        "ceiling": 123.6,
         "floor": 1.5,
         "history": [
           {
@@ -12257,26 +12659,38 @@
             "ceiling": 119.7,
             "measured": 117.3,
             "reason": "the twelve authoring follow-ups: CSV charts, imported citations, one check report, export metadata"
+          },
+          {
+            "date": "2026-12-13",
+            "ceiling": 120.6,
+            "measured": 118.2,
+            "reason": "the citations reference explains the author-date rule and the BibTeX name order"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 123.6,
+            "measured": 121.2,
+            "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
           }
         ]
       }
     }
   },
   "plugins": {
-    "$comment": "The forms plugin carries a builder, an element editor, validation, conditional fields and draft storage, at 44.3 KB minified. The totals include the standalone forms-runtime module that published pages use without the editor. The total moved to 268 KB minified and 85.5 KB brotli for the picker and first export, then to 280 KB and 88.5 KB for the export rewrite for the template picker's search, thumbnail preview, alt wiring, localised labels and the email export with its copy dialog, and to 288 KB and 91 KB for the export's brand palette, layout chooser, multipart `.eml`, image-blocked preview and CSV download, to 360 KB and 116 KB for the eight CMS follow-up plugins, to 366 KB and 117 KB for their revision data, review lock, redirect rules, index link check, term list, compare and server search, and to 367 KB for the picker row guard, the tag and term limits and the notice that carries no token. The checklist plugin takes the set to 370 KB and 118 KB brotli, and the publish queue's wrapped rows and themed Due mark to 371 KB. The queue's refresh, group headings, page links, relative times, filter, copy button, skip notes and notice safeguards take it to 379 KB and 120 KB brotli, and its settled lists, confirmed notice and badge work to 381 KB and 121 KB, and the host loop, details, clock, focus and cap checks to 387 KB and 123 KB, and to 466 KB and 148 KB brotli for the twelve authoring plugins: version compare, cross-references, citations, merge fields, EPUB and ODT export, callouts, collapsible sections, charts, glossary, code highlighting, document properties and style check. The authoring follow-ups take the set to 470 KB minified and 151 KB brotli for CSV charts, imported citations, the merged check report, first-use glossary terms and export metadata.",
+    "$comment": "The forms plugin carries a builder, an element editor, validation, conditional fields and draft storage, at 44.3 KB minified. The totals include the standalone forms-runtime module that published pages use without the editor. The total moved to 268 KB minified and 85.5 KB brotli for the picker and first export, then to 280 KB and 88.5 KB for the export rewrite for the template picker's search, thumbnail preview, alt wiring, localised labels and the email export with its copy dialog, and to 288 KB and 91 KB for the export's brand palette, layout chooser, multipart `.eml`, image-blocked preview and CSV download, to 360 KB and 116 KB for the eight CMS follow-up plugins, to 366 KB and 117 KB for their revision data, review lock, redirect rules, index link check, term list, compare and server search, and to 367 KB for the picker row guard, the tag and term limits and the notice that carries no token. The checklist plugin takes the set to 370 KB and 118 KB brotli, and the publish queue's wrapped rows and themed Due mark to 371 KB. The queue's refresh, group headings, page links, relative times, filter, copy button, skip notes and notice safeguards take it to 379 KB and 120 KB brotli, and its settled lists, confirmed notice and badge work to 381 KB and 121 KB, and the host loop, details, clock, focus and cap checks to 387 KB and 123 KB, and to 466 KB and 148 KB brotli for the twelve authoring plugins: version compare, cross-references, citations, merge fields, EPUB and ODT export, callouts, collapsible sections, charts, glossary, code highlighting, document properties and style check. The authoring follow-ups take the set to 470 KB minified and 151 KB brotli for CSV charts, imported citations, the merged check report, first-use glossary terms and export metadata, and to 475 KB and 153 KB for the lorem ipsum plugin, the style check plural strings and the table evidence in the accessibility report. The authoring follow-ups take it to 492 KB minified and 158 KB brotli: citation locators and `et al.`, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel and the folded email note.",
     "maxEachKB": 47,
     "growthKB": 2,
     "maxEachBrotliKB": 12.5,
-    "totalMinifiedKB": 470,
-    "totalBrotliKB": 151
+    "totalMinifiedKB": 492,
+    "totalBrotliKB": 158
   },
   "pack": {
-    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups.",
+    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups, and to 445 files for the lorem ipsum plugin, its icon and its page. It moved to 11.7 MB and 455 files for the authoring follow-ups: citation locators, a chart that can be edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel, the folded email note, the example page with every dialog and the two checks for a narrow screen and a phone.",
     "maxPackedRatio": 0.3,
     "maxRatioSlack": 0.03,
-    "maxUnpackedMB": 11.4,
+    "maxUnpackedMB": 11.7,
     "maxMapKB": 2850,
-    "maxFiles": 440
+    "maxFiles": 455
   },
   "history": {
     "maxGrowthBrotliBytes": 32768

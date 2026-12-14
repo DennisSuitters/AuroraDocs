@@ -4,27 +4,38 @@
  *
  * Saved markup (only standard, sanitised elements and attributes):
  *   in the text:   <sup class="ad-cite"><a href="#ad-ref-1" title="SOURCE">1</a></sup>
+ *   with a place:  <sup class="ad-cite"><a href="#ad-ref-1" title="SOURCE">1</a><span class="ad-cite-loc">, p. 12</span></sup>
  *   at the end:    <div class="ad-refs"><h2>References</h2><ol><li id="ad-ref-1">SOURCE</li></ol></div>
  *
  * A source is the link's title, which the sanitiser keeps. A repeated source keeps the
  * number of its first citation. Numbers follow document order, so moving a citation
  * renumbers the rest.
  *
+ * A locator (a page, a chapter, a section) sits in a span after the link, so the citation
+ * reads "1, p. 12" or "(Lovelace 1843, p. 12)". It is read back from that span on every
+ * rebuild, so it survives saving and renumbering, and it is not part of the source text.
+ *
  * The dialog also takes a paste: a DOI, a URL or one BibTeX entry, read by `parse()` and
- * put in the source field for the author to edit.
+ * put in the source field for the author to edit. A BibTeX entry with a `date` field but no
+ * `year` takes the year of the date.
+ *
+ * In the author-date style, three or more names in front of the year read as "Author et al."
+ * so the citation stays short; two names keep the first family name.
  *
  * Options:
  *   heading: null           heading above the list (default: the translated "References")
  *   maxLength: 500          longest source accepted
  *   style: 'numbered'       'numbered' numbers every source. 'author-date' writes
- *                           "(Author Year)" and sorts the list by author, then year; the
- *                           author and the year are read from the source text, and a source
- *                           without either keeps its number.
+ *                           "(Author Year)" and sorts the list by author, then year. The
+ *                           author is the family name before a comma that comes before the
+ *                           year in brackets, so "Notes on the Engine (1843)" is not read
+ *                           as "(Engine 1843)" and keeps its number. A BibTeX entry is
+ *                           written in that shape, so a pasted entry always has an author.
  *
  * Public API (editor.getPlugin('citations')):
  *   parse(text)             a DOI, a URL or one BibTeX entry as { source }, else { error: true }
  *   sources()               returns [{ n, text }] in the order of first citation
- *   cite(source)            cites a source at the caret
+ *   cite(source, locator)   cites a source at the caret, with an optional locator
  *   rebuild()               rebuilds numbering and the reference list
  */
 (function (AuroraDocs) {
@@ -47,7 +58,9 @@
       citationPasteHint: 'A DOI (10.1000/xyz), a web address, or one BibTeX entry',
       citationPasteUse: 'Use this source',
       citationParseFailed: 'This is not a DOI, a web address or one BibTeX entry.',
-      citationDateLabel: '{author} {year}'
+      citationDateLabel: '{author} {year}',
+      citationLocator: 'Locator (optional)',
+      citationLocatorHint: 'For example p. 12 or chapter 3'
     },
     de: {
       citations: 'Quellenangabe', citationsTitle: 'Quellenangaben',
@@ -65,7 +78,9 @@
       citationPasteHint: 'Eine DOI (10.1000/xyz), eine Webadresse oder ein BibTeX-Eintrag',
       citationPasteUse: 'Diese Quelle übernehmen',
       citationParseFailed: 'Das ist keine DOI, keine Webadresse und kein BibTeX-Eintrag.',
-      citationDateLabel: '{author} {year}'
+      citationDateLabel: '{author} {year}',
+      citationLocator: 'Fundstelle (optional)',
+      citationLocatorHint: 'Zum Beispiel S. 12 oder Kapitel 3'
     }
   };
 
@@ -124,20 +139,30 @@
         return plain(value);
       }
 
-      /** "Lovelace, Ada and Babbage, Charles" as "Ada Lovelace, Charles Babbage". */
+      /**
+       * "Ada Lovelace and Babbage, Charles" as "Lovelace, Ada and Babbage, Charles". The
+       * family name comes first, so the source has the comma that author-date needs and no
+       * name has to be guessed from the words in front of the year.
+       */
       function bibAuthors(value) {
         var list = plain(value).split(/\s+and\s+/i);
         var out = [];
         for (var i = 0; i < list.length; i++) {
-          var name = list[i].trim();
+          var name = list[i].replace(/\s+/g, ' ').trim();
           if (!name) continue;
-          if (name.indexOf(',') >= 0) {
-            var parts = name.split(',');
-            name = (parts[1] || '').trim() + ' ' + parts[0].trim();
+          if (name.indexOf(',') < 0) {
+            var at = name.lastIndexOf(' ');
+            if (at > 0) name = name.slice(at + 1) + ', ' + name.slice(0, at);
           }
-          out.push(name.replace(/\s+/g, ' ').trim());
+          out.push(name);
         }
-        return out.join(', ');
+        return out.join(' and ');
+      }
+
+      /** The year at the start of a BibTeX `date`, such as "1843-05" or "1843", or "". */
+      function yearOfDate(value) {
+        var m = /^(\d{4})(?:-|\/|$)/.exec(plain(value));
+        return m ? m[1] : '';
       }
 
       /** A DOI, a web address or one BibTeX entry as a source string. */
@@ -149,7 +174,8 @@
           if (brace < 0) return { error: true };
           var body = raw.slice(brace + 1);
           var author = bibAuthors(bibField(body, 'author'));
-          var year = bibField(body, 'year');
+          // A `date` field such as 1843-05 gives the year when `year` is missing.
+          var year = bibField(body, 'year') || yearOfDate(bibField(body, 'date'));
           var title = bibField(body, 'title');
           if (!author && !year && !title) return { error: true };
           var source = author || '';
@@ -170,15 +196,47 @@
         return m ? m[1] : '';
       }
 
-      /** The family name in front of the year, or an empty string when there is none. */
+      /**
+       * The family name in front of the year, when the source has the shape a list writes:
+       * "Lovelace, Ada (1843). …". The comma must come before the year in brackets, so
+       * "Notes on the Engine (1843)" and "Notes, 1843" have no author and keep their number.
+       * A BibTeX entry is built with that comma, so a pasted entry has one.
+       *
+       * Three or more names in front of the year read as "Lovelace et al.", so a citation
+       * with many authors stays short. Two names keep the first family name.
+       */
       function authorOf(text) {
         var year = yearOf(text);
         if (!year) return '';
-        var head = text.slice(0, text.indexOf(year)).replace(/[\(\[{,;.\s]+$/, '').trim();
+        var mark = text.indexOf('(' + year + ')');
+        if (mark < 0) return '';
+        var at = text.indexOf(',');
+        if (at < 0 || at > mark) return '';
+        var head = text.slice(0, at).replace(/\s+/g, ' ').trim();
         if (!head) return '';
-        if (head.indexOf(',') >= 0) head = head.split(',')[0];
-        var words = head.replace(/\s+/g, ' ').trim().split(' ');
-        return (words[words.length - 1] || '').replace(/[^A-Za-z\u00C0-\u024F'’.\-]/g, '').slice(0, 40);
+        var words = head.split(' ');
+        var name = (words[words.length - 1] || '').replace(/[^A-Za-z\u00C0-\u024F'’.\-]/g, '').slice(0, 40);
+        if (!name) return '';
+        var names = text.slice(0, mark).split(/\s+and\s+/i).length;
+        return names > 2 ? name + ' et al.' : name;
+      }
+
+      /** The text of the locator span, without the leading comma and the closing bracket. */
+      function locatorOf(span, dated) {
+        if (!span) return '';
+        var text = String(span.textContent || '').replace(/^,\s*/, '').trim();
+        if (dated && text.charAt(text.length - 1) === ')') text = text.slice(0, -1).trim();
+        return text;
+      }
+
+      /** The locator span of one citation, or null. */
+      function locatorSpan(a) {
+        var sup = a && a.parentNode;
+        if (!sup || sup.nodeName !== 'SUP') return null;
+        for (var node = sup.firstChild; node; node = node.nextSibling) {
+          if (node.nodeType === 1 && /(^|\s)ad-cite-loc(\s|$)/.test(String(node.className || ''))) return node;
+        }
+        return null;
       }
 
       /** The unique sources, numbered by their first citation. */
@@ -233,7 +291,17 @@
           var entry = entries[byText[text]];
           var n = idOf[text] || (byText[text] + 1);
           var dated = authorDate && entry && entry.author && entry.year;
-          a.textContent = dated ? '(' + entry.author + ' ' + entry.year + ')' : String(n);
+          // The locator lives in its own span, after the link; in author-date the link carries
+          // the opening bracket and the span closes it, so the place sits inside the brackets.
+          var span = locatorSpan(a);
+          var loc = locatorOf(span, !!dated);
+          a.textContent = dated
+            ? '(' + entry.author + ' ' + entry.year + (loc ? '' : ')')
+            : String(n);
+          if (span) {
+            if (!loc) span.parentNode.removeChild(span);
+            else span.textContent = dated ? ', ' + loc + ')' : ', ' + loc;
+          }
           a.setAttribute('href', '#ad-ref-' + n);
           a.setAttribute('aria-label', dated
             ? t('citationDateLabel', { author: entry.author, year: entry.year })
@@ -258,8 +326,13 @@
         ed.editable.appendChild(box);
       }
 
+      /** A locator as shown after the citation: no leading comma, no line breaks, 40 characters. */
+      function cleanLocator(value) {
+        return String(value || '').replace(/^[,;\s]+/, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+      }
+
       /** Inserts a citation at the caret and puts the caret after it. */
-      function cite(source) {
+      function cite(source, locator) {
         var text = clean(source);
         if (!text) { ed.notify(t('citationEmpty'), 'error'); return false; }
         ed._restoreRange();
@@ -274,6 +347,13 @@
         a.setAttribute('title', text);
         a.textContent = '0';
         sup.appendChild(a);
+        var place = cleanLocator(locator);
+        if (place) {
+          var span = document.createElement('span');
+          span.className = 'ad-cite-loc';
+          span.textContent = ', ' + place;
+          sup.appendChild(span);
+        }
         r.collapse(false);
         r.insertNode(sup);
         var after = document.createRange();
@@ -307,6 +387,11 @@
         field.setAttribute('placeholder', t('citationHint'));
         dlg.body.appendChild(kit.field(t('citationSourceLabel'), field));
 
+        // The place inside the source. It stays visible for an existing source too, which has no
+        // text in the field above.
+        var locator = kit.input('text', '', { placeholder: t('citationLocatorHint') });
+        dlg.body.appendChild(kit.field(t('citationLocator'), locator));
+
         usePaste.addEventListener('click', function () {
           var found = parse(paste.value);
           if (found.error) {
@@ -335,7 +420,7 @@
             button.setAttribute('aria-label', t('citationCite') + ': ' + item.text);
             button.addEventListener('click', function () {
               dlg.close();
-              cite(item.text);
+              cite(item.text, locator.value);
             });
             row.appendChild(button);
             list.appendChild(row);
@@ -347,7 +432,7 @@
           var text = field.value.trim();
           if (!text) { field.focus(); return; }
           dlg.close();
-          cite(text);
+          cite(text, locator.value);
         });
         setTimeout(function () { field.focus(); }, 0);
       });

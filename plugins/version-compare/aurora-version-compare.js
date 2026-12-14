@@ -17,8 +17,13 @@
  *   versions()       [{ id, label, at, html }], newest first
  *   save(label)      store the current document under a name
  *   compare()        open the compare dialog
+ *   diff(from, to)   the word diff between two saved copies, or between a copy and the
+ *                    text now; `'current'` means the live text
  *   restore(id)      put a saved copy back in the editor
  *   remove(id)       delete one saved copy
+ *
+ * The compare dialog has two selects, so any two saved copies can be compared without
+ * restoring either one; the second choice can also be the text as it is now.
  */
 (function (AuroraDocs) {
   'use strict';
@@ -37,6 +42,7 @@
       versionRestored: 'Version restored',
       versionDiff: 'Differences',
       versionIdentical: 'The two texts are the same.',
+      versionFrom: 'From', versionTo: 'To', versionCurrent: 'Current text',
       versionStorage: 'Versions are stored in this browser.',
       versionEmptyName: 'Type a name for the version.',
       versionSaveButton: 'Save',
@@ -55,6 +61,7 @@
       versionRestored: 'Version wiederhergestellt',
       versionDiff: 'Unterschiede',
       versionIdentical: 'Beide Texte sind gleich.',
+      versionFrom: 'Von', versionTo: 'Bis', versionCurrent: 'Aktueller Text',
       versionStorage: 'Versionen werden in diesem Browser gespeichert.',
       versionEmptyName: 'Geben Sie einen Namen für die Version ein.',
       versionSaveButton: 'Speichern',
@@ -138,6 +145,20 @@
         return true;
       }
 
+      /** The HTML of a saved copy, or the text as it is now; null for an unknown id. */
+      function htmlOf(id) {
+        if (id === 'current') return ed.getHTML();
+        for (var i = 0; i < versions.length; i++) if (versions[i].id === id) return versions[i].html;
+        return null;
+      }
+
+      /** The word diff between two saved copies, or between a copy and the text now. */
+      function diff(fromId, toId) {
+        var a = htmlOf(fromId), b = htmlOf(toId);
+        if (a === null || b === null) return null;
+        return AuroraDocs.diffHTML(a, b);
+      }
+
       function remove(id) {
         var next = [];
         for (var i = 0; i < versions.length; i++) if (versions[i].id !== id) next.push(versions[i]);
@@ -170,8 +191,45 @@
         var diffBox = document.createElement('div');
         diffBox.className = 'ad-vc-diff';
         dlg.body.appendChild(makeNote(t('versionStorage')));
+
+        // Two choices: any saved copy, or the text as it is now. The diff below follows them,
+        // so two saved copies can be compared without restoring either one.
+        var pickRow = document.createElement('div');
+        pickRow.className = 'ad-vc-pick';
+        var fromPick = kit.select([], { 'aria-label': t('versionFrom') });
+        var toPick = kit.select([], { 'aria-label': t('versionTo') });
+        pickRow.appendChild(kit.field(t('versionFrom'), fromPick));
+        pickRow.appendChild(kit.field(t('versionTo'), toPick));
+        dlg.body.appendChild(pickRow);
         dlg.body.appendChild(listBox);
         dlg.body.appendChild(diffBox);
+        fromPick.addEventListener('change', function () { showDiff(fromPick.value, toPick.value); });
+        toPick.addEventListener('change', function () { showDiff(fromPick.value, toPick.value); });
+
+        /** One option per saved copy, then the text as it is now. */
+        function fillPicks(fromId, toId) {
+          [fromPick, toPick].forEach(function (select) {
+            select.textContent = '';
+            versions.forEach(function (version) {
+              var option = document.createElement('option');
+              option.value = version.id;
+              option.textContent = version.label + ' — ' + new Date(version.at).toLocaleString();
+              select.appendChild(option);
+            });
+            var current = document.createElement('option');
+            current.value = 'current';
+            current.textContent = t('versionCurrent');
+            select.appendChild(current);
+          });
+          fromPick.value = fromId;
+          toPick.value = toId;
+        }
+
+        function labelOf(id) {
+          if (id === 'current') return t('versionCurrent');
+          for (var i = 0; i < versions.length; i++) if (versions[i].id === id) return versions[i].label;
+          return '';
+        }
 
         function makeNote(text) {
           var p = document.createElement('p');
@@ -184,9 +242,11 @@
           listBox.textContent = '';
           diffBox.textContent = '';
           if (!versions.length) {
+            pickRow.hidden = true;
             listBox.appendChild(makeNote(t('versionNone')));
             return;
           }
+          pickRow.hidden = false;
           var title = document.createElement('div');
           title.className = 'ad-vc-title';
           title.textContent = t('versionList');
@@ -194,7 +254,8 @@
           versions.forEach(function (version) {
             listBox.appendChild(versionRow(version));
           });
-          showDiff(versions[0]);
+          fillPicks(versions[0].id, 'current');
+          showDiff(versions[0].id, 'current');
         }
 
         function versionRow(version) {
@@ -211,7 +272,11 @@
           var actions = document.createElement('div');
           actions.className = 'ad-vc-actions';
           var compare = kit.button('secondary', t('versionCompare'));
-          compare.addEventListener('click', function () { showDiff(version); });
+          compare.addEventListener('click', function () {
+            fromPick.value = version.id;
+            toPick.value = 'current';
+            showDiff(version.id, 'current');
+          });
           actions.appendChild(compare);
           var restore = kit.button('primary', t('versionRestore'));
           restore.addEventListener('click', function () {
@@ -229,17 +294,21 @@
           return row;
         }
 
-        /** The change between a saved copy and the page, word by word, from the core's diff. */
-        function showDiff(version) {
+        /** The change between the two chosen texts, word by word, from the core's diff. */
+        function showDiff(fromId, toId) {
           diffBox.textContent = '';
-          var result = AuroraDocs.diffHTML(version.html, ed.getHTML());
+          var result = diff(fromId, toId);
+          if (!result) {
+            diffBox.appendChild(makeNote(t('versionNone')));
+            return;
+          }
           if (!result.added && !result.removed) {
             diffBox.appendChild(makeNote(t('versionIdentical')));
             return;
           }
           var title = document.createElement('div');
           title.className = 'ad-vc-title';
-          title.textContent = t('versionDiff') + ': ' + version.label;
+          title.textContent = t('versionDiff') + ': ' + labelOf(fromId) + ' → ' + labelOf(toId);
           diffBox.appendChild(title);
           var text = document.createElement('div');
           text.className = 'ad-vc-text';
@@ -285,6 +354,7 @@
         },
         save: save,
         compare: function () { ed.openModal('version-compare', { title: 'versionCompare' }); },
+        diff: diff,
         restore: restore,
         remove: remove
       };

@@ -26,8 +26,8 @@ export const GROUPS = [
     about: 'Formatting, pasting and small authoring helpers.',
     plugins: ['office-paste', 'spreadsheet-paste', 'class-menu', 'cell-style', 'direction',
       'google-fonts', 'code-lang', 'footnotes', 'math', 'mention', 'markdown', 'docx', 'checklist',
-      'merge-fields', 'callouts', 'collapsible', 'chart', 'glossary', 'code-highlight',
-      'document-properties'],
+      'merge-fields', 'callouts', 'collapsible', 'chart', 'glossary', 'lorem-ipsum',
+      'code-highlight', 'document-properties'],
   },
   {
     name: 'Publishing and collaboration',
@@ -50,18 +50,18 @@ for (const group of GROUPS) {
 }
 
 /**
- * Presets for the bundle builder. The twelve authoring plugins were added as a set, but the picker
- * is a flat list of groups, so nothing there says which ones go together. A preset selects exactly
- * its plugins (and what they need) and clears the rest, so the size it reports is the set's size.
+ * Presets for the bundle builder. The authoring plugins were added as a set, but the picker is a
+ * flat list of groups, so nothing there says which ones go together. A preset selects exactly its
+ * plugins (and what they need) and clears the rest, so the size it reports is the set's size.
  */
 export const PRESETS = [
   {
     id: 'authoring',
     label: 'Authoring set',
-    about: 'Compare, cite, chart and export one document: the twelve plugins added together.',
+    about: 'Compare, cite, chart and export one document: the authoring plugins added together.',
     plugins: ['version-compare', 'cross-references', 'citations', 'merge-fields', 'callouts',
       'collapsible', 'chart', 'glossary', 'code-highlight', 'document-properties', 'style-check',
-      'ebook-export'],
+      'ebook-export', 'lorem-ipsum'],
   },
 ];
 

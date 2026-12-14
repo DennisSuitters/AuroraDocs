@@ -23,10 +23,15 @@
  *   colors: []               bar and line colours; the default set keeps 4.5:1 against white
  *   alt: ''                  alt text for every new chart; empty names the values
  *
+ * The chart button edits the picture it finds at the caret: the dialog opens with the saved
+ * type, title, rows and alt text, and confirming replaces that picture where it stands (its
+ * data table too, when it has one), so a correction does not leave a second chart behind.
+ *
  * Public API (editor.getPlugin('chart')):
  *   fromTable(table)          rows [{ label, value }] from a table
  *   draw(rows, type, title)   { dataUrl, alt } for the rows
  *   insert()                  opens the chart dialog
+ *   edit(img)                 opens a chart picture for editing; the one at the caret by default
  */
 (function (AuroraDocs) {
   'use strict';
@@ -44,7 +49,9 @@
       chartCsv: 'Read a CSV file', chartBadFile: 'The file is empty or could not be read.',
       chartAlt: 'Alt text', chartAltHint: 'Leave empty to name the values',
       chartColor: 'Colour', chartPalette: 'Palette', chartBlue: 'Blue', chartTeal: 'Teal',
-      chartViolet: 'Violet', chartAmber: 'Amber', chartGreen: 'Green'
+      chartViolet: 'Violet', chartAmber: 'Amber', chartGreen: 'Green',
+      chartEdit: 'Edit chart', chartUpdate: 'Update chart', chartUpdated: 'Chart updated',
+      chartNoChart: 'Put the caret on a chart picture.'
     },
     de: {
       chart: 'Diagramm', chartType: 'Diagrammtyp', chartBar: 'Balkendiagramm',
@@ -61,7 +68,10 @@
       chartCsv: 'CSV-Datei lesen', chartBadFile: 'Die Datei ist leer oder nicht lesbar.',
       chartAlt: 'Alternativtext', chartAltHint: 'Leer lassen: die Werte werden genannt',
       chartColor: 'Farbe', chartPalette: 'Palette', chartBlue: 'Blau', chartTeal: 'Petrol',
-      chartViolet: 'Violett', chartAmber: 'Bernstein', chartGreen: 'Grün'
+      chartViolet: 'Violett', chartAmber: 'Bernstein', chartGreen: 'Grün',
+      chartEdit: 'Diagramm bearbeiten', chartUpdate: 'Diagramm aktualisieren',
+      chartUpdated: 'Diagramm aktualisiert',
+      chartNoChart: 'Setzen Sie den Cursor auf ein Diagrammbild.'
     }
   };
 
@@ -111,6 +121,51 @@
         if (node && node.nodeType === 3) node = node.parentNode;
         var table = node && node.closest ? node.closest('table') : null;
         return table && editor.editable.contains(table) ? table : null;
+      }
+
+      /** The chart picture at or around `node`, or null. */
+      function chartAt(node) {
+        if (!node) return null;
+        if (node.nodeType === 3) node = node.parentNode;
+        var img = node && node.closest ? node.closest('img.ad-chart-img') : null;
+        return img && ed.editable.contains(img) ? img : null;
+      }
+
+      /** The chart picture at the caret or inside the selection, or null. */
+      function chartAtCaret() {
+        var r = ed._currentRange();
+        if (!r) return null;
+        var found = chartAt(r.startContainer) || chartAt(r.endContainer);
+        if (found) return found;
+        if (r.collapsed) return null;
+        var common = r.commonAncestorContainer;
+        if (common && common.nodeType === 3) common = common.parentNode;
+        var inside = common && common.nodeType === 1 && common.querySelector
+          ? common.querySelector('img.ad-chart-img') : null;
+        return inside && ed.editable.contains(inside) ? inside : null;
+      }
+
+      /** The saved type, title, rows and alt text of a chart picture, or null when it is not ours. */
+      function dataOf(img) {
+        var parsed = null;
+        try { parsed = JSON.parse(img.getAttribute('title') || 'null'); } catch (e) { parsed = null; }
+        if (!parsed || typeof parsed !== 'object'
+          || Object.prototype.toString.call(parsed.rows) !== '[object Array]') return null;
+        var rows = [];
+        parsed.rows.forEach(function (row) {
+          if (!row) return;
+          var value = number(row.value);
+          var label = String(row.label == null ? '' : row.label).trim();
+          if (!label || isNaN(value)) return;
+          rows.push({ label: label, value: value });
+        });
+        if (!rows.length) return null;
+        return {
+          type: parsed.type === 'line' ? 'line' : 'bar',
+          title: String(parsed.title == null ? '' : parsed.title),
+          rows: rows,
+          alt: String(img.getAttribute('alt') || '')
+        };
       }
 
       /** Labels and numbers from the first two cells of each row. A header row is skipped. */
@@ -346,6 +401,15 @@
         return table;
       }
 
+      /** Writes a drawn chart onto an image: the picture, its alt text and its data. */
+      function paint(img, drawn, title, alt) {
+        img.setAttribute('src', drawn.dataUrl);
+        img.setAttribute('alt', String(alt || '').trim() || drawn.alt);
+        img.setAttribute('width', String(cfg.width));
+        img.setAttribute('height', String(cfg.height));
+        img.setAttribute('title', JSON.stringify({ title: String(title || ''), type: drawn.type, rows: drawn.rows }));
+      }
+
       /**
        * Inserts the drawn picture at the caret, with its data in the title attribute. With
        * `withTable` the picture goes into one block with the data table, so a single undo
@@ -356,11 +420,7 @@
         if (!drawn) { ed.notify(t('chartFailed'), 'error'); return false; }
         var img = document.createElement('img');
         img.className = 'ad-chart-img';
-        img.setAttribute('src', drawn.dataUrl);
-        img.setAttribute('alt', String(alt || '').trim() || drawn.alt);
-        img.setAttribute('width', String(cfg.width));
-        img.setAttribute('height', String(cfg.height));
-        img.setAttribute('title', JSON.stringify({ title: String(title || ''), type: drawn.type, rows: drawn.rows }));
+        paint(img, drawn, title, alt);
         ed._restoreRange();
         if (withTable) {
           var block = document.createElement('div');
@@ -375,16 +435,62 @@
         return true;
       }
 
+      /**
+       * Rewrites an existing chart picture from the rows, in the place it already has. A data
+       * table beside it is rebuilt, or removed when the box is cleared, so the numbers never
+       * disagree with the picture. One snapshot before the change keeps one undo for the edit.
+       */
+      function replaceRows(img, rows, type, title, withTable, chosen, alt) {
+        var drawn = draw(rows, type, title, chosen);
+        if (!drawn) { ed.notify(t('chartFailed'), 'error'); return false; }
+        if (ed._pushHistory) ed._pushHistory();
+        paint(img, drawn, title, alt);
+        var parent = img.parentNode;
+        var block = parent && /(^|\s)ad-chart-block(\s|$)/.test(String(parent.className || '')) ? parent : null;
+        if (withTable) {
+          var table = dataTable(drawn.rows);
+          if (block) {
+            var old = block.querySelector('table.ad-chart-data');
+            if (old) block.replaceChild(table, old);
+            else block.appendChild(table);
+          } else {
+            // A div may not sit in a paragraph, so the block follows the paragraph that held the
+            // picture, and that paragraph goes when the picture was all it held.
+            block = document.createElement('div');
+            block.className = 'ad-chart-block';
+            var host = img;
+            while (host.parentNode && host.parentNode !== ed.editable) host = host.parentNode;
+            ed.editable.insertBefore(block, host.nextSibling);
+            block.appendChild(img);
+            block.appendChild(table);
+            if (host !== img && host.parentNode === ed.editable
+              && !String(host.textContent || '').replace(/\s+/g, '')) ed.editable.removeChild(host);
+          }
+        } else if (block && block.parentNode) {
+          var oldTable = block.querySelector('table.ad-chart-data');
+          if (oldTable) block.removeChild(oldTable);
+          // With no numbers beside it the wrapper carries nothing, so the picture goes back alone.
+          block.parentNode.insertBefore(img, block);
+          block.parentNode.removeChild(block);
+        }
+        ed.afterEdit();
+        ed.notify(t('chartUpdated'), 'ok', 1500);
+        return true;
+      }
+
       ed.registerModal('chart', function (dlg, opts) {
         var kit = AuroraDocs.dialog;
-        var table = opts && opts.table;
+        // A chart picture at the caret is edited where it stands, not added a second time.
+        var image = opts && opts.image ? opts.image : null;
+        var initial = image ? dataOf(image) : null;
+        var table = !image && opts ? opts.table : null;
         var id = 'ad-chart-' + (++seq);
         var wrap = document.createElement('div');
 
         var type = kit.select([['bar', t('chartBar')], ['line', t('chartLine')]],
-          { id: id + '-type' }, cfg.type === 'line' ? 'line' : 'bar');
+          { id: id + '-type' }, initial ? initial.type : (cfg.type === 'line' ? 'line' : 'bar'));
 
-        var title = kit.input('text', '', { id: id + '-title' });
+        var title = kit.input('text', initial ? initial.title : '', { id: id + '-title' });
 
         var data = document.createElement('textarea');
         data.id = id + '-data';
@@ -416,7 +522,12 @@
 
         var tableBox = kit.checkbox(t('chartTable'), false);
 
-        var alt = kit.input('text', cfg.alt || '', { id: id + '-alt', placeholder: t('chartAltHint') });
+        // An alt text the author wrote is kept; one the plugin made up is replaced with the new rows.
+        var autoAlt = initial ? altText(initial.rows, initial.type, initial.title) : '';
+        var altStart = initial
+          ? (initial.alt && initial.alt !== autoAlt ? initial.alt : '')
+          : (cfg.alt || '');
+        var alt = kit.input('text', altStart, { id: id + '-alt', placeholder: t('chartAltHint') });
 
         // The first entry keeps the whole palette; the others use one colour for every bar.
         var choices = [['palette', t('chartPalette')]];
@@ -458,31 +569,56 @@
         dlg.body.appendChild(wrap);
 
         if (table) fillFromTable(table, true);
+        if (initial) {
+          data.value = initial.rows.map(function (row) { return row.label + ', ' + row.value; }).join('\n');
+          tableBox.input.checked = !!(image.parentNode
+            && /(^|\s)ad-chart-block(\s|$)/.test(String(image.parentNode.className || ''))
+            && image.parentNode.querySelector('table.ad-chart-data'));
+        }
 
         function fail(message) {
           error.textContent = message;
           error.hidden = false;
         }
 
-        kit.foot(dlg, t('chartInsert'), function () {
+        kit.foot(dlg, image ? t('chartUpdate') : t('chartInsert'), function () {
           var parsed = fromText(data.value);
           if (parsed.bad) { fail(t('chartBadNumber', { label: parsed.bad })); data.focus(); return; }
           if (!parsed.rows.length) { fail(t('chartEmpty')); data.focus(); return; }
           dlg.close();
-          insertRows(parsed.rows, type.value, title.value.trim(), tableBox.input.checked,
-            colour.value === 'palette' ? colors : [colour.value], alt.value);
+          var paint = colour.value === 'palette' ? colors : [colour.value];
+          if (image) {
+            replaceRows(image, parsed.rows, type.value, title.value.trim(), tableBox.input.checked,
+              paint, alt.value);
+          } else {
+            insertRows(parsed.rows, type.value, title.value.trim(), tableBox.input.checked,
+              paint, alt.value);
+          }
         });
       });
 
       ed.addCommand({
         name: 'chart', group: 'insert', type: 'button', label: 'chart', icon: 'chart',
-        run: function (editor) { editor.openModal('chart', { title: 'chartInsert', table: tableAtCaret(editor) }); }
+        run: function (editor) {
+          var img = chartAtCaret();
+          if (img) {
+            editor.openModal('chart', { title: 'chartEdit', image: img });
+            return;
+          }
+          editor.openModal('chart', { title: 'chartInsert', table: tableAtCaret(editor) });
+        }
       });
 
       return {
         fromTable: fromTable,
         draw: draw,
-        insert: function () { ed.openModal('chart', { title: 'chartInsert', table: tableAtCaret(ed) }); }
+        insert: function () { ed.openModal('chart', { title: 'chartInsert', table: tableAtCaret(ed) }); },
+        edit: function (img) {
+          var target = img || chartAtCaret();
+          if (!target) { ed.notify(t('chartNoChart'), 'error'); return false; }
+          ed.openModal('chart', { title: 'chartEdit', image: target });
+          return true;
+        }
       };
     }
   });
