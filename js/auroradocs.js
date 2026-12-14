@@ -250,7 +250,7 @@
     toolbar: null,              // null: every command in its built-in order. An array of command names, with nested arrays as groups: [['save'], ['bold', 'italic']] separates the groups with a divider.
     toolbarMenus: false,        // group related commands under dropdowns: Insert, Review, View, More. Off: a flat bar of every command. Ignored when toolbar is an array.
     toolbarOverflow: 'auto',    // 'auto' folds trailing flat-bar commands into a More menu when the bar would wrap too far; 'wrap' never folds.
-    selectionToolbar: true,     // a small floating format bar above a text selection on a fine pointer
+    selectionToolbar: true,     // a small floating format bar above a text selection, on a touch or a fine pointer
     contextualTools: true,      // a small table/link bar above the caret while it is inside one
     persistUI: false,           // remember the active ribbon tab, minimized state, pinned toolbar and toolbar layout per editor id
     mobileToolbar: 'top',       // 'top' | 'bottom' | 'auto': on phones, auto moves the toolbar below the text
@@ -1383,7 +1383,12 @@
     if (this._resizeHandler) { window.removeEventListener('resize', this._resizeHandler); this._resizeHandler = null; }
     // Fullscreen (extras) locks the page and listens for a print: a destroyed editor must leave
     // neither behind.
-    if (this._fsResize) { window.removeEventListener('resize', this._fsResize); this._fsResize = null; }
+    if (this._fsResize) {
+      window.removeEventListener('resize', this._fsResize);
+      if (window.visualViewport) window.visualViewport.removeEventListener('resize', this._fsResize);
+      this._fsResize = null;
+    }
+    if (this._fsKey) { document.removeEventListener('keydown', this._fsKey, true); this._fsKey = null; }
     if (this._onBeforePrint) {
       window.removeEventListener('beforeprint', this._onBeforePrint);
       window.removeEventListener('afterprint', this._onAfterPrint);

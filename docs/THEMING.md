@@ -79,6 +79,7 @@ needs a matching rule of your own to stay readable.
 | `--aurora-btn-active` | Pressed (`aria-pressed="true"`) button background | `#cdd6e3` (dark `#3f4858`, HC `#bfbfbf`) |
 | `--aurora-icon-size` | Width and height of toolbar, menubar and ribbon icons | `18px` |
 | `--aurora-radius` | Corner radius of buttons, panels and the dialog box | `6px` |
+| `--aurora-fs-tap` | Height of the folded fullscreen strip on a phone, and the width of its grip and exit button | `44px` |
 | `--aurora-block-color` | Outline and label colour for block outlines | per element type when outlines are on; *fallback* `#64748b` |
 | `--aurora-primary` | Completed-task checkbox in the document body | *fallback* `#4f46e5` |
 | `--aurora-save-primary` | Save button background while there are unsaved changes | *fallback* `#2563eb` |

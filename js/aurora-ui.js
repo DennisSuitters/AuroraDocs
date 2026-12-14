@@ -926,15 +926,20 @@
       g.nodes.forEach(function (n) { n.hidden = false; });
       if (g.sep) g.sep.hidden = false;
     });
-    this._flatMore.hidden = true;
+    // The More button takes a place on the row it joins, so the fold counts it from the start;
+    // adding it after the loop was what made a one-row phone bar wrap to two. A text menu bar is a
+    // band of its own (`width: 100%`) that cannot share that row, so with one the bar keeps the
+    // older order: fold the commands first, then show More.
+    var menubar = this.toolbar.querySelector('.aurora-menubar');
+    this._flatMore.hidden = !!menubar;
     this._flatHidden = [];
-    if (!maxRows) { this._initRoving(); return; }
+    if (!maxRows) { this._flatMore.hidden = true; this._initRoving(); return; }
+    var self = this;
     var rows = function () {
       var tops = {};
       self._visibleToolbarButtons().forEach(function (b) { tops[Math.round(b.getBoundingClientRect().top)] = true; });
       return Object.keys(tops).length;
     };
-    var self = this;
     while (rows() > maxRows) {
       var list = this._visibleToolbarButtons().filter(function (b) { return b !== self._flatMore; });
       if (!list.length) break;
@@ -949,11 +954,10 @@
         if (any) seen = true;
       });
     }
-    this._flatMore.hidden = !this._flatHidden.length;
-    if (this._flatHidden.length) {
-      this._flatMore.setAttribute('aria-label', this.t('toolbarMore') + ' (' + this._flatHidden.length + ')');
-      this.toolbar.appendChild(this._flatMore);
-    }
+    if (!this._flatHidden.length) { this._flatMore.hidden = true; this._initRoving(); return; }
+    this._flatMore.hidden = false;
+    this._flatMore.setAttribute('aria-label', this.t('toolbarMore') + ' (' + this._flatHidden.length + ')');
+    this.toolbar.appendChild(this._flatMore);
     this._initRoving();
   };
 
@@ -1100,7 +1104,7 @@
     var self = this;
     setTimeout(function () {
       if (self._destroyed || self._modals.length || self._openPopover || self._openMenu) return;
-      if (self.mode === 'code') self._sourceFocus(); else self.editable.focus();
+      if (self.mode === 'code') self._sourceFocus(); else self.editable.focus({ preventScroll: true });
     }, 0);
   };
 
@@ -1200,6 +1204,8 @@
     // The auto-hide pin is rebuilt with the toolbar, since rendering clears it. A locked editor
     // has no pin: its toolbar stays hidden and cannot be opened.
     if (this.options.autoHideToolbar && !this._locked) this._appendAutoHidePin();
+    // Fullscreen on a phone keeps its own grip button across a render (extras owns the fold).
+    if (this._fsToolbarFolded && this._appendFoldGrip) this._appendFoldGrip();
     this._applyMobileToolbar();
     this._updateButtonStates();
     this._updateFontIndicator();
@@ -1613,9 +1619,13 @@
     var self = this, tb = this.toolbar;
     tb.classList.add('aurora-tb-autohide');
     this._tbPinned = false;   // pin state lives on the editor, so it survives toolbar rebuilds
-    // The fullscreen fold holds the bar down until the reader touches the editor; a focus that a
+    // The fullscreen fold keeps the bar down until a pointer or the grip opens it; a focus that a
     // command returns to the text must not open it again (see _setFullscreenToolbar).
-    var show = function () { if (self._locked || self._fsFoldHold) return; tb.classList.add('aurora-tb-show'); };
+    var show = function () {
+      if (self._locked) return;
+      if (self._fsToolbarFolded && !tb.classList.contains('aurora-tb-show')) return;
+      tb.classList.add('aurora-tb-show');
+    };
     var hide = function () { if (!self._tbPinned) tb.classList.remove('aurora-tb-show'); };
     var focusout = function () { setTimeout(function () {
       if (!self.main.contains(document.activeElement)) hide();
@@ -1795,6 +1805,8 @@
       this.notify(String(err && err.message || err), 'error');
     }
     this._updateButtonStates();
+    // A phone folds its fullscreen toolbar again once the command has run.
+    if (this._fsAfterCommand) this._fsAfterCommand(cmd);
   };
 
   P._updateButtonStates = function () {
@@ -2834,8 +2846,10 @@
       self._touchSelectionRange = sel.getRangeAt(0).cloneRange();
       var box = self.root.getBoundingClientRect();
       button.hidden = false;
+      // The format bar from `selectionToolbar` sits above the selection, so the Format action sits
+      // below it instead of on top of it.
       button.style.left = Math.max(4, Math.min(rect.left - box.left + self.root.scrollLeft, self.root.clientWidth - 70)) + 'px';
-      button.style.top = Math.max(4, rect.top - box.top + self.root.scrollTop - 38) + 'px';
+      button.style.top = Math.max(4, rect.bottom - box.top + self.root.scrollTop + 6) + 'px';
     };
     document.addEventListener('selectionchange', place);
     this.on('destroy', function () { document.removeEventListener('selectionchange', place); });
@@ -2862,9 +2876,9 @@
     el.style.top = Math.max(4, rect.top - box.top + this.root.scrollTop - el.offsetHeight - 8) + 'px';
   };
 
-  /** A desktop selection bar: the formatting actions most often needed without leaving the text. */
+  /** A phone-sized floating format bar above the selection, on a touch screen too. */
   P._setupSelectionToolbar = function () {
-    if (this.options.selectionToolbar === false || !window.matchMedia || !window.matchMedia('(pointer: fine)').matches) return;
+    if (this.options.selectionToolbar === false) return;
     var self = this;
     var bar = make('div', { class: 'aurora-selection-toolbar', role: 'toolbar', 'aria-label': this.t('groupInline') });
     bar.hidden = true;
@@ -2884,6 +2898,9 @@
         if (self._locked || self._readOnly || self._modals.length || self._openPopover) { bar.hidden = true; return; }
         var sel = window.getSelection();
         if (!sel || !sel.rangeCount || sel.getRangeAt(0).collapsed || !self.editable.contains(sel.getRangeAt(0).commonAncestorContainer)) { bar.hidden = true; return; }
+        // A touch tap on the bar can collapse the live selection, so the bar acts on the range it
+        // was placed over, not on whatever is left when the command runs.
+        self._savedRange = sel.getRangeAt(0).cloneRange();
         self._placeFloating(bar, sel.getRangeAt(0).getBoundingClientRect());
       });
     };
