@@ -434,6 +434,13 @@
       "api": "glossary-plugin"
     },
     {
+      "name": "lorem-ipsum",
+      "file": "lorem-ipsum/aurora-lorem-ipsum.js",
+      "requires": [],
+      "description": "Insert placeholder paragraphs, as many as you choose.",
+      "api": "lorem-ipsum-plugin"
+    },
+    {
       "name": "code-highlight",
       "file": "code-highlight/aurora-code-highlight.js",
       "requires": [],

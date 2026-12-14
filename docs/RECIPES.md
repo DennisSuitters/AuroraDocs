@@ -209,7 +209,7 @@ AuroraDocs.create('#editor', {
 });
 ```
 
-The [authoring example](../examples/authoring.html) runs exactly that call on a report that uses all twelve, and
+The [authoring example](../examples/authoring.html) runs exactly that call on a report that uses the whole set, and
 the [bundle builder](../builder.html) has an **Authoring set** button that ticks the same twelve and
 reports what they cost.
 

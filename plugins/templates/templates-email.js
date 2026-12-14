@@ -35,7 +35,12 @@
     // subject and preview text are written back to it, so reopening does not forget them.
     var currentEl = first && first.el ? first.el : null;
     var palette = null;
-    var note = make('p', { class: 'aurora-tpl-email-note', text: t('templatesEmailNote') });
+    // The note runs long and a sender reads it once. It folds away, so the subject and the
+    // preview text sit at the top of the dialog where the eye starts.
+    var note = make('details', { class: 'aurora-tpl-email-note' }, [
+      make('summary', { text: t('templatesEmailAbout') }),
+      make('p', { text: t('templatesEmailNote') })
+    ]);
     var options = make('div', { class: 'aurora-tpl-email-options' });
     var subject = make('input', { type: 'text', class: 'aurora-tpl-email-subject',
       placeholder: t('templatesEmailSubject'), 'aria-label': t('templatesEmailSubject') });

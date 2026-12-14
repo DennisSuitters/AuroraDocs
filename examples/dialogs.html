@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Every dialog the AuroraDocs authoring plugins open, on one page, so each one can be tried at a narrow width and in German.">
+<title>Every authoring dialog · AuroraDocs</title>
+<link rel="stylesheet" href="../dist/auroradocs.min.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<style>
+  .ao-dlg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin: 12px 0 20px; }
+  .ao-dlg-grid > div { display: flex; flex-direction: column; gap: 2px; }
+  .ao-dlg-grid button { padding: 8px 10px; border: 1px solid #c7cbd4; border-radius: 6px; background: #fff; font: inherit; cursor: pointer; text-align: left; }
+  .ao-dlg-grid button:hover, .ao-dlg-grid button:focus-visible { border-color: #2563eb; outline: none; }
+  .ao-dlg-grid span { font-size: 12px; color: #5f6673; }
+</style>
+</head>
+<body class="ao-page">
+<main>
+  <h1>Every authoring dialog, on one page</h1>
+  <p>These are all the dialogs the authoring plugins open. Press a button to open its dialog. Each
+  dialog is built by the plugin itself, so this page is the place to try one at a narrow width and
+  in German: the page width is the dialog width, and the language links below rebuild the editor
+  with the German strings.</p>
+  <p>Language: <a href="dialogs.html">English</a> · <a href="dialogs.html?lang=de">Deutsch</a></p>
+
+  <div class="ao-dlg-grid" id="dialogs">
+    <div><button type="button" data-cmd="saveVersion">Save a version</button><span>Name a copy of the document.</span></div>
+    <div><button type="button" data-cmd="compareVersions">Compare versions</button><span>Pick two copies, or a copy and the text now.</span></div>
+    <div><button type="button" data-cmd="crossReferences">Cross-reference</button><span>Insert a reference to a figure or a table.</span></div>
+    <div><button type="button" data-cmd="crossReferencePanel">All references</button><span>Every target with its reference count.</span></div>
+    <div><button type="button" data-cmd="citations">Cite a source</button><span>Add a source, a paste or an existing one.</span></div>
+    <div><button type="button" data-cmd="mergeFields">Insert a merge field</button><span>Pick a field from JSON or CSV data.</span></div>
+    <div><button type="button" data-cmd="mergeData">Fill the fields</button><span>One copy, or one copy per CSV row.</span></div>
+    <div><button type="button" data-cmd="callouts">Callout</button><span>A note, tip or warning block.</span></div>
+    <div><button type="button" data-cmd="chart">Chart</button><span>Draw a table or typed rows as a picture.</span></div>
+    <div><button type="button" data-cmd="glossary">Glossary term</button><span>Mark a term and its definition.</span></div>
+    <div><button type="button" data-cmd="documentProperties">Document properties</button><span>Title, author, date and version.</span></div>
+    <div><button type="button" data-cmd="styleCheck">Style check</button><span>Long sentences, passive voice, wordy phrases.</span></div>
+    <div><button type="button" data-cmd="exportCheck">Check before export</button><span>The picture, heading and link problems first.</span></div>
+    <div><button type="button" data-cmd="loremIpsum">Lorem ipsum</button><span>Placeholder paragraphs, by count.</span></div>
+  </div>
+
+  <div id="editor">
+    <h2>Quarterly report</h2>
+    <p>Hello {{first_name}}, this paragraph is here so the style check has something to report. It was
+    written by a committee, and it stays in the passive voice on purpose for that reason.</p>
+    <p>The term <span class="ad-term" title="A plain JavaScript editor with no dependencies.">AuroraDocs</span>
+    is marked once, so the glossary has a term to list.</p>
+    <figure>
+      <img src="../favicon.svg" width="48" height="48" alt="The AuroraDocs logo">
+      <figcaption>Figure 1: the logo used in this report.</figcaption>
+    </figure>
+    <table>
+      <caption>Table 1: revenue by quarter</caption>
+      <thead><tr><th scope="col">Quarter</th><th scope="col">Revenue</th></tr></thead>
+      <tbody>
+        <tr><td>Q1</td><td>120</td></tr>
+        <tr><td>Q2</td><td>140</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>What to look at</h2>
+  <p>At a narrow width, every dialog should stay inside the screen: the heading, the fields and every
+  footer button. A footer that wraps is right; a button that leaves the box is not. In German the
+  buttons must still fit, because the words are longer.</p>
+  <p>The style check and the export check report from the text above. The chart reads the table when
+  the caret is in it, so put the caret in the table first for that one.</p>
+
+  <h2 id="setup">Setup code</h2>
+  <p>The page loads the core and one script per plugin, then creates the editor with the whole set.</p>
+  <pre><code>AuroraDocs.create('#editor', {
+  iconPath: '../icons/',
+  langPath: '../lang/',
+  lang: lang,
+  plugins: ['version-compare', 'cross-references', 'citations', 'merge-fields', 'callouts',
+    'collapsible', 'chart', 'glossary', 'code-highlight', 'document-properties', 'style-check',
+    'ebook-export', 'lorem-ipsum']
+}).then(function (ed) {
+  window.ed = ed;
+});</code></pre>
+
+  <section class="ao-options" aria-labelledby="ao-options-dialogs-html">
+    <h2 id="ao-options-dialogs-html">Options on this page</h2>
+    <p>Defaults are the editor's own. The full list is in the <a href="../options.html">options reference</a>.</p>
+    <table>
+      <caption>Editor options</caption>
+      <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+        <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+        <tr><td><code>lang</code></td><td><code>'en'</code></td><td><code>'en'</code>, or <code>'de'</code> from the page's query</td><td>The language of the dialog strings.</td></tr>
+        <tr><td><code>plugins</code></td><td><code>[]</code></td><td>the authoring set</td><td>The plugins whose dialogs this page opens.</td></tr>
+      </tbody>
+    </table>
+  </section>
+</main>
+<script src="../dist/auroradocs.min.js"></script>
+<script src="../plugins/version-compare/aurora-version-compare.min.js"></script>
+<script src="../plugins/cross-references/aurora-cross-references.min.js"></script>
+<script src="../plugins/citations/aurora-citations.min.js"></script>
+<script src="../plugins/merge-fields/aurora-merge-fields.min.js"></script>
+<script src="../plugins/callouts/aurora-callouts.min.js"></script>
+<script src="../plugins/collapsible/aurora-collapsible.min.js"></script>
+<script src="../plugins/chart/aurora-chart.min.js"></script>
+<script src="../plugins/glossary/aurora-glossary.min.js"></script>
+<script src="../plugins/code-highlight/aurora-code-highlight.min.js"></script>
+<script src="../plugins/document-properties/aurora-document-properties.min.js"></script>
+<script src="../plugins/style-check/aurora-style-check.min.js"></script>
+<script src="../plugins/ebook-export/aurora-ebook-export.min.js"></script>
+<script src="../plugins/lorem-ipsum/aurora-lorem-ipsum.min.js"></script>
+<script>
+(function () {
+  var params = new URLSearchParams(window.location.search);
+  var lang = params.get('lang') === 'de' ? 'de' : 'en';
+  var buttons = [].slice.call(document.querySelectorAll('#dialogs [data-cmd]'));
+  // One button per dialog: the command is the plugin's own, so the page opens the same dialog the
+  // toolbar opens, with the same options and the same strings.
+  buttons.forEach(function (button) {
+    button.addEventListener('click', function () {
+      if (window.ed) window.ed.exec(button.getAttribute('data-cmd'));
+    });
+  });
+  AuroraDocs.create('#editor', {
+    iconPath: '../icons/',
+    langPath: '../lang/',
+    lang: lang,
+    plugins: ['version-compare', 'cross-references', 'citations', 'merge-fields', 'callouts',
+      'collapsible', 'chart', 'glossary', 'code-highlight', 'document-properties', 'style-check',
+      'ebook-export', 'lorem-ipsum']
+  }).then(function (ed) {
+    window.ed = ed;
+    document.documentElement.setAttribute('data-ready', '1');
+  });
+})();
+</script>
+</body>
+</html>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="The twelve AuroraDocs authoring plugins on one document: compare versions, cite sources, chart a table, collapse a section and export an EPUB.">
+<meta name="description" content="The AuroraDocs authoring plugins on one document: compare versions, cite sources, chart a table, fill placeholder text, collapse a section and export an EPUB.">
 <title>The authoring set · AuroraDocs</title>
 <link rel="stylesheet" href="../dist/auroradocs.min.css">
 <link rel="stylesheet" href="../examples/shell.css">
@@ -11,9 +11,9 @@
 <body class="ao-page">
 <main>
   <h1>The authoring set, in one document</h1>
-  <p>The twelve authoring plugins load together on this page, so one report can be compared, cited,
-  charted, checked and exported without a second editor. Each toolbar button below belongs to one of
-  them; the table at the end names every plugin and links its own demo page.</p>
+  <p>The authoring plugins load together on this page, so one report can be compared, cited,
+  charted, filled with placeholder text, checked and exported without a second editor. Each toolbar
+  button below belongs to one of them; the options table at the end lists the whole set.</p>
 
   <div id="editor">
     <h2>Quarterly report</h2>
@@ -55,10 +55,12 @@
 if (ready) { console.log('go'); }</code></pre>
   </div>
 
-  <p>Every button in the toolbar is one of the twelve. <strong>Version compare</strong> saves a
+  <p>Every button in the toolbar is one of the authoring plugins. <strong>Version compare</strong> saves a
   version in this browser and compares it with the text now. <strong>Cite</strong> adds a source and
   its reference list. <strong>Cross-reference</strong> keeps the figure number right when text moves.
-  <strong>Merge fields</strong> fills the <code>{{first_name}}</code> above from JSON or CSV.
+  <strong>Merge fields</strong> fills the <code>{{first_name}}</code> above from JSON or CSV, one copy
+  per row when the sheet has several. <strong>Lorem ipsum</strong> fills a draft with placeholder
+  paragraphs.
   <strong>Document properties</strong>, <strong>Style check</strong> and <strong>Code highlighting</strong>
   work on the text as it stands. <strong>Export EPUB</strong> and <strong>Export ODT</strong> write the
   whole report as a file.</p>
@@ -70,7 +72,7 @@ if (ready) { console.log('go'); }</code></pre>
   langPath: '../lang/',
   plugins: ['version-compare', 'cross-references', 'citations', 'merge-fields', 'callouts',
     'collapsible', 'chart', 'glossary', 'code-highlight', 'document-properties', 'style-check',
-    'ebook-export']
+    'ebook-export', 'lorem-ipsum']
 });</code></pre>
 
   <section class="ao-options" aria-labelledby="ao-options-authoring-html">
@@ -83,7 +85,7 @@ if (ready) { console.log('go'); }</code></pre>
       <tbody>
         <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
         <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
-        <tr><td><code>plugins</code></td><td><code>[]</code></td><td><code>['version-compare', 'cross-references', 'citations', 'merge-fields', 'callouts', 'collapsible', 'chart', 'glossary', 'code-highlight', 'document-properties', 'style-check', 'ebook-export']</code></td><td>The twelve authoring plugins, named in the order the toolbar shows them.</td></tr>
+        <tr><td><code>plugins</code></td><td><code>[]</code></td><td><code>['version-compare', 'cross-references', 'citations', 'merge-fields', 'callouts', 'collapsible', 'chart', 'glossary', 'code-highlight', 'document-properties', 'style-check', 'ebook-export', 'lorem-ipsum']</code></td><td>The authoring plugins, named in the order the toolbar shows them.</td></tr>
       </tbody>
     </table>
   </section>
@@ -101,14 +103,14 @@ if (ready) { console.log('go'); }</code></pre>
 <script src="../plugins/document-properties/aurora-document-properties.min.js"></script>
 <script src="../plugins/style-check/aurora-style-check.min.js"></script>
 <script src="../plugins/ebook-export/aurora-ebook-export.min.js"></script>
+<script src="../plugins/lorem-ipsum/aurora-lorem-ipsum.min.js"></script>
 <script>
 AuroraDocs.create('#editor', {
   iconPath: '../icons/',
   langPath: '../lang/',
   plugins: ['version-compare', 'cross-references', 'citations', 'merge-fields', 'callouts',
     'collapsible', 'chart', 'glossary', 'code-highlight', 'document-properties', 'style-check',
-    'ebook-export']
-});
-</script>
+    'ebook-export', 'lorem-ipsum']
+});</script>
 </body>
 </html>

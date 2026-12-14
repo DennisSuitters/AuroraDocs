@@ -68,6 +68,15 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
   function fill(s, a, b) { return s.replace('%1', a).replace('%2', b); }
 
+  /** A table's first row as evidence: the cells joined, not one run of every word in the table. */
+  function tableText(tbl) {
+    var row = tbl.querySelector('tr');
+    var cells = row ? Array.prototype.slice.call(row.querySelectorAll('th,td')) : [];
+    return cells.map(function (cell) {
+      return (cell.textContent || '').trim();
+    }).filter(Boolean).join(' | ');
+  }
+
   AuroraDocs.registerPlugin({
     name: 'a11y-check',
     displayName: 'Accessibility checker',
@@ -96,9 +105,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       function run() {
         clear();
         var report = { errors: [], warnings: [] };
-        function add(el, severity, message) {
+        function add(el, severity, message, text) {
           mark(el, severity, message);
-          (severity === 'error' ? report.errors : report.warnings).push({ message: message, text: (el.textContent || '').trim().slice(0, 80) });
+          var shown = text === undefined ? (el.textContent || '') : text;
+          (severity === 'error' ? report.errors : report.warnings).push({ message: message, text: shown.trim().slice(0, 80) });
         }
 
         if (on('altMissing')) {
@@ -133,7 +143,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
         if (on('tableHeaders')) {
           Array.prototype.forEach.call(ed.editable.querySelectorAll('table'), function (tbl) {
-            if (!tbl.querySelector('th')) add(tbl, 'warning', t('a11yTableHeaders'));
+            if (!tbl.querySelector('th')) add(tbl, 'warning', t('a11yTableHeaders'), tableText(tbl));
           });
         }
 

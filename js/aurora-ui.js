@@ -1609,17 +1609,37 @@
   // Auto-hide the toolbar: it stays out of the way until the editor is focused or hovered.
   // A pin button keeps it open. The pin state is kept on the editor, not in the saved content.
   P._setupAutoHide = function () {
+    if (this._autoHideHandlers) return;   // one set of listeners, however often the mode is asked for
     var self = this, tb = this.toolbar;
     tb.classList.add('aurora-tb-autohide');
     this._tbPinned = false;   // pin state lives on the editor, so it survives toolbar rebuilds
-    var show = function () { if (self._locked) return; tb.classList.add('aurora-tb-show'); };
+    // The fullscreen fold holds the bar down until the reader touches the editor; a focus that a
+    // command returns to the text must not open it again (see _setFullscreenToolbar).
+    var show = function () { if (self._locked || self._fsFoldHold) return; tb.classList.add('aurora-tb-show'); };
     var hide = function () { if (!self._tbPinned) tb.classList.remove('aurora-tb-show'); };
+    var focusout = function () { setTimeout(function () {
+      if (!self.main.contains(document.activeElement)) hide();
+    }, 0); };
     this.main.addEventListener('mouseenter', show);
     this.main.addEventListener('mouseleave', hide);
     this.main.addEventListener('focusin', show);
-    this.main.addEventListener('focusout', function () { setTimeout(function () {
-      if (!self.main.contains(document.activeElement)) hide();
-    }, 0); });
+    this.main.addEventListener('focusout', focusout);
+    this._autoHideHandlers = { show: show, hide: hide, focusout: focusout };
+  };
+
+  /**
+   * Takes the auto-hide behaviour off again. Fullscreen on a phone folds the toolbar itself, and that
+   * fold must not survive the mode, so it is removed here rather than left on the page.
+   */
+  P._teardownAutoHide = function () {
+    var h = this._autoHideHandlers;
+    if (!h) return;
+    this.main.removeEventListener('mouseenter', h.show);
+    this.main.removeEventListener('mouseleave', h.hide);
+    this.main.removeEventListener('focusin', h.show);
+    this.main.removeEventListener('focusout', h.focusout);
+    this._autoHideHandlers = null;
+    if (this.toolbar) this.toolbar.classList.remove('aurora-tb-autohide', 'aurora-tb-show');
   };
 
   // Builds the pin button for the toolbar. It is called on every render, because rendering clears the bar.

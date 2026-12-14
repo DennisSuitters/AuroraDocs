@@ -1381,6 +1381,16 @@
     // The resize listener is on window and the notice/history timers outlive the root element,
     // so both have to be released here or a destroyed editor keeps running in the page.
     if (this._resizeHandler) { window.removeEventListener('resize', this._resizeHandler); this._resizeHandler = null; }
+    // Fullscreen (extras) locks the page and listens for a print: a destroyed editor must leave
+    // neither behind.
+    if (this._fsResize) { window.removeEventListener('resize', this._fsResize); this._fsResize = null; }
+    if (this._onBeforePrint) {
+      window.removeEventListener('beforeprint', this._onBeforePrint);
+      window.removeEventListener('afterprint', this._onAfterPrint);
+      this._onBeforePrint = null;
+      this._onAfterPrint = null;
+    }
+    if (typeof this._lockPageScroll === 'function') this._lockPageScroll(false);
     if (this._iconRecovery) { this._iconRecovery(); this._iconRecovery = null; }
     // The prefetch waits for the first click or key press; a destroyed editor must not keep those
     // listeners on a root that outlives it.

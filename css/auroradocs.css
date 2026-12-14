@@ -903,7 +903,9 @@ dialog.aurorabox .aurora-dialog[data-open-transition] .aurora-dialog-box {
 .aurora-dialog-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--aurora-border); }
 .aurora-dialog-head h3 { margin: 0; font-size: 17px; }
 .aurora-dialog-body { padding: 14px 16px; overflow: auto; }
-.aurora-dialog-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--aurora-border); }
+/* The row wraps instead of overflowing: a narrow phone dialog with three extra plugin buttons
+   would otherwise push the first one off the left edge. */
+.aurora-dialog-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--aurora-border); }
 .aurora-link-hint { margin: -2px 0 6px; color: var(--aurora-muted); font-size: 12px; line-height: 1.35; }
 .aurora-link-hint:empty { display: none; }
 .aurora-link-hint-warn { color: var(--aurora-dirty); }
@@ -1121,6 +1123,15 @@ code { overflow-wrap: anywhere; }
 .aurora.aurora-fullscreen .aurora-editable,
 .aurora.aurora-fullscreen .aurora-body {
   flex: 1 1 auto; min-height: 0; overflow: auto;
+}
+/* Fullscreen on a phone (`.aurora-fs-compact`, added by the script below 560px): the toolbar folds
+   to a thin grip over the text until the editor is touched, and comes back in full on a touch, a
+   hover, or a wider window. A second touch on the text folds it again. */
+.aurora.aurora-fullscreen.aurora-fs-compact .aurora-toolbar.aurora-tb-autohide:not(.aurora-tb-show):not(.aurora-tb-pinned) {
+  min-height: 12px; padding: 0; justify-content: center; cursor: pointer;
+}
+.aurora.aurora-fullscreen.aurora-fs-compact .aurora-toolbar.aurora-tb-autohide:not(.aurora-tb-show):not(.aurora-tb-pinned)::before {
+  content: ''; display: block; width: 36px; height: 3px; border-radius: 2px; background: var(--aurora-border);
 }
 
 .aurora-tpl-grid[hidden], .aurora-tpl-form[hidden], .aurora-tpl-search[hidden], .aurora-tpl-tile[hidden] { display: none; }

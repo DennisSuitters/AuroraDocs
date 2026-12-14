@@ -84,17 +84,18 @@ try {
   check('Copy puts the snippet on the clipboard', clip === (await p.inputValue('#code')), clip.slice(0, 80));
   check('the copy button reports success', (await p.textContent('#copied')) === 'Copied');
 
-  // The authoring preset is the one place the twelve new plugins are named together, and the
+  // The authoring preset is the one place the authoring plugins are named together, and the
   // size it reports has to be the set's, not the core's.
   await p.click('#preset-clear');
   await p.click('#preset-authoring');
   const presetPicked = await p.evaluate(() => [...document.querySelectorAll('input[type=checkbox]:checked')]
     .map((input) => input.id.replace('pick-', '')));
-  const twelve = ['chart', 'callouts', 'collapsible', 'cross-references', 'citations', 'merge-fields',
-    'ebook-export', 'glossary', 'code-highlight', 'document-properties', 'style-check', 'version-compare'];
-  check('the authoring preset ticks exactly the twelve plugins',
-    presetPicked.length === 12 && twelve.every((name) => presetPicked.includes(name)), presetPicked.join(', '));
-  check('the preset reports the set size', (await p.textContent('#count')) === 'core + 12 add-ons', await p.textContent('#count'));
+  const authoring = ['chart', 'callouts', 'collapsible', 'cross-references', 'citations', 'merge-fields',
+    'ebook-export', 'glossary', 'code-highlight', 'document-properties', 'style-check', 'version-compare',
+    'lorem-ipsum'];
+  check('the authoring preset ticks exactly its plugins',
+    presetPicked.length === authoring.length && authoring.every((name) => presetPicked.includes(name)), presetPicked.join(', '));
+  check('the preset reports the set size', (await p.textContent('#count')) === 'core + ' + authoring.length + ' add-ons', await p.textContent('#count'));
   await p.click('#preset-clear');
   check('Clear returns to the core alone', (await p.textContent('#total')) === withUnit(coreKB), await p.textContent('#total'));
 

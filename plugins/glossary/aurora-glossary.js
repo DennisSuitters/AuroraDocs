@@ -16,6 +16,7 @@
  *   terms()                 [{ term, definition, count }] sorted by term
  *   build()                 rebuilds the glossary section
  *   linkAll(quiet)          marks the first plain-text use of every known term; returns the count
+ *   markAll(term, def)      marks every whole-word use of one term; returns the count
  */
 (function (AuroraDocs) {
   'use strict';
@@ -36,7 +37,11 @@
       glossaryLink: 'Link terms',
       glossaryLinked: 'Linked {count} terms',
       glossaryLinkedOne: 'Linked 1 term',
-      glossaryLinkNone: 'No new term to link.'
+      glossaryLinkNone: 'No new term to link.',
+      glossaryMarkAll: 'Mark all uses',
+      glossaryMarkedAll: '{count} uses marked',
+      glossaryMarkedOne: 'One use marked',
+      glossaryNoNew: 'No plain use of this term was found.'
     },
     de: {
       glossary: 'Glossar',
@@ -53,7 +58,11 @@
       glossaryLink: 'Begriffe verknüpfen',
       glossaryLinked: '{count} Begriffe verknüpft',
       glossaryLinkedOne: 'Ein Begriff verknüpft',
-      glossaryLinkNone: 'Kein neuer Begriff zum Verknüpfen.'
+      glossaryLinkNone: 'Kein neuer Begriff zum Verknüpfen.',
+      glossaryMarkAll: 'Alle Vorkommen markieren',
+      glossaryMarkedAll: '{count} Vorkommen markiert',
+      glossaryMarkedOne: 'Ein Vorkommen markiert',
+      glossaryNoNew: 'Kein einfaches Vorkommen dieses Begriffs gefunden.'
     }
   };
 
@@ -272,6 +281,60 @@
         return count;
       }
 
+      /**
+       * Wraps every whole-word use of one term in the plain text. The matches are found before
+       * any change, so their offsets stay valid, and each use is wrapped from the end of its text
+       * node backwards. One snapshot keeps one undo for the whole pass. Returns the count.
+       */
+      function markAll(term, definition) {
+        var text = String(term || '').replace(/\s+/g, ' ').trim();
+        if (!text) {
+          ed.notify(t('glossaryAskTerm'), 'error');
+          return 0;
+        }
+        var def = String(definition || '').replace(/\s+/g, ' ').trim();
+        var plans = [];
+        var walker = document.createTreeWalker(ed.editable, 4, null, false);
+        var node;
+        while ((node = walker.nextNode())) {
+          if (skipNode(node)) continue;
+          var value = String(node.nodeValue || '');
+          var at = [];
+          for (var pos = 0; pos <= value.length - text.length; pos++) {
+            if (!matchesAt(value, pos, text)) continue;
+            at.push(pos);
+            pos += text.length - 1;
+          }
+          if (at.length) plans.push({ node: node, at: at });
+        }
+        var count = 0;
+        if (plans.length) {
+          if (ed._pushHistory) ed._pushHistory();
+          plans.forEach(function (plan) {
+            // Right to left, so an earlier offset in the same text node stays valid.
+            for (var k = plan.at.length - 1; k >= 0; k--) {
+              var range = document.createRange();
+              range.setStart(plan.node, plan.at[k]);
+              range.setEnd(plan.node, plan.at[k] + text.length);
+              var span = document.createElement('span');
+              span.className = 'ad-term';
+              if (def) span.setAttribute('title', def);
+              try {
+                range.surroundContents(span);
+                count += 1;
+              } catch (e) { /* the node changed under the plan */ }
+            }
+          });
+          if (count) ed.afterEdit();
+        }
+        if (count) {
+          ed.notify(count === 1 ? t('glossaryMarkedOne') : t('glossaryMarkedAll', { count: count }), 'ok', 1500);
+        } else {
+          ed.notify(t('glossaryNoNew'), 'info');
+        }
+        return count;
+      }
+
       function build() {
         var list = terms();
         var old = ed.editable.querySelector('.ad-glossary');
@@ -329,6 +392,16 @@
           linkAll();
         });
 
+        var markAllButton = kit.button('secondary', t('glossaryMarkAll'));
+        markAllButton.addEventListener('click', function () {
+          if (!termInput.value.trim()) {
+            termInput.focus();
+            return;
+          }
+          api.close();
+          markAll(termInput.value, defInput.value);
+        });
+
         kit.foot(api, t('glossaryMark'), function () {
           if (!termInput.value.trim()) {
             termInput.focus();
@@ -337,9 +410,10 @@
           api.close();
           if (mark(termInput.value, defInput.value)) ed.notify(t('glossaryInserted'), 'ok', 1500);
         });
-        // The mark button is the primary one; the two actions sit before it.
+        // The mark button is the primary one; the three actions sit before it.
         api.foot.insertBefore(buildButton, api.foot.lastChild);
         api.foot.insertBefore(linkButton, api.foot.lastChild);
+        api.foot.insertBefore(markAllButton, api.foot.lastChild);
         setTimeout(function () { termInput.focus(); termInput.select(); }, 0);
       });
 
@@ -367,7 +441,8 @@
         mark: mark,
         terms: terms,
         build: build,
-        linkAll: linkAll
+        linkAll: linkAll,
+        markAll: markAll
       };
     }
   });

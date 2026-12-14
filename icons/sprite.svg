@@ -108,6 +108,7 @@
   <symbol id="ad-fm-up" viewBox="0 0 24 24"><path d="M12 20V5M5.5 11.5L12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="ad-fm-upload" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   <symbol id="ad-glossary" viewBox="0 0 24 24"><path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M9 15l2-5 2 5M9.8 13h2.4M18 4v16"/></symbol>
+  <symbol id="ad-lorem-ipsum" viewBox="0 0 24 24"><path d="M4 5h16v2H4zM4 9h16v2H4zM4 13h10v2H4zM4 17h7v2H4z" fill="currentColor"/></symbol>
   <symbol id="ad-merge-fields" viewBox="0 0 24 24"><path d="M4 6h6l4 6M4 18h6l4-6M14 12h6M17 9l3 3-3 3"/></symbol>
   <symbol id="ad-style-check" viewBox="0 0 24 24"><path d="M4 20l4-1 10-10-3-3L5 16z"/><path d="M14 6l3 3M7 17l-.5 2.5L9 19"/><path d="M17 15l2 2 3-3"/></symbol>
   <symbol id="ad-templates-email-export" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 6.5 12 13l8.5-6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>

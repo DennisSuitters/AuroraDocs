@@ -1,6 +1,6 @@
 {
   "generated": "scripts/build-icons.mjs",
-  "icons": 113,
+  "icons": 114,
   "named": 85,
   "table": 14,
   "sprite": "icons/sprite.svg",
@@ -116,6 +116,7 @@
     "fm-up",
     "fm-upload",
     "glossary",
+    "lorem-ipsum",
     "merge-fields",
     "style-check",
     "templates-email-export",

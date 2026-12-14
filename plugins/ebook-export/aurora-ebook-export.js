@@ -14,11 +14,16 @@
  *   author: ''              the creator; the properties table is the fallback
  *   lang: 'en'              the book language
  *   styles: ''              extra CSS for the EPUB
+ *   cover: null             a cover picture, as a web address or a data: URL. It becomes
+ *                           OEBPS/cover.xhtml, a manifest item with properties="cover-image"
+ *                           and the first spine entry. A cover that cannot be read is left out
+ *                           and the export says so; it never stops the file.
  *
  * Public API (editor.getPlugin('ebook-export')):
  *   buildEpub()             resolves with the EPUB bytes (Uint8Array)
  *   buildOdt()              resolves with the ODT bytes (Uint8Array)
  *   download(kind)          builds and saves 'epub' or 'odt'
+ *   qa()                    [{ kind, text, message }] to fix before an export
  */
 (function (AuroraDocs) {
   'use strict';
@@ -29,14 +34,29 @@
       ebookWorking: 'Building the file…', ebookDone: 'File saved',
       ebookFailed: 'The file could not be built: {message}',
       ebookNoContent: 'The document is empty.',
-      ebookImagesSkipped: '{count} picture(s) were left out because they could not be read.'
+      ebookImagesSkipped: '{count} picture(s) were left out because they could not be read.',
+      ebookCheck: 'Check before export', ebookQaClean: 'The document is ready to export.',
+      ebookQaAlt: 'Picture {n} has no alt text.', ebookQaSrc: 'Picture {n} has no address.',
+      ebookQaHeading: 'A heading level is skipped here: {from}, then {to}.',
+      ebookQaLink: 'This link does not point at a web page, an email address or a phone number.',
+      ebookContinueEpub: 'Continue to EPUB', ebookContinueOdt: 'Continue to ODT',
+      ebookCover: 'Cover',
+      ebookCoverSkipped: 'The cover picture could not be read and was left out.'
     },
     de: {
       ebookEpub: 'EPUB exportieren', ebookOdt: 'ODT exportieren',
       ebookWorking: 'Datei wird erstellt…', ebookDone: 'Datei gespeichert',
       ebookFailed: 'Die Datei konnte nicht erstellt werden: {message}',
       ebookNoContent: 'Das Dokument ist leer.',
-      ebookImagesSkipped: '{count} Bild(er) wurden ausgelassen, weil sie nicht gelesen werden konnten.'
+      ebookImagesSkipped: '{count} Bild(er) wurden ausgelassen, weil sie nicht gelesen werden konnten.',
+      ebookCheck: 'Vor dem Export prüfen',
+      ebookQaClean: 'Das Dokument ist zum Export bereit.',
+      ebookQaAlt: 'Bild {n} hat keinen Alternativtext.', ebookQaSrc: 'Bild {n} hat keine Adresse.',
+      ebookQaHeading: 'Hier fehlt eine Überschriftenebene: {from}, dann {to}.',
+      ebookQaLink: 'Dieser Link zeigt nicht auf eine Webseite, eine E-Mail-Adresse oder eine Telefonnummer.',
+      ebookContinueEpub: 'Weiter zu EPUB', ebookContinueOdt: 'Weiter zu ODT',
+      ebookCover: 'Umschlag',
+      ebookCoverSkipped: 'Das Umschlagbild konnte nicht gelesen werden und wurde ausgelassen.'
     }
   };
 
@@ -435,13 +455,23 @@
     'table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:.3em;text-align:left}' +
     'blockquote{border-left:1px solid #999;margin-left:0;padding-left:1em;color:#444}' +
     'figcaption{font-size:.9em;color:#444}.ad-callout{border:1px solid #999;padding:.6em}' +
+    'body.cover{margin:0;text-align:center}body.cover img{max-width:100%;max-height:100%}' +
     '.ad-term{text-decoration:underline dotted}';
 
   /* ---------- EPUB ---------- */
 
-  function buildEpub(meta, root) {
+  function buildEpub(meta, root, t) {
     var images = [], state = { skipped: 0 };
+    // The cover is fetched alongside the document pictures, so a slow address delays neither.
+    var coverJob = meta.cover ? readImage(meta.cover) : Promise.resolve(null);
     return prepareImages(root, 'images/', images, state).then(function () {
+      return coverJob;
+    }).then(function (found) {
+      var cover = null;
+      if (meta.cover && found) {
+        cover = { name: 'cover.' + extFor(found.mime, meta.cover), mime: found.mime, bytes: found.bytes };
+      }
+      lastCoverSkipped = !!(meta.cover && !found);
       var chapters = chaptersOf(root, meta.title);
       if (!chapters.length) chapters = [{ title: meta.title, nodes: [root] }];
       var files = [], manifest = [], spine = [], nav = '', i;
@@ -453,6 +483,20 @@
           '<rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>' +
           '</rootfiles></container>')
       });
+      if (cover) {
+        files.push({
+          name: 'OEBPS/cover.xhtml',
+          data: utf8('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n' +
+            '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="' + esc(meta.lang) + '">' +
+            '<head><title>' + esc(t('ebookCover')) + '</title>' +
+            '<link rel="stylesheet" type="text/css" href="style.css"/></head>' +
+            '<body class="cover"><img src="images/' + esc(cover.name) + '" alt="' + esc(meta.title) + '"/></body></html>')
+        });
+        files.push({ name: 'OEBPS/images/' + cover.name, data: cover.bytes });
+        manifest.push('<item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/>' +
+          '<item id="cover-image" href="images/' + cover.name + '" media-type="' + esc(cover.mime) +
+          '" properties="cover-image"/>');
+      }
       for (i = 0; i < chapters.length; i++) {
         var chapter = chapters[i];
         var href = 'chapter-' + (i + 1) + '.xhtml';
@@ -473,6 +517,11 @@
         spine.push('<itemref idref="ch' + (i + 1) + '"/>');
         nav += '<li><a href="' + href + '">' + esc(chapter.title) + '</a></li>';
       }
+      // The cover page opens the book, so it is first in the reading order and the contents.
+      if (cover) {
+        spine.unshift('<itemref idref="cover" linear="yes"/>');
+        nav = '<li><a href="cover.xhtml">' + esc(t('ebookCover')) + '</a></li>' + nav;
+      }
       for (i = 0; i < images.length; i++) {
         files.push({ name: 'OEBPS/images/' + images[i].name, data: images[i].data });
         manifest.push('<item id="img' + (i + 1) + '" href="images/' + images[i].name +
@@ -492,6 +541,7 @@
         '<dc:language>' + esc(meta.lang) + '</dc:language>' +
         (meta.date ? '<dc:date>' + esc(meta.date) + '</dc:date>' : '') +
         (meta.version ? '<meta property="schema:version" content="' + esc(meta.version) + '"/>' : '') +
+        (cover ? '<meta name="cover" content="cover-image"/>' : '') +
         '<meta property="dcterms:modified">' + new Date().toISOString().replace(/\.\d+Z$/, 'Z') + '</meta>';
       files.push({
         name: 'OEBPS/content.opf',
@@ -586,7 +636,7 @@
 
   /* ---------- the plugin ---------- */
 
-  var lastSkipped = 0;
+  var lastSkipped = 0, lastCoverSkipped = false;
 
   AuroraDocs.registerPlugin({
     name: 'ebook-export',
@@ -594,7 +644,7 @@
     strings: strings,
 
     init: function (ed, options) {
-      var opts = Object.assign({ title: null, author: '', lang: 'en', styles: '' }, options || {});
+      var opts = Object.assign({ title: null, author: '', lang: 'en', styles: '', cover: null }, options || {});
       var t = function (key, vars) { return ed.t(key, vars); };
 
       /** The stored properties table, or an empty object when that plugin is absent or empty. */
@@ -616,7 +666,8 @@
           date: String(props.date || '').trim(),
           version: String(props.version || '').trim(),
           lang: lang,
-          styles: String(opts.styles || '')
+          styles: String(opts.styles || ''),
+          cover: String(props.cover || '').trim() || String(opts.cover || '').trim()
         };
       }
 
@@ -625,6 +676,7 @@
         var root = parseRoot(ed.getHTML());
         if (!hasContent(root)) return Promise.reject(new Error(t('ebookNoContent')));
         lastSkipped = 0;
+        lastCoverSkipped = false;
         if (kind === 'odt') {
           var images = [], state = { skipped: 0 };
           return prepareImages(root, 'Pictures/', images, state).then(function () {
@@ -643,7 +695,7 @@
             return zipStore(files);
           });
         }
-        return buildEpub(meta, root);
+        return buildEpub(meta, root, t);
       }
 
       function save(kind) {
@@ -665,12 +717,86 @@
           setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
           ed.notify(t('ebookDone'), 'ok', 2000);
           if (lastSkipped) ed.notify(t('ebookImagesSkipped', { count: lastSkipped }), 'info', 5000);
+          if (lastCoverSkipped) ed.notify(t('ebookCoverSkipped'), 'info', 5000);
           return bytes;
         }).catch(function (err) {
           ed.notify(t('ebookFailed', { message: err && err.message || String(err) }), 'error', 6000);
           return null;
         });
       }
+
+      /**
+       * What a reader would trip over: a picture with no words, a broken picture, a skipped
+       * heading level and a link that is not a web page, an email address or a phone number.
+       * Each item names the place, so the author can fix it before the file leaves the page.
+       */
+      function qa() {
+        var root = parseRoot(ed.getHTML());
+        var out = [];
+        if (!hasContent(root)) {
+          out.push({ kind: 'empty', text: '', message: t('ebookNoContent') });
+          return out;
+        }
+        var images = root.querySelectorAll('img'), i;
+        for (i = 0; i < images.length; i++) {
+          var alt = String(images[i].getAttribute('alt') || '').trim();
+          if (!images[i].getAttribute('src')) {
+            out.push({ kind: 'src', text: '', message: t('ebookQaSrc', { n: i + 1 }) });
+          } else if (!alt) {
+            out.push({ kind: 'alt', text: '', message: t('ebookQaAlt', { n: i + 1 }) });
+          }
+        }
+        var blocks = Array.prototype.slice.call(root.querySelectorAll('h1, h2, h3, h4, h5, h6'));
+        var last = 0;
+        for (i = 0; i < blocks.length; i++) {
+          var level = Number(blocks[i].nodeName.charAt(1));
+          if (last && level > last + 1) {
+            out.push({
+              kind: 'heading', text: textOf(blocks[i]),
+              message: t('ebookQaHeading', { from: 'h' + last, to: 'h' + level })
+            });
+          }
+          last = level;
+        }
+        var links = root.querySelectorAll('a');
+        for (i = 0; i < links.length; i++) {
+          var href = String(links[i].getAttribute('href') || '').trim();
+          if (!href || /^(?:https?:|mailto:|tel:|#)/i.test(href)) continue;
+          out.push({ kind: 'link', text: textOf(links[i]), message: t('ebookQaLink') });
+        }
+        return out;
+      }
+
+      ed.registerModal('ebook-qa', function (dlg) {
+        var kit = AuroraDocs.dialog;
+        var list = qa();
+        if (!list.length) {
+          dlg.body.appendChild(AuroraDocs.make('p', { text: t('ebookQaClean') }));
+        } else {
+          var ul = document.createElement('ul');
+          ul.className = 'ad-ebook-qa';
+          list.forEach(function (item) {
+            var li = document.createElement('li');
+            li.textContent = item.message + (item.text ? ' (' + item.text + ')' : '');
+            ul.appendChild(li);
+          });
+          dlg.body.appendChild(ul);
+        }
+        var epub = kit.button('primary', t('ebookContinueEpub'));
+        epub.addEventListener('click', function () { dlg.close(); save('epub'); });
+        dlg.foot.appendChild(epub);
+        var odt = kit.button('secondary', t('ebookContinueOdt'));
+        odt.addEventListener('click', function () { dlg.close(); save('odt'); });
+        dlg.foot.appendChild(odt);
+        var cancel = kit.button('secondary', t('cancel'));
+        cancel.addEventListener('click', dlg.close);
+        dlg.foot.appendChild(cancel);
+      });
+
+      ed.addCommand({
+        name: 'exportCheck', group: 'file', type: 'button', label: 'ebookCheck', icon: 'ebook-export',
+        run: function () { ed.openModal('ebook-qa', { title: 'ebookCheck' }); }
+      });
 
       ed.addCommand({
         name: 'exportEpub', group: 'file', type: 'button', label: 'ebookEpub', icon: 'ebook-export',
@@ -684,7 +810,8 @@
       return {
         buildEpub: function () { return build('epub'); },
         buildOdt: function () { return build('odt'); },
-        download: save
+        download: save,
+        qa: qa
       };
     },
 
