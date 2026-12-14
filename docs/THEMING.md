@@ -74,8 +74,9 @@ needs a matching rule of your own to stay readable.
 ## Toast notifications
 
 `options.toasts` draws its cards on `<body>`, outside the editor root, the same way dialogs are. The
-defaults therefore sit on `:root`, and the stack copies the editor's theme class
-(`aurora-theme-dark`, `-hc`), so each theme can set its own values.
+defaults therefore sit on `:root`, and each card copies its editor's theme class
+(`aurora-theme-dark`, `-hc`), so each theme can set its own values and two editors can share a
+corner.
 
 | Variable | What it controls | Default |
 | --- | --- | --- |
@@ -262,8 +263,8 @@ parent) and the toolbar, menus and dialogs mirror with the document. No variable
   place a field declaration carries `!important`.
 - `theme: 'custom'` only sets the `aurora-theme-custom` class; it defines no values, so supply the
   tokens you need through `styles`, `:root` or your own stylesheet.
-- The high-contrast theme sets its own toast values on the stack itself
-  (`.aurora-toasts.aurora-theme-hc`), so a value you set on `:root` does not reach a high-contrast
+- The high-contrast theme sets its own toast values on each card
+  (`.aurora-toast.aurora-theme-hc`), so a value you set on `:root` does not reach a high-contrast
   card. For a custom high-contrast look, add a rule for that selector after this stylesheet.
 - The stylesheet has no `prefers-color-scheme` or `forced-colors` block of its own. Use `theme: 'auto'`
   for a page-driven dark mode, and check Windows high contrast with the `hc` theme or with

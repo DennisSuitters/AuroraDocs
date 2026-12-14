@@ -310,10 +310,11 @@ export interface AuroraDocsOptions extends AuroraCallbacks {
   touchSelection?: boolean;
   /**
    * Show `notify()` messages as corner toasts in the Toastr style instead of in the status bar.
-   * `true`, or `{ position: 'top-right' | 'bottom-right', max, timeOut }`; `max` counts the cards
-   * in one corner and stops at 6. Defaults to false.
+   * `true`, or `{ position, max, timeOut }`; `position` is `'top-right'` (the default),
+   * `'bottom-right'`, `'top-left'` or `'bottom-left'`; `max` counts the cards in one corner and
+   * stops at 6; `timeOut` is milliseconds, and 0 keeps a card until it is closed. Defaults to false.
    */
-  toasts?: boolean | { position?: 'top-right' | 'bottom-right'; max?: number; timeOut?: number };
+  toasts?: boolean | { position?: 'top-right' | 'bottom-right' | 'top-left' | 'bottom-left'; max?: number; timeOut?: number };
   /** Show a small floating format bar above a selection, on a touch or a fine pointer. Defaults to true. */
   selectionToolbar?: boolean;
   /** Show a small table/link toolbar above the caret. Defaults to true. */

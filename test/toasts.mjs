@@ -1,7 +1,10 @@
 // Toast notifications (options.toasts): notify() messages appear as corner cards in the Toastr
 // style when the option is on, the status bar keeps them when it is off, and the cards respect
-// their timeout, their count limit, the close button, HTML in a message and destroy(). The fills and
-// the corner radius are custom properties, and each theme's four cards keep 4.5:1 text contrast.
+// their timeout, their count limit, the close button, HTML in a message and destroy(). Each of the
+// four corners keeps its own stack, an editor keeps its own theme on its cards, a hidden tab stops
+// the countdown, a short screen gives each corner half the page, a phone width gives each corner the
+// whole page, and the last toasts editor takes the live region away. The fills and the corner radius are custom properties, and each theme's
+// four cards keep 4.5:1 text contrast.
 // The announcement goes into one live region that is on the page before any card, so a screen reader
 // sees a changed region rather than a region that arrived with its text.
 import fs from 'node:fs';
@@ -39,7 +42,10 @@ try {
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(BASE + '/_toasts-test.html', { waitUntil: 'load' });
-  await p.waitForFunction(() => window.plain && window.one && window.two, null, { timeout: 10000 });
+  // The container ids are also window names until the create() calls resolve, so wait for the
+  // editor's own method, not only for the global.
+  await p.waitForFunction(() => window.plain && window.plain.notify && window.one && window.one.notify &&
+    window.two && window.two.notify, null, { timeout: 10000 });
 
   // The live region is created with the editor, so it is there before the first card.
   const live = await p.evaluate(() => {
@@ -220,7 +226,156 @@ try {
     regions: document.querySelectorAll('.aurora-toasts-live').length,
     text: document.querySelector('.aurora-toasts-live') && document.querySelector('.aurora-toasts-live').textContent
   }));
-  check('the one live region stays for the page after the cards are gone', still.regions === 1, JSON.stringify(still));
+  check('the last editor with toasts takes the live region away', still.regions === 0 && !still.text,
+    JSON.stringify(still));
+
+  // The four corners: the two on the left keep their cards at the left edge, and a new editor puts
+  // the live region back.
+  const corners = await p.evaluate(async () => {
+    const out = {};
+    for (const position of ['top-left', 'bottom-left']) {
+      const host = document.createElement('div');
+      document.body.appendChild(host);
+      const ed = await AuroraDocs.create(host, { plugins: [], toasts: { position, timeOut: 0 } });
+      ed.notify('Left corner', 'info');
+      await new Promise((r) => setTimeout(r, 80));
+      const card = [...document.querySelectorAll('.aurora-toast')].pop();
+      const sr = card.parentNode.getBoundingClientRect();
+      out[position] = {
+        leftGap: Math.round(sr.left), rightGap: Math.round(window.innerWidth - sr.right),
+        topGap: Math.round(sr.top), bottomGap: Math.round(window.innerHeight - sr.bottom)
+      };
+      out.regions = document.querySelectorAll('.aurora-toasts-live').length;
+      ed.destroy();
+      host.parentNode.removeChild(host);
+    }
+    return out;
+  });
+  const low = corners['bottom-left'];
+  const high = corners['top-left'];
+  check('the left corners keep their cards at the left edge, high or low as asked',
+    high.leftGap >= 10 && high.leftGap <= 14 && high.rightGap > 100 &&
+    high.topGap >= 10 && high.topGap <= 14 &&
+    low.leftGap >= 10 && low.leftGap <= 14 && low.rightGap > 100 &&
+    low.bottomGap >= 10 && low.bottomGap <= 14 && corners.regions === 1, JSON.stringify(corners));
+
+  // Two editors in the same corner, one light and one high contrast, with a shared limit of two.
+  // Each card keeps its own theme, and the editor that holds the most cards loses its oldest, so
+  // each editor keeps one card rather than the last sender taking the corner.
+  const shared = await p.evaluate(async () => {
+    const aHost = document.createElement('div');
+    const bHost = document.createElement('div');
+    document.body.appendChild(aHost);
+    document.body.appendChild(bHost);
+    const light = await AuroraDocs.create(aHost, { plugins: [], theme: 'light', toasts: { max: 2, timeOut: 0 } });
+    const hc = await AuroraDocs.create(bHost, { plugins: [], theme: 'hc', toasts: { max: 2, timeOut: 0 } });
+    const stack = () => [...document.querySelectorAll('.aurora-toasts')]
+      .find((h) => !h.classList.contains('aurora-toasts-bottom'));
+    light.notify('Light one', 'error');
+    light.notify('Light two', 'error');
+    hc.notify('Contrast one', 'error');
+    hc.notify('Contrast two', 'error');
+    await new Promise((r) => setTimeout(r, 100));
+    const cards = [...stack().children].map((c) => ({
+      text: c.querySelector('.aurora-toast-text').textContent,
+      theme: (c.className.match(/aurora-theme-\w+/) || [''])[0],
+      radius: getComputedStyle(c).borderRadius,
+      fill: getComputedStyle(c).backgroundColor
+    }));
+    const out = { cards, regions: document.querySelectorAll('.aurora-toasts-live').length };
+    light.destroy();
+    hc.destroy();
+    aHost.parentNode.removeChild(aHost);
+    bHost.parentNode.removeChild(bHost);
+    return out;
+  });
+  const lightCard = shared.cards.find((c) => c.text === 'Light two');
+  const hcCard = shared.cards.find((c) => c.text === 'Contrast two');
+  check('a shared corner keeps one card per editor, and each card keeps its editor\'s theme',
+    shared.cards.length === 2 && shared.cards.map((c) => c.text).join('|') === 'Light two|Contrast two' &&
+    shared.regions === 1 &&
+    !!lightCard && lightCard.theme === '' && lightCard.radius === '6px' &&
+    lightCard.fill === 'rgb(163, 42, 36)' &&
+    !!hcCard && hcCard.theme === 'aurora-theme-hc' && hcCard.radius === '0px' &&
+    hcCard.fill === 'rgb(127, 29, 29)', JSON.stringify(shared));
+
+  // A card in a hidden tab waits: its countdown stops and starts again with the page.
+  const hidden = await p.evaluate(async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, { plugins: [], toasts: { timeOut: 200 } });
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    ed.notify('Waits in the background', 'info');
+    await new Promise((r) => setTimeout(r, 500));
+    const whileHidden = document.querySelectorAll('.aurora-toast').length;
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    document.dispatchEvent(new Event('visibilitychange'));
+    await new Promise((r) => setTimeout(r, 500));
+    const afterShow = document.querySelectorAll('.aurora-toast').length;
+    delete document.hidden;
+    ed.destroy();
+    host.parentNode.removeChild(host);
+    return { whileHidden, afterShow };
+  });
+  check('a card in a hidden tab waits, then counts down when the page is shown',
+    hidden.whileHidden === 1 && hidden.afterShow === 0, JSON.stringify(hidden));
+
+  // A short screen gives each corner half the page and scrolls its own cards, so two full corners
+  // do not meet in the middle.
+  await p.setViewportSize({ width: 900, height: 400 });
+  const short = await p.evaluate(async () => {
+    const aHost = document.createElement('div');
+    const bHost = document.createElement('div');
+    document.body.appendChild(aHost);
+    document.body.appendChild(bHost);
+    const top = await AuroraDocs.create(aHost, { plugins: [], toasts: { max: 4, timeOut: 0 } });
+    const bottom = await AuroraDocs.create(bHost,
+      { plugins: [], toasts: { position: 'bottom-right', max: 4, timeOut: 0 } });
+    for (let i = 0; i < 4; i++) { top.notify('Top ' + i); bottom.notify('Bottom ' + i); }
+    await new Promise((r) => setTimeout(r, 100));
+    const stacks = [...document.querySelectorAll('.aurora-toasts')];
+    const topStack = stacks.find((h) => !h.classList.contains('aurora-toasts-bottom'));
+    const bottomStack = stacks.find((h) => h.classList.contains('aurora-toasts-bottom'));
+    const t = topStack.getBoundingClientRect(), b = bottomStack.getBoundingClientRect();
+    const out = {
+      topBottom: Math.round(t.bottom), bottomTop: Math.round(b.top),
+      topCards: topStack.querySelectorAll('.aurora-toast').length,
+      bottomCards: bottomStack.querySelectorAll('.aurora-toast').length,
+      scrolls: getComputedStyle(topStack).overflowY
+    };
+    top.destroy();
+    bottom.destroy();
+    aHost.parentNode.removeChild(aHost);
+    bHost.parentNode.removeChild(bHost);
+    return out;
+  });
+  await p.setViewportSize({ width: 900, height: 700 });
+  check('on a short screen each corner stays in its half and scrolls its own cards',
+    short.topBottom <= short.bottomTop && short.topCards === 4 && short.bottomCards === 4 &&
+    short.scrolls === 'auto', JSON.stringify(short));
+
+  // A phone width: both corners span the page, so a left card and a right card are the same size.
+  await p.setViewportSize({ width: 390, height: 700 });
+  const phone = await p.evaluate(async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, { plugins: [], toasts: { position: 'top-left', timeOut: 0 } });
+    ed.notify('A message long enough to need the full width of the phone.', 'info');
+    await new Promise((r) => setTimeout(r, 80));
+    const card = document.querySelector('.aurora-toast');
+    const rect = card.getBoundingClientRect();
+    const out = {
+      leftGap: Math.round(rect.left),
+      rightGap: Math.round(document.documentElement.clientWidth - rect.right)
+    };
+    ed.destroy();
+    host.parentNode.removeChild(host);
+    return out;
+  });
+  await p.setViewportSize({ width: 900, height: 700 });
+  check('at 390 px a left-corner card spans the page, as a right-corner card does',
+    phone.leftGap === 8 && phone.rightGap === 8, JSON.stringify(phone));
 
   // A right-to-left editor in each corner: the card sits at the right edge, which is the
   // reading-start corner of an RTL page, high or low as the position asks, and its parts run right
@@ -285,10 +440,14 @@ try {
       const ed = await AuroraDocs.create(host, { plugins: [], theme: t, toasts: { timeOut: 0 } });
       for (const type of ['ok', 'info', 'warning', 'error']) ed.notify('message', type);
       await new Promise((r) => setTimeout(r, 60));
-      const out = { cls: document.querySelector('.aurora-toasts').className, radius: '', colours: {} };
+      const out = {
+        cardCls: document.querySelector('.aurora-toast').className,
+        radius: '', colours: {}
+      };
       for (const card of document.querySelectorAll('.aurora-toast')) {
         const cs = getComputedStyle(card);
-        out.colours[card.className.replace('aurora-toast aurora-toast-', '')] = { fg: cs.color, bg: cs.backgroundColor };
+        const kind = (card.className.match(/aurora-toast-(success|info|warning|error)/) || [, ''])[1];
+        out.colours[kind] = { fg: cs.color, bg: cs.backgroundColor };
         out.radius = cs.borderRadius;
       }
       ed.destroy();
@@ -299,8 +458,8 @@ try {
     check('the ' + theme + ' theme cards keep 4.5:1 text contrast (' + list + ')', bad.length === 0,
       JSON.stringify(cards.colours));
     if (theme === 'hc') {
-      check('the high-contrast theme marks the stack and squares its corners',
-        /(^| )aurora-theme-hc( |$)/.test(cards.cls) && cards.radius === '0px', JSON.stringify(cards));
+      check('the high-contrast theme marks each card and squares its corners',
+        /(^| )aurora-theme-hc( |$)/.test(cards.cardCls) && cards.radius === '0px', JSON.stringify(cards));
     }
   }
 

@@ -4,7 +4,7 @@
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 84.4,
+        "ceiling": 85.4,
         "floor": 1.5,
         "history": [
           {
@@ -203,11 +203,17 @@
             "ceiling": 84.4,
             "measured": 82.82,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 85.4,
+            "measured": 83,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
       "brotli": {
-        "ceiling": 68.8,
+        "ceiling": 69.8,
         "floor": 0.2,
         "history": [
           {
@@ -382,11 +388,17 @@
             "ceiling": 68.8,
             "measured": 68.45,
             "reason": "the toast notifications and their styles"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 69.8,
+            "measured": 68.7,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
       "raw": {
-        "ceiling": 300.1,
+        "ceiling": 301.5,
         "floor": 2,
         "history": [
           {
@@ -687,11 +699,17 @@
             "ceiling": 300.1,
             "measured": 298.04,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 301.5,
+            "measured": 298.6,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 74.8,
+        "ceiling": 75.9,
         "floor": 1,
         "history": [
           {
@@ -872,6 +890,12 @@
             "ceiling": 74.8,
             "measured": 73.76,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 75.9,
+            "measured": 74,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       }
@@ -879,7 +903,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 79.2,
+        "ceiling": 80.3,
         "floor": 1,
         "history": [
           {
@@ -1072,11 +1096,17 @@
             "ceiling": 79.2,
             "measured": 78.11,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 80.3,
+            "measured": 78.4,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
       "brotli": {
-        "ceiling": 65.3,
+        "ceiling": 66.3,
         "floor": 0.5,
         "history": [
           {
@@ -1221,11 +1251,17 @@
             "ceiling": 65.3,
             "measured": 64.68,
             "reason": "the toast notifications and their styles"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 66.3,
+            "measured": 64.9,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
       "raw": {
-        "ceiling": 282.1,
+        "ceiling": 283.5,
         "floor": 1.5,
         "history": [
           {
@@ -1520,11 +1556,17 @@
             "ceiling": 282.1,
             "measured": 280.53,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 283.5,
+            "measured": 281.1,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 70.5,
+        "ceiling": 71.55,
         "floor": 0.75,
         "history": [
           {
@@ -1687,6 +1729,12 @@
             "ceiling": 70.5,
             "measured": 69.68,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 71.55,
+            "measured": 69.9,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       }
@@ -1694,7 +1742,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 231,
+        "ceiling": 232.1,
         "floor": 2,
         "history": [
           {
@@ -2007,11 +2055,17 @@
             "ceiling": 231,
             "measured": 228.91,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 232.1,
+            "measured": 229.2,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
       "brotli": {
-        "ceiling": 185.2,
+        "ceiling": 186.2,
         "floor": 2,
         "history": [
           {
@@ -2294,11 +2348,17 @@
             "ceiling": 185.2,
             "measured": 183.14,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 186.2,
+            "measured": 183.3,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
       "raw": {
-        "ceiling": 796.4,
+        "ceiling": 797.9,
         "floor": 4,
         "history": [
           {
@@ -2731,11 +2791,17 @@
             "ceiling": 796.4,
             "measured": 792.33,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 797.9,
+            "measured": 793,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 199.6,
+        "ceiling": 200.6,
         "floor": 2,
         "history": [
           {
@@ -3006,6 +3072,12 @@
             "ceiling": 199.6,
             "measured": 197.52,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 200.6,
+            "measured": 197.7,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       }
@@ -3013,7 +3085,7 @@
     "dist/auroradocs.min.css": {
       "maxBrotliRatio": 0.22,
       "gzip": {
-        "ceiling": 18,
+        "ceiling": 19,
         "floor": 0.5,
         "history": [
           {
@@ -3086,6 +3158,12 @@
             "ceiling": 18,
             "measured": 17.42,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 19,
+            "measured": 17.6,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
@@ -3161,7 +3239,7 @@
         ]
       },
       "raw": {
-        "ceiling": 108.9,
+        "ceiling": 110.4,
         "floor": 1,
         "history": [
           {
@@ -3318,11 +3396,17 @@
             "ceiling": 108.9,
             "measured": 107.82,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 110.4,
+            "measured": 108.5,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 16.4,
+        "ceiling": 17.3,
         "floor": 0.4,
         "history": [
           {
@@ -3383,6 +3467,12 @@
             "ceiling": 16.4,
             "measured": 15.92,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 17.3,
+            "measured": 16,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       }
@@ -3390,7 +3480,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 158.3,
+        "ceiling": 159.7,
         "floor": 1,
         "history": [
           {
@@ -3667,11 +3757,17 @@
             "ceiling": 158.3,
             "measured": 157.25,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 159.7,
+            "measured": 157.8,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
       "brotli": {
-        "ceiling": 127.5,
+        "ceiling": 128.9,
         "floor": 1,
         "history": [
           {
@@ -3924,11 +4020,17 @@
             "ceiling": 127.5,
             "measured": 126.4,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 128.9,
+            "measured": 127,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
       "raw": {
-        "ceiling": 590.7,
+        "ceiling": 593.5,
         "floor": 2,
         "history": [
           {
@@ -4355,11 +4457,17 @@
             "ceiling": 590.7,
             "measured": 588.65,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 593.5,
+            "measured": 590.6,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 139.3,
+        "ceiling": 140.7,
         "floor": 1,
         "history": [
           {
@@ -4630,6 +4738,12 @@
             "ceiling": 139.3,
             "measured": 138.23,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 140.7,
+            "measured": 138.8,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       }
@@ -4637,7 +4751,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 158.3,
+        "ceiling": 159.7,
         "floor": 1,
         "history": [
           {
@@ -4908,11 +5022,17 @@
             "ceiling": 158.3,
             "measured": 157.25,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 159.7,
+            "measured": 157.8,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
       "brotli": {
-        "ceiling": 127.5,
+        "ceiling": 128.9,
         "floor": 1,
         "history": [
           {
@@ -5171,11 +5291,17 @@
             "ceiling": 127.5,
             "measured": 126.47,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 128.9,
+            "measured": 127,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
       "raw": {
-        "ceiling": 590.6,
+        "ceiling": 593.5,
         "floor": 2,
         "history": [
           {
@@ -5626,11 +5752,17 @@
             "ceiling": 590.6,
             "measured": 588.6,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 593.5,
+            "measured": 590.6,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 139.2,
+        "ceiling": 140.7,
         "floor": 1,
         "history": [
           {
@@ -5901,6 +6033,12 @@
             "ceiling": 139.2,
             "measured": 138.12,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 140.7,
+            "measured": 138.8,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       }
@@ -5908,7 +6046,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 150.4,
+        "ceiling": 151.9,
         "floor": 1,
         "history": [
           {
@@ -6179,11 +6317,17 @@
             "ceiling": 150.4,
             "measured": 149.4,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 151.9,
+            "measured": 150,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
       "brotli": {
-        "ceiling": 121.3,
+        "ceiling": 122.6,
         "floor": 1,
         "history": [
           {
@@ -6448,11 +6592,17 @@
             "ceiling": 121.3,
             "measured": 120.25,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 122.6,
+            "measured": 120.7,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
       "raw": {
-        "ceiling": 557.1,
+        "ceiling": 559.9,
         "floor": 2,
         "history": [
           {
@@ -6909,11 +7059,17 @@
             "ceiling": 557.1,
             "measured": 555.05,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 559.9,
+            "measured": 557,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 132.4,
+        "ceiling": 133.8,
         "floor": 1,
         "history": [
           {
@@ -7196,6 +7352,12 @@
             "ceiling": 132.4,
             "measured": 131.31,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 133.8,
+            "measured": 131.9,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       }
@@ -7203,7 +7365,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 407.4,
+        "ceiling": 408.8,
         "floor": 2,
         "history": [
           {
@@ -7606,11 +7768,17 @@
             "ceiling": 407.4,
             "measured": 405.35,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 408.8,
+            "measured": 405.9,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
       "brotli": {
-        "ceiling": 314.3,
+        "ceiling": 315.6,
         "floor": 2,
         "history": [
           {
@@ -8019,11 +8187,17 @@
             "ceiling": 314.3,
             "measured": 312.25,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 315.6,
+            "measured": 312.7,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
       "raw": {
-        "ceiling": 1560.1,
+        "ceiling": 1562.9,
         "floor": 4,
         "history": [
           {
@@ -8600,11 +8774,17 @@
             "ceiling": 1560.1,
             "measured": 1556.03,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 1562.9,
+            "measured": 1558,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 346.8,
+        "ceiling": 348.2,
         "floor": 2,
         "history": [
           {
@@ -8995,6 +9175,12 @@
             "ceiling": 346.8,
             "measured": 344.77,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 348.2,
+            "measured": 345.3,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       }
@@ -9003,7 +9189,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 188.8,
+        "ceiling": 190,
         "floor": 2,
         "history": [
           {
@@ -9238,11 +9424,17 @@
             "ceiling": 188.8,
             "measured": 186.72,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 190,
+            "measured": 187.1,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
       "brotli": {
-        "ceiling": 161.8,
+        "ceiling": 162.9,
         "floor": 2,
         "history": [
           {
@@ -9459,6 +9651,12 @@
             "ceiling": 161.8,
             "measured": 159.75,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 162.9,
+            "measured": 160,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       }
@@ -9471,7 +9669,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 101.8,
+        "ceiling": 103,
         "floor": 1.5,
         "history": [
           {
@@ -9682,11 +9880,17 @@
             "ceiling": 101.8,
             "measured": 100.24,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 103,
+            "measured": 100.6,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
       "brotli": {
-        "ceiling": 85,
+        "ceiling": 86.1,
         "floor": 1.5,
         "history": [
           {
@@ -9867,12 +10071,18 @@
             "ceiling": 85,
             "measured": 83.44,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 86.1,
+            "measured": 83.7,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
       "maxFiles": 2,
       "wire": {
-        "ceiling": 101,
+        "ceiling": 102.2,
         "floor": 0.1,
         "history": [
           {
@@ -9952,6 +10162,12 @@
             "ceiling": 101,
             "measured": 100.83,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 102.2,
+            "measured": 101.2,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       }
@@ -9969,7 +10185,7 @@
         "plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
-        "ceiling": 141.3,
+        "ceiling": 142.5,
         "floor": 2,
         "history": [
           {
@@ -10204,11 +10420,17 @@
             "ceiling": 141.3,
             "measured": 139.21,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 142.5,
+            "measured": 139.6,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
       "brotli": {
-        "ceiling": 120.2,
+        "ceiling": 121.3,
         "floor": 2,
         "history": [
           {
@@ -10419,12 +10641,18 @@
             "ceiling": 120.2,
             "measured": 118.1,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 121.3,
+            "measured": 118.4,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       },
       "maxFiles": 10,
       "wire": {
-        "ceiling": 142,
+        "ceiling": 143.2,
         "floor": 0.1,
         "history": [
           {
@@ -10540,6 +10768,12 @@
             "ceiling": 142,
             "measured": 141.84,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 143.2,
+            "measured": 142.2,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       }
@@ -10549,17 +10783,17 @@
     "maxMB": 4,
     "maxFiles": 330,
     "pluginPages": {
-      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core.",
+      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup.",
       "maxPageKB": 12.3,
       "maxTotalKB": 695,
       "maxFiles": 6,
-      "wireKB": 138.5
+      "wireKB": 139
     },
     "pages": {
       "docs.html": {
         "$comment": "The guide reproduces the README and the generated size block, so it grows when the documentation does: 60 KB for the history's version and commit columns, 61 for the ratchet rule and CI changes, 62 for the two-probe weekly run, the documentation-only job and the timing trend. It was raised to 63 once for the ratchet's coverage, the parallel suite and the flake trend and brought back to 62 by compressing those paragraphs: the budget is a page weight, not a place to put the prose that did not fit.",
         "htmlKB": {
-          "ceiling": 71.6,
+          "ceiling": 72.9,
           "floor": 0.5,
           "history": [
             {
@@ -10663,13 +10897,19 @@
               "ceiling": 71.6,
               "measured": 71.03,
               "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 72.9,
+              "measured": 71.5,
+              "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
             }
           ]
         }
       },
       "api.html": {
         "htmlKB": {
-          "ceiling": 132.2,
+          "ceiling": 133.8,
           "floor": 0.5,
           "history": [
             {
@@ -10977,13 +11217,19 @@
               "ceiling": 132.2,
               "measured": 131.63,
               "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 133.8,
+              "measured": 132.4,
+              "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
             }
           ]
         }
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 176.6,
+          "ceiling": 181.8,
           "floor": 0.5,
           "history": [
             {
@@ -11393,6 +11639,18 @@
               "ceiling": 176.6,
               "measured": 176,
               "reason": "the files page now lists one more size history row"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 177.8,
+              "measured": 176.4,
+              "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 181.8,
+              "measured": 180.4,
+              "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
             }
           ]
         }
@@ -12429,7 +12687,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 334.4,
+          "ceiling": 335.9,
           "floor": 0.5,
           "history": [
             {
@@ -13175,6 +13433,12 @@
               "ceiling": 334.4,
               "measured": 333.83,
               "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 335.9,
+              "measured": 334.5,
+              "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
             }
           ]
         }
@@ -13716,8 +13980,8 @@
         }
       }
     },
-    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule. The ceiling rose to 273 KB for the phone fullscreen strip, its exit button and the touch selection bar. The ceiling is 274.5 KB with the toast notifications in the core. The ceiling is 275 KB after the toast review.",
-    "exampleMaxKB": 275,
+    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule. The ceiling rose to 273 KB for the phone fullscreen strip, its exit button and the touch selection bar. The ceiling is 274.5 KB with the toast notifications in the core. The ceiling is 275 KB after the toast review. The ceiling is 276.5 KB after the toast corner follow-ups: four corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup.",
+    "exampleMaxKB": 276.5,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,
@@ -13749,7 +14013,7 @@
   "sources": {
     "README.md": {
       "raw": {
-        "ceiling": 51.2,
+        "ceiling": 52.3,
         "floor": 1.5,
         "history": [
           {
@@ -13835,13 +14099,19 @@
             "ceiling": 51.2,
             "measured": 48.8,
             "reason": "CMS form styles layer ordering and opt-out"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 52.3,
+            "measured": 49.9,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       }
     },
     "docs/API.md": {
       "raw": {
-        "ceiling": 86.7,
+        "ceiling": 88.3,
         "floor": 1.5,
         "history": [
           {
@@ -14131,6 +14401,12 @@
             "ceiling": 86.7,
             "measured": 85.14,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 88.3,
+            "measured": 85.9,
+            "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
           }
         ]
       }
@@ -14486,7 +14762,7 @@
   },
   "types": {
     "$comment": "index.d.ts, the declarations a TypeScript user downloads. One cap rather than a ceiling and a floor, because the file is too small for a floor to be a meaningful part of it; scripts/file-caps.mjs measures this and the files the `styles` and `icons` sections cap.",
-    "maxKB": 53,
+    "maxKB": 54.2,
     "history": [
       {
         "date": "2026-12-08",
@@ -14523,6 +14799,12 @@
         "maxKB": 53,
         "measured": 52.6,
         "reason": "the shared plugin kit: escape, field, input, checkbox, option, select, button and foot in the dialog module, plus fetchJson"
+      },
+      {
+        "date": "2026-12-14",
+        "maxKB": 54.2,
+        "measured": 53.2,
+        "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
       }
     ]
   },

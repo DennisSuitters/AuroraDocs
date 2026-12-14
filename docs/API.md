@@ -807,16 +807,23 @@ When the panel runs out of width, whole groups move into a **More** flyout rathe
   a phone-width viewport, leaving the tab strip visible. With `toasts: true` (or
   `{ position, max, timeOut }`) the messages from `notify()` appear as corner cards in the Toastr
   style instead of in the status bar: a coloured card with an icon, a close button and a timeout, up
-  to `max` at a time, and `max` stops at 6 so a loop cannot bury the page. The cards are the
+  to `max` at a time, and `max` stops at 6 so a loop cannot bury the page. `position` is
+  `'top-right'` (the default), `'bottom-right'`, `'top-left'` or `'bottom-left'`. The cards are the
   editor's own code, so the page needs no jQuery. Each corner has its own stack, and editors that
-  use the same corner share it: an editor in the other corner cannot move or drop another editor's
-  cards, and `max` counts the cards in one corner. A screen reader hears each message once through
-  one polite status region, which holds a line per message so two in the same moment are both spoken
-  and neither interrupts a message already being read. The stack is the first element of `<body>`,
-  so a keyboard reaches the close button before the editor, which keeps Tab for indentation; a
-  message never moves the focus. An editor with `dir="rtl"` gets right-to-left cards: the icon
-  starts the line at the right and the close button ends it at the left, whatever direction the page
-  around it has.
+  use the same corner share it: an editor in another corner cannot move or drop another editor's
+  cards, and `max` counts the cards in one corner. When that corner is full, the editor that holds
+  the most cards in it loses its oldest card first, so a burst takes its own cards off before a
+  quiet editor's, and the new card always stays. Each card carries its editor's theme, so a dark or
+  high-contrast card keeps its colours in a corner another editor shares. The countdown stops while
+  the tab is hidden, so a message that arrives in the background is still there on return, and on a
+  short screen each corner gets half the page and scrolls its own cards so two full corners never
+  meet. A screen reader hears each message once through one polite status region, which holds a line
+  per message so two in the same moment are both spoken and neither interrupts a message already
+  being read. The stack is the first element of `<body>`, so a keyboard reaches the close button
+  before the editor, which keeps Tab for indentation; a message never moves the focus. `destroy()`
+  takes an editor's cards, then the stack, and the last editor with toasts takes the status region
+  away. An editor with `dir="rtl"` gets right-to-left cards: the icon starts the line at the right
+  and the close button ends it at the left, whatever direction the page around it has.
 
 Code view and read-only states are visible on the bar: a mode chip names the state, the code
   button's label becomes **Visual view** while code is active, and commands that cannot run are

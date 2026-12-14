@@ -8091,18 +8091,21 @@
 
   /* ---------- toast notifications (options.toasts) ---------- */
 
-  // One stack per corner: two editors that use the same corner share that pile, and an editor in the
-  // other corner keeps its own, so neither one moves the other's cards. The cards are held in one
+  // One stack per corner: two editors that use the same corner share that pile, and an editor in
+  // another corner keeps its own, so neither one moves the other's cards. The cards are held in one
   // list, oldest first, so the cap, a close, a timeout and destroy() all take a card off the same way.
+  var TOAST_SIDES = ['top-right', 'bottom-right', 'top-left', 'bottom-left'];
   var toastHosts = {};   // position -> stack node
   var toastLive = null;
-  var toastItems = [];   // { el, timer, owner, gone, position }
+  var toastItems = [];   // { el, timer, owner, gone, fading, position, arm }
+  var toastOwners = 0;   // editors on the page with toasts on
+  var toastWatching = false;
 
   /** The option as one shape, so a plain `true` and a full object behave the same. */
   function toastConfig(value) {
     var cfg = value && typeof value === 'object' ? value : {};
     return {
-      position: cfg.position === 'bottom-right' ? 'bottom-right' : 'top-right',
+      position: TOAST_SIDES.indexOf(cfg.position) >= 0 ? cfg.position : 'top-right',
       max: typeof cfg.max === 'number' && cfg.max > 0 ? Math.min(cfg.max, 6) : 4,
       timeOut: typeof cfg.timeOut === 'number' ? cfg.timeOut : 4000
     };
@@ -8139,12 +8142,24 @@
     }, 60);
   }
 
-  /** The stack for one corner. Editors in the same corner share it; the other corner has its own. */
+  /**
+   * The countdown stops while the tab is hidden and starts again on return, so a message that
+   * arrives in the background is still on the page when the user comes back.
+   */
+  function pauseToastTimers() {
+    toastItems.forEach(function (it) {
+      clearTimeout(it.timer);
+      if (!document.hidden && !it.gone && !it.fading) it.arm();
+    });
+  }
+
+  /** The stack for one corner. Editors in the same corner share it; another corner has its own. */
   function toastContainer(position) {
     var host = toastHosts[position];
     if (host && host.isConnected) return host;
     host = make('div', { class: 'aurora-toasts' });
-    if (position === 'bottom-right') host.classList.add('aurora-toasts-bottom');
+    if (position === 'bottom-right' || position === 'bottom-left') host.classList.add('aurora-toasts-bottom');
+    if (position === 'top-left' || position === 'bottom-left') host.classList.add('aurora-toasts-left');
     // First in the page, not last: the editor keeps Tab for indentation, so a card at the end of
     // <body> could never be reached by Tab. Here Tab meets the close button before the editor.
     document.body.insertBefore(host, document.body.firstChild);
@@ -8163,7 +8178,19 @@
     var host = toastHosts[item.position];
     if (host && !host.children.length) {
       host.remove();
-      toastHosts[item.position] = null;
+      delete toastHosts[item.position];
+    }
+  }
+
+  /** A toasts editor went away: its cards go with it, and the last one takes the region away. */
+  function leaveToasts(owner) {
+    toastOwners = Math.max(0, toastOwners - 1);
+    toastItems.slice().forEach(function (it) { if (it.owner === owner) dropToast(it); });
+    if (toastOwners || toastItems.length) return;
+    if (toastLive) { toastLive.remove(); toastLive = null; }
+    if (toastWatching) {
+      document.removeEventListener('visibilitychange', pauseToastTimers);
+      toastWatching = false;
     }
   }
 
@@ -8174,18 +8201,17 @@
    */
   P._showToast = function (message, type, timeout) {
     if (this._destroyed || typeof document === 'undefined' || !document.body) return null;
-    var self = this;
     var cfg = toastConfig(this.options.toasts);
     var host = toastContainer(cfg.position);
-    // The stack sets its own theme colours: it sits on <body>, so it cannot read the editor's root.
+    // Each card carries its editor's theme: the cards sit on <body>, outside the editor root, and
+    // two editors with different themes can share a corner without repainting each other's cards.
     var theme = this.themeName();
-    host.classList.toggle('aurora-theme-dark', theme === 'dark');
-    host.classList.toggle('aurora-theme-hc', theme === 'hc');
     var kind = toastKind(type);
     var text = String(message == null ? '' : message);
     // The card is the picture, not the announcement: the live region above speaks the message, so the
     // card carries no role of its own and a message is never read twice.
     var toast = make('div', { class: 'aurora-toast aurora-toast-' + kind });
+    if (theme === 'dark' || theme === 'hc') toast.classList.add('aurora-theme-' + theme);
     // A right-to-left editor keeps its cards right-to-left, whatever the page around it sets.
     if (getComputedStyle(this.root).direction === 'rtl') toast.setAttribute('dir', 'rtl');
     toast.appendChild(make('span', {
@@ -8196,17 +8222,22 @@
     var close = make('button', { type: 'button', class: 'aurora-toast-close', 'aria-label': this.t('close') },
       [make('span', { text: '\u00d7', 'aria-hidden': 'true' })]);
     toast.appendChild(close);
-    var item = { el: toast, timer: 0, owner: this, gone: false, position: cfg.position };
+    var item = { el: toast, timer: 0, owner: this, gone: false, fading: false, position: cfg.position, arm: null };
     toastItems.push(item);
     var wait = timeout === undefined ? cfg.timeOut : timeout;
     // A card that is going away waits for its fade, then leaves through the one drop path.
     var dismiss = function () {
       if (item.gone) return;
+      item.fading = true;
       clearTimeout(item.timer);
       toast.classList.add('aurora-toast-out');
       setTimeout(function () { dropToast(item); }, 160);
     };
-    var arm = function () { if (wait > 0 && !item.gone) item.timer = setTimeout(dismiss, wait); };
+    // A card made in a hidden tab waits: the countdown starts again when the page is shown.
+    var arm = function () {
+      if (wait > 0 && !item.gone && !item.fading && !document.hidden) item.timer = setTimeout(dismiss, wait);
+    };
+    item.arm = arm;
     var hold = function () { clearTimeout(item.timer); };
     close.addEventListener('click', dismiss);
     toast.addEventListener('mouseenter', hold);
@@ -8214,18 +8245,26 @@
     toast.addEventListener('focusin', hold);
     toast.addEventListener('focusout', arm);
     host.appendChild(toast);
-    toastAnnounce(text);
-    // A full corner pushes its own oldest card out, so a page in a loop cannot bury itself. A card
-    // in the other corner belongs to another editor and stays.
-    var mine = toastItems.filter(function (it) { return it.position === cfg.position; });
-    while (mine.length > cfg.max) dropToast(mine.shift());
-    arm();
-    if (!this._toastCleanup) {
-      this._toastCleanup = true;
-      this.on('destroy', function () {
-        toastItems.slice().forEach(function (it) { if (it.owner === self) dropToast(it); });
-      });
+    if (!toastWatching) {
+      toastWatching = true;
+      document.addEventListener('visibilitychange', pauseToastTimers);
     }
+    toastAnnounce(text);
+    // A full corner pushes a card out, so a page in a loop cannot bury itself. The editor that holds
+    // the most cards in that corner loses its oldest first, so a burst from one editor takes its own
+    // cards off before a quiet editor's, and the new card always stays.
+    for (;;) {
+      var mine = toastItems.filter(function (it) { return it.position === cfg.position; });
+      if (mine.length <= cfg.max) break;
+      var worst = mine[0].owner;
+      var worstCount = 0;
+      mine.forEach(function (it) {
+        var n = mine.filter(function (other) { return other.owner === it.owner; }).length;
+        if (n > worstCount) { worstCount = n; worst = it.owner; }
+      });
+      dropToast(mine.filter(function (it) { return it.owner === worst; })[0]);
+    }
+    arm();
     return toast;
   };
 
@@ -10109,8 +10148,15 @@
     this._setupSelectionToolbar();
     this._setupContextTools();
     this._setupIconRecovery();
-    // In place before the first card, so the region is not new when the message arrives.
-    if (this.options.toasts) toastLiveRegion();
+    // In place before the first card, so the region is not new when the message arrives. The last
+    // editor with toasts takes it away again.
+    if (this.options.toasts && !this._toastOwner) {
+      this._toastOwner = true;
+      var toastOwner = this;
+      toastOwners++;
+      this.on('destroy', function () { leaveToasts(toastOwner); });
+      toastLiveRegion();
+    }
   };
   AuroraDocs.loadCodeMirror = loadCodeMirror;
 })(window.AuroraDocs);
