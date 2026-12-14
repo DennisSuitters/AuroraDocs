@@ -4,7 +4,7 @@
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 83.5,
+        "ceiling": 84.3,
         "floor": 1.5,
         "history": [
           {
@@ -183,13 +183,25 @@
           {
             "date": "2026-12-14",
             "ceiling": 83.5,
-            "measured": 81.96,
+            "measured": 81.93,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 84.2,
+            "measured": 82.63,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 84.3,
+            "measured": 82.75,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 68.1,
+        "ceiling": 68.8,
         "floor": 0.2,
         "history": [
           {
@@ -358,11 +370,17 @@
             "ceiling": 68.1,
             "measured": 67,
             "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 68.8,
+            "measured": 68.45,
+            "reason": "the toast notifications and their styles"
           }
         ]
       },
       "raw": {
-        "ceiling": 297.6,
+        "ceiling": 300,
         "floor": 2,
         "history": [
           {
@@ -630,14 +648,38 @@
           },
           {
             "date": "2026-12-14",
-            "ceiling": 297.6,
+            "ceiling": 296,
+            "measured": 293.09,
+            "reason": "the fullscreen grip is a keyboard button"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 297.2,
+            "measured": 295.17,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 297.4,
             "measured": 295.31,
-            "reason": "the phone fullscreen batch at 360 px"
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 299.8,
+            "measured": 297.55,
+            "reason": "the toast notifications and their styles"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 300,
+            "measured": 297.99,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 74.1,
+        "ceiling": 74.8,
         "floor": 1,
         "history": [
           {
@@ -804,7 +846,19 @@
           {
             "date": "2026-12-14",
             "ceiling": 74.1,
-            "measured": 73.07,
+            "measured": 73.06,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 74.7,
+            "measured": 73.66,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 74.8,
+            "measured": 73.76,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
@@ -813,7 +867,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 78.4,
+        "ceiling": 79.2,
         "floor": 1,
         "history": [
           {
@@ -979,14 +1033,38 @@
           },
           {
             "date": "2026-12-14",
+            "ceiling": 78.3,
+            "measured": 77.29,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
             "ceiling": 78.4,
             "measured": 77.33,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 79,
+            "measured": 77.98,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 79.1,
+            "measured": 78.02,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 79.2,
+            "measured": 78.11,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 64.6,
+        "ceiling": 65.3,
         "floor": 0.5,
         "history": [
           {
@@ -1125,11 +1203,17 @@
             "ceiling": 64.6,
             "measured": 63.2,
             "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 65.3,
+            "measured": 64.68,
+            "reason": "the toast notifications and their styles"
           }
         ]
       },
       "raw": {
-        "ceiling": 279.6,
+        "ceiling": 282,
         "floor": 1.5,
         "history": [
           {
@@ -1391,14 +1475,38 @@
           },
           {
             "date": "2026-12-14",
-            "ceiling": 279.6,
+            "ceiling": 278,
+            "measured": 275.58,
+            "reason": "the fullscreen grip is a keyboard button"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 279.2,
+            "measured": 277.66,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 279.4,
             "measured": 277.8,
-            "reason": "the phone fullscreen batch at 360 px"
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 281.7,
+            "measured": 280.04,
+            "reason": "the toast notifications and their styles"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 282,
+            "measured": 280.48,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 69.8,
+        "ceiling": 70.5,
         "floor": 0.75,
         "history": [
           {
@@ -1547,7 +1655,19 @@
           {
             "date": "2026-12-14",
             "ceiling": 69.8,
-            "measured": 68.99,
+            "measured": 68.97,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 70.4,
+            "measured": 69.59,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 70.5,
+            "measured": 69.68,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
@@ -1556,7 +1676,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 230.2,
+        "ceiling": 231,
         "floor": 2,
         "history": [
           {
@@ -1836,14 +1956,44 @@
           },
           {
             "date": "2026-12-14",
+            "ceiling": 230,
+            "measured": 227.54,
+            "reason": "the fullscreen grip is a keyboard button"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 230.1,
+            "measured": 228.08,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
             "ceiling": 230.2,
             "measured": 228.11,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 230.8,
+            "measured": 228.77,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 230.9,
+            "measured": 228.82,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 231,
+            "measured": 228.91,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 184.6,
+        "ceiling": 185.2,
         "floor": 2,
         "history": [
           {
@@ -2111,14 +2261,26 @@
           },
           {
             "date": "2026-12-14",
+            "ceiling": 184.5,
+            "measured": 182.13,
+            "reason": "the fullscreen grip is a keyboard button"
+          },
+          {
+            "date": "2026-12-14",
             "ceiling": 184.6,
             "measured": 182.53,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 185.2,
+            "measured": 183.14,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "raw": {
-        "ceiling": 793.7,
+        "ceiling": 796.4,
         "floor": 4,
         "history": [
           {
@@ -2518,14 +2680,44 @@
           },
           {
             "date": "2026-12-14",
+            "ceiling": 792,
+            "measured": 787.43,
+            "reason": "the fullscreen grip is a keyboard button"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 793.6,
+            "measured": 789.51,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
             "ceiling": 793.7,
             "measured": 789.66,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 795.9,
+            "measured": 791.9,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 796.1,
+            "measured": 792.04,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 796.4,
+            "measured": 792.33,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 198.9,
+        "ceiling": 199.6,
         "floor": 2,
         "history": [
           {
@@ -2781,8 +2973,20 @@
           },
           {
             "date": "2026-12-14",
-            "ceiling": 198.9,
-            "measured": 196.86,
+            "ceiling": 199,
+            "measured": 196.47,
+            "reason": "the fullscreen grip is a keyboard button"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 199.5,
+            "measured": 197.47,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 199.6,
+            "measured": 197.52,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
@@ -2791,7 +2995,7 @@
     "dist/auroradocs.min.css": {
       "maxBrotliRatio": 0.22,
       "gzip": {
-        "ceiling": 17.5,
+        "ceiling": 18,
         "floor": 0.5,
         "history": [
           {
@@ -2850,13 +3054,25 @@
           {
             "date": "2026-12-14",
             "ceiling": 17.5,
-            "measured": 16.93,
+            "measured": 16.92,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 17.8,
+            "measured": 17.29,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 18,
+            "measured": 17.42,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 15.2,
+        "ceiling": 15.5,
         "floor": 0.5,
         "history": [
           {
@@ -2905,11 +3121,29 @@
             "ceiling": 15.2,
             "measured": 13.8,
             "reason": "CMS dialog review: phone-width field layout, picker and compare styles, and the workflow panel in read-only"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 15.3,
+            "measured": 14.77,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 15.4,
+            "measured": 14.87,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 15.5,
+            "measured": 14.9,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "raw": {
-        "ceiling": 106,
+        "ceiling": 108.8,
         "floor": 1,
         "history": [
           {
@@ -3034,13 +3268,37 @@
           {
             "date": "2026-12-14",
             "ceiling": 106,
-            "measured": 104.99,
+            "measured": 104.96,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 108.2,
+            "measured": 106.97,
+            "reason": "the toast notifications and their styles"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 108.6,
+            "measured": 107.54,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 108.7,
+            "measured": 107.7,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 108.8,
+            "measured": 107.75,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 16,
+        "ceiling": 16.4,
         "floor": 0.4,
         "history": [
           {
@@ -3089,6 +3347,18 @@
             "ceiling": 16,
             "measured": 14.7,
             "reason": "CMS dialog review: phone-width field layout, picker and compare styles, and the workflow panel in read-only"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 16.3,
+            "measured": 15.82,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 16.4,
+            "measured": 15.92,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       }
@@ -3096,7 +3366,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 155.9,
+        "ceiling": 157.9,
         "floor": 1,
         "history": [
           {
@@ -3328,14 +3598,38 @@
           },
           {
             "date": "2026-12-14",
+            "ceiling": 155.7,
+            "measured": 154.66,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
             "ceiling": 155.9,
             "measured": 154.84,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 157.4,
+            "measured": 156.21,
+            "reason": "the toast notifications and their styles"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 157.7,
+            "measured": 156.66,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 157.9,
+            "measured": 156.85,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 125.6,
+        "ceiling": 127.2,
         "floor": 1,
         "history": [
           {
@@ -3549,14 +3843,38 @@
           },
           {
             "date": "2026-12-14",
+            "ceiling": 125.5,
+            "measured": 124.49,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
             "ceiling": 125.6,
             "measured": 124.6,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 126.8,
+            "measured": 125.61,
+            "reason": "the toast notifications and their styles"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 127,
+            "measured": 125.99,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 127.2,
+            "measured": 126.13,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "raw": {
-        "ceiling": 583.2,
+        "ceiling": 589.6,
         "floor": 2,
         "history": [
           {
@@ -3926,14 +4244,50 @@
           },
           {
             "date": "2026-12-14",
-            "ceiling": 583.2,
+            "ceiling": 578.5,
+            "measured": 575.98,
+            "reason": "the fullscreen grip is a keyboard button"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 582.5,
+            "measured": 580.38,
+            "reason": "the phone fullscreen fold gained the exit button"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 583,
             "measured": 580.9,
-            "reason": "the phone fullscreen batch at 360 px"
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 587.8,
+            "measured": 585.62,
+            "reason": "the toast notifications and their styles"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 588,
+            "measured": 585.91,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 589.2,
+            "measured": 587.18,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 589.6,
+            "measured": 587.54,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 137.2,
+        "ceiling": 138.9,
         "floor": 1,
         "history": [
           {
@@ -4159,8 +4513,32 @@
           },
           {
             "date": "2026-12-14",
+            "ceiling": 137,
+            "measured": 135.98,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
             "ceiling": 137.2,
             "measured": 136.14,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 138.5,
+            "measured": 137.32,
+            "reason": "the toast notifications and their styles"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 138.8,
+            "measured": 137.71,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 138.9,
+            "measured": 137.89,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
@@ -4169,7 +4547,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 155.9,
+        "ceiling": 157.9,
         "floor": 1,
         "history": [
           {
@@ -4395,14 +4773,38 @@
           },
           {
             "date": "2026-12-14",
+            "ceiling": 155.7,
+            "measured": 154.65,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
             "ceiling": 155.9,
             "measured": 154.84,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 157.4,
+            "measured": 156.21,
+            "reason": "the toast notifications and their styles"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 157.7,
+            "measured": 156.67,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 157.9,
+            "measured": 156.85,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 125.7,
+        "ceiling": 127.2,
         "floor": 1,
         "history": [
           {
@@ -4616,14 +5018,44 @@
           },
           {
             "date": "2026-12-14",
+            "ceiling": 125.5,
+            "measured": 124.44,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
             "ceiling": 125.7,
             "measured": 124.6,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 126.7,
+            "measured": 125.63,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 126.8,
+            "measured": 125.75,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 127.1,
+            "measured": 126,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 127.2,
+            "measured": 126.18,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "raw": {
-        "ceiling": 583.2,
+        "ceiling": 589.5,
         "floor": 2,
         "history": [
           {
@@ -5017,14 +5449,50 @@
           },
           {
             "date": "2026-12-14",
-            "ceiling": 583.2,
+            "ceiling": 578.5,
+            "measured": 575.93,
+            "reason": "the fullscreen grip is a keyboard button"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 582.5,
+            "measured": 580.32,
+            "reason": "the phone fullscreen fold gained the exit button"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 582.9,
             "measured": 580.85,
-            "reason": "the phone fullscreen batch at 360 px"
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 587.8,
+            "measured": 585.57,
+            "reason": "the toast notifications and their styles"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 587.9,
+            "measured": 585.85,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 589.2,
+            "measured": 587.13,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 589.5,
+            "measured": 587.48,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 137.2,
+        "ceiling": 138.9,
         "floor": 1,
         "history": [
           {
@@ -5256,8 +5724,32 @@
           },
           {
             "date": "2026-12-14",
+            "ceiling": 137,
+            "measured": 135.97,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
             "ceiling": 137.2,
             "measured": 136.13,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 138.5,
+            "measured": 137.31,
+            "reason": "the toast notifications and their styles"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 138.7,
+            "measured": 137.68,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 138.9,
+            "measured": 137.88,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
@@ -5266,7 +5758,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 148,
+        "ceiling": 150,
         "floor": 1,
         "history": [
           {
@@ -5498,14 +5990,38 @@
           },
           {
             "date": "2026-12-14",
+            "ceiling": 147.8,
+            "measured": 146.8,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
             "ceiling": 148,
             "measured": 146.98,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 149.5,
+            "measured": 148.35,
+            "reason": "the toast notifications and their styles"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 149.9,
+            "measured": 148.81,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 150,
+            "measured": 148.99,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 119.5,
+        "ceiling": 120.9,
         "floor": 1,
         "history": [
           {
@@ -5719,14 +6235,44 @@
           },
           {
             "date": "2026-12-14",
-            "ceiling": 119.5,
+            "ceiling": 118.8,
+            "measured": 117.28,
+            "reason": "the fullscreen grip is a keyboard button"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 119.2,
+            "measured": 118.15,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 119.3,
             "measured": 118.28,
-            "reason": "the phone fullscreen batch at 360 px"
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 120.6,
+            "measured": 119.36,
+            "reason": "the toast notifications and their styles"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 120.7,
+            "measured": 119.67,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 120.9,
+            "measured": 119.86,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "raw": {
-        "ceiling": 549.6,
+        "ceiling": 556,
         "floor": 2,
         "history": [
           {
@@ -6126,14 +6672,50 @@
           },
           {
             "date": "2026-12-14",
-            "ceiling": 549.6,
+            "ceiling": 545,
+            "measured": 542.38,
+            "reason": "the fullscreen grip is a keyboard button"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 549,
+            "measured": 546.78,
+            "reason": "the phone fullscreen fold gained the exit button"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 549.4,
             "measured": 547.31,
-            "reason": "the phone fullscreen batch at 360 px"
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 554.2,
+            "measured": 552.03,
+            "reason": "the toast notifications and their styles"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 554.4,
+            "measured": 552.31,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 555.6,
+            "measured": 553.58,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 556,
+            "measured": 553.94,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 130.5,
+        "ceiling": 132,
         "floor": 1,
         "history": [
           {
@@ -6365,9 +6947,39 @@
           },
           {
             "date": "2026-12-14",
-            "ceiling": 130.5,
+            "ceiling": 129.8,
+            "measured": 128.21,
+            "reason": "the fullscreen grip is a keyboard button"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 130.2,
+            "measured": 129.11,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 130.3,
             "measured": 129.27,
-            "reason": "the phone fullscreen batch at 360 px"
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 131.6,
+            "measured": 130.42,
+            "reason": "the toast notifications and their styles"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 131.9,
+            "measured": 130.8,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 132,
+            "measured": 130.98,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       }
@@ -6375,7 +6987,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 405,
+        "ceiling": 407,
         "floor": 2,
         "history": [
           {
@@ -6727,14 +7339,44 @@
           },
           {
             "date": "2026-12-14",
+            "ceiling": 404.2,
+            "measured": 401.57,
+            "reason": "the fullscreen grip is a keyboard button"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 404.8,
+            "measured": 402.73,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
             "ceiling": 405,
             "measured": 402.92,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 406.4,
+            "measured": 404.31,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 406.8,
+            "measured": 404.77,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 407,
+            "measured": 404.95,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 312.3,
+        "ceiling": 313.9,
         "floor": 2,
         "history": [
           {
@@ -7092,14 +7734,44 @@
           },
           {
             "date": "2026-12-14",
+            "ceiling": 312,
+            "measured": 309.25,
+            "reason": "the fullscreen grip is a keyboard button"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 312.2,
+            "measured": 310.18,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
             "ceiling": 312.3,
             "measured": 310.29,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 313.4,
+            "measured": 311.35,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 313.6,
+            "measured": 311.57,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 313.9,
+            "measured": 311.85,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "raw": {
-        "ceiling": 1552.6,
+        "ceiling": 1559,
         "floor": 4,
         "history": [
           {
@@ -7625,14 +8297,44 @@
           },
           {
             "date": "2026-12-14",
-            "ceiling": 1552.6,
+            "ceiling": 1548,
+            "measured": 1543.36,
+            "reason": "the fullscreen grip is a keyboard button"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 1551.8,
+            "measured": 1547.75,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 1552.3,
             "measured": 1548.28,
-            "reason": "the phone fullscreen batch at 360 px"
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 1557.5,
+            "measured": 1553,
+            "reason": "the toast notifications join the full build"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 1558.6,
+            "measured": 1554.56,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 1559,
+            "measured": 1554.92,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 344.8,
+        "ceiling": 346.6,
         "floor": 2,
         "history": [
           {
@@ -7972,8 +8674,44 @@
           },
           {
             "date": "2026-12-14",
+            "ceiling": 344.2,
+            "measured": 341.71,
+            "reason": "the fullscreen grip is a keyboard button"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 344.7,
+            "measured": 342.69,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
             "ceiling": 344.8,
             "measured": 342.79,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 345.9,
+            "measured": 343.83,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 346.1,
+            "measured": 344.03,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 346.3,
+            "measured": 344.29,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 346.6,
+            "measured": 344.52,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
@@ -7983,7 +8721,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 187.4,
+        "ceiling": 188.7,
         "floor": 2,
         "history": [
           {
@@ -8192,13 +8930,31 @@
           {
             "date": "2026-12-14",
             "ceiling": 187.4,
-            "measured": 185.37,
+            "measured": 185.32,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 188.4,
+            "measured": 186.4,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 188.6,
+            "measured": 186.56,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 188.7,
+            "measured": 186.67,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 160.7,
+        "ceiling": 161.8,
         "floor": 2,
         "history": [
           {
@@ -8388,8 +9144,32 @@
           },
           {
             "date": "2026-12-14",
+            "ceiling": 160.6,
+            "measured": 158.09,
+            "reason": "the fullscreen grip is a keyboard button"
+          },
+          {
+            "date": "2026-12-14",
             "ceiling": 160.7,
             "measured": 158.62,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 161.6,
+            "measured": 159.53,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 161.7,
+            "measured": 159.67,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 161.8,
+            "measured": 159.75,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
@@ -8403,7 +9183,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 100.4,
+        "ceiling": 101.7,
         "floor": 1.5,
         "history": [
           {
@@ -8581,14 +9361,38 @@
           },
           {
             "date": "2026-12-14",
+            "ceiling": 100.1,
+            "measured": 98.09,
+            "reason": "the fullscreen grip is a keyboard button"
+          },
+          {
+            "date": "2026-12-14",
             "ceiling": 100.4,
-            "measured": 98.89,
+            "measured": 98.85,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 101.5,
+            "measured": 99.92,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 101.6,
+            "measured": 100.08,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 101.7,
+            "measured": 100.19,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 83.9,
+        "ceiling": 85,
         "floor": 1.5,
         "history": [
           {
@@ -8742,15 +9546,39 @@
           },
           {
             "date": "2026-12-14",
+            "ceiling": 83.8,
+            "measured": 82.28,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
             "ceiling": 83.9,
             "measured": 82.31,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 84.8,
+            "measured": 83.22,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 84.9,
+            "measured": 83.36,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 85,
+            "measured": 83.44,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "maxFiles": 2,
       "wire": {
-        "ceiling": 99.8,
+        "ceiling": 100.9,
         "floor": 0.1,
         "history": [
           {
@@ -8797,9 +9625,33 @@
           },
           {
             "date": "2026-12-14",
-            "ceiling": 99.8,
-            "measured": 99.47,
-            "reason": "the phone fullscreen batch at 360 px"
+            "ceiling": 99.3,
+            "measured": 98.68,
+            "reason": "the fullscreen grip is a keyboard button"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 99.6,
+            "measured": 99.43,
+            "reason": "the fold, the exit button and the touch bar"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 100.7,
+            "measured": 100.5,
+            "reason": "the toast notifications and their styles in the core"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 100.8,
+            "measured": 100.67,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 100.9,
+            "measured": 100.78,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       }
@@ -8817,7 +9669,7 @@
         "plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
-        "ceiling": 139.9,
+        "ceiling": 141.2,
         "floor": 2,
         "history": [
           {
@@ -9019,14 +9871,38 @@
           },
           {
             "date": "2026-12-14",
+            "ceiling": 139.6,
+            "measured": 137.06,
+            "reason": "the fullscreen grip is a keyboard button"
+          },
+          {
+            "date": "2026-12-14",
             "ceiling": 139.9,
-            "measured": 137.86,
+            "measured": 137.81,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 140.9,
+            "measured": 138.89,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 141.1,
+            "measured": 139.05,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 141.2,
+            "measured": 139.16,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 119,
+        "ceiling": 120.1,
         "floor": 2,
         "history": [
           {
@@ -9217,14 +10093,26 @@
           {
             "date": "2026-12-14",
             "ceiling": 119,
-            "measured": 116.96,
+            "measured": 116.93,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 119.9,
+            "measured": 117.87,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 120.1,
+            "measured": 118.01,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "maxFiles": 10,
       "wire": {
-        "ceiling": 140.8,
+        "ceiling": 141.9,
         "floor": 0.1,
         "history": [
           {
@@ -9307,9 +10195,33 @@
           },
           {
             "date": "2026-12-14",
-            "ceiling": 140.8,
-            "measured": 140.49,
-            "reason": "the phone fullscreen batch at 360 px"
+            "ceiling": 140.3,
+            "measured": 139.7,
+            "reason": "the fullscreen grip is a keyboard button"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 140.7,
+            "measured": 140.45,
+            "reason": "the fold, the exit button and the touch bar"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 141.7,
+            "measured": 141.52,
+            "reason": "the toast notifications and their styles in the common set"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 141.8,
+            "measured": 141.69,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 141.9,
+            "measured": 141.79,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       }
@@ -9319,11 +10231,11 @@
     "maxMB": 4,
     "maxFiles": 330,
     "pluginPages": {
-      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. It is 137.5 KB with the fullscreen batch in the core.",
+      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core.",
       "maxPageKB": 12.3,
       "maxTotalKB": 695,
       "maxFiles": 6,
-      "wireKB": 137.5
+      "wireKB": 138.5
     },
     "pages": {
       "docs.html": {
@@ -9433,7 +10345,7 @@
       },
       "api.html": {
         "htmlKB": {
-          "ceiling": 131.5,
+          "ceiling": 131.3,
           "floor": 0.5,
           "history": [
             {
@@ -9705,13 +10617,25 @@
               "ceiling": 131.5,
               "measured": 130.11,
               "reason": "twelve new authoring plugins and the shared plugin styles"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 130.9,
+              "measured": 130.4,
+              "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 131.3,
+              "measured": 130.7,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
             }
           ]
         }
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 160.1,
+          "ceiling": 172.9,
           "floor": 0.5,
           "history": [
             {
@@ -10028,16 +10952,76 @@
             },
             {
               "date": "2026-12-14",
-              "ceiling": 160.1,
-              "measured": 159.34,
-              "reason": "the phone fullscreen batch at 360 px"
+              "ceiling": 158.5,
+              "measured": 157.5,
+              "reason": "the size report records the raised bundle ceilings"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 161,
+              "measured": 160.09,
+              "reason": "the size history table names the new ceilings"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 163,
+              "measured": 162.44,
+              "reason": "the size table records the new phone fullscreen ceilings"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 163.4,
+              "measured": 162.81,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 165.5,
+              "measured": 164.78,
+              "reason": "the size table records the toast ceilings"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 167.2,
+              "measured": 165.76,
+              "reason": "the size table records the toast ceilings"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 167.8,
+              "measured": 167.34,
+              "reason": "the size table records the theming ceilings"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 167.9,
+              "measured": 167.34,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 168.2,
+              "measured": 167.65,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 170.8,
+              "measured": 170.09,
+              "reason": "the size table records the toast live region ceilings"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 172.9,
+              "measured": 171.47,
+              "reason": "the size table records the relaxed toast ceilings"
             }
           ]
         }
       },
       "theming.html": {
         "htmlKB": {
-          "ceiling": 26.3,
+          "ceiling": 29.6,
           "floor": 0.3,
           "history": [
             {
@@ -10093,6 +11077,12 @@
               "ceiling": 26.3,
               "measured": 25.92,
               "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 29.6,
+              "measured": 29.12,
+              "reason": "the toast tokens and their contrast table"
             }
           ]
         }
@@ -10131,7 +11121,7 @@
       },
       "recipes.html": {
         "htmlKB": {
-          "ceiling": 19.5,
+          "ceiling": 18.7,
           "floor": 0.5,
           "history": [
             {
@@ -10169,13 +11159,19 @@
               "ceiling": 19.5,
               "measured": 18.14,
               "reason": "the authoring recipe paragraph and its example link"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 18.7,
+              "measured": 18.2,
+              "reason": "ratcheted to measured size plus the floor"
             }
           ]
         }
       },
       "examples.html": {
         "htmlKB": {
-          "ceiling": 55,
+          "ceiling": 55.6,
           "floor": 0.2,
           "history": [
             {
@@ -10261,6 +11257,18 @@
               "ceiling": 55,
               "measured": 53.9,
               "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 54.1,
+              "measured": 53.9,
+              "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 55.6,
+              "measured": 55.19,
+              "reason": "the gallery gains the toast example page"
             }
           ]
         }
@@ -10483,7 +11491,7 @@
       },
       "troubleshooting.html": {
         "htmlKB": {
-          "ceiling": 29.6,
+          "ceiling": 28.6,
           "floor": 0.3,
           "history": [
             {
@@ -10515,6 +11523,12 @@
               "ceiling": 29.6,
               "measured": 28.4,
               "reason": "the icon sprite transport, its inline map, the bounded preload, idle prefetch and the icon recovery surface"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 28.6,
+              "measured": 28.3,
+              "reason": "ratcheted to measured size plus the floor"
             }
           ]
         }
@@ -10749,7 +11763,7 @@
           ]
         },
         "maxFiles": 3,
-        "wireKB": 17.4
+        "wireKB": 17.9
       },
       "features.html": {
         "htmlKB": {
@@ -10803,7 +11817,7 @@
       },
       "options.html": {
         "htmlKB": {
-          "ceiling": 53,
+          "ceiling": 52.8,
           "floor": 0.5,
           "history": [
             {
@@ -10931,6 +11945,18 @@
               "ceiling": 53,
               "measured": 52.12,
               "reason": "CMS follow-up batch: host precondition and access checks, worker stop ledger, picker row validation, cap messages, button-mode CMS data"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 52.5,
+              "measured": 52,
+              "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 52.8,
+              "measured": 52.23,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
             }
           ]
         }
@@ -11019,7 +12045,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 332,
+          "ceiling": 333.9,
           "floor": 0.5,
           "history": [
             {
@@ -11726,8 +12752,26 @@
             },
             {
               "date": "2026-12-14",
-              "ceiling": 332,
-              "measured": 331.48,
+              "ceiling": 332.2,
+              "measured": 331.62,
+              "reason": "the changelog names the phone fullscreen batch"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 333.2,
+              "measured": 332.52,
+              "reason": "the changelog names the toast notifications"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 333.7,
+              "measured": 333.19,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 333.9,
+              "measured": 333.38,
               "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
             }
           ]
@@ -11779,7 +12823,7 @@
       },
       "developing.html": {
         "htmlKB": {
-          "ceiling": 40.5,
+          "ceiling": 40,
           "floor": 0.5,
           "history": [
             {
@@ -11877,6 +12921,12 @@
               "ceiling": 40.5,
               "measured": 39.4,
               "reason": "the developer guide now names og:image, the search page noindex and the 404 directive"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 40,
+              "measured": 39.5,
+              "reason": "ratcheted to measured size plus the floor"
             }
           ]
         }
@@ -12053,7 +13103,7 @@
       },
       "plugin-reference.html": {
         "htmlKB": {
-          "ceiling": 163.8,
+          "ceiling": 162.6,
           "floor": 0.5,
           "history": [
             {
@@ -12253,13 +13303,19 @@
               "ceiling": 163.8,
               "measured": 162.4,
               "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 162.6,
+              "measured": 162.1,
+              "reason": "ratcheted to measured size plus the floor"
             }
           ]
         }
       }
     },
-    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule. The ceiling is 273 KB with the fullscreen batch in the core.",
-    "exampleMaxKB": 273,
+    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule. The ceiling rose to 273 KB for the phone fullscreen strip, its exit button and the touch selection bar. The ceiling is 274.5 KB with the toast notifications in the core. The ceiling is 275 KB after the toast review.",
+    "exampleMaxKB": 275,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,
@@ -12383,7 +13439,7 @@
     },
     "docs/API.md": {
       "raw": {
-        "ceiling": 86,
+        "ceiling": 85.8,
         "floor": 1.5,
         "history": [
           {
@@ -12637,13 +13693,25 @@
             "ceiling": 86,
             "measured": 83.86,
             "reason": "Checklist plugin and the full toolbar name list in the docs"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 85.5,
+            "measured": 84,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 85.8,
+            "measured": 84.29,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       }
     },
     "index.html": {
       "raw": {
-        "ceiling": 29.8,
+        "ceiling": 29.6,
         "floor": 0.5,
         "history": [
           {
@@ -12723,13 +13791,31 @@
             "ceiling": 29.8,
             "measured": 28.35,
             "reason": "the twelve authoring plugin scripts the editor page loads"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 29.3,
+            "measured": 28.8,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 29.5,
+            "measured": 28.92,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 29.6,
+            "measured": 29.1,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       }
     },
     "docs/PLUGIN-REFERENCE.md": {
       "raw": {
-        "ceiling": 123.6,
+        "ceiling": 122.5,
         "floor": 1.5,
         "history": [
           {
@@ -12905,6 +13991,12 @@
             "ceiling": 123.6,
             "measured": 121.2,
             "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 122.5,
+            "measured": 121,
+            "reason": "ratcheted to measured size plus the floor"
           }
         ]
       }
@@ -12919,10 +14011,10 @@
     "totalBrotliKB": 158
   },
   "pack": {
-    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups, and to 445 files for the lorem ipsum plugin, its icon and its page. It moved to 11.7 MB and 455 files for the authoring follow-ups: citation locators, a chart that can be edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel, the folded email note, the example page with every dialog and the two checks for a narrow screen and a phone.",
+    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups, and to 445 files for the lorem ipsum plugin, its icon and its page. It moved to 11.8 MB for the toast live region, its check and the theme tokens, and to 455 files for the authoring follow-ups: citation locators, a chart that can be edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel, the folded email note, the example page with every dialog and the two checks for a narrow screen and a phone.",
     "maxPackedRatio": 0.3,
     "maxRatioSlack": 0.03,
-    "maxUnpackedMB": 11.7,
+    "maxUnpackedMB": 11.8,
     "maxMapKB": 2850,
     "maxFiles": 455
   },

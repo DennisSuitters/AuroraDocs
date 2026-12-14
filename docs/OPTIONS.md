@@ -45,7 +45,8 @@ const editor = await AuroraDocs.create('#editor', {
 | `persistUI` | `false` | Remember the ribbon tab, minimized state, pinned toolbar, theme, Quick Access list, hidden tabs and flat-toolbar layout per editor id. |
 | `mobileToolbar` | `'top'` | On phones: `'auto'` moves a top/bottom toolbar to a fixed bottom bar; `'bottom'` forces that; `'top'` keeps it. |
 | `touchSelection` | `true` on coarse pointers | Show the floating Format action above a touch selection. `false` leaves only the context menu. |
-| `selectionToolbar` | `true` | Show a small floating format bar above a non-collapsed selection on a fine pointer. |
+| `toasts` | `false` | Show `notify()` messages as corner toasts in the Toastr style instead of in the status bar. `true`, or `{ position: 'bottom-right', max: 4, timeOut: 4000 }`. |
+| `selectionToolbar` | `true` | Show a small floating format bar above a non-collapsed selection, on a touch screen or a fine pointer. |
 | `contextualTools` | `true` | Show a small table or link toolbar above the caret while it is inside one. |
 | `locked` | `false` | View-only lock: editing and the toolbar are disabled. Change at runtime with `setLocked()`. |
 | `contextMenu` | `true` | Enable the right-click menu. It only lists items for the clicked content. |

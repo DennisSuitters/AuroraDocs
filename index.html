@@ -114,6 +114,7 @@
       <li><a href="examples/image-resize.html">Image resize and rotate</a>: Resize with proportions locked, rotate in steps, and the resize/rotate API.</li>
       <li><a href="examples/auto-hide-toolbar.html">Auto-hide toolbar</a>: Show the toolbar on hover or focus, pin it open, and compare with an always-visible toolbar.</li>
       <li><a href="examples/collapsed-side-toolbar.html">Collapsed side toolbar</a>: A left or right toolbar as a narrow Tools rail that opens the full bar as a panel.</li>
+      <li><a href="examples/toasts.html">Toast notifications</a>: Corner toasts for a success, information, warning and error message, each with its own colour and a close button.</li>
       <li><a href="examples/track-changes.html">Track changes</a>: Record typed and deleted text as insertions and deletions, then accept or reject them.</li>
       <li><a href="examples/todo-list.html">TODO list</a>: A task list with real checkboxes; a ticked item is struck through and the tick is saved in the HTML, so a published page needs no script and no backend change.</li>
       <li><a href="examples/image-slots.html">Image slots</a>: Clickable picture slots that a snippet or template can mark.</li>
@@ -178,9 +179,10 @@
   persistUI: false,               // remember the active ribbon tab, minimized state, pinned toolbar, theme, Quick Access and hidden tabs
   mobileToolbar: 'top',           // phones: 'auto' moves a top/bottom toolbar to a fixed bottom bar, 'bottom' forces it, 'top' keeps it
   toolbarOverflow: 'auto',        // 'auto' folds trailing commands into More on narrow widths; 'wrap' keeps every row
-  selectionToolbar: true,         // compact format bar above a desktop selection
+  selectionToolbar: true,         // compact format bar above a selection, on a touch or a fine pointer
   contextualTools: true,          // table and link tools above the caret
   touchSelection: true,           // floating Format action above a touch selection (true by default on coarse pointers)
+  toasts: false,                  // true, or { position: 'bottom-right', max: 4, timeOut: 4000 }: notify() messages as corner toasts, not status text
   locked: false,                  // view only: no editing, no toolbar, only Print and Full screen in the context menu
   contextMenu: true,              // right-click menu; it lists only items for the clicked content
 

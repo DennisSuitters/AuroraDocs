@@ -261,6 +261,7 @@
     persistUI: false,           // remember the active ribbon tab, minimized state, pinned toolbar and toolbar layout per editor id
     mobileToolbar: 'top',       // 'top' | 'bottom' | 'auto': on phones, auto moves the toolbar below the text
     touchSelection: true,       // on a coarse pointer, a floating Format action above a selection opens the context menu as a bottom sheet
+    toasts: false,              // true, or { position: 'bottom-right', max: 4, timeOut: 4000 }: notify() messages appear as corner toasts (the Toastr style) instead of the status bar
     toolbarStyle: 'icons',      // with toolbarMenus: 'icons' shows each menu as an icon button; 'text' shows a text menu row (underlined access key, Alt+key opens it).
     locked: false,              // view only: no editing, no toolbar (it cannot be shown), and the context menu offers only print and fullscreen. Set at init or with setLocked().
     features: {},               // feature toggles, e.g. {strike: false, video: false}. Default: all on.
@@ -8088,6 +8089,152 @@
     setTimeout(function () { btn.classList.remove('aurora-cmd-error'); }, 1200);
   };
 
+  /* ---------- toast notifications (options.toasts) ---------- */
+
+  // One stack for the whole page: two editors that toast at the same time would otherwise draw two
+  // card piles in the same corner, on top of each other. The cards are held in one list, oldest
+  // first, so the cap, a close, a timeout and destroy() all take a card off the same way.
+  var toastHost = null;
+  var toastLive = null;
+  var toastItems = [];   // { el, timer, owner, gone }
+
+  /** The option as one shape, so a plain `true` and a full object behave the same. */
+  function toastConfig(value) {
+    var cfg = value && typeof value === 'object' ? value : {};
+    return {
+      position: cfg.position === 'bottom-right' ? 'bottom-right' : 'top-right',
+      max: typeof cfg.max === 'number' && cfg.max > 0 ? Math.min(cfg.max, 6) : 4,
+      timeOut: typeof cfg.timeOut === 'number' ? cfg.timeOut : 4000
+    };
+  }
+
+  /** `ok` is Toastr's success; anything unknown is information, as the status bar treats it. */
+  function toastKind(type) {
+    if (type === 'ok') return 'success';
+    if (type === 'warning' || type === 'error') return type;
+    return 'info';
+  }
+
+  /**
+   * The announcement channel: one visually hidden live region for the whole page. A screen reader
+   * announces a change inside a region it already knows; a region inserted together with its text
+   * is often not announced at all. So the region is made first (at create() when the option is on,
+   * or on the first message), and only its text changes later.
+   */
+  function toastLiveRegion() {
+    if (toastLive && toastLive.isConnected) return toastLive;
+    toastLive = make('div', {
+      class: 'aurora-toasts-live', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true'
+    });
+    document.body.appendChild(toastLive);
+    return toastLive;
+  }
+
+  function toastAnnounce(text) {
+    var live = toastLiveRegion();
+    // A separate task, so the region exists on the page before its content changes.
+    setTimeout(function () { live.textContent = text; }, 60);
+  }
+
+  function trimToastHost() {
+    if (toastHost && !toastHost.children.length) {
+      if (toastHost.parentNode) toastHost.parentNode.removeChild(toastHost);
+      toastHost = null;
+    }
+  }
+
+  function toastContainer(position) {
+    if (toastHost && !toastHost.isConnected) toastHost = null;
+    if (!toastHost) {
+      toastHost = make('div', { class: 'aurora-toasts' });
+      document.body.appendChild(toastHost);
+    }
+    toastHost.classList.toggle('aurora-toasts-bottom', position === 'bottom-right');
+    return toastHost;
+  }
+
+  /** Takes one card off the stack: its timer and its node, then the stack if that was the last one. */
+  function dropToast(item) {
+    if (item.gone) return;
+    item.gone = true;
+    clearTimeout(item.timer);
+    if (item.el.parentNode) item.el.parentNode.removeChild(item.el);
+    var i = toastItems.indexOf(item);
+    if (i >= 0) toastItems.splice(i, 1);
+    trimToastHost();
+  }
+
+  /**
+   * Adds one corner toast. The look follows Toastr: a coloured card, an icon, the message and a
+   * close button, stacked in the corner and gone after its timeout. `0` keeps it until it is
+   * closed, as Toastr does. No message is ever inserted as HTML.
+   */
+  P._showToast = function (message, type, timeout) {
+    if (this._destroyed || typeof document === 'undefined' || !document.body) return null;
+    var self = this;
+    var cfg = toastConfig(this.options.toasts);
+    var host = toastContainer(cfg.position);
+    // The stack sets its own theme colours: it sits on <body>, so it cannot read the editor's root.
+    var theme = this.themeName();
+    host.classList.toggle('aurora-theme-dark', theme === 'dark');
+    host.classList.toggle('aurora-theme-hc', theme === 'hc');
+    var kind = toastKind(type);
+    var text = String(message == null ? '' : message);
+    // The card is the picture, not the announcement: the live region above speaks the message, so the
+    // card carries no role of its own and a message is never read twice.
+    var toast = make('div', { class: 'aurora-toast aurora-toast-' + kind });
+    toast.appendChild(make('span', {
+      class: 'aurora-toast-icon', 'aria-hidden': 'true',
+      text: kind === 'success' ? '\u2713' : kind === 'info' ? 'i' : '!'
+    }));
+    toast.appendChild(make('span', { class: 'aurora-toast-text', text: text }));
+    var close = make('button', { type: 'button', class: 'aurora-toast-close', 'aria-label': this.t('close') },
+      [make('span', { text: '\u00d7', 'aria-hidden': 'true' })]);
+    toast.appendChild(close);
+    var item = { el: toast, timer: 0, owner: this, gone: false };
+    toastItems.push(item);
+    var wait = timeout === undefined ? cfg.timeOut : timeout;
+    // A card that is going away waits for its fade, then leaves through the one drop path.
+    var dismiss = function () {
+      if (item.gone) return;
+      clearTimeout(item.timer);
+      toast.classList.add('aurora-toast-out');
+      setTimeout(function () { dropToast(item); }, 160);
+    };
+    var arm = function () { if (wait > 0 && !item.gone) item.timer = setTimeout(dismiss, wait); };
+    var hold = function () { clearTimeout(item.timer); };
+    close.addEventListener('click', dismiss);
+    toast.addEventListener('mouseenter', hold);
+    toast.addEventListener('mouseleave', arm);
+    toast.addEventListener('focusin', hold);
+    toast.addEventListener('focusout', arm);
+    host.appendChild(toast);
+    toastAnnounce(text);
+    // A full stack pushes its oldest card out, so a page in a loop cannot bury itself.
+    while (toastItems.length > cfg.max) dropToast(toastItems[0]);
+    arm();
+    if (!this._toastCleanup) {
+      this._toastCleanup = true;
+      this.on('destroy', function () {
+        toastItems.slice().forEach(function (it) { if (it.owner === self) dropToast(it); });
+      });
+    }
+    return toast;
+  };
+
+  var _origNotify = P.notify;
+  /**
+   * With `toasts` on, a message is a corner toast instead of text in the status bar. Without it the
+   * status bar keeps the message, exactly as before, so nothing changes for a page that has not
+   * asked for toasts. A destroyed editor drops the message either way: there is nothing to show it
+   * on, and the status bar nodes are gone with the root.
+   */
+  P.notify = function (message, type, timeout) {
+    if (this._destroyed) return;
+    if (this.options.toasts) return this._showToast(message, type, timeout);
+    return _origNotify.call(this, message, type, timeout);
+  };
+
   P._returnToolbarFocus = function () {
     var self = this;
     setTimeout(function () {
@@ -9955,6 +10102,8 @@
     this._setupSelectionToolbar();
     this._setupContextTools();
     this._setupIconRecovery();
+    // In place before the first card, so the region is not new when the message arrives.
+    if (this.options.toasts) toastLiveRegion();
   };
   AuroraDocs.loadCodeMirror = loadCodeMirror;
 })(window.AuroraDocs);

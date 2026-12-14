@@ -804,7 +804,10 @@ When the panel runs out of width, whole groups move into a **More** flyout rathe
   screen, and `contextualTools: true` shows row and column actions over a table cell or edit/unlink
   actions over a link on a fine pointer. Set either to `false` to turn it off. The bottom bar respects
   `env(safe-area-inset-bottom)`. Set `ribbon: { autoMinimize: true }` to start a ribbon collapsed on
-  a phone-width viewport, leaving the tab strip visible.
+  a phone-width viewport, leaving the tab strip visible. With `toasts: true` (or
+  `{ position, max, timeOut }`) the messages from `notify()` appear as corner cards in the Toastr
+  style instead of in the status bar: a coloured card with an icon, a close button and a timeout, up
+  to `max` at a time. The cards are the editor's own code, so the page needs no jQuery.
 
 Code view and read-only states are visible on the bar: a mode chip names the state, the code
   button's label becomes **Visual view** while code is active, and commands that cannot run are
