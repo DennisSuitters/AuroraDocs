@@ -168,25 +168,36 @@ try {
   check('a message is inserted as text, not HTML', markup.tags === 0 && markup.text === '<b>not bold</b>',
     JSON.stringify(markup));
 
-  // Another editor on the same page shares the one stack, and timeOut: 300 takes its card away.
-  const shared = await p.evaluate(async () => {
-    const before = document.querySelectorAll('.aurora-toasts').length;
+  // Another editor in the other corner gets a stack of its own: the cards that were already in the
+  // top corner stay there, and only the new corner takes the new card. timeOut: 300 then takes that
+  // card away without touching the other corner.
+  const split = await p.evaluate(async () => {
+    const textsIn = (host) => host ? [...host.querySelectorAll('.aurora-toast-text')].map((n) => n.textContent) : null;
+    const stackOf = (bottom) => [...document.querySelectorAll('.aurora-toasts')]
+      .find((h) => h.classList.contains('aurora-toasts-bottom') === bottom) || null;
+    const topBefore = textsIn(stackOf(false));
     window.two.notify('Other editor', 'ok');
     await new Promise((r) => setTimeout(r, 60));
-    const host = document.querySelector('.aurora-toasts');
-    return { hosts: document.querySelectorAll('.aurora-toasts').length, before: before,
-      bottom: host.classList.contains('aurora-toasts-bottom'),
-      total: document.querySelectorAll('.aurora-toast').length };
+    const top = stackOf(false), bottom = stackOf(true);
+    return {
+      hosts: document.querySelectorAll('.aurora-toasts').length,
+      topBefore, top: textsIn(top), bottom: textsIn(bottom),
+      bottomBox: bottom ? bottom.getBoundingClientRect() : null
+    };
   });
-  check('two editors share one stack, and the position option moves it', shared.hosts === 1 &&
-    shared.bottom === true && shared.total >= 3, JSON.stringify(shared));
+  check('a second editor in the other corner keeps its own stack, and the top cards do not move',
+    split.hosts === 2 && split.topBefore && split.topBefore.join('|') === 'Message 3|<b>not bold</b>' &&
+    split.top && split.top.join('|') === split.topBefore.join('|') && split.bottom &&
+    split.bottom.join('|') === 'Other editor' && !!split.bottomBox && split.bottomBox.top > 100,
+    JSON.stringify(split));
   await p.waitForTimeout(600);
   const timed = await p.evaluate(() => ({
-    count: document.querySelectorAll('.aurora-toast').length,
-    texts: [...document.querySelectorAll('.aurora-toast-text')].map((n) => n.textContent)
+    texts: [...document.querySelectorAll('.aurora-toast-text')].map((n) => n.textContent),
+    hosts: document.querySelectorAll('.aurora-toasts').length
   }));
-  check('a card goes away by itself after its timeout', timed.texts.indexOf('Other editor') < 0,
-    JSON.stringify(timed));
+  check('a card goes away after its timeout, and its empty corner leaves with it',
+    timed.texts.indexOf('Other editor') < 0 && timed.hosts === 1 &&
+    timed.texts.join('|') === 'Message 3|<b>not bold</b>', JSON.stringify(timed));
 
   // Nothing is left behind by a destroyed editor.
   const gone = await p.evaluate(async () => {

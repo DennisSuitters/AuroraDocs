@@ -8091,12 +8091,12 @@
 
   /* ---------- toast notifications (options.toasts) ---------- */
 
-  // One stack for the whole page: two editors that toast at the same time would otherwise draw two
-  // card piles in the same corner, on top of each other. The cards are held in one list, oldest
-  // first, so the cap, a close, a timeout and destroy() all take a card off the same way.
-  var toastHost = null;
+  // One stack per corner: two editors that use the same corner share that pile, and an editor in the
+  // other corner keeps its own, so neither one moves the other's cards. The cards are held in one
+  // list, oldest first, so the cap, a close, a timeout and destroy() all take a card off the same way.
+  var toastHosts = {};   // position -> stack node
   var toastLive = null;
-  var toastItems = [];   // { el, timer, owner, gone }
+  var toastItems = [];   // { el, timer, owner, gone, position }
 
   /** The option as one shape, so a plain `true` and a full object behave the same. */
   function toastConfig(value) {
@@ -8139,29 +8139,31 @@
     }, 60);
   }
 
+  /** The stack for one corner. Editors in the same corner share it; the other corner has its own. */
   function toastContainer(position) {
-    if (toastHost && !toastHost.isConnected) toastHost = null;
-    if (!toastHost) {
-      toastHost = make('div', { class: 'aurora-toasts' });
-      // First in the page, not last: the editor keeps Tab for indentation, so a card at the end of
-      // <body> could never be reached by Tab. Here Tab meets the close button before the editor.
-      document.body.insertBefore(toastHost, document.body.firstChild);
-    }
-    toastHost.classList.toggle('aurora-toasts-bottom', position === 'bottom-right');
-    return toastHost;
+    var host = toastHosts[position];
+    if (host && host.isConnected) return host;
+    host = make('div', { class: 'aurora-toasts' });
+    if (position === 'bottom-right') host.classList.add('aurora-toasts-bottom');
+    // First in the page, not last: the editor keeps Tab for indentation, so a card at the end of
+    // <body> could never be reached by Tab. Here Tab meets the close button before the editor.
+    document.body.insertBefore(host, document.body.firstChild);
+    toastHosts[position] = host;
+    return host;
   }
 
-  /** Takes one card off the stack: its timer and its node, then the stack if that was the last one. */
+  /** Takes one card off its stack: its timer and its node, then that stack if it was the last one. */
   function dropToast(item) {
     if (item.gone) return;
     item.gone = true;
     clearTimeout(item.timer);
-    if (item.el.parentNode) item.el.parentNode.removeChild(item.el);
+    item.el.remove();
     var i = toastItems.indexOf(item);
     if (i >= 0) toastItems.splice(i, 1);
-    if (toastHost && !toastHost.children.length) {
-      if (toastHost.parentNode) toastHost.parentNode.removeChild(toastHost);
-      toastHost = null;
+    var host = toastHosts[item.position];
+    if (host && !host.children.length) {
+      host.remove();
+      toastHosts[item.position] = null;
     }
   }
 
@@ -8194,7 +8196,7 @@
     var close = make('button', { type: 'button', class: 'aurora-toast-close', 'aria-label': this.t('close') },
       [make('span', { text: '\u00d7', 'aria-hidden': 'true' })]);
     toast.appendChild(close);
-    var item = { el: toast, timer: 0, owner: this, gone: false };
+    var item = { el: toast, timer: 0, owner: this, gone: false, position: cfg.position };
     toastItems.push(item);
     var wait = timeout === undefined ? cfg.timeOut : timeout;
     // A card that is going away waits for its fade, then leaves through the one drop path.
@@ -8213,8 +8215,10 @@
     toast.addEventListener('focusout', arm);
     host.appendChild(toast);
     toastAnnounce(text);
-    // A full stack pushes its oldest card out, so a page in a loop cannot bury itself.
-    while (toastItems.length > cfg.max) dropToast(toastItems[0]);
+    // A full corner pushes its own oldest card out, so a page in a loop cannot bury itself. A card
+    // in the other corner belongs to another editor and stays.
+    var mine = toastItems.filter(function (it) { return it.position === cfg.position; });
+    while (mine.length > cfg.max) dropToast(mine.shift());
     arm();
     if (!this._toastCleanup) {
       this._toastCleanup = true;
