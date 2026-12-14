@@ -8118,35 +8118,33 @@
    * The announcement channel: one visually hidden live region for the whole page. A screen reader
    * announces a change inside a region it already knows; a region inserted together with its text
    * is often not announced at all. So the region is made first (at create() when the option is on,
-   * or on the first message), and only its text changes later.
+   * or on the first message), and only its content changes later. Each message is a new line, not a
+   * replacement: two messages in the same moment would otherwise leave only the second one spoken.
    */
   function toastLiveRegion() {
     if (toastLive && toastLive.isConnected) return toastLive;
-    toastLive = make('div', {
-      class: 'aurora-toasts-live', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true'
-    });
-    document.body.appendChild(toastLive);
+    toastLive = make('div', { class: 'aurora-toasts-live', role: 'status', 'aria-live': 'polite' });
+    document.body.insertBefore(toastLive, document.body.firstChild);
     return toastLive;
   }
 
   function toastAnnounce(text) {
     var live = toastLiveRegion();
     // A separate task, so the region exists on the page before its content changes.
-    setTimeout(function () { live.textContent = text; }, 60);
-  }
-
-  function trimToastHost() {
-    if (toastHost && !toastHost.children.length) {
-      if (toastHost.parentNode) toastHost.parentNode.removeChild(toastHost);
-      toastHost = null;
-    }
+    setTimeout(function () {
+      live.appendChild(make('div', { text: text }));
+      // Three recent lines are enough to read the burst; older ones leave the page silently.
+      while (live.children.length > 3) live.removeChild(live.firstElementChild);
+    }, 60);
   }
 
   function toastContainer(position) {
     if (toastHost && !toastHost.isConnected) toastHost = null;
     if (!toastHost) {
       toastHost = make('div', { class: 'aurora-toasts' });
-      document.body.appendChild(toastHost);
+      // First in the page, not last: the editor keeps Tab for indentation, so a card at the end of
+      // <body> could never be reached by Tab. Here Tab meets the close button before the editor.
+      document.body.insertBefore(toastHost, document.body.firstChild);
     }
     toastHost.classList.toggle('aurora-toasts-bottom', position === 'bottom-right');
     return toastHost;
@@ -8160,7 +8158,10 @@
     if (item.el.parentNode) item.el.parentNode.removeChild(item.el);
     var i = toastItems.indexOf(item);
     if (i >= 0) toastItems.splice(i, 1);
-    trimToastHost();
+    if (toastHost && !toastHost.children.length) {
+      if (toastHost.parentNode) toastHost.parentNode.removeChild(toastHost);
+      toastHost = null;
+    }
   }
 
   /**
@@ -8182,6 +8183,8 @@
     // The card is the picture, not the announcement: the live region above speaks the message, so the
     // card carries no role of its own and a message is never read twice.
     var toast = make('div', { class: 'aurora-toast aurora-toast-' + kind });
+    // A right-to-left editor keeps its cards right-to-left, whatever the page around it sets.
+    if (getComputedStyle(this.root).direction === 'rtl') toast.setAttribute('dir', 'rtl');
     toast.appendChild(make('span', {
       class: 'aurora-toast-icon', 'aria-hidden': 'true',
       text: kind === 'success' ? '\u2713' : kind === 'info' ? 'i' : '!'

@@ -11,6 +11,7 @@ run before a release, and the record of what the automation does and does not pr
 | Every toolbar button is exposed | `test/a11y-live.mjs`, `test/a11y-dialogs.mjs` | Buttons have an accessible name, `aria-disabled` follows state, and the limit warning is announced once through a polite status region. |
 | Keyboard-only operation | `test/cross-browser.mjs`, `test/a11y-dialogs.mjs` | Tab order reaches the toolbar and content, Escape closes a dialog, focus returns to the trigger, shortcuts work without a mouse. |
 | Live-region behaviour | `test/drafts.mjs`, `test/a11y-live.mjs` | The draft banner is `role="status"`, and status messages do not steal focus. |
+| Toast announcements | `test/toasts.mjs` | One polite region holds a line per message, so two in the same moment are both there; the close button is named, sits before the editor in the page, and a card never moves the focus. |
 
 Automation cannot hear what a screen reader actually says, cannot judge whether announcements arrive
 in a useful order, and cannot test a virtual cursor. The pass below covers that.
@@ -29,6 +30,8 @@ Run with the mouse unplugged, at 200% zoom.
    reachable and the banner is announced.
 6. In the content, select text and press `Mod+B`, `Mod+I`, `Mod+K`. The link dialog opens with focus
    in the URL field.
+7. With `toasts: true`, trigger a message and press Shift+Tab from the first control on the page:
+   focus reaches the card's button, named Close, and Enter closes the card.
 
 ## Screen readers
 
@@ -40,6 +43,8 @@ Run with the mouse unplugged, at 200% zoom.
 4. Type a sentence; NVDA should read the text as it is typed, without reading toolbar labels.
 5. Trigger the character limit (paste a large document) and confirm the warning is announced once,
    not on every keystroke.
+6. With `toasts: true`, save the document: the confirmation is spoken once, and a second message
+   right after it is spoken too, without cutting the first one off.
 
 ### VoiceOver with Safari (macOS)
 

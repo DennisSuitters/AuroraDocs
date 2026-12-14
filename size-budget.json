@@ -3143,7 +3143,7 @@
         ]
       },
       "raw": {
-        "ceiling": 108.8,
+        "ceiling": 108.9,
         "floor": 1,
         "history": [
           {
@@ -3294,6 +3294,12 @@
             "ceiling": 108.8,
             "measured": 107.75,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 108.9,
+            "measured": 107.82,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
@@ -3366,7 +3372,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 157.9,
+        "ceiling": 158.2,
         "floor": 1,
         "history": [
           {
@@ -3625,11 +3631,23 @@
             "ceiling": 157.9,
             "measured": 156.85,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 158.1,
+            "measured": 157.06,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 158.2,
+            "measured": 157.14,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 127.2,
+        "ceiling": 127.5,
         "floor": 1,
         "history": [
           {
@@ -3870,11 +3888,23 @@
             "ceiling": 127.2,
             "measured": 126.13,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 127.4,
+            "measured": 126.39,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 127.5,
+            "measured": 126.4,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "raw": {
-        "ceiling": 589.6,
+        "ceiling": 590.4,
         "floor": 2,
         "history": [
           {
@@ -4283,11 +4313,23 @@
             "ceiling": 589.6,
             "measured": 587.54,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 590.1,
+            "measured": 588.09,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 590.4,
+            "measured": 588.3,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 138.9,
+        "ceiling": 139.2,
         "floor": 1,
         "history": [
           {
@@ -4540,6 +4582,18 @@
             "ceiling": 138.9,
             "measured": 137.89,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 139.1,
+            "measured": 138.07,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 139.2,
+            "measured": 138.13,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       }
@@ -4547,7 +4601,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 157.9,
+        "ceiling": 158.2,
         "floor": 1,
         "history": [
           {
@@ -4800,11 +4854,23 @@
             "ceiling": 157.9,
             "measured": 156.85,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 158.1,
+            "measured": 157.06,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 158.2,
+            "measured": 157.14,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 127.2,
+        "ceiling": 127.4,
         "floor": 1,
         "history": [
           {
@@ -5051,11 +5117,17 @@
             "ceiling": 127.2,
             "measured": 126.18,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 127.4,
+            "measured": 126.33,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "raw": {
-        "ceiling": 589.5,
+        "ceiling": 590.3,
         "floor": 2,
         "history": [
           {
@@ -5488,11 +5560,23 @@
             "ceiling": 589.5,
             "measured": 587.48,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 590.1,
+            "measured": 588.03,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 590.3,
+            "measured": 588.25,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 138.9,
+        "ceiling": 139.2,
         "floor": 1,
         "history": [
           {
@@ -5751,6 +5835,18 @@
             "ceiling": 138.9,
             "measured": 137.88,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 139.1,
+            "measured": 138.06,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 139.2,
+            "measured": 138.12,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       }
@@ -5758,7 +5854,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 150,
+        "ceiling": 150.3,
         "floor": 1,
         "history": [
           {
@@ -6017,11 +6113,17 @@
             "ceiling": 150,
             "measured": 148.99,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 150.3,
+            "measured": 149.21,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 120.9,
+        "ceiling": 121.2,
         "floor": 1,
         "history": [
           {
@@ -6268,11 +6370,23 @@
             "ceiling": 120.9,
             "measured": 119.86,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 121,
+            "measured": 119.99,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 121.2,
+            "measured": 120.1,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "raw": {
-        "ceiling": 556,
+        "ceiling": 556.8,
         "floor": 2,
         "history": [
           {
@@ -6711,11 +6825,23 @@
             "ceiling": 556,
             "measured": 553.94,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 556.5,
+            "measured": 554.49,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 556.8,
+            "measured": 554.71,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 132,
+        "ceiling": 132.3,
         "floor": 1,
         "history": [
           {
@@ -6980,6 +7106,18 @@
             "ceiling": 132,
             "measured": 130.98,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 132.2,
+            "measured": 131.17,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 132.3,
+            "measured": 131.24,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       }
@@ -6987,7 +7125,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 407,
+        "ceiling": 407.3,
         "floor": 2,
         "history": [
           {
@@ -7372,11 +7510,23 @@
             "ceiling": 407,
             "measured": 404.95,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 407.2,
+            "measured": 405.16,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 407.3,
+            "measured": 405.25,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 313.9,
+        "ceiling": 314.1,
         "floor": 2,
         "history": [
           {
@@ -7767,11 +7917,23 @@
             "ceiling": 313.9,
             "measured": 311.85,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 314,
+            "measured": 311.98,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 314.1,
+            "measured": 312.08,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "raw": {
-        "ceiling": 1559,
+        "ceiling": 1559.7,
         "floor": 4,
         "history": [
           {
@@ -8330,11 +8492,23 @@
             "ceiling": 1559,
             "measured": 1554.92,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 1559.5,
+            "measured": 1555.46,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 1559.7,
+            "measured": 1555.68,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 346.6,
+        "ceiling": 346.7,
         "floor": 2,
         "history": [
           {
@@ -8713,6 +8887,12 @@
             "ceiling": 346.6,
             "measured": 344.52,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 346.7,
+            "measured": 344.62,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       }
@@ -8721,7 +8901,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 188.7,
+        "ceiling": 188.8,
         "floor": 2,
         "history": [
           {
@@ -8949,6 +9129,12 @@
             "date": "2026-12-14",
             "ceiling": 188.7,
             "measured": 186.67,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 188.8,
+            "measured": 186.72,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
@@ -9183,7 +9369,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 101.7,
+        "ceiling": 101.8,
         "floor": 1.5,
         "history": [
           {
@@ -9388,6 +9574,12 @@
             "ceiling": 101.7,
             "measured": 100.19,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 101.8,
+            "measured": 100.24,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
@@ -9578,7 +9770,7 @@
       },
       "maxFiles": 2,
       "wire": {
-        "ceiling": 100.9,
+        "ceiling": 101,
         "floor": 0.1,
         "history": [
           {
@@ -9652,6 +9844,12 @@
             "ceiling": 100.9,
             "measured": 100.78,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 101,
+            "measured": 100.83,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       }
@@ -9669,7 +9867,7 @@
         "plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
-        "ceiling": 141.2,
+        "ceiling": 141.3,
         "floor": 2,
         "history": [
           {
@@ -9898,11 +10096,17 @@
             "ceiling": 141.2,
             "measured": 139.16,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 141.3,
+            "measured": 139.21,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 120.1,
+        "ceiling": 120.2,
         "floor": 2,
         "history": [
           {
@@ -10107,12 +10311,18 @@
             "ceiling": 120.1,
             "measured": 118.01,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 120.2,
+            "measured": 118.1,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "maxFiles": 10,
       "wire": {
-        "ceiling": 141.9,
+        "ceiling": 142,
         "floor": 0.1,
         "history": [
           {
@@ -10222,6 +10432,12 @@
             "ceiling": 141.9,
             "measured": 141.79,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 142,
+            "measured": 141.84,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       }
@@ -10241,7 +10457,7 @@
       "docs.html": {
         "$comment": "The guide reproduces the README and the generated size block, so it grows when the documentation does: 60 KB for the history's version and commit columns, 61 for the ratchet rule and CI changes, 62 for the two-probe weekly run, the documentation-only job and the timing trend. It was raised to 63 once for the ratchet's coverage, the parallel suite and the flake trend and brought back to 62 by compressing those paragraphs: the budget is a page weight, not a place to put the prose that did not fit.",
         "htmlKB": {
-          "ceiling": 71.5,
+          "ceiling": 71.6,
           "floor": 0.5,
           "history": [
             {
@@ -10339,13 +10555,19 @@
               "ceiling": 71.5,
               "measured": 70.1,
               "reason": "each demo's setup source, the scripts it loads and a copy button in the gallery; the dialog form-styling note in the docs"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 71.6,
+              "measured": 71.03,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
             }
           ]
         }
       },
       "api.html": {
         "htmlKB": {
-          "ceiling": 131.3,
+          "ceiling": 132,
           "floor": 0.5,
           "history": [
             {
@@ -10629,13 +10851,31 @@
               "ceiling": 131.3,
               "measured": 130.7,
               "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 131.6,
+              "measured": 131.08,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 131.8,
+              "measured": 131.27,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 132,
+              "measured": 131.43,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
             }
           ]
         }
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 172.9,
+          "ceiling": 175.9,
           "floor": 0.5,
           "history": [
             {
@@ -11015,6 +11255,30 @@
               "ceiling": 172.9,
               "measured": 171.47,
               "reason": "the size table records the relaxed toast ceilings"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 173.6,
+              "measured": 173.04,
+              "reason": "the size table records the toast checks"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 173.8,
+              "measured": 173.22,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 174.4,
+              "measured": 174.41,
+              "reason": "the size table records the RTL toast check"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 175.9,
+              "measured": 174.41,
+              "reason": "the size table records the RTL toast check"
             }
           ]
         }
@@ -11609,7 +11873,7 @@
       },
       "a11y.html": {
         "htmlKB": {
-          "ceiling": 13.5,
+          "ceiling": 13.9,
           "floor": 0.2,
           "history": [
             {
@@ -11641,6 +11905,12 @@
               "ceiling": 13.5,
               "measured": 13.11,
               "reason": "the markup profiles and the moved plugin sections"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 13.9,
+              "measured": 13.61,
+              "reason": "the toast announcement check joins the page"
             }
           ]
         }
@@ -12045,7 +12315,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 333.9,
+          "ceiling": 334.3,
           "floor": 0.5,
           "history": [
             {
@@ -12773,6 +13043,18 @@
               "ceiling": 333.9,
               "measured": 333.38,
               "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 334.2,
+              "measured": 333.61,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 334.3,
+              "measured": 333.72,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
             }
           ]
         }
@@ -13439,7 +13721,7 @@
     },
     "docs/API.md": {
       "raw": {
-        "ceiling": 85.8,
+        "ceiling": 86.5,
         "floor": 1.5,
         "history": [
           {
@@ -13704,6 +13986,24 @@
             "date": "2026-12-14",
             "ceiling": 85.8,
             "measured": 84.29,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 86.2,
+            "measured": 84.65,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 86.4,
+            "measured": 84.83,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 86.5,
+            "measured": 84.94,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]

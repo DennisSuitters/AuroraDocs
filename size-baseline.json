@@ -10,79 +10,79 @@
   },
   "artifacts": {
     "dist/auroradocs.min.js": {
-      "raw": 304834,
-      "gzip": 84685,
-      "gzip6": 85075,
-      "brotli": 70132,
-      "brotli9": 75485
+      "raw": 305017,
+      "gzip": 84756,
+      "gzip6": 85147,
+      "brotli": 70122,
+      "brotli9": 75530
     },
     "dist/auroradocs.lite.min.js": {
-      "raw": 286904,
-      "gzip": 79931,
-      "gzip6": 80283,
-      "brotli": 66204,
-      "brotli9": 71315
+      "raw": 287087,
+      "gzip": 80002,
+      "gzip6": 80354,
+      "brotli": 66280,
+      "brotli9": 71360
     },
     "dist/auroradocs.full.min.js": {
-      "raw": 811042,
-      "gzip": 234349,
-      "gzip6": 235205,
-      "brotli": 187444,
-      "brotli9": 202222
+      "raw": 811225,
+      "gzip": 234425,
+      "gzip6": 235288,
+      "brotli": 187473,
+      "brotli9": 202288
     },
     "dist/auroradocs.min.css": {
-      "raw": 110385,
-      "gzip": 17868,
-      "gzip6": 18069,
-      "brotli": 15247,
-      "brotli9": 16339
+      "raw": 110412,
+      "gzip": 17881,
+      "gzip6": 18082,
+      "brotli": 15259,
+      "brotli9": 16347
     },
     "dist/auroradocs.js": {
-      "raw": 601637,
-      "gzip": 160616,
-      "gzip6": 161159,
-      "brotli": 129156,
-      "brotli9": 141195
+      "raw": 602331,
+      "gzip": 160893,
+      "gzip6": 161438,
+      "brotli": 129395,
+      "brotli9": 141427
     },
     "dist/auroradocs.esm.js": {
-      "raw": 601584,
-      "gzip": 160610,
-      "gzip6": 161156,
-      "brotli": 129213,
-      "brotli9": 141184
+      "raw": 602278,
+      "gzip": 160890,
+      "gzip6": 161434,
+      "brotli": 129353,
+      "brotli9": 141408
     },
     "dist/auroradocs.lite.js": {
-      "raw": 567234,
-      "gzip": 152567,
-      "gzip6": 153035,
-      "brotli": 122740,
-      "brotli9": 134128
+      "raw": 567928,
+      "gzip": 152854,
+      "gzip6": 153322,
+      "brotli": 122959,
+      "brotli9": 134375
     },
     "dist/auroradocs.full.js": {
-      "raw": 1592233,
-      "gzip": 414670,
-      "gzip6": 416394,
-      "brotli": 319248,
-      "brotli9": 352791
+      "raw": 1592927,
+      "gzip": 414949,
+      "gzip6": 416672,
+      "brotli": 319506,
+      "brotli9": 352913
     }
   },
   "modules": {
-    "js/auroradocs.js": 22882,
-    "js/aurora-sanitize.js": 2593,
-    "js/aurora-format.js": 2408,
-    "js/aurora-tables.js": 3303,
-    "js/aurora-col-resize.js": 825,
-    "js/aurora-search.js": 1430,
-    "js/aurora-wordcount.js": 321,
-    "js/aurora-image-resize.js": 1405,
-    "js/aurora-image-slots.js": 874,
-    "js/aurora-alt-prompt.js": 478,
-    "js/aurora-ui.js": 18271,
-    "js/aurora-modals.js": 7163,
-    "js/aurora-commands.js": 990,
-    "js/aurora-extras.js": 6072,
-    "js/aurora-field.js": 473,
-    "js/aurora-diff.js": 524
+    "js/auroradocs.js": 22814,
+    "js/aurora-sanitize.js": 2629,
+    "js/aurora-format.js": 2426,
+    "js/aurora-tables.js": 3270,
+    "js/aurora-col-resize.js": 783,
+    "js/aurora-search.js": 1416,
+    "js/aurora-wordcount.js": 175,
+    "js/aurora-image-resize.js": 1390,
+    "js/aurora-image-slots.js": 746,
+    "js/aurora-alt-prompt.js": 510,
+    "js/aurora-ui.js": 18238,
+    "js/aurora-modals.js": 7191,
+    "js/aurora-commands.js": 1060,
+    "js/aurora-extras.js": 6032,
+    "js/aurora-field.js": 611,
+    "js/aurora-diff.js": 529
   },
   "plugins": {
     "a11y-check/aurora-a11y-check.js": {
@@ -394,25 +394,25 @@
   "pages": {
     "playground.html": {
       "files": 35,
-      "raw": 655676,
-      "gzip": 191106,
-      "brotli": 163520
+      "raw": 655886,
+      "gzip": 191190,
+      "brotli": 163522
     }
   },
   "configs": {
     "core": {
       "files": 2,
-      "raw": 415219,
-      "gzip": 102553,
-      "brotli": 85379,
-      "wire": 103153
+      "raw": 415429,
+      "gzip": 102637,
+      "brotli": 85381,
+      "wire": 103237
     },
     "common": {
       "files": 9,
-      "raw": 533380,
-      "gzip": 142456,
-      "brotli": 120861,
-      "wire": 145156
+      "raw": 533590,
+      "gzip": 142540,
+      "brotli": 120863,
+      "wire": 145240
     }
   }
 }

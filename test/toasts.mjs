@@ -50,7 +50,6 @@ try {
       count: nodes.length,
       role: l && l.getAttribute('role'),
       polite: l && l.getAttribute('aria-live'),
-      atomic: l && l.getAttribute('aria-atomic'),
       text: l && l.textContent,
       cards: document.querySelectorAll('.aurora-toast').length,
       size: cs && cs.width, display: cs && cs.display, clip: cs && cs.clipPath, overflow: cs && cs.overflow
@@ -58,7 +57,7 @@ try {
   });
   check('one live region is on the page before any card appears',
     live.count === 1 && live.cards === 0 && live.role === 'status' && live.polite === 'polite' &&
-    live.atomic === 'true' && live.text === '', JSON.stringify(live));
+    live.text === '', JSON.stringify(live));
   check('the live region is visually hidden but still rendered',
     live.size === '1px' && live.display !== 'none' && live.clip === 'inset(50%)' && live.overflow === 'hidden',
     JSON.stringify(live));
@@ -112,6 +111,17 @@ try {
     })());
   });
   check('the message is announced from the live region', spoken === 'Draft saved', JSON.stringify(spoken));
+
+  // Two messages at once are two lines in the region, so neither one is lost.
+  const burst = await p.evaluate(async () => {
+    window.one.notify('First of two', 'info');
+    window.one.notify('Second of two', 'error');
+    await new Promise((r) => setTimeout(r, 200));
+    const l = document.querySelector('.aurora-toasts-live');
+    return { lines: [...l.children].map((n) => n.textContent), atomic: l.getAttribute('aria-atomic') };
+  });
+  check('two messages in the same moment are two lines in the region',
+    burst.lines.slice(-2).join('|') === 'First of two|Second of two' && burst.atomic === null, JSON.stringify(burst));
 
   // An error is announced as an alert, and the types have their own colour.
   const err = await p.evaluate(async () => {
@@ -200,6 +210,53 @@ try {
     text: document.querySelector('.aurora-toasts-live') && document.querySelector('.aurora-toasts-live').textContent
   }));
   check('the one live region stays for the page after the cards are gone', still.regions === 1, JSON.stringify(still));
+
+  // A right-to-left editor in each corner: the card sits at the right edge, which is the
+  // reading-start corner of an RTL page, high or low as the position asks, and its parts run right
+  // to left: icon, message, close button at the other end.
+  for (const corner of ['top-right', 'bottom-right']) {
+    const m = await p.evaluate(async (position) => {
+      const host = document.createElement('div');
+      host.setAttribute('dir', 'rtl');
+      host.innerHTML = '<p>من اليمين إلى اليسار</p>';
+      document.body.appendChild(host);
+      const ed = await AuroraDocs.create(host, { plugins: [], toasts: { position, timeOut: 0 } });
+      ed.notify('من اليمين إلى اليسار', 'ok');
+      await new Promise((r) => setTimeout(r, 120));
+      const card = [...document.querySelectorAll('.aurora-toast')].pop();
+      const stack = card.parentNode;
+      const sr = stack.getBoundingClientRect();
+      const box = (sel) => card.querySelector(sel).getBoundingClientRect();
+      const icon = box('.aurora-toast-icon');
+      const text = box('.aurora-toast-text');
+      const close = box('.aurora-toast-close');
+      const cs = getComputedStyle(card);
+      const out = {
+        dir: card.getAttribute('dir'),
+        direction: cs.direction,
+        align: cs.textAlign,
+        bottomClass: stack.classList.contains('aurora-toasts-bottom'),
+        topGap: Math.round(sr.top),
+        bottomGap: Math.round(window.innerHeight - sr.bottom),
+        rightGap: Math.round(window.innerWidth - sr.right),
+        leftGap: Math.round(sr.left),
+        lowOnScreen: card.getBoundingClientRect().top > window.innerHeight / 2,
+        iconAfterText: Math.round(icon.left - text.left),
+        closeBeforeText: Math.round(text.left - close.right)
+      };
+      ed.destroy();
+      host.parentNode.removeChild(host);
+      return out;
+    }, corner);
+    const place = corner === 'top-right'
+      ? m.topGap >= 10 && m.topGap <= 14 && m.bottomGap > 100 && m.lowOnScreen === false
+      : m.bottomGap >= 10 && m.bottomGap <= 14 && m.topGap > 100 && m.lowOnScreen === true;
+    check('an RTL card in the ' + corner + ' corner sits at the right edge and reads right to left',
+      m.dir === 'rtl' && m.direction === 'rtl' && (m.align === 'start' || m.align === 'right') &&
+      m.rightGap >= 10 && m.rightGap <= 14 && m.leftGap > 100 &&
+      m.iconAfterText > 0 && m.closeBeforeText > 0 &&
+      m.bottomClass === (corner === 'bottom-right') && place, JSON.stringify({ corner, ...m }));
+  }
 
   // Each theme can restyle the cards, and the text stays readable: measure the four types in each.
   const KINDS = ['success', 'info', 'warning', 'error'];
