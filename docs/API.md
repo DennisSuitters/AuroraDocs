@@ -182,7 +182,7 @@ These are the methods on an editor instance, grouped by what they act on:
 | `setTheme(theme, styles?)` |  | Changes the theme at run time. |
 | `setMode(mode)` |  | `'wysiwyg'` or `'code'`. |
 | `isCodeView()` | boolean | True while the code view is showing. |
-| `notify(message, type?, timeout?)` |  | Shows a message in the status bar. `type` is `'ok'` or `'error'`. |
+| `notify(message, type?, timeout?)` |  | Shows a message in the status bar, or as a corner card when `toasts` is on. `type` is `'ok'`, `'info'`, `'warning'` or `'error'`. |
 | `setStatus(side, content)` |  | Sets the left or right status slot. |
 | `lockStatus(owner)` |  | Stops notifications overwriting a plugin's status output. |
 | `setReadOnly(on)` / `isReadOnly()` |  | Read-only mode. |
@@ -807,7 +807,14 @@ When the panel runs out of width, whole groups move into a **More** flyout rathe
   a phone-width viewport, leaving the tab strip visible. With `toasts: true` (or
   `{ position, max, timeOut }`) the messages from `notify()` appear as corner cards in the Toastr
   style instead of in the status bar: a coloured card with an icon, a close button and a timeout, up
-  to `max` at a time. The cards are the editor's own code, so the page needs no jQuery.
+  to `max` at a time, and `max` stops at 6 so a loop cannot bury the page. The cards are the
+  editor's own code, so the page needs no jQuery. A screen reader hears each message once through
+  one polite status region, which holds a line per message so two in the same moment are both spoken
+  and neither interrupts a message already being read. The stack is the first element of `<body>`,
+  so a keyboard reaches the close button before the editor, which keeps Tab for indentation; a
+  message never moves the focus. An editor with `dir="rtl"` gets right-to-left cards: the icon
+  starts the line at the right and the close button ends it at the left, whatever direction the page
+  around it has.
 
 Code view and read-only states are visible on the bar: a mode chip names the state, the code
   button's label becomes **Visual view** while code is active, and commands that cannot run are
