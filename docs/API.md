@@ -799,12 +799,12 @@ When the panel runs out of width, whole groups move into a **More** flyout rathe
   forces it and `'top'` keeps it in place. On a coarse pointer a floating **Format** action appears
   over a non-collapsed selection and opens the same menu as a full-width bottom sheet, with 44 px
   targets and 16 px dialog inputs. Set `touchSelection: false` to keep only the normal context menu.
-  On a fine pointer, `selectionToolbar: true` (the default) shows a compact
-  bold/italic/underline/link/clear bar above a non-collapsed selection, and `contextualTools: true`
-  shows row and column actions over a table cell or edit/unlink actions over a link. Set either to
-  `false` to turn it off. The bottom bar respects `env(safe-area-inset-bottom)`. Set
-  `ribbon: { autoMinimize: true }` to start a ribbon collapsed on a phone-width viewport, leaving
-  the tab strip visible.
+  On a touch screen and on a fine pointer, `selectionToolbar: true` (the default) shows a compact
+  bold/italic/underline/link/clear bar above a non-collapsed selection, with 44 px targets on a touch
+  screen, and `contextualTools: true` shows row and column actions over a table cell or edit/unlink
+  actions over a link on a fine pointer. Set either to `false` to turn it off. The bottom bar respects
+  `env(safe-area-inset-bottom)`. Set `ribbon: { autoMinimize: true }` to start a ribbon collapsed on
+  a phone-width viewport, leaving the tab strip visible.
 
 Code view and read-only states are visible on the bar: a mode chip names the state, the code
   button's label becomes **Visual view** while code is active, and commands that cannot run are

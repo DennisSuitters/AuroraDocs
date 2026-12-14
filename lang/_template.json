@@ -74,6 +74,8 @@
   "saveFieldClash": "The save field is used by radio buttons",
   "notInCodeView": "This command is not available in code view.",
   "toolbar": "Editor toolbar",
+  "showToolbar": "Show the toolbar",
+  "exitFullscreen": "Exit fullscreen",
   "editorArea": "Editor content",
   "wordCount": "Words: {words} · Characters: {chars}",
   "shortcuts": "Keyboard shortcuts",

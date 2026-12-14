@@ -255,7 +255,7 @@
     toolbar: null,              // null: every command in its built-in order. An array of command names, with nested arrays as groups: [['save'], ['bold', 'italic']] separates the groups with a divider.
     toolbarMenus: false,        // group related commands under dropdowns: Insert, Review, View, More. Off: a flat bar of every command. Ignored when toolbar is an array.
     toolbarOverflow: 'auto',    // 'auto' folds trailing flat-bar commands into a More menu when the bar would wrap too far; 'wrap' never folds.
-    selectionToolbar: true,     // a small floating format bar above a text selection on a fine pointer
+    selectionToolbar: true,     // a small floating format bar above a text selection, on a touch or a fine pointer
     contextualTools: true,      // a small table/link bar above the caret while it is inside one
     persistUI: false,           // remember the active ribbon tab, minimized state, pinned toolbar and toolbar layout per editor id
     mobileToolbar: 'top',       // 'top' | 'bottom' | 'auto': on phones, auto moves the toolbar below the text
@@ -1388,7 +1388,12 @@
     if (this._resizeHandler) { window.removeEventListener('resize', this._resizeHandler); this._resizeHandler = null; }
     // Fullscreen (extras) locks the page and listens for a print: a destroyed editor must leave
     // neither behind.
-    if (this._fsResize) { window.removeEventListener('resize', this._fsResize); this._fsResize = null; }
+    if (this._fsResize) {
+      window.removeEventListener('resize', this._fsResize);
+      if (window.visualViewport) window.visualViewport.removeEventListener('resize', this._fsResize);
+      this._fsResize = null;
+    }
+    if (this._fsKey) { document.removeEventListener('keydown', this._fsKey, true); this._fsKey = null; }
     if (this._onBeforePrint) {
       window.removeEventListener('beforeprint', this._onBeforePrint);
       window.removeEventListener('afterprint', this._onAfterPrint);
@@ -7908,15 +7913,20 @@
       g.nodes.forEach(function (n) { n.hidden = false; });
       if (g.sep) g.sep.hidden = false;
     });
-    this._flatMore.hidden = true;
+    // The More button takes a place on the row it joins, so the fold counts it from the start;
+    // adding it after the loop was what made a one-row phone bar wrap to two. A text menu bar is a
+    // band of its own (`width: 100%`) that cannot share that row, so with one the bar keeps the
+    // older order: fold the commands first, then show More.
+    var menubar = this.toolbar.querySelector('.aurora-menubar');
+    this._flatMore.hidden = !!menubar;
     this._flatHidden = [];
-    if (!maxRows) { this._initRoving(); return; }
+    if (!maxRows) { this._flatMore.hidden = true; this._initRoving(); return; }
+    var self = this;
     var rows = function () {
       var tops = {};
       self._visibleToolbarButtons().forEach(function (b) { tops[Math.round(b.getBoundingClientRect().top)] = true; });
       return Object.keys(tops).length;
     };
-    var self = this;
     while (rows() > maxRows) {
       var list = this._visibleToolbarButtons().filter(function (b) { return b !== self._flatMore; });
       if (!list.length) break;
@@ -7931,11 +7941,10 @@
         if (any) seen = true;
       });
     }
-    this._flatMore.hidden = !this._flatHidden.length;
-    if (this._flatHidden.length) {
-      this._flatMore.setAttribute('aria-label', this.t('toolbarMore') + ' (' + this._flatHidden.length + ')');
-      this.toolbar.appendChild(this._flatMore);
-    }
+    if (!this._flatHidden.length) { this._flatMore.hidden = true; this._initRoving(); return; }
+    this._flatMore.hidden = false;
+    this._flatMore.setAttribute('aria-label', this.t('toolbarMore') + ' (' + this._flatHidden.length + ')');
+    this.toolbar.appendChild(this._flatMore);
     this._initRoving();
   };
 
@@ -8082,7 +8091,7 @@
     var self = this;
     setTimeout(function () {
       if (self._destroyed || self._modals.length || self._openPopover || self._openMenu) return;
-      if (self.mode === 'code') self._sourceFocus(); else self.editable.focus();
+      if (self.mode === 'code') self._sourceFocus(); else self.editable.focus({ preventScroll: true });
     }, 0);
   };
 
@@ -8182,6 +8191,8 @@
     // The auto-hide pin is rebuilt with the toolbar, since rendering clears it. A locked editor
     // has no pin: its toolbar stays hidden and cannot be opened.
     if (this.options.autoHideToolbar && !this._locked) this._appendAutoHidePin();
+    // Fullscreen on a phone keeps its own grip button across a render (extras owns the fold).
+    if (this._fsToolbarFolded && this._appendFoldGrip) this._appendFoldGrip();
     this._applyMobileToolbar();
     this._updateButtonStates();
     this._updateFontIndicator();
@@ -8595,9 +8606,13 @@
     var self = this, tb = this.toolbar;
     tb.classList.add('aurora-tb-autohide');
     this._tbPinned = false;   // pin state lives on the editor, so it survives toolbar rebuilds
-    // The fullscreen fold holds the bar down until the reader touches the editor; a focus that a
+    // The fullscreen fold keeps the bar down until a pointer or the grip opens it; a focus that a
     // command returns to the text must not open it again (see _setFullscreenToolbar).
-    var show = function () { if (self._locked || self._fsFoldHold) return; tb.classList.add('aurora-tb-show'); };
+    var show = function () {
+      if (self._locked) return;
+      if (self._fsToolbarFolded && !tb.classList.contains('aurora-tb-show')) return;
+      tb.classList.add('aurora-tb-show');
+    };
     var hide = function () { if (!self._tbPinned) tb.classList.remove('aurora-tb-show'); };
     var focusout = function () { setTimeout(function () {
       if (!self.main.contains(document.activeElement)) hide();
@@ -8777,6 +8792,8 @@
       this.notify(String(err && err.message || err), 'error');
     }
     this._updateButtonStates();
+    // A phone folds its fullscreen toolbar again once the command has run.
+    if (this._fsAfterCommand) this._fsAfterCommand(cmd);
   };
 
   P._updateButtonStates = function () {
@@ -9816,8 +9833,10 @@
       self._touchSelectionRange = sel.getRangeAt(0).cloneRange();
       var box = self.root.getBoundingClientRect();
       button.hidden = false;
+      // The format bar from `selectionToolbar` sits above the selection, so the Format action sits
+      // below it instead of on top of it.
       button.style.left = Math.max(4, Math.min(rect.left - box.left + self.root.scrollLeft, self.root.clientWidth - 70)) + 'px';
-      button.style.top = Math.max(4, rect.top - box.top + self.root.scrollTop - 38) + 'px';
+      button.style.top = Math.max(4, rect.bottom - box.top + self.root.scrollTop + 6) + 'px';
     };
     document.addEventListener('selectionchange', place);
     this.on('destroy', function () { document.removeEventListener('selectionchange', place); });
@@ -9844,9 +9863,9 @@
     el.style.top = Math.max(4, rect.top - box.top + this.root.scrollTop - el.offsetHeight - 8) + 'px';
   };
 
-  /** A desktop selection bar: the formatting actions most often needed without leaving the text. */
+  /** A phone-sized floating format bar above the selection, on a touch screen too. */
   P._setupSelectionToolbar = function () {
-    if (this.options.selectionToolbar === false || !window.matchMedia || !window.matchMedia('(pointer: fine)').matches) return;
+    if (this.options.selectionToolbar === false) return;
     var self = this;
     var bar = make('div', { class: 'aurora-selection-toolbar', role: 'toolbar', 'aria-label': this.t('groupInline') });
     bar.hidden = true;
@@ -9866,6 +9885,9 @@
         if (self._locked || self._readOnly || self._modals.length || self._openPopover) { bar.hidden = true; return; }
         var sel = window.getSelection();
         if (!sel || !sel.rangeCount || sel.getRangeAt(0).collapsed || !self.editable.contains(sel.getRangeAt(0).commonAncestorContainer)) { bar.hidden = true; return; }
+        // A touch tap on the bar can collapse the live selection, so the bar acts on the range it
+        // was placed over, not on whatever is left when the command runs.
+        self._savedRange = sel.getRangeAt(0).cloneRange();
         self._placeFloating(bar, sel.getRangeAt(0).getBoundingClientRect());
       });
     };
@@ -11715,55 +11737,193 @@
     this._updateState && this._updateState();
   };
 
+  /** True when the visible area is a phone's: a narrow window, or a short one in landscape. */
+  P._fsNarrow = function () {
+    if (typeof window === 'undefined') return false;
+    var vv = window.visualViewport;
+    var w = vv && vv.width ? vv.width : window.innerWidth;
+    var h = vv && vv.height ? vv.height : window.innerHeight;
+    return w <= 560 || h <= 420;
+  };
+
+  /** Opens the folded bar. The keyboard path moves the focus to the first command. */
+  P._fsShowBar = function (focusFirst) {
+    var tb = this.toolbar;
+    if (!tb) return;
+    var ed = this.editable;
+    var top = ed ? ed.scrollTop : 0;
+    tb.classList.add('aurora-tb-show');
+    var grip = tb.querySelector('.aurora-fs-grip');
+    if (grip) grip.setAttribute('aria-expanded', 'true');
+    // The bar hides its overflow commands only while this mode is on, so it is laid out again now
+    // that its own rule applies; that is what turns the open bar into one row with More.
+    if (typeof this._layoutFlatToolbar === 'function') this._layoutFlatToolbar();
+    if (focusFirst) {
+      var first = tb.querySelector('.aurora-btn:not([disabled])');
+      if (first) first.focus({ preventScroll: true });
+    }
+    // The bar grows above the text, which moves the page under the caret: put it back.
+    var restore = function () { if (ed) ed.scrollTop = top; };
+    restore();
+    (window.requestAnimationFrame || function (fn) { setTimeout(fn, 0); })(restore);
+  };
+
+  /**
+   * Folds the bar back to the grip, where a focus cannot open it by itself. Folding shortens the bar
+   * above the text, so the scroll position and the selection come back exactly where they were.
+   */
+  P._fsFoldBar = function (focusGrip) {
+    var tb = this.toolbar;
+    if (!tb) return;
+    var ed = this.editable;
+    var top = ed ? ed.scrollTop : 0, left = ed ? ed.scrollLeft : 0;
+    var range = !focusGrip && this._currentRange ? this._currentRange() : null;
+    if (range) range = range.cloneRange();
+    tb.classList.remove('aurora-tb-show');
+    var grip = tb.querySelector('.aurora-fs-grip');
+    if (grip) {
+      grip.setAttribute('aria-expanded', 'false');
+      if (focusGrip) grip.focus({ preventScroll: true });
+    }
+    var restore = function () {
+      if (!ed) return;
+      ed.scrollTop = top;
+      ed.scrollLeft = left;
+      if (range) {
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+    };
+    restore();
+    (window.requestAnimationFrame || function (fn) { setTimeout(fn, 0); })(restore);
+  };
+
+  /** A command chosen from the folded bar folds it again, so the text keeps the room. */
+  P._fsAfterCommand = function (cmd) {
+    var tb = this.toolbar;
+    if (!tb || !this._fsToolbarFolded) return;
+    if (!cmd || cmd.name === 'fullscreen') return;
+    // A panel is anchored to its button, so its command keeps the bar open until the panel closes.
+    if (cmd.type === 'popover' || typeof cmd.popover === 'function') return;
+    if (!tb.classList.contains('aurora-tb-show')) return;
+    this._fsFoldBar(false);
+  };
+
+  /** Alt+F10 puts the keyboard on the toolbar, as a desktop program does. */
+  P._fsToolbarKey = function (e) {
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.key !== 'F10') return;
+    var tb = this.toolbar;
+    if (!tb) return;
+    e.preventDefault();
+    if (this._fsToolbarFolded) { this._fsShowBar(true); return; }
+    var first = tb.querySelector('.aurora-btn:not([disabled]), .aurora-fs-grip');
+    if (first) first.focus({ preventScroll: true });
+  };
+
+  /**
+   * The grip is a button, so a reader without a pointer has a focus stop and a way to open the
+   * bar. It is rebuilt with the toolbar, because a render clears the bar.
+   */
+  P._appendFoldGrip = function () {
+    var self = this, tb = this.toolbar;
+    if (!tb || !this._fsToolbarFolded) return;
+    var grip = tb.querySelector('.aurora-fs-grip');
+    if (!grip) {
+      grip = document.createElement('button');
+      grip.type = 'button';
+      grip.className = 'aurora-fs-grip';
+      grip.setAttribute('aria-label', this.t('showToolbar'));
+      grip.setAttribute('aria-expanded', 'false');
+      grip.addEventListener('click', function () { self._fsShowBar(true); });
+      tb.insertBefore(grip, tb.firstChild);
+    }
+    // A phone folds the bar, so the command that leaves the mode must stay in reach even when the
+    // bar is shut. It sits in the corner beside the grip and works in both states.
+    var exit = tb.querySelector('.aurora-fs-exit');
+    if (!exit) {
+      exit = document.createElement('button');
+      exit.type = 'button';
+      exit.className = 'aurora-fs-exit';
+      exit.setAttribute('aria-label', this.t('exitFullscreen'));
+      exit.textContent = '\u00d7';
+      exit.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      exit.addEventListener('click', function () {
+        if (self._fullscreen) self.toggleFullscreen();
+        if (self.editable) self.editable.focus({ preventScroll: true });
+      });
+      tb.appendChild(exit);
+    }
+    if (!this._fsGripKey) {
+      this._fsGripKey = function (e) {
+        if (e.key !== 'Escape' || !tb.classList.contains('aurora-tb-show')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        self._fsFoldBar(true);
+      };
+      tb.addEventListener('keydown', this._fsGripKey);
+    }
+    grip.setAttribute('aria-expanded', String(tb.classList.contains('aurora-tb-show')));
+  };
+
   // A phone has no room for a row of buttons above the text, so fullscreen there folds the toolbar
-  // to a thin grip. A touch opens it, a second touch on the text folds it, and a window that is
-  // widened again brings the whole bar back, because the fold is checked on every resize.
+  // to a short grip. A touch opens it, a second touch on the text folds it, Enter on the grip opens
+  // it for the keyboard, and a window that is widened again brings the whole bar back, because the
+  // fold is checked on every resize. The check reads the visible area, so a keyboard that covers
+  // half the screen, or a phone held sideways, folds the bar too.
   P._setFullscreenToolbar = function (on, resized) {
     var self = this, tb = this.toolbar;
     if (!tb) return;
-    var narrow = typeof window !== 'undefined' && window.innerWidth <= 560;
-    var fold = !!(on && narrow && !this.options.autoHideToolbar);
+    var fold = !!(on && this._fsNarrow() && !this.options.autoHideToolbar);
     this.root.classList.toggle('aurora-fs-compact', fold);
     if (on && !this._fsResize) {
       this._fsResize = function () { self._setFullscreenToolbar(true, true); };
       window.addEventListener('resize', this._fsResize);
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', this._fsResize);
+    }
+    if (on && !this._fsKey) {
+      this._fsKey = function (e) { self._fsToolbarKey(e); };
+      document.addEventListener('keydown', this._fsKey, true);
     }
     if (!on && this._fsResize) {
       window.removeEventListener('resize', this._fsResize);
+      if (window.visualViewport) window.visualViewport.removeEventListener('resize', this._fsResize);
       this._fsResize = null;
+    }
+    if (!on && this._fsKey) {
+      document.removeEventListener('keydown', this._fsKey, true);
+      this._fsKey = null;
     }
     if (fold === !!this._fsToolbarFolded) return;
     this._fsToolbarFolded = fold;
     if (fold) {
       this._setupAutoHide();
-      // The command returns focus to the text, and focus would open the bar. Hold it down until
-      // the reader touches the editor, or moves focus away from it. A second touch on the text
-      // folds the bar again; a touch on the bar itself keeps it for the command.
-      this._fsFoldHold = true;
+      // The bar stays folded until a pointer on the text or the grip opens it. One pointer event
+      // covers mouse, touch and pen, so a tap cannot toggle the bar twice.
       if (!this._fsWake) {
         this._fsWake = function (e) {
-          if (self._fsFoldHold) {
-            self._fsFoldHold = false;
-            tb.classList.add('aurora-tb-show');
-            return;
-          }
-          if (!tb.contains(e.target)) tb.classList.remove('aurora-tb-show');
+          if (e.target.closest && e.target.closest('.aurora-fs-grip')) return;
+          if (tb.contains(e.target)) return;
+          if (tb.classList.contains('aurora-tb-show')) self._fsFoldBar(false);
+          else self._fsShowBar(false);
         };
-        this._fsHoldEnd = function () { self._fsFoldHold = false; };
-        this.main.addEventListener('mousedown', this._fsWake, true);
-        this.main.addEventListener('touchstart', this._fsWake, true);
-        this.main.addEventListener('focusout', this._fsHoldEnd, true);
+        this.main.addEventListener('pointerdown', this._fsWake, true);
       }
       if (!resized) tb.classList.remove('aurora-tb-show');
+      this._appendFoldGrip();
     } else {
       this._teardownAutoHide();
-      this._fsFoldHold = false;
       if (this._fsWake) {
-        this.main.removeEventListener('mousedown', this._fsWake, true);
-        this.main.removeEventListener('touchstart', this._fsWake, true);
-        this.main.removeEventListener('focusout', this._fsHoldEnd, true);
+        this.main.removeEventListener('pointerdown', this._fsWake, true);
         this._fsWake = null;
-        this._fsHoldEnd = null;
+      }
+      var grip = tb.querySelector('.aurora-fs-grip');
+      if (grip && grip.parentNode) grip.parentNode.removeChild(grip);
+      var exit = tb.querySelector('.aurora-fs-exit');
+      if (exit && exit.parentNode) exit.parentNode.removeChild(exit);
+      if (this._fsGripKey) {
+        tb.removeEventListener('keydown', this._fsGripKey);
+        this._fsGripKey = null;
       }
     }
   };

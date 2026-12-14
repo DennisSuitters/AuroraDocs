@@ -4,7 +4,7 @@
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 83.1,
+        "ceiling": 83.5,
         "floor": 1.5,
         "history": [
           {
@@ -179,6 +179,12 @@
             "ceiling": 83.1,
             "measured": 80.7,
             "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 83.5,
+            "measured": 81.96,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
@@ -356,7 +362,7 @@
         ]
       },
       "raw": {
-        "ceiling": 295,
+        "ceiling": 297.6,
         "floor": 2,
         "history": [
           {
@@ -621,11 +627,17 @@
             "ceiling": 295,
             "measured": 291.86,
             "reason": "the fullscreen fold hold and wake listeners"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 297.6,
+            "measured": 295.31,
+            "reason": "the phone fullscreen batch at 360 px"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 74,
+        "ceiling": 74.1,
         "floor": 1,
         "history": [
           {
@@ -788,6 +800,12 @@
             "ceiling": 74,
             "measured": 72.1,
             "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 74.1,
+            "measured": 73.07,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       }
@@ -795,7 +813,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 78,
+        "ceiling": 78.4,
         "floor": 1,
         "history": [
           {
@@ -958,6 +976,12 @@
             "ceiling": 78,
             "measured": 76.1,
             "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 78.4,
+            "measured": 77.33,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
@@ -1105,7 +1129,7 @@
         ]
       },
       "raw": {
-        "ceiling": 277,
+        "ceiling": 279.6,
         "floor": 1.5,
         "history": [
           {
@@ -1364,11 +1388,17 @@
             "ceiling": 277,
             "measured": 274.35,
             "reason": "the fullscreen fold hold and wake listeners"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 279.6,
+            "measured": 277.8,
+            "reason": "the phone fullscreen batch at 360 px"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 69.7,
+        "ceiling": 69.8,
         "floor": 0.75,
         "history": [
           {
@@ -1513,6 +1543,12 @@
             "ceiling": 69.7,
             "measured": 68.34,
             "reason": "the fullscreen fold hold and wake listeners"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 69.8,
+            "measured": 68.99,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       }
@@ -1520,7 +1556,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 229.3,
+        "ceiling": 230.2,
         "floor": 2,
         "history": [
           {
@@ -1797,11 +1833,17 @@
             "ceiling": 229.3,
             "measured": 227.3,
             "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 230.2,
+            "measured": 228.11,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 183.9,
+        "ceiling": 184.6,
         "floor": 2,
         "history": [
           {
@@ -2066,11 +2108,17 @@
             "ceiling": 183.9,
             "measured": 181.9,
             "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 184.6,
+            "measured": 182.53,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "raw": {
-        "ceiling": 790.3,
+        "ceiling": 793.7,
         "floor": 4,
         "history": [
           {
@@ -2467,11 +2515,17 @@
             "ceiling": 790.3,
             "measured": 786.3,
             "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 793.7,
+            "measured": 789.66,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 198.3,
+        "ceiling": 198.9,
         "floor": 2,
         "history": [
           {
@@ -2724,6 +2778,12 @@
             "ceiling": 198.3,
             "measured": 196.3,
             "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 198.9,
+            "measured": 196.86,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       }
@@ -2731,7 +2791,7 @@
     "dist/auroradocs.min.css": {
       "maxBrotliRatio": 0.22,
       "gzip": {
-        "ceiling": 17.4,
+        "ceiling": 17.5,
         "floor": 0.5,
         "history": [
           {
@@ -2786,6 +2846,12 @@
             "ceiling": 17.4,
             "measured": 16,
             "reason": "CMS dialog review: phone-width field layout, picker and compare styles, and the workflow panel in read-only"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 17.5,
+            "measured": 16.93,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
@@ -2843,7 +2909,7 @@
         ]
       },
       "raw": {
-        "ceiling": 105.2,
+        "ceiling": 106,
         "floor": 1,
         "history": [
           {
@@ -2964,6 +3030,12 @@
             "ceiling": 105.2,
             "measured": 103.3,
             "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 106,
+            "measured": 104.99,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
@@ -3024,7 +3096,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 155.5,
+        "ceiling": 155.9,
         "floor": 1,
         "history": [
           {
@@ -3253,11 +3325,17 @@
             "ceiling": 155.5,
             "measured": 152.99,
             "reason": "the fullscreen fold hold and wake listeners"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 155.9,
+            "measured": 154.84,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 125,
+        "ceiling": 125.6,
         "floor": 1,
         "history": [
           {
@@ -3468,11 +3546,17 @@
             "ceiling": 125,
             "measured": 123.18,
             "reason": "the fullscreen fold hold and wake listeners"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 125.6,
+            "measured": 124.6,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "raw": {
-        "ceiling": 577,
+        "ceiling": 583.2,
         "floor": 2,
         "history": [
           {
@@ -3839,11 +3923,17 @@
             "ceiling": 577,
             "measured": 573.75,
             "reason": "the fullscreen fold hold and wake listeners"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 583.2,
+            "measured": 580.9,
+            "reason": "the phone fullscreen batch at 360 px"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 136.2,
+        "ceiling": 137.2,
         "floor": 1,
         "history": [
           {
@@ -4066,6 +4156,12 @@
             "ceiling": 136.2,
             "measured": 134.66,
             "reason": "the fullscreen fold hold and wake listeners"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 137.2,
+            "measured": 136.14,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       }
@@ -4073,7 +4169,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 155.5,
+        "ceiling": 155.9,
         "floor": 1,
         "history": [
           {
@@ -4296,11 +4392,17 @@
             "ceiling": 155.5,
             "measured": 152.99,
             "reason": "the fullscreen fold hold and wake listeners"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 155.9,
+            "measured": 154.84,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 125,
+        "ceiling": 125.7,
         "floor": 1,
         "history": [
           {
@@ -4511,11 +4613,17 @@
             "ceiling": 125,
             "measured": 123.27,
             "reason": "the fullscreen fold hold and wake listeners"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 125.7,
+            "measured": 124.6,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "raw": {
-        "ceiling": 577,
+        "ceiling": 583.2,
         "floor": 2,
         "history": [
           {
@@ -4906,11 +5014,17 @@
             "ceiling": 577,
             "measured": 573.69,
             "reason": "the fullscreen fold hold and wake listeners"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 583.2,
+            "measured": 580.85,
+            "reason": "the phone fullscreen batch at 360 px"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 136.5,
+        "ceiling": 137.2,
         "floor": 1,
         "history": [
           {
@@ -5139,6 +5253,12 @@
             "ceiling": 136.5,
             "measured": 134.65,
             "reason": "the fullscreen fold hold and wake listeners"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 137.2,
+            "measured": 136.13,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       }
@@ -5146,7 +5266,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 147.5,
+        "ceiling": 148,
         "floor": 1,
         "history": [
           {
@@ -5375,11 +5495,17 @@
             "ceiling": 147.5,
             "measured": 145.12,
             "reason": "the fullscreen fold hold and wake listeners"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 148,
+            "measured": 146.98,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 118,
+        "ceiling": 119.5,
         "floor": 1,
         "history": [
           {
@@ -5590,11 +5716,17 @@
             "ceiling": 118,
             "measured": 116.99,
             "reason": "the fullscreen fold hold and wake listeners"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 119.5,
+            "measured": 118.28,
+            "reason": "the phone fullscreen batch at 360 px"
           }
         ]
       },
       "raw": {
-        "ceiling": 543,
+        "ceiling": 549.6,
         "floor": 2,
         "history": [
           {
@@ -5991,11 +6123,17 @@
             "ceiling": 543,
             "measured": 540.15,
             "reason": "the fullscreen fold hold and wake listeners"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 549.6,
+            "measured": 547.31,
+            "reason": "the phone fullscreen batch at 360 px"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 128.8,
+        "ceiling": 130.5,
         "floor": 1,
         "history": [
           {
@@ -6224,6 +6362,12 @@
             "ceiling": 128.8,
             "measured": 127.8,
             "reason": "the fullscreen fold hold and wake listeners"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 130.5,
+            "measured": 129.27,
+            "reason": "the phone fullscreen batch at 360 px"
           }
         ]
       }
@@ -6231,7 +6375,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 403.1,
+        "ceiling": 405,
         "floor": 2,
         "history": [
           {
@@ -6580,11 +6724,17 @@
             "ceiling": 403.1,
             "measured": 401.1,
             "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 405,
+            "measured": 402.92,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 311,
+        "ceiling": 312.3,
         "floor": 2,
         "history": [
           {
@@ -6939,11 +7089,17 @@
             "ceiling": 311,
             "measured": 309,
             "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 312.3,
+            "measured": 310.29,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "raw": {
-        "ceiling": 1545.2,
+        "ceiling": 1552.6,
         "floor": 4,
         "history": [
           {
@@ -7466,11 +7622,17 @@
             "ceiling": 1545.2,
             "measured": 1541.2,
             "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 1552.6,
+            "measured": 1548.28,
+            "reason": "the phone fullscreen batch at 360 px"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 343.2,
+        "ceiling": 344.8,
         "floor": 2,
         "history": [
           {
@@ -7807,6 +7969,12 @@
             "ceiling": 343.2,
             "measured": 341.2,
             "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 344.8,
+            "measured": 342.79,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       }
@@ -7815,7 +7983,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 187,
+        "ceiling": 187.4,
         "floor": 2,
         "history": [
           {
@@ -8020,11 +8188,17 @@
             "ceiling": 187,
             "measured": 184.24,
             "reason": "the fullscreen fold hold and wake listeners"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 187.4,
+            "measured": 185.37,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 159.9,
+        "ceiling": 160.7,
         "floor": 2,
         "history": [
           {
@@ -8211,6 +8385,12 @@
             "ceiling": 159.9,
             "measured": 157,
             "reason": "the twelve authoring follow-ups: CSV charts, imported citations, one check report, export metadata"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 160.7,
+            "measured": 158.62,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       }
@@ -8223,7 +8403,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 99.3,
+        "ceiling": 100.4,
         "floor": 1.5,
         "history": [
           {
@@ -8398,11 +8578,17 @@
             "ceiling": 99.3,
             "measured": 96.9,
             "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 100.4,
+            "measured": 98.89,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 83.4,
+        "ceiling": 83.9,
         "floor": 1.5,
         "history": [
           {
@@ -8553,12 +8739,18 @@
             "ceiling": 83.4,
             "measured": 81,
             "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 83.9,
+            "measured": 82.31,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "maxFiles": 2,
       "wire": {
-        "ceiling": 98.5,
+        "ceiling": 99.8,
         "floor": 0.1,
         "history": [
           {
@@ -8602,6 +8794,12 @@
             "ceiling": 98.5,
             "measured": 97.5,
             "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 99.8,
+            "measured": 99.47,
+            "reason": "the phone fullscreen batch at 360 px"
           }
         ]
       }
@@ -8619,7 +8817,7 @@
         "plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
-        "ceiling": 138.8,
+        "ceiling": 139.9,
         "floor": 2,
         "history": [
           {
@@ -8818,11 +9016,17 @@
             "ceiling": 138.8,
             "measured": 135.9,
             "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 139.9,
+            "measured": 137.86,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli": {
-        "ceiling": 118.8,
+        "ceiling": 119,
         "floor": 2,
         "history": [
           {
@@ -9009,12 +9213,18 @@
             "ceiling": 118.8,
             "measured": 115.9,
             "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 119,
+            "measured": 116.96,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "maxFiles": 10,
       "wire": {
-        "ceiling": 139.5,
+        "ceiling": 140.8,
         "floor": 0.1,
         "history": [
           {
@@ -9094,6 +9304,12 @@
             "ceiling": 139.5,
             "measured": 138.5,
             "reason": "fullscreen writes its layout inline so a host !important rule cannot break it"
+          },
+          {
+            "date": "2026-12-14",
+            "ceiling": 140.8,
+            "measured": 140.49,
+            "reason": "the phone fullscreen batch at 360 px"
           }
         ]
       }
@@ -9103,11 +9319,11 @@
     "maxMB": 4,
     "maxFiles": 330,
     "pluginPages": {
-      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page.",
+      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. It is 137.5 KB with the fullscreen batch in the core.",
       "maxPageKB": 12.3,
       "maxTotalKB": 695,
       "maxFiles": 6,
-      "wireKB": 136
+      "wireKB": 137.5
     },
     "pages": {
       "docs.html": {
@@ -9495,7 +9711,7 @@
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 157.5,
+          "ceiling": 160.1,
           "floor": 0.5,
           "history": [
             {
@@ -9809,13 +10025,19 @@
               "ceiling": 157.5,
               "measured": 156.51,
               "reason": "the size report records the raised bundle ceilings"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 160.1,
+              "measured": 159.34,
+              "reason": "the phone fullscreen batch at 360 px"
             }
           ]
         }
       },
       "theming.html": {
         "htmlKB": {
-          "ceiling": 26.2,
+          "ceiling": 26.3,
           "floor": 0.3,
           "history": [
             {
@@ -9865,6 +10087,12 @@
               "ceiling": 26.2,
               "measured": 25.46,
               "reason": "the CMS jobs link moved into a group, so the old ceiling fits again"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 26.3,
+              "measured": 25.92,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
             }
           ]
         }
@@ -10521,7 +10749,7 @@
           ]
         },
         "maxFiles": 3,
-        "wireKB": 17
+        "wireKB": 17.4
       },
       "features.html": {
         "htmlKB": {
@@ -10791,7 +11019,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 331.6,
+          "ceiling": 332,
           "floor": 0.5,
           "history": [
             {
@@ -11495,6 +11723,12 @@
               "ceiling": 331.6,
               "measured": 330.2,
               "reason": "the authoring follow-ups: citation locators, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and cover, two-version compare, the reference panel, the folded email note, and the two new checks"
+            },
+            {
+              "date": "2026-12-14",
+              "ceiling": 332,
+              "measured": 331.48,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
             }
           ]
         }
@@ -12024,8 +12258,8 @@
         }
       }
     },
-    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule.",
-    "exampleMaxKB": 272,
+    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule. The ceiling is 273 KB with the fullscreen batch in the core.",
+    "exampleMaxKB": 273,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,

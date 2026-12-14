@@ -117,6 +117,8 @@
   "noFont": "Standardschrift",
   "current": "Aktuell",
   "toolbar": "Editor-Werkzeugleiste",
+  "showToolbar": "Werkzeugleiste anzeigen",
+  "exitFullscreen": "Vollbild verlassen",
   "editorArea": "Editor-Inhalt",
   "shortcuts": "Tastenkürzel",
   "command": "Befehl",

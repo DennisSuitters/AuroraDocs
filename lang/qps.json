@@ -73,6 +73,8 @@
   "saveFieldClash": "Thé sávé fíéld ís úséd bý rédíó búttóns  ⟦pseudo⟧",
   "notInCodeView": "Thís cómmánd ís nót áváíláblé ín códé víéw.  ⟦pseudo⟧",
   "toolbar": "Edítór tóólbár  ⟦pseudo⟧",
+  "showToolbar": "Shów thé tóólbár  ⟦pseudo⟧",
+  "exitFullscreen": "Éxít fúllscréén  ⟦pseudo⟧",
   "editorArea": "Edítór cóntént  ⟦pseudo⟧",
   "wordCount": "Wórds: {words} · Cháráctérs: {chars}  ⟦pseudo⟧",
   "shortcuts": "Kéybóárd shórtcúts  ⟦pseudo⟧",
