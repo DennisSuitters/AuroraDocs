@@ -31,8 +31,9 @@ accepts. The same object can be passed to `setTheme()` to change a running edito
 - `css/auroradocs.css` also styles the CodeMirror source view and the plain code view, which is where
   the syntax-token palette is used. The CodeMirror stylesheet itself is loaded only when the source
   view is opened.
-- Dialogs and AuroraBox panels are appended to `<body>`, outside the editor root. They carry the
-  theme class themselves, but they do not inherit custom properties set inline on the editor.
+- Dialogs, AuroraBox panels and the toast stack are appended to `<body>`, outside the editor root.
+  They carry the theme class themselves, but they do not inherit custom properties set inline on the
+  editor. The toast defaults sit on `:root` for that reason (see below).
 
 In the tables below, a value under **Default** is the light theme's value, with the dark and
 high-contrast overrides where they differ. A value marked *fallback* is not defined by any theme: the
@@ -69,6 +70,34 @@ lists are used: nothing in the theme classes does it for you.
 `--aurora-saved` is defined but no rule in the stylesheet consumes it yet, so changing it has no
 visible effect today. The notice's text colour is fixed (`#78350f`), so a dark `--aurora-note-bg`
 needs a matching rule of your own to stay readable.
+
+## Toast notifications
+
+`options.toasts` draws its cards on `<body>`, outside the editor root, the same way dialogs are. The
+defaults therefore sit on `:root`, and the stack copies the editor's theme class
+(`aurora-theme-dark`, `-hc`), so each theme can set its own values.
+
+| Variable | What it controls | Default |
+| --- | --- | --- |
+| `--aurora-toast-radius` | Corner radius of a card | `6px` (HC `0`) |
+| `--aurora-toast-fg` | Text, icon and close button on the success, information and error cards | `#ffffff` |
+| `--aurora-toast-bg-ok` | Fill of a success card (type `ok`) | `#2f7d32` (HC `#14532d`) |
+| `--aurora-toast-bg-info` | Fill of an information card | `#1c6f88` (HC `#0c4a6e`) |
+| `--aurora-toast-bg-warning` | Fill of a warning card | `#f0a020` (HC `#ffe600`) |
+| `--aurora-toast-fg-warning` | Text on a warning card | `#1d1f23` (HC `#000000`) |
+| `--aurora-toast-bg-error` | Fill of an error card | `#a32a24` (HC `#7f1d1d`) |
+
+The dark theme keeps the light values: each fill meets 4.5:1 with its text and stands 2.3:1 or
+better above the dark page, so it needs no override. The high-contrast theme darkens the three
+colours and turns the warning yellow, for a much larger margin:
+
+| Theme | success | information | warning | error |
+| --- | --- | --- | --- | --- |
+| light and dark | 5.1:1 | 5.7:1 | 7.7:1 | 7.2:1 |
+| high contrast | 9.1:1 | 9.5:1 | 16.6:1 | 10.0:1 |
+
+`test/toasts.mjs` measures these ratios from the computed colours of the four cards in each theme, so
+a change that drops a card below 4.5:1 fails the gate.
 
 ## Toolbar, buttons and chrome
 
@@ -185,6 +214,14 @@ and `--aurora-radius` still apply to it.
 :root { --aurora-accent: #0f766e; --aurora-radius: 4px; }
 ```
 
+**Toast colours.** The cards sit on `<body>`, so `styles` on the editor root does not reach them. Set
+the properties on `:root` to restyle every editor's cards, and keep the text at 4.5:1 or better on
+the new fill:
+
+```css
+:root { --aurora-toast-bg-ok: #0f766e; --aurora-toast-bg-info: #1e40af; --aurora-toast-radius: 4px; }
+```
+
 **Right to left.** Nothing in the theme is direction-specific: set `dir="rtl"` on the host (or a
 parent) and the toolbar, menus and dialogs mirror with the document. No variable changes are needed.
 
@@ -225,6 +262,9 @@ parent) and the toolbar, menus and dialogs mirror with the document. No variable
   place a field declaration carries `!important`.
 - `theme: 'custom'` only sets the `aurora-theme-custom` class; it defines no values, so supply the
   tokens you need through `styles`, `:root` or your own stylesheet.
+- The high-contrast theme sets its own toast values on the stack itself
+  (`.aurora-toasts.aurora-theme-hc`), so a value you set on `:root` does not reach a high-contrast
+  card. For a custom high-contrast look, add a rule for that selector after this stylesheet.
 - The stylesheet has no `prefers-color-scheme` or `forced-colors` block of its own. Use `theme: 'auto'`
   for a page-driven dark mode, and check Windows high contrast with the `hc` theme or with
   forced-colours emulation in the browser.

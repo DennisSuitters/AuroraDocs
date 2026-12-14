@@ -148,10 +148,10 @@ instead of the `js/aurora-*.js` list above, then add the plugins you use. See [B
 
 Two more bundles cover the common cases:
 
-- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (789.7 KB, 228.1 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
+- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (792.0 KB, 228.9 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
   [builder.html](builder.html) shows the real size of each plugin and copies the script tags for
   just the set you choose.
-- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (277.8 KB, 77.3 KB gzip, against 82.0 KB for the full core). Tables already in the content still load, sanitise
+- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (280.2 KB, 78.1 KB gzip, against 82.7 KB for the full core). Tables already in the content still load, sanitise
   and save; the table button and dialog are simply absent.
 
 ### Loading plugins without script tags
@@ -215,8 +215,9 @@ Load the plugins you use after the core. See [Plugins](docs/PLUGIN-REFERENCE.md#
   wrapping without limit (`toolbarOverflow: 'auto'`; `'wrap'` keeps every row). Right-click the bar or
   run **Customize toolbar** to reorder groups and hide commands; `persistUI: true` remembers it. See
   [toolbar order](docs/API.md#toolbar-order).
-- **Selection tools:** on a fine pointer a compact format bar follows a selection, and table cells and
-  links get their own caret tools. `selectionToolbar` and `contextualTools` turn them off.
+- **Selection tools:** a compact format bar follows a selection, on a touch screen and on a fine
+  pointer, and table cells and links get their own caret tools on a fine pointer. `selectionToolbar`
+  and `contextualTools` turn them off.
 - **Phone and touch:** `mobileToolbar: 'auto'` moves the toolbar to a fixed bottom bar on phones; a
   floating **Format** action opens a bottom sheet for the current selection, with 44 px targets. See
   [mobile/touch](docs/API.md#ribbon-layout-quick-access-and-contextual-tabs).
@@ -389,7 +390,8 @@ Every option has a default. Pass only what you change.
 | `persistUI` | `false` | Remember the active ribbon tab, minimized state, pinned toolbar, theme, Quick Access list, hidden ribbon tabs and flat-toolbar layout in local storage under `aurora-docs:ui:<id>`. `getUIState()` / `setUIState()` expose the same shape. |
 | `mobileToolbar` | `'top'` | `'auto'` moves a top or bottom toolbar to a fixed bottom bar on phone widths; `'bottom'` forces it and `'top'` keeps it. |
 | `touchSelection` | `true` on coarse pointers | Show a floating **Format** action above a touch selection; it opens a full-width bottom-sheet menu. Set `false` for the normal context menu only. Phone bars respect safe-area insets. |
-| `selectionToolbar` | `true` | Show a small floating format bar above a non-collapsed selection on a fine pointer. |
+| `toasts` | `false` | Show `notify()` messages as corner toasts in the Toastr style instead of in the status bar. `true`, or `{ position: 'bottom-right', max: 4, timeOut: 4000 }`. The toasts are the editor's own: no jQuery and no extra file. |
+| `selectionToolbar` | `true` | Show a small floating format bar above a non-collapsed selection, on a touch screen or a fine pointer. |
 | `contextualTools` | `true` | Show a small table or link toolbar above the caret while it is inside one. |
 | `toolbarOverflow` | `'auto'` | Fold trailing flat-bar commands into a **More** menu when the bar would wrap too far on a narrow editor. `'wrap'` keeps every button on wrapped rows. |
 | `toolbarStyle` | `'icons'` | With `toolbarMenus`: `'icons'` shows each menu as an icon button; `'text'` shows the four menus as a text menu bar across the top of the toolbar. Each menu has its icon and an underlined letter: I (Insert), R (Review), V (View), M (More). With the bar focused, the letter opens its menu, and Left and Right move between menus. After the menus the bar keeps the text-level commands (history, paragraph type, font and size, inline formatting, colours, lists, indentation, alignment, quote, text direction) and the one-click Code view, Fullscreen, Find and Table of contents buttons. Ignored when `toolbarMenus` is off. |

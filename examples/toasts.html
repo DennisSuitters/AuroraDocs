@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – Toast notifications</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+  <link rel="stylesheet" href="options.css">
+</head>
+<body class="ao-page">
+<main>
+<h1>Toast notifications</h1>
+<p>With <code>toasts: true</code> every message from <code>notify()</code> appears as a card in the
+corner of the window, in the Toastr style. Each type has its own colour: green for a success, blue
+for information, amber for a warning and red for an error. A card goes away by itself after four
+seconds, or at once when its <strong>&times;</strong> is clicked. A message is text, so it cannot add
+markup to the page.</p>
+
+<p>The editor below uses the option. Press a button and one card appears; press the
+<strong>&times;</strong> on the card to close it.</p>
+
+<div class="panel">
+  <div class="row">
+    <button type="button" id="btn-ok">Success</button>
+    <button type="button" id="btn-info">Info</button>
+    <button type="button" id="btn-warning">Warning</button>
+    <button type="button" id="btn-error">Error</button>
+  </div>
+  <p id="hint">Each button calls <code>notify(message, type)</code> on the editor.</p>
+</div>
+
+<div id="editor"></div>
+
+<h2 id="setup">Code</h2>
+<pre><code>AuroraDocs.create('#editor', {
+  toasts: true,                 // corner cards instead of text in the status bar
+  iconPath: '../icons/',
+  langPath: '../lang/',
+  initialContent: '&lt;p&gt;Use the buttons above to make a toast.&lt;/p&gt;'
+}).then(function (ed) {
+  // One message for each type: 'ok', 'info', 'warning', 'error'.
+  ed.notify('Draft saved.', 'ok');
+  ed.notify('This is information.', 'info');
+  ed.notify('The page is not saved.', 'warning');
+  ed.notify('Save failed.', 'error');
+});
+
+// An object sets the position, the limit and the timeout.
+// toasts: { position: 'bottom-right', max: 4, timeOut: 0 }</code></pre>
+
+<section class="ao-options" aria-labelledby="ao-options-toasts-html">
+  <h2 id="ao-options-toasts-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>toasts</code></td><td><code>false</code></td><td><code>true</code></td><td>Show <code>notify()</code> messages as corner cards instead of in the status bar. <code>true</code>, or <code>{ position, max, timeOut }</code>.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+      <tr><td><code>initialContent</code></td><td><code>null</code></td><td>A starting paragraph</td><td>Starting HTML for the editor.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script>
+  var CONTENT = '<p>Use the buttons above to make a toast.</p>';
+  AuroraDocs.create('#editor', {
+    toasts: true,
+    iconPath: '../icons/',
+    langPath: '../lang/',
+    initialContent: CONTENT
+  }).then(function (ed) {
+    window.toastEditor = ed;
+    var messages = {
+      ok: 'Draft saved.',
+      info: 'This is information.',
+      warning: 'The page is not saved.',
+      error: 'Save failed.'
+    };
+    Object.keys(messages).forEach(function (type) {
+      document.getElementById('btn-' + type).onclick = function () {
+        ed.notify(messages[type], type);
+      };
+    });
+  });
+</script>
+</body>
+</html>

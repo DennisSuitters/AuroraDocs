@@ -335,6 +335,7 @@ run version-storage      node version-storage.mjs
 run version-compare-two  node version-compare-two.mjs
 run dialogs-narrow       node dialogs-narrow.mjs
 run fullscreen-phone     node fullscreen-phone.mjs
+run toasts               node toasts.mjs
 run slash-twelve         node slash-twelve.mjs
 run authoring-export     node authoring-export.mjs
 run preset-budget        node preset-budget.mjs
