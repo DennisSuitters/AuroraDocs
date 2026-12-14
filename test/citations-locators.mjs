@@ -38,7 +38,10 @@ try {
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(BASE + '/_citations-locators-test.html', { waitUntil: 'load' });
-  await p.waitForFunction(() => window.one && window.two, null, { timeout: 10000 });
+  // The container ids are also window names until the create() calls resolve, so wait for the
+  // editor's own method, not only for the global.
+  await p.waitForFunction(() => window.one && window.one.getPlugin && window.two && window.two.getPlugin,
+    null, { timeout: 10000 });
 
   // Numbered: the place follows the number, and a rebuild leaves it alone.
   const numbered = await p.evaluate(async () => {

@@ -19,37 +19,58 @@ for information, amber for a warning and red for an error. A card goes away by i
 seconds, or at once when its <strong>&times;</strong> is clicked. A message is text, so it cannot add
 markup to the page.</p>
 
-<p>The editor below uses the option. Press a button and one card appears; press the
-<strong>&times;</strong> on the card to close it.</p>
+<p>The page has two editors. The first uses the top-right corner and the second the bottom-right
+corner, and each corner keeps its own cards: a message in one corner never moves the cards in the
+other. Press a button to make a card; press the <strong>&times;</strong> on the card to close it.</p>
 
 <div class="panel">
+  <p><strong>Top-right editor</strong></p>
   <div class="row">
     <button type="button" id="btn-ok">Success</button>
     <button type="button" id="btn-info">Info</button>
     <button type="button" id="btn-warning">Warning</button>
     <button type="button" id="btn-error">Error</button>
   </div>
-  <p id="hint">Each button calls <code>notify(message, type)</code> on the editor.</p>
+  <p id="hint">Each button calls <code>notify(message, type)</code> on the top-right editor.</p>
 </div>
 
 <div id="editor"></div>
 
+<div class="panel">
+  <p><strong>Bottom-right editor</strong></p>
+  <div class="row">
+    <button type="button" id="btn-bottom-ok">Success</button>
+    <button type="button" id="btn-bottom-info">Info</button>
+    <button type="button" id="btn-bottom-warning">Warning</button>
+    <button type="button" id="btn-bottom-error">Error</button>
+  </div>
+  <p id="hint-bottom">The same calls on the bottom-right editor.</p>
+</div>
+
+<div id="editor-bottom"></div>
+
 <h2 id="setup">Code</h2>
-<pre><code>AuroraDocs.create('#editor', {
+<pre><code>var CONTENT = '&lt;p&gt;Use the buttons above to make a toast.&lt;/p&gt;';
+
+AuroraDocs.create('#editor', {
   toasts: true,                 // corner cards instead of text in the status bar
   iconPath: '../icons/',
   langPath: '../lang/',
-  initialContent: '&lt;p&gt;Use the buttons above to make a toast.&lt;/p&gt;'
+  initialContent: CONTENT
 }).then(function (ed) {
   // One message for each type: 'ok', 'info', 'warning', 'error'.
   ed.notify('Draft saved.', 'ok');
-  ed.notify('This is information.', 'info');
-  ed.notify('The page is not saved.', 'warning');
-  ed.notify('Save failed.', 'error');
 });
 
-// An object sets the position, the limit and the timeout.
-// toasts: { position: 'bottom-right', max: 4, timeOut: 0 }</code></pre>
+AuroraDocs.create('#editor-bottom', {
+  toasts: { position: 'bottom-right', timeOut: 0 },   // corner, limit and timeout
+  iconPath: '../icons/',
+  langPath: '../lang/',
+  initialContent: CONTENT
+});
+
+// Each corner keeps its own stack. Editors that use the same corner share it,
+// and max counts the cards in one corner.</code></pre>
 
 <section class="ao-options" aria-labelledby="ao-options-toasts-html">
   <h2 id="ao-options-toasts-html">Options on this page</h2>
@@ -58,7 +79,7 @@ markup to the page.</p>
     <caption>Editor options</caption>
     <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr><td><code>toasts</code></td><td><code>false</code></td><td><code>true</code></td><td>Show <code>notify()</code> messages as corner cards instead of in the status bar. <code>true</code>, or <code>{ position, max, timeOut }</code>.</td></tr>
+      <tr><td><code>toasts</code></td><td><code>false</code></td><td><code>true</code> on the first editor; <code>{ position: 'bottom-right', timeOut: 0 }</code> on the second</td><td>Show <code>notify()</code> messages as corner cards instead of in the status bar. <code>true</code>, or <code>{ position, max, timeOut }</code>, where <code>position</code> is <code>'top-right'</code>, <code>'bottom-right'</code>, <code>'top-left'</code> or <code>'bottom-left'</code>.</td></tr>
       <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
       <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
       <tr><td><code>initialContent</code></td><td><code>null</code></td><td>A starting paragraph</td><td>Starting HTML for the editor.</td></tr>
@@ -85,6 +106,19 @@ markup to the page.</p>
 <script src="../js/aurora-extras.js"></script>
 <script>
   var CONTENT = '<p>Use the buttons above to make a toast.</p>';
+  var MESSAGES = {
+    ok: 'Draft saved.',
+    info: 'This is information.',
+    warning: 'The page is not saved.',
+    error: 'Save failed.'
+  };
+  function wire(prefix, ed) {
+    Object.keys(MESSAGES).forEach(function (type) {
+      document.getElementById(prefix + type).onclick = function () {
+        ed.notify(MESSAGES[type], type);
+      };
+    });
+  }
   AuroraDocs.create('#editor', {
     toasts: true,
     iconPath: '../icons/',
@@ -92,17 +126,16 @@ markup to the page.</p>
     initialContent: CONTENT
   }).then(function (ed) {
     window.toastEditor = ed;
-    var messages = {
-      ok: 'Draft saved.',
-      info: 'This is information.',
-      warning: 'The page is not saved.',
-      error: 'Save failed.'
-    };
-    Object.keys(messages).forEach(function (type) {
-      document.getElementById('btn-' + type).onclick = function () {
-        ed.notify(messages[type], type);
-      };
-    });
+    wire('btn-', ed);
+  });
+  AuroraDocs.create('#editor-bottom', {
+    toasts: { position: 'bottom-right', timeOut: 0 },
+    iconPath: '../icons/',
+    langPath: '../lang/',
+    initialContent: CONTENT
+  }).then(function (ed) {
+    window.bottomToastEditor = ed;
+    wire('btn-bottom-', ed);
   });
 </script>
 </body>
