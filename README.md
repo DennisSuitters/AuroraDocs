@@ -148,10 +148,10 @@ instead of the `js/aurora-*.js` list above, then add the plugins you use. See [B
 
 Two more bundles cover the common cases:
 
-- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (792.2 KB, 228.9 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
+- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (792.3 KB, 229.0 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
   [builder.html](builder.html) shows the real size of each plugin and copies the script tags for
   just the set you choose.
-- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (280.4 KB, 78.1 KB gzip, against 82.8 KB for the full core). Tables already in the content still load, sanitise
+- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (280.4 KB, 78.2 KB gzip, against 82.8 KB for the full core). Tables already in the content still load, sanitise
   and save; the table button and dialog are simply absent.
 
 ### Loading plugins without script tags
@@ -390,7 +390,7 @@ Every option has a default. Pass only what you change.
 | `persistUI` | `false` | Remember the active ribbon tab, minimized state, pinned toolbar, theme, Quick Access list, hidden ribbon tabs and flat-toolbar layout in local storage under `aurora-docs:ui:<id>`. `getUIState()` / `setUIState()` expose the same shape. |
 | `mobileToolbar` | `'top'` | `'auto'` moves a top or bottom toolbar to a fixed bottom bar on phone widths; `'bottom'` forces it and `'top'` keeps it. |
 | `touchSelection` | `true` on coarse pointers | Show a floating **Format** action above a touch selection; it opens a full-width bottom-sheet menu. Set `false` for the normal context menu only. Phone bars respect safe-area insets. |
-| `toasts` | `false` | Show `notify()` messages as corner toasts in the Toastr style instead of in the status bar. `true`, or `{ position: 'bottom-right', max: 4, timeOut: 4000 }`, where `max` stops at 6. The toasts are the editor's own: no jQuery and no extra file. |
+| `toasts` | `false` | Show `notify()` messages as corner toasts in the Toastr style instead of in the status bar. `true`, or `{ position: 'bottom-right', max: 4, timeOut: 4000 }`, where `max` counts the cards in one corner and stops at 6. The toasts are the editor's own: no jQuery and no extra file. |
 | `selectionToolbar` | `true` | Show a small floating format bar above a non-collapsed selection, on a touch screen or a fine pointer. |
 | `contextualTools` | `true` | Show a small table or link toolbar above the caret while it is inside one. |
 | `toolbarOverflow` | `'auto'` | Fold trailing flat-bar commands into a **More** menu when the bar would wrap too far on a narrow editor. `'wrap'` keeps every button on wrapped rows. |

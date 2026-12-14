@@ -808,7 +808,9 @@ When the panel runs out of width, whole groups move into a **More** flyout rathe
   `{ position, max, timeOut }`) the messages from `notify()` appear as corner cards in the Toastr
   style instead of in the status bar: a coloured card with an icon, a close button and a timeout, up
   to `max` at a time, and `max` stops at 6 so a loop cannot bury the page. The cards are the
-  editor's own code, so the page needs no jQuery. A screen reader hears each message once through
+  editor's own code, so the page needs no jQuery. Each corner has its own stack, and editors that
+  use the same corner share it: an editor in the other corner cannot move or drop another editor's
+  cards, and `max` counts the cards in one corner. A screen reader hears each message once through
   one polite status region, which holds a line per message so two in the same moment are both spoken
   and neither interrupts a message already being read. The stack is the first element of `<body>`,
   so a keyboard reaches the close button before the editor, which keeps Tab for indentation; a
