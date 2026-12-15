@@ -12,7 +12,8 @@
     "dist/*",
     "plugins/**/*",
     "sw/*",
-    "sanitizer/*"
+    "sanitizer/*",
+    "vendors/**/*"
   ],
   "unpkg": "dist/auroradocs.min.js",
   "jsdelivr": "dist/auroradocs.min.js",
@@ -159,6 +160,7 @@
     "./icons/*": "./icons/*",
     "./sanitizer/*": "./sanitizer/*",
     "./vendor/*": "./vendor/*",
+    "./vendors/*": "./vendors/*",
     "./package.json": "./package.json"
   },
   "engines": {
@@ -178,6 +180,7 @@
     "sw/",
     "sanitizer/",
     "vendor/",
+    "vendors/",
     "docs/",
     "index.d.ts",
     "README.md",

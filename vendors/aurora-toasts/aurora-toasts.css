@@ -1,0 +1,137 @@
+/* AuroraToasts — standalone toast styles. Corner cards in the style of Toastr, so a page needs no
+   jQuery. The fills and the corner radius are custom properties, so a custom, dark or high-contrast
+   theme can change them. The cards are mounted on <body>, so the defaults sit on :root and each
+   card can carry a theme class. Each fill carries white text at 4.5:1 or better; the amber warning
+   uses dark text for the same reason. */
+:root {
+  --aurora-toast-radius: 6px;
+  --aurora-toast-fg: #ffffff;
+  --aurora-toast-bg-ok: #2f7d32;      /* 5.1:1 with the white text */
+  --aurora-toast-bg-info: #1c6f88;    /* 5.7:1 */
+  --aurora-toast-bg-warning: #f0a020; /* 7.7:1 with its dark text */
+  --aurora-toast-fg-warning: #1d1f23;
+  --aurora-toast-bg-error: #a32a24;   /* 7.2:1 */
+}
+/* High contrast: darker fills and a yellow warning for 9:1 or better, and square corners. The theme
+   sits on each card, so a high-contrast card in a corner another manager shares stays squared. */
+.aurora-toast.aurora-theme-hc {
+  --aurora-toast-radius: 0;
+  --aurora-toast-bg-ok: #14532d;      /* 9.1:1 */
+  --aurora-toast-bg-info: #0c4a6e;    /* 9.5:1 */
+  --aurora-toast-bg-warning: #ffe600; /* 16.6:1 with black text */
+  --aurora-toast-fg-warning: #000000;
+  --aurora-toast-bg-error: #7f1d1d;   /* 10.0:1 */
+}
+/* The announcement channel for the cards: two visually hidden live regions per page, so a message
+   changes an element that is already there instead of inserting a new one. */
+.aurora-toasts-live {
+  position: fixed; top: 0; left: 0; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.aurora-toasts {
+  position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right));
+  z-index: 10050; display: flex; flex-direction: column; gap: 8px;
+  width: min(340px, calc(100vw - 24px)); pointer-events: none;
+  /* A phone gives both corners of an edge the page width, so the second stack on that edge moves
+     past the first. The shift is set in script; on a wide screen it stays 0. */
+  transform: translateY(var(--aurora-toast-shift, 0px));
+}
+.aurora-toasts.aurora-toasts-bottom {
+  top: auto; bottom: max(12px, env(safe-area-inset-bottom)); flex-direction: column-reverse;
+}
+/* The left corners: the same stack, mirrored. */
+.aurora-toasts.aurora-toasts-left { right: auto; left: max(12px, env(safe-area-inset-left)); }
+/* On a short screen each corner gets half the page and scrolls its own cards, so two full corners
+   never meet in the middle. */
+@media (max-height: 560px) {
+  .aurora-toasts { max-height: calc(50dvh - 12px); overflow-y: auto; overscroll-behavior: contain; }
+}
+.aurora-toast {
+  pointer-events: auto; position: relative; display: flex; align-items: flex-start; gap: 10px;
+  /* A very long message does not make a card taller than half the screen: the text scrolls. */
+  max-height: min(50dvh, 320px); overflow: hidden;
+  /* Logical padding: the icon starts the card and the close button ends it, in either direction. */
+  padding-block: 11px; padding-inline: 12px 34px;
+  border-radius: var(--aurora-toast-radius); color: var(--aurora-toast-fg);
+  font: 14px/1.45 var(--aurora-font, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .25);
+  animation: aurora-toast-in .18s ease-out;
+}
+.aurora-toast-success { background: var(--aurora-toast-bg-ok); }
+.aurora-toast-info { background: var(--aurora-toast-bg-info); }
+.aurora-toast-warning { background: var(--aurora-toast-bg-warning); color: var(--aurora-toast-fg-warning); }
+.aurora-toast-error { background: var(--aurora-toast-bg-error); }
+.aurora-toast-icon {
+  flex: 0 0 20px; width: 20px; height: 20px; margin-top: 1px;
+  border: 1px solid currentColor; border-radius: 50%;
+  font: 700 12px/18px var(--aurora-font, system-ui, sans-serif); text-align: center; opacity: .9;
+}
+.aurora-toast-text {
+  flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; max-height: min(46dvh, 294px);
+  overflow-y: auto; overscroll-behavior: contain;
+}
+.aurora-toast-close {
+  position: absolute; top: 2px; inset-inline-end: 2px; display: flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; padding: 0; border: 0; border-radius: 4px; background: transparent;
+  color: inherit; font: 18px/1 var(--aurora-font, system-ui, sans-serif); cursor: pointer; opacity: .85;
+}
+.aurora-toast-close:hover, .aurora-toast-close:focus-visible { opacity: 1; background: rgba(255, 255, 255, .18); }
+.aurora-toast-warning .aurora-toast-close:hover,
+.aurora-toast-warning .aurora-toast-close:focus-visible { background: rgba(0, 0, 0, .12); }
+.aurora-toast-close:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.aurora-toast-count {
+  flex: 0 0 auto; align-self: flex-start; margin-top: 1px; opacity: .9;
+  font: 700 12px/20px var(--aurora-font, system-ui, sans-serif);
+}
+.aurora-toast-count:empty { display: none; }
+.aurora-toast-action {
+  flex: 0 0 auto; align-self: flex-start; margin-top: 1px; padding: 0;
+  border: 0; border-radius: 4px; background: transparent; color: inherit;
+  font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; white-space: nowrap;
+}
+.aurora-toast-action:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+/* The countdown line at the bottom of a card drains over its timeout and pauses with the timer. */
+.aurora-toast-progress {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 3px; pointer-events: none;
+  background: currentColor; opacity: .35; transform-origin: left center;
+  animation: aurora-toast-countdown linear forwards;
+  animation-duration: var(--aurora-toast-duration, 0ms);
+}
+.aurora-toast-paused .aurora-toast-progress { animation-play-state: paused; }
+.aurora-toast[dir="rtl"] .aurora-toast-progress { transform-origin: right center; }
+@keyframes aurora-toast-countdown { to { transform: scaleX(0); } }
+/* A finger needs 44 px to hit the close button, so a coarse pointer gets a bigger one. */
+@media (pointer: coarse) {
+  .aurora-toast { padding-inline-end: 46px; }
+  .aurora-toast-close { top: 0; inset-inline-end: 0; width: 44px; height: 44px; }
+}
+/* Forced colours replace the fills with the system colours, so a card needs an edge to be seen. */
+@media (forced-colors: active) {
+  .aurora-toast { border: 1px solid CanvasText; }
+  .aurora-toast-close:hover, .aurora-toast-close:focus-visible {
+    background: Highlight; color: HighlightText;
+  }
+}
+/* A printed page has no toasts: the message was a moment, not part of the document. */
+@media print {
+  .aurora-toasts, .aurora-toasts-live { display: none; }
+}
+.aurora-toast-out { animation: aurora-toast-out .16s ease-in forwards; }
+/* A card rises out of the edge it sits on: down from the top corner, up from the bottom one. */
+.aurora-toasts.aurora-toasts-bottom .aurora-toast { animation-name: aurora-toast-in-bottom; }
+.aurora-toasts.aurora-toasts-bottom .aurora-toast-out { animation-name: aurora-toast-out-bottom; }
+@keyframes aurora-toast-in { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes aurora-toast-out { to { opacity: 0; transform: translateY(-8px); } }
+@keyframes aurora-toast-in-bottom { from { opacity: 0; transform: translateY(8px); } }
+@keyframes aurora-toast-out-bottom { to { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) {
+  .aurora-toast, .aurora-toast-out,
+  .aurora-toasts.aurora-toasts-bottom .aurora-toast,
+  .aurora-toasts.aurora-toasts-bottom .aurora-toast-out { animation: none; }
+  .aurora-toast-progress { display: none; }
+}
+@media (max-width: 480px) {
+  .aurora-toasts { left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); width: auto; }
+  /* Both corners span the phone width, so a left card and a right card are the same size. */
+  .aurora-toasts.aurora-toasts-left { left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); }
+}

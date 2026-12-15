@@ -3,7 +3,7 @@
 // The theming page lists every custom property the editor reads or sets. That list is easy to get
 // wrong in both directions: a new --aurora-* property ships undocumented, or the page keeps a
 // property that was removed. This check compares the page's table rows with the tokens actually
-// present in css/ and js/.
+// present in css/, js/ and vendors/.
 //
 //   node test/docs-tokens.mjs
 import fs from 'node:fs';
@@ -16,12 +16,22 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 /** Every `--aurora-*` name in a string. */
 const tokensIn = (text) => new Set([...text.matchAll(/--aurora-[a-z0-9]+(?:-[a-z0-9]+)*(?!-)/gi)].map((m) => m[0].toLowerCase()));
 
-const styleFiles = fs.readdirSync(path.join(ROOT, 'css'))
-  .filter((name) => name.endsWith('.css'))
-  .map((name) => 'css/' + name);
-const scriptFiles = fs.readdirSync(path.join(ROOT, 'js'))
-  .filter((name) => name.endsWith('.js'))
-  .map((name) => 'js/' + name);
+function filesUnder(dir, re) {
+  const out = [];
+  const walk = (rel) => {
+    const abs = path.join(ROOT, rel);
+    if (!fs.existsSync(abs)) return;
+    for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
+      const child = rel + '/' + entry.name;
+      if (entry.isDirectory()) walk(child);
+      else if (re.test(entry.name)) out.push(child);
+    }
+  };
+  walk(dir);
+  return out;
+}
+const styleFiles = filesUnder('css', /\.css$/).concat(filesUnder('vendors', /\.css$/));
+const scriptFiles = filesUnder('js', /\.js$/).concat(filesUnder('vendors', /\.js$/));
 
 const codeTokens = new Set();
 for (const file of [...styleFiles, ...scriptFiles]) {
@@ -51,10 +61,10 @@ const check = (name, list, detail) => {
   for (const token of list) console.log('      ' + token + (detail ? ' — ' + detail : ''));
 };
 
-check('every --aurora-* property in css/ and js/ has a table row in docs/THEMING.md', missing,
+check('every --aurora-* property in css/, js/ and vendors/ has a table row in docs/THEMING.md', missing,
   'add it to the right group table, with what it controls and its default');
-check('every --aurora-* property on docs/THEMING.md exists in css/ or js/', unknown,
-  'remove the row, or define the property in css/ or js/');
+check('every --aurora-* property on docs/THEMING.md exists in css/, js/ or vendors/', unknown,
+  'remove the row, or define the property in css/, js/ or vendors/');
 
 console.log(`${documented.size}/${codeTokens.size} theming tokens documented`);
 process.exit(failures === 0 ? 0 : 1);

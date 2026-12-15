@@ -2,6 +2,9 @@
    Every instance is scoped to its own .aurora root. Themes are CSS variables
    set on that root, so instances never leak styles into each other. */
 
+/* Toast notifications live in the standalone project vendors/aurora-toasts. */
+@import "../vendors/aurora-toasts/aurora-toasts.css";
+
 /* Layer order: `aurora.fields` is declared here, before anything fills it, and it is the only
    cascade layer this file defines. Unlayered CSS beats every layer, and a host sheet that wraps
    its form rules in a layer declared after this one beats it too. Declaring the layer up front
@@ -692,99 +695,6 @@
 /* Notices must meet 4.5:1 on the status bar background (WCAG 1.4.3). */
 .aurora-status .aurora-left.aurora-notice-error { color: #b91c1c; }
 .aurora-status .aurora-left.aurora-notice-ok { color: #047857; }
-
-/* Toast notifications (options.toasts): corner cards in the style of Toastr, drawn by the editor
-   itself, so a page needs no jQuery. The fills and the corner radius are custom properties, so a
-   custom, dark or high-contrast theme can change them. The cards are mounted on <body>, outside the
-   editor root, so the defaults sit on :root and each card carries its editor's theme class. Each
-   fill carries white text at 4.5:1 or better; the amber warning uses dark text for the same reason.
-   The status bar keeps the message unless the option is on. */
-:root {
-  --aurora-toast-radius: 6px;
-  --aurora-toast-fg: #ffffff;
-  --aurora-toast-bg-ok: #2f7d32;      /* 5.1:1 with the white text */
-  --aurora-toast-bg-info: #1c6f88;    /* 5.7:1 */
-  --aurora-toast-bg-warning: #f0a020; /* 7.7:1 with its dark text */
-  --aurora-toast-fg-warning: #1d1f23;
-  --aurora-toast-bg-error: #a32a24;   /* 7.2:1 */
-}
-/* High contrast: darker fills and a yellow warning for 9:1 or better, and square corners. The theme
-   sits on each card, so a high-contrast card in a corner another editor shares stays squared. */
-.aurora-toast.aurora-theme-hc {
-  --aurora-toast-radius: 0;
-  --aurora-toast-bg-ok: #14532d;      /* 9.1:1 */
-  --aurora-toast-bg-info: #0c4a6e;    /* 9.5:1 */
-  --aurora-toast-bg-warning: #ffe600; /* 16.6:1 with black text */
-  --aurora-toast-fg-warning: #000000;
-  --aurora-toast-bg-error: #7f1d1d;   /* 10.0:1 */
-}
-/* The announcement channel for the cards: one visually hidden live region per page, so a message
-   changes an element that is already there instead of inserting a new one. */
-.aurora-toasts-live {
-  position: fixed; top: 0; left: 0; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
-  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
-}
-.aurora-toasts {
-  position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right));
-  z-index: 10050; display: flex; flex-direction: column; gap: 8px;
-  width: min(340px, calc(100vw - 24px)); pointer-events: none;
-}
-.aurora-toasts.aurora-toasts-bottom {
-  top: auto; bottom: max(12px, env(safe-area-inset-bottom)); flex-direction: column-reverse;
-}
-/* The left corners: the same stack, mirrored. */
-.aurora-toasts.aurora-toasts-left { right: auto; left: max(12px, env(safe-area-inset-left)); }
-/* On a short screen each corner gets half the page and scrolls its own cards, so two full corners
-   never meet in the middle. */
-@media (max-height: 560px) {
-  .aurora-toasts { max-height: calc(50dvh - 12px); overflow-y: auto; overscroll-behavior: contain; }
-}
-.aurora-toast {
-  pointer-events: auto; position: relative; display: flex; align-items: flex-start; gap: 10px;
-  /* Logical padding: the icon starts the card and the close button ends it, in either direction. */
-  padding-block: 11px; padding-inline: 12px 34px;
-  border-radius: var(--aurora-toast-radius); color: var(--aurora-toast-fg);
-  font: 14px/1.45 var(--aurora-font, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, .25);
-  animation: aurora-toast-in .18s ease-out;
-}
-.aurora-toast-success { background: var(--aurora-toast-bg-ok); }
-.aurora-toast-info { background: var(--aurora-toast-bg-info); }
-.aurora-toast-warning { background: var(--aurora-toast-bg-warning); color: var(--aurora-toast-fg-warning); }
-.aurora-toast-error { background: var(--aurora-toast-bg-error); }
-.aurora-toast-icon {
-  flex: 0 0 20px; width: 20px; height: 20px; margin-top: 1px;
-  border: 1px solid currentColor; border-radius: 50%;
-  font: 700 12px/18px var(--aurora-font, system-ui, sans-serif); text-align: center; opacity: .9;
-}
-.aurora-toast-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.aurora-toast-close {
-  position: absolute; top: 2px; inset-inline-end: 2px; display: flex; align-items: center; justify-content: center;
-  width: 30px; height: 30px; padding: 0; border: 0; border-radius: 4px; background: transparent;
-  color: inherit; font: 18px/1 var(--aurora-font, system-ui, sans-serif); cursor: pointer; opacity: .85;
-}
-.aurora-toast-close:hover, .aurora-toast-close:focus-visible { opacity: 1; background: rgba(255, 255, 255, .18); }
-.aurora-toast-warning .aurora-toast-close:hover,
-.aurora-toast-warning .aurora-toast-close:focus-visible { background: rgba(0, 0, 0, .12); }
-.aurora-toast-close:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
-.aurora-toast-out { animation: aurora-toast-out .16s ease-in forwards; }
-/* A card rises out of the edge it sits on: down from the top corner, up from the bottom one. */
-.aurora-toasts.aurora-toasts-bottom .aurora-toast { animation-name: aurora-toast-in-bottom; }
-.aurora-toasts.aurora-toasts-bottom .aurora-toast-out { animation-name: aurora-toast-out-bottom; }
-@keyframes aurora-toast-in { from { opacity: 0; transform: translateY(-8px); } }
-@keyframes aurora-toast-out { to { opacity: 0; transform: translateY(-8px); } }
-@keyframes aurora-toast-in-bottom { from { opacity: 0; transform: translateY(8px); } }
-@keyframes aurora-toast-out-bottom { to { opacity: 0; transform: translateY(8px); } }
-@media (prefers-reduced-motion: reduce) {
-  .aurora-toast, .aurora-toast-out,
-  .aurora-toasts.aurora-toasts-bottom .aurora-toast,
-  .aurora-toasts.aurora-toasts-bottom .aurora-toast-out { animation: none; }
-}
-@media (max-width: 480px) {
-  .aurora-toasts { left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); width: auto; }
-  /* Both corners span the phone width, so a left card and a right card are the same size. */
-  .aurora-toasts.aurora-toasts-left { left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); }
-}
 
 /* ---------- Popover (toolbar dropdowns and colour palette) ---------- */
 /* Toolbar panels sit on <body> (fixed), outside the editor, so they set the theme variables themselves. */

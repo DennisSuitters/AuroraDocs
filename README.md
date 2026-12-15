@@ -148,10 +148,10 @@ instead of the `js/aurora-*.js` list above, then add the plugins you use. See [B
 
 Two more bundles cover the common cases:
 
-- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (792.9 KB, 229.2 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
+- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (798.2 KB, 230.9 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
   [builder.html](builder.html) shows the real size of each plugin and copies the script tags for
   just the set you choose.
-- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (281.1 KB, 78.4 KB gzip, against 83.0 KB for the full core). Tables already in the content still load, sanitise
+- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (286.3 KB, 80.1 KB gzip, against 84.7 KB for the full core). Tables already in the content still load, sanitise
   and save; the table button and dialog are simply absent.
 
 ### Loading plugins without script tags
@@ -305,8 +305,7 @@ pages. There is no online documentation site.
 `compatibility.html`, `troubleshooting.html`, `a11y.html`, `a11y-statement.html`, `migrating.html`,
 `translating.html`, `changelog.html`, `security.html`, `developing.html`, `search.html`. Every page carries the same navigation, an "On this page" list and previous/next
 links, so the set is cross-linked, and `index.html` (the demo editor) links into it. The search page
-filters an index of every heading in the browser; nothing is sent anywhere. The pages reference `css/`, `js/`,
-`dist/`, `examples/`, `docs/` and `vendor/` in place, so there is nothing to copy and no bundled web
+filters an index of every heading in the browser; nothing is sent anywhere. The pages reference `css/`, `js/`, `dist/`, `examples/`, `docs/`, `vendor/` and `vendors/` in place, so there is nothing to copy and no bundled web
 server: open `docs.html` through your existing Apache 2 and PHP setup, for example
 <http://localhost/docs.html> when the project root is the document root. `npm run docs:build` is the
 same build command.
@@ -390,7 +389,7 @@ Every option has a default. Pass only what you change.
 | `persistUI` | `false` | Remember the active ribbon tab, minimized state, pinned toolbar, theme, Quick Access list, hidden ribbon tabs and flat-toolbar layout in local storage under `aurora-docs:ui:<id>`. `getUIState()` / `setUIState()` expose the same shape. |
 | `mobileToolbar` | `'top'` | `'auto'` moves a top or bottom toolbar to a fixed bottom bar on phone widths; `'bottom'` forces it and `'top'` keeps it. |
 | `touchSelection` | `true` on coarse pointers | Show a floating **Format** action above a touch selection; it opens a full-width bottom-sheet menu. Set `false` for the normal context menu only. Phone bars respect safe-area insets. |
-| `toasts` | `false` | Show `notify()` messages as corner toasts in the Toastr style instead of in the status bar. `true`, or `{ position: 'bottom-right', max: 4, timeOut: 4000 }`. `position` is `'top-right'` (the default), `'bottom-right'`, `'top-left'` or `'bottom-left'`; `max` counts the cards in one corner, stops at 6 and takes the oldest card of the editor that holds the most there; each card keeps its editor's theme; the countdown stops while the tab is hidden; on a short screen each corner gets half the page and scrolls; `destroy()` takes the cards and the stack, and the last editor with toasts takes the live region. The toasts are the editor's own: no jQuery and no extra file. |
+| `toasts` | `false` | Show `notify()` messages as corner toasts in the Toastr style instead of in the status bar. `true`, or `{ position: 'bottom-right', max: 4, timeOut: 4000 }`. `position` is `'top-right'` (the default), `'bottom-right'`, `'top-left'` or `'bottom-left'`; `max` counts the cards in one corner, stops at 6 and takes the oldest card of the editor that holds the most there; each card keeps its editor's theme; the countdown stops while the tab is hidden; on a short screen each corner gets half the page and scrolls; at a phone width the second stack on an edge moves below the first; a repeat of the same message is one card with a count and no second announcement, and a `tag` turns its card into the new message; `notify()` takes an optional `action` (`{ label, onClick }`) button, returns the card, and `closeToast(tag)` or `clearToasts()` drops cards; errors are spoken as an alert while normal messages stay polite; a shared corner keeps the smallest `max`; the option's `timeOut` grows with a long message and a timed card shows a countdown line that pauses with the timer; a printed page shows no cards; `destroy()` takes the cards and the stack, and the last editor with toasts takes the live regions. The cards come from the bundled `vendors/aurora-toasts` project, so the page needs no jQuery and no extra file. |
 | `selectionToolbar` | `true` | Show a small floating format bar above a non-collapsed selection, on a touch screen or a fine pointer. |
 | `contextualTools` | `true` | Show a small table or link toolbar above the caret while it is inside one. |
 | `toolbarOverflow` | `'auto'` | Fold trailing flat-bar commands into a **More** menu when the bar would wrap too far on a narrow editor. `'wrap'` keeps every button on wrapped rows. |

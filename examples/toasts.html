@@ -19,9 +19,10 @@ for information, amber for a warning and red for an error. A card goes away by i
 seconds, or at once when its <strong>&times;</strong> is clicked. A message is text, so it cannot add
 markup to the page.</p>
 
-<p>The page has two editors. The first uses the top-right corner and the second the bottom-right
-corner, and each corner keeps its own cards: a message in one corner never moves the cards in the
-other. Press a button to make a card; press the <strong>&times;</strong> on the card to close it.</p>
+<p>The page has three editors. The first uses the top-right corner, the second the bottom-right
+corner and the third the top-left corner. Each corner keeps its own cards: a message in one corner
+never moves the cards in another. Press a button to make a card; press the <strong>&times;</strong>
+on the card to close it.</p>
 
 <div class="panel">
   <p><strong>Top-right editor</strong></p>
@@ -44,10 +45,24 @@ other. Press a button to make a card; press the <strong>&times;</strong> on the 
     <button type="button" id="btn-bottom-warning">Warning</button>
     <button type="button" id="btn-bottom-error">Error</button>
   </div>
-  <p id="hint-bottom">The same calls on the bottom-right editor.</p>
+  <p id="hint-bottom">The same calls on the bottom-right editor. These cards stay until you close
+  them, because <code>timeOut</code> is 0.</p>
 </div>
 
 <div id="editor-bottom"></div>
+
+<div class="panel">
+  <p><strong>Top-left editor</strong></p>
+  <div class="row">
+    <button type="button" id="btn-left-ok">Success</button>
+    <button type="button" id="btn-left-info">Info</button>
+    <button type="button" id="btn-left-warning">Warning</button>
+    <button type="button" id="btn-left-error">Error</button>
+  </div>
+  <p id="hint-left">The same calls on the top-left editor. These cards stay too.</p>
+</div>
+
+<div id="editor-left"></div>
 
 <h2 id="setup">Code</h2>
 <pre><code>var CONTENT = '&lt;p&gt;Use the buttons above to make a toast.&lt;/p&gt;';
@@ -69,6 +84,13 @@ AuroraDocs.create('#editor-bottom', {
   initialContent: CONTENT
 });
 
+AuroraDocs.create('#editor-left', {
+  toasts: { position: 'top-left', timeOut: 0 },       // a left-hand corner
+  iconPath: '../icons/',
+  langPath: '../lang/',
+  initialContent: CONTENT
+});
+
 // Each corner keeps its own stack. Editors that use the same corner share it,
 // and max counts the cards in one corner.</code></pre>
 
@@ -79,7 +101,7 @@ AuroraDocs.create('#editor-bottom', {
     <caption>Editor options</caption>
     <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr><td><code>toasts</code></td><td><code>false</code></td><td><code>true</code> on the first editor; <code>{ position: 'bottom-right', timeOut: 0 }</code> on the second</td><td>Show <code>notify()</code> messages as corner cards instead of in the status bar. <code>true</code>, or <code>{ position, max, timeOut }</code>, where <code>position</code> is <code>'top-right'</code>, <code>'bottom-right'</code>, <code>'top-left'</code> or <code>'bottom-left'</code>.</td></tr>
+      <tr><td><code>toasts</code></td><td><code>false</code></td><td><code>true</code> on the first editor; <code>{ position: 'bottom-right', timeOut: 0 }</code> on the second; <code>{ position: 'top-left', timeOut: 0 }</code> on the third</td><td>Show <code>notify()</code> messages as corner cards instead of in the status bar. <code>true</code>, or <code>{ position, max, timeOut }</code>, where <code>position</code> is <code>'top-right'</code>, <code>'bottom-right'</code>, <code>'top-left'</code> or <code>'bottom-left'</code>.</td></tr>
       <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
       <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
       <tr><td><code>initialContent</code></td><td><code>null</code></td><td>A starting paragraph</td><td>Starting HTML for the editor.</td></tr>
@@ -99,6 +121,7 @@ AuroraDocs.create('#editor-bottom', {
 <script src="../js/aurora-image-resize.js"></script>
 <script src="../js/aurora-image-slots.js"></script>
 <script src="../js/aurora-alt-prompt.js"></script>
+<script src="../vendors/aurora-toasts/aurora-toasts.js"></script>
 <script src="../js/aurora-ui.js"></script>
 <script src="../vendor/aurorabox.min.js"></script>
 <script src="../js/aurora-modals.js"></script>
@@ -136,6 +159,15 @@ AuroraDocs.create('#editor-bottom', {
   }).then(function (ed) {
     window.bottomToastEditor = ed;
     wire('btn-bottom-', ed);
+  });
+  AuroraDocs.create('#editor-left', {
+    toasts: { position: 'top-left', timeOut: 0 },
+    iconPath: '../icons/',
+    langPath: '../lang/',
+    initialContent: CONTENT
+  }).then(function (ed) {
+    window.leftToastEditor = ed;
+    wire('btn-left-', ed);
   });
 </script>
 </body>

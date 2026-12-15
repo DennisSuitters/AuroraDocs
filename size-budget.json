@@ -4,7 +4,7 @@
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 85.4,
+        "ceiling": 86.7,
         "floor": 1.5,
         "history": [
           {
@@ -209,11 +209,17 @@
             "ceiling": 85.4,
             "measured": 83,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 86.7,
+            "measured": 84.3,
+            "reason": "toasts moved to the standalone vendors/aurora-toasts project"
           }
         ]
       },
       "brotli": {
-        "ceiling": 69.8,
+        "ceiling": 70.9,
         "floor": 0.2,
         "history": [
           {
@@ -394,11 +400,17 @@
             "ceiling": 69.8,
             "measured": 68.7,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 70.9,
+            "measured": 69.8,
+            "reason": "toasts moved to the standalone vendors/aurora-toasts project"
           }
         ]
       },
       "raw": {
-        "ceiling": 301.5,
+        "ceiling": 306.8,
         "floor": 2,
         "history": [
           {
@@ -705,11 +717,29 @@
             "ceiling": 301.5,
             "measured": 298.6,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 303.2,
+            "measured": 300.3,
+            "reason": "the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 305.2,
+            "measured": 302.3,
+            "reason": "toasts moved to the standalone vendors/aurora-toasts project"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 306.8,
+            "measured": 303.9,
+            "reason": "toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 75.9,
+        "ceiling": 76.9,
         "floor": 1,
         "history": [
           {
@@ -896,6 +926,12 @@
             "ceiling": 75.9,
             "measured": 74,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 76.9,
+            "measured": 75,
+            "reason": "toasts moved to the standalone vendors/aurora-toasts project"
           }
         ]
       }
@@ -903,7 +939,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 80.3,
+        "ceiling": 81.5,
         "floor": 1,
         "history": [
           {
@@ -1102,11 +1138,17 @@
             "ceiling": 80.3,
             "measured": 78.4,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 81.5,
+            "measured": 79.6,
+            "reason": "toasts moved to the standalone vendors/aurora-toasts project"
           }
         ]
       },
       "brotli": {
-        "ceiling": 66.3,
+        "ceiling": 67.4,
         "floor": 0.5,
         "history": [
           {
@@ -1257,11 +1299,17 @@
             "ceiling": 66.3,
             "measured": 64.9,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 67.4,
+            "measured": 66,
+            "reason": "toasts moved to the standalone vendors/aurora-toasts project"
           }
         ]
       },
       "raw": {
-        "ceiling": 283.5,
+        "ceiling": 288.8,
         "floor": 1.5,
         "history": [
           {
@@ -1562,11 +1610,29 @@
             "ceiling": 283.5,
             "measured": 281.1,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 285.2,
+            "measured": 282.8,
+            "reason": "the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 287.2,
+            "measured": 284.8,
+            "reason": "toasts moved to the standalone vendors/aurora-toasts project"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 288.8,
+            "measured": 286.4,
+            "reason": "toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 71.55,
+        "ceiling": 72.55,
         "floor": 0.75,
         "history": [
           {
@@ -1735,6 +1801,12 @@
             "ceiling": 71.55,
             "measured": 69.9,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 72.55,
+            "measured": 70.9,
+            "reason": "toasts moved to the standalone vendors/aurora-toasts project"
           }
         ]
       }
@@ -1742,7 +1814,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 232.1,
+        "ceiling": 233.3,
         "floor": 2,
         "history": [
           {
@@ -2061,11 +2133,17 @@
             "ceiling": 232.1,
             "measured": 229.2,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 233.3,
+            "measured": 230.4,
+            "reason": "toasts moved to the standalone vendors/aurora-toasts project"
           }
         ]
       },
       "brotli": {
-        "ceiling": 186.2,
+        "ceiling": 187.6,
         "floor": 2,
         "history": [
           {
@@ -2354,11 +2432,17 @@
             "ceiling": 186.2,
             "measured": 183.3,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 187.6,
+            "measured": 184.7,
+            "reason": "toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift"
           }
         ]
       },
       "raw": {
-        "ceiling": 797.9,
+        "ceiling": 803.2,
         "floor": 4,
         "history": [
           {
@@ -2797,11 +2881,29 @@
             "ceiling": 797.9,
             "measured": 793,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 799.6,
+            "measured": 794.7,
+            "reason": "the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 801.6,
+            "measured": 796.7,
+            "reason": "toasts moved to the standalone vendors/aurora-toasts project"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 803.2,
+            "measured": 798.3,
+            "reason": "toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 200.6,
+        "ceiling": 201.7,
         "floor": 2,
         "history": [
           {
@@ -3078,6 +3180,12 @@
             "ceiling": 200.6,
             "measured": 197.7,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 201.7,
+            "measured": 198.8,
+            "reason": "toasts moved to the standalone vendors/aurora-toasts project"
           }
         ]
       }
@@ -3168,7 +3276,7 @@
         ]
       },
       "brotli": {
-        "ceiling": 15.5,
+        "ceiling": 16.5,
         "floor": 0.5,
         "history": [
           {
@@ -3235,11 +3343,17 @@
             "ceiling": 15.5,
             "measured": 14.9,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 16.5,
+            "measured": 15.1,
+            "reason": "the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours"
           }
         ]
       },
       "raw": {
-        "ceiling": 110.4,
+        "ceiling": 112,
         "floor": 1,
         "history": [
           {
@@ -3402,6 +3516,12 @@
             "ceiling": 110.4,
             "measured": 108.5,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 112,
+            "measured": 110.1,
+            "reason": "toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift"
           }
         ]
       },
@@ -3480,7 +3600,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 159.7,
+        "ceiling": 162.6,
         "floor": 1,
         "history": [
           {
@@ -3763,11 +3883,23 @@
             "ceiling": 159.7,
             "measured": 157.8,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 161.3,
+            "measured": 159.4,
+            "reason": "the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 162.6,
+            "measured": 160.7,
+            "reason": "toasts moved to the standalone vendors/aurora-toasts project"
           }
         ]
       },
       "brotli": {
-        "ceiling": 128.9,
+        "ceiling": 131.6,
         "floor": 1,
         "history": [
           {
@@ -4026,11 +4158,23 @@
             "ceiling": 128.9,
             "measured": 127,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 130.1,
+            "measured": 128.2,
+            "reason": "the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 131.6,
+            "measured": 129.7,
+            "reason": "toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift"
           }
         ]
       },
       "raw": {
-        "ceiling": 593.5,
+        "ceiling": 607,
         "floor": 2,
         "history": [
           {
@@ -4463,11 +4607,29 @@
             "ceiling": 593.5,
             "measured": 590.6,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 598.5,
+            "measured": 595.6,
+            "reason": "the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 603.5,
+            "measured": 600.6,
+            "reason": "toasts moved to the standalone vendors/aurora-toasts project"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 607,
+            "measured": 604.1,
+            "reason": "toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 140.7,
+        "ceiling": 143.6,
         "floor": 1,
         "history": [
           {
@@ -4744,6 +4906,18 @@
             "ceiling": 140.7,
             "measured": 138.8,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 142,
+            "measured": 140.1,
+            "reason": "the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 143.6,
+            "measured": 141.7,
+            "reason": "toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift"
           }
         ]
       }
@@ -4751,7 +4925,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 159.7,
+        "ceiling": 162.6,
         "floor": 1,
         "history": [
           {
@@ -5028,11 +5202,23 @@
             "ceiling": 159.7,
             "measured": 157.8,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 161.3,
+            "measured": 159.4,
+            "reason": "the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 162.6,
+            "measured": 160.7,
+            "reason": "toasts moved to the standalone vendors/aurora-toasts project"
           }
         ]
       },
       "brotli": {
-        "ceiling": 128.9,
+        "ceiling": 131.6,
         "floor": 1,
         "history": [
           {
@@ -5297,11 +5483,23 @@
             "ceiling": 128.9,
             "measured": 127,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 130.1,
+            "measured": 128.2,
+            "reason": "the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 131.6,
+            "measured": 129.7,
+            "reason": "toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift"
           }
         ]
       },
       "raw": {
-        "ceiling": 593.5,
+        "ceiling": 607,
         "floor": 2,
         "history": [
           {
@@ -5758,11 +5956,29 @@
             "ceiling": 593.5,
             "measured": 590.6,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 598.5,
+            "measured": 595.6,
+            "reason": "the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 603.4,
+            "measured": 600.5,
+            "reason": "toasts moved to the standalone vendors/aurora-toasts project"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 607,
+            "measured": 604.1,
+            "reason": "toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 140.7,
+        "ceiling": 143.6,
         "floor": 1,
         "history": [
           {
@@ -6039,6 +6255,18 @@
             "ceiling": 140.7,
             "measured": 138.8,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 142,
+            "measured": 140.1,
+            "reason": "the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 143.6,
+            "measured": 141.7,
+            "reason": "toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift"
           }
         ]
       }
@@ -6046,7 +6274,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 151.9,
+        "ceiling": 155.6,
         "floor": 1,
         "history": [
           {
@@ -6323,11 +6551,29 @@
             "ceiling": 151.9,
             "measured": 150,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 153.4,
+            "measured": 151.5,
+            "reason": "the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 154.7,
+            "measured": 152.8,
+            "reason": "toasts moved to the standalone vendors/aurora-toasts project"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 155.6,
+            "measured": 153.7,
+            "reason": "toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift"
           }
         ]
       },
       "brotli": {
-        "ceiling": 122.6,
+        "ceiling": 125.3,
         "floor": 1,
         "history": [
           {
@@ -6598,11 +6844,23 @@
             "ceiling": 122.6,
             "measured": 120.7,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 123.9,
+            "measured": 122,
+            "reason": "the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 125.3,
+            "measured": 123.4,
+            "reason": "toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift"
           }
         ]
       },
       "raw": {
-        "ceiling": 559.9,
+        "ceiling": 573.4,
         "floor": 2,
         "history": [
           {
@@ -7065,11 +7323,29 @@
             "ceiling": 559.9,
             "measured": 557,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 564.9,
+            "measured": 562,
+            "reason": "the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 569.9,
+            "measured": 567,
+            "reason": "toasts moved to the standalone vendors/aurora-toasts project"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 573.4,
+            "measured": 570.5,
+            "reason": "toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 133.8,
+        "ceiling": 136.8,
         "floor": 1,
         "history": [
           {
@@ -7358,6 +7634,18 @@
             "ceiling": 133.8,
             "measured": 131.9,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 135.1,
+            "measured": 133.2,
+            "reason": "the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 136.8,
+            "measured": 134.9,
+            "reason": "toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift"
           }
         ]
       }
@@ -7365,7 +7653,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 408.8,
+        "ceiling": 411.7,
         "floor": 2,
         "history": [
           {
@@ -7774,11 +8062,23 @@
             "ceiling": 408.8,
             "measured": 405.9,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 410.4,
+            "measured": 407.5,
+            "reason": "the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 411.7,
+            "measured": 408.8,
+            "reason": "toasts moved to the standalone vendors/aurora-toasts project"
           }
         ]
       },
       "brotli": {
-        "ceiling": 315.6,
+        "ceiling": 318.2,
         "floor": 2,
         "history": [
           {
@@ -8193,11 +8493,23 @@
             "ceiling": 315.6,
             "measured": 312.7,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 316.8,
+            "measured": 313.9,
+            "reason": "the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 318.2,
+            "measured": 315.3,
+            "reason": "toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift"
           }
         ]
       },
       "raw": {
-        "ceiling": 1562.9,
+        "ceiling": 1576.4,
         "floor": 4,
         "history": [
           {
@@ -8780,11 +9092,29 @@
             "ceiling": 1562.9,
             "measured": 1558,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 1567.9,
+            "measured": 1563,
+            "reason": "the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 1572.8,
+            "measured": 1567.9,
+            "reason": "toasts moved to the standalone vendors/aurora-toasts project"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 1576.4,
+            "measured": 1571.5,
+            "reason": "toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 348.2,
+        "ceiling": 351.1,
         "floor": 2,
         "history": [
           {
@@ -9181,6 +9511,18 @@
             "ceiling": 348.2,
             "measured": 345.3,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 349.7,
+            "measured": 346.8,
+            "reason": "the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 351.1,
+            "measured": 348.2,
+            "reason": "toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift"
           }
         ]
       }
@@ -9189,7 +9531,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 190,
+        "ceiling": 191.4,
         "floor": 2,
         "history": [
           {
@@ -9430,11 +9772,17 @@
             "ceiling": 190,
             "measured": 187.1,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 191.4,
+            "measured": 188.5,
+            "reason": "toasts moved to the standalone vendors/aurora-toasts project"
           }
         ]
       },
       "brotli": {
-        "ceiling": 162.9,
+        "ceiling": 164.1,
         "floor": 2,
         "history": [
           {
@@ -9657,6 +10005,12 @@
             "ceiling": 162.9,
             "measured": 160,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 164.1,
+            "measured": 161.2,
+            "reason": "toasts moved to the standalone vendors/aurora-toasts project"
           }
         ]
       }
@@ -9669,7 +10023,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 103,
+        "ceiling": 104.4,
         "floor": 1.5,
         "history": [
           {
@@ -9886,11 +10240,17 @@
             "ceiling": 103,
             "measured": 100.6,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 104.4,
+            "measured": 102,
+            "reason": "toasts moved to the standalone vendors/aurora-toasts project"
           }
         ]
       },
       "brotli": {
-        "ceiling": 86.1,
+        "ceiling": 87.3,
         "floor": 1.5,
         "history": [
           {
@@ -10077,12 +10437,18 @@
             "ceiling": 86.1,
             "measured": 83.7,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 87.3,
+            "measured": 84.9,
+            "reason": "toasts moved to the standalone vendors/aurora-toasts project"
           }
         ]
       },
       "maxFiles": 2,
       "wire": {
-        "ceiling": 102.2,
+        "ceiling": 103.6,
         "floor": 0.1,
         "history": [
           {
@@ -10168,6 +10534,12 @@
             "ceiling": 102.2,
             "measured": 101.2,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 103.6,
+            "measured": 102.6,
+            "reason": "toasts moved to the standalone vendors/aurora-toasts project"
           }
         ]
       }
@@ -10185,7 +10557,7 @@
         "plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
-        "ceiling": 142.5,
+        "ceiling": 143.9,
         "floor": 2,
         "history": [
           {
@@ -10426,11 +10798,17 @@
             "ceiling": 142.5,
             "measured": 139.6,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 143.9,
+            "measured": 141,
+            "reason": "toasts moved to the standalone vendors/aurora-toasts project"
           }
         ]
       },
       "brotli": {
-        "ceiling": 121.3,
+        "ceiling": 122.4,
         "floor": 2,
         "history": [
           {
@@ -10647,12 +11025,18 @@
             "ceiling": 121.3,
             "measured": 118.4,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 122.4,
+            "measured": 119.5,
+            "reason": "toasts moved to the standalone vendors/aurora-toasts project"
           }
         ]
       },
       "maxFiles": 10,
       "wire": {
-        "ceiling": 143.2,
+        "ceiling": 144.6,
         "floor": 0.1,
         "history": [
           {
@@ -10774,6 +11158,12 @@
             "ceiling": 143.2,
             "measured": 142.2,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 144.6,
+            "measured": 143.6,
+            "reason": "toasts moved to the standalone vendors/aurora-toasts project"
           }
         ]
       }
@@ -10783,11 +11173,11 @@
     "maxMB": 4,
     "maxFiles": 330,
     "pluginPages": {
-      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup.",
+      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, and 141 KB when the toast project moved to vendors/aurora-toasts.",
       "maxPageKB": 12.3,
       "maxTotalKB": 695,
       "maxFiles": 6,
-      "wireKB": 139
+      "wireKB": 141
     },
     "pages": {
       "docs.html": {
@@ -10909,7 +11299,7 @@
       },
       "api.html": {
         "htmlKB": {
-          "ceiling": 133.8,
+          "ceiling": 136.3,
           "floor": 0.5,
           "history": [
             {
@@ -11223,13 +11613,25 @@
               "ceiling": 133.8,
               "measured": 132.4,
               "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+            },
+            {
+              "date": "2026-12-15",
+              "ceiling": 135.1,
+              "measured": 133.7,
+              "reason": "the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours"
+            },
+            {
+              "date": "2026-12-15",
+              "ceiling": 136.3,
+              "measured": 134.9,
+              "reason": "toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift"
             }
           ]
         }
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 181.8,
+          "ceiling": 188.1,
           "floor": 0.5,
           "history": [
             {
@@ -11651,13 +12053,31 @@
               "ceiling": 181.8,
               "measured": 180.4,
               "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+            },
+            {
+              "date": "2026-12-15",
+              "ceiling": 184.2,
+              "measured": 182.8,
+              "reason": "the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours"
+            },
+            {
+              "date": "2026-12-15",
+              "ceiling": 186.7,
+              "measured": 185.3,
+              "reason": "toasts moved to the standalone vendors/aurora-toasts project"
+            },
+            {
+              "date": "2026-12-15",
+              "ceiling": 188.1,
+              "measured": 186.7,
+              "reason": "toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift"
             }
           ]
         }
       },
       "theming.html": {
         "htmlKB": {
-          "ceiling": 29.6,
+          "ceiling": 30.5,
           "floor": 0.3,
           "history": [
             {
@@ -11719,6 +12139,12 @@
               "ceiling": 29.6,
               "measured": 29.12,
               "reason": "the toast tokens and their contrast table"
+            },
+            {
+              "date": "2026-12-15",
+              "ceiling": 30.5,
+              "measured": 29.3,
+              "reason": "the toast follow-ups: the phone shift property row in the theme tables"
             }
           ]
         }
@@ -11807,7 +12233,7 @@
       },
       "examples.html": {
         "htmlKB": {
-          "ceiling": 55.6,
+          "ceiling": 56.6,
           "floor": 0.2,
           "history": [
             {
@@ -11905,6 +12331,12 @@
               "ceiling": 55.6,
               "measured": 55.19,
               "reason": "the gallery gains the toast example page"
+            },
+            {
+              "date": "2026-12-15",
+              "ceiling": 56.6,
+              "measured": 55.5,
+              "reason": "a third editor with a left toast corner in the example"
             }
           ]
         }
@@ -12245,7 +12677,7 @@
       },
       "a11y.html": {
         "htmlKB": {
-          "ceiling": 13.9,
+          "ceiling": 15,
           "floor": 0.2,
           "history": [
             {
@@ -12283,6 +12715,12 @@
               "ceiling": 13.9,
               "measured": 13.61,
               "reason": "the toast announcement check joins the page"
+            },
+            {
+              "date": "2026-12-15",
+              "ceiling": 15,
+              "measured": 13.9,
+              "reason": "toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift"
             }
           ]
         }
@@ -12405,7 +12843,7 @@
           ]
         },
         "maxFiles": 3,
-        "wireKB": 17.9
+        "wireKB": 18.3
       },
       "features.html": {
         "htmlKB": {
@@ -12459,7 +12897,7 @@
       },
       "options.html": {
         "htmlKB": {
-          "ceiling": 52.8,
+          "ceiling": 53.8,
           "floor": 0.5,
           "history": [
             {
@@ -12599,6 +13037,12 @@
               "ceiling": 52.8,
               "measured": 52.23,
               "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-15",
+              "ceiling": 53.8,
+              "measured": 52.4,
+              "reason": "the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours"
             }
           ]
         }
@@ -12687,7 +13131,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 335.9,
+          "ceiling": 338.2,
           "floor": 0.5,
           "history": [
             {
@@ -13439,6 +13883,18 @@
               "ceiling": 335.9,
               "measured": 334.5,
               "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+            },
+            {
+              "date": "2026-12-15",
+              "ceiling": 337.2,
+              "measured": 335.8,
+              "reason": "toasts moved to the standalone vendors/aurora-toasts project"
+            },
+            {
+              "date": "2026-12-15",
+              "ceiling": 338.2,
+              "measured": 336.8,
+              "reason": "toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift"
             }
           ]
         }
@@ -13980,8 +14436,8 @@
         }
       }
     },
-    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule. The ceiling rose to 273 KB for the phone fullscreen strip, its exit button and the touch selection bar. The ceiling is 274.5 KB with the toast notifications in the core. The ceiling is 275 KB after the toast review. The ceiling is 276.5 KB after the toast corner follow-ups: four corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup.",
-    "exampleMaxKB": 276.5,
+    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule. The ceiling rose to 273 KB for the phone fullscreen strip, its exit button and the touch selection bar. The ceiling is 274.5 KB with the toast notifications in the core. The ceiling is 275 KB after the toast review. The ceiling is 276.5 KB after the toast corner follow-ups: four corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup. The ceiling rose to 277.5 KB for the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours.",
+    "exampleMaxKB": 277.5,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,
@@ -14111,7 +14567,7 @@
     },
     "docs/API.md": {
       "raw": {
-        "ceiling": 88.3,
+        "ceiling": 90.5,
         "floor": 1.5,
         "history": [
           {
@@ -14407,6 +14863,18 @@
             "ceiling": 88.3,
             "measured": 85.9,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 89.5,
+            "measured": 87.1,
+            "reason": "the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 90.5,
+            "measured": 88.1,
+            "reason": "toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift"
           }
         ]
       }
@@ -14713,10 +15181,10 @@
     "totalBrotliKB": 158
   },
   "pack": {
-    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups, and to 445 files for the lorem ipsum plugin, its icon and its page. It moved to 11.8 MB for the toast live region, its check and the theme tokens, and to 455 files for the authoring follow-ups: citation locators, a chart that can be edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel, the folded email note, the example page with every dialog and the two checks for a narrow screen and a phone.",
+    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups, and to 445 files for the lorem ipsum plugin, its icon and its page. It moved to 11.8 MB for the toast live region, its check and the theme tokens, to 11.9 MB when the toast project moved to vendors/aurora-toasts (its script, stylesheet, types, module entry, manifest and README are shipped with the package), and to 455 files for the authoring follow-ups: citation locators, a chart that can be edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel, the folded email note, the example page with every dialog and the two checks for a narrow screen and a phone.",
     "maxPackedRatio": 0.3,
     "maxRatioSlack": 0.03,
-    "maxUnpackedMB": 11.8,
+    "maxUnpackedMB": 11.9,
     "maxMapKB": 2850,
     "maxFiles": 455
   },
