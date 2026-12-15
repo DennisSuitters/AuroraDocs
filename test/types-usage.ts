@@ -58,7 +58,16 @@ editor.setHTML(html).setData('id', 42);
 const stored: any = editor.getData('id');
 
 editor.on('change', ({ html }) => html.length > 0);
-editor.on('save', ({ html }, ed) => ed.notify(String(html.length)));
+editor.on('save', ({ html }, ed) => { ed.notify(String(html.length)); });
+const card = editor.notify('Saved.', 'ok', 2000, 'save', {
+  label: 'Undo',
+  onClick: (event, element) => element.tagName.length + (event.defaultPrevented ? 1 : 0)
+});
+if (card) card.setAttribute('data-seen', '1');
+const closed: boolean = editor.closeToast('save');
+closed.valueOf();
+const cleared: number = editor.clearToasts();
+cleared.toFixed(0);
 editor.on('locked', ({ on }) => on);
 
 editor.toggleInline('bold');

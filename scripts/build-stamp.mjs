@@ -30,10 +30,12 @@ function list(dir, re) {
 
 /** Every input build-core, build-min and build-sanitize read for this distribution. */
 export function sourceFingerprint() {
+  const toastsJs = path.join(ROOT, 'vendors', 'aurora-toasts', 'aurora-toasts.js');
+  const toastsCss = path.join(ROOT, 'vendors', 'aurora-toasts', 'aurora-toasts.css');
   return {
-    core: hash(list('js', /\.js$/)),
+    core: hash(list('js', /\.js$/).concat([toastsJs])),
     plugins: hash(pluginFiles(ROOT).map((f) => path.join(ROOT, 'plugins', f))),
-    css: hash([path.join(ROOT, 'css', 'auroradocs.css')]),
+    css: hash([path.join(ROOT, 'css', 'auroradocs.css'), toastsCss]),
   };
 }
 

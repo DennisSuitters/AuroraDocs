@@ -76,7 +76,8 @@ needs a matching rule of your own to stay readable.
 `options.toasts` draws its cards on `<body>`, outside the editor root, the same way dialogs are. The
 defaults therefore sit on `:root`, and each card copies its editor's theme class
 (`aurora-theme-dark`, `-hc`), so each theme can set its own values and two editors can share a
-corner.
+corner. The card styles live in `vendors/aurora-toasts/aurora-toasts.css`: `css/auroradocs.css`
+imports that file, and the minified stylesheet carries it inline.
 
 | Variable | What it controls | Default |
 | --- | --- | --- |
@@ -87,6 +88,8 @@ corner.
 | `--aurora-toast-bg-warning` | Fill of a warning card | `#f0a020` (HC `#ffe600`) |
 | `--aurora-toast-fg-warning` | Text on a warning card | `#1d1f23` (HC `#000000`) |
 | `--aurora-toast-bg-error` | Fill of an error card | `#a32a24` (HC `#7f1d1d`) |
+| `--aurora-toast-shift` | Distance one stack moves from its edge; the toast library sets it on a phone width, where two stacks share an edge | `0px` |
+| `--aurora-toast-duration` | Time the countdown line of a timed card runs; the toast library sets it on each card | `0ms` |
 
 The dark theme keeps the light values: each fill meets 4.5:1 with its text and stands 2.3:1 or
 better above the dark page, so it needs no override. The high-contrast theme darkens the three
@@ -98,7 +101,9 @@ colours and turns the warning yellow, for a much larger margin:
 | high contrast | 9.1:1 | 9.5:1 | 16.6:1 | 10.0:1 |
 
 `test/toasts.mjs` measures these ratios from the computed colours of the four cards in each theme, so
-a change that drops a card below 4.5:1 fails the gate.
+a change that drops a card below 4.5:1 fails the gate. A card with a timeout draws a thin countdown
+line at its bottom edge in `currentColor`, so it follows the card's text colour; the line pauses
+with the timer and hides under reduced motion.
 
 ## Toolbar, buttons and chrome
 

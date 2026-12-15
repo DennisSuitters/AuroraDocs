@@ -1,19 +1,20 @@
 // Toast notifications (options.toasts): notify() messages appear as corner cards in the Toastr
-// style when the option is on, the status bar keeps them when it is off, and the cards respect
-// their timeout, their count limit, the close button, HTML in a message and destroy(). Each of the
-// four corners keeps its own stack, an editor keeps its own theme on its cards, a hidden tab stops
-// the countdown, a short screen gives each corner half the page, a phone width gives each corner the
-// whole page, and the last toasts editor takes the live region away. The fills and the corner radius are custom properties, and each theme's
-// four cards keep 4.5:1 text contrast.
-// The announcement goes into one live region that is on the page before any card, so a screen reader
-// sees a changed region rather than a region that arrived with its text.
+// style when the option is on, and the status bar keeps them when it is off. The cards come from the
+// standalone project in vendors/aurora-toasts, which also works on a page with no editor. Checks
+// cover the four corners and their shared stacks, the smallest shared cap, theme and direction
+// repaint, timeouts and the countdown line, hover, focus and hidden-tab pauses, touch, the close,
+// action and closeToast paths, repeat counts, the polite status and assertive alert regions, theme
+// contrast, and the standalone manager API.
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BASE = process.env.AD_BASE || 'http://127.0.0.1:8765';
+const require = createRequire(import.meta.url);
+const standaloneApi = require('../vendors/aurora-toasts/aurora-toasts.js');
 let ok = 0, total = 0;
 const check = (name, pass, detail) => {
   total++; if (pass) ok++;
@@ -21,12 +22,14 @@ const check = (name, pass, detail) => {
 };
 
 const probeFile = path.join(ROOT, '_toasts-test.html');
+const standaloneFile = path.join(ROOT, '_toasts-standalone-test.html');
 const scripts = ['auroradocs.js', 'aurora-format.js', 'aurora-sanitize.js', 'aurora-tables.js',
   'aurora-col-resize.js', 'aurora-ui.js', 'aurorabox.min.js', 'aurora-modals.js',
   'aurora-commands.js', 'aurora-extras.js'];
 fs.writeFileSync(probeFile, '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
   '<title>toasts</title><link rel="stylesheet" href="/css/auroradocs.css"></head><body>' +
   '<div id="plain"><p>Plain</p></div><div id="one"><p>One</p></div><div id="two"><p>Two</p></div>' +
+  '<script src="/vendors/aurora-toasts/aurora-toasts.js"></script>' +
   scripts.map((f) => '<script src="/js/' + f + '"></script>').join('') +
   '<script>AuroraDocs.create(document.getElementById("plain"), { plugins: [] })' +
   '.then(function (ed) { window.plain = ed; });</script>' +
@@ -35,6 +38,14 @@ fs.writeFileSync(probeFile, '<!doctype html><html lang="en"><head><meta charset=
   '<script>AuroraDocs.create(document.getElementById("two"), { plugins: [], toasts: { position: "bottom-right", timeOut: 300 } })' +
   '.then(function (ed) { window.two = ed; });</script>' +
   '</body></html>');
+fs.writeFileSync(standaloneFile, '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+  '<title>standalone toasts</title><link rel="stylesheet" href="/vendors/aurora-toasts/aurora-toasts.css">' +
+  '</head><body><script src="/vendors/aurora-toasts/aurora-toasts.js"></script></body></html>');
+
+check('the standalone toast project exposes its API in CommonJS',
+  !!standaloneApi && typeof standaloneApi.create === 'function' &&
+  standaloneApi.sides.join('|') === 'top-right|bottom-right|top-left|bottom-left' &&
+  typeof standaloneApi.version === 'string', JSON.stringify(Object.keys(standaloneApi || {})));
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/chromium', args: ['--no-sandbox'] });
 try {
@@ -47,24 +58,29 @@ try {
   await p.waitForFunction(() => window.plain && window.plain.notify && window.one && window.one.notify &&
     window.two && window.two.notify, null, { timeout: 10000 });
 
-  // The live region is created with the editor, so it is there before the first card.
+  // Both live regions are created with the editor, so they are there before the first card.
   const live = await p.evaluate(() => {
-    const nodes = document.querySelectorAll('.aurora-toasts-live');
-    const l = nodes[0];
-    const cs = l && getComputedStyle(l);
+    const nodes = [...document.querySelectorAll('.aurora-toasts-live')];
+    const status = nodes.find((n) => n.getAttribute('role') === 'status');
+    const alert = nodes.find((n) => n.getAttribute('role') === 'alert');
+    const cs = status && getComputedStyle(status);
     return {
       count: nodes.length,
-      role: l && l.getAttribute('role'),
-      polite: l && l.getAttribute('aria-live'),
-      text: l && l.textContent,
+      role: status && status.getAttribute('role'),
+      polite: status && status.getAttribute('aria-live'),
+      alertRole: alert && alert.getAttribute('role'),
+      alertLive: alert && alert.getAttribute('aria-live'),
+      text: status && status.textContent,
+      alertText: alert && alert.textContent,
       cards: document.querySelectorAll('.aurora-toast').length,
       size: cs && cs.width, display: cs && cs.display, clip: cs && cs.clipPath, overflow: cs && cs.overflow
     };
   });
-  check('one live region is on the page before any card appears',
-    live.count === 1 && live.cards === 0 && live.role === 'status' && live.polite === 'polite' &&
-    live.text === '', JSON.stringify(live));
-  check('the live region is visually hidden but still rendered',
+  check('a polite status region and an assertive alert region are on the page before any card',
+    live.count === 2 && live.cards === 0 && live.role === 'status' && live.polite === 'polite' &&
+    live.alertRole === 'alert' && live.alertLive === 'assertive' && live.text === '' && live.alertText === '',
+    JSON.stringify(live));
+  check('the live regions are visually hidden but still rendered',
     live.size === '1px' && live.display !== 'none' && live.clip === 'inset(50%)' && live.overflow === 'hidden',
     JSON.stringify(live));
 
@@ -109,7 +125,8 @@ try {
 
   // The message lands in the region, a moment after the card is drawn.
   const spoken = await p.evaluate(() => {
-    const l = document.querySelector('.aurora-toasts-live');
+    const l = [...document.querySelectorAll('.aurora-toasts-live')]
+      .find((n) => n.getAttribute('role') === 'status');
     const t0 = Date.now();
     return new Promise((res) => (function poll() {
       if (l.textContent === 'Draft saved' || Date.now() - t0 > 800) return res(l.textContent);
@@ -121,9 +138,10 @@ try {
   // Two messages at once are two lines in the region, so neither one is lost.
   const burst = await p.evaluate(async () => {
     window.one.notify('First of two', 'info');
-    window.one.notify('Second of two', 'error');
+    window.one.notify('Second of two', 'warning');
     await new Promise((r) => setTimeout(r, 200));
-    const l = document.querySelector('.aurora-toasts-live');
+    const l = [...document.querySelectorAll('.aurora-toasts-live')]
+      .find((n) => n.getAttribute('role') === 'status');
     return { lines: [...l.children].map((n) => n.textContent), atomic: l.getAttribute('aria-atomic') };
   });
   check('two messages in the same moment are two lines in the region',
@@ -132,16 +150,22 @@ try {
   // An error is announced as an alert, and the types have their own colour.
   const err = await p.evaluate(async () => {
     window.one.notify('Save failed', 'error');
-    await new Promise((r) => setTimeout(r, 60));
+    await new Promise((r) => setTimeout(r, 120));
     const card = document.querySelector('.aurora-toast-error');
+    const regions = [...document.querySelectorAll('.aurora-toasts-live')];
+    const lines = (role) => [...regions.find((n) => n.getAttribute('role') === role).children]
+      .map((n) => n.textContent);
     return {
       count: document.querySelectorAll('.aurora-toast').length,
       alert: card ? card.getAttribute('role') : 'missing',
-      bg: card && getComputedStyle(card).backgroundColor
+      bg: card && getComputedStyle(card).backgroundColor,
+      alertLines: lines('alert'), statusLines: lines('status')
     };
   });
-  check('an error is a card in the error colour, with no live role of its own',
-    err.count === 2 && err.alert === null && err.bg === 'rgb(163, 42, 36)', JSON.stringify(err));
+  check('an error is a card in the error colour, spoken once through the alert region',
+    err.count === 2 && err.alert === null && err.bg === 'rgb(163, 42, 36)' &&
+    err.alertLines.join('|') === 'Save failed' && err.statusLines.indexOf('Save failed') < 0,
+    JSON.stringify(err));
 
   // max: 2 keeps the newest two.
   const cap = await p.evaluate(async () => {
@@ -226,7 +250,7 @@ try {
     regions: document.querySelectorAll('.aurora-toasts-live').length,
     text: document.querySelector('.aurora-toasts-live') && document.querySelector('.aurora-toasts-live').textContent
   }));
-  check('the last editor with toasts takes the live region away', still.regions === 0 && !still.text,
+  check('the last editor with toasts takes the live regions away', still.regions === 0 && !still.text,
     JSON.stringify(still));
 
   // The four corners: the two on the left keep their cards at the left edge, and a new editor puts
@@ -257,7 +281,7 @@ try {
     high.leftGap >= 10 && high.leftGap <= 14 && high.rightGap > 100 &&
     high.topGap >= 10 && high.topGap <= 14 &&
     low.leftGap >= 10 && low.leftGap <= 14 && low.rightGap > 100 &&
-    low.bottomGap >= 10 && low.bottomGap <= 14 && corners.regions === 1, JSON.stringify(corners));
+    low.bottomGap >= 10 && low.bottomGap <= 14 && corners.regions === 2, JSON.stringify(corners));
 
   // Two editors in the same corner, one light and one high contrast, with a shared limit of two.
   // Each card keeps its own theme, and the editor that holds the most cards loses its oldest, so
@@ -293,7 +317,7 @@ try {
   const hcCard = shared.cards.find((c) => c.text === 'Contrast two');
   check('a shared corner keeps one card per editor, and each card keeps its editor\'s theme',
     shared.cards.length === 2 && shared.cards.map((c) => c.text).join('|') === 'Light two|Contrast two' &&
-    shared.regions === 1 &&
+    shared.regions === 2 &&
     !!lightCard && lightCard.theme === '' && lightCard.radius === '6px' &&
     lightCard.fill === 'rgb(163, 42, 36)' &&
     !!hcCard && hcCard.theme === 'aurora-theme-hc' && hcCard.radius === '0px' &&
@@ -488,10 +512,609 @@ try {
     tokens.before.radius === '6px' && tokens.after.radius === '2px' &&
     tokens.before.bg === 'rgb(47, 125, 50)' && tokens.after.bg === 'rgb(15, 118, 110)', JSON.stringify(tokens));
 
+  // notify() hands back its card, and clearToasts() takes every card of one editor at once.
+  const cleared = await p.evaluate(async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, { plugins: [], toasts: { timeOut: 0 } });
+    const card = ed.notify('First card', 'info');
+    ed.notify('Second card', 'ok');
+    await new Promise((r) => setTimeout(r, 60));
+    const out = {
+      isCard: card instanceof HTMLElement && card.classList.contains('aurora-toast'),
+      before: document.querySelectorAll('.aurora-toast').length,
+      dropped: ed.clearToasts(),
+      after: document.querySelectorAll('.aurora-toast').length,
+      hosts: document.querySelectorAll('.aurora-toasts').length
+    };
+    ed.destroy();
+    host.parentNode.removeChild(host);
+    return out;
+  });
+  check('notify() hands back its card, and clearToasts() drops them all',
+    cleared.isCard && cleared.before === 2 && cleared.dropped === 2 && cleared.after === 0 &&
+    cleared.hosts === 0, JSON.stringify(cleared));
+
+  // A repeat of the same message is one card, not a pile of the same card.
+  const repeat = await p.evaluate(async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, { plugins: [], toasts: { timeOut: 0 } });
+    const first = ed.notify('Same message', 'info');
+    const again = ed.notify('Same message', 'info');
+    ed.notify('Other message', 'info');
+    await new Promise((r) => setTimeout(r, 100));
+    const card = document.querySelector('.aurora-toast');
+    const status = [...document.querySelectorAll('.aurora-toasts-live')]
+      .find((n) => n.getAttribute('role') === 'status');
+    const progress = card.querySelector('.aurora-toast-progress');
+    const out = {
+      cards: [...document.querySelectorAll('.aurora-toast-text')].map((n) => n.textContent),
+      same: first === again,
+      count: card.querySelector('.aurora-toast-count').textContent,
+      spoken: [...status.children].filter((n) => n.textContent === 'Same message').length,
+      progressHidden: progress.hidden,
+      progressDisplay: getComputedStyle(progress).display
+    };
+    ed.destroy();
+    host.parentNode.removeChild(host);
+    return out;
+  });
+  check('the same message twice is one card with a count and one announcement, and a different message is a second',
+    repeat.cards.length === 2 && repeat.cards.join('|') === 'Same message|Other message' &&
+    repeat.same && repeat.count === '\u00d72' && repeat.spoken === 1 &&
+    repeat.progressHidden === true && repeat.progressDisplay === 'none', JSON.stringify(repeat));
+
+  // A tag turns its own card into the new message, so a working card becomes its result.
+  const tagged = await p.evaluate(async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, { plugins: [], toasts: { timeOut: 0 } });
+    ed.notify('Saving…', 'info', 0, 'save');
+    await new Promise((r) => setTimeout(r, 60));
+    const first = document.querySelector('.aurora-toast');
+    const textNode = first.querySelector('.aurora-toast-text');
+    ed.notify('Draft saved.', 'ok', 0, 'save');
+    await new Promise((r) => setTimeout(r, 60));
+    const cards = document.querySelectorAll('.aurora-toast');
+    const out = {
+      count: cards.length, same: cards[0] === first, text: textNode.textContent,
+      success: cards[0].classList.contains('aurora-toast-success'),
+      icon: cards[0].querySelector('.aurora-toast-icon').textContent
+    };
+    ed.destroy();
+    host.parentNode.removeChild(host);
+    return out;
+  });
+  check('a tag turns its card into the new message instead of adding one',
+    tagged.count === 1 && tagged.same && tagged.text === 'Draft saved.' && tagged.success &&
+    tagged.icon === '\u2713', JSON.stringify(tagged));
+
+  // A shown tab resumes the time that was left, not a second full countdown.
+  const resumed = await p.evaluate(async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, { plugins: [], toasts: { timeOut: 600 } });
+    ed.notify('Half a countdown', 'info');
+    await new Promise((r) => setTimeout(r, 300));
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    await new Promise((r) => setTimeout(r, 500));
+    const whileHidden = document.querySelectorAll('.aurora-toast').length;
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    document.dispatchEvent(new Event('visibilitychange'));
+    await new Promise((r) => setTimeout(r, 150));
+    const justShown = document.querySelectorAll('.aurora-toast').length;
+    await new Promise((r) => setTimeout(r, 350));
+    const later = document.querySelectorAll('.aurora-toast').length;
+    delete document.hidden;
+    ed.destroy();
+    host.parentNode.removeChild(host);
+    return { whileHidden, justShown, later };
+  });
+  check('a shown tab resumes the time that was left, not a second full countdown',
+    resumed.whileHidden === 1 && resumed.justShown === 1 && resumed.later === 0, JSON.stringify(resumed));
+
+  // A long message gets more time to read than a short one.
+  const long = await p.evaluate(async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, { plugins: [], toasts: { timeOut: 200 } });
+    ed.notify('A'.repeat(200), 'info');
+    await new Promise((r) => setTimeout(r, 300));
+    const at300 = document.querySelectorAll('.aurora-toast').length;
+    await new Promise((r) => setTimeout(r, 300));
+    const at600 = document.querySelectorAll('.aurora-toast').length;
+    ed.destroy();
+    host.parentNode.removeChild(host);
+    return { at300, at600 };
+  });
+  check('a long message keeps its card longer than a short one would',
+    long.at300 === 1 && long.at600 === 0, JSON.stringify(long));
+
+  // The length bonus stops at twice the option's timeout.
+  const capped = await p.evaluate(async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, { plugins: [], toasts: { timeOut: 200 } });
+    ed.notify('B'.repeat(1000), 'info');
+    await new Promise((r) => setTimeout(r, 300));
+    const at300 = document.querySelectorAll('.aurora-toast').length;
+    await new Promise((r) => setTimeout(r, 400));
+    const at700 = document.querySelectorAll('.aurora-toast').length;
+    ed.destroy();
+    host.parentNode.removeChild(host);
+    return { at300, at700 };
+  });
+  check('a long message stops at twice the option timeout',
+    capped.at300 === 1 && capped.at700 === 0, JSON.stringify(capped));
+
+  // A very long message scrolls inside its card instead of filling the screen.
+  const tall = await p.evaluate(async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, { plugins: [], toasts: { timeOut: 0 } });
+    ed.notify('word '.repeat(400), 'info');
+    await new Promise((r) => setTimeout(r, 80));
+    const card = document.querySelector('.aurora-toast');
+    const text = card.querySelector('.aurora-toast-text');
+    const out = {
+      height: Math.round(card.getBoundingClientRect().height),
+      overflow: getComputedStyle(text).overflowY,
+      scrolls: text.scrollHeight > text.clientHeight + 1
+    };
+    ed.destroy();
+    host.parentNode.removeChild(host);
+    return out;
+  });
+  check('a very long message scrolls inside a card instead of filling the screen',
+    tall.height <= 321 && tall.overflow === 'auto' && tall.scrolls, JSON.stringify(tall));
+
+  // A printed page has no toasts: the message was a moment, not part of the document.
+  const printed = await p.evaluate(async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, { plugins: [], toasts: { timeOut: 0 } });
+    ed.notify('Not on paper', 'info');
+    await new Promise((r) => setTimeout(r, 80));
+    window.__printEditor = ed;
+    return { cards: document.querySelectorAll('.aurora-toast').length };
+  });
+  await p.emulateMedia({ media: 'print' });
+  const onPaper = await p.evaluate(() => ({
+    stack: getComputedStyle(document.querySelector('.aurora-toasts')).display,
+    live: getComputedStyle(document.querySelector('.aurora-toasts-live')).display
+  }));
+  await p.emulateMedia({ media: 'screen' });
+  const onScreen = await p.evaluate(() => {
+    const out = { stack: getComputedStyle(document.querySelector('.aurora-toasts')).display };
+    window.__printEditor.destroy();
+    delete window.__printEditor;
+    return out;
+  });
+  check('a printed page leaves the cards out, and the screen keeps them',
+    printed.cards === 1 && onPaper.stack === 'none' && onPaper.live === 'none' &&
+    onScreen.stack === 'flex', JSON.stringify({ printed, onPaper, onScreen }));
+
+  // A full corner leaves a focused card alone and drops the one beside it.
+  const heldCard = await p.evaluate(async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, { plugins: [], toasts: { max: 2, timeOut: 0 } });
+    ed.notify('Oldest', 'info');
+    ed.notify('Middle', 'info');
+    await new Promise((r) => setTimeout(r, 60));
+    const first = document.querySelector('.aurora-toast');
+    first.querySelector('.aurora-toast-close').focus();
+    ed.notify('Newest', 'info');
+    await new Promise((r) => setTimeout(r, 80));
+    const out = {
+      texts: [...document.querySelectorAll('.aurora-toast-text')].map((n) => n.textContent),
+      focused: document.activeElement === first.querySelector('.aurora-toast-close')
+    };
+    ed.destroy();
+    host.parentNode.removeChild(host);
+    return out;
+  });
+  check('a full corner leaves a focused card alone and drops the one beside it',
+    heldCard.texts.join('|') === 'Oldest|Newest' && heldCard.focused, JSON.stringify(heldCard));
+
+  // In forced colours the fills are gone, so a card keeps an edge of the system colour.
+  await p.emulateMedia({ forcedColors: 'active' });
+  const forced = await p.evaluate(async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, { plugins: [], toasts: { timeOut: 0 } });
+    ed.notify('System colours', 'ok');
+    await new Promise((r) => setTimeout(r, 80));
+    const cs = getComputedStyle(document.querySelector('.aurora-toast'));
+    const out = { width: cs.borderTopWidth, style: cs.borderTopStyle, bg: cs.backgroundColor, fg: cs.color };
+    ed.destroy();
+    host.parentNode.removeChild(host);
+    return out;
+  });
+  await p.emulateMedia({ forcedColors: 'none' });
+  check('forced colours give a card an edge and the system colours',
+    forced.width === '1px' && forced.style === 'solid' && forced.bg === 'rgb(255, 255, 255)' &&
+    forced.fg === 'rgb(0, 0, 0)', JSON.stringify(forced));
+
+  // On a phone two stacks on one edge no longer land on each other.
+  await p.setViewportSize({ width: 390, height: 700 });
+  const stackGap = await p.evaluate(async () => {
+    const aHost = document.createElement('div');
+    const bHost = document.createElement('div');
+    document.body.appendChild(aHost);
+    document.body.appendChild(bHost);
+    const right = await AuroraDocs.create(aHost, { plugins: [], toasts: { position: 'top-right', timeOut: 0 } });
+    const left = await AuroraDocs.create(bHost, { plugins: [], toasts: { position: 'top-left', timeOut: 0 } });
+    right.notify('Right card', 'info');
+    left.notify('Left card', 'info');
+    await new Promise((r) => setTimeout(r, 120));
+    const hosts = [...document.querySelectorAll('.aurora-toasts')];
+    const box = (h) => {
+      const r = h.getBoundingClientRect();
+      return { left: h.classList.contains('aurora-toasts-left'),
+        top: Math.round(r.top), bottom: Math.round(r.bottom), width: Math.round(r.width) };
+    };
+    const boxes = hosts.map(box);
+    const out = { right: boxes.find((b) => !b.left), left: boxes.find((b) => b.left) };
+    out.separate = out.left.top >= out.right.bottom;
+    right.destroy();
+    left.destroy();
+    aHost.parentNode.removeChild(aHost);
+    bHost.parentNode.removeChild(bHost);
+    return out;
+  });
+  const bottomGap = await p.evaluate(async () => {
+    const aHost = document.createElement('div');
+    const bHost = document.createElement('div');
+    document.body.appendChild(aHost);
+    document.body.appendChild(bHost);
+    const right = await AuroraDocs.create(aHost, { plugins: [], toasts: { position: 'bottom-right', timeOut: 0 } });
+    const left = await AuroraDocs.create(bHost, { plugins: [], toasts: { position: 'bottom-left', timeOut: 0 } });
+    right.notify('Right card', 'info');
+    left.notify('Left card', 'info');
+    await new Promise((r) => setTimeout(r, 120));
+    const hosts = [...document.querySelectorAll('.aurora-toasts')];
+    const box = (h) => {
+      const r = h.getBoundingClientRect();
+      return { left: h.classList.contains('aurora-toasts-left'),
+        top: Math.round(r.top), bottom: Math.round(r.bottom) };
+    };
+    const boxes = hosts.map(box);
+    const out = { right: boxes.find((b) => !b.left), left: boxes.find((b) => b.left) };
+    out.separate = out.left.bottom <= out.right.top;
+    right.destroy();
+    left.destroy();
+    aHost.parentNode.removeChild(aHost);
+    bHost.parentNode.removeChild(bHost);
+    return out;
+  });
+  await p.setViewportSize({ width: 900, height: 700 });
+  check('at 390 px the two stacks on one edge sit below each other, not on each other',
+    stackGap.separate && stackGap.right.width === 374 && stackGap.left.width === 374,
+    JSON.stringify(stackGap));
+  check('at 390 px the two bottom stacks sit above each other, not on each other',
+    bottomGap.separate, JSON.stringify(bottomGap));
+
+  // A finger needs a 44 px close button.
+  const touchPage = await browser.newPage({ viewport: { width: 900, height: 700 }, hasTouch: true });
+  await touchPage.goto(BASE + '/_toasts-test.html', { waitUntil: 'load' });
+  await touchPage.waitForFunction(() => window.one && window.one.notify, null, { timeout: 10000 });
+  const touch = await touchPage.evaluate(async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, { plugins: [], toasts: { timeOut: 0 } });
+    ed.notify('Tap the close button', 'info');
+    await new Promise((r) => setTimeout(r, 80));
+    const box = document.querySelector('.aurora-toast-close').getBoundingClientRect();
+    const out = {
+      width: Math.round(box.width), height: Math.round(box.height),
+      coarse: window.matchMedia('(pointer: coarse)').matches
+    };
+    ed.destroy();
+    host.parentNode.removeChild(host);
+    return out;
+  });
+  // A tap on a card does not hold its countdown open.
+  await touchPage.evaluate(async () => {
+    const host = document.createElement('div');
+    host.id = 'touch-host';
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, { plugins: [], toasts: { timeOut: 300 } });
+    ed.notify('Tap me', 'info');
+    window.__touchEd = ed;
+  });
+  await touchPage.waitForTimeout(60);
+  const tapBox = await touchPage.evaluate(() => {
+    const b = document.querySelector('.aurora-toast').getBoundingClientRect();
+    return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+  });
+  await touchPage.touchscreen.tap(tapBox.x, tapBox.y);
+  await touchPage.waitForTimeout(500);
+  const afterTap = await touchPage.evaluate(() => {
+    const ed = window.__touchEd;
+    const out = { cards: document.querySelectorAll('.aurora-toast').length };
+    delete window.__touchEd;
+    ed.destroy();
+    document.getElementById('touch-host').parentNode.removeChild(document.getElementById('touch-host'));
+    return out;
+  });
+  check('a tap on a touch screen does not hold a card open', afterTap.cards === 0, JSON.stringify(afterTap));
+  await touchPage.close();
+  check('a touch screen gives the close button a 44 px target',
+    touch.coarse && touch.width === 44 && touch.height === 44, JSON.stringify(touch));
+
+  // closeToast() takes one tagged card away without a result.
+  const closedByTag = await p.evaluate(async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, { plugins: [], toasts: { timeOut: 0 } });
+    ed.notify('Working…', 'info', 0, 'job');
+    ed.notify('Other card', 'info', 0, 'other');
+    await new Promise((r) => setTimeout(r, 60));
+    const before = document.querySelectorAll('.aurora-toast').length;
+    const hit = ed.closeToast('job');
+    const miss = ed.closeToast('missing');
+    const empty = ed.closeToast('');
+    const after = document.querySelectorAll('.aurora-toast').length;
+    const texts = [...document.querySelectorAll('.aurora-toast-text')].map((n) => n.textContent);
+    ed.destroy();
+    host.parentNode.removeChild(host);
+    return { before, hit, miss, empty, after, texts };
+  });
+  check('closeToast(tag) takes away only the card with that tag',
+    closedByTag.before === 2 && closedByTag.hit === true && closedByTag.miss === false &&
+    closedByTag.empty === false &&
+    closedByTag.after === 1 && closedByTag.texts.join('|') === 'Other card', JSON.stringify(closedByTag));
+
+  // An action button sits before Close, dismisses its card and calls back with the card.
+  const acted = await p.evaluate(async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, { plugins: [], toasts: { timeOut: 0 } });
+    let seen = null;
+    let cardRef = null;
+    const card = ed.notify('Item deleted', 'error', 0, 'del', {
+      label: 'Undo',
+      onClick: (event, el) => { seen = { type: event.type, same: el === cardRef }; }
+    });
+    cardRef = card;
+    await new Promise((r) => setTimeout(r, 60));
+    const action = card.querySelector('.aurora-toast-action');
+    const close = card.querySelector('.aurora-toast-close');
+    const order = action.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING ? 'before' : 'after';
+    const label = action && action.textContent;
+    action.click();
+    await new Promise((r) => setTimeout(r, 260));
+    const out = {
+      label, order, seen,
+      cards: document.querySelectorAll('.aurora-toast').length,
+      hosts: document.querySelectorAll('.aurora-toasts').length
+    };
+    ed.destroy();
+    host.parentNode.removeChild(host);
+    return out;
+  });
+  check('an action button sits before Close, dismisses its card and calls back',
+    acted.label === 'Undo' && acted.order === 'before' && acted.seen && acted.seen.type === 'click' &&
+    acted.seen.same && acted.cards === 0 && acted.hosts === 0, JSON.stringify(acted));
+
+  // Two managers in one corner with different caps: the corner keeps the smallest cap in use.
+  const sharedMax = await p.evaluate(async () => {
+    const aHost = document.createElement('div');
+    const bHost = document.createElement('div');
+    document.body.appendChild(aHost);
+    document.body.appendChild(bHost);
+    const wide = await AuroraDocs.create(aHost, { plugins: [], toasts: { max: 4, timeOut: 0 } });
+    const tight = await AuroraDocs.create(bHost, { plugins: [], toasts: { max: 2, timeOut: 0 } });
+    const stack = () => [...document.querySelectorAll('.aurora-toasts')]
+      .find((h) => !h.classList.contains('aurora-toasts-bottom'));
+    for (let i = 1; i <= 4; i++) wide.notify('A' + i, 'info');
+    await new Promise((r) => setTimeout(r, 60));
+    const alone = stack().querySelectorAll('.aurora-toast').length;
+    tight.notify('B1', 'info');
+    await new Promise((r) => setTimeout(r, 60));
+    const both = [...stack().querySelectorAll('.aurora-toast-text')].map((n) => n.textContent);
+    const out = { alone, both, regions: document.querySelectorAll('.aurora-toasts-live').length };
+    wide.destroy();
+    tight.destroy();
+    aHost.parentNode.removeChild(aHost);
+    bHost.parentNode.removeChild(bHost);
+    return out;
+  });
+  check('a shared corner keeps the smallest cap in use',
+    sharedMax.alone === 4 && sharedMax.both.join('|') === 'A4|B1' && sharedMax.regions === 2,
+    JSON.stringify(sharedMax));
+
+  // configure() repaints live cards when the theme, direction or close label changes.
+  const repainted = await p.evaluate(async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, { plugins: [], theme: 'light', toasts: { timeOut: 0 } });
+    ed.notify('Before', 'info');
+    await new Promise((r) => setTimeout(r, 60));
+    ed.setTheme('hc');
+    host.setAttribute('dir', 'rtl');
+    ed.notify('After', 'info');
+    await new Promise((r) => setTimeout(r, 60));
+    const cards = [...document.querySelectorAll('.aurora-toast')];
+    const hc = cards.length === 2 && cards.every((c) =>
+      c.classList.contains('aurora-theme-hc') && c.getAttribute('dir') === 'rtl' &&
+      getComputedStyle(c).borderRadius === '0px');
+    host.setAttribute('dir', 'ltr');
+    ed.notify('Third', 'info');
+    await new Promise((r) => setTimeout(r, 60));
+    const cleared = [...document.querySelectorAll('.aurora-toast')].every((c) => !c.hasAttribute('dir') &&
+      c.classList.contains('aurora-theme-hc'));
+    const out = { count: cards.length, hc, cleared };
+    ed.destroy();
+    host.parentNode.removeChild(host);
+    return out;
+  });
+  check('existing cards repaint on a theme or direction change',
+    repainted.count === 2 && repainted.hc && repainted.cleared, JSON.stringify(repainted));
+
+  // The phone stack shift follows a resize while cards are visible.
+  const shifted = await p.evaluate(async () => {
+    const aHost = document.createElement('div');
+    const bHost = document.createElement('div');
+    document.body.appendChild(aHost);
+    document.body.appendChild(bHost);
+    const right = await AuroraDocs.create(aHost, { plugins: [], toasts: { position: 'top-right', timeOut: 0 } });
+    const left = await AuroraDocs.create(bHost, { plugins: [], toasts: { position: 'top-left', timeOut: 0 } });
+    right.notify('Right card', 'info');
+    left.notify('Left card', 'info');
+    await new Promise((r) => setTimeout(r, 80));
+    const stackOf = (isLeft) => [...document.querySelectorAll('.aurora-toasts')]
+      .find((h) => h.classList.contains('aurora-toasts-left') === isLeft);
+    const r = stackOf(false).getBoundingClientRect(), l = stackOf(true).getBoundingClientRect();
+    window.__resizeToasts = { right, left, aHost, bHost };
+    return { wide: Math.abs(Math.round(l.top) - Math.round(r.top)) <= 1 };
+  });
+  await p.setViewportSize({ width: 390, height: 700 });
+  await p.waitForTimeout(150);
+  const narrowShift = await p.evaluate(() => {
+    const stackOf = (isLeft) => [...document.querySelectorAll('.aurora-toasts')]
+      .find((h) => h.classList.contains('aurora-toasts-left') === isLeft);
+    const r = stackOf(false).getBoundingClientRect(), l = stackOf(true).getBoundingClientRect();
+    return { apart: l.top >= r.bottom, separate: l.top > r.top };
+  });
+  await p.setViewportSize({ width: 900, height: 700 });
+  await p.waitForTimeout(150);
+  const backWide = await p.evaluate(() => {
+    const { right, left, aHost, bHost } = window.__resizeToasts;
+    const stackOf = (isLeft) => [...document.querySelectorAll('.aurora-toasts')]
+      .find((h) => h.classList.contains('aurora-toasts-left') === isLeft);
+    const r = stackOf(false).getBoundingClientRect(), l = stackOf(true).getBoundingClientRect();
+    const out = { sameRow: Math.abs(Math.round(l.top) - Math.round(r.top)) <= 1 };
+    right.destroy();
+    left.destroy();
+    aHost.parentNode.removeChild(aHost);
+    bHost.parentNode.removeChild(bHost);
+    delete window.__resizeToasts;
+    return out;
+  });
+  check('the phone stack shift follows a resize while cards are visible',
+    shifted.wide && narrowShift.apart && narrowShift.separate && backWide.sameRow,
+    JSON.stringify({ shifted, narrowShift, backWide }));
+
+  // Hovering pauses the countdown and the progress line; moving away resumes the time left.
+  await p.evaluate(async () => {
+    const host = document.createElement('div');
+    host.id = 'hover-host';
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, { plugins: [], toasts: { timeOut: 300 } });
+    ed.notify('Hover me', 'info');
+    window.__hoverEditor = ed;
+  });
+  await p.waitForTimeout(60);
+  const hoverBox = await p.evaluate(() => {
+    const card = document.querySelector('.aurora-toast');
+    const box = card.getBoundingClientRect();
+    const progress = card.querySelector('.aurora-toast-progress');
+    const cs = getComputedStyle(progress);
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2,
+      hidden: progress.hidden, name: cs.animationName, duration: cs.animationDuration };
+  });
+  await p.mouse.move(hoverBox.x, hoverBox.y);
+  await p.waitForTimeout(100);
+  const hovered = await p.evaluate(() => {
+    const card = document.querySelector('.aurora-toast');
+    const progress = card && card.querySelector('.aurora-toast-progress');
+    return { cards: document.querySelectorAll('.aurora-toast').length,
+      paused: progress && getComputedStyle(progress).animationPlayState };
+  });
+  await p.waitForTimeout(450);
+  const stillHeld = await p.evaluate(() => document.querySelectorAll('.aurora-toast').length);
+  await p.mouse.move(5, 5);
+  await p.waitForTimeout(450);
+  const afterLeave = await p.evaluate(() => {
+    const ed = window.__hoverEditor;
+    const host = document.getElementById('hover-host');
+    delete window.__hoverEditor;
+    ed.destroy();
+    host.parentNode.removeChild(host);
+    return { cards: document.querySelectorAll('.aurora-toast').length };
+  });
+  check('hovering pauses the countdown and the progress line, then the time left runs out',
+    hoverBox.hidden === false && hoverBox.name === 'aurora-toast-countdown' &&
+    hoverBox.duration === '0.3s' && hovered.cards === 1 && hovered.paused === 'paused' &&
+    stillHeld === 1 && afterLeave.cards === 0,
+    JSON.stringify({ hoverBox, hovered, stillHeld, afterLeave }));
+
+  // Under reduced motion the countdown line is hidden.
+  await p.emulateMedia({ reducedMotion: 'reduce' });
+  const calm = await p.evaluate(async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, { plugins: [], toasts: { timeOut: 1000 } });
+    ed.notify('Timed card', 'info');
+    await new Promise((r) => setTimeout(r, 60));
+    const progress = document.querySelector('.aurora-toast-progress');
+    const out = {
+      display: progress && getComputedStyle(progress).display,
+      cards: document.querySelectorAll('.aurora-toast').length
+    };
+    ed.destroy();
+    host.parentNode.removeChild(host);
+    return out;
+  });
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
+  check('the countdown line hides under reduced motion',
+    calm.display === 'none' && calm.cards === 1, JSON.stringify(calm));
+
+  // The toast project is standalone: a page with no AuroraDocs uses the same cards and live regions.
+  const standalonePage = await browser.newPage({ viewport: { width: 900, height: 700 } });
+  const standaloneErrs = [];
+  standalonePage.on('pageerror', (e) => standaloneErrs.push(e.message));
+  await standalonePage.goto(BASE + '/_toasts-standalone-test.html', { waitUntil: 'load' });
+  const standalone = await standalonePage.evaluate(async () => {
+    const hasEditor = typeof window.AuroraDocs !== 'undefined';
+    const manager = AuroraToasts.create({
+      position: 'bottom-left', timeOut: 0, theme: 'dark', closeLabel: 'Dismiss'
+    });
+    const card = manager.show('Standalone message', 'ok');
+    await new Promise((r) => setTimeout(r, 140));
+    const host = document.querySelector('.aurora-toasts');
+    const regions = [...document.querySelectorAll('.aurora-toasts-live')];
+    const live = regions.find((n) => n.getAttribute('role') === 'status');
+    const alert = regions.find((n) => n.getAttribute('role') === 'alert');
+    const out = {
+      hasEditor,
+      cardClass: card && card.className,
+      text: card && card.querySelector('.aurora-toast-text').textContent,
+      closeLabel: card && card.querySelector('.aurora-toast-close').getAttribute('aria-label'),
+      hostClass: host && host.className,
+      live: live && live.textContent,
+      alertRole: alert && alert.getAttribute('role'),
+      closeMiss: manager.close('nope'),
+      clear: manager.clear(),
+      cards: document.querySelectorAll('.aurora-toast').length,
+      regions: regions.length
+    };
+    manager.destroy();
+    out.regionsAfter = document.querySelectorAll('.aurora-toasts-live').length;
+    return out;
+  });
+  await standalonePage.close();
+  check('the standalone toast project works without the editor',
+    !standalone.hasEditor && standaloneErrs.length === 0 &&
+    /(^| )aurora-toast-success( |$)/.test(standalone.cardClass || '') &&
+    /(^| )aurora-theme-dark( |$)/.test(standalone.cardClass || '') &&
+    standalone.text === 'Standalone message' && standalone.closeLabel === 'Dismiss' &&
+    /aurora-toasts-bottom/.test(standalone.hostClass || '') &&
+    /aurora-toasts-left/.test(standalone.hostClass || '') &&
+    standalone.live === 'Standalone message' && standalone.alertRole === 'alert' &&
+    standalone.closeMiss === false && standalone.clear === 1 &&
+    standalone.cards === 0 && standalone.regions === 2 && standalone.regionsAfter === 0,
+    JSON.stringify({ ...standalone, errors: standaloneErrs }));
+
   check('no page errors', errs.length === 0, errs.join(' | '));
 } finally {
   await browser.close();
   try { fs.unlinkSync(probeFile); } catch (e) { /* a failed run may have removed it */ }
+  try { fs.unlinkSync(standaloneFile); } catch (e) { /* a failed run may have removed it */ }
 }
 
 console.log(ok + '/' + total + ' toast checks pass');

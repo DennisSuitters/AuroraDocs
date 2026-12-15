@@ -1137,7 +1137,12 @@ export interface AuroraEditor {
   /** Builds a popover menu for a plugin command. */
   commandMenu(def: Record<string, any>): Record<string, any>;
   isCodeView(): boolean;
-  notify(message: string, type?: 'ok' | 'info' | 'warning' | 'error', timeout?: number): void;
+  /** Shows a message in the status bar, or as a corner card when `toasts` is on, and returns that card. A `tag` replaces the card with the same tag, so a working card becomes its result; a repeat adds a count; an `action` adds a button before Close. */
+  notify(message: string, type?: 'ok' | 'info' | 'warning' | 'error', timeout?: number, tag?: string, action?: { label: string; onClick?: (event: MouseEvent, card: HTMLElement) => void }): HTMLElement | void;
+  /** Takes away the card with this tag and returns true when one went. */
+  closeToast(tag: string): boolean;
+  /** Takes away every toast of this editor at once and returns how many went. */
+  clearToasts(): number;
   setStatus(side: 'left' | 'right', content: string | null): void;
   lockStatus(owner: string): void;
   setReadOnly(on: boolean): void;

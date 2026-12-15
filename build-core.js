@@ -17,6 +17,7 @@ const LITE_OUT = path.join(__dirname, 'dist', 'auroradocs.lite.js');
 const FULL_OUT = path.join(__dirname, 'dist', 'auroradocs.full.js');
 const PLUGINS = path.join(__dirname, 'plugins');
 const MANIFEST = path.join(PLUGINS, 'manifest.json');
+const VENDOR_TOASTS = path.join(__dirname, 'vendors', 'aurora-toasts', 'aurora-toasts.js');
 
 // Order matters. Keep auroradocs first; the rest attach helpers to AuroraDocs. The sanitiser's
 // policy is generated into js/aurora-sanitize.js from sanitizer/rules.json by build-sanitize.js.
@@ -74,6 +75,14 @@ function concatCore(names) {
 }
 
 const body = concatCore(CORE);
+// The standalone toast project ships inside every core build, so an editor with `toasts: true`
+// needs no extra script beside the core.
+if (!fs.existsSync(VENDOR_TOASTS)) {
+  console.error('build-core: missing vendors/aurora-toasts/aurora-toasts.js');
+  process.exit(1);
+}
+const vendorBody = '\n/* ===== vendors/aurora-toasts/aurora-toasts.js ===== */\n'
+  + fs.readFileSync(VENDOR_TOASTS, 'utf8') + '\n';
 // `main`/`require` point here, so a CommonJS consumer must get the constructor, not the namespace
 // object the IIFE writes. The guard keeps the file a plain browser script.
 const cjsFooter =
@@ -83,7 +92,7 @@ const cjsFooter =
   '  module.exports.default = module.exports;\n' +
   '  module.exports.AuroraDocs = module.exports;\n' +
   '}\n';
-const out = header + body + cjsFooter;
+const out = header + vendorBody + body + cjsFooter;
 
 // The same core as an ES module, for bundlers: a default export plus a named one. The
 // concatenated files already set window.AuroraDocs, so the footer only re-exports it.
@@ -96,7 +105,7 @@ const esmFooter =
   '\nconst AuroraDocsExport = (typeof window !== \'undefined\' ? window : globalThis).AuroraDocs;\n' +
   'export { AuroraDocsExport as AuroraDocs };\n' +
   'export default AuroraDocsExport;\n';
-const esm = esmHeader + body + esmFooter;
+const esm = esmHeader + vendorBody + body + esmFooter;
 
 // The lite build leaves out the table editor and column resizing (about 10 KB minified,
 // 3 KB gzipped). The files that remain hide the table command, dialog and menu when
@@ -108,7 +117,7 @@ const liteHeader =
   ' * No table editing and no column resizing: the table command and dialog are absent.\n' +
   ' * Content with tables still loads, sanitises and saves; it just cannot be edited as a grid.\n' +
   ' * Minified twin: dist/auroradocs.lite.min.js */\n';
-const lite = liteHeader + concatCore(liteCore);
+const lite = liteHeader + vendorBody + concatCore(liteCore);
 
 // The full bundle: the core plus every plugin, in manifest order. Plugins call
 // AuroraDocs.registerPlugin() when they run, so concatenating them registers all of them.
@@ -138,7 +147,7 @@ const fullHeader =
   ' * One file for a page that wants the whole editor. For a smaller page load the core and\n' +
   ' * only the plugins it uses, or use AuroraDocs.loadPlugins([...]).\n' +
   ' * Minified twin: dist/auroradocs.full.min.js */\n';
-const full = fullHeader + body + pluginBody;
+const full = fullHeader + vendorBody + body + pluginBody;
 
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, out);

@@ -68,7 +68,8 @@ async function build(t, cwd = ROOT, outOverride) {
   const target = join(cwd, out);
   mkdirSync(dirname(target), { recursive: true });
   if (t.loader === 'css') {
-    const args = [t.input, '--minify', '--outfile=' + out, '--log-level=warning', '--sourcemap=external'];
+    // Bundle to inline the toast stylesheet imported by css/auroradocs.css from vendors/.
+    const args = [t.input, '--bundle', '--minify', '--outfile=' + out, '--log-level=warning', '--sourcemap=external'];
     execFileSync(ESBUILD, args, { cwd, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
     return readFileSync(target);
   }
@@ -111,6 +112,9 @@ if (CHECK) {
   for (const t of all) {
     cpSync(join(ROOT, t.input), join(scratch, t.input), { recursive: true });
   }
+  // css/auroradocs.css imports the toast stylesheet from vendors/; copy it so the scratch build
+  // resolves the same path as the real build.
+  if (existsSync(join(ROOT, 'vendors'))) cpSync(join(ROOT, 'vendors'), join(scratch, 'vendors'), { recursive: true });
   try {
     for (const t of all) {
       const expected = await build(t, scratch);
