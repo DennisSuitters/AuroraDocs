@@ -57,7 +57,10 @@ try {
     'dist/auroradocs.lite.min.js', 'dist/auroradocs.full.min.js', 'dist/auroradocs.min.css',
     'css/auroradocs.css', 'icons/bold.svg', 'lang/en.json', 'lang/_template.json',
     'plugins/blocks/content/index.json', 'plugins/templates/content/index.json', 'plugins/manifest.json',
-    'vendor/fm.d.ts', 'vendors/aurora-toasts/aurora-toasts.js', 'index.d.ts', 'docs/API.md', 'README.md', 'CHANGELOG.md', 'LICENSE'
+    'vendor/fm.d.ts', 'vendors/aurora-toasts/aurora-toasts.js',
+    'vendors/aurora-toasts/aurora-toasts.min.js', 'vendors/aurora-toasts/aurora-toasts.min.css',
+    'vendors/aurora-toasts/aurora-toastr.js', 'vendors/aurora-toasts/aurora-toastr.min.js',
+    'index.d.ts', 'docs/API.md', 'README.md', 'CHANGELOG.md', 'LICENSE'
   ];
   const absent = required.filter((f) => !listed.has(f));
   check('the runtime assets the editor loads at run time ship', absent.length === 0, absent.join(', '));

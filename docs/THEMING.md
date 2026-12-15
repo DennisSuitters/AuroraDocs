@@ -88,6 +88,11 @@ imports that file, and the minified stylesheet carries it inline.
 | `--aurora-toast-bg-warning` | Fill of a warning card | `#f0a020` (HC `#ffe600`) |
 | `--aurora-toast-fg-warning` | Text on a warning card | `#1d1f23` (HC `#000000`) |
 | `--aurora-toast-bg-error` | Fill of an error card | `#a32a24` (HC `#7f1d1d`) |
+| `--aurora-toast-width` | Widest card stack | `340px` |
+| `--aurora-toast-offset` | Gap of each stack from the window edges | `12px` (`8px` at phone width) |
+| `--aurora-toast-gap` | Space between cards in a stack | `8px` |
+| `--aurora-toast-shadow` | Shadow under a card | `0 6px 20px rgba(0, 0, 0, .25)` |
+| `--aurora-toast-z` | Stacking layer of the card stacks | `10050` |
 | `--aurora-toast-shift` | Distance one stack moves from its edge; the toast library sets it on a phone width, where two stacks share an edge | `0px` |
 | `--aurora-toast-duration` | Time the countdown line of a timed card runs; the toast library sets it on each card | `0ms` |
 

@@ -1,8 +1,8 @@
 /* AuroraToasts — standalone toast styles. Corner cards in the style of Toastr, so a page needs no
-   jQuery. The fills and the corner radius are custom properties, so a custom, dark or high-contrast
-   theme can change them. The cards are mounted on <body>, so the defaults sit on :root and each
-   card can carry a theme class. Each fill carries white text at 4.5:1 or better; the amber warning
-   uses dark text for the same reason. */
+   jQuery. The fills, radius, size, offset, gap, shadow and layer are custom properties, so a custom,
+   dark or high-contrast theme can change them. The cards mount on the page body by default, so the
+   defaults sit on :root and each card can carry a theme class. Each fill carries white text at 4.5:1
+   or better; the amber warning uses dark text for the same reason. */
 :root {
   --aurora-toast-radius: 6px;
   --aurora-toast-fg: #ffffff;
@@ -11,6 +11,11 @@
   --aurora-toast-bg-warning: #f0a020; /* 7.7:1 with its dark text */
   --aurora-toast-fg-warning: #1d1f23;
   --aurora-toast-bg-error: #a32a24;   /* 7.2:1 */
+  --aurora-toast-width: 340px;
+  --aurora-toast-offset: 12px;
+  --aurora-toast-gap: 8px;
+  --aurora-toast-shadow: 0 6px 20px rgba(0, 0, 0, .25);
+  --aurora-toast-z: 10050;
 }
 /* High contrast: darker fills and a yellow warning for 9:1 or better, and square corners. The theme
    sits on each card, so a high-contrast card in a corner another manager shares stays squared. */
@@ -22,29 +27,36 @@
   --aurora-toast-fg-warning: #000000;
   --aurora-toast-bg-error: #7f1d1d;   /* 10.0:1 */
 }
-/* The announcement channel for the cards: two visually hidden live regions per page, so a message
-   changes an element that is already there instead of inserting a new one. */
+/* The announcement channel for the cards: two visually hidden live regions per page or container,
+   so a message changes an element that is already there instead of inserting a new one. */
 .aurora-toasts-live {
   position: fixed; top: 0; left: 0; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 .aurora-toasts {
-  position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right));
-  z-index: 10050; display: flex; flex-direction: column; gap: 8px;
-  width: min(340px, calc(100vw - 24px)); pointer-events: none;
+  position: fixed; top: max(var(--aurora-toast-offset), env(safe-area-inset-top));
+  right: max(var(--aurora-toast-offset), env(safe-area-inset-right));
+  z-index: var(--aurora-toast-z); display: flex; flex-direction: column; gap: var(--aurora-toast-gap);
+  width: min(var(--aurora-toast-width), calc(100vw - 2 * var(--aurora-toast-offset)));
+  pointer-events: none;
   /* A phone gives both corners of an edge the page width, so the second stack on that edge moves
      past the first. The shift is set in script; on a wide screen it stays 0. */
   transform: translateY(var(--aurora-toast-shift, 0px));
 }
 .aurora-toasts.aurora-toasts-bottom {
-  top: auto; bottom: max(12px, env(safe-area-inset-bottom)); flex-direction: column-reverse;
+  top: auto; bottom: max(var(--aurora-toast-offset), env(safe-area-inset-bottom));
+  flex-direction: column-reverse;
 }
 /* The left corners: the same stack, mirrored. */
-.aurora-toasts.aurora-toasts-left { right: auto; left: max(12px, env(safe-area-inset-left)); }
+.aurora-toasts.aurora-toasts-left {
+  right: auto; left: max(var(--aurora-toast-offset), env(safe-area-inset-left));
+}
 /* On a short screen each corner gets half the page and scrolls its own cards, so two full corners
    never meet in the middle. */
 @media (max-height: 560px) {
-  .aurora-toasts { max-height: calc(50dvh - 12px); overflow-y: auto; overscroll-behavior: contain; }
+  .aurora-toasts {
+    max-height: calc(50dvh - var(--aurora-toast-offset)); overflow-y: auto; overscroll-behavior: contain;
+  }
 }
 .aurora-toast {
   pointer-events: auto; position: relative; display: flex; align-items: flex-start; gap: 10px;
@@ -54,7 +66,7 @@
   padding-block: 11px; padding-inline: 12px 34px;
   border-radius: var(--aurora-toast-radius); color: var(--aurora-toast-fg);
   font: 14px/1.45 var(--aurora-font, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, .25);
+  box-shadow: var(--aurora-toast-shadow);
   animation: aurora-toast-in .18s ease-out;
 }
 .aurora-toast-success { background: var(--aurora-toast-bg-ok); }
@@ -108,7 +120,8 @@
 /* Forced colours replace the fills with the system colours, so a card needs an edge to be seen. */
 @media (forced-colors: active) {
   .aurora-toast { border: 1px solid CanvasText; }
-  .aurora-toast-close:hover, .aurora-toast-close:focus-visible {
+  .aurora-toast-close:hover, .aurora-toast-close:focus-visible,
+  .aurora-toast-action:hover, .aurora-toast-action:focus-visible {
     background: Highlight; color: HighlightText;
   }
 }
@@ -131,7 +144,14 @@
   .aurora-toast-progress { display: none; }
 }
 @media (max-width: 480px) {
-  .aurora-toasts { left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); width: auto; }
+  :root { --aurora-toast-offset: 8px; }
+  .aurora-toasts {
+    left: max(var(--aurora-toast-offset), env(safe-area-inset-left));
+    right: max(var(--aurora-toast-offset), env(safe-area-inset-right)); width: auto;
+  }
   /* Both corners span the phone width, so a left card and a right card are the same size. */
-  .aurora-toasts.aurora-toasts-left { left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); }
+  .aurora-toasts.aurora-toasts-left {
+    left: max(var(--aurora-toast-offset), env(safe-area-inset-left));
+    right: max(var(--aurora-toast-offset), env(safe-area-inset-right));
+  }
 }

@@ -185,6 +185,8 @@ These are the methods on an editor instance, grouped by what they act on:
 | `notify(message, type?, timeout?, tag?, action?)` | element or nothing | Shows a message in the status bar, or as a corner card when `toasts` is on, and returns that card. `type` is `'ok'`, `'info'`, `'warning'` or `'error'`. A `tag` replaces the card with the same tag, so a working card becomes its result. A repeat adds a count on the card. `action` is `{ label, onClick }`: it adds a button before Close, and a press dismisses the card and calls `onClick(event, card)`. |
 | `closeToast(tag)` | boolean | Takes away the card with this tag and returns `true` when one went. |
 | `clearToasts()` | number | Takes away every toast of this editor at once and returns how many went. |
+| `pauseToasts()` | boolean | Pauses every toast of this editor and returns `true` when it has a toast manager. |
+| `resumeToasts()` | boolean | Lets the toasts of this editor run again with the time that was left and returns `true` when it has a toast manager. A dialog that is still open keeps them held. |
 | `setStatus(side, content)` |  | Sets the left or right status slot. |
 | `lockStatus(owner)` |  | Stops notifications overwriting a plugin's status output. |
 | `setReadOnly(on)` / `isReadOnly()` |  | Read-only mode. |
@@ -807,7 +809,7 @@ When the panel runs out of width, whole groups move into a **More** flyout rathe
   actions over a link on a fine pointer. Set either to `false` to turn it off. The bottom bar respects
   `env(safe-area-inset-bottom)`. Set `ribbon: { autoMinimize: true }` to start a ribbon collapsed on
   a phone-width viewport, leaving the tab strip visible. With `toasts: true` (or
-  `{ position, max, timeOut }`) the messages from `notify()` appear as corner cards in the Toastr
+  `{ position, max, timeOut, container }`) the messages from `notify()` appear as corner cards in the Toastr
   style instead of in the status bar: a coloured card with an icon, a close button and a timeout, up
   to `max` at a time, and `max` stops at 6 so a loop cannot bury the page. `position` is
   `'top-right'` (the default), `'bottom-right'`, `'top-left'` or `'bottom-left'`. The cards come from the bundled
@@ -819,16 +821,22 @@ When the panel runs out of width, whole groups move into a **More** flyout rathe
   it loses its oldest card first, so a burst takes its own cards off before a quiet editor's, and
   the new card always stays. Each card carries its editor's theme, so a dark or high-contrast card
   keeps its colours in a corner another editor shares, and existing cards repaint when the theme,
-  direction or close label changes. The countdown stops while the tab is hidden and while the
-  pointer hovers the card or the keyboard is on it (a tap on a touch screen does not hold it), so a
+  direction or close label changes; a theme or direction change repaints live cards right away,
+  and a changed corner, cap or timeout moves or re-arms them. `container` puts the stacks and live
+  regions in a chosen element, selector, function that returns one, or shadow root instead of the
+  page body. The countdown stops while the tab is hidden, while the pointer hovers the card or the
+  keyboard is on it, and while one of the editor's dialogs is open (a tap on a touch screen does
+  not hold it), and `pauseToasts()` and `resumeToasts()` give a page control the same hold. A
   message that arrives in the background is still there on return; the thin line at the bottom of a
   timed card shows the time that is left and pauses with it, and it hides under reduced motion. On a
   short screen each corner gets half the page and scrolls its own cards so two full corners never
   meet. A screen reader hears each message once: a polite status region holds normal messages and an
   assertive alert region holds errors, each with a line per message so two in the same moment are
   both spoken and neither interrupts a message already being read. The stack is the first element of
-  `<body>`, so a keyboard reaches the close button before the editor, which keeps Tab for
-  indentation; a message never moves the focus. `destroy()` takes an editor's cards, then the stack,
+  its container (`<body>` by default), so a keyboard reaches the close button before the editor,
+  which keeps Tab for indentation; a message never takes focus. An action button, Close or Escape
+  on a focused card removes it and returns focus to the element that held it before, or to the
+  editor. `destroy()` takes an editor's cards, then the stack,
   and the last editor with toasts takes both live regions away. An editor with `dir="rtl"` gets
   right-to-left cards: the icon starts the line at the right and the close button ends it at the
   left, whatever direction the page around it has.
@@ -837,10 +845,12 @@ When the panel runs out of width, whole groups move into a **More** flyout rathe
   own countdown, shows a small count now and does not speak again instead of stacking. A `tag`
   replaces the card that carries it, so `notify('Saving…', 'info', 0, 'save')` becomes
   `notify('Saved.', 'ok', undefined, 'save')` on the same card; `closeToast('save')` takes the card
-  away without a result. An optional `action` (`{ label, onClick }`) adds a button before Close.
-  `notify()` returns the card, and `clearToasts()` takes every card of one editor at once. The
-  option's `timeOut` grows with a long message (40 ms for each character past 40, up to twice
-  itself), so a reader gets time to finish it; a timeout you pass is used as it is. A card the
+  away without a result. An optional `action` (`{ label, onClick }`) adds a button before Close,
+  and a tagged update replaces the card's action too. `notify()` returns the card, and
+  `clearToasts()` takes every card of one editor at once. `timeOut` is a number or an object with
+  `ok`, `info`, `warning` and `error`; an error stays until it is closed by default. A long message
+  gets more time (40 ms for each character past 40, up to twice the option), so a reader gets time
+  to finish it; a timeout you pass is used as it is. A card the
   reader is on is not the one dropped when the corner is full, a very long message scrolls inside
   its card instead of filling the screen, and a touch screen gets a 44 px close button. At a phone
   width both corners of one edge span the page, so the second stack on that edge moves below the
