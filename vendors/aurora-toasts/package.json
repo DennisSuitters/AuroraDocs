@@ -15,14 +15,30 @@
       "require": "./aurora-toasts.js",
       "default": "./aurora-toasts.js"
     },
+    "./toastr": {
+      "types": "./toastr.d.ts",
+      "require": "./aurora-toastr.js",
+      "default": "./aurora-toastr.js"
+    },
+    "./toastr.js": "./aurora-toastr.js",
     "./style.css": "./aurora-toasts.css",
+    "./style.min.css": "./aurora-toasts.min.css",
     "./aurora-toasts.css": "./aurora-toasts.css",
+    "./aurora-toasts.min.css": "./aurora-toasts.min.css",
+    "./aurora-toasts.min.js": "./aurora-toasts.min.js",
+    "./aurora-toastr.min.js": "./aurora-toastr.min.js",
     "./package.json": "./package.json"
   },
   "files": [
     "aurora-toasts.js",
     "aurora-toasts.mjs",
     "aurora-toasts.css",
+    "aurora-toasts.min.js",
+    "aurora-toasts.min.js.map",
+    "aurora-toasts.min.css",
+    "aurora-toastr.js",
+    "aurora-toastr.min.js",
+    "toastr.d.ts",
     "index.d.ts",
     "README.md"
   ],

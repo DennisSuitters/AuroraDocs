@@ -310,11 +310,13 @@ export interface AuroraDocsOptions extends AuroraCallbacks {
   touchSelection?: boolean;
   /**
    * Show `notify()` messages as corner toasts in the Toastr style instead of in the status bar.
-   * `true`, or `{ position, max, timeOut }`; `position` is `'top-right'` (the default),
+   * `true`, or `{ position, max, timeOut, container }`; `position` is `'top-right'` (the default),
    * `'bottom-right'`, `'top-left'` or `'bottom-left'`; `max` counts the cards in one corner and
-   * stops at 6; `timeOut` is milliseconds, and 0 keeps a card until it is closed. Defaults to false.
+   * stops at 6; `timeOut` is milliseconds or `{ ok, info, warning, error }`, and 0 keeps a card
+   * until it is closed (errors stay by default); `container` is an element, selector, function or
+   * shadow root for the stacks instead of the page body. Defaults to false.
    */
-  toasts?: boolean | { position?: 'top-right' | 'bottom-right' | 'top-left' | 'bottom-left'; max?: number; timeOut?: number };
+  toasts?: boolean | { position?: 'top-right' | 'bottom-right' | 'top-left' | 'bottom-left'; max?: number; timeOut?: number | { ok?: number; info?: number; warning?: number; error?: number }; container?: Element | DocumentFragment | string | (() => Element | DocumentFragment | string | null) };
   /** Show a small floating format bar above a selection, on a touch or a fine pointer. Defaults to true. */
   selectionToolbar?: boolean;
   /** Show a small table/link toolbar above the caret. Defaults to true. */
@@ -1143,6 +1145,10 @@ export interface AuroraEditor {
   closeToast(tag: string): boolean;
   /** Takes away every toast of this editor at once and returns how many went. */
   clearToasts(): number;
+  /** Pauses every toast of this editor and returns true when it has a toast manager. */
+  pauseToasts(): boolean;
+  /** Lets the toasts of this editor run again and returns true when it has a toast manager. */
+  resumeToasts(): boolean;
   setStatus(side: 'left' | 'right', content: string | null): void;
   lockStatus(owner: string): void;
   setReadOnly(on: boolean): void;

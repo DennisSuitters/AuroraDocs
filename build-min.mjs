@@ -43,6 +43,9 @@ function targets() {
     { input: 'dist/auroradocs.lite.js', out: 'dist/auroradocs.lite.min.js', loader: 'js', map: true },
     { input: 'dist/auroradocs.full.js', out: 'dist/auroradocs.full.min.js', loader: 'js', map: true },
     { input: 'css/auroradocs.css', out: 'dist/auroradocs.min.css', loader: 'css', map: true },
+    { input: 'vendors/aurora-toasts/aurora-toasts.js', out: 'vendors/aurora-toasts/aurora-toasts.min.js', loader: 'js', map: true },
+    { input: 'vendors/aurora-toasts/aurora-toasts.css', out: 'vendors/aurora-toasts/aurora-toasts.min.css', loader: 'css', map: false },
+    { input: 'vendors/aurora-toasts/aurora-toastr.js', out: 'vendors/aurora-toasts/aurora-toastr.min.js', loader: 'js', map: false },
   ];
   // Only shipped plugins are minified: aurora-*.js inside a plugin folder. Files starting with _
   // (the plugin template) and the generated demo pages are not part of the runtime files.
@@ -69,11 +72,12 @@ async function build(t, cwd = ROOT, outOverride) {
   mkdirSync(dirname(target), { recursive: true });
   if (t.loader === 'css') {
     // Bundle to inline the toast stylesheet imported by css/auroradocs.css from vendors/.
-    const args = [t.input, '--bundle', '--minify', '--outfile=' + out, '--log-level=warning', '--sourcemap=external'];
+    const args = [t.input, '--bundle', '--minify', '--outfile=' + out, '--log-level=warning'];
+    if (t.map) args.push('--sourcemap=external');
     execFileSync(ESBUILD, args, { cwd, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
     return readFileSync(target);
   }
-  const result = await minify(readFileSync(join(cwd, t.input), 'utf8'), {
+  const result = await minify({ [t.input]: readFileSync(join(cwd, t.input), 'utf8') }, {
     compress: { passes: 3 },
     mangle: true,
     format: { comments: false },
@@ -149,7 +153,7 @@ let jsBytes = 0, cssBytes = 0, pluginCount = 0, pluginBytes = 0;
 for (const t of targets()) {
   const out = await build(t);
   if (t.input === 'dist/auroradocs.js') jsBytes = out.length;
-  else if (t.loader === 'css') cssBytes = out.length;
+  else if (t.input === 'css/auroradocs.css') cssBytes = out.length;
   else if (t.input.startsWith('plugins/')) { pluginCount++; pluginBytes += out.length; }
 }
 

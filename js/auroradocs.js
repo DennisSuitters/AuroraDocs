@@ -2732,6 +2732,7 @@
     if (isPlainObject(styles)) {
       Object.keys(styles).forEach(function (k) { this.root.style.setProperty(k, styles[k]); }, this);
     }
+    if (this._syncToastLook) this._syncToastLook();
     if (this._saveUIState) this._saveUIState();
     return this;
   };

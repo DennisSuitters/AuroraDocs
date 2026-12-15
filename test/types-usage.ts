@@ -68,6 +68,10 @@ const closed: boolean = editor.closeToast('save');
 closed.valueOf();
 const cleared: number = editor.clearToasts();
 cleared.toFixed(0);
+const paused: boolean = editor.pauseToasts();
+paused.valueOf();
+const resumed: boolean = editor.resumeToasts();
+resumed.valueOf();
 editor.on('locked', ({ on }) => on);
 
 editor.toggleInline('bold');

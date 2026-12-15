@@ -1112,7 +1112,25 @@
       if (typeof AuroraToasts === 'undefined' || !AuroraToasts) return null;
       manager = AuroraToasts.create({});
       editor._toastManager = manager;
+      var dirObserver = null;
+      if (typeof MutationObserver !== 'undefined' && document.documentElement) {
+        dirObserver = new MutationObserver(function (records) {
+          if (editor._destroyed) return;
+          // Card dir attributes are set by a repaint; only a page or editor dir change matters.
+          for (var i = 0; i < records.length; i++) {
+            var t = records[i].target;
+            if (t && t.nodeType === 1 && !(t.classList && t.classList.contains('aurora-toast'))) {
+              toastManager(editor);
+              return;
+            }
+          }
+        });
+        dirObserver.observe(document.documentElement, {
+          attributes: true, attributeFilter: ['dir'], subtree: true
+        });
+      }
       editor.on('destroy', function () {
+        if (dirObserver) { dirObserver.disconnect(); dirObserver = null; }
         if (editor._toastManager === manager) editor._toastManager = null;
         manager.destroy();
       });
@@ -1121,10 +1139,16 @@
     var value = cfg && typeof cfg === 'object' ? cfg : {};
     manager.configure({
       position: value.position, max: value.max, timeOut: value.timeOut,
+      container: value.container,
       theme: editor.themeName(),
       direction: editor.root && getComputedStyle(editor.root).direction === 'rtl' ? 'rtl' : '',
-      closeLabel: editor.t('close')
+      closeLabel: editor.t('close'),
+      focusTarget: function () {
+        if (editor._destroyed) return null;
+        return editor.mode === 'code' ? editor.sourceArea : editor.editable;
+      }
     });
+    if (editor._modals && editor._modals.length && !manager.held) manager.hold();
     return manager;
   }
 
@@ -1167,6 +1191,34 @@
    */
   P.closeToast = function (tag) {
     return this._toastManager ? this._toastManager.close(tag) : false;
+  };
+
+  /** Pauses the cards of this editor, for a dialog or a page control. */
+  P.pauseToasts = function () {
+    if (!this._toastManager) return false;
+    this._toastPaused = true;
+    this._toastManager.hold();
+    return true;
+  };
+
+  /** Lets the cards of this editor run again with the time that was left. */
+  P.resumeToasts = function () {
+    if (!this._toastManager) return false;
+    this._toastPaused = false;
+    this._toastModalHold();
+    return true;
+  };
+
+  /** Refreshes the toast look after a theme or direction change. */
+  P._syncToastLook = function () {
+    if (this._toastManager) toastManager(this);
+  };
+
+  /** Holds the editor's cards while one of its dialogs is open, and resumes them on close. */
+  P._toastModalHold = function () {
+    if (!this._toastManager) return;
+    if ((this._modals && this._modals.length) || this._toastPaused) this._toastManager.hold();
+    else this._toastManager.resume();
   };
 
   P._returnToolbarFocus = function () {

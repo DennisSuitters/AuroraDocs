@@ -113,6 +113,7 @@
     var fieldObserver = markDialogFields(body);
     document.body.appendChild(dlg.dlg);
     this._modals.push({ kind: 'native', dlg: dlg.dlg, close: api.close, range: saved ? saved.cloneRange() : null, opts: opts, fieldObserver: fieldObserver });
+    if (this._toastModalHold) this._toastModalHold();
     dlg.dlg.showModal();
     var focusTarget = body.querySelector('input,select,textarea,button');
     if (focusTarget) focusTarget.focus();
@@ -156,6 +157,7 @@
       if (dlg.parentNode) dlg.parentNode.removeChild(dlg);
       var i = self._modals.indexOf(entry);
       if (i >= 0) self._modals.splice(i, 1);
+      if (self._toastModalHold) self._toastModalHold();
       if (entry.range) self._savedRange = entry.range;
       if (opts && typeof opts.onClose === 'function') opts.onClose.call(self, result);
       if (self.editable && !self._destroyed) self.editable.focus({ preventScroll: true });
@@ -206,6 +208,7 @@
     document.body.appendChild(tpl);
     entry.tpl = tpl;
     this._modals.push(entry);
+    if (this._toastModalHold) this._toastModalHold();
     document.addEventListener('aurorabox:content', onContent);
     document.addEventListener('aurorabox:closed', onOurLevelClosed);
     try {
@@ -263,6 +266,7 @@
     for (var i = 0; i < this._modals.length; i++) if (this._modals[i].dlg === dlg) idx = i;
     if (idx >= 0) {
       var entry = this._modals.splice(idx, 1)[0];
+      if (this._toastModalHold) this._toastModalHold();
       if (entry.fieldObserver) { entry.fieldObserver.disconnect(); entry.fieldObserver = null; }
       if (entry.range) this._savedRange = entry.range;
       if (entry.opts && typeof entry.opts.onClose === 'function') entry.opts.onClose.call(this, dlg._result);
