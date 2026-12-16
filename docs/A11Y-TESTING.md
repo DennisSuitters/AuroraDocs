@@ -11,7 +11,7 @@ run before a release, and the record of what the automation does and does not pr
 | Every toolbar button is exposed | `test/a11y-live.mjs`, `test/a11y-dialogs.mjs` | Buttons have an accessible name, `aria-disabled` follows state, and the limit warning is announced once through a polite status region. |
 | Keyboard-only operation | `test/cross-browser.mjs`, `test/a11y-dialogs.mjs` | Tab order reaches the toolbar and content, Escape closes a dialog, focus returns to the trigger, shortcuts work without a mouse. |
 | Live-region behaviour | `test/drafts.mjs`, `test/a11y-live.mjs` | The draft banner is `role="status"`, and status messages do not steal focus. |
-| Toast announcements | `test/toasts.mjs` | A polite status region holds normal messages and an assertive alert region holds errors, each with a line per message, so two in the same moment are both there; a repeat adds a count without a second announcement; the close and action buttons are named, the close button sits before the editor in the page, and a card never moves the focus. |
+| Toast announcements | `test/toasts.mjs` | A polite status region holds normal messages and an assertive alert region holds errors, each with a line per message, so two in the same moment are both there; a repeat adds a count without a second announcement; the close and action buttons are named, the close button sits before the editor in the page, a focused card pauses its timer and is never dropped by a cap, and a card never moves the focus. History keeps recent cards so a missed card can be restored without relying on a timer. |
 
 Automation cannot hear what a screen reader actually says, cannot judge whether announcements arrive
 in a useful order, and cannot test a virtual cursor. The pass below covers that.

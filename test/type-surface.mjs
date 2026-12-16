@@ -27,7 +27,7 @@ const block = (marker) => {
 const staticBlock = block('export interface AuroraDocsStatic {');
 const editorBlock = block('export interface AuroraEditor {');
 const statics = [...staticBlock.matchAll(/^\s{2}(\w+)/gm)].map((m) => m[1]).filter((n) => n !== 'new');
-const methods = [...editorBlock.matchAll(/^\s{2}(\w+)\(/gm)].map((m) => m[1]);
+const methods = [...editorBlock.matchAll(/^\s{2}(\w+)(?:<[^>]*>)?\(/gm)].map((m) => m[1]);
 
 // `defineElement` is an optional typing for the element adapter; it is undefined unless that
 // adapter is loaded, so it is deliberately absent from the always-present runtime surface.

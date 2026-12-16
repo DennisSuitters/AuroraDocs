@@ -48,6 +48,8 @@
       max: maxValue === undefined ? 4 : Number(maxValue),
       timeOut: base.timeOut,
       newestAtEdge: base.newestAtEdge === true,
+      history: base.history,
+      labels: base.labels,
       // Always set it, with null meaning the manager's default, so deleting the option resets it.
       closeLabel: label == null ? null : String(label)
     };

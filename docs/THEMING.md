@@ -97,6 +97,8 @@ stylesheet carries it inline.
 | `--aurora-toast-shadow` | Shadow under a card | `0 6px 20px rgba(0, 0, 0, .25)` |
 | `--aurora-toast-z` | Stacking layer of the card stacks | `10050` |
 | `--aurora-toast-shift` | Distance one stack moves from its edge; the toast library sets it on a phone width, where two stacks share an edge | `0px` |
+| `--aurora-toast-keyboard` | Extra bottom offset while an on-screen keyboard shrinks the visual viewport; the toast library sets it on the root | `0px` |
+| `--aurora-toast-vvh` | Height of the visual viewport for short-screen limits; the toast library sets it on the root | `100dvh` |
 | `--aurora-toast-duration` | Time the countdown line of a timed card runs; the toast library sets it on each card | `0ms` |
 
 The dark theme uses deeper fills, each at 6.3:1 or better with its text. The high-contrast theme

@@ -1,5 +1,7 @@
 // Type-level usage of the public API. `npm run typecheck` compiles this with tsc --strict.
 import AuroraDocs, { AuroraDocs as Named, AuroraPlugin, AuroraPasteContext } from '../index';
+import AuroraToasts, { AuroraToastManager } from '../vendors/aurora-toasts/index';
+import toastr, { AuroraToastr } from '../vendors/aurora-toasts/toastr';
 
 const editor: AuroraDocs = await AuroraDocs.create('#editor', {
   theme: 'dark',
@@ -65,8 +67,38 @@ const card = editor.notify('Saved.', 'ok', 2000, 'save', {
 });
 if (card) card.setAttribute('data-seen', '1');
 const closed: boolean = editor.closeToast('save');
-editor.configureToasts({ newestAtEdge: true, compact: true, max: 3, container: null, onClose: (card, reason) => { card.id = reason; } });
-editor.notify('Updated', 'ok', 0, undefined, [{ label: 'Undo' }, { label: 'View' }]);
+editor.configureToasts({
+  newestAtEdge: true, compact: true, max: 3, history: 10, container: null,
+  labels: { close: 'Dismiss', count: '{count} times' },
+  onClose: (card, reason) => { card.id = reason; }
+});
+editor.notify('Updated', 'ok', 0, undefined,
+  [{ label: 'Undo' }, { label: 'Docs', href: 'https://example.com/docs', target: '_blank' }],
+  { position: 'bottom-left', compact: true, pinned: true, priority: 'high', dismissible: false });
+const history = editor.toastHistory();
+const replayCard = editor.replayToast(0);
+if (replayCard || history[0]?.text) replayCard?.setAttribute('data-history', '1');
+const historyCleared: number = editor.clearToastHistory();
+historyCleared.toFixed(0);
+const runResult: Promise<number> = editor.runWithToast(Promise.resolve(2), {
+  loading: 'Working', success: (value) => value.toFixed(0), undo: (value) => value.toFixed(0),
+  card: { priority: 'low' }
+});
+runResult.then((value) => value.toFixed(0));
+const sharedToasts: AuroraToastManager = AuroraToasts.hub({
+  hub: 'page', history: 5, closeLabel: 'Dismiss', labels: { retry: 'Again' }
+});
+const sharedPromise: Promise<number> = sharedToasts.promise(Promise.resolve(3), {
+  success: (value) => value.toFixed(0), error: (err) => String(err), undo: (value) => value.toFixed(0),
+  card: { position: 'bottom-left', pinned: true }
+});
+sharedPromise.then((value) => value.toFixed(0));
+sharedToasts.show('Saved', 'ok', 0, 'save', { label: 'Docs', href: 'https://example.com/docs' }, { priority: 'high' });
+sharedToasts.history()[0]?.text?.toUpperCase();
+const toastrClient: AuroraToastr = toastr;
+toastrClient.options.history = 4;
+toastrClient.options.labels = { close: 'Dismiss', retry: 'Again' };
+toastrClient.success('Saved', 'Draft');
 closed.valueOf();
 const cleared: number = editor.clearToasts();
 cleared.toFixed(0);

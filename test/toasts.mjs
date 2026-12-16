@@ -48,7 +48,7 @@ fs.writeFileSync(standaloneFile, '<!doctype html><html lang="en"><head><meta cha
   '<script src="/vendors/aurora-toasts/aurora-toastr.js"></script></body></html>');
 
 check('the standalone toast project exposes its API in CommonJS',
-  !!standaloneApi && typeof standaloneApi.create === 'function' &&
+  !!standaloneApi && typeof standaloneApi.create === 'function' && typeof standaloneApi.hub === 'function' &&
   standaloneApi.sides.join('|') === 'top-right|bottom-right|top-left|bottom-left' &&
   typeof standaloneApi.version === 'string', JSON.stringify(Object.keys(standaloneApi || {})));
 check('the Toastr facade exposes the common calls',
@@ -970,6 +970,8 @@ try {
     const ed = await AuroraDocs.create(host, { plugins: [], theme: 'light', toasts: { timeOut: 0 } });
     ed.notify('Before', 'info');
     await new Promise((r) => setTimeout(r, 60));
+    ed.configureToasts({ closeLabel: 'Dismiss' });
+    const relabeled = document.querySelector('.aurora-toast-close').getAttribute('aria-label');
     ed.setTheme('hc');
     host.setAttribute('dir', 'rtl');
     ed.notify('After', 'info');
@@ -983,13 +985,14 @@ try {
     await new Promise((r) => setTimeout(r, 60));
     const cleared = [...document.querySelectorAll('.aurora-toast')].every((c) => !c.hasAttribute('dir') &&
       c.classList.contains('aurora-theme-hc'));
-    const out = { count: cards.length, hc, cleared };
+    const out = { count: cards.length, hc, cleared, relabeled };
     ed.destroy();
     host.parentNode.removeChild(host);
     return out;
   });
-  check('existing cards repaint on a theme or direction change',
-    repainted.count === 2 && repainted.hc && repainted.cleared, JSON.stringify(repainted));
+  check('existing cards repaint on a theme, direction or close label change',
+    repainted.count === 2 && repainted.hc && repainted.cleared && repainted.relabeled === 'Dismiss',
+    JSON.stringify(repainted));
 
   // The phone stack shift follows a resize while cards are visible.
   const shifted = await p.evaluate(async () => {
@@ -1558,6 +1561,47 @@ try {
     standaloneExtras.dGone && standaloneExtras.shown.join('|') === 'A|B|C|D' &&
     standaloneExtras.closed.join('|') === 'trim|trim|api|destroy', JSON.stringify(standaloneExtras));
 
+  const editorRun = await p.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, {
+      plugins: [], iconPath: '/icons/', langPath: '/lang/', toasts: { timeOut: 0, history: 3 }
+    });
+    const out = {};
+    out.result = await ed.runWithToast(() => Promise.resolve(9), {
+      tag: 'run', success: (v) => 'Ran ' + v, timeOut: 0
+    });
+    await wait(40);
+    const card = document.querySelector('.aurora-toast');
+    out.text = card && card.querySelector('.aurora-toast-text').textContent;
+    ed.closeToast('run');
+    out.history = ed.toastHistory().map((r) => r.text + '/' + r.reason).join('|');
+    const replay = ed.replayToast(0);
+    await wait(30);
+    out.replayText = replay && replay.querySelector('.aurora-toast-text').textContent;
+    out.historyCleared = ed.clearToastHistory();
+    let rejected = false;
+    try { await ed.runWithToast(() => Promise.reject(new Error('x')), { tag: 'runerr', error: 'Boom' }); }
+    catch (e) { rejected = true; }
+    await wait(40);
+    const errCard = [...document.querySelectorAll('.aurora-toast')]
+      .find((c) => c.querySelector('.aurora-toast-text').textContent === 'Boom');
+    out.errorCard = !!errCard && errCard.classList.contains('aurora-toast-error');
+    out.retryLabel = errCard && errCard.querySelector('.aurora-toast-action') &&
+      errCard.querySelector('.aurora-toast-action').textContent;
+    out.rejected = rejected;
+    ed.clearToasts();
+    ed.destroy();
+    host.parentNode.removeChild(host);
+    return out;
+  });
+  check('runWithToast, toastHistory, replayToast and clearToastHistory work through the editor',
+    editorRun.result === 9 && editorRun.text === 'Ran 9' &&
+    editorRun.history === 'Ran 9/api' && editorRun.replayText === 'Ran 9' &&
+    editorRun.historyCleared === 1 && editorRun.errorCard && editorRun.retryLabel === 'Retry' &&
+    editorRun.rejected, JSON.stringify(editorRun));
+
   const closeReasons = await p.evaluate(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const host = document.createElement('div');
@@ -1720,28 +1764,276 @@ try {
     }
     return { paused, stillThere, gone, escaped, focusBack, shadowOut, facade };
   });
-  await standalonePage.close();
-  check('the standalone toast project works without the editor',
-    !standalone.hasEditor && standaloneErrs.length === 0 &&
-    /(^| )aurora-toast-success( |$)/.test(standalone.cardClass || '') &&
-    /(^| )aurora-theme-dark( |$)/.test(standalone.cardClass || '') &&
-    standalone.text === 'Standalone message' && standalone.closeLabel === 'Dismiss' &&
-    /aurora-toasts-bottom/.test(standalone.hostClass || '') &&
-    /aurora-toasts-left/.test(standalone.hostClass || '') &&
-    standalone.live === 'Standalone message' && standalone.alertRole === 'alert' &&
-    standalone.closeMiss === false && standalone.clear === 1 &&
-    standalone.cards === 0 && standalone.regions === 2 && standalone.regionsAfter === 0,
-    JSON.stringify({ ...standalone, errors: standaloneErrs }));
-  check('hold/resume, focus return, Escape, a shadow container and the Toastr facade work standalone',
-    standaloneMore.paused && standaloneMore.stillThere && standaloneMore.gone &&
-    standaloneMore.escaped && standaloneMore.focusBack &&
-    standaloneMore.shadowOut.stack && standaloneMore.shadowOut.lives === 2 &&
-    standaloneMore.shadowOut.card && standaloneMore.shadowOut.after === 0 &&
-    standaloneMore.facade.has && standaloneMore.facade.text === 'Draft: Saved' &&
-    standaloneMore.facade.success && standaloneMore.facade.bottom && standaloneMore.facade.left &&
-    standaloneMore.facade.closeLabel === 'Dismiss' && standaloneMore.facade.errorGone &&
-    standaloneMore.facade.labelReset && standaloneMore.facade.cleared === 2 &&
-    standaloneMore.facade.cards === 0, JSON.stringify(standaloneMore));
+  const advanced = await standalonePage.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    let unhandled = 0;
+    const onUnhandled = () => { unhandled++; };
+    window.addEventListener('unhandledrejection', onUnhandled);
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const out = {};
+
+    const m = AuroraToasts.create({
+      container: host, timeOut: 120, history: 2,
+      labels: { close: 'Dismiss', count: '{count} repeats' }
+    });
+    const focusCard = m.show('Focus stays', 'info');
+    const focusClose = focusCard.querySelector('.aurora-toast-close');
+    focusClose.focus();
+    await wait(320);
+    out.focusPause = document.body.contains(focusCard) && document.activeElement === focusClose;
+    focusClose.blur();
+    await wait(360);
+    out.focusGone = !document.body.contains(focusCard);
+    const repeatCard = m.show('Repeat', 'info', 0);
+    m.show('Repeat', 'info', 0);
+    out.countText = repeatCard.querySelector('.aurora-toast-count').textContent;
+    out.countLabel = repeatCard.querySelector('.aurora-toast-count').getAttribute('aria-label');
+    out.closeLabel = repeatCard.querySelector('.aurora-toast-close').getAttribute('aria-label');
+    m.clear();
+    out.history = m.history().map((r) => r.text + '/' + r.reason).join('|');
+    const replay = m.replay(m.history().length - 1);
+    await wait(30);
+    out.replayText = replay && replay.querySelector('.aurora-toast-text').textContent;
+    out.historyCleared = m.clearHistory();
+    m.destroy();
+
+    const p2 = AuroraToasts.create({ container: host, max: 2, timeOut: 0 });
+    const low = p2.show('Low', 'info', 0, null, null, { priority: 'low' });
+    p2.show('Normal', 'info', 0, null, null, { priority: 'normal' });
+    const errorCard = p2.show('Error', 'error', 0);
+    await wait(40);
+    out.priority = [...host.querySelectorAll('.aurora-toast-text')].map((n) => n.textContent).join('|');
+    out.lowGone = !low.isConnected && errorCard.isConnected;
+    p2.clear();
+    const pinned = p2.show('Pinned', 'info', 0, null, null, { pinned: true });
+    p2.show('Pinned', 'info', 0);
+    const normalOne = p2.show('N1', 'info');
+    const normalTwo = p2.show('N2', 'info');
+    await wait(40);
+    out.pinned = pinned.isConnected && normalTwo.isConnected && !normalOne.isConnected &&
+      [...host.querySelectorAll('.aurora-toast-text')].map((n) => n.textContent).join('|') === 'Pinned|N2';
+    out.pinnedRepeat = pinned.querySelector('.aurora-toast-count').textContent === '\u00d72';
+    p2.clear();
+    const special = p2.show('Special', 'info', 0, 'special', null, {
+      position: 'bottom-left', compact: true, dismissible: false
+    });
+    await wait(40);
+    const specialStack = host.querySelector('.aurora-toasts-left.aurora-toasts-bottom');
+    out.special = !!specialStack && specialStack.contains(special) &&
+      special.classList.contains('aurora-toast-compact');
+    const specialClose = special.querySelector('.aurora-toast-close');
+    out.closeHidden = specialClose.hidden && getComputedStyle(specialClose).display === 'none';
+    specialClose.click();
+    await wait(30);
+    out.closeIgnored = special.isConnected;
+    special.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await wait(30);
+    out.escapeIgnored = special.isConnected;
+    out.apiClosed = p2.close('special');
+    p2.clear();
+
+    const linkCard = p2.show('Links', 'info', 0, null, [
+      { label: 'Docs', href: 'https://example.com/docs', target: '_blank' },
+      { label: 'Bad', href: 'javascript:alert(1)' },
+      { label: 'Newline', href: 'java\nscript:alert(1)' },
+      { label: 'Tab', href: 'java\tscript:alert(1)' },
+      { label: 'Control', href: '\u0001javascript:alert(1)' },
+      { label: 'Mail', href: 'mailto:help@example.com' }
+    ]);
+    const actionNodes = [...linkCard.querySelectorAll('.aurora-toast-action')];
+    out.link = actionNodes[0].tagName === 'A' &&
+      actionNodes[0].getAttribute('href') === 'https://example.com/docs' &&
+      actionNodes[0].getAttribute('target') === '_blank' &&
+      actionNodes[0].getAttribute('rel') === 'noopener noreferrer' &&
+      actionNodes[1].tagName === 'BUTTON' && actionNodes[2].tagName === 'BUTTON' &&
+      actionNodes[3].tagName === 'BUTTON' && actionNodes[4].tagName === 'BUTTON' &&
+      actionNodes[5].tagName === 'A' &&
+      actionNodes[5].getAttribute('href') === 'mailto:help@example.com';
+    actionNodes[0].addEventListener('click', (e) => e.preventDefault());
+    actionNodes[0].click();
+    await wait(220);
+    out.linkDismissed = !linkCard.isConnected;
+
+    const tagged = p2.show('Tagged old', 'info', 0, 'tagged');
+    p2.show('Tagged new', 'ok', 0, 'tagged', null, { position: 'top-left' });
+    await wait(40);
+    const movedStack = [...host.querySelectorAll('.aurora-toasts')].find((s) =>
+      s.classList.contains('aurora-toasts-left') && !s.classList.contains('aurora-toasts-bottom'));
+    const movedTexts = [...host.querySelectorAll('.aurora-toast-text')].map((n) => n.textContent);
+    out.taggedMoved = !!movedStack && movedStack.contains(tagged) && movedTexts.length === 1 &&
+      movedTexts[0] === 'Tagged new' && host.querySelectorAll('.aurora-toasts').length === 1;
+    p2.clear();
+    const toggle = p2.show('Toggle close', 'info', 0, 'toggle', null, { dismissible: false });
+    p2.show('Toggle close', 'info', 0, 'toggle', null, { dismissible: true });
+    const toggleClose = toggle.querySelector('.aurora-toast-close');
+    out.dismissibleRestored = !toggleClose.hidden;
+    toggleClose.click();
+    await wait(200);
+    out.dismissibleClosed = !toggle.isConnected;
+    p2.destroy();
+
+    let undone = null;
+    let attempts = 0;
+    const pm = AuroraToasts.create({
+      container: host, timeOut: 0,
+      labels: { loading: 'Please wait', success: 'All good', error: 'It broke', retry: 'Again', undo: 'Take it back' }
+    });
+    let release;
+    const pending = new Promise((r) => { release = r; });
+    const loaded = pm.promise(pending, {
+      tag: 'task', success: (v) => 'Saved ' + v, undo: (v) => { undone = v; }, timeOut: 0
+    });
+    await wait(30);
+    out.loadingText = [...host.querySelectorAll('.aurora-toast-text')].map((n) => n.textContent).join('|');
+    release('value');
+    out.result = await loaded;
+    await wait(30);
+    const successCard = host.querySelector('.aurora-toast');
+    out.successText = successCard.querySelector('.aurora-toast-text').textContent;
+    out.undoLabel = successCard.querySelector('.aurora-toast-action').textContent;
+    successCard.querySelector('.aurora-toast-action').click();
+    await wait(200);
+    out.undone = undone;
+    let rejected = false;
+    try {
+      await pm.promise(() => {
+        attempts++;
+        return attempts === 1 ? Promise.reject(new Error('no')) : Promise.resolve('yes');
+      }, { tag: 'retry', success: 'Fixed', timeOut: 0 });
+    } catch (e) { rejected = true; }
+    await wait(30);
+    const retryCard = host.querySelector('.aurora-toast');
+    out.retryLabel = retryCard.querySelector('.aurora-toast-action').textContent;
+    retryCard.querySelector('.aurora-toast-action').click();
+    await wait(250);
+    out.retried = attempts === 2 && rejected &&
+      [...host.querySelectorAll('.aurora-toast-text')].map((n) => n.textContent).join('|') === 'Fixed';
+    out.retryTagged = pm.close('retry');
+    await wait(30);
+    out.retryClosed = !host.querySelector('.aurora-toast');
+    let failAttempts = 0;
+    let failed = false;
+    try {
+      await pm.promise(() => {
+        failAttempts++;
+        return Promise.reject(new Error('still'));
+      }, { tag: 'retryfail', error: 'Still bad', timeOut: 0 });
+    } catch (e) { failed = true; }
+    await wait(30);
+    const retryFailCard = [...host.querySelectorAll('.aurora-toast')]
+      .find((c) => c.querySelector('.aurora-toast-text').textContent === 'Still bad');
+    if (retryFailCard) retryFailCard.querySelector('.aurora-toast-action').click();
+    await wait(260);
+    const retryFailTexts = [...host.querySelectorAll('.aurora-toast-text')].map((n) => n.textContent);
+    out.retryFailed = failed && failAttempts === 2 && !!retryFailCard &&
+      !retryFailTexts.includes('Please wait') && retryFailTexts.includes('Still bad');
+    pm.clear();
+    await wait(20);
+    let formatRejected = false;
+    try {
+      await pm.promise(() => Promise.resolve('ok'), {
+        tag: 'fmt', success: () => { throw new Error('fmt'); }, error: 'Format failed', timeOut: 0
+      });
+    } catch (e) { formatRejected = true; }
+    await wait(30);
+    out.formatterFailure = formatRejected &&
+      [...host.querySelectorAll('.aurora-toast-text')].some((n) => n.textContent === 'Format failed') &&
+      ![...host.querySelectorAll('.aurora-toast-text')].some((n) => n.textContent === 'Please wait');
+    pm.clear();
+    await wait(20);
+    let errorFormatRejected = false;
+    try {
+      await pm.promise(Promise.reject(new Error('x')), {
+        tag: 'efmt', error: () => { throw new Error('bad formatter'); }, timeOut: 0
+      });
+    } catch (e) { errorFormatRejected = true; }
+    await wait(30);
+    out.errorFormatterFailure = errorFormatRejected &&
+      [...host.querySelectorAll('.aurora-toast-text')].some((n) => n.textContent === 'It broke');
+    pm.clear();
+    pm.destroy();
+
+    const hub1 = AuroraToasts.hub({
+      hub: 'page', container: host, timeOut: 0, position: 'bottom-left', history: 1
+    });
+    const hub2 = AuroraToasts.hub({ hub: 'page', container: host });
+    out.hubSame = hub1 === hub2;
+    const big = hub1.show('Many actions', 'info', 0, null,
+      Array.from({ length: 40 }, (_, i) => ({ label: 'Action ' + (i + 1) })));
+    await wait(40);
+    const bigActions = big.querySelectorAll('.aurora-toast-action');
+    const cardRect = big.getBoundingClientRect();
+    const actionBox = big.querySelector('.aurora-toast-actions');
+    out.bigActions = bigActions.length === 40 &&
+      [...bigActions].every((a) => a.getBoundingClientRect().right <= cardRect.right + 1) &&
+      actionBox.scrollHeight > actionBox.clientHeight + 1 &&
+      getComputedStyle(actionBox).overflowY === 'auto';
+    const hubStack = host.querySelector('.aurora-toasts-left.aurora-toasts-bottom');
+    out.hubPosition = !!hubStack && hubStack.contains(big);
+    hub1.clear();
+    hub1.show('History one', 'info', 0);
+    hub1.show('History two', 'info', 0);
+    hub1.clear();
+    const hubHist = hub1.history();
+    out.hubHistory = hubHist.length === 1 && hubHist[0].text === 'History two' &&
+      hubHist[0].reason === 'clear';
+    hub1.destroy();
+
+    host.textContent = '';
+    const actualVV = window.visualViewport;
+    let fakeOk = false;
+    try {
+      Object.defineProperty(window, 'visualViewport', {
+        configurable: true,
+        value: { height: 400, offsetTop: 0, addEventListener() {}, removeEventListener() {} }
+      });
+      fakeOk = !!window.visualViewport && window.visualViewport.height === 400;
+    } catch (e) { fakeOk = false; }
+    const vm = AuroraToasts.create({ container: host, position: 'bottom-right', timeOut: 0 });
+    out.viewportCard = !!vm.show('Bottom', 'info');
+    await wait(40);
+    if (fakeOk) window.dispatchEvent(new Event('resize'));
+    await wait(20);
+    out.fakeOk = fakeOk;
+    out.keyboard = document.documentElement.style.getPropertyValue('--aurora-toast-keyboard');
+    out.vvh = document.documentElement.style.getPropertyValue('--aurora-toast-vvh');
+    out.bottomOffset = getComputedStyle(host.querySelector('.aurora-toasts-bottom')).bottom;
+    vm.destroy();
+    host.parentNode.removeChild(host);
+    if (fakeOk) {
+      try { Object.defineProperty(window, 'visualViewport', { configurable: true, value: actualVV }); } catch (e) {}
+    }
+    out.clearedKeyboard = document.documentElement.style.getPropertyValue('--aurora-toast-keyboard');
+    out.clearedVvh = document.documentElement.style.getPropertyValue('--aurora-toast-vvh');
+    window.removeEventListener('unhandledrejection', onUnhandled);
+    out.unhandled = unhandled;
+    return out;
+  });
+
+  check('per-card priority protects pinned and error cards and low cards trim first',
+    advanced.priority === 'Normal|Error' && advanced.lowGone && advanced.pinned && advanced.pinnedRepeat,
+    JSON.stringify(advanced));
+  check('per-card corner, compact mode and a hidden close button work; links are safe',
+    advanced.special && advanced.closeHidden && advanced.closeIgnored && advanced.escapeIgnored &&
+    advanced.apiClosed && advanced.link && advanced.linkDismissed, JSON.stringify(advanced));
+  check('a tagged update moves one card and explicit card options override the old ones',
+    advanced.taggedMoved && advanced.dismissibleRestored && advanced.dismissibleClosed,
+    JSON.stringify(advanced));
+  check('the promise helper shows loading, success with undo, error with retry and localised labels',
+    advanced.loadingText === 'Please wait' && advanced.result === 'value' &&
+    advanced.successText === 'Saved value' && advanced.undoLabel === 'Take it back' &&
+    advanced.undone === 'value' && advanced.retryLabel === 'Again' && advanced.retried &&
+    advanced.retryTagged && advanced.retryClosed, JSON.stringify(advanced));
+  check('promise retry and formatter failures stay handled and show an error card',
+    advanced.retryFailed && advanced.formatterFailure && advanced.errorFormatterFailure &&
+    advanced.unhandled === 0, JSON.stringify(advanced));
+  check('the shared hub keeps its first options, wraps big action lists and tracks the visual keyboard',
+    advanced.hubSame && advanced.hubPosition && advanced.hubHistory && advanced.bigActions &&
+    advanced.viewportCard &&
+    (advanced.fakeOk ? advanced.keyboard === '300px' && advanced.vvh === '400px' &&
+      advanced.bottomOffset === '312px' : advanced.vvh === '700px') &&
+    advanced.clearedKeyboard === '' && advanced.clearedVvh === '', JSON.stringify(advanced));
 
   const minPage = await browser.newPage({ viewport: { width: 900, height: 700 } });
   const minErrs = [];

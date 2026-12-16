@@ -1137,16 +1137,27 @@
     }
     var cfg = editor.options.toasts;
     var value = cfg && typeof cfg === 'object' ? cfg : {};
+    var labels = {
+      close: editor.t('close'),
+      retry: editor.t('toastRetry'), undo: editor.t('toastUndo'),
+      loading: editor.t('toastLoading'), success: editor.t('toastSuccess'),
+      error: editor.t('toastError'), count: editor.t('toastCount')
+    };
+    if (value.labels && typeof value.labels === 'object') {
+      Object.keys(value.labels).forEach(function (k) { labels[k] = value.labels[k]; });
+    }
+    if (value.closeLabel != null && value.closeLabel !== '') labels.close = String(value.closeLabel);
     manager.configure({
       position: value.position, max: value.max, timeOut: value.timeOut,
       compact: value.compact, newestAtEdge: value.newestAtEdge,
+      history: value.history,
       container: value.container,
+      labels: labels,
       cardVars: editor._toastVars || {},
       onShow: value.onShow || null,
       onClose: value.onClose || null,
       theme: editor.themeName(),
       direction: editor.root && getComputedStyle(editor.root).direction === 'rtl' ? 'rtl' : '',
-      closeLabel: editor.t('close'),
       focusTarget: function () {
         if (editor._destroyed) return null;
         return editor.mode === 'code' ? editor.sourceArea : editor.editable;
@@ -1161,11 +1172,11 @@
    * card, an icon, the message and a close button, stacked in the corner and gone after its
    * timeout. `0` keeps it until it is closed. No message is ever inserted as HTML.
    */
-  P._showToast = function (message, type, timeout, tag, action) {
+  P._showToast = function (message, type, timeout, tag, action, cardOptions) {
     if (this._destroyed) return null;
     var manager = toastManager(this);
     if (!manager) return null;
-    return manager.show(message, type, timeout, tag, action);
+    return manager.show(message, type, timeout, tag, action, cardOptions);
   };
 
   var _origNotify = P.notify;
@@ -1175,10 +1186,35 @@
    * asked for toasts. A destroyed editor drops the message either way: there is nothing to show it
    * on, and the status bar nodes are gone with the root.
    */
-  P.notify = function (message, type, timeout, tag, action) {
+  P.notify = function (message, type, timeout, tag, action, cardOptions) {
     if (this._destroyed) return;
-    if (this.options.toasts) return this._showToast(message, type, timeout, tag, action);
+    if (this.options.toasts) return this._showToast(message, type, timeout, tag, action, cardOptions);
     return _origNotify.call(this, message, type, timeout);
+  };
+
+  /** Shows recent cards that left this editor, newest last. */
+  P.toastHistory = function () {
+    return this._toastManager ? this._toastManager.history() : [];
+  };
+
+  /** Clears the history list and returns how many records went. */
+  P.clearToastHistory = function () {
+    return this._toastManager ? this._toastManager.clearHistory() : 0;
+  };
+
+  /** Shows a card from the history list again and returns it. */
+  P.replayToast = function (index) {
+    return this._toastManager ? this._toastManager.replay(index) : null;
+  };
+
+  /** Runs a promise or function with a loading card, then a success or error card. */
+  P.runWithToast = function (work, options) {
+    if (this.options.toasts && !this._destroyed) {
+      var manager = toastManager(this);
+      if (manager) return manager.promise(work, options);
+    }
+    try { return Promise.resolve(typeof work === 'function' ? work() : work); }
+    catch (err) { return Promise.reject(err); }
   };
 
   /**
