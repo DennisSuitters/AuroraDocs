@@ -65,6 +65,8 @@ const card = editor.notify('Saved.', 'ok', 2000, 'save', {
 });
 if (card) card.setAttribute('data-seen', '1');
 const closed: boolean = editor.closeToast('save');
+editor.configureToasts({ newestAtEdge: true, compact: true, max: 3, container: null, onClose: (card, reason) => { card.id = reason; } });
+editor.notify('Updated', 'ok', 0, undefined, [{ label: 'Undo' }, { label: 'View' }]);
 closed.valueOf();
 const cleared: number = editor.clearToasts();
 cleared.toFixed(0);

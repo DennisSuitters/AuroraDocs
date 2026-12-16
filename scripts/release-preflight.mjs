@@ -48,7 +48,8 @@ if (lockVersions.every((v) => v === version)) pass('package-lock.json agrees', v
 else fail('package-lock.json agrees', lockVersions.join(', ') + ' vs ' + version);
 
 const coreBanner = read('dist/auroradocs.js');
-const coreVersion = (coreBanner.match(/var VERSION = '([^']+)';/) || [])[1];
+// The core carries the standalone toast project first, which has its own VERSION.
+const coreVersion = (coreBanner.match(/\/\* ===== auroradocs\.js ===== \*\/[\s\S]*?var VERSION = '([^']+)';/) || [])[1];
 if (coreVersion === version) pass('the built core carries the version', coreVersion);
 else fail('the built core carries the version', 'dist/auroradocs.js has ' + (coreVersion || 'no VERSION') + ', package.json has ' + version);
 

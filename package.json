@@ -181,6 +181,7 @@
     "sanitizer/",
     "vendor/",
     "vendors/",
+    "!vendors/aurora-toasts/build.mjs",
     "docs/",
     "index.d.ts",
     "README.md",

@@ -22,7 +22,7 @@ const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
 const maxAt = args.indexOf('--max');
 const maxRounds = maxAt >= 0 ? Number(args[maxAt + 1]) || 3 : 3;
-const reason = args.filter((a, i) => a !== '--dry-run' && a !== '--max' && (maxAt < 0 || i !== maxAt + 1)).join(' ').trim();
+const reason = args.filter((a, i) => a !== '--' && a !== '--dry-run' && a !== '--max' && (maxAt < 0 || i !== maxAt + 1)).join(' ').trim();
 
 if (!reason) {
   console.error('usage: npm run sizes:reconcile -- [--dry-run] [--max N] "the reason"');

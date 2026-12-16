@@ -915,6 +915,17 @@
 
   /* ---------- themes ---------- */
 
+  /** The custom theme variables that also style corner toast cards on <body>. */
+  function toastStyleVars(styles) {
+    var vars = {};
+    if (!styles || typeof styles !== 'object') return vars;
+    var toastPrefix = '--aurora-' + 'toast-';
+    Object.keys(styles).forEach(function (k) {
+      if (k === '--aurora-font' || k.indexOf(toastPrefix) === 0) vars[k] = String(styles[k]);
+    });
+    return vars;
+  }
+
   /** Normalises a theme name. Unknown values fall back to light. */
   function normalizeTheme(value) {
     var v = value === null || value === undefined ? '' : String(value).trim().toLowerCase();
@@ -1788,6 +1799,7 @@
     if (o.maxHeight === null) delete styleVars['--aurora-max-height'];
     Object.keys(styleVars).forEach(function (k) { if (styleVars[k]) self.root.style.setProperty(k, styleVars[k]); });
     if (isPlainObject(o.styles)) {
+      this._toastVars = toastStyleVars(o.styles);
       Object.keys(o.styles).forEach(function (k) { self.root.style.setProperty(k, o.styles[k]); });
     }
 
@@ -2731,6 +2743,7 @@
     if (theme === 'auto') this._watchPageTheme();
     if (isPlainObject(styles)) {
       Object.keys(styles).forEach(function (k) { this.root.style.setProperty(k, styles[k]); }, this);
+      this._toastVars = Object.assign({}, this._toastVars || {}, toastStyleVars(styles));
     }
     if (this._syncToastLook) this._syncToastLook();
     if (this._saveUIState) this._saveUIState();

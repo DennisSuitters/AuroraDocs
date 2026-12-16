@@ -14,11 +14,10 @@
  * The `max` option is accepted as another name for `maxOpened`.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module && module.exports) {
-    module.exports = factory(require('./aurora-toasts.js'));
-  } else if (root) {
-    root.toastr = factory(root.AuroraToasts);
-  }
+  var api = factory(typeof module === 'object' && module && module.exports
+    ? require('./aurora-toasts.js') : (root && root.AuroraToasts));
+  if (typeof module === 'object' && module && module.exports) module.exports = api;
+  if (root) root.toastr = api;
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function (AuroraToasts) {
   'use strict';
 
@@ -48,6 +47,7 @@
       position: POSITIONS[base.positionClass] || 'top-right',
       max: maxValue === undefined ? 4 : Number(maxValue),
       timeOut: base.timeOut,
+      newestAtEdge: base.newestAtEdge === true,
       // Always set it, with null meaning the manager's default, so deleting the option resets it.
       closeLabel: label == null ? null : String(label)
     };
@@ -78,7 +78,7 @@
     warning: function (message, title, override) { return fire('warning', message, title, override); },
     error: function (message, title, override) { return fire('error', message, title, override); },
     clear: function () { return manager ? manager.clear() : 0; },
-    close: function (tag) { return manager ? manager.close(tag) : false; },
+    close: function (target) { return manager ? manager.close(target) : false; },
     destroy: function () {
       if (manager) { manager.destroy(); manager = null; }
     }
