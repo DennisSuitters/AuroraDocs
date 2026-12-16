@@ -1,4 +1,4 @@
-import type { AuroraToastManager, AuroraToastTimeOuts, AuroraToastType } from './index';
+import type { AuroraToastLabels, AuroraToastManager, AuroraToastTimeOuts, AuroraToastType } from './index';
 
 export interface AuroraToastrOptions {
   /** Toastr corner class: `toast-top-right`, `toast-bottom-right`, `toast-top-left` or `toast-bottom-left`. */
@@ -13,6 +13,10 @@ export interface AuroraToastrOptions {
   closeLabel?: string;
   /** Put each new card at the corner edge. */
   newestAtEdge?: boolean;
+  /** Recent cards kept for history, 0 to 100. */
+  history?: number;
+  /** Built-in text for close, counts and helper actions. */
+  labels?: AuroraToastLabels;
 }
 
 /** Per-call options: `timeOut` applies to that card only. */

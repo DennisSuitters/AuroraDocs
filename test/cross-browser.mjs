@@ -331,6 +331,45 @@ try {
     check('ArrowRight moves to the next text menu', false, 'no menu button');
   }
 
+  // Toasts in the top layer above a modal dialog, with a long action list and keyboard focus.
+  const toastCross = await p.evaluate(async () => {
+    window.ed.configureToasts({ timeOut: 0, position: 'top-right' });
+    const card = window.ed.notify('Above dialog', 'info', 0, 'xb-toast',
+      Array.from({ length: 6 }, (_, i) => ({ label: 'Action ' + (i + 1) })));
+    window.ed.openModal('about', {});
+    for (let i = 0; i < 20; i++) {
+      const open = document.querySelector('dialog.aurora-dialog');
+      if (open && open.open && card && open.contains(card.parentNode)) break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    const dlg = document.querySelector('dialog.aurora-dialog');
+    const host = card && card.parentNode;
+    const actions = card ? [...card.querySelectorAll('.aurora-toast-action')] : [];
+    const rect = card ? card.getBoundingClientRect() : { right: 0 };
+    const first = actions[0];
+    if (first) first.focus();
+    return {
+      inDialog: !!dlg && !!host && dlg.contains(host),
+      fits: actions.length === 6 && actions.every((a) => a.getBoundingClientRect().right <= rect.right + 1),
+      focused: !!first && document.activeElement === first,
+      dialogOpen: !!dlg && dlg.open,
+      card: !!card
+    };
+  });
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(() => !document.querySelector('.aurora-toast'), null, { timeout: 1000 }).catch(() => {});
+  const afterCardEsc = await p.evaluate(() => ({
+    cardGone: !document.querySelector('.aurora-toast'),
+    dialogStill: !!document.querySelector('dialog.aurora-dialog')
+  }));
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(() => !document.querySelector('dialog.aurora-dialog'), null, { timeout: 3000 }).catch(() => {});
+  check('a toast card sits above a modal dialog in the top layer with a wrapped action list',
+    toastCross.card && toastCross.inDialog && toastCross.fits && toastCross.focused && toastCross.dialogOpen,
+    JSON.stringify(toastCross));
+  check('Escape on a focused card closes the card without closing the dialog',
+    afterCardEsc.cardGone && afterCardEsc.dialogStill, JSON.stringify(afterCardEsc));
+
   check('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
 } finally {
   try { fs.unlinkSync(pageFile); } catch (e) {}

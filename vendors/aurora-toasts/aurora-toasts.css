@@ -55,7 +55,8 @@
   transform: translateY(var(--aurora-toast-shift, 0px));
 }
 .aurora-toasts.aurora-toasts-bottom {
-  top: auto; bottom: max(var(--aurora-toast-offset), env(safe-area-inset-bottom));
+  top: auto;
+  bottom: calc(max(var(--aurora-toast-offset), env(safe-area-inset-bottom)) + var(--aurora-toast-keyboard, 0px));
   flex-direction: column-reverse;
 }
 /* The left corners: the same stack, mirrored. */
@@ -66,7 +67,8 @@
    never meet in the middle. */
 @media (max-height: 560px) {
   .aurora-toasts {
-    max-height: calc(50dvh - var(--aurora-toast-offset)); overflow-y: auto; overscroll-behavior: contain;
+    max-height: calc(var(--aurora-toast-vvh, 100dvh) * 0.5 - var(--aurora-toast-offset));
+    overflow-y: auto; overscroll-behavior: contain;
   }
 }
 .aurora-toast {
@@ -98,6 +100,7 @@
   width: 30px; height: 30px; padding: 0; border: 0; border-radius: 4px; background: transparent;
   color: inherit; font: 18px/1 var(--aurora-font, system-ui, sans-serif); cursor: pointer; opacity: .85;
 }
+.aurora-toast-close[hidden] { display: none; }
 .aurora-toast-close:hover, .aurora-toast-close:focus-visible { opacity: 1; background: rgba(255, 255, 255, .18); }
 .aurora-toast-warning .aurora-toast-close:hover,
 .aurora-toast-warning .aurora-toast-close:focus-visible { background: rgba(0, 0, 0, .12); }
@@ -112,8 +115,9 @@
   display: flex; align-items: center; gap: 8px;
 }
 .aurora-toast-action {
-  padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit;
-  font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; white-space: nowrap;
+  display: inline-flex; align-items: center; padding: 0; border: 0; border-radius: 4px;
+  background: transparent; color: inherit; font: inherit; font-weight: 700;
+  text-decoration: underline; cursor: pointer; white-space: nowrap;
 }
 .aurora-toast-action:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 /* The countdown line at the bottom of a card drains over its timeout and pauses with the timer. */
@@ -192,6 +196,9 @@
   grid-row: 2;
   margin-top: 0;
   max-width: 100%;
+  max-height: min(30dvh, 180px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   flex-wrap: wrap;
   justify-content: flex-start;
   row-gap: 4px;

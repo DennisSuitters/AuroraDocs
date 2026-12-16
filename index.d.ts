@@ -11,14 +11,64 @@ export type AuroraMarkup = 'html' | 'plain' | 'email';
 export type AuroraLinkType = 'web' | 'email' | 'tel' | 'sms';
 export type AuroraLinkPolicy = Partial<Record<AuroraMarkup, AuroraLinkType[]>>;
 
-/** Button on a corner toast card; `onClick` runs after the card dismisses. */
+/** Button or link on a corner toast card; `onClick` runs after the card dismisses. */
 export interface AuroraToastAction {
   label: string;
   onClick?: (event: MouseEvent, card: HTMLElement) => void;
+  href?: string;
+  target?: string;
+  rel?: string;
 }
 
 /** Why a corner toast card left the page. */
 export type AuroraToastCloseReason = 'timeout' | 'close' | 'escape' | 'action' | 'api' | 'clear' | 'trim' | 'destroy';
+
+/** Per-card overrides for corner, layout, close button, pin and trim priority. */
+export interface AuroraToastCardOptions {
+  position?: 'top-right' | 'bottom-right' | 'top-left' | 'bottom-left';
+  compact?: boolean;
+  dismissible?: boolean;
+  pinned?: boolean;
+  priority?: 'low' | 'normal' | 'high';
+}
+
+/** Built-in text that a page can localise. */
+export interface AuroraToastLabels {
+  close?: string;
+  retry?: string;
+  undo?: string;
+  loading?: string;
+  success?: string;
+  error?: string;
+  count?: string;
+}
+
+/** One record in the toast history list. */
+export interface AuroraToastHistoryEntry {
+  text: string;
+  type: 'ok' | 'info' | 'warning' | 'error';
+  tag: string;
+  reason: AuroraToastCloseReason;
+  at: number;
+  timeout?: number;
+  action?: AuroraToastAction | AuroraToastAction[] | null;
+}
+
+/** Options for `runWithToast()`. */
+export interface AuroraToastPromiseOptions<T = unknown> {
+  tag?: string;
+  loading?: string;
+  success?: string | ((result: T) => string);
+  error?: string | ((error: unknown) => string);
+  type?: 'ok' | 'info' | 'warning' | 'error';
+  timeOut?: number;
+  errorTimeOut?: number;
+  undo?: (result: T) => void;
+  undoLabel?: string;
+  retry?: boolean;
+  retryLabel?: string;
+  card?: AuroraToastCardOptions;
+}
 
 /** Options for the corner toast cards that `notify()` draws. */
 export interface AuroraToastOptions {
@@ -27,6 +77,9 @@ export interface AuroraToastOptions {
   timeOut?: number | { ok?: number; info?: number; warning?: number; error?: number };
   compact?: boolean;
   newestAtEdge?: boolean;
+  history?: number;
+  labels?: AuroraToastLabels;
+  closeLabel?: string;
   container?: Element | DocumentFragment | string | (() => Element | DocumentFragment | string | null) | null;
   onShow?: ((card: HTMLElement) => void) | null;
   onClose?: ((card: HTMLElement, reason: AuroraToastCloseReason) => void) | null;
@@ -1163,10 +1216,18 @@ export interface AuroraEditor {
   /** Builds a popover menu for a plugin command. */
   commandMenu(def: Record<string, any>): Record<string, any>;
   isCodeView(): boolean;
-  /** Shows a message in the status bar, or as a corner card when `toasts` is on, and returns that card. A `tag` replaces the card with the same tag, so a working card becomes its result; a repeat adds a count; an `action` (one or a list) adds buttons before Close. */
-  notify(message: string, type?: 'ok' | 'info' | 'warning' | 'error', timeout?: number, tag?: string, action?: AuroraToastAction | AuroraToastAction[]): HTMLElement | void;
+  /** Shows a message in the status bar, or as a corner card when `toasts` is on, and returns that card. A `tag` replaces the card with the same tag, so a working card becomes its result; a repeat adds a count; an `action` (one or a list) adds buttons or safe links before Close; `cardOptions` overrides corner, compact mode, close button, pin and priority for that card. */
+  notify(message: string, type?: 'ok' | 'info' | 'warning' | 'error', timeout?: number, tag?: string, action?: AuroraToastAction | AuroraToastAction[], cardOptions?: AuroraToastCardOptions): HTMLElement | void;
   /** Changes the toast options at run time and applies them to the cards already on the page. */
   configureToasts(options?: AuroraToastOptions): void;
+  /** Shows recent cards that left this editor, newest last. */
+  toastHistory(): AuroraToastHistoryEntry[];
+  /** Clears the history list and returns how many records went. */
+  clearToastHistory(): number;
+  /** Shows a card from the history list again and returns it. */
+  replayToast(index: number): HTMLElement | null;
+  /** Runs a promise or function with a loading card, then a success or error card. */
+  runWithToast<T>(work: Promise<T> | (() => Promise<T> | T), options?: AuroraToastPromiseOptions<T>): Promise<T>;
   /** Takes away the card with this tag or element and returns true when one went. */
   closeToast(tag: string | HTMLElement): boolean;
   /** Takes away every toast of this editor at once and returns how many went. */

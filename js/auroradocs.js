@@ -143,6 +143,8 @@
     code: 'Code view', save: 'Save', undo: 'Undo', redo: 'Redo', help: 'Keyboard shortcuts',
     about: 'About AuroraDocs', more: 'More…', customColor: 'Custom colour', moreColours: 'Pick a colour…',
     noFont: 'Default font', current: 'Current', saved: 'Saved', unsaved: 'Unsaved changes',
+    toastLoading: 'Working…', toastSuccess: 'Done.', toastError: 'Something went wrong.',
+    toastRetry: 'Retry', toastUndo: 'Undo', toastCount: '{count} times',
     saveFailed: 'Save failed', saveNoForm: 'No enclosing form to submit',
     markupConfirm: 'Switching to plain text or email markup rewrites the document and cannot be undone. Continue?',
     markupPersistWarn: 'Formatting was removed by the markup switch; autosave and saved drafts now hold the converted document.',
