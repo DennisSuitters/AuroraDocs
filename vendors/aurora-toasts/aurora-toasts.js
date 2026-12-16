@@ -22,13 +22,18 @@
 
   var TOAST_SIDES = ['top-right', 'bottom-right', 'top-left', 'bottom-left'];
   var TIMEOUT_KEYS = ['ok', 'info', 'warning', 'error'];
-  var TOAST_LABELS = { close: 'Close', count: '{count} times', region: 'Notifications', alert: 'Errors' };
-  var VERSION = '1.2.0';
+  var VERSION = '1.3.0';
   var toastRoots = [];   // one entry for each container: live regions, stacks and manager count
   var toastItems = [];   // one record for each card, oldest first
   var toastModals = [];  // open modal dialogs by scope, in the order they opened
   var toastOwners = 0;   // managers on the page
   var toastWatching = false;
+  var toastHubs = [];    // named page-level managers
+  var toastPromiseSeq = 0;
+  var TOAST_LABELS = {
+    close: 'Close', retry: 'Retry', undo: 'Undo', loading: 'Working\u2026',
+    success: 'Done.', error: 'Something went wrong.', count: '{count} times'
+  };
 
   /** Small DOM builder: attributes, `text`, and children. Nothing is ever inserted as HTML. */
   function make(tag, attrs, children) {
@@ -65,34 +70,78 @@
   function toastConfig(value) {
     var cfg = value && typeof value === 'object' ? value : {};
     var timeOut = toastTimeOut(cfg.timeOut);
+    var history = cfg.history === undefined ? 20 : Math.floor(Number(cfg.history));
     return {
       position: TOAST_SIDES.indexOf(cfg.position) >= 0 ? cfg.position : 'top-right',
       max: typeof cfg.max === 'number' && cfg.max > 0 ? Math.min(cfg.max, 6) : 4,
       timeOut: timeOut,
       newestAtEdge: cfg.newestAtEdge === true,
       compact: cfg.compact === true,
-      closeButton: cfg.closeButton !== false,
-      progressBar: cfg.progressBar !== false,
-      dedupe: cfg.dedupe !== false
+      history: isFinite(history) ? Math.max(0, Math.min(100, history)) : 20
     };
   }
 
-  /** The spoken and visible wording, with English defaults. */
-  function toastLabels(value, base) {
+  /** Built-in text, so a page can localise the close button, counts and helper actions. */
+  function toastLabels(value) {
+    var src = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
     var out = {};
-    ['close', 'count', 'region', 'alert'].forEach(function (k) {
-      out[k] = base && base[k] != null && base[k] !== '' ? base[k] : TOAST_LABELS[k];
+    Object.keys(TOAST_LABELS).forEach(function (k) {
+      out[k] = src[k] != null && src[k] !== '' ? String(src[k]) : TOAST_LABELS[k];
     });
-    if (value && typeof value === 'object' && !Array.isArray(value)) {
-      ['close', 'count', 'region', 'alert'].forEach(function (k) {
-        if (value[k] != null && value[k] !== '') out[k] = String(value[k]);
-      });
-    }
     return out;
   }
 
-  function toastCountText(labels, count) {
-    return String(labels.count || TOAST_LABELS.count).replace(/\{count\}/g, String(count));
+  function sameLabels(a, b) {
+    var keys = Object.keys(TOAST_LABELS);
+    for (var i = 0; i < keys.length; i++) if (a[keys[i]] !== b[keys[i]]) return false;
+    return true;
+  }
+
+  var TOAST_CARD_KEYS = ['position', 'compact', 'dismissible', 'pinned', 'priority'];
+
+  /** Per-card overrides: corner, compact mode, close button, pin and trim priority. */
+  function toastCardOptions(value) {
+    var v = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+    var out = { position: null, compact: null, dismissible: null, pinned: null, priority: null };
+    if (TOAST_SIDES.indexOf(v.position) >= 0) out.position = v.position;
+    if (typeof v.compact === 'boolean') out.compact = v.compact;
+    if (typeof v.dismissible === 'boolean') out.dismissible = v.dismissible;
+    if (typeof v.pinned === 'boolean') out.pinned = v.pinned;
+    if (v.priority === 'low' || v.priority === 'normal' || v.priority === 'high') out.priority = v.priority;
+    return out;
+  }
+
+  /** A repeat or tagged update keeps each option the new call leaves out. */
+  function mergeCardOptions(base, next) {
+    var out = {};
+    TOAST_CARD_KEYS.forEach(function (k) {
+      out[k] = next[k] !== null ? next[k] : (base && base[k] !== undefined ? base[k] : null);
+    });
+    return out;
+  }
+
+  function itemPosition(item) { return item.card.position || item.owner.config.position; }
+  function itemCompact(item) { return item.card.compact === null ? item.owner.config.compact : item.card.compact; }
+  function itemDismissible(item) { return item.card.dismissible !== false; }
+  function itemPinned(item) { return item.card.pinned === true; }
+  function itemPriority(item) {
+    return item.card.priority || 'normal';
+  }
+  function priorityRank(item) {
+    var p = itemPriority(item);
+    return p === 'low' ? 0 : p === 'high' ? 2 : 1;
+  }
+
+  /** An action link must be a normal address; script and data URLs become buttons. */
+  function toastSafeHref(value) {
+    var href = String(value == null ? '' : value).replace(/[\u0000-\u001f\u007f]/g, '').trim();
+    if (!href) return '';
+    // Browsers ignore whitespace and control characters when they read a URL scheme, so test the
+    // collapsed form too. That catches javascript: split by a tab, newline or control character.
+    var probe = href.replace(/\s+/g, '');
+    var scheme = /^([a-z][a-z0-9+.-]*):/i.exec(probe);
+    if (scheme && !/^(?:https?|mailto|tel|sms)$/i.test(scheme[1])) return '';
+    return href;
   }
 
   /** Custom properties for each card, with non-string values turned into strings. */
@@ -136,20 +185,6 @@
     }
   }
 
-  /** Reports a rejected or throwing card action to the manager's onError. */
-  function toastActionError(manager, err) {
-    if (typeof manager.onError === 'function') {
-      try { manager.onError('toastAction', err); } catch (_) { /* host error */ }
-    } else if (typeof console !== 'undefined' && console.error) {
-      console.error(err);
-    }
-  }
-
-  /** True while a card action promise is still running. */
-  function actionKey(act) {
-    return act && act.id != null && act.id !== '' ? String(act.id) : String(act && act.label);
-  }
-
   /** The base time for one kind: a number covers every kind, an object names each one. */
   function toastTimeoutOf(cfg, kind) {
     var t = cfg.timeOut;
@@ -184,17 +219,25 @@
       ? ' aurora-theme-' + manager.theme : '';
   }
 
-  /** The extra classes a card of this manager carries: its theme and compact mode. */
-  function toastCardClass(manager) {
-    return toastThemeClass(manager) + (manager.config.compact ? ' aurora-toast-compact' : '');
-  }
-
-  function toastClassName(item, themeCls) {
-    return 'aurora-toast aurora-toast-' + item.kind + themeCls +
+  /** The classes a card carries: its manager's theme, its compact mode and its state. */
+  function toastClassName(item) {
+    return 'aurora-toast aurora-toast-' + item.kind + toastThemeClass(item.owner) +
+      (itemCompact(item) ? ' aurora-toast-compact' : '') +
       (item.actions && item.actions.length > 1 ? ' aurora-toast-multi' : '') +
       (item.fading ? ' aurora-toast-out' : '') +
-      (item.paused ? ' aurora-toast-paused' : '') +
-      (item.busy ? ' aurora-toast-busy' : '');
+      (item.paused ? ' aurora-toast-paused' : '');
+  }
+
+  function updateToastCount(item) {
+    item.countEl.textContent = item.count > 1 ? '\u00d7' + item.count : '';
+    if (item.count > 1) {
+      item.countEl.removeAttribute('aria-hidden');
+      item.countEl.setAttribute('aria-label', (item.owner.labels.count || TOAST_LABELS.count)
+        .split('{count}').join(String(item.count)));
+    } else {
+      item.countEl.setAttribute('aria-hidden', 'true');
+      item.countEl.removeAttribute('aria-label');
+    }
   }
 
   /** Where cards go: an element, a selector, or a function that returns one; body by default. */
@@ -231,20 +274,12 @@
     node = make('div', {
       class: 'aurora-toasts-live',
       role: assertive ? 'alert' : 'status',
-      'aria-live': assertive ? 'assertive' : 'polite',
-      'aria-label': entry.labels ? (assertive ? entry.labels.alert : entry.labels.region) : null
+      'aria-live': assertive ? 'assertive' : 'polite'
     });
     entry.root.insertBefore(node, entry.root.firstChild);
     if (assertive) entry.alert = node;
     else entry.live = node;
     return node;
-  }
-
-  function applyLiveLabels(entry, labels) {
-    if (!entry || !labels) return;
-    entry.labels = labels;
-    if (entry.live) entry.live.setAttribute('aria-label', labels.region);
-    if (entry.alert) entry.alert.setAttribute('aria-label', labels.alert);
   }
 
   function toastAnnounce(entry, text, assertive) {
@@ -286,13 +321,13 @@
 
   /** True while the reader is on a card, by a hovering pointer, the keyboard or a manager hold. */
   function heldToast(item) {
-    return item.hovered || item.owner.held || item.busy || item.el.contains(document.activeElement);
+    return item.hovered || item.owner.held || item.el.contains(document.activeElement);
   }
 
   /** Sets the countdown line to the card's full time (or hides it when the card has no timeout). */
   function toastProgress(item) {
-    item.progress.hidden = item.left <= 0 || !item.owner.config.progressBar;
-    if (item.left <= 0 || item.progress.hidden) return;
+    item.progress.hidden = item.left <= 0;
+    if (item.left <= 0) return;
     item.progress.style.setProperty('--aurora-toast-duration', item.left + 'ms');
     item.progress.style.animation = 'none';
     void item.progress.offsetWidth;
@@ -301,53 +336,48 @@
 
   /**
    * A full corner pushes a card out, so a page in a loop cannot bury itself. The cap of a shared
-   * corner is the smallest `max` of the managers that have cards in it. A plain card goes before a
-   * card with an action, and both go before an error; a new plain card can be the one that goes when
-   * every other card is protected. The manager that holds the most cards there loses its oldest
-   * first, so a burst from one manager takes its own cards off before a quiet manager's. A focused
-   * card stays. A held card goes only when every card at its priority is held too.
+   * corner is the smallest `max` of the managers that have cards in it. The manager that holds the
+   * most cards there loses its oldest first, so a burst from one manager takes its own cards off
+   * before a quiet manager's. The newest card stays, and so does a focused or pinned card. A
+   * low-priority card goes before a normal one, and normal before high. A hovered card goes only
+   * when every other card is held as well.
    */
-  function trimToasts(manager, keep) {
+  function trimToasts(manager, keep, position) {
     var entry = manager.rootEntry;
     if (!entry) return;
-    var cfg = manager.config;
-    var cap = cfg.max;
+    var corner = position || manager.config.position;
     for (;;) {
       var mine = toastItems.filter(function (it) {
-        return it.rootEntry === entry && it.position === cfg.position;
+        return it.rootEntry === entry && it.position === corner;
       });
+      if (!mine.length) return;
+      var cap = manager.config.max;
       mine.forEach(function (it) {
         if (it.owner.config.max < cap) cap = it.owner.config.max;
       });
       if (mine.length <= cap) return;
       var focused = mine.filter(function (it) { return it.el.contains(document.activeElement); })[0];
-      var candidates = mine.filter(function (it) { return it !== focused; });
-      if (!candidates.length) return;
-      var rank = function (it) {
-        if (it.kind === 'error') return 2;
-        return it.actions && it.actions.length ? 1 : 0;
-      };
-      var lowest = 2;
-      candidates.forEach(function (it) { if (rank(it) < lowest) lowest = rank(it); });
-      var pool = candidates.filter(function (it) { return rank(it) === lowest; });
-      // The newest card stays when it shares the lowest rank with another card.
-      var rest = pool.filter(function (it) { return it !== keep; });
-      if (rest.length) pool = rest;
-      var unheld = pool.filter(function (it) { return !heldToast(it); });
-      if (unheld.length) pool = unheld;
+      var rest = mine.filter(function (it) {
+        return it !== keep && it !== focused && !itemPinned(it);
+      });
+      var pool = rest.filter(function (it) { return !heldToast(it); });
+      if (!pool.length) pool = rest;
       if (!pool.length) return;
+      var minRank = Math.min.apply(null, pool.map(priorityRank));
+      var choices = pool.filter(function (it) { return priorityRank(it) === minRank; });
       // The count runs over the whole corner, so two managers with two cards each take turns and
-      // each keeps one; only a card in the pool can be the one that goes.
+      // each keeps one; only a card in the pool at the lowest priority can be the one that goes.
       var counts = [];
       mine.forEach(function (it) {
         var row = counts.filter(function (c) { return c.owner === it.owner; })[0];
         if (row) row.n++; else counts.push({ owner: it.owner, n: 1 });
       });
       counts.sort(function (a, b) { return b.n - a.n; });
-      for (var i = 0; i < counts.length; i++) {
-        var oldest = pool.filter(function (it) { return it.owner === counts[i].owner; })[0];
-        if (oldest) { dropToast(oldest, null, 'trim'); break; }
+      var doomed = null;
+      for (var i = 0; i < counts.length && !doomed; i++) {
+        doomed = choices.filter(function (it) { return it.owner === counts[i].owner; })[0] || null;
       }
+      dropToast(doomed || choices[0], null, 'trim');
     }
   }
 
@@ -371,6 +401,21 @@
         if (gap > 0) left.style.setProperty('--aurora-toast-shift', (edge === 'top' ? gap + 8 : -(gap + 8)) + 'px');
       });
     });
+  }
+
+  /** Tracks the visible viewport so a keyboard or zoom keeps bottom stacks above the edge. */
+  function syncToastViewport() {
+    if (typeof window === 'undefined' || typeof document === 'undefined' || !document.documentElement) return;
+    var vv = window.visualViewport;
+    var height = vv && vv.height ? Math.round(vv.height) : (window.innerHeight || 0);
+    var keyboard = vv && window.innerHeight
+      ? Math.max(0, Math.round(window.innerHeight - vv.height - (vv.offsetTop || 0))) : 0;
+    var style = document.documentElement.style;
+    if (height > 0) style.setProperty('--aurora-toast-vvh', height + 'px');
+    else style.removeProperty('--aurora-toast-vvh');
+    if (keyboard > 0) style.setProperty('--aurora-toast-keyboard', keyboard + 'px');
+    else style.removeProperty('--aurora-toast-keyboard');
+    layoutToasts();
   }
 
   /** Brings a stack to the top of the browser top layer, above any dialog shown since. */
@@ -454,13 +499,22 @@
   }
 
   function removeHostIfEmpty(entry, host) {
-    if (!host || host.children.length) return;
-    if (entry) {
-      Object.keys(entry.hosts).forEach(function (k) {
-        if (entry.hosts[k] === host) delete entry.hosts[k];
-      });
-    }
+    if (!entry || !host || host.children.length) return;
+    Object.keys(entry.hosts).forEach(function (k) {
+      if (entry.hosts[k] === host) delete entry.hosts[k];
+    });
     if (host.isConnected) host.remove();
+  }
+
+  /** Keeps a short record of cards that left, so a page can offer a history list. */
+  function recordToastHistory(item, reason) {
+    var manager = item.owner;
+    if (!manager || manager._destroyed || !manager._history || !manager.config.history) return;
+    manager._history.push({
+      text: item.text, type: item.kind, tag: item.tag, reason: reason,
+      at: Date.now(), timeout: item.timeout, action: item.actionArg, card: item.card
+    });
+    while (manager._history.length > manager.config.history) manager._history.shift();
   }
 
   /** Takes one card off its stack: its timer and its node, then that stack if it was the last one. */
@@ -470,6 +524,7 @@
     item.started = 0;
     item.left = 0;
     clearTimeout(item.timer);
+    recordToastHistory(item, reason || 'close');
     var host = item.el.parentNode;
     var entry = item.rootEntry;
     item.el.remove();
@@ -510,23 +565,16 @@
     var acts = toastActions(action);
     var active = typeof document !== 'undefined' ? document.activeElement : null;
     var focusedIndex = -1;
-    var focusedKey = '';
     if (active && item.actWrap && item.actWrap.contains(active)) {
       var oldButtons = item.actWrap.children;
       for (var i = 0; i < oldButtons.length; i++) {
-        if (oldButtons[i] === active) {
-          focusedIndex = i;
-          focusedKey = oldButtons[i].getAttribute('data-aurora-action') || '';
-          break;
-        }
+        if (oldButtons[i] === active) { focusedIndex = i; break; }
       }
     }
     item.actions = acts;
     if (!acts.length) {
       if (item.actWrap) { item.actWrap.remove(); item.actWrap = null; }
-      if (focusedIndex >= 0 && item.close && item.close.isConnected && !item.close.hidden) {
-        item.close.focus({ preventScroll: true });
-      }
+      if (focusedIndex >= 0 && item.close && item.close.isConnected && !item.close.hidden) item.close.focus({ preventScroll: true });
       return;
     }
     if (!item.actWrap) {
@@ -535,72 +583,30 @@
     }
     while (item.actWrap.firstChild) item.actWrap.removeChild(item.actWrap.firstChild);
     acts.forEach(function (act) {
-      var btn = make('button', {
-        type: 'button', class: 'aurora-toast-action', text: String(act.label),
-        'data-aurora-action': actionKey(act)
+      var href = toastSafeHref(act.href);
+      var attrs = { class: 'aurora-toast-action', text: String(act.label) };
+      if (href) {
+        attrs.href = href;
+        if (act.target) attrs.target = String(act.target);
+        var rel = act.rel || (String(act.target || '') === '_blank' ? 'noopener noreferrer' : '');
+        if (rel) attrs.rel = String(rel);
+      } else {
+        attrs.type = 'button';
+      }
+      var node = make(href ? 'a' : 'button', attrs);
+      node.addEventListener('click', function (event) {
+        item.dismiss(true, 'action');
+        if (typeof act.onClick === 'function') act.onClick(event, item.el);
       });
-      if (item.busy) btn.disabled = true;
-      btn.addEventListener('click', function (event) {
-        runCardAction(item, act, event);
-      });
-      item.actWrap.appendChild(btn);
+      item.actWrap.appendChild(node);
     });
     if (focusedIndex >= 0) {
-      var next = null;
-      if (focusedKey) {
-        var newButtons = item.actWrap.children;
-        for (var j = 0; j < newButtons.length; j++) {
-          if (newButtons[j].getAttribute('data-aurora-action') === focusedKey) { next = newButtons[j]; break; }
-        }
-      }
-      if (!next) next = item.actWrap.children[focusedIndex] || null;
+      var next = item.actWrap.children[focusedIndex] || null;
       if (!next && item.close && item.close.isConnected && !item.close.hidden) next = item.close;
       if (next) {
         try { next.focus({ preventScroll: true }); } catch (e) { next.focus(); }
       }
     }
-  }
-
-  /** Marks an action promise as busy: the card stays open and its actions wait. */
-  function setActionBusy(item, busy) {
-    item.busy = busy;
-    if (busy) {
-      item.el.setAttribute('aria-busy', 'true');
-      if (item.hold) item.hold();
-    } else {
-      item.el.removeAttribute('aria-busy');
-    }
-    item.el.classList.toggle('aurora-toast-busy', busy);
-    var buttons = item.actWrap ? item.actWrap.querySelectorAll('.aurora-toast-action') : [];
-    for (var i = 0; i < buttons.length; i++) buttons[i].disabled = busy;
-  }
-
-  /** Runs one action. A thenable keeps the card open and busy until it settles. */
-  function runCardAction(item, act, event) {
-    if (item.busy) return;
-    var result;
-    try {
-      result = typeof act.onClick === 'function' ? act.onClick(event, item.el) : undefined;
-    } catch (err) {
-      item.dismiss(true, 'action');
-      toastActionError(item.owner, err);
-      return;
-    }
-    if (result && typeof result.then === 'function') {
-      setActionBusy(item, true);
-      result.then(function () {
-        if (item.gone) return;
-        setActionBusy(item, false);
-        item.dismiss(true, 'action');
-      }, function (err) {
-        if (item.gone) return;
-        setActionBusy(item, false);
-        item.arm();
-        toastActionError(item.owner, err);
-      });
-      return;
-    }
-    item.dismiss(true, 'action');
   }
 
   /** Adds a card at the end of its stack, or at the corner edge when newestAtEdge is on. */
@@ -609,8 +615,9 @@
     else host.appendChild(item.el);
   }
 
-  /** Moves a live card to its manager's current stack and keeps keyboard focus in it. */
+  /** Moves a live card to its stack and keeps keyboard focus in it. */
   function moveToast(item, entry, position) {
+    if (item.rootEntry === entry && item.el.parentNode === entry.hosts[position] && item.position === position) return;
     var active = typeof document !== 'undefined' ? document.activeElement : null;
     var hadFocus = !!(active && item.el.contains(active) && typeof active.focus === 'function');
     var oldHost = item.el.parentNode;
@@ -633,7 +640,6 @@
     if (old) old.owners = Math.max(0, old.owners - 1);
     entry.owners++;
     manager.rootEntry = entry;
-    applyLiveLabels(entry, manager.labels);
     toastLiveRegion(entry, false);
     toastLiveRegion(entry, true);
     if (old && old.owners === 0) releaseRoot(old);
@@ -664,27 +670,26 @@
    * close button, stacked in the corner and gone after its timeout. `0` keeps it until it is
    * closed, as Toastr does. No message is ever inserted as HTML.
    */
-  function showToast(manager, message, type, timeout, tag, action) {
+  function showToast(manager, message, type, timeout, tag, action, cardOptions) {
     if (manager._destroyed || typeof document === 'undefined' || !document.body) return null;
     if (!ensureManagerRoot(manager)) return null;
     var cfg = manager.config;
     var entry = manager.rootEntry;
-    // Each card carries its manager's theme and compact flags, so two managers with different
-    // settings can share a corner without repainting each other's cards.
-    var themeCls = toastCardClass(manager);
+    var card = toastCardOptions(cardOptions);
     var kind = toastKind(type);
     var text = String(message == null ? '' : message);
     var key = tag == null ? '' : String(tag);
+    var position = card.position || cfg.position;
     syncToastModal(entry);
     // A repeat is not a second card. The same message from the same manager in the same corner
     // restarts its countdown and adds a count; a tag turns the card it names into the new message,
-    // so a working card ("Saving…") becomes its result instead of standing beside it.
+    // so a working card ("Saving…") becomes its result instead of standing beside it. A tagged
+    // update can also move the card to another corner and keeps options the call leaves out.
     var match = null;
     for (var i = 0; i < toastItems.length; i++) {
       var it = toastItems[i];
-      if (it.owner === manager && !it.fading && it.position === cfg.position &&
-        it.rootEntry === entry &&
-        (key ? it.tag === key : (cfg.dedupe && it.tag === '' && it.kind === kind && it.text === text))) {
+      if (it.owner === manager && !it.fading && it.rootEntry === entry &&
+        (key ? it.tag === key : (it.position === position && it.tag === '' && it.kind === kind && it.text === text))) {
         match = it;
         break;
       }
@@ -692,27 +697,32 @@
     if (match) {
       match.hold();
       var changed = match.kind !== kind || match.text !== text;
+      match.card = mergeCardOptions(match.card, card);
+      var nextPosition = itemPosition(match);
       match.kind = kind;
       match.icon.textContent = toastIcon(kind);
       match.label.textContent = text;
       match.text = text;
       match.timeout = timeout;
+      match.actionArg = action;
       match.count = key ? 1 : match.count + 1;
-      match.countEl.textContent = match.count > 1 ? '\u00d7' + match.count : '';
+      updateToastCount(match);
+      match.close.hidden = !itemDismissible(match);
+      match.close.setAttribute('aria-label', manager.labels.close);
       setCardAction(match, action);
       var wait = toastWait(cfg, text, timeout, kind);
       match.left = wait;
       match.paused = wait > 0;
-      match.el.className = toastClassName(match, themeCls);
-      match.close.hidden = !cfg.closeButton;
+      moveToast(match, entry, nextPosition);
+      match.el.className = toastClassName(match);
       toastProgress(match);
+      trimToasts(manager, match, nextPosition);
       match.arm();
       if (changed) toastAnnounce(entry, text, kind === 'error');
-      else if (match.count > 1) toastAnnounce(entry, text + ', ' + toastCountText(manager.labels, match.count), kind === 'error');
       layoutToasts();
       return match.el;
     }
-    var host = toastHost(entry, cfg.position);
+    var host = toastHost(entry, position);
     // A card without a timeout has no countdown to pause, so it never carries the paused class.
     var waitNew = toastWait(cfg, text, timeout, kind);
     // The card is the picture, not the announcement: the live regions above speak the message, so
@@ -728,19 +738,20 @@
     toast.appendChild(countEl);
     var close = make('button', { type: 'button', class: 'aurora-toast-close', 'aria-label': manager.labels.close },
       [make('span', { text: '\u00d7', 'aria-hidden': 'true' })]);
-    if (!cfg.closeButton) close.hidden = true;
     toast.appendChild(close);
     var progress = make('span', { class: 'aurora-toast-progress', 'aria-hidden': 'true' });
     toast.appendChild(progress);
     var item = {
       el: toast, icon: icon, label: label, countEl: countEl, count: 1, close: close, progress: progress,
-      text: text, kind: kind, tag: key, timeout: timeout, timer: 0, owner: manager,
+      text: text, kind: kind, tag: key, timeout: timeout, actionArg: action, card: card, timer: 0, owner: manager,
       rootEntry: entry, gone: false, fading: false, paused: waitNew > 0, hovered: false,
-      position: cfg.position, left: waitNew, started: 0, arm: null, hold: null, dismiss: null,
-      actions: [], actWrap: null, prevFocus: null, cardVarNames: [], busy: false
+      position: position, left: waitNew, started: 0, arm: null, hold: null, dismiss: null,
+      actions: [], actWrap: null, prevFocus: null, cardVarNames: []
     };
+    close.hidden = !itemDismissible(item);
     setCardAction(item, action);
-    toast.className = toastClassName(item, themeCls);
+    updateToastCount(item);
+    toast.className = toastClassName(item);
     toastItems.push(item);
     // A card that is going away waits for its fade, then leaves through the one drop path.
     item.dismiss = function (restore, reason) {
@@ -758,9 +769,12 @@
     };
     // A card made in a hidden tab waits: the countdown starts when the page is shown.
     item.arm = function () {
-      if (item.fading || item.started || item.busy || item.left <= 0 || document.hidden || heldToast(item)) return;
+      if (item.fading || item.started || item.left <= 0 || document.hidden || heldToast(item)) return;
       item.started = Date.now();
-      item.timer = setTimeout(function () { item.dismiss(false, 'timeout'); }, item.left);
+      item.timer = setTimeout(function () {
+        if (heldToast(item)) { item.hold(); return; }
+        item.dismiss(false, 'timeout');
+      }, item.left);
       item.paused = false;
       toast.classList.remove('aurora-toast-paused');
     };
@@ -778,9 +792,12 @@
         toast.classList.add('aurora-toast-paused');
       }
     };
-    close.addEventListener('click', function () { item.dismiss(true, 'close'); });
+    close.addEventListener('click', function () {
+      if (!itemDismissible(item)) return;
+      item.dismiss(true, 'close');
+    });
     toast.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && itemDismissible(item)) {
         e.preventDefault();
         e.stopPropagation();
         item.dismiss(true, 'escape');
@@ -804,17 +821,21 @@
     });
     toast.addEventListener('focusout', item.arm);
     applyCardVars(item, manager.cardVars);
-    if (key !== '') toast.setAttribute('data-aurora-tag', key);
     placeToast(item, host);
     if (!toastWatching) {
       toastWatching = true;
       document.addEventListener('visibilitychange', pauseToastTimers);
       document.addEventListener('toggle', syncAllToastModals, true);
-      window.addEventListener('resize', layoutToasts);
+      window.addEventListener('resize', syncToastViewport);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', syncToastViewport);
+        window.visualViewport.addEventListener('scroll', syncToastViewport);
+      }
+      syncToastViewport();
     }
     toastProgress(item);
     toastAnnounce(entry, text, kind === 'error');
-    trimToasts(manager, item);
+    trimToasts(manager, item, position);
     item.arm();
     layoutToasts();
     toastCall(manager, 'onShow', [toast]);
@@ -829,72 +850,33 @@
     return gone.length;
   }
 
-  function findManagerCard(manager, target) {
-    if (target == null || target === '') return null;
+  function closeManager(manager, target) {
+    if (target == null || target === '') return false;
     var isEl = !!(target && target.nodeType === 1);
     var key = isEl ? '' : String(target);
     for (var i = 0; i < toastItems.length; i++) {
       var it = toastItems[i];
       if (it.owner !== manager || it.gone) continue;
-      if (isEl ? it.el === target : it.tag === key) return it;
+      if (isEl ? it.el === target : it.tag === key) {
+        dropToast(it, it.el.contains(document.activeElement) ? toastFocusTarget(it) : null, 'api');
+        return true;
+      }
     }
-    return null;
+    return false;
   }
 
-  function closeManager(manager, target) {
-    var item = findManagerCard(manager, target);
-    if (!item) return false;
-    dropToast(item, item.el.contains(document.activeElement) ? toastFocusTarget(item) : null, 'api');
-    return true;
-  }
-
-  /** Changes one card in place: its sentence, kind, action and timeout. */
-  function updateManagerCard(manager, target, message, type, timeout, action) {
-    var item = findManagerCard(manager, target);
-    if (!item || item.fading) return null;
-    var cfg = manager.config;
-    var kind = toastKind(type);
-    var text = String(message == null ? '' : message);
-    var changed = item.kind !== kind || item.text !== text;
-    item.hold();
-    item.kind = kind;
-    item.text = text;
-    item.timeout = timeout;
-    if (changed) {
-      item.count = 1;
-      item.countEl.textContent = '';
-    }
-    item.icon.textContent = toastIcon(kind);
-    item.label.textContent = text;
-    setCardAction(item, action);
-    var wait = toastWait(cfg, text, timeout, kind);
-    item.left = wait;
-    item.paused = wait > 0;
-    item.el.className = toastClassName(item, toastCardClass(manager));
-    item.close.hidden = !cfg.closeButton;
-    toastProgress(item);
-    item.arm();
-    if (changed) toastAnnounce(item.rootEntry, text, kind === 'error');
-    layoutToasts();
-    return item.el;
-  }
-
-  /** Repaints the live cards of a manager after its theme, direction, labels or layout changes. */
+  /** Repaints the live cards of a manager after its theme, direction, labels, close label or compact mode changes. */
   function repaintManager(manager) {
-    var themeCls = toastCardClass(manager);
     toastItems.forEach(function (it) {
       if (it.owner !== manager || it.fading || it.gone) return;
-      it.el.className = toastClassName(it, themeCls);
+      it.el.className = toastClassName(it);
       if (manager.direction === 'rtl') {
         if (it.el.getAttribute('dir') !== 'rtl') it.el.setAttribute('dir', 'rtl');
       } else if (it.el.hasAttribute('dir')) {
         it.el.removeAttribute('dir');
       }
       it.close.setAttribute('aria-label', manager.labels.close);
-      it.close.hidden = !manager.config.closeButton;
-      var hideProgress = it.left <= 0 || !manager.config.progressBar;
-      if (it.progress.hidden !== hideProgress) toastProgress(it);
-      else it.progress.hidden = hideProgress;
+      updateToastCount(it);
       applyCardVars(it, manager.cardVars);
     });
   }
@@ -904,21 +886,24 @@
     var entry = manager.rootEntry;
     if (!entry) return;
     var cfg = manager.config;
+    var positions = {};
     toastItems.slice().forEach(function (it) {
       if (it.owner !== manager || it.gone || it.fading) return;
-      if (orderChanged || it.rootEntry !== entry || it.position !== cfg.position) moveToast(it, entry, cfg.position);
+      var position = itemPosition(it);
+      positions[position] = true;
+      if (orderChanged || it.rootEntry !== entry || it.position !== position) moveToast(it, entry, position);
       if (timeoutChanged) {
         var wait = toastWait(cfg, it.text, it.timeout, it.kind);
         clearTimeout(it.timer);
         it.started = 0;
         it.left = wait;
         it.paused = wait > 0;
-        it.el.className = toastClassName(it, toastCardClass(manager));
+        it.el.className = toastClassName(it);
         toastProgress(it);
         it.arm();
       }
     });
-    trimToasts(manager, null);
+    Object.keys(positions).forEach(function (position) { trimToasts(manager, null, position); });
     layoutToasts();
   }
 
@@ -938,81 +923,86 @@
     if (toastWatching) {
       document.removeEventListener('visibilitychange', pauseToastTimers);
       document.removeEventListener('toggle', syncAllToastModals, true);
-      window.removeEventListener('resize', layoutToasts);
+      window.removeEventListener('resize', syncToastViewport);
+      if (window.visualViewport) {
+        window.visualViewport.removeEventListener('resize', syncToastViewport);
+        window.visualViewport.removeEventListener('scroll', syncToastViewport);
+      }
+      if (document.documentElement && document.documentElement.style) {
+        document.documentElement.style.removeProperty('--aurora-toast-vvh');
+        document.documentElement.style.removeProperty('--aurora-toast-keyboard');
+      }
       toastWatching = false;
     }
   }
 
   /** Updates the manager options; changes to position, cap, timeout, container, theme, direction,
-   * close label, focus target, card variables, order and callbacks reach the live cards too. */
+   * close label, repeat count, focus target, card variables, order and callbacks reach live cards. */
   function configureManager(manager, options) {
     var opts = options && typeof options === 'object' ? options : {};
     var oldTheme = manager.theme, oldDirection = manager.direction;
-    var oldLabels = manager.labels;
-    var oldConfig = manager.config, oldVars = manager.cardVars;
+    var oldLabels = manager.labels, oldConfig = manager.config, oldVars = manager.cardVars;
     manager.config = toastConfig(opts);
-    var labels = toastLabels(opts.labels, oldLabels);
-    if (opts.closeLabel !== undefined) {
-      labels.close = opts.closeLabel == null || opts.closeLabel === '' ? TOAST_LABELS.close : String(opts.closeLabel);
-    }
-    manager.labels = labels;
-    var labelsChanged = labels.close !== oldLabels.close || labels.count !== oldLabels.count ||
-      labels.region !== oldLabels.region || labels.alert !== oldLabels.alert;
     if (opts.theme !== undefined) manager.theme = opts.theme || '';
     if (opts.direction !== undefined) manager.direction = opts.direction || '';
+    if (opts.labels !== undefined) {
+      manager.labels = toastLabels(opts.labels);
+      if (opts.closeLabel != null && opts.closeLabel !== '') manager.labels.close = String(opts.closeLabel);
+    } else if (opts.closeLabel !== undefined) {
+      manager.labels = toastLabels(manager.labels);
+      manager.labels.close = opts.closeLabel == null || opts.closeLabel === ''
+        ? TOAST_LABELS.close : String(opts.closeLabel);
+    }
     if (opts.focusTarget !== undefined) manager.focusTarget = opts.focusTarget || null;
     if (opts.container !== undefined) manager.container = opts.container;
     if (opts.onShow !== undefined) manager.onShow = typeof opts.onShow === 'function' ? opts.onShow : null;
     if (opts.onClose !== undefined) manager.onClose = typeof opts.onClose === 'function' ? opts.onClose : null;
-    if (opts.onError !== undefined) manager.onError = typeof opts.onError === 'function' ? opts.onError : null;
     if (opts.cardVars !== undefined) manager.cardVars = toastCardVars(opts.cardVars);
     var timeoutChanged = !sameTimeout(oldConfig, manager.config);
     var orderChanged = oldConfig.newestAtEdge !== manager.config.newestAtEdge;
     var varsChanged = !sameCardVars(oldVars, manager.cardVars);
+    var labelsChanged = !sameLabels(oldLabels, manager.labels);
+    if (manager._history.length > manager.config.history) {
+      manager._history = manager._history.slice(manager._history.length - manager.config.history);
+    }
     if (typeof document !== 'undefined' && document.body) {
       var root = toastResolveRoot(manager.container);
       if (!manager.rootEntry || manager.rootEntry.root !== root) setManagerRoot(manager, root);
     }
-    if (manager.theme !== oldTheme || manager.direction !== oldDirection || labelsChanged ||
-      oldConfig.compact !== manager.config.compact || oldConfig.closeButton !== manager.config.closeButton ||
-      oldConfig.progressBar !== manager.config.progressBar || varsChanged) {
+    if (manager.theme !== oldTheme || manager.direction !== oldDirection ||
+      labelsChanged || oldConfig.compact !== manager.config.compact || varsChanged) {
       repaintManager(manager);
     }
-    if (manager.rootEntry && labelsChanged) applyLiveLabels(manager.rootEntry, labels);
     if (manager.rootEntry) syncManagerCards(manager, timeoutChanged, orderChanged);
     return manager;
   }
 
   /**
-   * Makes one toast manager. `options` is `{ position, max, timeOut, newestAtEdge, theme, direction,
-   * closeLabel, container, focusTarget, cardVars, onShow, onClose }`; only `position`, `max` and
-   * `timeOut` are needed for plain use. Its cards leave when it is destroyed, and the last manager
-   * takes the live regions away.
+   * Makes one toast manager. `options` is `{ position, max, timeOut, newestAtEdge, compact, history,
+   * theme, direction, closeLabel, labels, container, focusTarget, cardVars, onShow, onClose }`;
+   * only `position`, `max` and `timeOut` are needed for plain use. Its cards leave when it is
+   * destroyed, and the last manager takes the live regions away.
    */
   function create(options) {
     var manager = {
       config: toastConfig({}),
       theme: '',
       direction: '',
-      labels: toastLabels(null, null),
+      labels: toastLabels(),
       container: undefined,
       focusTarget: null,
       cardVars: {},
       onShow: null,
       onClose: null,
-      onError: null,
       held: false,
       rootEntry: null,
+      _history: [],
       _destroyed: false
     };
     manager.configure = function (next) { return configureManager(manager, next); };
     /** Shows a card and returns it, or null when there is no document to draw on. */
-    manager.show = function (message, type, timeout, tag, action) {
-      return showToast(manager, message, type, timeout, tag, action);
-    };
-    /** Changes one card in place and returns it, or null when it is gone. */
-    manager.update = function (target, message, type, timeout, action) {
-      return updateManagerCard(manager, target, message, type, timeout, action);
+    manager.show = function (message, type, timeout, tag, action, cardOptions) {
+      return showToast(manager, message, type, timeout, tag, action, cardOptions);
     };
     /** Takes away the card with this tag or element and returns true when one went. */
     manager.close = function (target) { return closeManager(manager, target); };
@@ -1034,6 +1024,87 @@
       });
       return manager;
     };
+    /** The recent cards that left this manager, newest last. */
+    manager.history = function () {
+      return manager._history.map(function (rec) {
+        return {
+          text: rec.text, type: rec.type, tag: rec.tag, reason: rec.reason, at: rec.at,
+          timeout: rec.timeout, action: rec.action
+        };
+      });
+    };
+    /** Forgets the history list and returns how many records went. */
+    manager.clearHistory = function () {
+      var n = manager._history.length;
+      manager._history = [];
+      return n;
+    };
+    /** Shows a card again from the history list, at its index, and returns it. */
+    manager.replay = function (index) {
+      var rec = manager._history[index];
+      if (!rec) return null;
+      return showToast(manager, rec.text, rec.type, rec.timeout, rec.tag, rec.action, rec.card);
+    };
+    /** Runs a promise or function with a loading card, then a success or error card. */
+    manager.promise = function (work, options) {
+      var o = options && typeof options === 'object' ? options : {};
+      var tag = o.tag != null && o.tag !== '' ? String(o.tag) : 'aurora-toast-promise-' + (++toastPromiseSeq);
+      var cardOptions = function (extra) {
+        var src = o.card && typeof o.card === 'object' ? o.card : {};
+        var out = {};
+        Object.keys(src).forEach(function (k) { out[k] = src[k]; });
+        Object.keys(extra || {}).forEach(function (k) { out[k] = extra[k]; });
+        return out;
+      };
+      var resultCard = cardOptions({ pinned: !!(o.card && o.card.pinned === true) });
+      var errorText = function (err) {
+        if (typeof o.error === 'function') {
+          try { return o.error(err); }
+          catch (e) { return manager.labels.error; }
+        }
+        return o.error != null ? o.error : manager.labels.error;
+      };
+      var showError = function (err) {
+        var actions = [];
+        if (typeof work === 'function' && o.retry !== false) {
+          actions.push({
+            label: o.retryLabel != null ? o.retryLabel : manager.labels.retry,
+            onClick: function () { run().catch(function () {}); }
+          });
+        }
+        manager.show(errorText(err), 'error', o.errorTimeOut, tag, actions.length ? actions : null, resultCard);
+      };
+      var run = function () {
+        manager.show(o.loading != null ? o.loading : manager.labels.loading, 'info', 0, tag, null,
+          cardOptions({ pinned: true }));
+        var result;
+        try { result = typeof work === 'function' ? work() : work; }
+        catch (err) { result = Promise.reject(err); }
+        return Promise.resolve(result).then(function (value) {
+          var text;
+          var actions = [];
+          try {
+            text = typeof o.success === 'function' ? o.success(value)
+              : (o.success != null ? o.success : manager.labels.success);
+            if (typeof o.undo === 'function') {
+              actions.push({
+                label: o.undoLabel != null ? o.undoLabel : manager.labels.undo,
+                onClick: function () { o.undo(value); }
+              });
+            }
+          } catch (err) {
+            showError(err);
+            throw err;
+          }
+          manager.show(text, o.type || 'ok', o.timeOut, tag, actions.length ? actions : null, resultCard);
+          return value;
+        }, function (err) {
+          showError(err);
+          throw err;
+        });
+      };
+      return run();
+    };
     /** Takes away every card of this manager and leaves the toast layer. */
     manager.destroy = function () { destroyManager(manager); };
     configureManager(manager, options);
@@ -1041,8 +1112,32 @@
     return manager;
   }
 
+  /** One shared manager per name and container, so a page can send messages through the same stacks. */
+  function hub(options) {
+    var opts = options && typeof options === 'object' ? options : {};
+    var name = opts.hub == null ? 'default' : String(opts.hub);
+    var root = toastResolveRoot(opts.container);
+    for (var i = 0; i < toastHubs.length; i++) {
+      var found = toastHubs[i];
+      if (found.name === name && found.root === root && !found.manager._destroyed) {
+        return found.manager;
+      }
+    }
+    var manager = create(opts);
+    var baseDestroy = manager.destroy;
+    var entry = { name: name, root: root, manager: manager };
+    manager.destroy = function () {
+      baseDestroy();
+      var at = toastHubs.indexOf(entry);
+      if (at >= 0) toastHubs.splice(at, 1);
+    };
+    toastHubs.push(entry);
+    return manager;
+  }
+
   return {
     create: create,
+    hub: hub,
     sides: TOAST_SIDES.slice(),
     version: VERSION
   };
