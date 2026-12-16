@@ -4,7 +4,7 @@
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 91.9,
+        "ceiling": 92.5,
         "floor": 1.5,
         "history": [
           {
@@ -233,11 +233,23 @@
             "ceiling": 91.9,
             "measured": 89.5,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 92.4,
+            "measured": 90.42,
+            "reason": "toast lifecycle review: cleanup roots earlier, keep detached containers, reuse callbacks and simplify ownership"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 92.5,
+            "measured": 90.95,
+            "reason": "the expanded built AuroraToasts script and stylesheet"
           }
         ]
       },
       "brotli": {
-        "ceiling": 75.2,
+        "ceiling": 75.5,
         "floor": 0.2,
         "history": [
           {
@@ -442,11 +454,29 @@
             "ceiling": 75.2,
             "measured": 74.1,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 75.3,
+            "measured": 75.01,
+            "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes and editor error defaults"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 75.4,
+            "measured": 75.1,
+            "reason": "the expanded built AuroraToasts script and stylesheet"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 75.5,
+            "measured": 75.21,
+            "reason": "the expanded built AuroraToasts script and stylesheet"
           }
         ]
       },
       "raw": {
-        "ceiling": 322.7,
+        "ceiling": 326.7,
         "floor": 2,
         "history": [
           {
@@ -789,11 +819,41 @@
             "ceiling": 322.7,
             "measured": 319.8,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 325.2,
+            "measured": 322.66,
+            "reason": "toast follow-up features: shared hubs, late promise guards, history snapshots, container cleanup and callbacks"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 325.8,
+            "measured": 323.32,
+            "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 326.4,
+            "measured": 324.28,
+            "reason": "the expanded built AuroraToasts script and stylesheet"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 326.6,
+            "measured": 324.48,
+            "reason": "the expanded built AuroraToasts script and stylesheet"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 326.7,
+            "measured": 324.48,
+            "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes, editor error defaults and budget history rows"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 81.7,
+        "ceiling": 82.2,
         "floor": 1,
         "history": [
           {
@@ -1004,6 +1064,12 @@
             "ceiling": 81.7,
             "measured": 79.8,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 82.2,
+            "measured": 80.73,
+            "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
           }
         ]
       }
@@ -1011,7 +1077,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 86.8,
+        "ceiling": 87.4,
         "floor": 1,
         "history": [
           {
@@ -1234,11 +1300,17 @@
             "ceiling": 86.8,
             "measured": 84.9,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 87.4,
+            "measured": 85.88,
+            "reason": "toast lifecycle review and sibling toast shortcut: detached containers, earlier root cleanup, reused callbacks and one ownership list"
           }
         ]
       },
       "brotli": {
-        "ceiling": 71.7,
+        "ceiling": 72,
         "floor": 0.5,
         "history": [
           {
@@ -1413,11 +1485,29 @@
             "ceiling": 71.7,
             "measured": 70.3,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 71.8,
+            "measured": 71.22,
+            "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes and editor error defaults"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 71.9,
+            "measured": 71.33,
+            "reason": "the expanded built AuroraToasts script and stylesheet"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 72,
+            "measured": 71.45,
+            "reason": "the expanded built AuroraToasts script and stylesheet"
           }
         ]
       },
       "raw": {
-        "ceiling": 304.7,
+        "ceiling": 308.7,
         "floor": 1.5,
         "history": [
           {
@@ -1754,11 +1844,41 @@
             "ceiling": 304.7,
             "measured": 302.3,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 307.7,
+            "measured": 305.15,
+            "reason": "toast follow-up features: shared hubs, late promise guards, history snapshots, container cleanup and callbacks"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 308,
+            "measured": 306.29,
+            "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes and editor error defaults"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 308.4,
+            "measured": 306.77,
+            "reason": "the expanded built AuroraToasts script and stylesheet"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 308.6,
+            "measured": 306.97,
+            "reason": "the expanded built AuroraToasts script and stylesheet"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 308.7,
+            "measured": 306.97,
+            "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes, editor error defaults and budget history rows"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 77.35,
+        "ceiling": 78.2,
         "floor": 0.75,
         "history": [
           {
@@ -1951,6 +2071,12 @@
             "ceiling": 77.35,
             "measured": 75.7,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 78.2,
+            "measured": 76.6,
+            "reason": "toast lifecycle review and sibling toast shortcut: detached containers, earlier root cleanup, reused callbacks and one ownership list"
           }
         ]
       }
@@ -1958,7 +2084,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 238.6,
+        "ceiling": 239.2,
         "floor": 2,
         "history": [
           {
@@ -2301,11 +2427,17 @@
             "ceiling": 238.6,
             "measured": 235.7,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 239.2,
+            "measured": 236.67,
+            "reason": "toast lifecycle review and sibling toast shortcut: detached containers, earlier root cleanup, reused callbacks and one ownership list"
           }
         ]
       },
       "brotli": {
-        "ceiling": 191.4,
+        "ceiling": 191.8,
         "floor": 2,
         "history": [
           {
@@ -2618,11 +2750,17 @@
             "ceiling": 191.4,
             "measured": 188.5,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 191.8,
+            "measured": 189.66,
+            "reason": "the expanded built AuroraToasts script and stylesheet"
           }
         ]
       },
       "raw": {
-        "ceiling": 819.1,
+        "ceiling": 823.2,
         "floor": 4,
         "history": [
           {
@@ -3097,11 +3235,41 @@
             "ceiling": 819.1,
             "measured": 814.2,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 821.5,
+            "measured": 817.01,
+            "reason": "toast follow-up features: shared hubs, late promise guards, history snapshots, container cleanup and callbacks"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 822.2,
+            "measured": 817.66,
+            "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 822.7,
+            "measured": 818.63,
+            "reason": "the expanded built AuroraToasts script and stylesheet"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 823,
+            "measured": 818.82,
+            "reason": "the expanded built AuroraToasts script and stylesheet"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 823.2,
+            "measured": 818.82,
+            "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes, editor error defaults and budget history rows"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 206.4,
+        "ceiling": 206.9,
         "floor": 2,
         "history": [
           {
@@ -3402,6 +3570,12 @@
             "ceiling": 206.4,
             "measured": 203.5,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 206.9,
+            "measured": 204.42,
+            "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
           }
         ]
       }
@@ -3409,7 +3583,7 @@
     "dist/auroradocs.min.css": {
       "maxBrotliRatio": 0.22,
       "gzip": {
-        "ceiling": 19,
+        "ceiling": 19.2,
         "floor": 0.5,
         "history": [
           {
@@ -3488,6 +3662,12 @@
             "ceiling": 19,
             "measured": 17.6,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 19.2,
+            "measured": 18.62,
+            "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes and editor error defaults"
           }
         ]
       },
@@ -3569,7 +3749,7 @@
         ]
       },
       "raw": {
-        "ceiling": 114.7,
+        "ceiling": 116.8,
         "floor": 1,
         "history": [
           {
@@ -3750,11 +3930,23 @@
             "ceiling": 114.7,
             "measured": 112.8,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 116.3,
+            "measured": 115.22,
+            "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes and editor error defaults"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 116.8,
+            "measured": 115.7,
+            "reason": "the expanded built AuroraToasts script and stylesheet"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 17.3,
+        "ceiling": 17.5,
         "floor": 0.4,
         "history": [
           {
@@ -3821,6 +4013,12 @@
             "ceiling": 17.3,
             "measured": 16,
             "reason": "the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 17.5,
+            "measured": 16.96,
+            "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes and editor error defaults"
           }
         ]
       }
@@ -3828,7 +4026,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 171.7,
+        "ceiling": 173.2,
         "floor": 1,
         "history": [
           {
@@ -4141,11 +4339,23 @@
             "ceiling": 171.7,
             "measured": 169.8,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 172.7,
+            "measured": 171.16,
+            "reason": "toast follow-up features: shared hubs, late promise guards, history snapshots, container cleanup and callbacks"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 173.2,
+            "measured": 171.73,
+            "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
           }
         ]
       },
       "brotli": {
-        "ceiling": 138,
+        "ceiling": 139.2,
         "floor": 1,
         "history": [
           {
@@ -4434,11 +4644,23 @@
             "ceiling": 138,
             "measured": 136.1,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 138.7,
+            "measured": 137.18,
+            "reason": "toast follow-up features: shared hubs, late promise guards, history snapshots, container cleanup and callbacks"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 139.2,
+            "measured": 137.74,
+            "reason": "toast lifecycle review and sibling default manager: earlier root cleanup, detached containers, reused callbacks and plain toast config"
           }
         ]
       },
       "raw": {
-        "ceiling": 640.5,
+        "ceiling": 648.1,
         "floor": 2,
         "history": [
           {
@@ -4907,11 +5129,35 @@
             "ceiling": 640.5,
             "measured": 637.6,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch; review fixes: safe URL parsing, option merging, promise error paths, label cleanup and type parity."
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 645.4,
+            "measured": 642.94,
+            "reason": "toast follow-up features: shared hubs, late promise guards, history snapshots, container cleanup and callbacks"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 646.5,
+            "measured": 643.99,
+            "reason": "toast lifecycle review: cleanup roots earlier, keep detached containers, reuse callbacks and simplify ownership"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 647.4,
+            "measured": 644.95,
+            "reason": "toast lifecycle review and sibling toast shortcut: detached containers, earlier root cleanup, reused callbacks and one ownership list"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 648.1,
+            "measured": 645.57,
+            "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 150.7,
+        "ceiling": 152.1,
         "floor": 1,
         "history": [
           {
@@ -5218,6 +5464,18 @@
             "ceiling": 150.7,
             "measured": 148.8,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 151.6,
+            "measured": 150.05,
+            "reason": "toast follow-up features: shared hubs, late promise guards, history snapshots, container cleanup and callbacks"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 152.1,
+            "measured": 150.63,
+            "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
           }
         ]
       }
@@ -5225,7 +5483,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 171.7,
+        "ceiling": 173.2,
         "floor": 1,
         "history": [
           {
@@ -5532,11 +5790,23 @@
             "ceiling": 171.7,
             "measured": 169.8,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 172.7,
+            "measured": 171.15,
+            "reason": "toast follow-up features: shared hubs, late promise guards, history snapshots, container cleanup and callbacks"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 173.2,
+            "measured": 171.71,
+            "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
           }
         ]
       },
       "brotli": {
-        "ceiling": 138,
+        "ceiling": 139.2,
         "floor": 1,
         "history": [
           {
@@ -5831,11 +6101,23 @@
             "ceiling": 138,
             "measured": 136.1,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 138.7,
+            "measured": 137.23,
+            "reason": "toast follow-up features: shared hubs, late promise guards, history snapshots, container cleanup and callbacks"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 139.2,
+            "measured": 137.73,
+            "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
           }
         ]
       },
       "raw": {
-        "ceiling": 639.6,
+        "ceiling": 648,
         "floor": 2,
         "history": [
           {
@@ -6328,11 +6610,35 @@
             "ceiling": 639.6,
             "measured": 636.7,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 645.4,
+            "measured": 642.89,
+            "reason": "toast follow-up features: shared hubs, late promise guards, history snapshots, container cleanup and callbacks"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 646.4,
+            "measured": 643.94,
+            "reason": "toast lifecycle review: cleanup roots earlier, keep detached containers, reuse callbacks and simplify ownership"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 647.4,
+            "measured": 644.89,
+            "reason": "toast lifecycle review and sibling toast shortcut: detached containers, earlier root cleanup, reused callbacks and one ownership list"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 648,
+            "measured": 645.52,
+            "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 150.8,
+        "ceiling": 152.2,
         "floor": 1,
         "history": [
           {
@@ -6639,6 +6945,18 @@
             "ceiling": 150.8,
             "measured": 148.9,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 151.6,
+            "measured": 150.07,
+            "reason": "toast follow-up features: shared hubs, late promise guards, history snapshots, container cleanup and callbacks"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 152.2,
+            "measured": 150.65,
+            "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
           }
         ]
       }
@@ -6646,7 +6964,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 163.8,
+        "ceiling": 165.4,
         "floor": 1,
         "history": [
           {
@@ -6959,11 +7277,23 @@
             "ceiling": 163.8,
             "measured": 161.9,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 164.8,
+            "measured": 163.31,
+            "reason": "toast follow-up features: shared hubs, late promise guards, history snapshots, container cleanup and callbacks"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 165.4,
+            "measured": 163.87,
+            "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
           }
         ]
       },
       "brotli": {
-        "ceiling": 131.8,
+        "ceiling": 133,
         "floor": 1,
         "history": [
           {
@@ -7264,11 +7594,23 @@
             "ceiling": 131.8,
             "measured": 129.9,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 132.5,
+            "measured": 130.97,
+            "reason": "toast follow-up features: shared hubs, late promise guards, history snapshots, container cleanup and callbacks"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 133,
+            "measured": 131.51,
+            "reason": "toast lifecycle review and sibling default manager: earlier root cleanup, detached containers, reused callbacks and plain toast config"
           }
         ]
       },
       "raw": {
-        "ceiling": 606.9,
+        "ceiling": 614.5,
         "floor": 2,
         "history": [
           {
@@ -7767,11 +8109,35 @@
             "ceiling": 606.9,
             "measured": 604,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch; review fixes: safe URL parsing, option merging, promise error paths, label cleanup and type parity."
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 611.8,
+            "measured": 609.35,
+            "reason": "toast follow-up features: shared hubs, late promise guards, history snapshots, container cleanup and callbacks"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 612.9,
+            "measured": 610.39,
+            "reason": "toast lifecycle review: cleanup roots earlier, keep detached containers, reuse callbacks and simplify ownership"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 613.8,
+            "measured": 611.35,
+            "reason": "toast lifecycle review and sibling toast shortcut: detached containers, earlier root cleanup, reused callbacks and one ownership list"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 614.5,
+            "measured": 611.97,
+            "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 143.9,
+        "ceiling": 145.2,
         "floor": 1,
         "history": [
           {
@@ -8090,6 +8456,18 @@
             "ceiling": 143.9,
             "measured": 142,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 144.7,
+            "measured": 143.17,
+            "reason": "toast follow-up features: shared hubs, late promise guards, history snapshots, container cleanup and callbacks"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 145.2,
+            "measured": 143.73,
+            "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
           }
         ]
       }
@@ -8097,7 +8475,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 420.8,
+        "ceiling": 422.3,
         "floor": 2,
         "history": [
           {
@@ -8542,11 +8920,23 @@
             "ceiling": 420.8,
             "measured": 417.9,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 421.8,
+            "measured": 419.27,
+            "reason": "toast follow-up features: shared hubs, late promise guards, history snapshots, container cleanup and callbacks"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 422.3,
+            "measured": 419.84,
+            "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
           }
         ]
       },
       "brotli": {
-        "ceiling": 324.6,
+        "ceiling": 325.9,
         "floor": 2,
         "history": [
           {
@@ -8991,11 +9381,23 @@
             "ceiling": 324.6,
             "measured": 321.7,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 325.3,
+            "measured": 322.78,
+            "reason": "toast follow-up features: shared hubs, late promise guards, history snapshots, container cleanup and callbacks"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 325.9,
+            "measured": 323.43,
+            "reason": "toast lifecycle review and sibling default manager: earlier root cleanup, detached containers, reused callbacks and editor error defaults"
           }
         ]
       },
       "raw": {
-        "ceiling": 1609.9,
+        "ceiling": 1617.4,
         "floor": 4,
         "history": [
           {
@@ -9614,11 +10016,35 @@
             "ceiling": 1609.9,
             "measured": 1605,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch; review fixes: safe URL parsing, option merging, promise error paths, label cleanup and type parity."
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 1614.8,
+            "measured": 1610.32,
+            "reason": "toast follow-up features: shared hubs, late promise guards, history snapshots, container cleanup and callbacks"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 1615.9,
+            "measured": 1611.37,
+            "reason": "toast lifecycle review: cleanup roots earlier, keep detached containers, reuse callbacks and simplify ownership"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 1616.8,
+            "measured": 1612.33,
+            "reason": "toast lifecycle review and sibling toast shortcut: detached containers, earlier root cleanup, reused callbacks and one ownership list"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 1617.4,
+            "measured": 1612.95,
+            "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 358.1,
+        "ceiling": 359.5,
         "floor": 2,
         "history": [
           {
@@ -10045,6 +10471,18 @@
             "ceiling": 358.1,
             "measured": 355.2,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 359,
+            "measured": 356.5,
+            "reason": "toast follow-up features: shared hubs, late promise guards, history snapshots, container cleanup and callbacks"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 359.5,
+            "measured": 357.04,
+            "reason": "toast lifecycle review and sibling default manager: earlier root cleanup, detached containers, reused callbacks and plain toast config"
           }
         ]
       }
@@ -10053,7 +10491,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 197.2,
+        "ceiling": 198.1,
         "floor": 2,
         "history": [
           {
@@ -10318,11 +10756,29 @@
             "ceiling": 197.2,
             "measured": 194.3,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 197.7,
+            "measured": 195.21,
+            "reason": "toast lifecycle review: cleanup roots earlier, keep detached containers, reuse callbacks and simplify ownership"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 197.9,
+            "measured": 195.82,
+            "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes and editor error defaults"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 198.1,
+            "measured": 195.99,
+            "reason": "the expanded built AuroraToasts script and stylesheet"
           }
         ]
       },
       "brotli": {
-        "ceiling": 168.9,
+        "ceiling": 169.8,
         "floor": 2,
         "history": [
           {
@@ -10569,6 +11025,24 @@
             "ceiling": 168.9,
             "measured": 166,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 169.3,
+            "measured": 167.19,
+            "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes and editor error defaults"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 169.5,
+            "measured": 167.36,
+            "reason": "the expanded built AuroraToasts script and stylesheet"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 169.8,
+            "measured": 167.36,
+            "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes, editor error defaults and budget history rows"
           }
         ]
       }
@@ -10581,7 +11055,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 110.2,
+        "ceiling": 111.1,
         "floor": 1.5,
         "history": [
           {
@@ -10822,11 +11296,29 @@
             "ceiling": 110.2,
             "measured": 107.8,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 110.7,
+            "measured": 108.74,
+            "reason": "toast lifecycle review: cleanup roots earlier, keep detached containers, reuse callbacks and simplify ownership"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 110.9,
+            "measured": 109.34,
+            "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes and editor error defaults"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 111.1,
+            "measured": 109.51,
+            "reason": "the expanded built AuroraToasts script and stylesheet"
           }
         ]
       },
       "brotli": {
-        "ceiling": 92.1,
+        "ceiling": 92.9,
         "floor": 1.5,
         "history": [
           {
@@ -11037,12 +11529,30 @@
             "ceiling": 92.1,
             "measured": 89.7,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 92.5,
+            "measured": 90.88,
+            "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes and editor error defaults"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 92.6,
+            "measured": 91.05,
+            "reason": "the expanded built AuroraToasts script and stylesheet"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 92.9,
+            "measured": 91.05,
+            "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes, editor error defaults and budget history rows"
           }
         ]
       },
       "maxFiles": 2,
       "wire": {
-        "ceiling": 109.4,
+        "ceiling": 110.3,
         "floor": 0.1,
         "history": [
           {
@@ -11152,6 +11662,24 @@
             "ceiling": 109.4,
             "measured": 108.4,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 109.9,
+            "measured": 109.32,
+            "reason": "toast lifecycle review: cleanup roots earlier, keep detached containers, reuse callbacks and simplify ownership"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 110.1,
+            "measured": 109.92,
+            "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes and editor error defaults"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 110.3,
+            "measured": 110.1,
+            "reason": "the expanded built AuroraToasts script and stylesheet"
           }
         ]
       }
@@ -11169,7 +11697,7 @@
         "plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
-        "ceiling": 149.7,
+        "ceiling": 150.6,
         "floor": 2,
         "history": [
           {
@@ -11434,11 +11962,29 @@
             "ceiling": 149.7,
             "measured": 146.8,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 150.2,
+            "measured": 147.7,
+            "reason": "toast lifecycle review: cleanup roots earlier, keep detached containers, reuse callbacks and simplify ownership"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 150.4,
+            "measured": 148.31,
+            "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes and editor error defaults"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 150.6,
+            "measured": 148.48,
+            "reason": "the expanded built AuroraToasts script and stylesheet"
           }
         ]
       },
       "brotli": {
-        "ceiling": 127.3,
+        "ceiling": 127.9,
         "floor": 2,
         "history": [
           {
@@ -11679,12 +12225,30 @@
             "ceiling": 127.3,
             "measured": 124.4,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 127.6,
+            "measured": 125.53,
+            "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes and editor error defaults"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 127.7,
+            "measured": 125.63,
+            "reason": "the expanded built AuroraToasts script and stylesheet"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 127.9,
+            "measured": 125.76,
+            "reason": "the expanded built AuroraToasts script and stylesheet"
           }
         ]
       },
       "maxFiles": 10,
       "wire": {
-        "ceiling": 150.4,
+        "ceiling": 151.3,
         "floor": 0.1,
         "history": [
           {
@@ -11830,6 +12394,24 @@
             "ceiling": 150.4,
             "measured": 149.4,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 150.9,
+            "measured": 150.34,
+            "reason": "toast lifecycle review: cleanup roots earlier, keep detached containers, reuse callbacks and simplify ownership"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 151.1,
+            "measured": 150.94,
+            "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes and editor error defaults"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 151.3,
+            "measured": 151.12,
+            "reason": "the expanded built AuroraToasts script and stylesheet"
           }
         ]
       }
@@ -11839,11 +12421,11 @@
     "maxMB": 4,
     "maxFiles": 330,
     "pluginPages": {
-      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, 143 KB for the toast follow-up batch, and 144 KB for the next toast follow-ups: editor controls, callbacks, order, card variables, touch actions, line breaks and the ESM Toastr entry, and 147 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch.",
+      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, 143 KB for the toast follow-up batch, and 144 KB for the next toast follow-ups: editor controls, callbacks, order, card variables, touch actions, line breaks and the ESM Toastr entry, and 147 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, and to 148 KB for the built AuroraToasts files.",
       "maxPageKB": 12.3,
       "maxTotalKB": 695,
       "maxFiles": 6,
-      "wireKB": 147
+      "wireKB": 148
     },
     "pages": {
       "docs.html": {
@@ -11977,7 +12559,7 @@
       },
       "api.html": {
         "htmlKB": {
-          "ceiling": 141.4,
+          "ceiling": 142.3,
           "floor": 0.5,
           "history": [
             {
@@ -12321,13 +12903,19 @@
               "ceiling": 141.4,
               "measured": 140,
               "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+            },
+            {
+              "date": "2026-12-16",
+              "ceiling": 142.3,
+              "measured": 141.21,
+              "reason": "toast follow-up features: shared hubs, late promise guards, history snapshots, container cleanup and callbacks"
             }
           ]
         }
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 201.9,
+          "ceiling": 208.4,
           "floor": 0.5,
           "history": [
             {
@@ -12785,13 +13373,61 @@
               "ceiling": 201.9,
               "measured": 200.5,
               "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+            },
+            {
+              "date": "2026-12-16",
+              "ceiling": 203.4,
+              "measured": 202.37,
+              "reason": "toast follow-up documentation: size cap history and file tables grew"
+            },
+            {
+              "date": "2026-12-16",
+              "ceiling": 204,
+              "measured": 203.02,
+              "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
+            },
+            {
+              "date": "2026-12-16",
+              "ceiling": 205.2,
+              "measured": 204.15,
+              "reason": "toast lifecycle review and sibling default manager: earlier root cleanup, detached containers, reused callbacks and plain toast config"
+            },
+            {
+              "date": "2026-12-16",
+              "ceiling": 205.9,
+              "measured": 204.92,
+              "reason": "toast lifecycle review and sibling default manager: earlier root cleanup, detached containers, reused callbacks and editor error defaults"
+            },
+            {
+              "date": "2026-12-16",
+              "ceiling": 207,
+              "measured": 206.12,
+              "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes, editor error defaults and budget history rows"
+            },
+            {
+              "date": "2026-12-16",
+              "ceiling": 207.5,
+              "measured": 206.88,
+              "reason": "the expanded built AuroraToasts script and stylesheet"
+            },
+            {
+              "date": "2026-12-16",
+              "ceiling": 207.9,
+              "measured": 207,
+              "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes, editor error defaults and budget history rows"
+            },
+            {
+              "date": "2026-12-16",
+              "ceiling": 208.4,
+              "measured": 207.79,
+              "reason": "the expanded built AuroraToasts script and stylesheet"
             }
           ]
         }
       },
       "theming.html": {
         "htmlKB": {
-          "ceiling": 31.7,
+          "ceiling": 33.9,
           "floor": 0.3,
           "history": [
             {
@@ -12865,6 +13501,18 @@
               "ceiling": 31.7,
               "measured": 30.5,
               "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+            },
+            {
+              "date": "2026-12-16",
+              "ceiling": 33.8,
+              "measured": 33.35,
+              "reason": "theming tables list the new toast variables"
+            },
+            {
+              "date": "2026-12-16",
+              "ceiling": 33.9,
+              "measured": 33.35,
+              "reason": "toast review: themed cards and the standalone project build path documented on the theming page"
             }
           ]
         }
@@ -13563,8 +14211,8 @@
           ]
         },
         "maxFiles": 3,
-        "wireKB": 18.7,
-        "$comment": "The compressed page and its request overhead stay under 18.7 KB; the generated builder page moved just past its old 18.6 KB limit with the toast follow-up batch."
+        "wireKB": 19,
+        "$comment": "The compressed page and its request overhead stay under 19 KB; the builder page grew to 18.9 KB with the larger built AuroraToasts stylesheet."
       },
       "features.html": {
         "htmlKB": {
@@ -14690,7 +15338,7 @@
       },
       "developing.html": {
         "htmlKB": {
-          "ceiling": 40,
+          "ceiling": 40.6,
           "floor": 0.5,
           "history": [
             {
@@ -14794,6 +15442,12 @@
               "ceiling": 40,
               "measured": 39.5,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-16",
+              "ceiling": 40.6,
+              "measured": 39.63,
+              "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, editor error defaults and docs"
             }
           ]
         }
@@ -15325,7 +15979,7 @@
     },
     "docs/API.md": {
       "raw": {
-        "ceiling": 94.6,
+        "ceiling": 95.3,
         "floor": 1.5,
         "history": [
           {
@@ -15651,6 +16305,12 @@
             "ceiling": 94.6,
             "measured": 92.2,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 95.3,
+            "measured": 93.23,
+            "reason": "toast follow-up features: shared hubs, late promise guards, history snapshots, container cleanup and callbacks"
           }
         ]
       }
@@ -15968,7 +16628,7 @@
     "maxRatioSlack": 0.03,
     "maxUnpackedMB": 12.4,
     "maxMapKB": 2850,
-    "maxFiles": 455
+    "maxFiles": 456
   },
   "history": {
     "maxGrowthBrotliBytes": 32768

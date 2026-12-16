@@ -1,24 +1,26 @@
 // Toast notifications (options.toasts): notify() messages appear as corner cards in the Toastr
 // style when the option is on, and the status bar keeps them when it is off. The cards come from the
-// standalone project in vendors/aurora-toasts, which also works on a page with no editor. Checks
+// standalone project in the sibling AuroraToasts folder, which also works on a page with no editor. Checks
 // cover the four corners and their shared stacks, the smallest shared cap, theme and direction
 // repaint, timeouts and the countdown line, hover, focus and hidden-tab pauses, touch, the close,
 // action and closeToast paths, repeat counts, the polite status and assertive alert regions, theme
-// contrast, live configure(), focus return, hold/resume, containers, per-kind timeouts, the Toastr
-// facade, the minified files, axe and the standalone manager API.
+// contrast, live configure(), focus return, hold/resume, containers and shadow hosts, per-kind
+// timeouts, shared hubs, history, late promises, mixed announcements, forced colours, reduced motion,
+// rotation, Toastr callbacks through every entry, the minified files, axe and the standalone API.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { toastPath } from '../scripts/toasts-project.mjs';
 import { chromium } from 'playwright-core';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BASE = process.env.AD_BASE || 'http://127.0.0.1:8765';
 const require = createRequire(import.meta.url);
-const standaloneApi = require('../vendors/aurora-toasts/aurora-toasts.js');
-const facadeApi = require('../vendors/aurora-toasts/aurora-toastr.js');
-const minApi = require('../vendors/aurora-toasts/aurora-toasts.min.js');
-const minFacade = require('../vendors/aurora-toasts/aurora-toastr.min.js');
+const standaloneApi = require(toastPath('auroratoasts.js'));
+const facadeApi = require(toastPath('aurora-toastr.js'));
+const minApi = require(toastPath('dist', 'auroratoasts.min.js'));
+const minFacade = require(toastPath('dist', 'aurora-toastr.min.js'));
 let ok = 0, total = 0;
 const check = (name, pass, detail) => {
   total++; if (pass) ok++;
@@ -33,7 +35,7 @@ const scripts = ['auroradocs.js', 'aurora-format.js', 'aurora-sanitize.js', 'aur
 fs.writeFileSync(probeFile, '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
   '<title>toasts</title><link rel="stylesheet" href="/css/auroradocs.css"></head><body>' +
   '<div id="plain"><p>Plain</p></div><div id="one"><p>One</p></div><div id="two"><p>Two</p></div>' +
-  '<script src="/vendors/aurora-toasts/aurora-toasts.js"></script>' +
+  '<script src="/AuroraToasts/dist/auroratoasts.min.js"></script>' +
   scripts.map((f) => '<script src="/js/' + f + '"></script>').join('') +
   '<script>AuroraDocs.create(document.getElementById("plain"), { plugins: [] })' +
   '.then(function (ed) { window.plain = ed; });</script>' +
@@ -43,12 +45,13 @@ fs.writeFileSync(probeFile, '<!doctype html><html lang="en"><head><meta charset=
   '.then(function (ed) { window.two = ed; });</script>' +
   '</body></html>');
 fs.writeFileSync(standaloneFile, '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
-  '<title>standalone toasts</title><link rel="stylesheet" href="/vendors/aurora-toasts/aurora-toasts.css">' +
-  '</head><body><script src="/vendors/aurora-toasts/aurora-toasts.js"></script>' +
-  '<script src="/vendors/aurora-toasts/aurora-toastr.js"></script></body></html>');
+  '<title>standalone toasts</title><link rel="stylesheet" href="/AuroraToasts/auroratoasts.css">' +
+  '</head><body><script src="/AuroraToasts/auroratoasts.js"></script>' +
+  '<script src="/AuroraToasts/aurora-toastr.js"></script></body></html>');
 
 check('the standalone toast project exposes its API in CommonJS',
   !!standaloneApi && typeof standaloneApi.create === 'function' && typeof standaloneApi.hub === 'function' &&
+  typeof standaloneApi.toast === 'function' &&
   standaloneApi.sides.join('|') === 'top-right|bottom-right|top-left|bottom-left' &&
   typeof standaloneApi.version === 'string', JSON.stringify(Object.keys(standaloneApi || {})));
 check('the Toastr facade exposes the common calls',
@@ -57,23 +60,26 @@ check('the Toastr facade exposes the common calls',
   typeof facadeApi.clear === 'function' && facadeApi.options &&
   facadeApi.options.positionClass === 'toast-top-right',
   JSON.stringify(facadeApi && Object.keys(facadeApi)));
-const esmFacade = (await import(new URL('../vendors/aurora-toasts/aurora-toastr.mjs', import.meta.url))).default;
+const esmFacade = (await import(pathToFileURL(toastPath('aurora-toastr.mjs')).href)).default;
 check('the Toastr facade has an ES module entry',
   !!esmFacade && typeof esmFacade.success === 'function' && typeof esmFacade.warning === 'function' &&
   typeof esmFacade.info === 'function' && typeof esmFacade.error === 'function' &&
   !!esmFacade.options && esmFacade.options.positionClass === 'toast-top-right',
   JSON.stringify(esmFacade && Object.keys(esmFacade)));
-const minMapPath = path.join(ROOT, 'vendors/aurora-toasts/aurora-toasts.min.js.map');
-const minCssPath = path.join(ROOT, 'vendors/aurora-toasts/aurora-toasts.min.css');
+const minMapPath = toastPath('dist', 'auroratoasts.min.js.map');
+const minCssPath = toastPath('dist', 'auroratoasts.min.css');
 let minMap = null;
 try { minMap = JSON.parse(fs.readFileSync(minMapPath, 'utf8')); } catch (e) { minMap = null; }
 check('the standalone project ships minified files, a source map and the minified Toastr facade',
   !!minApi && typeof minApi.create === 'function' && typeof minApi.version === 'string' &&
   !!minFacade && typeof minFacade.success === 'function' &&
   fs.existsSync(minCssPath) && /\.aurora-toast/.test(fs.readFileSync(minCssPath, 'utf8')) &&
-  !!minMap && minMap.version === 3 && minMap.sources && minMap.sources.join('|') ===
-    'vendors/aurora-toasts/aurora-toasts.js',
+  !!minMap && minMap.version === 3 && minMap.sources && minMap.sources.length === 1 &&
+    /(?:^|\/)auroratoasts\.js$/.test(minMap.sources[0]),
   JSON.stringify({ minApi: !!minApi, minFacade: !!minFacade, map: minMap && minMap.sources }));
+const toastCss = fs.readFileSync(toastPath('auroratoasts.css'), 'utf8');
+check('the toast stylesheet keeps all four safe-area insets',
+  ['top', 'right', 'bottom', 'left'].every((edge) => toastCss.includes('env(safe-area-inset-' + edge + ')')));
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/chromium', args: ['--no-sandbox'] });
 try {
@@ -194,6 +200,22 @@ try {
     err.count === 2 && err.alert === null && err.bg === 'rgb(163, 42, 36)' &&
     err.alertLines.join('|') === 'Save failed' && err.statusLines.indexOf('Save failed') < 0,
     JSON.stringify(err));
+
+  const mixed = await p.evaluate(async () => {
+    window.one.notify('Mixed normal one', 'info');
+    window.one.notify('Mixed error', 'error');
+    window.one.notify('Mixed normal two', 'warning');
+    await new Promise((r) => setTimeout(r, 220));
+    const region = (role) => [...document.querySelectorAll('.aurora-toasts-live')]
+      .find((n) => n.getAttribute('role') === role);
+    const lines = (role) => [...region(role).children].map((n) => n.textContent);
+    return { status: lines('status'), alert: lines('alert') };
+  });
+  check('mixed normal and error announcements keep their own region and order',
+    mixed.status.slice(-2).join('|') === 'Mixed normal one|Mixed normal two' &&
+    mixed.alert.slice(-2).join('|') === 'Save failed|Mixed error' &&
+    mixed.status.indexOf('Mixed error') < 0 && mixed.alert.indexOf('Mixed normal one') < 0,
+    JSON.stringify(mixed));
 
   // max: 2 keeps the newest two.
   const cap = await p.evaluate(async () => {
@@ -346,7 +368,7 @@ try {
   check('a shared corner keeps one card per editor, and each card keeps its editor\'s theme',
     shared.cards.length === 2 && shared.cards.map((c) => c.text).join('|') === 'Light two|Contrast two' &&
     shared.regions === 2 &&
-    !!lightCard && lightCard.theme === '' && lightCard.radius === '6px' &&
+    !!lightCard && lightCard.theme === 'aurora-theme-light' && lightCard.radius === '6px' &&
     lightCard.fill === 'rgb(163, 42, 36)' &&
     !!hcCard && hcCard.theme === 'aurora-theme-hc' && hcCard.radius === '0px' &&
     hcCard.fill === 'rgb(127, 29, 29)', JSON.stringify(shared));
@@ -361,6 +383,10 @@ try {
     ed.notify('Waits in the background', 'info');
     await new Promise((r) => setTimeout(r, 500));
     const whileHidden = document.querySelectorAll('.aurora-toast').length;
+    const hiddenProgress = document.querySelector('.aurora-toast-progress');
+    const hiddenPaused = !!hiddenProgress &&
+      getComputedStyle(hiddenProgress).animationPlayState === 'paused' &&
+      document.querySelector('.aurora-toast').classList.contains('aurora-toast-paused');
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
     document.dispatchEvent(new Event('visibilitychange'));
     await new Promise((r) => setTimeout(r, 500));
@@ -368,10 +394,10 @@ try {
     delete document.hidden;
     ed.destroy();
     host.parentNode.removeChild(host);
-    return { whileHidden, afterShow };
+    return { whileHidden, hiddenPaused, afterShow };
   });
   check('a card in a hidden tab waits, then counts down when the page is shown',
-    hidden.whileHidden === 1 && hidden.afterShow === 0, JSON.stringify(hidden));
+    hidden.whileHidden === 1 && hidden.hiddenPaused && hidden.afterShow === 0, JSON.stringify(hidden));
 
   // A short screen gives each corner half the page and scrolls its own cards, so two full corners
   // do not meet in the middle.
@@ -428,6 +454,44 @@ try {
   await p.setViewportSize({ width: 900, height: 700 });
   check('at 390 px a left-corner card spans the page, as a right-corner card does',
     phone.leftGap === 8 && phone.rightGap === 8, JSON.stringify(phone));
+
+  // A bottom stack follows rotation and stays inside the viewport.
+  await p.setViewportSize({ width: 390, height: 700 });
+  await p.evaluate(async () => {
+    const host = document.createElement('div');
+    host.id = 'orient-host';
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, {
+      plugins: [], toasts: { position: 'bottom-right', timeOut: 0, container: host }
+    });
+    ed.notify('Orientation card', 'info');
+    window.__orientEditor = ed;
+  });
+  await p.waitForTimeout(80);
+  const beforeRotate = await p.evaluate(() => {
+    const stack = document.getElementById('orient-host').querySelector('.aurora-toasts-bottom');
+    const rect = stack.getBoundingClientRect();
+    return { vvh: document.documentElement.style.getPropertyValue('--aurora-toast-vvh'),
+      bottom: Math.round(rect.bottom), height: window.innerHeight };
+  });
+  await p.setViewportSize({ width: 700, height: 390 });
+  await p.waitForTimeout(120);
+  const afterRotate = await p.evaluate(() => {
+    const host = document.getElementById('orient-host');
+    const stack = host.querySelector('.aurora-toasts-bottom');
+    const rect = stack.getBoundingClientRect();
+    const out = { vvh: document.documentElement.style.getPropertyValue('--aurora-toast-vvh'),
+      bottom: Math.round(rect.bottom), top: Math.round(rect.top), height: window.innerHeight };
+    window.__orientEditor.destroy();
+    delete window.__orientEditor;
+    host.parentNode.removeChild(host);
+    return out;
+  });
+  await p.setViewportSize({ width: 900, height: 700 });
+  check('a bottom stack follows rotation and stays inside the viewport',
+    beforeRotate.vvh === '700px' && beforeRotate.bottom <= beforeRotate.height &&
+    afterRotate.vvh === '390px' && afterRotate.bottom <= afterRotate.height &&
+    afterRotate.top >= 0, JSON.stringify({ beforeRotate, afterRotate }));
 
   // A right-to-left editor in each corner: the card sits at the right edge, which is the
   // reading-start corner of an RTL page, high or low as the position asks, and its parts run right
@@ -751,22 +815,48 @@ try {
 
   // In forced colours the fills are gone, so a card keeps an edge of the system colour.
   await p.emulateMedia({ forcedColors: 'active' });
-  const forced = await p.evaluate(async () => {
+  const forcedPoint = await p.evaluate(async () => {
     const host = document.createElement('div');
+    host.id = 'forced-host';
     document.body.appendChild(host);
-    const ed = await AuroraDocs.create(host, { plugins: [], toasts: { timeOut: 0 } });
-    ed.notify('System colours', 'ok');
+    const ed = await AuroraDocs.create(host, { plugins: [], toasts: { timeOut: 0, container: host } });
+    window.__forcedEditor = ed;
+    ed.notify('System colours', 'ok', 0, undefined, { label: 'Undo' });
     await new Promise((r) => setTimeout(r, 80));
-    const cs = getComputedStyle(document.querySelector('.aurora-toast'));
-    const out = { width: cs.borderTopWidth, style: cs.borderTopStyle, bg: cs.backgroundColor, fg: cs.color };
-    ed.destroy();
+    const box = host.querySelector('.aurora-toast-action').getBoundingClientRect();
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  });
+  await p.mouse.move(forcedPoint.x, forcedPoint.y);
+  const forced = await p.evaluate(() => {
+    const host = document.getElementById('forced-host');
+    const card = host.querySelector('.aurora-toast');
+    const cs = getComputedStyle(card);
+    const action = card.querySelector('.aurora-toast-action');
+    const acs = getComputedStyle(action);
+    const probe = document.createElement('div');
+    probe.style.backgroundColor = 'Highlight';
+    probe.style.color = 'HighlightText';
+    probe.style.border = '1px solid CanvasText';
+    document.body.appendChild(probe);
+    const pcs = getComputedStyle(probe);
+    const out = {
+      width: cs.borderTopWidth, style: cs.borderTopStyle, bg: cs.backgroundColor, fg: cs.color,
+      border: cs.borderTopColor, probeBorder: pcs.borderTopColor,
+      actionBg: acs.backgroundColor, highlightBg: pcs.backgroundColor,
+      actionFg: acs.color, highlightFg: pcs.color
+    };
+    probe.remove();
+    window.__forcedEditor.destroy();
+    delete window.__forcedEditor;
     host.parentNode.removeChild(host);
     return out;
   });
+  await p.mouse.move(5, 5);
   await p.emulateMedia({ forcedColors: 'none' });
-  check('forced colours give a card an edge and the system colours',
+  check('forced colours give a card an edge and highlight its actions',
     forced.width === '1px' && forced.style === 'solid' && forced.bg === 'rgb(255, 255, 255)' &&
-    forced.fg === 'rgb(0, 0, 0)', JSON.stringify(forced));
+    forced.fg === 'rgb(0, 0, 0)' && forced.border === forced.probeBorder &&
+    forced.actionBg === forced.highlightBg && forced.actionFg === forced.highlightFg, JSON.stringify(forced));
 
   // On a phone two stacks on one edge no longer land on each other.
   await p.setViewportSize({ width: 390, height: 700 });
@@ -1082,7 +1172,7 @@ try {
     stillHeld === 1 && afterLeave.cards === 0,
     JSON.stringify({ hoverBox, hovered, stillHeld, afterLeave }));
 
-  // Under reduced motion the countdown line is hidden.
+  // Under reduced motion the countdown line is hidden and card animations are off.
   await p.emulateMedia({ reducedMotion: 'reduce' });
   const calm = await p.evaluate(async () => {
     const host = document.createElement('div');
@@ -1090,9 +1180,14 @@ try {
     const ed = await AuroraDocs.create(host, { plugins: [], toasts: { timeOut: 1000 } });
     ed.notify('Timed card', 'info');
     await new Promise((r) => setTimeout(r, 60));
-    const progress = document.querySelector('.aurora-toast-progress');
+    const card = document.querySelector('.aurora-toast');
+    const progress = card.querySelector('.aurora-toast-progress');
+    const animation = getComputedStyle(card).animationName;
+    card.classList.add('aurora-toast-out');
+    const outAnimation = getComputedStyle(card).animationName;
     const out = {
       display: progress && getComputedStyle(progress).display,
+      animation, outAnimation,
       cards: document.querySelectorAll('.aurora-toast').length
     };
     ed.destroy();
@@ -1100,8 +1195,9 @@ try {
     return out;
   });
   await p.emulateMedia({ reducedMotion: 'no-preference' });
-  check('the countdown line hides under reduced motion',
-    calm.display === 'none' && calm.cards === 1, JSON.stringify(calm));
+  check('the countdown line and card animations hide under reduced motion',
+    calm.display === 'none' && calm.animation === 'none' && calm.outAnimation === 'none' &&
+    calm.cards === 1, JSON.stringify(calm));
 
   // A tagged update replaces the whole card state: action, count, timeout and paused class.
   const taggedFull = await p.evaluate(async () => {
@@ -1397,6 +1493,152 @@ try {
     mounted.second.oldStacks === 0 && mounted.second.texts.join('|') === 'Inside box|Moved box' &&
     mounted.afterDestroy.lives === 0 && mounted.afterDestroy.stacks === 0, JSON.stringify(mounted));
 
+  const containerLifecycle = await p.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const oldWrap = document.createElement('div');
+    const newWrap = document.createElement('div');
+    document.body.appendChild(oldWrap);
+    document.body.appendChild(newWrap);
+    const m = AuroraToasts.create({ container: oldWrap, position: 'bottom-left', timeOut: 0 });
+    m.show('Move container', 'info');
+    await wait(40);
+    m.configure({ container: newWrap });
+    await wait(40);
+    const moved = {
+      oldStacks: oldWrap.querySelectorAll('.aurora-toasts').length,
+      oldLives: oldWrap.querySelectorAll('.aurora-toasts-live').length,
+      newStacks: newWrap.querySelectorAll('.aurora-toasts').length,
+      newLives: newWrap.querySelectorAll('.aurora-toasts-live').length,
+      text: newWrap.querySelector('.aurora-toast-text') && newWrap.querySelector('.aurora-toast-text').textContent
+    };
+    const goneWrap = document.createElement('div');
+    document.body.appendChild(goneWrap);
+    m.configure({ container: goneWrap });
+    m.show('Removed container', 'info');
+    await wait(40);
+    goneWrap.parentNode.removeChild(goneWrap);
+    await wait(100);
+    const removedContainer = {
+      cards: goneWrap.querySelectorAll('.aurora-toast').length,
+      stacks: goneWrap.querySelectorAll('.aurora-toasts').length,
+      lives: goneWrap.querySelectorAll('.aurora-toasts-live').length
+    };
+    const fallback = m.show('Fallback body', 'info');
+    await wait(40);
+    const fallbackOk = !!fallback && fallback.isConnected && fallback.parentNode &&
+      fallback.parentNode.classList.contains('aurora-toasts') && fallback.parentNode.parentNode === document.body;
+    m.clear();
+    m.destroy();
+    newWrap.parentNode.removeChild(newWrap);
+    oldWrap.parentNode.removeChild(oldWrap);
+
+    const shadowHost = document.createElement('div');
+    document.body.appendChild(shadowHost);
+    const shadow = shadowHost.attachShadow({ mode: 'open' });
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = '/AuroraToasts/auroratoasts.css';
+    await new Promise((resolve) => {
+      link.addEventListener('load', resolve, { once: true });
+      link.addEventListener('error', resolve, { once: true });
+      shadow.appendChild(link);
+      setTimeout(resolve, 500);
+    });
+    const sm = AuroraToasts.create({ container: shadow, timeOut: 0 });
+    const shadowCard = sm.show('Shadow styled', 'ok');
+    await wait(80);
+    const shadowStyle = {
+      bg: shadowCard && getComputedStyle(shadowCard).backgroundColor,
+      position: shadowCard && getComputedStyle(shadowCard).position,
+      display: shadowCard && getComputedStyle(shadowCard).display
+    };
+    shadowHost.parentNode.removeChild(shadowHost);
+    await wait(100);
+    const shadowGone = {
+      cards: shadow.querySelectorAll('.aurora-toast').length,
+      stacks: shadow.querySelectorAll('.aurora-toasts').length,
+      lives: shadow.querySelectorAll('.aurora-toasts-live').length
+    };
+    const shadowAfter = sm.show('Shadow fallback', 'info');
+    await wait(40);
+    const shadowFallback = !!shadowAfter && document.body.contains(shadowAfter);
+    sm.clear();
+    sm.destroy();
+
+    const detached = document.createElement('div');
+    const detachedManager = AuroraToasts.create({ container: detached, timeOut: 0 });
+    const detachedCard = detachedManager.show('Detached works', 'info');
+    await wait(40);
+    const detachedStart = {
+      card: !!detachedCard && detached.contains(detachedCard),
+      stacks: detached.querySelectorAll('.aurora-toasts').length,
+      lives: detached.querySelectorAll('.aurora-toasts-live').length
+    };
+    document.body.appendChild(detached);
+    await wait(60);
+    detached.parentNode.removeChild(detached);
+    await wait(100);
+    const detachedGone = {
+      cards: detached.querySelectorAll('.aurora-toast').length,
+      stacks: detached.querySelectorAll('.aurora-toasts').length,
+      lives: detached.querySelectorAll('.aurora-toasts-live').length
+    };
+    const detachedFallbackCard = detachedManager.show('Detached fallback', 'info');
+    await wait(40);
+    const detachedFallback = !!detachedFallbackCard && document.body.contains(detachedFallbackCard);
+    detachedManager.destroy();
+
+    const earlyWrap = document.createElement('div');
+    document.body.appendChild(earlyWrap);
+    const early = AuroraToasts.create({ container: earlyWrap, timeOut: 0 });
+    const earlyBefore = earlyWrap.querySelectorAll('.aurora-toasts-live').length;
+    earlyWrap.parentNode.removeChild(earlyWrap);
+    await wait(100);
+    const earlyGone = earlyWrap.querySelectorAll('.aurora-toasts-live').length;
+    const earlyCard = early.show('Early fallback', 'info');
+    await wait(40);
+    const earlyFallback = !!earlyCard && document.body.contains(earlyCard);
+    early.destroy();
+
+    const hubWrap = document.createElement('div');
+    document.body.appendChild(hubWrap);
+    const hubOne = AuroraToasts.hub({ hub: 'pruned-root', container: hubWrap, timeOut: 0 });
+    hubOne.show('Hub in box', 'info');
+    await wait(40);
+    hubWrap.parentNode.removeChild(hubWrap);
+    await wait(100);
+    const hubAgain = AuroraToasts.hub({ hub: 'pruned-root', container: hubWrap, timeOut: 0 });
+    const hubCard = hubAgain.show('Hub fallback', 'info');
+    await wait(40);
+    const hubPrune = {
+      same: hubAgain === hubOne,
+      lives: hubWrap.querySelectorAll('.aurora-toasts-live').length,
+      fallback: !!hubCard && document.body.contains(hubCard)
+    };
+    hubAgain.release();
+    hubOne.release();
+    return { moved, removedContainer, fallbackOk, shadowStyle, shadowGone, shadowFallback,
+      detachedStart, detachedGone, detachedFallback, earlyBefore, earlyGone, earlyFallback, hubPrune };
+  });
+  check('containers move cleanly and removed containers or shadow hosts leave no orphan cards',
+    containerLifecycle.moved.oldStacks === 0 && containerLifecycle.moved.oldLives === 0 &&
+    containerLifecycle.moved.newStacks === 1 && containerLifecycle.moved.newLives === 2 &&
+    containerLifecycle.moved.text === 'Move container' &&
+    containerLifecycle.removedContainer.cards === 0 && containerLifecycle.removedContainer.stacks === 0 &&
+    containerLifecycle.removedContainer.lives === 0 && containerLifecycle.fallbackOk &&
+    containerLifecycle.shadowStyle.bg === 'rgb(47, 125, 50)' &&
+    containerLifecycle.shadowStyle.position === 'relative' &&
+    containerLifecycle.shadowStyle.display === 'flex' &&
+    containerLifecycle.shadowGone.cards === 0 && containerLifecycle.shadowGone.stacks === 0 &&
+    containerLifecycle.shadowGone.lives === 0 && containerLifecycle.shadowFallback &&
+    containerLifecycle.detachedStart.card && containerLifecycle.detachedStart.stacks === 1 &&
+    containerLifecycle.detachedStart.lives === 2 && containerLifecycle.detachedGone.cards === 0 &&
+    containerLifecycle.detachedGone.stacks === 0 && containerLifecycle.detachedGone.lives === 0 &&
+    containerLifecycle.detachedFallback && containerLifecycle.earlyBefore === 2 &&
+    containerLifecycle.earlyGone === 0 && containerLifecycle.earlyFallback &&
+    containerLifecycle.hubPrune.same && containerLifecycle.hubPrune.lives === 0 &&
+    containerLifecycle.hubPrune.fallback, JSON.stringify(containerLifecycle));
+
   // Action, Close and Escape return focus to the previous element or the editor, and Escape closes.
   const focus = await p.evaluate(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1601,6 +1843,71 @@ try {
     editorRun.history === 'Ran 9/api' && editorRun.replayText === 'Ran 9' &&
     editorRun.historyCleared === 1 && editorRun.errorCard && editorRun.retryLabel === 'Retry' &&
     editorRun.rejected, JSON.stringify(editorRun));
+
+  const editorHubs = await p.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const aHost = document.createElement('div');
+    const bHost = document.createElement('div');
+    const sharedWrap = document.createElement('div');
+    document.body.appendChild(aHost);
+    document.body.appendChild(bHost);
+    document.body.appendChild(sharedWrap);
+    const a = await AuroraDocs.create(aHost, {
+      plugins: [], toasts: { hub: 'editor-shared', container: sharedWrap, timeOut: 0, history: 3 }
+    });
+    const b = await AuroraDocs.create(bHost, {
+      plugins: [], toasts: { hub: 'editor-shared', container: sharedWrap, timeOut: 0, history: 3 }
+    });
+    a.notify('From A', 'info', 0, 'a');
+    b.notify('From B', 'info', 0, 'b');
+    await wait(60);
+    const sharedStart = {
+      stacks: sharedWrap.querySelectorAll('.aurora-toasts').length,
+      lives: sharedWrap.querySelectorAll('.aurora-toasts-live').length
+    };
+    a.closeToast('a');
+    await wait(30);
+    const histBefore = b.toastHistory().length;
+    const bCard = [...sharedWrap.querySelectorAll('.aurora-toast')]
+      .find((c) => c.querySelector('.aurora-toast-text').textContent === 'From B');
+    a.destroy();
+    await wait(40);
+    const afterOneDestroy = {
+      bCardStays: !!bCard && bCard.isConnected,
+      bCanNotify: !!b.notify('After A destroy', 'info', 0, 'c'),
+      bHistory: b.toastHistory().length,
+      aHistory: a.toastHistory().length
+    };
+    b.configureToasts({ hub: 'editor-switch' });
+    b.notify('New hub', 'info', 0, 'switch');
+    await wait(40);
+    const switched = {
+      oldCardGone: !bCard || !bCard.isConnected,
+      newCard: [...sharedWrap.querySelectorAll('.aurora-toast-text')]
+        .some((n) => n.textContent === 'New hub'),
+      lives: sharedWrap.querySelectorAll('.aurora-toasts-live').length
+    };
+    b.clearToasts();
+    b.destroy();
+    await wait(40);
+    const cleanup = {
+      cards: sharedWrap.querySelectorAll('.aurora-toast').length,
+      stacks: sharedWrap.querySelectorAll('.aurora-toasts').length,
+      lives: sharedWrap.querySelectorAll('.aurora-toasts-live').length
+    };
+    aHost.parentNode.removeChild(aHost);
+    bHost.parentNode.removeChild(bHost);
+    sharedWrap.parentNode.removeChild(sharedWrap);
+    return { sharedStart, histBefore, afterOneDestroy, switched, cleanup };
+  });
+  check('editors sharing a hub survive one destroy and release cleanly on hub change',
+    editorHubs.sharedStart.stacks === 1 && editorHubs.sharedStart.lives === 2 &&
+    editorHubs.histBefore === 1 && editorHubs.afterOneDestroy.bCardStays &&
+    editorHubs.afterOneDestroy.bCanNotify && editorHubs.afterOneDestroy.bHistory === 1 &&
+    editorHubs.afterOneDestroy.aHistory === 0 && editorHubs.switched.oldCardGone &&
+    editorHubs.switched.newCard && editorHubs.switched.lives === 2 &&
+    editorHubs.cleanup.cards === 0 && editorHubs.cleanup.stacks === 0 && editorHubs.cleanup.lives === 0,
+    JSON.stringify(editorHubs));
 
   const closeReasons = await p.evaluate(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1954,6 +2261,88 @@ try {
     pm.clear();
     pm.destroy();
 
+    const lateResolve = AuroraToasts.create({ container: host, timeOut: 0 });
+    let releaseLate;
+    let lateSuccess = 0;
+    const lateRun = lateResolve.promise(new Promise((resolve) => { releaseLate = resolve; }), {
+      tag: 'late', success: () => { lateSuccess++; return 'Late result'; }
+    });
+    await wait(20);
+    lateResolve.close('late');
+    await wait(20);
+    releaseLate('value');
+    await lateRun;
+    await wait(30);
+    out.lateAfterClose = lateSuccess === 0 && !host.querySelector('.aurora-toast') &&
+      !lateResolve.history().some((r) => r.text === 'Late result');
+    lateResolve.destroy();
+
+    const lateReject = AuroraToasts.create({ container: host, timeOut: 0 });
+    let rejectLate;
+    let lateError = 0;
+    const lateRejected = lateReject.promise(new Promise((resolve, reject) => { rejectLate = reject; }), {
+      tag: 'late-error', error: () => { lateError++; return 'Late error'; }
+    }).catch(() => {});
+    await wait(20);
+    lateReject.close('late-error');
+    await wait(20);
+    rejectLate(new Error('late'));
+    await lateRejected;
+    await wait(30);
+    out.lateErrorSkipped = lateError === 0 && !host.querySelector('.aurora-toast');
+    lateReject.destroy();
+
+    const reuse = AuroraToasts.create({ container: host, timeOut: 0 });
+    let resolveOld, rejectNew, oldFormats = 0, newErrors = 0;
+    const oldRun = reuse.promise(new Promise((resolve) => { resolveOld = resolve; }), {
+      tag: 'reuse', success: () => { oldFormats++; return 'Old result'; }
+    });
+    const newRun = reuse.promise(new Promise((resolve, reject) => { rejectNew = reject; }), {
+      tag: 'reuse', error: () => { newErrors++; return 'New error'; }
+    }).catch(() => {});
+    await wait(20);
+    resolveOld('old');
+    await oldRun;
+    await wait(20);
+    out.reuseOldSkipped = oldFormats === 0 &&
+      ![...host.querySelectorAll('.aurora-toast-text')].some((n) => n.textContent === 'Old result');
+    rejectNew(new Error('new'));
+    await newRun;
+    await wait(30);
+    out.reuseNewShown = newErrors === 1 &&
+      [...host.querySelectorAll('.aurora-toast-text')].some((n) => n.textContent === 'New error');
+    reuse.destroy();
+
+    const destroyed = AuroraToasts.create({ container: host, timeOut: 0 });
+    let releaseDestroyed, destroyedFormats = 0;
+    const destroyedRun = destroyed.promise(new Promise((resolve) => { releaseDestroyed = resolve; }), {
+      tag: 'destroyed', success: () => { destroyedFormats++; return 'Destroyed result'; }
+    });
+    await wait(20);
+    destroyed.destroy();
+    releaseDestroyed('gone');
+    await destroyedRun;
+    await wait(20);
+    out.destroyedPromiseSkipped = destroyedFormats === 0 && destroyed.history().length === 0 &&
+      !host.querySelector('.aurora-toast');
+
+    const formatter = AuroraToasts.create({ container: host, timeOut: 0 });
+    await formatter.promise(Promise.resolve(1), {
+      tag: 'fmt-close',
+      success: () => { formatter.close('fmt-close'); return 'Nope'; }
+    });
+    await wait(30);
+    out.successCloseSkipped = !host.querySelector('.aurora-toast') &&
+      !formatter.history().some((r) => r.text === 'Nope');
+    await formatter.promise(Promise.reject(new Error('fmt')), {
+      tag: 'fmt-err',
+      error: () => { formatter.close('fmt-err'); return 'No error'; }
+    }).catch(() => {});
+    await wait(30);
+    out.errorCloseSkipped = !host.querySelector('.aurora-toast') &&
+      !formatter.history().some((r) => r.text === 'No error');
+    formatter.destroy();
+
     const hub1 = AuroraToasts.hub({
       hub: 'page', container: host, timeOut: 0, position: 'bottom-left', history: 1
     });
@@ -1979,6 +2368,54 @@ try {
     out.hubHistory = hubHist.length === 1 && hubHist[0].text === 'History two' &&
       hubHist[0].reason === 'clear';
     hub1.destroy();
+
+    const hm = AuroraToasts.create({ container: host, timeOut: 0, history: 5 });
+    let staleClicks = 0;
+    hm.show('History action', 'info', 0, 'hist', { label: 'Old', onClick: () => { staleClicks++; } });
+    hm.clear();
+    const hist = hm.history();
+    const hasFnOrNode = (value) => {
+      if (typeof value === 'function') return true;
+      if (value && value.nodeType) return true;
+      if (Array.isArray(value)) return value.some(hasFnOrNode);
+      if (value && typeof value === 'object') return Object.keys(value).some((k) => hasFnOrNode(value[k]));
+      return false;
+    };
+    out.historyPlain = hist.length === 1 && !hasFnOrNode(hist) && hist[0].reason === 'clear' &&
+      !!hist[0].action && hist[0].action.label === 'Old' && !('onClick' in hist[0].action);
+    hist[0].text = 'Changed';
+    hist[0].action.label = 'Changed';
+    const histAgain = hm.history();
+    out.historyImmune = histAgain[0].text === 'History action' && histAgain[0].action.label === 'Old';
+    const replayed = hm.replay(0);
+    await wait(30);
+    const replayAction = replayed && replayed.querySelector('.aurora-toast-action');
+    if (replayAction) replayAction.click();
+    await wait(220);
+    out.historyReplayPlain = !!replayed && staleClicks === 0 && !host.querySelector('.aurora-toast');
+    out.historyBeforeDestroy = hm.history().length > 0;
+    hm.destroy();
+    out.historyAfterDestroy = hm.history().length === 0 && hm.replay(0) === null;
+
+    const hubA = AuroraToasts.hub({ hub: 'owned', container: host, timeOut: 0, history: 5 });
+    const hubB = AuroraToasts.hub({ hub: 'owned', container: host });
+    hubA.show('Shared owned', 'info', 0);
+    hubA.clear();
+    hubA.release();
+    const afterRelease = hubA.show('Still alive', 'info', 0);
+    out.hubReleaseAlive = !!afterRelease && afterRelease.isConnected && hubB.history().length === 1;
+    hubB.release();
+    out.hubReleaseGone = hubB.history().length === 0 && hubB.show('Gone', 'info', 0) === null;
+
+    const sepA = AuroraToasts.create({ container: host, timeOut: 0, history: 3 });
+    const sepB = AuroraToasts.create({ container: host, timeOut: 0, history: 3 });
+    sepA.show('Only A', 'info', 0);
+    sepA.clear();
+    sepB.show('Only B', 'info', 0);
+    sepB.clear();
+    sepA.destroy();
+    out.onlyBHistory = sepB.history().length === 1 && sepB.history()[0].text === 'Only B';
+    sepB.destroy();
 
     host.textContent = '';
     const actualVV = window.visualViewport;
@@ -2028,6 +2465,15 @@ try {
   check('promise retry and formatter failures stay handled and show an error card',
     advanced.retryFailed && advanced.formatterFailure && advanced.errorFormatterFailure &&
     advanced.unhandled === 0, JSON.stringify(advanced));
+  check('late promise results and reused tags do not revive or overwrite cards',
+    advanced.lateAfterClose && advanced.lateErrorSkipped && advanced.reuseOldSkipped &&
+    advanced.reuseNewShown && advanced.destroyedPromiseSkipped &&
+    advanced.successCloseSkipped && advanced.errorCloseSkipped, JSON.stringify(advanced));
+  check('history keeps plain snapshots, clears on destroy, and hubs stay separate',
+    advanced.historyPlain && advanced.historyImmune && advanced.historyReplayPlain &&
+    advanced.historyBeforeDestroy && advanced.historyAfterDestroy &&
+    advanced.hubReleaseAlive && advanced.hubReleaseGone && advanced.onlyBHistory,
+    JSON.stringify(advanced));
   check('the shared hub keeps its first options, wraps big action lists and tracks the visual keyboard',
     advanced.hubSame && advanced.hubPosition && advanced.hubHistory && advanced.bigActions &&
     advanced.viewportCard &&
@@ -2035,26 +2481,111 @@ try {
       advanced.bottomOffset === '312px' : advanced.vvh === '700px') &&
     advanced.clearedKeyboard === '' && advanced.clearedVvh === '', JSON.stringify(advanced));
 
+  const toastrEntries = await standalonePage.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const run = async (api) => {
+      const seen = [];
+      let clicks = 0, hiddenCount = 0;
+      api.options.timeOut = 0;
+      api.options.onShown = (card) => seen.push('shown:' + card.querySelector('.aurora-toast-text').textContent);
+      api.options.onHidden = (card, reason) => { hiddenCount++; seen.push('hidden:' + reason); };
+      api.options.onClick = () => { clicks++; };
+      const card = api.success('Callback card');
+      await wait(70);
+      card.click();
+      await wait(20);
+      const closed = api.close(card);
+      await wait(220);
+      const other = api.info('Clear me');
+      await wait(40);
+      const cleared = api.clear();
+      await wait(40);
+      let repeatA = 0, repeatB = 0, repeatHidden = 0;
+      const repeatCard = api.info('Repeat');
+      api.info('Repeat', null, { onClick: () => { repeatA++; } });
+      api.info('Repeat', null, { onClick: () => { repeatB++; }, onHidden: () => { repeatHidden++; } });
+      repeatCard.click();
+      await wait(20);
+      const repeatClickOk = repeatA === 0 && repeatB === 1;
+      const repeatClosed = api.close(repeatCard);
+      await wait(20);
+      const repeatHiddenOk = repeatHidden === 1;
+      const beforeDisabled = clicks;
+      const disabled = api.info('No callbacks', null, { onClick: null, onHidden: null });
+      disabled.click();
+      await wait(20);
+      const disabledClickOk = clicks === beforeDisabled;
+      const disabledClosed = api.close(disabled);
+      await wait(20);
+      const disabledHiddenOk = hiddenCount === 2;
+      delete api.options.onShown;
+      delete api.options.onHidden;
+      delete api.options.onClick;
+      api.destroy();
+      return {
+        shown: seen.filter((x) => x.startsWith('shown:')).length,
+        hidden: seen.filter((x) => x === 'hidden:api').length,
+        clearHidden: seen.filter((x) => x === 'hidden:clear').length,
+        textOk: seen.includes('shown:Callback card'),
+        clicks, closed, cleared, otherGone: !document.body.contains(other),
+        repeatClickOk, repeatClosed, repeatHiddenOk, disabledClickOk, disabledClosed, disabledHiddenOk
+      };
+    };
+    const globalResult = await run(window.toastr);
+    delete window.toastr;
+    const mod = await import('/AuroraToasts/aurora-toastr.mjs?cb=' + Date.now());
+    const moduleResult = await run(mod.default);
+    delete window.toastr;
+    return { globalResult, moduleResult };
+  });
+  const toastrResultOk = (r) => r.shown >= 4 && r.hidden === 1 && r.clearHidden === 1 && r.textOk &&
+    r.clicks === 1 && r.closed === true && r.cleared === 1 && r.otherGone &&
+    r.repeatClickOk && r.repeatClosed === true && r.repeatHiddenOk &&
+    r.disabledClickOk && r.disabledClosed === true && r.disabledHiddenOk;
+  check('Toastr callbacks and close/clear returns work through the global and module entries',
+    toastrResultOk(toastrEntries.globalResult) && toastrResultOk(toastrEntries.moduleResult),
+    JSON.stringify(toastrEntries));
+
   const minPage = await browser.newPage({ viewport: { width: 900, height: 700 } });
   const minErrs = [];
   minPage.on('pageerror', (e) => minErrs.push(e.message));
   await minPage.setContent('<!doctype html><html><head><link rel="stylesheet" href="' + BASE +
-    '/vendors/aurora-toasts/aurora-toasts.min.css"></head><body></body></html>');
-  await minPage.addScriptTag({ url: BASE + '/vendors/aurora-toasts/aurora-toasts.min.js' });
-  await minPage.addScriptTag({ url: BASE + '/vendors/aurora-toasts/aurora-toastr.min.js' });
+    '/AuroraToasts/dist/auroratoasts.min.css"></head><body></body></html>');
+  await minPage.addScriptTag({ url: BASE + '/AuroraToasts/dist/auroratoasts.min.js' });
+  await minPage.addScriptTag({ url: BASE + '/AuroraToasts/dist/aurora-toastr.min.js' });
   const minBrowser = await minPage.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const seen = [];
+    let clicks = 0;
+    window.toastr.options.timeOut = 0;
+    window.toastr.options.onShown = () => seen.push('shown');
+    window.toastr.options.onHidden = (card, reason) => seen.push('hidden:' + reason);
+    window.toastr.options.onClick = () => { clicks++; };
     const card = window.toastr.success('Minified card');
-    await new Promise((r) => setTimeout(r, 80));
-    const out = { bg: card && getComputedStyle(card).backgroundColor,
-      card: !!card && card.classList.contains('aurora-toast'), toastr: typeof window.toastr.info };
-    window.toastr.clear();
+    await wait(80);
+    const bg = card && getComputedStyle(card).backgroundColor;
+    card.click();
+    await wait(20);
+    const closed = window.toastr.close(card);
+    await wait(220);
+    const other = window.toastr.info('Clear min');
+    await wait(40);
+    const cleared = window.toastr.clear();
+    const out = {
+      bg, card: !!card && card.classList.contains('aurora-toast'),
+      toastr: typeof window.toastr.info, seen: seen.join('|'), clicks, closed, cleared,
+      otherGone: !document.body.contains(other)
+    };
     window.toastr.destroy();
     return out;
   });
   await minPage.close();
-  check('the minified scripts and stylesheet render a card in a browser',
+  check('the minified scripts and stylesheet render a card in a browser and run callbacks',
     minErrs.length === 0 && minBrowser.card && minBrowser.toastr === 'function' &&
-    minBrowser.bg === 'rgb(47, 125, 50)', JSON.stringify({ minBrowser, minErrs }));
+    minBrowser.bg === 'rgb(47, 125, 50)' &&
+    minBrowser.seen === 'shown|hidden:api|shown|hidden:clear' &&
+    minBrowser.clicks === 1 && minBrowser.closed === true && minBrowser.cleared === 1 &&
+    minBrowser.otherGone, JSON.stringify({ minBrowser, minErrs }));
 
   check('no page errors', errs.length === 0, errs.join(' | '));
 } finally {

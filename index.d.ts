@@ -81,6 +81,8 @@ export interface AuroraToastOptions {
   labels?: AuroraToastLabels;
   closeLabel?: string;
   container?: Element | DocumentFragment | string | (() => Element | DocumentFragment | string | null) | null;
+  /** Shared hub name; editors with the same hub and container share cards, and the first call configures it. */
+  hub?: string;
   onShow?: ((card: HTMLElement) => void) | null;
   onClose?: ((card: HTMLElement, reason: AuroraToastCloseReason) => void) | null;
 }
@@ -389,8 +391,9 @@ export interface AuroraDocsOptions extends AuroraCallbacks {
    * stops at 6; `timeOut` is milliseconds or `{ ok, info, warning, error }`, and 0 keeps a card
    * until it is closed (errors stay by default); `container` is an element, selector, function or
    * shadow root for the stacks instead of the page body; `compact` uses the small two-row card;
-   * `newestAtEdge` puts each new card at the corner edge; `onShow(card)` and `onClose(card, reason)`
-   * run when a card enters or leaves. CSS variables in a custom theme's `styles` (such as
+   * `newestAtEdge` puts each new card at the corner edge; `history` keeps plain copies of recent
+   * cards; `hub` shares a named manager and releases it on destroy or change; `onShow(card)` and
+   * `onClose(card, reason)` run when a card enters or leaves. CSS variables in a custom theme's `styles` (such as
    * `--aurora-toast-bg-ok`) also style its cards. Defaults to false.
    */
   toasts?: boolean | AuroraToastOptions;

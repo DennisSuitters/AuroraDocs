@@ -134,7 +134,7 @@ jobs:
           echo "path=$path" >> "$GITHUB_OUTPUT"
       - name: The documentation pages render
         run: |
-          python3 -m http.server 8765 --bind 127.0.0.1 &
+          node scripts/serve.mjs --port 8765 --host 127.0.0.1 &
           for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:8765/package.json && break; sleep 0.3; done
           node test/docs-site.mjs
         env:
@@ -229,7 +229,7 @@ jobs:
       - name: Cross-browser checks
         if: matrix.browser != 'chromium'
         run: |
-          python3 -m http.server 8765 --bind 127.0.0.1 &
+          node scripts/serve.mjs --port 8765 --host 127.0.0.1 &
           for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:8765/package.json && break; sleep 0.3; done
           node test/cross-browser.mjs
           # The cascade-layer contract, on the same engine: fields stay layering-aware and the

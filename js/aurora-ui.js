@@ -1102,39 +1102,25 @@
 
   /* ---------- toast notifications (options.toasts) ---------- */
   // The cards, the corner stacks and the cap live in the standalone project
-  // vendors/aurora-toasts. Each editor gets one manager, with its corner settings, theme, text
+  // project AuroraToasts. Each editor gets one manager, with its corner settings, theme, text
   // direction and close label; the core build carries the project too, so a page needs no extra
   // file beside it.
 
-  function toastManager(editor) {
-    var manager = editor._toastManager;
-    if (!manager) {
-      if (typeof AuroraToasts === 'undefined' || !AuroraToasts) return null;
-      manager = AuroraToasts.create({});
-      editor._toastManager = manager;
-      var dirObserver = null;
-      if (typeof MutationObserver !== 'undefined' && document.documentElement) {
-        dirObserver = new MutationObserver(function (records) {
-          if (editor._destroyed) return;
-          // Card dir attributes are set by a repaint; only a page or editor dir change matters.
-          for (var i = 0; i < records.length; i++) {
-            var t = records[i].target;
-            if (t && t.nodeType === 1 && !(t.classList && t.classList.contains('aurora-toast'))) {
-              toastManager(editor);
-              return;
-            }
-          }
-        });
-        dirObserver.observe(document.documentElement, {
-          attributes: true, attributeFilter: ['dir'], subtree: true
-        });
-      }
-      editor.on('destroy', function () {
-        if (dirObserver) { dirObserver.disconnect(); dirObserver = null; }
-        if (editor._toastManager === manager) editor._toastManager = null;
-        manager.destroy();
-      });
+  // Editors keep errors until they are closed by default, while the standalone manager uses
+  // 4000 ms for an omitted kind; fill in error: 0 for a map or for the default.
+  function toastTimeOut(value) {
+    if (typeof value === 'number') return value;
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      if (value.error !== undefined) return value;
+      var copy = {};
+      Object.keys(value).forEach(function (k) { copy[k] = value[k]; });
+      copy.error = 0;
+      return copy;
     }
+    return { error: 0 };
+  }
+
+  function toastOptions(editor) {
     var cfg = editor.options.toasts;
     var value = cfg && typeof cfg === 'object' ? cfg : {};
     var labels = {
@@ -1147,8 +1133,8 @@
       Object.keys(value.labels).forEach(function (k) { labels[k] = value.labels[k]; });
     }
     if (value.closeLabel != null && value.closeLabel !== '') labels.close = String(value.closeLabel);
-    manager.configure({
-      position: value.position, max: value.max, timeOut: value.timeOut,
+    return {
+      position: value.position, max: value.max, timeOut: toastTimeOut(value.timeOut),
       compact: value.compact, newestAtEdge: value.newestAtEdge,
       history: value.history,
       container: value.container,
@@ -1162,9 +1148,68 @@
         if (editor._destroyed) return null;
         return editor.mode === 'code' ? editor.sourceArea : editor.editable;
       }
-    });
-    if ((editor._toastPaused || (editor._modals && editor._modals.length)) && !manager.held) manager.hold();
-    return manager;
+    };
+  }
+
+  function releaseToastManager(editor) {
+    var manager = editor._toastManager;
+    if (!manager) return;
+    editor._toastManager = null;
+    editor._toastHub = '';
+    if (typeof manager.release === 'function') manager.release();
+    else manager.destroy();
+  }
+
+  function toastManager(editor) {
+    if (editor._destroyed) return null;
+    if (typeof AuroraToasts === 'undefined' || !AuroraToasts) return null;
+    var cfg = editor.options.toasts;
+    var value = cfg && typeof cfg === 'object' ? cfg : {};
+    var hub = value.hub == null ? '' : String(value.hub);
+    if (editor._toastManager && editor._toastHub !== hub) releaseToastManager(editor);
+    if (!editor._toastManager) {
+      var options = toastOptions(editor);
+      var manager;
+      if (hub) {
+        options.hub = hub;
+        manager = AuroraToasts.hub(options);
+      } else {
+        manager = AuroraToasts.create({});
+        manager.configure(options);
+      }
+      editor._toastManager = manager;
+      editor._toastHub = hub;
+      if (!editor._toastLifecycle) {
+        editor._toastLifecycle = true;
+        var dirObserver = null;
+        if (typeof MutationObserver !== 'undefined' && document.documentElement) {
+          dirObserver = new MutationObserver(function (records) {
+            if (editor._destroyed) return;
+            // Card dir attributes are set by a repaint; only a page or editor dir change matters.
+            for (var i = 0; i < records.length; i++) {
+              var t = records[i].target;
+              if (t && t.nodeType === 1 && !(t.classList && t.classList.contains('aurora-toast'))) {
+                toastManager(editor);
+                return;
+              }
+            }
+          });
+          dirObserver.observe(document.documentElement, {
+            attributes: true, attributeFilter: ['dir'], subtree: true
+          });
+        }
+        editor._toastDirObserver = dirObserver;
+        editor.on('destroy', function () {
+          if (editor._toastDirObserver) { editor._toastDirObserver.disconnect(); editor._toastDirObserver = null; }
+          releaseToastManager(editor);
+        });
+      }
+    }
+    var current = editor._toastManager;
+    // A shared hub keeps the options from its first caller; later editors add cards to it.
+    if (!hub) current.configure(toastOptions(editor));
+    if ((editor._toastPaused || (editor._modals && editor._modals.length)) && !current.held) current.hold();
+    return current;
   }
 
   /**

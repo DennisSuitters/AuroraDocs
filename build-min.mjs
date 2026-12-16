@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { minify } from 'terser';
 import { writeStamp } from './scripts/build-stamp.mjs';
+import { toastPath } from './scripts/toasts-project.mjs';
 import { pluginFiles } from './scripts/plugin-files.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
@@ -43,9 +44,6 @@ function targets() {
     { input: 'dist/auroradocs.lite.js', out: 'dist/auroradocs.lite.min.js', loader: 'js', map: true },
     { input: 'dist/auroradocs.full.js', out: 'dist/auroradocs.full.min.js', loader: 'js', map: true },
     { input: 'css/auroradocs.css', out: 'dist/auroradocs.min.css', loader: 'css', map: true },
-    { input: 'vendors/aurora-toasts/aurora-toasts.js', out: 'vendors/aurora-toasts/aurora-toasts.min.js', loader: 'js', map: true },
-    { input: 'vendors/aurora-toasts/aurora-toasts.css', out: 'vendors/aurora-toasts/aurora-toasts.min.css', loader: 'css', map: false },
-    { input: 'vendors/aurora-toasts/aurora-toastr.js', out: 'vendors/aurora-toasts/aurora-toastr.min.js', loader: 'js', map: false },
   ];
   // Only shipped plugins are minified: aurora-*.js inside a plugin folder. Files starting with _
   // (the plugin template) and the generated demo pages are not part of the runtime files.
@@ -71,7 +69,7 @@ async function build(t, cwd = ROOT, outOverride) {
   const target = join(cwd, out);
   mkdirSync(dirname(target), { recursive: true });
   if (t.loader === 'css') {
-    // Bundle to inline the toast stylesheet imported by css/auroradocs.css from vendors/.
+    // Bundle to inline the built toast stylesheet imported by css/auroradocs.css.
     const args = [t.input, '--bundle', '--minify', '--outfile=' + out, '--log-level=warning'];
     if (t.map) args.push('--sourcemap=external');
     execFileSync(ESBUILD, args, { cwd, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -109,16 +107,27 @@ function statSize(rel) { return existsSync(join(ROOT, rel)) ? readFileSync(join(
 if (CHECK) {
   // Build into a scratch copy laid out the same way, so map sources and sourceMappingURL
   // comments are byte-identical to a real build, then compare.
-  const scratch = join(tmpdir(), 'auroradocs-buildmin-' + process.pid);
-  rmSync(scratch, { recursive: true, force: true });
+  const scratchRoot = join(tmpdir(), 'auroradocs-buildmin-' + process.pid);
+  const scratch = join(scratchRoot, 'AuroraDocs');
+  rmSync(scratchRoot, { recursive: true, force: true });
+  mkdirSync(scratch, { recursive: true });
   let stale = 0;
   const all = targets();
   for (const t of all) {
-    cpSync(join(ROOT, t.input), join(scratch, t.input), { recursive: true });
+    const target = join(scratch, t.input);
+    mkdirSync(dirname(target), { recursive: true });
+    cpSync(join(ROOT, t.input), target, { recursive: true });
   }
-  // css/auroradocs.css imports the toast stylesheet from vendors/; copy it so the scratch build
-  // resolves the same path as the real build.
-  if (existsSync(join(ROOT, 'vendors'))) cpSync(join(ROOT, 'vendors'), join(scratch, 'vendors'), { recursive: true });
+  // css/auroradocs.css imports the built toast stylesheet from the sibling project; copy it to
+  // the same relative place so the scratch build resolves it like the real build.
+  const toastCss = toastPath('dist', 'auroratoasts.min.css');
+  if (!existsSync(toastCss)) {
+    console.error('build-min: missing ' + toastCss + ' (run npm run build in AuroraToasts)');
+    process.exit(1);
+  }
+  const scratchToastsCss = join(scratchRoot, 'AuroraToasts', 'dist', 'auroratoasts.min.css');
+  mkdirSync(dirname(scratchToastsCss), { recursive: true });
+  cpSync(toastCss, scratchToastsCss);
   try {
     for (const t of all) {
       const expected = await build(t, scratch);
@@ -137,7 +146,7 @@ if (CHECK) {
       }
     }
   } finally {
-    rmSync(scratch, { recursive: true, force: true });
+    rmSync(scratchRoot, { recursive: true, force: true });
   }
   if (stale) {
     console.error('build-min: ' + stale + ' output(s) out of date; run npm run build');

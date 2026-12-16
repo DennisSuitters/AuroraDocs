@@ -15,6 +15,8 @@ node scripts/build-icons.mjs # icons/sprite.svg, icons/names.json and icons/inli
 npm test            # checks. Needs Chromium (set CHROME=/path/to/chromium if it is not /usr/bin/chromium)
 ```
 
+`../AuroraToasts/` builds its own `dist/` files with `npm run build`; AuroraDocs reads them.
+
 `icons/names.json` is the one description of the icon set: `names` is `ICON_NAMES` from the editor,
 `extra` the artwork only a plugin command draws (a command's icon is named after it, so `code-lang`
 has to be in the sprite without being in the editor's own list), and `icons` is the total the sprite
@@ -23,14 +25,15 @@ rebuild; the per-file SVGs stay the fallback when the sprite is missing.
 
 **Environment.** Node ≥ 22 (`.nvmrc` pins 22.23.5, the version `size-baseline.json` was measured
 with; playwright-core 1.65 needs ≥ 20, the jsdom checks need ≥ 22; `AURORA_NODE=/path/to/node22`
-runs them with that binary), Chromium, and PHP 8 +
-`python3` for the checks that exercise the demo endpoints. Chromium is taken from `CHROME`, or
+runs them with that binary), Chromium, PHP 8 for the demo endpoints, and `python3` for the workflow
+syntax check. Chromium is taken from `CHROME`, or
 the first of `/usr/bin/chromium`, `chromium-browser`, `google-chrome` and `google-chrome-stable`
 that exists. The Firefox and WebKit checks need those browsers installed
 (`npx playwright install firefox webkit`) and, on a bare Linux host, their system libraries
 (`sudo npx playwright install-deps firefox webkit`). The suite itself runs Chromium; the other
-engines run in CI and through `test/cross-browser.mjs`. `npm run serve` starts a static server on <http://127.0.0.1:8080>; `npm run serve:php`
-does the same with PHP, so `filemanager/save.php`, `vendor/fm.php` and `revisions/index.php` answer too.
+engines run in CI and through `test/cross-browser.mjs`. `npm run serve` starts a static server on <http://127.0.0.1:8080>;
+it maps `/AuroraToasts/` to the sibling `../AuroraToasts/` project, so fresh checkouts need no symlink. `npm run serve:php`
+does the same with PHP and the same `/AuroraToasts/` map, so `filemanager/save.php`, `vendor/fm.php` and `revisions/index.php` answer too.
 
 The editor itself has no runtime dependencies; the dev tools above are for building and testing.
 

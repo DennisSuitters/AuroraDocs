@@ -2,12 +2,13 @@
 # Runs the AuroraDocs checks in this folder against the demo pages, in one command.
 #
 # It starts a static server itself on port 8765 (AD_PORT changes it), serving the project
-# root. Checks read the base URL from AD_BASE. Each check exits 0 on pass.
+# root and the sibling AuroraToasts project at /AuroraToasts/. Checks read the base URL from
+# AD_BASE. Each check exits 0 on pass.
 #
 # Requirements:
 #   npm install            (installs playwright-core and jsdom, from package.json)
 #   Chromium               CHROME, or the first chromium/chrome binary in /usr/bin
-#   python3                for the static server
+#   python3                for the workflow syntax check
 #
 # Usage:
 #   bash test/run-all.sh                     every check, one at a time
@@ -118,7 +119,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-(cd "$ROOT" && python3 -m http.server "$PORT" --bind 127.0.0.1 > "$HERE/.server-$PORT.log" 2>&1) & PIDS+=($!)
+node "$ROOT/scripts/serve.mjs" --port "$PORT" --host 127.0.0.1 > "$HERE/.server-$PORT.log" 2>&1 & PIDS+=($!)
 
 # Wait until it answers, then prove it is serving this folder before trusting 100+ checks to it.
 ready=0

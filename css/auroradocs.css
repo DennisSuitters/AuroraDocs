@@ -2,8 +2,8 @@
    Every instance is scoped to its own .aurora root. Themes are CSS variables
    set on that root, so instances never leak styles into each other. */
 
-/* Toast notifications live in the standalone project vendors/aurora-toasts. */
-@import "../vendors/aurora-toasts/aurora-toasts.css";
+/* Toast styles come from the built stylesheet of the standalone AuroraToasts project beside this one. */
+@import "../../AuroraToasts/dist/auroratoasts.min.css";
 
 /* Layer order: `aurora.fields` is declared here, before anything fills it, and it is the only
    cascade layer this file defines. Unlayered CSS beats every layer, and a host sheet that wraps
