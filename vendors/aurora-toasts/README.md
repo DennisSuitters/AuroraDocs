@@ -33,30 +33,22 @@ toasts.show('Saved', 'ok');
 Minified page files are `aurora-toasts.min.js` (with `aurora-toasts.min.js.map`) and
 `aurora-toasts.min.css`. The Toastr compatibility facade is `aurora-toastr.js`, with minified
 `aurora-toastr.min.js` and the ES module entry `aurora-toastr.mjs`. The package.json exports map
-exposes all of them. In AuroraDocs, `node build-min.mjs` rebuilds them and `node build-min.mjs --check`
-checks them; the package has no separate build script.
+exposes all of them. The source and shipped minified files are checked with
+`node build.mjs --check`; `node build.mjs` rebuilds them with the pinned minifiers.
 
 ## API
 
 `AuroraToasts.create(options)` returns a manager. The options are `position`, `max`, `timeOut`,
 `compact` (`true` uses smaller type and padding and moves the actions under the message, for narrow
 screens), `newestAtEdge` (put each new card at the corner edge and shift older cards inward; the
-default adds it on the inner side), `history` (recent cards kept for `history()`, 0 to 100, default
-20, 0 turns history off), `theme` (`'dark'` or `'hc'` selects a card theme), `direction`
+default adds it on the inner side), `theme` (`'dark'` or `'hc'` selects a card theme), `direction`
 (`'rtl'` makes each card right-to-left), `closeLabel` (the accessible label of the close button,
-default `'Close'`), `labels` (built-in text for `close`, `retry`, `undo`, `loading`, `success`,
-`error` and `count`; `{count}` is replaced by the repeat count), `container` (an element, selector,
-function that returns one, or shadow root that receives the stacks and live regions; the page body
-by default), `focusTarget` (where focus returns after a card button removes a card when no previous
-element is known), `cardVars` (CSS custom properties set on each card, such as
-`--aurora-toast-bg-ok` or `--aurora-font`), `onShow(card)` and `onClose(card, reason)`. A close
-reason is `timeout`, `close`, `escape`, `action`, `api`, `clear`, `trim` or `destroy`.
-
-`AuroraToasts.hub(options)` returns one shared manager for a name and container. A page can use it
-for page-level messages that share the corner stacks and live regions with editor managers. `hub`
-selects the name; the default is `'default'`. The first call makes and configures the manager;
-later calls for the same name and container return it unchanged, so one caller cannot reset
-another caller's options.
+default `'Close'`), `container` (an element, selector, function that returns one, or shadow root
+that receives the stacks and live regions; the page body by default), `focusTarget` (where focus
+returns after a card button removes a card when no previous element is known), `cardVars` (CSS
+custom properties set on each card, such as `--aurora-toast-bg-ok` or `--aurora-font`), `onShow(card)`
+and `onClose(card, reason)`. A close reason is `timeout`, `close`, `escape`, `action`, `api`,
+`clear`, `trim` or `destroy`.
 
 `timeOut` is a number for every kind, or an object with `ok`, `info`, `warning` and `error`.
 Omitted kinds use 4000 ms, except `error`, which stays until closed by default. A timeout passed to
@@ -64,25 +56,19 @@ Omitted kinds use 4000 ms, except `error`, which stays until closed by default. 
 
 | Method | What it does |
 | --- | --- |
-| `show(message, type?, timeout?, tag?, action?, cardOptions?)` | Shows a card and returns its element, or `null` when there is no document. `type` is `'ok'`, `'info'`, `'warning'` or `'error'`. `timeout` overrides the manager timeout; `0` keeps the card. A repeat of the same message in the same corner updates one card and adds a count without a second announcement; a `tag` replaces the card with that tag, its action and its timeout, and can move it to another corner. `action` is `{ label, onClick }`, `{ label, href }` or a list of them: each adds a button or safe link before Close, and a press dismisses the card and then calls `onClick(event, card)`. `cardOptions` overrides `position`, `compact`, `dismissible`, `pinned` and `priority` (`'low'`, `'normal'` or `'high'`) for that card; a repeat or tagged update keeps options the new call leaves out. |
-| `configure(options)` | Updates the manager options. Position, cap, timeout, order, history, labels, card variables and container changes reach the cards already on the page: cards move, a full corner trims, and a new timeout restarts the countdown. Theme, direction, close label and repeat counts repaint; other label changes apply to new cards. Focus stays in a card that moves. |
+| `show(message, type?, timeout?, tag?, action?)` | Shows a card and returns its element, or `null` when there is no document. `type` is `'ok'`, `'info'`, `'warning'` or `'error'`. `timeout` overrides the manager timeout; `0` keeps the card. A repeat of the same message in the same corner updates one card and adds a count without a second announcement; a `tag` replaces the card with that tag, its action and its timeout. `action` is `{ label, onClick }` or a list of them: each adds a button before Close, and a press dismisses the card and then calls `onClick(event, card)`. |
+| `configure(options)` | Updates the manager options. Position, cap, timeout, order, card variables and container changes reach the cards already on the page: cards move, a full corner trims, and a new timeout restarts the countdown. Theme, direction and close label repaint. Focus stays in a card that moves. |
 | `close(tag)` | Takes away the card with this tag or the element `show()` returned and returns `true` when one went. |
 | `clear()` | Takes away every card of this manager and returns how many went. |
 | `hold()` | Pauses every card of this manager, like a dialog or a page control that wants to stop the timer. |
 | `resume()` | Lets the cards of this manager run again with the time that was left. |
-| `history()` | Returns recent cards that left this manager, newest last: `text`, `type`, `tag`, `reason`, `at`, `timeout` and `action`. |
-| `clearHistory()` | Forgets the history list and returns how many records went. |
-| `replay(index)` | Shows a card again from the history list at that index and returns it. |
-| `promise(work, options?)` | Runs a promise or function with a pinned loading card, then the same tagged card shows success or error. Options: `tag`, `loading`, `success`, `error` (strings or functions), `type`, `timeOut`, `errorTimeOut`, `undo`, `undoLabel`, `retry`, `retryLabel` and `card`. An error card gets a Retry action when `work` is a function; a success card gets Undo when `undo` is given. |
 | `destroy()` | Takes away every card of this manager and leaves the toast layer. |
 
-The action, Close and Escape remove a focused card and return focus to the element that held it before, or to `focusTarget` when there was none. Pressing Escape on a focused card closes it. A focused card pauses its timer, and a timer that fires while focus is inside the card waits. A pinned card stays out of cap trimming, and `priority` drops low cards before normal cards, then normal before high. A card with `dismissible: false` hides its close button and ignores Escape; actions and API calls still close it. An action with an unsafe `href` stays a button. The history list keeps recent cards from all close reasons so a page can show them again.
+The action, Close and Escape remove a focused card and return focus to the element that held it before, or to `focusTarget` when there was none. Pressing Escape on a focused card closes it.
 
-Several actions on one card wrap under the message instead of running past the card edge; a long
-list scrolls inside the card. When a modal dialog opens, each stack moves into the topmost dialog
-so its buttons keep pointer and keyboard focus, and returns to the page when the dialog closes.
-The stacks use the safe-area insets for notches and home bars, and follow the visual viewport so a
-bottom stack moves above an on-screen keyboard.
+Several actions on one card wrap under the message instead of running past the card edge. When a
+modal dialog opens, each stack moves into the topmost dialog so its buttons keep pointer and
+keyboard focus, and returns to the page when the dialog closes.
 
 Managers that use the same corner share its stack. The cap of a shared corner is the smallest `max`
 of the managers that have cards there. A full corner drops the oldest card of the manager that holds
@@ -92,15 +78,14 @@ hidden live regions speak each message once: a polite `role="status"` region for
 an assertive `role="alert"` region for errors. Cards are inserted as text, never as HTML. The stack
 is a manual popover where the browser supports one, so its cards sit in the top layer above an open
 modal dialog; a new card raises the stack again. Old browsers keep the fixed position and its
-z-index. `history` is scoped to one manager; use `labels` to localise its count and helper actions.
+z-index.
 
 ## Toastr facade
 
 Load `aurora-toastr.js` after `aurora-toasts.js` to get a global `toastr` with the common Toastr
 calls: `success`, `info`, `warning`, `error`, `clear`, `close` and `destroy`. Its `options` object
 takes `positionClass` (`toast-top-right`, `toast-bottom-right`, `toast-top-left`,
-`toast-bottom-left`), `maxOpened` (or `max`), `timeOut`, `closeLabel`, `newestAtEdge`, `history`
-and `labels`. A `title`
+`toast-bottom-left`), `maxOpened` (or `max`), `timeOut`, `closeLabel` and `newestAtEdge`. A `title`
 argument is put before the message as `title: message`. A third `override` argument sets `timeOut`
 (a number or a per-kind object) for that call only.
 
