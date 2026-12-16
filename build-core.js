@@ -17,7 +17,16 @@ const LITE_OUT = path.join(__dirname, 'dist', 'auroradocs.lite.js');
 const FULL_OUT = path.join(__dirname, 'dist', 'auroradocs.full.js');
 const PLUGINS = path.join(__dirname, 'plugins');
 const MANIFEST = path.join(PLUGINS, 'manifest.json');
-const VENDOR_TOASTS = path.join(__dirname, 'vendors', 'aurora-toasts', 'aurora-toasts.js');
+function resolveToastsRoot() {
+  const candidates = [process.env.AURORA_TOASTS, path.join(__dirname, '..', 'AuroraToasts'), '/var/www/AuroraToasts'];
+  for (const candidate of candidates) {
+    if (candidate && fs.existsSync(path.join(candidate, 'dist', 'auroratoasts.min.js'))) return candidate;
+  }
+  return path.join(__dirname, '..', 'AuroraToasts');
+}
+const TOASTS_ROOT = resolveToastsRoot();
+const VENDOR_TOASTS = path.join(TOASTS_ROOT, 'dist', 'auroratoasts.min.js');
+const VENDOR_TOASTS_LABEL = path.relative(__dirname, VENDOR_TOASTS).split(path.sep).join('/');
 
 // Order matters. Keep auroradocs first; the rest attach helpers to AuroraDocs. The sanitiser's
 // policy is generated into js/aurora-sanitize.js from sanitizer/rules.json by build-sanitize.js.
@@ -75,13 +84,13 @@ function concatCore(names) {
 }
 
 const body = concatCore(CORE);
-// The standalone toast project ships inside every core build, so an editor with `toasts: true`
-// needs no extra script beside the core.
+// Every core build consumes the built toast script from the standalone AuroraToasts project, so an
+// editor with `toasts: true` needs no extra script beside the core.
 if (!fs.existsSync(VENDOR_TOASTS)) {
-  console.error('build-core: missing vendors/aurora-toasts/aurora-toasts.js');
+  console.error('build-core: missing ' + VENDOR_TOASTS_LABEL + ' (run npm run build in AuroraToasts)');
   process.exit(1);
 }
-const vendorBody = '\n/* ===== vendors/aurora-toasts/aurora-toasts.js ===== */\n'
+const vendorBody = '\n/* ===== ' + VENDOR_TOASTS_LABEL + ' ===== */\n'
   + fs.readFileSync(VENDOR_TOASTS, 'utf8') + '\n';
 // `main`/`require` point here, so a CommonJS consumer must get the constructor, not the namespace
 // object the IIFE writes. The guard keeps the file a plain browser script.

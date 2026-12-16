@@ -8,13 +8,18 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { ROOT } from './compressed-size.mjs';
 import { pluginFiles } from './plugin-files.mjs';
+import { TOASTS_ROOT, toastPath } from './toasts-project.mjs';
 
 export const STAMP = 'build-stamp.json';
 
 function hash(files) {
   const h = crypto.createHash('sha256');
   for (const file of files) {
-    h.update(path.relative(ROOT, file));
+    const rel = path.relative(ROOT, file);
+    const label = rel.startsWith('..')
+      ? 'AuroraToasts/' + path.relative(TOASTS_ROOT, file).split(path.sep).join('/')
+      : rel.split(path.sep).join('/');
+    h.update(label);
     h.update('\0');
     h.update(fs.readFileSync(file));
     h.update('\0');
@@ -30,8 +35,8 @@ function list(dir, re) {
 
 /** Every input build-core, build-min and build-sanitize read for this distribution. */
 export function sourceFingerprint() {
-  const toastsJs = path.join(ROOT, 'vendors', 'aurora-toasts', 'aurora-toasts.js');
-  const toastsCss = path.join(ROOT, 'vendors', 'aurora-toasts', 'aurora-toasts.css');
+  const toastsJs = toastPath('dist', 'auroratoasts.min.js');
+  const toastsCss = toastPath('dist', 'auroratoasts.min.css');
   return {
     core: hash(list('js', /\.js$/).concat([toastsJs])),
     plugins: hash(pluginFiles(ROOT).map((f) => path.join(ROOT, 'plugins', f))),

@@ -79,8 +79,8 @@ defaults therefore sit on `:root`, and each card copies its editor's theme class
 corner. CSS variables passed to `setTheme('custom', styles)` whose names match the card tokens in
 the table below (for example `--aurora-toast-bg-ok`) or name `--aurora-font` are also set on that
 editor's cards, so a custom theme can colour them without a page stylesheet. The card styles live in
-`vendors/aurora-toasts/aurora-toasts.css`: `css/auroradocs.css` imports that file, and the minified
-stylesheet carries it inline.
+the sibling `AuroraToasts` project at `../AuroraToasts/dist/auroratoasts.min.css`: `css/auroradocs.css` imports
+that file, and the minified stylesheet carries it inline.
 
 | Variable | What it controls | Default |
 | --- | --- | --- |
@@ -91,6 +91,22 @@ stylesheet carries it inline.
 | `--aurora-toast-bg-warning` | Fill of a warning card | `#f0a020` (dark `#d6921a`, HC `#ffe600`) |
 | `--aurora-toast-fg-warning` | Text on a warning card | `#1d1f23` (HC `#000000`) |
 | `--aurora-toast-bg-error` | Fill of an error card | `#a32a24` (dark `#8a221d`, HC `#7f1d1d`) |
+| `--aurora-toast-close-hover-bg` | Close button fill on hover or focus | `rgba(255, 255, 255, .18)` |
+| `--aurora-toast-close-hover-bg-warning` | Close button fill on hover or focus of a warning card | `rgba(0, 0, 0, .12)` |
+| `--aurora-toast-progress-color` | Countdown line colour | `currentColor` |
+| `--aurora-toast-progress-opacity` | Countdown line opacity | `.35` |
+| `--aurora-toast-font-size` | Card text size | `15px` |
+| `--aurora-toast-line-height` | Card line height | `1.5` |
+| `--aurora-toast-padding-block` | Card top and bottom padding | `14px` |
+| `--aurora-toast-padding-inline-start` | Card start padding, on the icon side | `16px` |
+| `--aurora-toast-padding-inline-end` | Card end padding, on the close side | `44px` |
+| `--aurora-toast-compact-font-size` | Compact card text size | `14px` |
+| `--aurora-toast-compact-line-height` | Compact card line height | `1.45` |
+| `--aurora-toast-compact-padding-block` | Compact card top and bottom padding | `11px` |
+| `--aurora-toast-compact-padding-inline-start` | Compact card start padding | `14px` |
+| `--aurora-toast-compact-padding-inline-end` | Compact card end padding | `40px` |
+| `--aurora-toast-touch-padding-inline-end` | Card end padding on a coarse pointer | `50px` |
+| `--aurora-toast-compact-touch-padding-inline-end` | Compact card end padding on a coarse pointer | `52px` |
 | `--aurora-toast-width` | Widest card stack | `360px` |
 | `--aurora-toast-offset` | Gap of each stack from the window edges | `12px` (`8px` at phone width) |
 | `--aurora-toast-gap` | Space between cards in a stack | `8px` |

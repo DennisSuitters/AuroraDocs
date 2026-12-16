@@ -57,10 +57,7 @@ try {
     'dist/auroradocs.lite.min.js', 'dist/auroradocs.full.min.js', 'dist/auroradocs.min.css',
     'css/auroradocs.css', 'icons/bold.svg', 'lang/en.json', 'lang/_template.json',
     'plugins/blocks/content/index.json', 'plugins/templates/content/index.json', 'plugins/manifest.json',
-    'vendor/fm.d.ts', 'vendors/aurora-toasts/aurora-toasts.js',
-    'vendors/aurora-toasts/aurora-toasts.min.js', 'vendors/aurora-toasts/aurora-toasts.min.css',
-    'vendors/aurora-toasts/aurora-toastr.js', 'vendors/aurora-toasts/aurora-toastr.mjs',
-    'vendors/aurora-toasts/aurora-toastr.min.js',
+    'vendor/fm.d.ts',
     'index.d.ts', 'docs/API.md', 'README.md', 'CHANGELOG.md', 'LICENSE'
   ];
   const absent = required.filter((f) => !listed.has(f));
@@ -98,8 +95,7 @@ try {
     const targets = ${JSON.stringify(['auroradocs', 'auroradocs/css/auroradocs.css', 'auroradocs/icons/bold.svg',
       'auroradocs/plugins/footnotes/aurora-footnotes.min.js', 'auroradocs/lang/en.json',
       'auroradocs/plugins/blocks/content/index.json', 'auroradocs/plugins/templates/content/index.json',
-      'auroradocs/plugins/manifest.schema.json', 'auroradocs/vendor/fm.d.ts',
-      'auroradocs/vendors/aurora-toasts/aurora-toasts.js', ...pluginSubpaths])};
+      'auroradocs/plugins/manifest.schema.json', 'auroradocs/vendor/fm.d.ts', ...pluginSubpaths])};
     const out = {};
     for (const t of targets) { const p = req.resolve(t); out[t] = require('fs').existsSync(p) && p.includes('node_modules'); }
     console.log(JSON.stringify(out));

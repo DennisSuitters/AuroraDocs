@@ -12,8 +12,7 @@
     "dist/*",
     "plugins/**/*",
     "sw/*",
-    "sanitizer/*",
-    "vendors/**/*"
+    "sanitizer/*"
   ],
   "unpkg": "dist/auroradocs.min.js",
   "jsdelivr": "dist/auroradocs.min.js",
@@ -160,7 +159,6 @@
     "./icons/*": "./icons/*",
     "./sanitizer/*": "./sanitizer/*",
     "./vendor/*": "./vendor/*",
-    "./vendors/*": "./vendors/*",
     "./package.json": "./package.json"
   },
   "engines": {
@@ -180,7 +178,6 @@
     "sw/",
     "sanitizer/",
     "vendor/",
-    "vendors/",
     "docs/",
     "index.d.ts",
     "README.md",
@@ -208,8 +205,8 @@
     "docs:pages": "node scripts/docs-page-list.mjs --write",
     "docs:origin": "node build-docs.mjs --origin",
     "builder": "node scripts/build-builder.mjs",
-    "serve": "python3 -m http.server 8080 --bind 127.0.0.1",
-    "serve:php": "php -S 127.0.0.1:8080",
+    "serve": "node scripts/serve.mjs",
+    "serve:php": "php -S 127.0.0.1:8080 scripts/serve.php",
     "typecheck": "node test/types.mjs",
     "release": "node scripts/release.mjs",
     "test": "bash test/run-all.sh",

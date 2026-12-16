@@ -1,7 +1,7 @@
 // Type-level usage of the public API. `npm run typecheck` compiles this with tsc --strict.
 import AuroraDocs, { AuroraDocs as Named, AuroraPlugin, AuroraPasteContext } from '../index';
-import AuroraToasts, { AuroraToastManager } from '../vendors/aurora-toasts/index';
-import toastr, { AuroraToastr } from '../vendors/aurora-toasts/toastr';
+import AuroraToasts, { AuroraToastManager } from '../../AuroraToasts/index';
+import toastr, { AuroraToastr } from '../../AuroraToasts/toastr';
 
 const editor: AuroraDocs = await AuroraDocs.create('#editor', {
   theme: 'dark',
@@ -68,7 +68,7 @@ const card = editor.notify('Saved.', 'ok', 2000, 'save', {
 if (card) card.setAttribute('data-seen', '1');
 const closed: boolean = editor.closeToast('save');
 editor.configureToasts({
-  newestAtEdge: true, compact: true, max: 3, history: 10, container: null,
+  newestAtEdge: true, compact: true, max: 3, history: 10, container: null, hub: 'docs-hub',
   labels: { close: 'Dismiss', count: '{count} times' },
   onClose: (card, reason) => { card.id = reason; }
 });
@@ -95,10 +95,18 @@ const sharedPromise: Promise<number> = sharedToasts.promise(Promise.resolve(3), 
 sharedPromise.then((value) => value.toFixed(0));
 sharedToasts.show('Saved', 'ok', 0, 'save', { label: 'Docs', href: 'https://example.com/docs' }, { priority: 'high' });
 sharedToasts.history()[0]?.text?.toUpperCase();
+sharedToasts.release();
 const toastrClient: AuroraToastr = toastr;
 toastrClient.options.history = 4;
 toastrClient.options.labels = { close: 'Dismiss', retry: 'Again' };
-toastrClient.success('Saved', 'Draft');
+toastrClient.options.onShown = (card) => { card.setAttribute('data-shown', '1'); };
+toastrClient.options.onHidden = (card, reason) => { card.setAttribute('data-hidden', reason || ''); };
+toastrClient.options.onClick = (event) => { event.preventDefault(); };
+toastrClient.success('Saved', 'Draft', {
+  onShown: (card) => { card.setAttribute('data-per-call', '1'); },
+  onHidden: (card, reason) => { card.setAttribute('data-reason', reason || ''); },
+  onClick: (event) => { event.stopPropagation(); }
+});
 closed.valueOf();
 const cleared: number = editor.clearToasts();
 cleared.toFixed(0);

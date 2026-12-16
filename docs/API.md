@@ -183,15 +183,15 @@ These are the methods on an editor instance, grouped by what they act on:
 | `setMode(mode)` |  | `'wysiwyg'` or `'code'`. |
 | `isCodeView()` | boolean | True while the code view is showing. |
 | `notify(message, type?, timeout?, tag?, action?, cardOptions?)` | element or nothing | Shows a message in the status bar, or as a corner card when `toasts` is on, and returns that card. `type` is `'ok'`, `'info'`, `'warning'` or `'error'`. A `tag` replaces the card with the same tag, so a working card becomes its result. A repeat adds a count on the card. `action` is `{ label, onClick, href, target, rel }` or a list of them: each adds a button or safe link before Close, and a press dismisses the card and then calls `onClick(event, card)`. `cardOptions` overrides `position`, `compact`, `dismissible`, `pinned` and `priority` (`'low'`, `'normal'` or `'high'`) for that card. |
-| `configureToasts(options?)` |  | Changes the toast options at run time and applies them to the cards already on the page. Accepts `position`, `max`, `timeOut`, `compact`, `newestAtEdge`, `history`, `labels`, `closeLabel`, `container` (`null` returns to the body), `onShow` and `onClose` (`null` clears a callback). |
+| `configureToasts(options?)` |  | Changes the toast options at run time and applies them to the cards already on the page. Accepts `position`, `max`, `timeOut`, `compact`, `newestAtEdge`, `history`, `labels`, `closeLabel`, `container` (`null` returns to the body), `hub`, `onShow` and `onClose` (`null` clears a callback). A hub change releases the old hub use and adopts the new one. |
 | `closeToast(tag)` | boolean | Takes away the card with this tag or the card element returned by `notify()` and returns `true` when one went. |
 | `clearToasts()` | number | Takes away every toast of this editor at once and returns how many went. |
 | `pauseToasts()` | boolean | Pauses every toast of this editor, including cards that come later, and returns `true`. |
 | `resumeToasts()` | boolean | Lets the toasts of this editor run again with the time that was left and returns `true`. A dialog that is still open keeps them held. |
-| `toastHistory()` | array | Returns recent cards that left this editor, newest last. Each record has `text`, `type`, `tag`, `reason`, `at`, `timeout` and `action`. |
+| `toastHistory()` | array | Returns copies of recent cards that left this editor, newest last. Each record has `text`, `type`, `tag`, `reason`, `at`, `timeout` and plain `action` data (`label`, `href`, `target`, `rel`; no callbacks). `destroy()` clears the list. |
 | `clearToastHistory()` | number | Clears the history list and returns how many records went. |
 | `replayToast(index)` | element or null | Shows a card again from the history list at that index and returns it. |
-| `runWithToast(work, options?)` | Promise | Runs a promise or function with a pinned loading card, then the same tagged card shows a success or error card. Options: `tag`, `loading`, `success`, `error`, `type`, `timeOut`, `errorTimeOut`, `undo`, `undoLabel`, `retry`, `retryLabel` and `card` (per-card options). An error card gets Retry when `work` is a function; a success card gets Undo when `undo` is given. Without `toasts`, runs `work` and skips cards. |
+| `runWithToast(work, options?)` | Promise | Runs a promise or function with a pinned loading card, then the same tagged card shows a success or error card. Options: `tag`, `loading`, `success`, `error`, `type`, `timeOut`, `errorTimeOut`, `undo`, `undoLabel`, `retry`, `retryLabel` and `card` (per-card options). An error card gets Retry when `work` is a function; a success card gets Undo when `undo` is given. Without `toasts`, runs `work` and skips cards. A late result is ignored after the card closes, clears, is destroyed or its tag changes. |
 | `setStatus(side, content)` |  | Sets the left or right status slot. |
 | `lockStatus(owner)` |  | Stops notifications overwriting a plugin's status output. |
 | `setReadOnly(on)` / `isReadOnly()` |  | Read-only mode. |
@@ -814,7 +814,7 @@ When the panel runs out of width, whole groups move into a **More** flyout rathe
   actions over a link on a fine pointer. Set either to `false` to turn it off. The bottom bar respects
   `env(safe-area-inset-bottom)`. Set `ribbon: { autoMinimize: true }` to start a ribbon collapsed on
   a phone-width viewport, leaving the tab strip visible. With `toasts: true` (or
-  `{ position, max, timeOut, compact, container, newestAtEdge, history, labels, closeLabel, onShow, onClose }`)
+  `{ position, max, timeOut, compact, container, hub, newestAtEdge, history, labels, closeLabel, onShow, onClose }`)
   the messages from `notify()` appear as corner cards in the Toastr style instead of in the status
   bar: a coloured card with an icon, a close button and a timeout, up to `max` at a time, and `max`
   stops at 6 so a loop cannot bury the page. `position` is `'top-right'` (the default),
@@ -823,12 +823,14 @@ When the panel runs out of width, whole groups move into a **More** flyout rathe
   new card goes on the inner side. `history` keeps recent cards (`toastHistory()`, `replayToast()`
   and `clearToastHistory()`); `labels` and `closeLabel` localise built-in text and counts.
   `onShow(card)` runs after a new card is added, and `onClose(card, reason)` runs when one leaves
-  (`timeout`, `close`, `escape`, `action`, `api`, `clear`, `trim` or `destroy`).
+  (`timeout`, `close`, `escape`, `action`, `api`, `clear`, `trim` or `destroy`). History keeps plain
+action data and returns copies; `destroy()` clears it. A late `runWithToast()` result is ignored
+after close, clear, destroy or a replaced tag.
   `configureToasts(options)` applies option changes to live cards. The stack is a manual popover
   where supported, so cards sit above an open modal dialog. Message line breaks are kept, and
-  custom theme variables for toast cards also style them. The cards come from the bundled
-  `vendors/aurora-toasts` project, so the page needs no jQuery. A page that loads the separate `js/`
-  files adds `vendors/aurora-toasts/aurora-toasts.js` before `js/aurora-ui.js`. Each corner has its own stack, and editors that
+  custom theme variables for toast cards also style them. The cards come from the standalone
+  AuroraToasts project beside this one, so the page needs no jQuery. A page that loads the separate `js/`
+  files adds `../AuroraToasts/dist/auroratoasts.min.js` before `js/aurora-ui.js`. Each corner has its own stack, and editors that
   use the same corner share it: an editor in another corner cannot move or drop another editor's
   cards, and `max` counts the cards in one corner; a shared corner keeps the smallest `max` of the
   editors that have cards there. When that corner is full, the editor that holds the most cards in
@@ -839,9 +841,10 @@ When the panel runs out of width, whole groups move into a **More** flyout rathe
   shares, and existing cards repaint when the theme, direction, close label or repeat count
   changes; other label changes apply to new cards. A changed corner, cap or timeout moves or
   re-arms them. `container` puts the stacks and live regions in a chosen element,
-  selector, function that returns one, or shadow root instead of the page body. The stacks respect
-  safe-area insets and follow the visual viewport, so a bottom stack moves above an on-screen
-  keyboard. The countdown stops while the tab is hidden, while the pointer hovers the card or the
+  selector, function that returns one, or shadow root instead of the page body; removing that
+  container or shadow host clears its cards, stacks and live regions, and the next card uses the
+  page body. The stacks respect safe-area insets, follow the visual viewport so a bottom stack
+  moves above an on-screen keyboard, and follow rotation or resize. The countdown stops while the tab is hidden, while the pointer hovers the card or the
   keyboard is on it, and while one of the editor's dialogs is open (a tap on a touch screen does
   not hold it), and `pauseToasts()` and `resumeToasts()` give a page control the same hold. A
   focused card never times out or leaves through a cap. A message that arrives in the background
@@ -850,7 +853,8 @@ When the panel runs out of width, whole groups move into a **More** flyout rathe
   half the visible page and scrolls its own cards so two full corners never meet. A screen reader
   hears each message once: a polite status region holds normal messages and an assertive alert
   region holds errors, each with a line per message so two in the same moment are both spoken and
-  neither interrupts a message already being read. The stack is the first element of its container
+  neither interrupts a message already being read; mixed normal and error messages keep their own
+  region and order. The stack is the first element of its container
   (`<body>` by default), so a keyboard reaches the close button before the editor, which keeps Tab
   for indentation; a message never takes focus. An action button, safe link, Close or Escape on a
   focused card removes it and returns focus to the element that held it before, or to the editor.
@@ -859,7 +863,13 @@ When the panel runs out of width, whole groups move into a **More** flyout rathe
   at the right and the close button ends it at the left, whatever direction the page around it has.
   `AuroraToasts.hub(options)` returns one shared manager for a name and container, so a page can
   send page-level messages through the same stacks and live regions as the editors. The first call
-  configures it; later calls with the same name and container return it unchanged.
+  configures it; later calls with the same name and container return it unchanged. Editors with
+  the same `hub` and container share it: `destroy()` releases only that editor's use, and the hub
+  goes away on the last release or hub change. An editor that joins an existing hub keeps its
+  first-call options; only a hub change gives it a fresh manager, and separate hubs keep separate
+  history. The Toastr
+  facade (`aurora-toastr.js`) accepts `onShown`, `onHidden` and `onClick` globally or per call
+  through all four entries (global, CommonJS, ES module and minified).
 
   A repeat of the same message from the same editor in the same corner is one card: it restarts its
   own countdown, shows a small count now and does not speak again instead of stacking. A `tag`

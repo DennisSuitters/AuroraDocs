@@ -3,12 +3,13 @@
 // The theming page lists every custom property the editor reads or sets. That list is easy to get
 // wrong in both directions: a new --aurora-* property ships undocumented, or the page keeps a
 // property that was removed. This check compares the page's table rows with the tokens actually
-// present in css/, js/ and vendors/.
+// present in css/, js/ and the sibling AuroraToasts project.
 //
 //   node test/docs-tokens.mjs
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { toastPath } from '../scripts/toasts-project.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -30,12 +31,13 @@ function filesUnder(dir, re) {
   walk(dir);
   return out;
 }
-const styleFiles = filesUnder('css', /\.css$/).concat(filesUnder('vendors', /\.css$/));
-const scriptFiles = filesUnder('js', /\.js$/).concat(filesUnder('vendors', /\.js$/));
+const styleFiles = filesUnder('css', /\.css$/).map((file) => path.join(ROOT, file));
+const scriptFiles = filesUnder('js', /\.js$/).map((file) => path.join(ROOT, file));
+const toastFiles = ['auroratoasts.css', 'auroratoasts.js'].map((name) => toastPath(name));
 
 const codeTokens = new Set();
-for (const file of [...styleFiles, ...scriptFiles]) {
-  for (const token of tokensIn(read(file))) codeTokens.add(token);
+for (const file of [...styleFiles, ...scriptFiles, ...toastFiles]) {
+  for (const token of tokensIn(fs.readFileSync(file, 'utf8'))) codeTokens.add(token);
 }
 
 const page = read('docs/THEMING.md');
@@ -61,10 +63,10 @@ const check = (name, list, detail) => {
   for (const token of list) console.log('      ' + token + (detail ? ' — ' + detail : ''));
 };
 
-check('every --aurora-* property in css/, js/ and vendors/ has a table row in docs/THEMING.md', missing,
+check('every --aurora-* property in css/, js/ and AuroraToasts/ has a table row in docs/THEMING.md', missing,
   'add it to the right group table, with what it controls and its default');
-check('every --aurora-* property on docs/THEMING.md exists in css/, js/ or vendors/', unknown,
-  'remove the row, or define the property in css/, js/ or vendors/');
+check('every --aurora-* property on docs/THEMING.md exists in css/, js/ or AuroraToasts/', unknown,
+  'remove the row, or define the property in css/, js/ or AuroraToasts/');
 
 console.log(`${documented.size}/${codeTokens.size} theming tokens documented`);
 process.exit(failures === 0 ? 0 : 1);

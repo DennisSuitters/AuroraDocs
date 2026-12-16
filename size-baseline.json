@@ -10,79 +10,79 @@
   },
   "artifacts": {
     "dist/auroradocs.min.js": {
-      "raw": 327884,
-      "gzip": 91729,
-      "gzip6": 92137,
-      "brotli": 75926,
-      "brotli9": 81729
+      "raw": 332383,
+      "gzip": 93129,
+      "gzip6": 93528,
+      "brotli": 77018,
+      "brotli9": 82983
     },
     "dist/auroradocs.lite.min.js": {
-      "raw": 309954,
-      "gzip": 86992,
-      "gzip6": 87360,
-      "brotli": 72101,
-      "brotli9": 77554
+      "raw": 314453,
+      "gzip": 88389,
+      "gzip6": 88752,
+      "brotli": 73162,
+      "brotli9": 78799
     },
     "dist/auroradocs.full.min.js": {
-      "raw": 834092,
-      "gzip": 241421,
-      "gzip6": 242293,
-      "brotli": 193167,
-      "brotli9": 208422
+      "raw": 838591,
+      "gzip": 242809,
+      "gzip6": 243678,
+      "brotli": 194199,
+      "brotli9": 209609
     },
     "dist/auroradocs.min.css": {
-      "raw": 115470,
-      "gzip": 18754,
-      "gzip6": 18974,
-      "brotli": 15973,
-      "brotli9": 17061
+      "raw": 118041,
+      "gzip": 19082,
+      "gzip6": 19306,
+      "brotli": 16282,
+      "brotli9": 17391
     },
     "dist/auroradocs.js": {
-      "raw": 652931,
-      "gzip": 174152,
-      "gzip6": 174717,
-      "brotli": 139557,
-      "brotli9": 152612
+      "raw": 630776,
+      "gzip": 169781,
+      "gzip6": 170333,
+      "brotli": 137383,
+      "brotli9": 149903
     },
     "dist/auroradocs.esm.js": {
-      "raw": 652878,
-      "gzip": 174137,
-      "gzip6": 174703,
-      "brotli": 139567,
-      "brotli9": 152642
+      "raw": 630723,
+      "gzip": 169765,
+      "gzip6": 170319,
+      "brotli": 137410,
+      "brotli9": 149923
     },
     "dist/auroradocs.lite.js": {
-      "raw": 618528,
-      "gzip": 166099,
-      "gzip6": 166600,
-      "brotli": 133244,
-      "brotli9": 145574
+      "raw": 596373,
+      "gzip": 161743,
+      "gzip6": 162236,
+      "brotli": 131066,
+      "brotli9": 142827
     },
     "dist/auroradocs.full.js": {
-      "raw": 1643527,
-      "gzip": 428200,
-      "gzip6": 429973,
-      "brotli": 329684,
-      "brotli9": 363874
+      "raw": 1621372,
+      "gzip": 423847,
+      "gzip6": 425609,
+      "brotli": 327564,
+      "brotli9": 361207
     }
   },
   "modules": {
-    "js/auroradocs.js": 23006,
-    "js/aurora-sanitize.js": 2641,
-    "js/aurora-format.js": 2551,
-    "js/aurora-tables.js": 3246,
-    "js/aurora-col-resize.js": 744,
-    "js/aurora-search.js": 1465,
-    "js/aurora-wordcount.js": 315,
-    "js/aurora-image-resize.js": 1420,
-    "js/aurora-image-slots.js": 664,
+    "js/auroradocs.js": 22939,
+    "js/aurora-sanitize.js": 2592,
+    "js/aurora-format.js": 2440,
+    "js/aurora-tables.js": 3228,
+    "js/aurora-col-resize.js": 713,
+    "js/aurora-search.js": 1482,
+    "js/aurora-wordcount.js": 331,
+    "js/aurora-image-resize.js": 1389,
+    "js/aurora-image-slots.js": 801,
     "js/aurora-alt-prompt.js": 464,
-    "js/aurora-ui.js": 18416,
-    "js/aurora-modals.js": 7304,
-    "js/aurora-commands.js": 1090,
-    "js/aurora-extras.js": 6050,
-    "js/aurora-field.js": 458,
-    "js/aurora-diff.js": 516
+    "js/aurora-ui.js": 18557,
+    "js/aurora-modals.js": 7230,
+    "js/aurora-commands.js": 1008,
+    "js/aurora-extras.js": 6054,
+    "js/aurora-field.js": 428,
+    "js/aurora-diff.js": 476
   },
   "plugins": {
     "a11y-check/aurora-a11y-check.js": {
@@ -394,25 +394,25 @@
   "pages": {
     "playground.html": {
       "files": 35,
-      "raw": 683811,
-      "gzip": 199036,
-      "brotli": 170040
+      "raw": 690881,
+      "gzip": 200764,
+      "brotli": 171441
     }
   },
   "configs": {
     "core": {
       "files": 2,
-      "raw": 443354,
-      "gzip": 110483,
-      "brotli": 91899,
-      "wire": 111083
+      "raw": 450424,
+      "gzip": 112211,
+      "brotli": 93300,
+      "wire": 112811
     },
     "common": {
       "files": 9,
-      "raw": 561515,
-      "gzip": 150386,
-      "brotli": 127381,
-      "wire": 153086
+      "raw": 568585,
+      "gzip": 152114,
+      "brotli": 128782,
+      "wire": 154814
     }
   }
 }
