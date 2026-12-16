@@ -1,6 +1,6 @@
 {
   "name": "aurora-toasts",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "Standalone corner toast cards in the Toastr style. No dependencies.",
   "license": "MIT",
   "author": "AuroraDocs contributors",
@@ -17,9 +17,11 @@
     },
     "./toastr": {
       "types": "./toastr.d.ts",
+      "import": "./aurora-toastr.mjs",
       "require": "./aurora-toastr.js",
       "default": "./aurora-toastr.js"
     },
+    "./toastr.mjs": "./aurora-toastr.mjs",
     "./toastr.js": "./aurora-toastr.js",
     "./style.css": "./aurora-toasts.css",
     "./style.min.css": "./aurora-toasts.min.css",
@@ -37,14 +39,20 @@
     "aurora-toasts.min.js.map",
     "aurora-toasts.min.css",
     "aurora-toastr.js",
+    "aurora-toastr.mjs",
     "aurora-toastr.min.js",
     "toastr.d.ts",
     "index.d.ts",
-    "README.md"
+    "README.md",
+    "build.mjs"
   ],
   "keywords": [
     "toast",
     "notification",
     "toastr"
-  ]
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs --check"
+  }
 }

@@ -4,7 +4,7 @@
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 88.6,
+        "ceiling": 89.5,
         "floor": 1.5,
         "history": [
           {
@@ -221,11 +221,17 @@
             "ceiling": 88.6,
             "measured": 86.2,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 89.5,
+            "measured": 87.1,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       },
       "brotli": {
-        "ceiling": 72.4,
+        "ceiling": 73.4,
         "floor": 0.2,
         "history": [
           {
@@ -418,11 +424,17 @@
             "ceiling": 72.4,
             "measured": 71.3,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 73.4,
+            "measured": 72.3,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       },
       "raw": {
-        "ceiling": 311.7,
+        "ceiling": 315.4,
         "floor": 2,
         "history": [
           {
@@ -753,11 +765,17 @@
             "ceiling": 311.7,
             "measured": 308.8,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 315.4,
+            "measured": 312.5,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 78.6,
+        "ceiling": 79.6,
         "floor": 1,
         "history": [
           {
@@ -956,6 +974,12 @@
             "ceiling": 78.6,
             "measured": 76.7,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 79.6,
+            "measured": 77.7,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       }
@@ -963,7 +987,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 83.5,
+        "ceiling": 84.6,
         "floor": 1,
         "history": [
           {
@@ -1174,11 +1198,17 @@
             "ceiling": 83.5,
             "measured": 81.6,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 84.6,
+            "measured": 82.7,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       },
       "brotli": {
-        "ceiling": 68.9,
+        "ceiling": 69.8,
         "floor": 0.5,
         "history": [
           {
@@ -1341,11 +1371,17 @@
             "ceiling": 68.9,
             "measured": 67.5,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 69.8,
+            "measured": 68.4,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       },
       "raw": {
-        "ceiling": 293.7,
+        "ceiling": 297.4,
         "floor": 1.5,
         "history": [
           {
@@ -1670,11 +1706,17 @@
             "ceiling": 293.7,
             "measured": 291.3,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 297.4,
+            "measured": 295,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 74.35,
+        "ceiling": 75.35,
         "floor": 0.75,
         "history": [
           {
@@ -1855,6 +1897,12 @@
             "ceiling": 74.35,
             "measured": 72.7,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 75.35,
+            "measured": 73.7,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       }
@@ -1862,7 +1910,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 235.3,
+        "ceiling": 236.4,
         "floor": 2,
         "history": [
           {
@@ -2193,11 +2241,17 @@
             "ceiling": 235.3,
             "measured": 232.4,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 236.4,
+            "measured": 233.5,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       },
       "brotli": {
-        "ceiling": 188.7,
+        "ceiling": 189.8,
         "floor": 2,
         "history": [
           {
@@ -2498,11 +2552,17 @@
             "ceiling": 188.7,
             "measured": 185.8,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 189.8,
+            "measured": 186.9,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       },
       "raw": {
-        "ceiling": 808,
+        "ceiling": 811.8,
         "floor": 4,
         "history": [
           {
@@ -2965,11 +3025,17 @@
             "ceiling": 808,
             "measured": 803.1,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 811.8,
+            "measured": 806.9,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 203.4,
+        "ceiling": 204.4,
         "floor": 2,
         "history": [
           {
@@ -3258,6 +3324,12 @@
             "ceiling": 203.4,
             "measured": 200.5,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 204.4,
+            "measured": 201.5,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       }
@@ -3425,7 +3497,7 @@
         ]
       },
       "raw": {
-        "ceiling": 112,
+        "ceiling": 113.6,
         "floor": 1,
         "history": [
           {
@@ -3594,6 +3666,12 @@
             "ceiling": 112,
             "measured": 110.1,
             "reason": "toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 113.6,
+            "measured": 111.7,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       },
@@ -3672,7 +3750,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 166,
+        "ceiling": 168.5,
         "floor": 1,
         "history": [
           {
@@ -3973,11 +4051,17 @@
             "ceiling": 166,
             "measured": 164.1,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 168.5,
+            "measured": 166.6,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       },
       "brotli": {
-        "ceiling": 133.6,
+        "ceiling": 135.5,
         "floor": 1,
         "history": [
           {
@@ -4254,11 +4338,17 @@
             "ceiling": 133.6,
             "measured": 131.7,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 135.5,
+            "measured": 133.6,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       },
       "raw": {
-        "ceiling": 617.6,
+        "ceiling": 626.8,
         "floor": 2,
         "history": [
           {
@@ -4715,11 +4805,17 @@
             "ceiling": 617.6,
             "measured": 614.7,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 626.8,
+            "measured": 623.9,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 145.8,
+        "ceiling": 147.9,
         "floor": 1,
         "history": [
           {
@@ -5014,6 +5110,12 @@
             "ceiling": 145.8,
             "measured": 143.9,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 147.9,
+            "measured": 146,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       }
@@ -5021,7 +5123,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 165.9,
+        "ceiling": 168.4,
         "floor": 1,
         "history": [
           {
@@ -5316,11 +5418,17 @@
             "ceiling": 165.9,
             "measured": 164,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 168.4,
+            "measured": 166.5,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       },
       "brotli": {
-        "ceiling": 133.6,
+        "ceiling": 135.5,
         "floor": 1,
         "history": [
           {
@@ -5603,11 +5711,17 @@
             "ceiling": 133.6,
             "measured": 131.7,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 135.5,
+            "measured": 133.6,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       },
       "raw": {
-        "ceiling": 617.6,
+        "ceiling": 626.8,
         "floor": 2,
         "history": [
           {
@@ -6088,11 +6202,17 @@
             "ceiling": 617.6,
             "measured": 614.7,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 626.8,
+            "measured": 623.9,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 145.8,
+        "ceiling": 148,
         "floor": 1,
         "history": [
           {
@@ -6387,6 +6507,12 @@
             "ceiling": 145.8,
             "measured": 143.9,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 148,
+            "measured": 146.1,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       }
@@ -6394,7 +6520,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 158.1,
+        "ceiling": 160.6,
         "floor": 1,
         "history": [
           {
@@ -6695,11 +6821,17 @@
             "ceiling": 158.1,
             "measured": 156.2,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 160.6,
+            "measured": 158.7,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       },
       "brotli": {
-        "ceiling": 127.4,
+        "ceiling": 129.3,
         "floor": 1,
         "history": [
           {
@@ -6988,11 +7120,17 @@
             "ceiling": 127.4,
             "measured": 125.5,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 129.3,
+            "measured": 127.4,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       },
       "raw": {
-        "ceiling": 584,
+        "ceiling": 593.2,
         "floor": 2,
         "history": [
           {
@@ -7479,11 +7617,17 @@
             "ceiling": 584,
             "measured": 581.1,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 593.2,
+            "measured": 590.3,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 139,
+        "ceiling": 141.1,
         "floor": 1,
         "history": [
           {
@@ -7790,6 +7934,12 @@
             "ceiling": 139,
             "measured": 137.1,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 141.1,
+            "measured": 139.2,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       }
@@ -7797,7 +7947,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 415.1,
+        "ceiling": 417.6,
         "floor": 2,
         "history": [
           {
@@ -8230,11 +8380,17 @@
             "ceiling": 415.1,
             "measured": 412.2,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 417.6,
+            "measured": 414.7,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       },
       "brotli": {
-        "ceiling": 320.2,
+        "ceiling": 321.4,
         "floor": 2,
         "history": [
           {
@@ -8667,11 +8823,17 @@
             "ceiling": 320.2,
             "measured": 317.3,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 321.4,
+            "measured": 318.5,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       },
       "raw": {
-        "ceiling": 1587,
+        "ceiling": 1596.2,
         "floor": 4,
         "history": [
           {
@@ -9278,11 +9440,17 @@
             "ceiling": 1587,
             "measured": 1582.1,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 1596.2,
+            "measured": 1591.3,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 353.3,
+        "ceiling": 355.5,
         "floor": 2,
         "history": [
           {
@@ -9697,6 +9865,12 @@
             "ceiling": 353.3,
             "measured": 350.4,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 355.5,
+            "measured": 352.6,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       }
@@ -9705,7 +9879,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 193.5,
+        "ceiling": 194.7,
         "floor": 2,
         "history": [
           {
@@ -9958,11 +10132,17 @@
             "ceiling": 193.5,
             "measured": 190.6,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 194.7,
+            "measured": 191.8,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       },
       "brotli": {
-        "ceiling": 165.8,
+        "ceiling": 166.7,
         "floor": 2,
         "history": [
           {
@@ -10197,6 +10377,12 @@
             "ceiling": 165.8,
             "measured": 162.9,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 166.7,
+            "measured": 163.8,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       }
@@ -10209,7 +10395,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 106.6,
+        "ceiling": 107.7,
         "floor": 1.5,
         "history": [
           {
@@ -10438,11 +10624,17 @@
             "ceiling": 106.6,
             "measured": 104.2,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 107.7,
+            "measured": 105.3,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       },
       "brotli": {
-        "ceiling": 89,
+        "ceiling": 90.1,
         "floor": 1.5,
         "history": [
           {
@@ -10641,12 +10833,18 @@
             "ceiling": 89,
             "measured": 86.6,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-16",
+            "ceiling": 90.1,
+            "measured": 87.7,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       },
       "maxFiles": 2,
       "wire": {
-        "ceiling": 105.8,
+        "ceiling": 106.9,
         "floor": 0.1,
         "history": [
           {
@@ -10744,6 +10942,12 @@
             "ceiling": 105.8,
             "measured": 104.8,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 106.9,
+            "measured": 105.9,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       }
@@ -10761,7 +10965,7 @@
         "plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
-        "ceiling": 146,
+        "ceiling": 147.2,
         "floor": 2,
         "history": [
           {
@@ -11014,11 +11218,17 @@
             "ceiling": 146,
             "measured": 143.1,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 147.2,
+            "measured": 144.3,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       },
       "brotli": {
-        "ceiling": 124.1,
+        "ceiling": 125,
         "floor": 2,
         "history": [
           {
@@ -11247,12 +11457,18 @@
             "ceiling": 124.1,
             "measured": 121.2,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 125,
+            "measured": 122.1,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       },
       "maxFiles": 10,
       "wire": {
-        "ceiling": 146.8,
+        "ceiling": 147.9,
         "floor": 0.1,
         "history": [
           {
@@ -11386,6 +11602,12 @@
             "ceiling": 146.8,
             "measured": 145.8,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 147.9,
+            "measured": 146.9,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       }
@@ -11395,11 +11617,11 @@
     "maxMB": 4,
     "maxFiles": 330,
     "pluginPages": {
-      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, and 143 KB for the toast follow-up batch.",
+      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, 143 KB for the toast follow-up batch, and 144 KB for the next toast follow-ups: editor controls, callbacks, order, card variables, touch actions, line breaks and the ESM Toastr entry.",
       "maxPageKB": 12.3,
       "maxTotalKB": 695,
       "maxFiles": 6,
-      "wireKB": 143
+      "wireKB": 144
     },
     "pages": {
       "docs.html": {
@@ -11527,7 +11749,7 @@
       },
       "api.html": {
         "htmlKB": {
-          "ceiling": 137.6,
+          "ceiling": 138.6,
           "floor": 0.5,
           "history": [
             {
@@ -11859,13 +12081,19 @@
               "ceiling": 137.6,
               "measured": 136.2,
               "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+            },
+            {
+              "date": "2026-12-15",
+              "ceiling": 138.6,
+              "measured": 137.2,
+              "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
             }
           ]
         }
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 192.5,
+          "ceiling": 200.1,
           "floor": 0.5,
           "history": [
             {
@@ -12311,6 +12539,12 @@
               "ceiling": 192.5,
               "measured": 191.1,
               "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+            },
+            {
+              "date": "2026-12-16",
+              "ceiling": 200.1,
+              "measured": 198.7,
+              "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
             }
           ]
         }
@@ -13089,7 +13323,7 @@
           ]
         },
         "maxFiles": 3,
-        "wireKB": 18.3
+        "wireKB": 18.6
       },
       "features.html": {
         "htmlKB": {
@@ -13377,7 +13611,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 339.4,
+          "ceiling": 340.5,
           "floor": 0.5,
           "history": [
             {
@@ -14147,6 +14381,12 @@
               "ceiling": 339.4,
               "measured": 338,
               "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+            },
+            {
+              "date": "2026-12-15",
+              "ceiling": 340.5,
+              "measured": 339.1,
+              "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
             }
           ]
         }
@@ -14825,7 +15065,7 @@
     },
     "docs/API.md": {
       "raw": {
-        "ceiling": 91.6,
+        "ceiling": 92.5,
         "floor": 1.5,
         "history": [
           {
@@ -15139,6 +15379,12 @@
             "ceiling": 91.6,
             "measured": 89.2,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-15",
+            "ceiling": 92.5,
+            "measured": 90.1,
+            "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
           }
         ]
       }
@@ -15451,10 +15697,10 @@
     "totalBrotliKB": 158
   },
   "pack": {
-    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups, and to 445 files for the lorem ipsum plugin, its icon and its page. It moved to 11.8 MB for the toast live region, its check and the theme tokens, to 11.9 MB when the toast project moved to vendors/aurora-toasts (its script, stylesheet, types, module entry, manifest and README are shipped with the package), and to 455 files for the authoring follow-ups: citation locators, a chart that can be edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel, the folded email note, the example page with every dialog and the two checks for a narrow screen and a phone. It moved to 12.1 MB for the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified standalone files.",
+    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups, and to 445 files for the lorem ipsum plugin, its icon and its page. It moved to 11.8 MB for the toast live region, its check and the theme tokens, to 11.9 MB when the toast project moved to vendors/aurora-toasts (its script, stylesheet, types, module entry, manifest and README are shipped with the package), and to 455 files for the authoring follow-ups: citation locators, a chart that can be edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel, the folded email note, the example page with every dialog and the two checks for a narrow screen and a phone. It moved to 12.1 MB for the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified standalone files, and to 12.2 MB for the Toasts 1.2.0 integration.",
     "maxPackedRatio": 0.3,
     "maxRatioSlack": 0.03,
-    "maxUnpackedMB": 12.1,
+    "maxUnpackedMB": 12.2,
     "maxMapKB": 2850,
     "maxFiles": 455
   },
@@ -15500,7 +15746,7 @@
   },
   "types": {
     "$comment": "index.d.ts, the declarations a TypeScript user downloads. One cap rather than a ceiling and a floor, because the file is too small for a floor to be a meaningful part of it; scripts/file-caps.mjs measures this and the files the `styles` and `icons` sections cap.",
-    "maxKB": 55.3,
+    "maxKB": 56.3,
     "history": [
       {
         "date": "2026-12-08",
@@ -15549,6 +15795,12 @@
         "maxKB": 55.3,
         "measured": 54.3,
         "reason": "the toast follow-up review: facade timeOut fixes, container types and docs, smaller engine"
+      },
+      {
+        "date": "2026-12-15",
+        "maxKB": 56.3,
+        "measured": 55.3,
+        "reason": "the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack"
       }
     ]
   },

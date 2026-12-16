@@ -76,19 +76,22 @@ needs a matching rule of your own to stay readable.
 `options.toasts` draws its cards on `<body>`, outside the editor root, the same way dialogs are. The
 defaults therefore sit on `:root`, and each card copies its editor's theme class
 (`aurora-theme-dark`, `-hc`), so each theme can set its own values and two editors can share a
-corner. The card styles live in `vendors/aurora-toasts/aurora-toasts.css`: `css/auroradocs.css`
-imports that file, and the minified stylesheet carries it inline.
+corner. CSS variables passed to `setTheme('custom', styles)` whose names match the card tokens in
+the table below (for example `--aurora-toast-bg-ok`) or name `--aurora-font` are also set on that
+editor's cards, so a custom theme can colour them without a page stylesheet. The card styles live in
+`vendors/aurora-toasts/aurora-toasts.css`: `css/auroradocs.css` imports that file, and the minified
+stylesheet carries it inline.
 
 | Variable | What it controls | Default |
 | --- | --- | --- |
 | `--aurora-toast-radius` | Corner radius of a card | `6px` (HC `0`) |
 | `--aurora-toast-fg` | Text, icon and close button on the success, information and error cards | `#ffffff` |
-| `--aurora-toast-bg-ok` | Fill of a success card (type `ok`) | `#2f7d32` (HC `#14532d`) |
-| `--aurora-toast-bg-info` | Fill of an information card | `#1c6f88` (HC `#0c4a6e`) |
-| `--aurora-toast-bg-warning` | Fill of a warning card | `#f0a020` (HC `#ffe600`) |
+| `--aurora-toast-bg-ok` | Fill of a success card (type `ok`) | `#2f7d32` (dark `#256c29`, HC `#14532d`) |
+| `--aurora-toast-bg-info` | Fill of an information card | `#1c6f88` (dark `#165a70`, HC `#0c4a6e`) |
+| `--aurora-toast-bg-warning` | Fill of a warning card | `#f0a020` (dark `#d6921a`, HC `#ffe600`) |
 | `--aurora-toast-fg-warning` | Text on a warning card | `#1d1f23` (HC `#000000`) |
-| `--aurora-toast-bg-error` | Fill of an error card | `#a32a24` (HC `#7f1d1d`) |
-| `--aurora-toast-width` | Widest card stack | `340px` |
+| `--aurora-toast-bg-error` | Fill of an error card | `#a32a24` (dark `#8a221d`, HC `#7f1d1d`) |
+| `--aurora-toast-width` | Widest card stack | `360px` |
 | `--aurora-toast-offset` | Gap of each stack from the window edges | `12px` (`8px` at phone width) |
 | `--aurora-toast-gap` | Space between cards in a stack | `8px` |
 | `--aurora-toast-shadow` | Shadow under a card | `0 6px 20px rgba(0, 0, 0, .25)` |
@@ -96,13 +99,13 @@ imports that file, and the minified stylesheet carries it inline.
 | `--aurora-toast-shift` | Distance one stack moves from its edge; the toast library sets it on a phone width, where two stacks share an edge | `0px` |
 | `--aurora-toast-duration` | Time the countdown line of a timed card runs; the toast library sets it on each card | `0ms` |
 
-The dark theme keeps the light values: each fill meets 4.5:1 with its text and stands 2.3:1 or
-better above the dark page, so it needs no override. The high-contrast theme darkens the three
-colours and turns the warning yellow, for a much larger margin:
+The dark theme uses deeper fills, each at 6.3:1 or better with its text. The high-contrast theme
+darkens the fills again and turns the warning yellow, for a much larger margin:
 
 | Theme | success | information | warning | error |
 | --- | --- | --- | --- | --- |
-| light and dark | 5.1:1 | 5.7:1 | 7.7:1 | 7.2:1 |
+| light | 5.1:1 | 5.7:1 | 7.7:1 | 7.2:1 |
+| dark | 6.4:1 | 7.7:1 | 6.3:1 | 9.0:1 |
 | high contrast | 9.1:1 | 9.5:1 | 16.6:1 | 10.0:1 |
 
 `test/toasts.mjs` measures these ratios from the computed colours of the four cards in each theme, so

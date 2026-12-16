@@ -1139,7 +1139,11 @@
     var value = cfg && typeof cfg === 'object' ? cfg : {};
     manager.configure({
       position: value.position, max: value.max, timeOut: value.timeOut,
+      compact: value.compact, newestAtEdge: value.newestAtEdge,
       container: value.container,
+      cardVars: editor._toastVars || {},
+      onShow: value.onShow || null,
+      onClose: value.onClose || null,
       theme: editor.themeName(),
       direction: editor.root && getComputedStyle(editor.root).direction === 'rtl' ? 'rtl' : '',
       closeLabel: editor.t('close'),
@@ -1148,7 +1152,7 @@
         return editor.mode === 'code' ? editor.sourceArea : editor.editable;
       }
     });
-    if (editor._modals && editor._modals.length && !manager.held) manager.hold();
+    if ((editor._toastPaused || (editor._modals && editor._modals.length)) && !manager.held) manager.hold();
     return manager;
   }
 
@@ -1186,24 +1190,36 @@
   };
 
   /**
-   * Takes away the card with this tag and returns true when one went, so a working card can leave
-   * without a result.
+   * Changes the toast options at run time and applies them to the cards already on the page. A
+   * missing manager is made when toasts are on, and `container: null` returns the stacks to the body.
+   */
+  P.configureToasts = function (options) {
+    if (this._destroyed) return this;
+    if (options && typeof options === 'object') {
+      var base = this.options.toasts && typeof this.options.toasts === 'object' ? this.options.toasts : {};
+      this.options.toasts = Object.assign({}, base, options);
+    }
+    if (this.options.toasts) toastManager(this);
+    return this;
+  };
+
+  /**
+   * Takes away the card with this tag or element and returns true when one went, so a working card
+   * can leave without a result.
    */
   P.closeToast = function (tag) {
     return this._toastManager ? this._toastManager.close(tag) : false;
   };
 
-  /** Pauses the cards of this editor, for a dialog or a page control. */
+  /** Pauses the cards of this editor and any cards that come later, for a dialog or a page control. */
   P.pauseToasts = function () {
-    if (!this._toastManager) return false;
     this._toastPaused = true;
-    this._toastManager.hold();
+    if (this._toastManager) this._toastManager.hold();
     return true;
   };
 
   /** Lets the cards of this editor run again with the time that was left. */
   P.resumeToasts = function () {
-    if (!this._toastManager) return false;
     this._toastPaused = false;
     this._toastModalHold();
     return true;

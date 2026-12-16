@@ -59,7 +59,8 @@ try {
     'plugins/blocks/content/index.json', 'plugins/templates/content/index.json', 'plugins/manifest.json',
     'vendor/fm.d.ts', 'vendors/aurora-toasts/aurora-toasts.js',
     'vendors/aurora-toasts/aurora-toasts.min.js', 'vendors/aurora-toasts/aurora-toasts.min.css',
-    'vendors/aurora-toasts/aurora-toastr.js', 'vendors/aurora-toasts/aurora-toastr.min.js',
+    'vendors/aurora-toasts/aurora-toastr.js', 'vendors/aurora-toasts/aurora-toastr.mjs',
+    'vendors/aurora-toasts/aurora-toastr.min.js',
     'index.d.ts', 'docs/API.md', 'README.md', 'CHANGELOG.md', 'LICENSE'
   ];
   const absent = required.filter((f) => !listed.has(f));

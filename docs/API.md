@@ -182,11 +182,12 @@ These are the methods on an editor instance, grouped by what they act on:
 | `setTheme(theme, styles?)` |  | Changes the theme at run time. |
 | `setMode(mode)` |  | `'wysiwyg'` or `'code'`. |
 | `isCodeView()` | boolean | True while the code view is showing. |
-| `notify(message, type?, timeout?, tag?, action?)` | element or nothing | Shows a message in the status bar, or as a corner card when `toasts` is on, and returns that card. `type` is `'ok'`, `'info'`, `'warning'` or `'error'`. A `tag` replaces the card with the same tag, so a working card becomes its result. A repeat adds a count on the card. `action` is `{ label, onClick }`: it adds a button before Close, and a press dismisses the card and calls `onClick(event, card)`. |
-| `closeToast(tag)` | boolean | Takes away the card with this tag and returns `true` when one went. |
+| `notify(message, type?, timeout?, tag?, action?)` | element or nothing | Shows a message in the status bar, or as a corner card when `toasts` is on, and returns that card. `type` is `'ok'`, `'info'`, `'warning'` or `'error'`. A `tag` replaces the card with the same tag, so a working card becomes its result. A repeat adds a count on the card. `action` is `{ label, onClick }` or a list of them: each adds a button before Close, and a press dismisses the card and calls `onClick(event, card)`. |
+| `configureToasts(options?)` |  | Changes the toast options at run time and applies them to the cards already on the page. Accepts `position`, `max`, `timeOut`, `compact`, `newestAtEdge`, `container` (`null` returns to the body), `onShow` and `onClose` (`null` clears a callback). |
+| `closeToast(tag)` | boolean | Takes away the card with this tag or the card element returned by `notify()` and returns `true` when one went. |
 | `clearToasts()` | number | Takes away every toast of this editor at once and returns how many went. |
-| `pauseToasts()` | boolean | Pauses every toast of this editor and returns `true` when it has a toast manager. |
-| `resumeToasts()` | boolean | Lets the toasts of this editor run again with the time that was left and returns `true` when it has a toast manager. A dialog that is still open keeps them held. |
+| `pauseToasts()` | boolean | Pauses every toast of this editor, including cards that come later, and returns `true`. |
+| `resumeToasts()` | boolean | Lets the toasts of this editor run again with the time that was left and returns `true`. A dialog that is still open keeps them held. |
 | `setStatus(side, content)` |  | Sets the left or right status slot. |
 | `lockStatus(owner)` |  | Stops notifications overwriting a plugin's status output. |
 | `setReadOnly(on)` / `isReadOnly()` |  | Read-only mode. |
@@ -809,10 +810,17 @@ When the panel runs out of width, whole groups move into a **More** flyout rathe
   actions over a link on a fine pointer. Set either to `false` to turn it off. The bottom bar respects
   `env(safe-area-inset-bottom)`. Set `ribbon: { autoMinimize: true }` to start a ribbon collapsed on
   a phone-width viewport, leaving the tab strip visible. With `toasts: true` (or
-  `{ position, max, timeOut, container }`) the messages from `notify()` appear as corner cards in the Toastr
-  style instead of in the status bar: a coloured card with an icon, a close button and a timeout, up
-  to `max` at a time, and `max` stops at 6 so a loop cannot bury the page. `position` is
-  `'top-right'` (the default), `'bottom-right'`, `'top-left'` or `'bottom-left'`. The cards come from the bundled
+  `{ position, max, timeOut, compact, container, newestAtEdge, onShow, onClose }`) the messages
+  from `notify()` appear as corner cards in the Toastr style instead of in the status bar: a
+  coloured card with an icon, a close button and a timeout, up to `max` at a time, and `max` stops
+  at 6 so a loop cannot bury the page. `position` is `'top-right'` (the default), `'bottom-right'`,
+  `'top-left'` or `'bottom-left'`; `compact` uses the small two-row card. `newestAtEdge` puts each
+  new card at the corner edge and shifts older cards inward; by default the new card goes on the
+  inner side. `onShow(card)` runs after a new card is added, and `onClose(card, reason)` runs when
+  one leaves (`timeout`, `close`, `escape`, `action`, `api`, `clear`, `trim` or `destroy`).
+  `configureToasts(options)` applies option changes to live cards. The stack is a manual popover
+  where supported, so cards sit above an open modal dialog. Message line breaks are kept, and
+  custom theme variables for toast cards also style them. The cards come from the bundled
   `vendors/aurora-toasts` project, so the page needs no jQuery. A page that loads the separate `js/`
   files adds `vendors/aurora-toasts/aurora-toasts.js` before `js/aurora-ui.js`. Each corner has its own stack, and editors that
   use the same corner share it: an editor in another corner cannot move or drop another editor's
@@ -844,7 +852,8 @@ When the panel runs out of width, whole groups move into a **More** flyout rathe
   A repeat of the same message from the same editor in the same corner is one card: it restarts its
   own countdown, shows a small count now and does not speak again instead of stacking. A `tag`
   replaces the card that carries it, so `notify('Saving…', 'info', 0, 'save')` becomes
-  `notify('Saved.', 'ok', undefined, 'save')` on the same card; `closeToast('save')` takes the card
+  `notify('Saved.', 'ok', undefined, 'save')` on the same card; `closeToast('save')` or
+  `closeToast(card)` takes the card
   away without a result. An optional `action` (`{ label, onClick }`) adds a button before Close,
   and a tagged update replaces the card's action too. `notify()` returns the card, and
   `clearToasts()` takes every card of one editor at once. `timeOut` is a number or an object with

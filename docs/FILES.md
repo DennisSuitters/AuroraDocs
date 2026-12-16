@@ -50,14 +50,14 @@ or in the CHANGELOG is stale. Minified, before compression:
 
 | File | Size |
 | --- | --- |
-| `dist/auroradocs.min.js` | 308.9 KB (86.2 KB gzip, 71.3 KB brotli) |
-| `dist/auroradocs.lite.min.js` | 291.4 KB (81.6 KB gzip, 67.5 KB brotli) |
-| `dist/auroradocs.full.min.js` | 803.3 KB (232.4 KB gzip, 185.9 KB brotli) |
-| `dist/auroradocs.min.css` | 110.6 KB (18.0 KB gzip, 15.3 KB brotli) |
-| `dist/auroradocs.js` | 615.1 KB (164.2 KB gzip, 131.8 KB brotli) |
-| `dist/auroradocs.esm.js` | 615.1 KB (164.2 KB gzip, 131.8 KB brotli) |
-| `dist/auroradocs.lite.js` | 581.5 KB (156.4 KB gzip, 125.5 KB brotli) |
-| `dist/auroradocs.full.js` | 1582.5 KB (412.4 KB gzip, 317.4 KB brotli) |
+| `dist/auroradocs.min.js` | 313.4 KB (87.5 KB gzip, 72.4 KB brotli) |
+| `dist/auroradocs.lite.min.js` | 295.9 KB (82.9 KB gzip, 68.6 KB brotli) |
+| `dist/auroradocs.full.min.js` | 807.7 KB (233.7 KB gzip, 186.8 KB brotli) |
+| `dist/auroradocs.min.css` | 112.5 KB (18.3 KB gzip, 15.6 KB brotli) |
+| `dist/auroradocs.js` | 624.0 KB (166.6 KB gzip, 133.6 KB brotli) |
+| `dist/auroradocs.esm.js` | 624.0 KB (166.6 KB gzip, 133.6 KB brotli) |
+| `dist/auroradocs.lite.js` | 590.4 KB (158.7 KB gzip, 127.4 KB brotli) |
+| `dist/auroradocs.full.js` | 1591.4 KB (414.7 KB gzip, 319.2 KB brotli) |
 | all 61 plugin files | 947.3 KB (486.4 KB minified) |
 
 **Lower-effort encodings.** Quality 11 is the like-for-like baseline; a host that does not spend
@@ -65,14 +65,14 @@ maximum effort serves more. `gzip -6` and brotli quality 9 are what those users 
 
 | File | gzip 6 | brotli q9 |
 | --- | --- | --- |
-| `dist/auroradocs.min.js` | 86.6 KB | 76.8 KB |
-| `dist/auroradocs.lite.min.js` | 81.9 KB | 72.7 KB |
-| `dist/auroradocs.full.min.js` | 233.2 KB | 200.6 KB |
-| `dist/auroradocs.min.css` | 18.2 KB | 16.4 KB |
-| `dist/auroradocs.js` | 164.8 KB | 144.1 KB |
-| `dist/auroradocs.esm.js` | 164.8 KB | 144.1 KB |
-| `dist/auroradocs.lite.js` | 156.9 KB | 137.2 KB |
-| `dist/auroradocs.full.js` | 414.1 KB | 350.5 KB |
+| `dist/auroradocs.min.js` | 87.9 KB | 77.9 KB |
+| `dist/auroradocs.lite.min.js` | 83.2 KB | 73.9 KB |
+| `dist/auroradocs.full.min.js` | 234.6 KB | 201.7 KB |
+| `dist/auroradocs.min.css` | 18.5 KB | 16.6 KB |
+| `dist/auroradocs.js` | 167.1 KB | 146.1 KB |
+| `dist/auroradocs.esm.js` | 167.1 KB | 146.1 KB |
+| `dist/auroradocs.lite.js` | 159.2 KB | 139.2 KB |
+| `dist/auroradocs.full.js` | 416.4 KB | 352.6 KB |
 
 ### Ceilings and caps
 
@@ -86,44 +86,44 @@ the same file.
 
 | File | Metric | Ceiling | Floor | Headroom | Since |
 | --- | --- | --- | --- | --- | --- |
-| `dist/auroradocs.min.js` | gzip | 88.6 KB | 1.5 KB | 0.9 KB | 2026-12-15 |
-| `dist/auroradocs.min.js` | brotli | 72.4 KB | 0.2 KB | 0.9 KB | 2026-12-15 |
-| `dist/auroradocs.min.js` | raw | 311.7 KB | 2 KB | 0.8 KB | 2026-12-15 |
-| `dist/auroradocs.min.js` | brotli9 | 78.6 KB | 1 KB | 0.8 KB | 2026-12-15 |
-| `dist/auroradocs.lite.min.js` | gzip | 83.5 KB | 1 KB | 0.9 KB | 2026-12-15 |
-| `dist/auroradocs.lite.min.js` | brotli | 68.9 KB | 0.5 KB | 0.9 KB | 2026-12-15 |
-| `dist/auroradocs.lite.min.js` | raw | 293.7 KB | 1.5 KB | 0.8 KB | 2026-12-15 |
-| `dist/auroradocs.lite.min.js` | brotli9 | 74.3 KB | 0.75 KB | 0.9 KB | 2026-12-15 |
-| `dist/auroradocs.full.min.js` | gzip | 235.3 KB | 2 KB | 0.9 KB | 2026-12-15 |
-| `dist/auroradocs.full.min.js` | brotli | 188.7 KB | 2 KB | 0.8 KB | 2026-12-15 |
-| `dist/auroradocs.full.min.js` | raw | 808.0 KB | 4 KB | 0.7 KB | 2026-12-15 |
-| `dist/auroradocs.full.min.js` | brotli9 | 203.4 KB | 2 KB | 0.8 KB | 2026-12-15 |
-| `dist/auroradocs.min.css` | gzip | 19.0 KB | 0.5 KB | 0.5 KB | 2026-12-14 |
-| `dist/auroradocs.min.css` | brotli | 16.5 KB | 0.5 KB | 0.7 KB | 2026-12-15 |
-| `dist/auroradocs.min.css` | raw | 112.0 KB | 1 KB | 0.4 KB | 2026-12-15 |
-| `dist/auroradocs.min.css` | brotli9 | 17.3 KB | 0.4 KB | 0.5 KB | 2026-12-14 |
-| `dist/auroradocs.js` | gzip | 166.0 KB | 1 KB | 0.8 KB | 2026-12-15 |
-| `dist/auroradocs.js` | brotli | 133.6 KB | 1 KB | 0.8 KB | 2026-12-15 |
-| `dist/auroradocs.js` | raw | 617.6 KB | 2 KB | 0.5 KB | 2026-12-15 |
-| `dist/auroradocs.js` | brotli9 | 145.8 KB | 1 KB | 0.7 KB | 2026-12-15 |
-| `dist/auroradocs.esm.js` | gzip | 165.9 KB | 1 KB | 0.7 KB | 2026-12-15 |
-| `dist/auroradocs.esm.js` | brotli | 133.6 KB | 1 KB | 0.8 KB | 2026-12-15 |
-| `dist/auroradocs.esm.js` | raw | 617.6 KB | 2 KB | 0.5 KB | 2026-12-15 |
-| `dist/auroradocs.esm.js` | brotli9 | 145.8 KB | 1 KB | 0.7 KB | 2026-12-15 |
-| `dist/auroradocs.lite.js` | gzip | 158.1 KB | 1 KB | 0.7 KB | 2026-12-15 |
-| `dist/auroradocs.lite.js` | brotli | 127.4 KB | 1 KB | 0.9 KB | 2026-12-15 |
-| `dist/auroradocs.lite.js` | raw | 584.0 KB | 2 KB | 0.5 KB | 2026-12-15 |
-| `dist/auroradocs.lite.js` | brotli9 | 139.0 KB | 1 KB | 0.8 KB | 2026-12-15 |
-| `dist/auroradocs.full.js` | gzip | 415.1 KB | 2 KB | 0.7 KB | 2026-12-15 |
-| `dist/auroradocs.full.js` | brotli | 320.2 KB | 2 KB | 0.8 KB | 2026-12-15 |
-| `dist/auroradocs.full.js` | raw | 1587.0 KB | 4 KB | 0.5 KB | 2026-12-15 |
-| `dist/auroradocs.full.js` | brotli9 | 353.3 KB | 2 KB | 0.8 KB | 2026-12-15 |
-| `playground.html` | gzip | 193.5 KB | 2 KB | 0.8 KB | 2026-12-15 |
-| `playground.html` | brotli | 165.8 KB | 2 KB | 0.9 KB | 2026-12-15 |
-| `core` | gzip | 106.6 KB | 1.5 KB | 0.9 KB | 2026-12-15 |
-| `core` | brotli | 89.0 KB | 1.5 KB | 1.0 KB | 2026-12-15 |
-| `common` | gzip | 146.0 KB | 2 KB | 0.9 KB | 2026-12-15 |
-| `common` | brotli | 124.1 KB | 2 KB | 0.9 KB | 2026-12-15 |
+| `dist/auroradocs.min.js` | gzip | 89.5 KB | 1.5 KB | 0.5 KB | 2026-12-15 |
+| `dist/auroradocs.min.js` | brotli | 73.4 KB | 0.2 KB | 0.8 KB | 2026-12-16 |
+| `dist/auroradocs.min.js` | raw | 315.4 KB | 2 KB | 0.0 KB | 2026-12-16 |
+| `dist/auroradocs.min.js` | brotli9 | 79.6 KB | 1 KB | 0.7 KB | 2026-12-16 |
+| `dist/auroradocs.lite.min.js` | gzip | 84.6 KB | 1 KB | 0.7 KB | 2026-12-16 |
+| `dist/auroradocs.lite.min.js` | brotli | 69.8 KB | 0.5 KB | 0.7 KB | 2026-12-16 |
+| `dist/auroradocs.lite.min.js` | raw | 297.4 KB | 1.5 KB | 0.0 KB | 2026-12-16 |
+| `dist/auroradocs.lite.min.js` | brotli9 | 75.3 KB | 0.75 KB | 0.7 KB | 2026-12-16 |
+| `dist/auroradocs.full.min.js` | gzip | 236.4 KB | 2 KB | 0.7 KB | 2026-12-16 |
+| `dist/auroradocs.full.min.js` | brotli | 189.8 KB | 2 KB | 1.0 KB | 2026-12-16 |
+| `dist/auroradocs.full.min.js` | raw | 811.8 KB | 4 KB | 0.1 KB | 2026-12-16 |
+| `dist/auroradocs.full.min.js` | brotli9 | 204.4 KB | 2 KB | 0.7 KB | 2026-12-16 |
+| `dist/auroradocs.min.css` | gzip | 19.0 KB | 0.5 KB | 0.2 KB | 2026-12-14 |
+| `dist/auroradocs.min.css` | brotli | 16.5 KB | 0.5 KB | 0.4 KB | 2026-12-15 |
+| `dist/auroradocs.min.css` | raw | 113.6 KB | 1 KB | 0.1 KB | 2026-12-15 |
+| `dist/auroradocs.min.css` | brotli9 | 17.3 KB | 0.4 KB | 0.3 KB | 2026-12-14 |
+| `dist/auroradocs.js` | gzip | 168.5 KB | 1 KB | 0.9 KB | 2026-12-16 |
+| `dist/auroradocs.js` | brotli | 135.5 KB | 1 KB | 0.9 KB | 2026-12-16 |
+| `dist/auroradocs.js` | raw | 626.8 KB | 2 KB | 0.8 KB | 2026-12-16 |
+| `dist/auroradocs.js` | brotli9 | 147.9 KB | 1 KB | 0.8 KB | 2026-12-16 |
+| `dist/auroradocs.esm.js` | gzip | 168.4 KB | 1 KB | 0.8 KB | 2026-12-16 |
+| `dist/auroradocs.esm.js` | brotli | 135.5 KB | 1 KB | 0.9 KB | 2026-12-16 |
+| `dist/auroradocs.esm.js` | raw | 626.8 KB | 2 KB | 0.8 KB | 2026-12-16 |
+| `dist/auroradocs.esm.js` | brotli9 | 148.0 KB | 1 KB | 0.9 KB | 2026-12-16 |
+| `dist/auroradocs.lite.js` | gzip | 160.6 KB | 1 KB | 0.9 KB | 2026-12-16 |
+| `dist/auroradocs.lite.js` | brotli | 129.3 KB | 1 KB | 0.9 KB | 2026-12-16 |
+| `dist/auroradocs.lite.js` | raw | 593.2 KB | 2 KB | 0.8 KB | 2026-12-16 |
+| `dist/auroradocs.lite.js` | brotli9 | 141.1 KB | 1 KB | 0.9 KB | 2026-12-16 |
+| `dist/auroradocs.full.js` | gzip | 417.6 KB | 2 KB | 0.9 KB | 2026-12-16 |
+| `dist/auroradocs.full.js` | brotli | 321.4 KB | 2 KB | 0.2 KB | 2026-12-15 |
+| `dist/auroradocs.full.js` | raw | 1596.2 KB | 4 KB | 0.8 KB | 2026-12-16 |
+| `dist/auroradocs.full.js` | brotli9 | 355.5 KB | 2 KB | 0.9 KB | 2026-12-16 |
+| `playground.html` | gzip | 194.7 KB | 2 KB | 0.4 KB | 2026-12-15 |
+| `playground.html` | brotli | 166.7 KB | 2 KB | 0.5 KB | 2026-12-15 |
+| `core` | gzip | 107.7 KB | 1.5 KB | 0.4 KB | 2026-12-15 |
+| `core` | brotli | 90.1 KB | 1.5 KB | 0.7 KB | 2026-12-16 |
+| `common` | gzip | 147.2 KB | 2 KB | 0.4 KB | 2026-12-15 |
+| `common` | brotli | 125.0 KB | 2 KB | 0.4 KB | 2026-12-15 |
 
 Ceilings and caps raised since the budgets were introduced:
 
@@ -161,6 +161,7 @@ Ceilings and caps raised since the budgets were introduced:
 | `dist/auroradocs.min.js` | gzip | 84.4 KB | 85.4 KB | 2026-12-14 | the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup |
 | `dist/auroradocs.min.js` | gzip | 85.4 KB | 86.7 KB | 2026-12-15 | toasts moved to the standalone vendors/aurora-toasts project |
 | `dist/auroradocs.min.js` | gzip | 86.7 KB | 88.6 KB | 2026-12-15 | the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files |
+| `dist/auroradocs.min.js` | gzip | 88.6 KB | 89.5 KB | 2026-12-15 | the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack |
 | `dist/auroradocs.min.js` | brotli | 43 KB | 43.5 KB | 2026-12-01 | the save.submitBy form-submit branch is new code in the core bundle |
 | `dist/auroradocs.min.js` | brotli | 43.5 KB | 44.5 KB | 2026-12-01 | image dialog rewrite, figure/caption ownership and caret handling |
 | `dist/auroradocs.min.js` | brotli | 44.5 KB | 46 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
@@ -189,6 +190,7 @@ Ceilings and caps raised since the budgets were introduced:
 | `dist/auroradocs.min.js` | brotli | 68.8 KB | 69.8 KB | 2026-12-14 | the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup |
 | `dist/auroradocs.min.js` | brotli | 69.8 KB | 70.9 KB | 2026-12-15 | toasts moved to the standalone vendors/aurora-toasts project |
 | `dist/auroradocs.min.js` | brotli | 70.9 KB | 72.4 KB | 2026-12-15 | the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files |
+| `dist/auroradocs.min.js` | brotli | 72.4 KB | 73.4 KB | 2026-12-16 | the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack |
 | `dist/auroradocs.lite.min.js` | gzip | 47 KB | 48 KB | 2026-12-01 | image dialog rewrite, figure/caption ownership and caret handling |
 | `dist/auroradocs.lite.min.js` | gzip | 48 KB | 50 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
 | `dist/auroradocs.lite.min.js` | gzip | 50 KB | 51 KB | 2026-12-02 | declarative toolbar order and groups |
@@ -221,6 +223,7 @@ Ceilings and caps raised since the budgets were introduced:
 | `dist/auroradocs.lite.min.js` | gzip | 79.2 KB | 80.3 KB | 2026-12-14 | the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup |
 | `dist/auroradocs.lite.min.js` | gzip | 80.3 KB | 81.5 KB | 2026-12-15 | toasts moved to the standalone vendors/aurora-toasts project |
 | `dist/auroradocs.lite.min.js` | gzip | 81.5 KB | 83.5 KB | 2026-12-15 | the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files |
+| `dist/auroradocs.lite.min.js` | gzip | 83.5 KB | 84.6 KB | 2026-12-16 | the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack |
 | `dist/auroradocs.lite.min.js` | brotli | 40.5 KB | 41 KB | 2026-12-01 | image dialog rewrite, figure/caption ownership and caret handling |
 | `dist/auroradocs.lite.min.js` | brotli | 41 KB | 43 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
 | `dist/auroradocs.lite.min.js` | brotli | 43 KB | 46 KB | 2026-12-02 | flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools |
@@ -245,6 +248,7 @@ Ceilings and caps raised since the budgets were introduced:
 | `dist/auroradocs.lite.min.js` | brotli | 65.3 KB | 66.3 KB | 2026-12-14 | the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup |
 | `dist/auroradocs.lite.min.js` | brotli | 66.3 KB | 67.4 KB | 2026-12-15 | toasts moved to the standalone vendors/aurora-toasts project |
 | `dist/auroradocs.lite.min.js` | brotli | 67.4 KB | 68.9 KB | 2026-12-15 | the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files |
+| `dist/auroradocs.lite.min.js` | brotli | 68.9 KB | 69.8 KB | 2026-12-16 | the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack |
 | `dist/auroradocs.full.min.js` | gzip | 122 KB | 123 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
 | `dist/auroradocs.full.min.js` | gzip | 123 KB | 124 KB | 2026-12-02 | mount on a form target beside its data textarea |
 | `dist/auroradocs.full.min.js` | gzip | 124 KB | 127.4 KB | 2026-12-02 | flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools |
@@ -295,6 +299,7 @@ Ceilings and caps raised since the budgets were introduced:
 | `dist/auroradocs.full.min.js` | gzip | 231 KB | 232.1 KB | 2026-12-14 | the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup |
 | `dist/auroradocs.full.min.js` | gzip | 232.1 KB | 233.3 KB | 2026-12-15 | toasts moved to the standalone vendors/aurora-toasts project |
 | `dist/auroradocs.full.min.js` | gzip | 233.3 KB | 235.3 KB | 2026-12-15 | the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files |
+| `dist/auroradocs.full.min.js` | gzip | 235.3 KB | 236.4 KB | 2026-12-16 | the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack |
 | `dist/auroradocs.full.min.js` | brotli | 102 KB | 103 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
 | `dist/auroradocs.full.min.js` | brotli | 103 KB | 103.3 KB | 2026-12-02 | the built-in toolbar now declares its group order |
 | `dist/auroradocs.full.min.js` | brotli | 103.3 KB | 106.4 KB | 2026-12-02 | flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools |
@@ -340,6 +345,7 @@ Ceilings and caps raised since the budgets were introduced:
 | `dist/auroradocs.full.min.js` | brotli | 185.2 KB | 186.2 KB | 2026-12-14 | the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup |
 | `dist/auroradocs.full.min.js` | brotli | 186.2 KB | 187.6 KB | 2026-12-15 | toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift |
 | `dist/auroradocs.full.min.js` | brotli | 187.6 KB | 188.7 KB | 2026-12-15 | the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files |
+| `dist/auroradocs.full.min.js` | brotli | 188.7 KB | 189.8 KB | 2026-12-16 | the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack |
 | `dist/auroradocs.min.css` | gzip | 12 KB | 12.5 KB | 2026-12-01 | host-isolation layer for CMS embedding, including image resize chrome |
 | `dist/auroradocs.min.css` | gzip | 12.5 KB | 13.2 KB | 2026-12-02 | flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools |
 | `dist/auroradocs.min.css` | gzip | 13.2 KB | 14.1 KB | 2026-12-05 | the typed-link policy, autolink, clipboard profiles, versioned save metadata, server profile rendering and ribbon field layout |
@@ -409,6 +415,7 @@ Ceilings and caps raised since the budgets were introduced:
 | `dist/auroradocs.js` | gzip | 159.7 KB | 161.3 KB | 2026-12-15 | the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours |
 | `dist/auroradocs.js` | gzip | 161.3 KB | 162.6 KB | 2026-12-15 | toasts moved to the standalone vendors/aurora-toasts project |
 | `dist/auroradocs.js` | gzip | 162.6 KB | 166 KB | 2026-12-15 | the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files |
+| `dist/auroradocs.js` | gzip | 166 KB | 168.5 KB | 2026-12-16 | the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack |
 | `dist/auroradocs.js` | brotli | 71 KB | 73 KB | 2026-12-01 | image dialog rewrite, figure/caption ownership and caret handling |
 | `dist/auroradocs.js` | brotli | 73 KB | 76 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
 | `dist/auroradocs.js` | brotli | 76 KB | 77 KB | 2026-12-02 | form textareas beside the editor seed and sync the document |
@@ -452,6 +459,7 @@ Ceilings and caps raised since the budgets were introduced:
 | `dist/auroradocs.js` | brotli | 128.9 KB | 130.1 KB | 2026-12-15 | the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours |
 | `dist/auroradocs.js` | brotli | 130.1 KB | 131.6 KB | 2026-12-15 | toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift |
 | `dist/auroradocs.js` | brotli | 131.6 KB | 133.6 KB | 2026-12-15 | the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files |
+| `dist/auroradocs.js` | brotli | 133.6 KB | 135.5 KB | 2026-12-16 | the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack |
 | `dist/auroradocs.esm.js` | gzip | 86 KB | 88.5 KB | 2026-12-01 | image dialog rewrite, figure/caption ownership and caret handling |
 | `dist/auroradocs.esm.js` | gzip | 88.5 KB | 92 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
 | `dist/auroradocs.esm.js` | gzip | 92 KB | 93 KB | 2026-12-02 | the textarea mount and wrapped data field |
@@ -499,6 +507,7 @@ Ceilings and caps raised since the budgets were introduced:
 | `dist/auroradocs.esm.js` | gzip | 159.7 KB | 161.3 KB | 2026-12-15 | the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours |
 | `dist/auroradocs.esm.js` | gzip | 161.3 KB | 162.6 KB | 2026-12-15 | toasts moved to the standalone vendors/aurora-toasts project |
 | `dist/auroradocs.esm.js` | gzip | 162.6 KB | 165.9 KB | 2026-12-15 | the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files |
+| `dist/auroradocs.esm.js` | gzip | 165.9 KB | 168.4 KB | 2026-12-16 | the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack |
 | `dist/auroradocs.esm.js` | brotli | 71 KB | 73 KB | 2026-12-01 | image dialog rewrite, figure/caption ownership and caret handling |
 | `dist/auroradocs.esm.js` | brotli | 73 KB | 76 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
 | `dist/auroradocs.esm.js` | brotli | 76 KB | 77 KB | 2026-12-02 | form textareas beside the editor seed and sync the document |
@@ -543,6 +552,7 @@ Ceilings and caps raised since the budgets were introduced:
 | `dist/auroradocs.esm.js` | brotli | 128.9 KB | 130.1 KB | 2026-12-15 | the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours |
 | `dist/auroradocs.esm.js` | brotli | 130.1 KB | 131.6 KB | 2026-12-15 | toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift |
 | `dist/auroradocs.esm.js` | brotli | 131.6 KB | 133.6 KB | 2026-12-15 | the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files |
+| `dist/auroradocs.esm.js` | brotli | 133.6 KB | 135.5 KB | 2026-12-16 | the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack |
 | `dist/auroradocs.lite.js` | gzip | 79 KB | 80 KB | 2026-12-01 | image dialog rewrite, figure/caption ownership and caret handling |
 | `dist/auroradocs.lite.js` | gzip | 80 KB | 81 KB | 2026-12-01 | paragraph-safe figure wrapping in the image dialog |
 | `dist/auroradocs.lite.js` | gzip | 81 KB | 84 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
@@ -591,6 +601,7 @@ Ceilings and caps raised since the budgets were introduced:
 | `dist/auroradocs.lite.js` | gzip | 153.4 KB | 154.7 KB | 2026-12-15 | toasts moved to the standalone vendors/aurora-toasts project |
 | `dist/auroradocs.lite.js` | gzip | 154.7 KB | 155.6 KB | 2026-12-15 | toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift |
 | `dist/auroradocs.lite.js` | gzip | 155.6 KB | 158.1 KB | 2026-12-15 | the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files |
+| `dist/auroradocs.lite.js` | gzip | 158.1 KB | 160.6 KB | 2026-12-16 | the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack |
 | `dist/auroradocs.lite.js` | brotli | 66 KB | 66.5 KB | 2026-12-01 | image dialog rewrite, figure/caption ownership and caret handling |
 | `dist/auroradocs.lite.js` | brotli | 66.5 KB | 67 KB | 2026-12-02 | form controls in the editor container survive button-mode init |
 | `dist/auroradocs.lite.js` | brotli | 67 KB | 70 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
@@ -636,6 +647,7 @@ Ceilings and caps raised since the budgets were introduced:
 | `dist/auroradocs.lite.js` | brotli | 122.6 KB | 123.9 KB | 2026-12-15 | the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours |
 | `dist/auroradocs.lite.js` | brotli | 123.9 KB | 125.3 KB | 2026-12-15 | toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift |
 | `dist/auroradocs.lite.js` | brotli | 125.3 KB | 127.4 KB | 2026-12-15 | the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files |
+| `dist/auroradocs.lite.js` | brotli | 127.4 KB | 129.3 KB | 2026-12-16 | the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack |
 | `dist/auroradocs.full.js` | gzip | 200 KB | 203 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
 | `dist/auroradocs.full.js` | gzip | 203 KB | 204 KB | 2026-12-02 | textarea targets are mounted beside the hidden form field |
 | `dist/auroradocs.full.js` | gzip | 204 KB | 205 KB | 2026-12-02 | mount on a form target beside its data textarea |
@@ -704,6 +716,7 @@ Ceilings and caps raised since the budgets were introduced:
 | `dist/auroradocs.full.js` | gzip | 410.4 KB | 411.7 KB | 2026-12-15 | toasts moved to the standalone vendors/aurora-toasts project |
 | `dist/auroradocs.full.js` | gzip | 411.7 KB | 412.6 KB | 2026-12-15 | Keep no-timeout toast cards out of the paused state. |
 | `dist/auroradocs.full.js` | gzip | 412.6 KB | 415.1 KB | 2026-12-15 | the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files |
+| `dist/auroradocs.full.js` | gzip | 415.1 KB | 417.6 KB | 2026-12-16 | the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack |
 | `dist/auroradocs.full.js` | brotli | 158 KB | 159 KB | 2026-12-02 | form controls in the editor container survive button-mode init |
 | `dist/auroradocs.full.js` | brotli | 159 KB | 161 KB | 2026-12-02 | the follow-up batch: form lifecycle, responsive sources, clipboard paste and CSP tests |
 | `dist/auroradocs.full.js` | brotli | 161 KB | 162 KB | 2026-12-02 | textarea targets are mounted beside the hidden form field |
@@ -771,6 +784,7 @@ Ceilings and caps raised since the budgets were introduced:
 | `dist/auroradocs.full.js` | brotli | 315.6 KB | 316.8 KB | 2026-12-15 | the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours |
 | `dist/auroradocs.full.js` | brotli | 316.8 KB | 318.2 KB | 2026-12-15 | toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift |
 | `dist/auroradocs.full.js` | brotli | 318.2 KB | 320.2 KB | 2026-12-15 | the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files |
+| `dist/auroradocs.full.js` | brotli | 320.2 KB | 321.4 KB | 2026-12-15 | the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack |
 | `playground.html` | gzip | 142 KB | 143 KB | 2026-12-02 | mount on a form target beside its data textarea |
 | `playground.html` | gzip | 143 KB | 146.9 KB | 2026-12-02 | flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools |
 | `playground.html` | gzip | 142.3 KB | 143.2 KB | 2026-12-03 | the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor |
@@ -809,6 +823,7 @@ Ceilings and caps raised since the budgets were introduced:
 | `playground.html` | gzip | 188.8 KB | 190 KB | 2026-12-14 | the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup |
 | `playground.html` | gzip | 190 KB | 191.4 KB | 2026-12-15 | toasts moved to the standalone vendors/aurora-toasts project |
 | `playground.html` | gzip | 191.4 KB | 193.5 KB | 2026-12-15 | the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files |
+| `playground.html` | gzip | 193.5 KB | 194.7 KB | 2026-12-15 | the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack |
 | `playground.html` | brotli | 124 KB | 125 KB | 2026-12-02 | textarea field detection beside and under another name |
 | `playground.html` | brotli | 125 KB | 128.1 KB | 2026-12-02 | flat toolbar groups, narrow-width More overflow, customizer, mode and save feedback, and desktop selection/context tools |
 | `playground.html` | brotli | 123 KB | 123.9 KB | 2026-12-03 | the cross-tab draft warning and its documentation grew this build; raised to the measured size plus its floor |
@@ -845,6 +860,7 @@ Ceilings and caps raised since the budgets were introduced:
 | `playground.html` | brotli | 161.8 KB | 162.9 KB | 2026-12-14 | the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup |
 | `playground.html` | brotli | 162.9 KB | 164.1 KB | 2026-12-15 | toasts moved to the standalone vendors/aurora-toasts project |
 | `playground.html` | brotli | 164.1 KB | 165.8 KB | 2026-12-15 | the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files |
+| `playground.html` | brotli | 165.8 KB | 166.7 KB | 2026-12-15 | the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack |
 | `index.d.ts` | maxKB | 47.5 KB | 51.1 KB | 2026-12-09 | the eight CMS follow-up plugins, their pages and docs |
 | `index.d.ts` | maxKB | 51.1 KB | 51.2 KB | 2026-12-09 | declare the shared AuroraDocs.escapeText helper the plugins call |
 | `index.d.ts` | maxKB | 51.2 KB | 51.4 KB | 2026-12-09 | send CMS data with the editor save |
@@ -852,6 +868,7 @@ Ceilings and caps raised since the budgets were introduced:
 | `index.d.ts` | maxKB | 52 KB | 53 KB | 2026-12-13 | the shared plugin kit: escape, field, input, checkbox, option, select, button and foot in the dialog module, plus fetchJson |
 | `index.d.ts` | maxKB | 53 KB | 54.2 KB | 2026-12-14 | the four toast corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup |
 | `index.d.ts` | maxKB | 54.2 KB | 55.3 KB | 2026-12-15 | the toast follow-up review: facade timeOut fixes, container types and docs, smaller engine |
+| `index.d.ts` | maxKB | 55.3 KB | 56.3 KB | 2026-12-15 | the toast follow-up batch and Toasts 1.2.0 integration: live configure, callbacks, compact cards, action lists, card variables, touch targets, line breaks, the ESM Toastr entry and the top-layer stack |
 
 #### File caps
 
@@ -862,7 +879,7 @@ is the whole limit.
 
 | File | Used | Cap | Free |
 | --- | --- | --- | --- |
-| `index.d.ts` | 54.3 KB | 55.3 KB | 1.0 KB |
+| `index.d.ts` | 55.4 KB | 56.3 KB | 0.9 KB |
 | `examples/options.css` | 1.0 KB | 1.5 KB | 0.5 KB |
 | `examples/shell.css` | 3.3 KB | 3.4 KB | 0.1 KB |
 | `icons/sprite.svg` | 25.9 KB | 26 KB | 0.1 KB |
@@ -875,8 +892,8 @@ full bundle. These named sets are budgeted so the common choice cannot drift unn
 
 | Configuration | Files | gzip | brotli |
 | --- | --- | --- | --- |
-| `core` | 2 | 104.2 KB (0.9 KB free) | 86.5 KB (1.0 KB free) |
-| `common` | 9 | 143.1 KB (0.9 KB free) | 121.2 KB (0.9 KB free) |
+| `core` | 2 | 105.8 KB (0.4 KB free) | 87.9 KB (0.7 KB free) |
+| `common` | 9 | 144.8 KB (0.4 KB free) | 122.6 KB (0.4 KB free) |
 
 ### Page payloads
 
@@ -886,7 +903,7 @@ loads the core, the stylesheet, every plugin and AuroraBox.
 
 | Page | Files | gzip | brotli |
 | --- | --- | --- | --- |
-| `playground.html` | 35 | 190.7 KB (193.5 KB ceiling) | 162.9 KB (165.8 KB ceiling) |
+| `playground.html` | 35 | 192.3 KB (194.7 KB ceiling) | 164.2 KB (166.7 KB ceiling) |
 
 ### Asset payloads
 
@@ -911,10 +928,10 @@ add up exactly, but it ranks them honestly:
 | Source file | Compressed cost | Share of the core |
 | --- | --- | --- |
 | `js/auroradocs.js` | 22.4 KB | 31% |
-| `js/aurora-ui.js` | 17.7 KB | 25% |
+| `js/aurora-ui.js` | 17.8 KB | 25% |
 | `js/aurora-modals.js` | 7.2 KB | 10% |
 | `js/aurora-extras.js` | 6.0 KB | 8% |
-| `js/aurora-tables.js` | 3.3 KB | 5% |
+| `js/aurora-tables.js` | 3.2 KB | 4% |
 | `js/aurora-sanitize.js` | 2.7 KB | 4% |
 
 #### Where the stylesheet's bytes go
@@ -1026,7 +1043,6 @@ version and commit that produced it, and the tarball it packed.
 
 | Date | Version | Node | Core brotli | Lite brotli | Full brotli | CSS brotli | Playground brotli | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-15 | 1.0.0 | 22.23.5 | 69.6 KB | 65.8 KB | 184.1 KB | 15.1 KB | 161.0 KB | — |
 | 2026-12-15 | 1.0.0 | 22.23.5 | 69.7 KB | 65.8 KB | 184.1 KB | 15.1 KB | 161.0 KB | — |
 | 2026-12-15 | 1.0.0 | 22.23.5 | 70.1 KB | 66.3 KB | 184.7 KB | 15.2 KB | 161.6 KB | — |
 | 2026-12-15 | 1.0.0 | 22.23.5 | 70.1 KB | 66.4 KB | 184.7 KB | 15.2 KB | 161.6 KB | — |
@@ -1034,6 +1050,7 @@ version and commit that produced it, and the tarball it packed.
 | 2026-12-15 | 1.0.0 | 22.23.5 | 71.3 KB | 67.5 KB | 185.8 KB | 15.3 KB | 162.9 KB | — |
 | 2026-12-15 | 1.0.0 | 22.23.5 | 71.4 KB | 67.5 KB | 185.8 KB | 15.3 KB | 162.9 KB | — |
 | 2026-12-15 | 1.0.0 | 22.23.5 | 71.3 KB | 67.5 KB | 185.9 KB | 15.3 KB | 162.9 KB | — |
+| 2026-12-16 | 1.0.0 | 22.23.5 | 72.4 KB | 68.6 KB | 186.8 KB | 15.6 KB | 164.2 KB | — |
 
 `npm run sizes:check` also compares `size-baseline.json`, a committed snapshot of these numbers
 taken in the recorded environment (Node 22.23.5, zlib 1.3.1-e00f703, linux-x64, esbuild 0.25.0 --minify), so a different zlib build

@@ -11,6 +11,27 @@ export type AuroraMarkup = 'html' | 'plain' | 'email';
 export type AuroraLinkType = 'web' | 'email' | 'tel' | 'sms';
 export type AuroraLinkPolicy = Partial<Record<AuroraMarkup, AuroraLinkType[]>>;
 
+/** Button on a corner toast card; `onClick` runs after the card dismisses. */
+export interface AuroraToastAction {
+  label: string;
+  onClick?: (event: MouseEvent, card: HTMLElement) => void;
+}
+
+/** Why a corner toast card left the page. */
+export type AuroraToastCloseReason = 'timeout' | 'close' | 'escape' | 'action' | 'api' | 'clear' | 'trim' | 'destroy';
+
+/** Options for the corner toast cards that `notify()` draws. */
+export interface AuroraToastOptions {
+  position?: 'top-right' | 'bottom-right' | 'top-left' | 'bottom-left';
+  max?: number;
+  timeOut?: number | { ok?: number; info?: number; warning?: number; error?: number };
+  compact?: boolean;
+  newestAtEdge?: boolean;
+  container?: Element | DocumentFragment | string | (() => Element | DocumentFragment | string | null) | null;
+  onShow?: ((card: HTMLElement) => void) | null;
+  onClose?: ((card: HTMLElement, reason: AuroraToastCloseReason) => void) | null;
+}
+
 /** One problem `lintEmailMarkup()` found in markup intended for the email profile. */
 export interface AuroraEmailIssue {
   code: 'class' | 'id' | 'responsive-picture' | 'media' | 'data-attribute' | 'style' | 'relative-href' | 'relative-src' | 'link-type' | string;
@@ -314,9 +335,12 @@ export interface AuroraDocsOptions extends AuroraCallbacks {
    * `'bottom-right'`, `'top-left'` or `'bottom-left'`; `max` counts the cards in one corner and
    * stops at 6; `timeOut` is milliseconds or `{ ok, info, warning, error }`, and 0 keeps a card
    * until it is closed (errors stay by default); `container` is an element, selector, function or
-   * shadow root for the stacks instead of the page body. Defaults to false.
+   * shadow root for the stacks instead of the page body; `compact` uses the small two-row card;
+   * `newestAtEdge` puts each new card at the corner edge; `onShow(card)` and `onClose(card, reason)`
+   * run when a card enters or leaves. CSS variables in a custom theme's `styles` (such as
+   * `--aurora-toast-bg-ok`) also style its cards. Defaults to false.
    */
-  toasts?: boolean | { position?: 'top-right' | 'bottom-right' | 'top-left' | 'bottom-left'; max?: number; timeOut?: number | { ok?: number; info?: number; warning?: number; error?: number }; container?: Element | DocumentFragment | string | (() => Element | DocumentFragment | string | null) };
+  toasts?: boolean | AuroraToastOptions;
   /** Show a small floating format bar above a selection, on a touch or a fine pointer. Defaults to true. */
   selectionToolbar?: boolean;
   /** Show a small table/link toolbar above the caret. Defaults to true. */
@@ -1139,15 +1163,17 @@ export interface AuroraEditor {
   /** Builds a popover menu for a plugin command. */
   commandMenu(def: Record<string, any>): Record<string, any>;
   isCodeView(): boolean;
-  /** Shows a message in the status bar, or as a corner card when `toasts` is on, and returns that card. A `tag` replaces the card with the same tag, so a working card becomes its result; a repeat adds a count; an `action` adds a button before Close. */
-  notify(message: string, type?: 'ok' | 'info' | 'warning' | 'error', timeout?: number, tag?: string, action?: { label: string; onClick?: (event: MouseEvent, card: HTMLElement) => void }): HTMLElement | void;
-  /** Takes away the card with this tag and returns true when one went. */
-  closeToast(tag: string): boolean;
+  /** Shows a message in the status bar, or as a corner card when `toasts` is on, and returns that card. A `tag` replaces the card with the same tag, so a working card becomes its result; a repeat adds a count; an `action` (one or a list) adds buttons before Close. */
+  notify(message: string, type?: 'ok' | 'info' | 'warning' | 'error', timeout?: number, tag?: string, action?: AuroraToastAction | AuroraToastAction[]): HTMLElement | void;
+  /** Changes the toast options at run time and applies them to the cards already on the page. */
+  configureToasts(options?: AuroraToastOptions): void;
+  /** Takes away the card with this tag or element and returns true when one went. */
+  closeToast(tag: string | HTMLElement): boolean;
   /** Takes away every toast of this editor at once and returns how many went. */
   clearToasts(): number;
-  /** Pauses every toast of this editor and returns true when it has a toast manager. */
+  /** Pauses every toast of this editor, including cards that come later, and returns true. */
   pauseToasts(): boolean;
-  /** Lets the toasts of this editor run again and returns true when it has a toast manager. */
+  /** Lets the toasts of this editor run again and returns true. */
   resumeToasts(): boolean;
   setStatus(side: 'left' | 'right', content: string | null): void;
   lockStatus(owner: string): void;

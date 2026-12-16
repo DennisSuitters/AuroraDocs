@@ -11,6 +11,8 @@ export interface AuroraToastrOptions {
   max?: number;
   /** Accessible label of the close button. */
   closeLabel?: string;
+  /** Put each new card at the corner edge. */
+  newestAtEdge?: boolean;
 }
 
 /** Per-call options: `timeOut` applies to that card only. */
@@ -25,7 +27,7 @@ export interface AuroraToastr {
   warning(message: unknown, title?: string, override?: AuroraToastrCallOptions): HTMLElement | null;
   error(message: unknown, title?: string, override?: AuroraToastrCallOptions): HTMLElement | null;
   clear(): number;
-  close(tag: string): boolean;
+  close(target: string | HTMLElement): boolean;
   destroy(): void;
 }
 
