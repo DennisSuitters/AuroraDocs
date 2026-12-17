@@ -15,7 +15,7 @@ node scripts/build-icons.mjs # icons/sprite.svg, icons/names.json and icons/inli
 npm test            # checks. Needs Chromium (set CHROME=/path/to/chromium if it is not /usr/bin/chromium)
 ```
 
-`../AuroraToasts/` builds its own `dist/` files with `npm run build`; AuroraDocs reads them.
+`../AuroraToasts/` builds its own `dist/` files with `npm run build`; AuroraDocs reads them. Set `AURORA_TOASTS` to use another folder, for example in a temporary copy.
 
 `icons/names.json` is the one description of the icon set: `names` is `ICON_NAMES` from the editor,
 `extra` the artwork only a plugin command draws (a command's icon is named after it, so `code-lang`

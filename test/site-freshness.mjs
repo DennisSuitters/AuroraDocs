@@ -11,8 +11,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { TOASTS_ROOT } from '../scripts/toasts-project.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// A copied tree has no sibling project; point child builds at the real one.
+process.env.AURORA_TOASTS = TOASTS_ROOT;
 const SCRIPT = path.join(ROOT, 'scripts', 'size-report.mjs');
 const PAGE = path.join(ROOT, 'theming.html');
 let ok = 0, total = 0;

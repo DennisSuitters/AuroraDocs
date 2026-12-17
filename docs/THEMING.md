@@ -80,7 +80,7 @@ corner. CSS variables passed to `setTheme('custom', styles)` whose names match t
 the table below (for example `--aurora-toast-bg-ok`) or name `--aurora-font` are also set on that
 editor's cards, so a custom theme can colour them without a page stylesheet. The card styles live in
 the sibling `AuroraToasts` project at `../AuroraToasts/dist/auroratoasts.min.css`: `css/auroradocs.css` imports
-that file, and the minified stylesheet carries it inline.
+it at `/AuroraToasts/dist/auroratoasts.min.css`, and the minified stylesheet carries it inline.
 
 | Variable | What it controls | Default |
 | --- | --- | --- |

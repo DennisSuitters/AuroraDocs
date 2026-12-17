@@ -996,7 +996,7 @@ stylesheet already marks with comments:
 | Dialogs (native <dialog>, created and removed on demand) | 1.4 KB | 10% |
 | Revision diff | 1.3 KB | 9% |
 | Ribbon (options.ribbon: true): a tabbed Office-style bar | 1.2 KB | 8% |
-| Editing area | 1.0 KB | 7% |
+| Editing area | 0.9 KB | 6% |
 
 ### Plugins
 
