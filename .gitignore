@@ -1,5 +1,7 @@
 # Dependencies and generated output
 node_modules/
+# CI checks the toast source out beside this project.
+/AuroraToasts/
 test/.out-*.log
 test/.server-*.log
 test/.timings.json

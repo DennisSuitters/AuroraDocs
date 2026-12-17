@@ -90,6 +90,18 @@ try {
   check('the bundle includes one copy of the core', inputs.filter((f) => /auroradocs\.(esm\.)?js$/.test(f)).length === 1);
   check('the stylesheet is emitted beside the bundle', fs.existsSync(path.join(app, 'dist', 'bundle.css')));
 
+  // 2a. The unminified package stylesheet, which imports the toast stylesheet beside it.
+  fs.writeFileSync(path.join(app, 'plain.css'), "@import 'auroradocs/css/auroradocs.css';\n");
+  await build({
+    entryPoints: [path.join(app, 'plain.css')], bundle: true,
+    outfile: path.join(app, 'dist', 'plain.css'), absWorkingDir: app, logLevel: 'silent',
+  });
+  const plainCss = fs.existsSync(path.join(app, 'dist', 'plain.css'))
+    ? fs.readFileSync(path.join(app, 'dist', 'plain.css'), 'utf8') : '';
+  check('the unminified package stylesheet bundles its toast styles',
+    plainCss.includes('.aurora-toast') && plainCss.includes('--aurora-toast-bg-ok'),
+    plainCss.slice(0, 120));
+
   // 2b. The same package through ES module plugin twins: no script tags, one core.
   fs.writeFileSync(path.join(app, 'esm-plugins.mjs'), [
     "import AuroraDocs from 'auroradocs';",

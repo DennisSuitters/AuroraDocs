@@ -1,10 +1,11 @@
 // The package ships index.d.ts and points package.json at it; this compiles a fixture that
 // uses the documented API, so a missing or wrong declaration fails here rather than in a
-// consumer's editor.
+// consumer's editor. The toast declarations come from the folder AURORA_TOASTS names.
 import fs from 'fs';
 import path from 'path';
 import { execFileSync } from 'child_process';
 import { fileURLToPath } from 'url';
+import { toastPath } from '../scripts/toasts-project.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let ok = 0, total = 0;
@@ -25,13 +26,35 @@ check('the declarations cover the documented methods', missing.length === 0, mis
 const tsc = path.join(ROOT, 'node_modules', '.bin', 'tsc');
 const tscJs = path.join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
 const cmd = fs.existsSync(tsc) ? tsc : process.execPath;
-const args = fs.existsSync(tsc) ? ['-p', 'test/tsconfig.types.json', '--pretty', 'false'] : [tscJs, '-p', 'test/tsconfig.types.json', '--pretty', 'false'];
+const config = path.join(ROOT, 'test', '.tsconfig.types-' + process.pid + '.json');
+const relativeToTest = (file) => path.relative(path.join(ROOT, 'test'), file).split(path.sep).join('/');
+fs.writeFileSync(config, JSON.stringify({
+  compilerOptions: {
+    target: 'ES2022',
+    module: 'ESNext',
+    moduleResolution: 'bundler',
+    lib: ['ES2022', 'DOM'],
+    strict: true,
+    noEmit: true,
+    skipLibCheck: true,
+    types: [],
+    baseUrl: '.',
+    paths: {
+      'aurora-toasts': [relativeToTest(toastPath('index.d.ts'))],
+      'aurora-toasts/toastr': [relativeToTest(toastPath('toastr.d.ts'))]
+    }
+  },
+  include: ['types-usage.ts']
+}, null, 2) + '\n');
 let compiled = true, output = '';
 try {
+  const args = fs.existsSync(tsc) ? ['-p', config, '--pretty', 'false'] : [tscJs, '-p', config, '--pretty', 'false'];
   output = execFileSync(cmd, args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 } catch (err) {
   compiled = false;
   output = String(err.stdout || '') + String(err.stderr || '');
+} finally {
+  fs.rmSync(config, { force: true });
 }
 check('tsc accepts the declarations against real usage', compiled, compiled ? '' : output.split('\n').slice(0, 6).join(' | '));
 

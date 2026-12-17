@@ -185,6 +185,33 @@ check('the ratchet pull request commits every file its own check reads', uncommi
 
 // Workflow steps name commands, not modules: a wrong script name or a moved file is only discovered
 // on the runner, which is the one place this project cannot check them.
+// The toast source lives in its own repository, so every job that builds or tests the tree
+// checks it out and points AURORA_TOASTS at it.
+const toastJobs = {
+  'tests.yml': ['check', 'docs', 'test'],
+  'release.yml': ['publish'],
+  'cross-engine.yml': ['engines'],
+  'size-latest.yml': ['pinned', 'probe'],
+  'size-ratchet.yml': ['ratchet'],
+  'size-report.yml': ['report'],
+};
+for (const [file, ids] of Object.entries(toastJobs)) {
+  const doc = byFile[file];
+  for (const id of ids) {
+    const job = doc?.jobs?.[id];
+    const steps = job?.steps || [];
+    const checkout = steps.find((step) => /^actions\/checkout@/.test(step.uses || '')
+      && step.with?.path === 'AuroraToasts');
+    const env = { ...(doc?.env || {}), ...(job?.env || {}) };
+    check(file + ' job ' + id + ' checks out AuroraToasts and sets AURORA_TOASTS',
+      Boolean(checkout)
+        && checkout.with?.repository === "${{ vars.AURORA_TOASTS_REPOSITORY || format('{0}/AuroraToasts', github.repository_owner) }}"
+        && checkout.with?.token === '${{ secrets.AURORA_TOASTS_TOKEN || github.token }}'
+        && env.AURORA_TOASTS === '${{ github.workspace }}/AuroraToasts',
+      'missing the toast checkout, repository/token or AURORA_TOASTS');
+  }
+}
+
 const packageJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const docsText = documents.map(({ doc }) => JSON.stringify(doc)).join('\n');
 // A sentence often ends "run npm run sizes:write.", so the trailing punctuation is not part of the name.

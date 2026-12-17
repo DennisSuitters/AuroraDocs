@@ -15,6 +15,9 @@ permissions:
   # The performance and timing trends read the previous run's artifacts.
   actions: read
 
+env:
+  AURORA_TOASTS: ${{ github.workspace }}/AuroraToasts
+
 jobs:
   # Build and check once. Every browser job used to repeat both, though only Chromium runs the
   # suite; the others need the built output and their own browser.
@@ -30,6 +33,13 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0 # the scope decision compares against the base commit
+      - name: Check out AuroraToasts
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ${{ vars.AURORA_TOASTS_REPOSITORY || format('{0}/AuroraToasts', github.repository_owner) }}
+          token: ${{ secrets.AURORA_TOASTS_TOKEN || github.token }}
+          path: AuroraToasts
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .nvmrc
@@ -106,6 +116,13 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: Check out AuroraToasts
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ${{ vars.AURORA_TOASTS_REPOSITORY || format('{0}/AuroraToasts', github.repository_owner) }}
+          token: ${{ secrets.AURORA_TOASTS_TOKEN || github.token }}
+          path: AuroraToasts
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .nvmrc
@@ -158,6 +175,13 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          persist-credentials: false
+      - name: Check out AuroraToasts
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ${{ vars.AURORA_TOASTS_REPOSITORY || format('{0}/AuroraToasts', github.repository_owner) }}
+          token: ${{ secrets.AURORA_TOASTS_TOKEN || github.token }}
+          path: AuroraToasts
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:

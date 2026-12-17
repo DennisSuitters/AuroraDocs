@@ -55,13 +55,17 @@ try {
   const required = [
     'dist/auroradocs.js', 'dist/auroradocs.esm.js', 'dist/auroradocs.min.js',
     'dist/auroradocs.lite.min.js', 'dist/auroradocs.full.min.js', 'dist/auroradocs.min.css',
-    'css/auroradocs.css', 'icons/bold.svg', 'lang/en.json', 'lang/_template.json',
+    'css/auroradocs.css', 'css/auroratoasts.min.css', 'icons/bold.svg', 'lang/en.json', 'lang/_template.json',
     'plugins/blocks/content/index.json', 'plugins/templates/content/index.json', 'plugins/manifest.json',
     'vendor/fm.d.ts',
     'index.d.ts', 'docs/API.md', 'README.md', 'CHANGELOG.md', 'LICENSE'
   ];
   const absent = required.filter((f) => !listed.has(f));
   check('the runtime assets the editor loads at run time ship', absent.length === 0, absent.join(', '));
+
+  const plainCss = fs.readFileSync(path.join(pkgDir, 'css/auroradocs.css'), 'utf8');
+  check('the shipped unminified stylesheet imports a file in the tarball',
+    /@import "\.\/auroratoasts\.min\.css"/.test(plainCss) && listed.has('css/auroratoasts.min.css'));
 
   const leaked = [...listed].filter((f) => /^(test|\.github|site|node_modules)\//.test(f));
   check('test files, CI config and generated site stay out of the package', leaked.length === 0, leaked.slice(0, 5).join(', '));

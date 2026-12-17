@@ -15,7 +15,7 @@ node scripts/build-icons.mjs # icons/sprite.svg, icons/names.json and icons/inli
 npm test            # checks. Needs Chromium (set CHROME=/path/to/chromium if it is not /usr/bin/chromium)
 ```
 
-`../AuroraToasts/` builds its own `dist/` files with `npm run build`; AuroraDocs reads them. Set `AURORA_TOASTS` to use another folder, for example in a temporary copy.
+`../AuroraToasts/` builds its own `dist/` files with `npm run build`; AuroraDocs reads them. Set `AURORA_TOASTS` to use another folder, for example in a temporary copy. A relative path resolves from the working folder, and a set path without `auroratoasts.js` fails with a clear message instead of falling back to the sibling. `npm run check` runs the AuroraToasts project checks too, including its package check.
 
 `icons/names.json` is the one description of the icon set: `names` is `ICON_NAMES` from the editor,
 `extra` the artwork only a plugin command draws (a command's icon is named after it, so `code-lang`
@@ -34,6 +34,16 @@ that exists. The Firefox and WebKit checks need those browsers installed
 engines run in CI and through `test/cross-browser.mjs`. `npm run serve` starts a static server on <http://127.0.0.1:8080>;
 it maps `/AuroraToasts/` to the sibling `../AuroraToasts/` project, so fresh checkouts need no symlink. `npm run serve:php`
 does the same with PHP and the same `/AuroraToasts/` map, so `filemanager/save.php`, `vendor/fm.php` and `revisions/index.php` answer too.
+
+For a static host, `npm run toasts:export -- --out public` copies the public toast files to
+`public/AuroraToasts/`. Serve that folder at `/AuroraToasts/` (for example with an Apache
+`Alias /AuroraToasts /path/to/public/AuroraToasts` rule) or copy it into the web root. The
+unminified `css/auroradocs.css` imports its toast styles from `css/auroratoasts.min.css`, so it
+needs no mount; the mount is for pages that load the standalone toast script or stylesheet.
+
+CI checks out `AuroraToasts` beside the checkout and sets `AURORA_TOASTS` to it. The repository is
+`vars.AURORA_TOASTS_REPOSITORY` when set, otherwise `<owner>/AuroraToasts`; a private repository
+can use the `AURORA_TOASTS_TOKEN` secret.
 
 The editor itself has no runtime dependencies; the dev tools above are for building and testing.
 

@@ -40,7 +40,7 @@ export function sourceFingerprint() {
   return {
     core: hash(list('js', /\.js$/).concat([toastsJs])),
     plugins: hash(pluginFiles(ROOT).map((f) => path.join(ROOT, 'plugins', f))),
-    css: hash([path.join(ROOT, 'css', 'auroradocs.css'), toastsCss]),
+    css: hash([path.join(ROOT, 'css', 'auroradocs.css'), path.join(ROOT, 'css', 'auroratoasts.min.css'), toastsCss]),
   };
 }
 

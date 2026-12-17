@@ -6,24 +6,28 @@ declare(strict_types=1);
 $uri = $_SERVER['REQUEST_URI'] ?? '/';
 $pathname = rawurldecode((string) parse_url($uri, PHP_URL_PATH));
 $mount = '/AuroraToasts/';
+if ($pathname === '/AuroraToasts') {
+    header('Location: /AuroraToasts/', true, 302);
+    exit;
+}
 if (!str_starts_with($pathname, $mount)) {
     return false;
 }
 
-$candidates = [];
 $env = getenv('AURORA_TOASTS');
-if (is_string($env) && $env !== '') {
-    $candidates[] = $env;
-}
-$candidates[] = dirname(__DIR__, 2) . '/AuroraToasts';
-
-$toastsRoot = null;
-foreach ($candidates as $candidate) {
-    $dir = realpath($candidate);
-    if ($dir !== false && is_file($dir . '/auroratoasts.js')) {
-        $toastsRoot = $dir;
-        break;
+if ($env !== false) {
+    $value = trim($env);
+    $dir = $value === '' ? false : realpath($value);
+    if ($dir === false || !is_file($dir . '/auroratoasts.js')) {
+        http_response_code(500);
+        header('Content-Type: text/plain; charset=utf-8');
+        echo "AuroraToasts: AURORA_TOASTS=$env does not contain auroratoasts.js\n";
+        exit;
     }
+    $toastsRoot = $dir;
+} else {
+    $dir = realpath(dirname(__DIR__, 2) . '/AuroraToasts');
+    $toastsRoot = ($dir !== false && is_file($dir . '/auroratoasts.js')) ? $dir : null;
 }
 if ($toastsRoot === null) {
     http_response_code(404);
@@ -57,7 +61,17 @@ $types = [
     'otf' => 'font/otf',
     'txt' => 'text/plain; charset=utf-8',
     'md' => 'text/plain; charset=utf-8',
+    'ts' => 'text/plain; charset=utf-8',
+    'php' => 'text/plain; charset=utf-8',
     'xml' => 'application/xml; charset=utf-8',
+    'wasm' => 'application/wasm',
+    'wav' => 'audio/wav',
+    'mp3' => 'audio/mpeg',
+    'ogg' => 'audio/ogg',
+    'mp4' => 'video/mp4',
+    'webm' => 'video/webm',
+    'zip' => 'application/zip',
+    'pdf' => 'application/pdf',
 ];
 $extension = strtolower(pathinfo($file, PATHINFO_EXTENSION));
 header('Content-Type: ' . ($types[$extension] ?? 'application/octet-stream'));

@@ -12915,7 +12915,7 @@
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 208.4,
+          "ceiling": 209,
           "floor": 0.5,
           "history": [
             {
@@ -13421,6 +13421,12 @@
               "ceiling": 208.4,
               "measured": 207.79,
               "reason": "the expanded built AuroraToasts script and stylesheet"
+            },
+            {
+              "date": "2026-12-17",
+              "ceiling": 209,
+              "measured": 208.07,
+              "reason": "toast split follow-up documentation adds the static export and package notes"
             }
           ]
         }
@@ -15338,7 +15344,7 @@
       },
       "developing.html": {
         "htmlKB": {
-          "ceiling": 40.6,
+          "ceiling": 41.6,
           "floor": 0.5,
           "history": [
             {
@@ -15448,6 +15454,12 @@
               "ceiling": 40.6,
               "measured": 39.63,
               "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, editor error defaults and docs"
+            },
+            {
+              "date": "2026-12-17",
+              "ceiling": 41.6,
+              "measured": 40.87,
+              "reason": "toast split follow-up documentation adds the static export and CI notes"
             }
           ]
         }

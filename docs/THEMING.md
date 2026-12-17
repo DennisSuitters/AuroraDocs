@@ -79,8 +79,10 @@ defaults therefore sit on `:root`, and each card copies its editor's theme class
 corner. CSS variables passed to `setTheme('custom', styles)` whose names match the card tokens in
 the table below (for example `--aurora-toast-bg-ok`) or name `--aurora-font` are also set on that
 editor's cards, so a custom theme can colour them without a page stylesheet. The card styles live in
-the sibling `AuroraToasts` project at `../AuroraToasts/dist/auroratoasts.min.css`: `css/auroradocs.css` imports
-it at `/AuroraToasts/dist/auroratoasts.min.css`, and the minified stylesheet carries it inline.
+the sibling `AuroraToasts` project at `../AuroraToasts/dist/auroratoasts.min.css`. `build-min` copies
+that file to `css/auroratoasts.min.css`, which `css/auroradocs.css` imports, so the unminified
+stylesheet works in the published package and on a static host; the minified stylesheet carries it
+inline.
 
 | Variable | What it controls | Default |
 | --- | --- | --- |

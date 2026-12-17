@@ -3,8 +3,9 @@
    set on that root, so instances never leak styles into each other. */
 
 /* Toast styles come from the built stylesheet of the standalone AuroraToasts project beside this one.
-   The dev server and the CSS build both resolve /AuroraToasts/ to that sibling project. */
-@import "/AuroraToasts/dist/auroratoasts.min.css";
+   build-min copies that file to css/auroratoasts.min.css, so this stylesheet also works in the
+   published package and on a static host. */
+@import "./auroratoasts.min.css";
 
 /* Layer order: `aurora.fields` is declared here, before anything fills it, and it is the only
    cascade layer this file defines. Unlayered CSS beats every layer, and a host sheet that wraps

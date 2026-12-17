@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUTPUTS = [
   { path: 'dist' },
+  { path: 'css/auroratoasts.min.css' },
   { path: 'sanitizer/rules.php' },
   // Only the twins are generated; the readable plugin sources are hand-written.
   { path: 'plugins', match: /\.min\.js$/ },

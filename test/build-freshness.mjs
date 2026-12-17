@@ -1,7 +1,7 @@
 // CI used to build before checking, so a stale dist/ could never be noticed: the check compared
 // fresh output with fresh output. This makes the committed output deliberately stale and proves the
 // freshness check fails, names the files, and leaves the tree healthy for the next run.
-// It rebuilds dist/ three times and leaves one file stale in between, so test/run-all.sh runs it
+// It rebuilds dist/ twice and makes three files stale in between, so test/run-all.sh runs it
 // alone: beside the pool, a check that reads those files sees the stale or half-written copy.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,26 +20,30 @@ const run = () => spawnSync(process.execPath, [SCRIPT], { cwd: ROOT, encoding: '
 const fresh = run();
 check('a current tree passes', fresh.status === 0, 'exit ' + fresh.status);
 
-// Append to three committed outputs; the returned function writes the fresh bytes back, whether or
-// not the check already rebuilt them.
-const stale = (rel, text) => {
+// Append to three committed outputs; the fresh bytes are written back afterwards, whether or not
+// the check already rebuilt them.
+const stale = [
+  { rel: 'dist/auroradocs.min.js', text: '\n// deliberately stale\n' },
+  { rel: 'sanitizer/rules.php', text: '<?php // deliberately stale\n' },
+  { rel: 'plugins/footnotes/aurora-footnotes.min.js', text: '\n// deliberately stale\n' },
+].map(({ rel, text }) => {
   const file = path.join(ROOT, rel);
   const bytes = fs.readFileSync(file);
   fs.appendFileSync(file, text);
-  return () => fs.writeFileSync(file, bytes);
-};
-const restore = [stale('dist/auroradocs.min.js', '\n// deliberately stale\n'), stale('sanitizer/rules.php', '<?php // deliberately stale\n'), stale('plugins/footnotes/aurora-footnotes.min.js', '\n// deliberately stale\n')];
-let detected;
+  return { file, bytes, text };
+});
+let detected, healed = false;
 try {
   detected = run();
+  healed = stale.every(({ file, text }) => !fs.readFileSync(file, 'utf8').includes(text));
 } finally {
-  for (const undo of restore) undo();
+  for (const { file, bytes } of stale) fs.writeFileSync(file, bytes);
 }
 check('a stale build output fails', detected.status === 1, 'exit ' + detected.status);
 check('the stale dist file is named', /changed: .*dist\/auroradocs\.min\.js/.test(detected.stderr), detected.stderr.split('\n')[0]);
 check('the stale sanitizer file is named', /sanitizer\/rules\.php/.test(detected.stderr));
 check('a stale minified plugin twin is named', /plugins\/footnotes\/aurora-footnotes\.min\.js/.test(detected.stderr), detected.stderr.split('\n')[1]);
-check('the rebuild leaves the tree current', run().status === 0);
+check('the rebuild leaves the tree current', healed);
 
 console.log(ok + '/' + total + ' build freshness checks pass');
 process.exit(ok === total ? 0 : 1);
