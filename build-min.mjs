@@ -12,20 +12,18 @@
 //   node build-min.mjs --check                         compare without writing (CI)
 //   node build-min.mjs --sizes                         print a Markdown size table
 //
-// Minifier: esbuild, a devDependency. Run `npm install` once; this script uses
-// node_modules/.bin/esbuild. Set ESBUILD to use a different copy.
-import { execFileSync } from 'node:child_process';
+// Minifier: esbuild, a devDependency. Run `npm install` once.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, unlinkSync, cpSync, rmSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
+import { build as esbuild } from 'esbuild';
 import { minify } from 'terser';
 import { writeStamp } from './scripts/build-stamp.mjs';
-import { toastPath } from './scripts/toasts-project.mjs';
+import { TOASTS_MOUNT, toastPath } from './scripts/toasts-project.mjs';
 import { pluginFiles } from './scripts/plugin-files.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const ESBUILD = process.env.ESBUILD || join(ROOT, 'node_modules', '.bin', 'esbuild');
 const DIST = join(ROOT, 'dist');
 const PLUGINS = join(ROOT, 'plugins');
 const CORE = join(DIST, 'auroradocs.js');
@@ -69,11 +67,41 @@ async function build(t, cwd = ROOT, outOverride) {
   const target = join(cwd, out);
   mkdirSync(dirname(target), { recursive: true });
   if (t.loader === 'css') {
-    // Bundle to inline the built toast stylesheet imported by css/auroradocs.css.
-    const args = [t.input, '--bundle', '--minify', '--outfile=' + out, '--log-level=warning'];
-    if (t.map) args.push('--sourcemap=external');
-    execFileSync(ESBUILD, args, { cwd, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
-    return readFileSync(target);
+    // Bundle to inline the built toast stylesheet imported by css/auroradocs.css. The import uses
+    // the /AuroraToasts/ mount, so the same path works in the dev server and with any sibling folder.
+    const toastCss = toastPath('dist', 'auroratoasts.min.css');
+    if (!existsSync(toastCss)) {
+      console.error('build-min: missing ' + toastCss + ' (run npm run build in AuroraToasts)');
+      process.exit(1);
+    }
+    const result = await esbuild({
+      absWorkingDir: cwd,
+      entryPoints: [t.input],
+      bundle: true,
+      minify: true,
+      write: false,
+      outfile: out,
+      sourcemap: t.map ? 'external' : false,
+      logLevel: 'warning',
+      plugins: [{
+        name: 'aurora-toasts-css',
+        setup(plugin) {
+          plugin.onResolve({ filter: new RegExp('^' + TOASTS_MOUNT + '/') }, (args) => ({
+            path: args.path,
+            namespace: 'aurora-toasts'
+          }));
+          plugin.onLoad({ filter: /.*/, namespace: 'aurora-toasts' }, () => ({
+            contents: readFileSync(toastCss, 'utf8'),
+            loader: 'css'
+          }));
+        }
+      }]
+    });
+    const code = result.outputFiles.find((file) => !file.path.endsWith('.map'));
+    const map = result.outputFiles.find((file) => file.path.endsWith('.map'));
+    writeFileSync(target, code.contents);
+    if (t.map && map) writeFileSync(target + '.map', map.contents);
+    return Buffer.from(code.contents);
   }
   const result = await minify({ [t.input]: readFileSync(join(cwd, t.input), 'utf8') }, {
     compress: { passes: 3 },
@@ -118,16 +146,6 @@ if (CHECK) {
     mkdirSync(dirname(target), { recursive: true });
     cpSync(join(ROOT, t.input), target, { recursive: true });
   }
-  // css/auroradocs.css imports the built toast stylesheet from the sibling project; copy it to
-  // the same relative place so the scratch build resolves it like the real build.
-  const toastCss = toastPath('dist', 'auroratoasts.min.css');
-  if (!existsSync(toastCss)) {
-    console.error('build-min: missing ' + toastCss + ' (run npm run build in AuroraToasts)');
-    process.exit(1);
-  }
-  const scratchToastsCss = join(scratchRoot, 'AuroraToasts', 'dist', 'auroratoasts.min.css');
-  mkdirSync(dirname(scratchToastsCss), { recursive: true });
-  cpSync(toastCss, scratchToastsCss);
   try {
     for (const t of all) {
       const expected = await build(t, scratch);

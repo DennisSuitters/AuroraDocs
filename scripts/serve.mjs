@@ -3,9 +3,9 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { ROOT, TOASTS_ROOT } from './toasts-project.mjs';
+import { ROOT, TOASTS_MOUNT, TOASTS_ROOT } from './toasts-project.mjs';
 
-const MOUNT = '/AuroraToasts';
+const MOUNT = TOASTS_MOUNT;
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -43,7 +43,7 @@ function usage() {
   return [
     'Usage: node scripts/serve.mjs [--port 8080] [--host 127.0.0.1]',
     '',
-    'Serves AuroraDocs at / and maps /AuroraToasts/ to the sibling AuroraToasts project.',
+    `Serves AuroraDocs at / and maps ${TOASTS_MOUNT}/ to the sibling AuroraToasts project.`,
     'Set AURORA_TOASTS to use another AuroraToasts folder.'
   ].join('\n');
 }

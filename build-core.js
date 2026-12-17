@@ -9,6 +9,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const { toastPath, toastRel } = require('./scripts/toasts-project.mjs');
 
 const ROOT = path.join(__dirname, 'js');
 const OUT = path.join(__dirname, 'dist', 'auroradocs.js');
@@ -17,16 +18,8 @@ const LITE_OUT = path.join(__dirname, 'dist', 'auroradocs.lite.js');
 const FULL_OUT = path.join(__dirname, 'dist', 'auroradocs.full.js');
 const PLUGINS = path.join(__dirname, 'plugins');
 const MANIFEST = path.join(PLUGINS, 'manifest.json');
-function resolveToastsRoot() {
-  const candidates = [process.env.AURORA_TOASTS, path.join(__dirname, '..', 'AuroraToasts'), '/var/www/AuroraToasts'];
-  for (const candidate of candidates) {
-    if (candidate && fs.existsSync(path.join(candidate, 'dist', 'auroratoasts.min.js'))) return candidate;
-  }
-  return path.join(__dirname, '..', 'AuroraToasts');
-}
-const TOASTS_ROOT = resolveToastsRoot();
-const VENDOR_TOASTS = path.join(TOASTS_ROOT, 'dist', 'auroratoasts.min.js');
-const VENDOR_TOASTS_LABEL = path.relative(__dirname, VENDOR_TOASTS).split(path.sep).join('/');
+const VENDOR_TOASTS = toastPath('dist', 'auroratoasts.min.js');
+const VENDOR_TOASTS_LABEL = toastRel('dist', 'auroratoasts.min.js');
 
 // Order matters. Keep auroradocs first; the rest attach helpers to AuroraDocs. The sanitiser's
 // policy is generated into js/aurora-sanitize.js from sanitizer/rules.json by build-sanitize.js.

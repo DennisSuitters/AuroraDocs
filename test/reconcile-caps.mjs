@@ -8,8 +8,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { TOASTS_ROOT } from '../scripts/toasts-project.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// A copied tree has no sibling project; point child builds at the real one.
+process.env.AURORA_TOASTS = TOASTS_ROOT;
 const REASON = 'the reconcile test proves each cap overage raises its own file';
 let ok = 0, total = 0;
 const check = (name, pass, detail) => {

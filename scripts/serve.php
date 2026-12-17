@@ -15,8 +15,7 @@ $env = getenv('AURORA_TOASTS');
 if (is_string($env) && $env !== '') {
     $candidates[] = $env;
 }
-$candidates[] = dirname(__DIR__) . '/../AuroraToasts';
-$candidates[] = '/var/www/AuroraToasts';
+$candidates[] = dirname(__DIR__, 2) . '/AuroraToasts';
 
 $toastsRoot = null;
 foreach ($candidates as $candidate) {

@@ -281,7 +281,8 @@ The build has three steps, all run by `npm run build`:
 | `node scripts/docs-page-list.mjs` | Rewrites the page lists in this README and in `docs/DEVELOPING.md` from `DOC_PAGES` (`--write`, or `npm run docs:pages`); `--check` is part of `npm run check`. |
 
 The toast project has its own build in `../AuroraToasts/` (`npm run build` there). AuroraDocs reads
-its built script and stylesheet from `../AuroraToasts/dist/`. The minifier is esbuild, a dev
+its built script and stylesheet from `../AuroraToasts/dist/`; set `AURORA_TOASTS` to use another
+folder. The minifier is esbuild, a dev
 dependency: run `npm install` once. `npm run check` verifies the
 generated sanitiser policy, every minified file, the builder page, the documented sizes, the size
 budgets, the package contents and the API surface — everything that can drift without a browser.

@@ -1,17 +1,17 @@
-// The standalone AuroraToasts project lives beside AuroraDocs in the workspace. One helper keeps
-// scripts and tests pointing at the same files, including when a test copies AuroraDocs into a
-// temporary folder without the sibling project.
+// The standalone AuroraToasts project lives beside AuroraDocs in the workspace. Set AURORA_TOASTS
+// to point at another folder, such as from a temporary copy of the tree. One helper keeps scripts,
+// tests and the dev server pointing at the same files.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const TOASTS_MOUNT = '/AuroraToasts';
 
 function findToastsRoot() {
   const candidates = [
     process.env.AURORA_TOASTS,
-    path.resolve(ROOT, '..', 'AuroraToasts'),
-    '/var/www/AuroraToasts'
+    path.resolve(ROOT, '..', 'AuroraToasts')
   ];
   for (const candidate of candidates) {
     if (!candidate) continue;

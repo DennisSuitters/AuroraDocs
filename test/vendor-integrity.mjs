@@ -56,9 +56,9 @@ check('the toast package has its own build path',
   toastPkg.scripts.build === 'node build.mjs' &&
   String(toastPkg.scripts.check || '').includes('node build.mjs --check') && toastFiles.includes('build.mjs'),
   JSON.stringify({ buildFile: fs.existsSync(path.join(toastDir, 'build.mjs')), scripts: toastPkg.scripts }));
-check('the root package does not ship the separate toast project',
-  !((JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).files) || []).some((f) => String(f).includes('vendor') && String(f).includes('toast')),
-  'unexpected vendors entry in package.json files');
+check('the old vendor toast copy is gone',
+  !fs.existsSync(path.join(ROOT, 'vendors', 'aurora-toasts')),
+  'vendors/aurora-toasts still exists');
 let minExit = 0, minOutput = '';
 try {
   execFileSync(process.execPath, [path.join(toastDir, 'build.mjs'), '--check'], {

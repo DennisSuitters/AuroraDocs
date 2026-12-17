@@ -830,7 +830,7 @@ after close, clear, destroy or a replaced tag.
   where supported, so cards sit above an open modal dialog. Message line breaks are kept, and
   custom theme variables for toast cards also style them. The cards come from the standalone
   AuroraToasts project beside this one, so the page needs no jQuery. A page that loads the separate `js/`
-  files adds `../AuroraToasts/dist/auroratoasts.min.js` before `js/aurora-ui.js`. Each corner has its own stack, and editors that
+  files adds `/AuroraToasts/dist/auroratoasts.min.js` before `js/aurora-ui.js`; `npm run serve` maps that path to the sibling project. Each corner has its own stack, and editors that
   use the same corner share it: an editor in another corner cannot move or drop another editor's
   cards, and `max` counts the cards in one corner; a shared corner keeps the smallest `max` of the
   editors that have cards there. When that corner is full, the editor that holds the most cards in
