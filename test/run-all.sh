@@ -500,6 +500,7 @@ run plugin-integrity    node plugin-integrity.mjs
 run plugin-exports      node ../scripts/plugin-exports.mjs --check
 run pack-audit          node ../scripts/pack-audit.mjs
 run vendor-integrity     node vendor-integrity.mjs
+run toasts-project       node toasts-project.mjs
 run toasts-override      node toasts-override.mjs
 run duplicates          node duplicates.mjs
 run a11y-dialogs         node a11y-dialogs.mjs

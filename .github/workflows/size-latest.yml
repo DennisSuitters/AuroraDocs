@@ -25,6 +25,9 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  AURORA_TOASTS: ${{ github.workspace }}/AuroraToasts
+
 jobs:
   pinned:
     runs-on: ubuntu-24.04
@@ -35,6 +38,13 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          persist-credentials: false
+      - name: Check out AuroraToasts
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ${{ vars.AURORA_TOASTS_REPOSITORY || format('{0}/AuroraToasts', github.repository_owner) }}
+          token: ${{ secrets.AURORA_TOASTS_TOKEN || github.token }}
+          path: AuroraToasts
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -89,6 +99,13 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          persist-credentials: false
+      - name: Check out AuroraToasts
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ${{ vars.AURORA_TOASTS_REPOSITORY || format('{0}/AuroraToasts', github.repository_owner) }}
+          token: ${{ secrets.AURORA_TOASTS_TOKEN || github.token }}
+          path: AuroraToasts
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:

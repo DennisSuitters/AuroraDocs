@@ -8,15 +8,19 @@ import { fileURLToPath } from 'node:url';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const TOASTS_MOUNT = '/AuroraToasts';
 
+function isFile(file) {
+  try { return fs.statSync(file).isFile(); } catch { return false; }
+}
+
 function findToastsRoot() {
-  const candidates = [
-    process.env.AURORA_TOASTS,
-    path.resolve(ROOT, '..', 'AuroraToasts')
-  ];
-  for (const candidate of candidates) {
-    if (!candidate) continue;
-    const dir = path.resolve(candidate);
-    if (fs.existsSync(path.join(dir, 'auroratoasts.js'))) return dir;
+  const configured = process.env.AURORA_TOASTS;
+  if (configured !== undefined) {
+    const value = configured.trim();
+    const dir = value ? path.resolve(value) : '';
+    if (!dir || !isFile(path.join(dir, 'auroratoasts.js'))) {
+      throw new Error('AuroraToasts: AURORA_TOASTS=' + configured + ' does not contain auroratoasts.js');
+    }
+    return dir;
   }
   return path.resolve(ROOT, '..', 'AuroraToasts');
 }

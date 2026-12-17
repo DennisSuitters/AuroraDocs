@@ -1,7 +1,7 @@
 // Type-level usage of the public API. `npm run typecheck` compiles this with tsc --strict.
 import AuroraDocs, { AuroraDocs as Named, AuroraPlugin, AuroraPasteContext } from '../index';
-import AuroraToasts, { AuroraToastManager } from '../../AuroraToasts/index';
-import toastr, { AuroraToastr } from '../../AuroraToasts/toastr';
+import AuroraToasts, { AuroraToastManager } from 'aurora-toasts';
+import toastr, { AuroraToastr } from 'aurora-toasts/toastr';
 
 const editor: AuroraDocs = await AuroraDocs.create('#editor', {
   theme: 'dark',

@@ -63,8 +63,19 @@ export function measureBuffer(buf) {
   };
 }
 
+const measureCache = new Map();
+
 export function measure(rel) {
-  return measureBuffer(fs.readFileSync(path.join(ROOT, rel)));
+  const file = path.join(ROOT, rel);
+  const stat = fs.statSync(file);
+  // Pages share most of their scripts and stylesheets; caching by file identity avoids compressing
+  // the same bytes again for every page. A modified file gets a new stamp and is measured again.
+  const stamp = [stat.size, stat.mtimeMs, stat.ctimeMs, stat.ino].join(':');
+  const cached = measureCache.get(rel);
+  if (cached && cached.stamp === stamp) return { ...cached.value };
+  const value = measureBuffer(fs.readFileSync(file));
+  measureCache.set(rel, { stamp, value });
+  return { ...value };
 }
 
 export function kb(bytes) {

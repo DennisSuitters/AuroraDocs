@@ -282,7 +282,10 @@ The build has three steps, all run by `npm run build`:
 
 The toast project has its own build in `../AuroraToasts/` (`npm run build` there). AuroraDocs reads
 its built script and stylesheet from `../AuroraToasts/dist/`; set `AURORA_TOASTS` to use another
-folder. The minifier is esbuild, a dev
+folder. `build-min` copies the built toast stylesheet to `css/auroratoasts.min.css`, so the
+unminified stylesheet works in the package and on a static host. `npm run toasts:export -- --out
+public` copies the public toast files to `public/AuroraToasts/` for a static host's
+`/AuroraToasts/` mount. The minifier is esbuild, a dev
 dependency: run `npm install` once. `npm run check` verifies the
 generated sanitiser policy, every minified file, the builder page, the documented sizes, the size
 budgets, the package contents and the API surface — everything that can drift without a browser.

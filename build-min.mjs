@@ -11,6 +11,7 @@
 //   node build-core.js && node build-min.mjs           build
 //   node build-min.mjs --check                         compare without writing (CI)
 //   node build-min.mjs --sizes                         print a Markdown size table
+//   node build-min.mjs --css-only                      build the stylesheet target only (tests)
 //
 // Minifier: esbuild, a devDependency. Run `npm install` once.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, unlinkSync, cpSync, rmSync } from 'node:fs';
@@ -20,7 +21,7 @@ import { tmpdir } from 'node:os';
 import { build as esbuild } from 'esbuild';
 import { minify } from 'terser';
 import { writeStamp } from './scripts/build-stamp.mjs';
-import { TOASTS_MOUNT, toastPath } from './scripts/toasts-project.mjs';
+import { toastPath } from './scripts/toasts-project.mjs';
 import { pluginFiles } from './scripts/plugin-files.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
@@ -28,9 +29,11 @@ const DIST = join(ROOT, 'dist');
 const PLUGINS = join(ROOT, 'plugins');
 const CORE = join(DIST, 'auroradocs.js');
 const CSS = join(ROOT, 'css', 'auroradocs.css');
+const TOASTS_CSS = join(ROOT, 'css', 'auroratoasts.min.css');
 const ARGS = process.argv.slice(2);
 const CHECK = ARGS.includes('--check');
 const SIZES = ARGS.includes('--sizes');
+const CSS_ONLY = ARGS.includes('--css-only');
 
 for (const f of [CORE, CSS]) {
   if (!existsSync(f)) { console.error('build-min: missing ' + f + ' (run build-core.js first)'); process.exit(1); }
@@ -43,6 +46,7 @@ function targets() {
     { input: 'dist/auroradocs.full.js', out: 'dist/auroradocs.full.min.js', loader: 'js', map: true },
     { input: 'css/auroradocs.css', out: 'dist/auroradocs.min.css', loader: 'css', map: true },
   ];
+  if (CSS_ONLY) return list.filter((t) => t.loader === 'css');
   // Only shipped plugins are minified: aurora-*.js inside a plugin folder. Files starting with _
   // (the plugin template) and the generated demo pages are not part of the runtime files.
   for (const f of pluginFiles(ROOT)) {
@@ -67,13 +71,7 @@ async function build(t, cwd = ROOT, outOverride) {
   const target = join(cwd, out);
   mkdirSync(dirname(target), { recursive: true });
   if (t.loader === 'css') {
-    // Bundle to inline the built toast stylesheet imported by css/auroradocs.css. The import uses
-    // the /AuroraToasts/ mount, so the same path works in the dev server and with any sibling folder.
-    const toastCss = toastPath('dist', 'auroratoasts.min.css');
-    if (!existsSync(toastCss)) {
-      console.error('build-min: missing ' + toastCss + ' (run npm run build in AuroraToasts)');
-      process.exit(1);
-    }
+    // Bundle to inline the local copy of the built toast stylesheet imported by css/auroradocs.css.
     const result = await esbuild({
       absWorkingDir: cwd,
       entryPoints: [t.input],
@@ -82,20 +80,7 @@ async function build(t, cwd = ROOT, outOverride) {
       write: false,
       outfile: out,
       sourcemap: t.map ? 'external' : false,
-      logLevel: 'warning',
-      plugins: [{
-        name: 'aurora-toasts-css',
-        setup(plugin) {
-          plugin.onResolve({ filter: new RegExp('^' + TOASTS_MOUNT + '/') }, (args) => ({
-            path: args.path,
-            namespace: 'aurora-toasts'
-          }));
-          plugin.onLoad({ filter: /.*/, namespace: 'aurora-toasts' }, () => ({
-            contents: readFileSync(toastCss, 'utf8'),
-            loader: 'css'
-          }));
-        }
-      }]
+      logLevel: 'warning'
     });
     const code = result.outputFiles.find((file) => !file.path.endsWith('.map'));
     const map = result.outputFiles.find((file) => file.path.endsWith('.map'));
@@ -132,6 +117,12 @@ if (SIZES) {
 
 function statSize(rel) { return existsSync(join(ROOT, rel)) ? readFileSync(join(ROOT, rel)).length : 0; }
 
+const toastCss = toastPath('dist', 'auroratoasts.min.css');
+if (!existsSync(toastCss)) {
+  console.error('build-min: missing ' + toastCss + ' (run npm run build in AuroraToasts)');
+  process.exit(1);
+}
+
 if (CHECK) {
   // Build into a scratch copy laid out the same way, so map sources and sourceMappingURL
   // comments are byte-identical to a real build, then compare.
@@ -140,12 +131,19 @@ if (CHECK) {
   rmSync(scratchRoot, { recursive: true, force: true });
   mkdirSync(scratch, { recursive: true });
   let stale = 0;
+  if (!existsSync(TOASTS_CSS) || !readFileSync(TOASTS_CSS).equals(readFileSync(toastCss))) {
+    console.error((existsSync(TOASTS_CSS) ? 'stale' : 'missing') + ': css/auroratoasts.min.css');
+    stale++;
+  }
   const all = targets();
   for (const t of all) {
     const target = join(scratch, t.input);
     mkdirSync(dirname(target), { recursive: true });
     cpSync(join(ROOT, t.input), target, { recursive: true });
   }
+  const scratchToastsCss = join(scratch, 'css', 'auroratoasts.min.css');
+  if (existsSync(TOASTS_CSS)) cpSync(TOASTS_CSS, scratchToastsCss);
+  else cpSync(toastCss, scratchToastsCss);
   try {
     for (const t of all) {
       const expected = await build(t, scratch);
@@ -176,6 +174,7 @@ if (CHECK) {
 
 // Normal build.
 mkdirSync(DIST, { recursive: true });
+cpSync(toastCss, TOASTS_CSS);
 let jsBytes = 0, cssBytes = 0, pluginCount = 0, pluginBytes = 0;
 for (const t of targets()) {
   const out = await build(t);
@@ -184,22 +183,25 @@ for (const t of targets()) {
   else if (t.input.startsWith('plugins/')) { pluginCount++; pluginBytes += out.length; }
 }
 
-// A minified twin whose source is gone is stale output, not a plugin.
-for (const f of pluginFiles(ROOT, { minified: true })) {
-  const source = join(PLUGINS, f.replace(/\.min\.js$/, '.js'));
-  if (!existsSync(source)) {
-    unlinkSync(join(PLUGINS, f));
-    console.log('build-min: removed stale plugins/' + f);
+if (!CSS_ONLY) {
+  // A minified twin whose source is gone is stale output, not a plugin.
+  for (const f of pluginFiles(ROOT, { minified: true })) {
+    const source = join(PLUGINS, f.replace(/\.min\.js$/, '.js'));
+    if (!existsSync(source)) {
+      unlinkSync(join(PLUGINS, f));
+      console.log('build-min: removed stale plugins/' + f);
+    }
   }
+
+  // Files earlier builds produced and this one does not: remove them so dist/ shows exactly
+  // what ships.
+  for (const stale of ['auroradocs.bundle.js', 'auroradocs.min.combined.js']) {
+    const f = join(DIST, stale);
+    if (existsSync(f)) { unlinkSync(f); console.log('build-min: removed stale ' + stale); }
+  }
+
+  writeStamp();
 }
 
-// Files earlier builds produced and this one does not: remove them so dist/ shows exactly
-// what ships.
-for (const stale of ['auroradocs.bundle.js', 'auroradocs.min.combined.js']) {
-  const f = join(DIST, stale);
-  if (existsSync(f)) { unlinkSync(f); console.log('build-min: removed stale ' + stale); }
-}
-
-writeStamp();
 console.log('build-min: js ' + kb(jsBytes) + ', css ' + kb(cssBytes)
   + ', plugins ' + pluginCount + ' (' + kb(pluginBytes) + ')');

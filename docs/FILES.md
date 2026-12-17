@@ -15,7 +15,8 @@ table the size report writes. The editor’s methods, events, commands and plugi
 | `index.d.ts` | TypeScript declarations for the options, methods, events and plugin API. `npm run typecheck` compiles a usage fixture against them. |
 | `plugins/_template/plugin.js` | A documented plugin skeleton. Not in the manifest and not built: copy it to start a plugin. |
 | `docs/TRANSLATING.md` | How to add a language from `lang/_template.json`. |
-| `css/auroradocs.css` | Styles, including the three themes. It imports the built toast stylesheet from the sibling `../AuroraToasts/dist/` folder. |
+| `css/auroradocs.css` | Styles, including the three themes. It imports `css/auroratoasts.min.css`, the built toast stylesheet copied from `../AuroraToasts/dist/` by `build-min`. |
+| `css/auroratoasts.min.css` | Generated copy of the built toast stylesheet from `../AuroraToasts/dist/auroratoasts.min.css`, so the unminified stylesheet works in the package and on a static host. |
 | `sanitizer/` | The sanitiser policy (`rules.json`, generated into `rules.php`) and `sanitize.php`, the reference server-side sanitiser. |
 | `docs/API.md` | The API reference. The guide is `README.md`. |
 | `docs/FILES.md` | This page: the file layout and every size table. |
@@ -994,9 +995,9 @@ stylesheet already marks with comments:
 | CMS plugin dialogs: page picker, media files, slug history, language versions, the publishing workflow and page metadata. Their field skins sit in the aurora.fields layer. | 2.9 KB | 20% |
 | page breaks, imported Word parts and equations | 2.1 KB | 15% |
 | Dialogs (native <dialog>, created and removed on demand) | 1.4 KB | 10% |
-| Revision diff | 1.3 KB | 9% |
+| Revision diff | 1.2 KB | 9% |
 | Ribbon (options.ribbon: true): a tabbed Office-style bar | 1.2 KB | 8% |
-| Editing area | 0.9 KB | 6% |
+| Editing area | 0.9 KB | 7% |
 
 ### Plugins
 
