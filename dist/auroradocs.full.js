@@ -34752,6 +34752,7 @@
  *   markAll(term)     marks every whole-word plain-text use of a term; returns the count
  *   entries()         [{ term, count, ids }] sorted by term
  *   build()           rebuilds the index section at the end of the document
+ *   stale()           true when the built index no longer matches the marked terms
  */
 (function (AuroraDocs) {
   'use strict';
@@ -34772,13 +34773,14 @@
       documentIndexAll: 'Mark all uses',
       documentIndexAllDone: '{count} uses marked',
       documentIndexAllNone: 'No plain use of this term was found.',
-      documentIndexOccurrence: 'Occurrence'
+      documentIndexOccurrence: 'Occurrence',
+      documentIndexStale: 'The built index is out of date. Build it again to include the latest terms.'
     },
     de: {
       documentIndex: 'Stichwortverzeichnis',
       documentIndexTitle: 'Stichwortverzeichnis',
       documentIndexTerm: 'Begriff',
-      documentIndexHint: 'Begriff eingeben oder zuerst Text im Dokument markieren.',
+      documentIndexHint: 'Begriff eingeben oder zuerst Text im Dokument auswählen.',
       documentIndexHeading: 'Index',
       documentIndexMark: 'Begriff markieren',
       documentIndexBuild: 'Index erstellen',
@@ -34786,10 +34788,11 @@
       documentIndexAsk: 'Bitte zuerst einen Begriff eingeben oder auswählen.',
       documentIndexMarked: 'Begriff markiert',
       documentIndexBuilt: 'Index erstellt',
-      documentIndexAll: 'Alle Vorkommen markieren',
+      documentIndexAll: 'Alle markieren',
       documentIndexAllDone: '{count} Vorkommen markiert',
       documentIndexAllNone: 'Kein einfaches Vorkommen dieses Begriffs gefunden.',
-      documentIndexOccurrence: 'Vorkommen'
+      documentIndexOccurrence: 'Vorkommen',
+      documentIndexStale: 'Der erstellte Index ist veraltet. Erstellen Sie ihn neu, damit die neuesten Begriffe enthalten sind.'
     }
   };
 
@@ -34939,23 +34942,54 @@
         return count;
       }
 
-      function entries() {
+      function collect(assignIds) {
         var seen = Object.create(null);
         var out = [];
         spans().forEach(function (el) {
           var term = squash(el.textContent);
           if (!term) return;
           var key = term.toLowerCase();
-          if (!el.id) el.id = nextId();
+          if (!el.id && assignIds !== false) el.id = nextId();
           if (!seen[key]) {
             seen[key] = { term: term, count: 0, ids: [] };
             out.push(seen[key]);
           }
           seen[key].count++;
-          seen[key].ids.push(el.id);
+          seen[key].ids.push(el.id || '');
         });
         out.sort(function (a, b) { return a.term.toLowerCase() < b.term.toLowerCase() ? -1 : a.term.toLowerCase() > b.term.toLowerCase() ? 1 : 0; });
         return out;
+      }
+
+      function entries() { return collect(true); }
+
+      function headingText() {
+        return cfg.heading || t('documentIndexHeading');
+      }
+
+      function builtMatches(list) {
+        var old = ed.editable.querySelector('.ad-document-index');
+        if (!old) return true;
+        var heading = old.querySelector('h2');
+        if (!heading || squash(heading.textContent) !== headingText()) return false;
+        var items = old.querySelectorAll('li');
+        if (items.length !== list.length) return false;
+        for (var i = 0; i < list.length; i++) {
+          var strong = items[i].querySelector('strong');
+          if (!strong || squash(strong.textContent) !== list[i].term) return false;
+          var links = items[i].querySelectorAll('a');
+          if (links.length !== list[i].ids.length) return false;
+          for (var j = 0; j < links.length; j++) {
+            if (links[j].getAttribute('href') !== '#' + list[i].ids[j]) return false;
+          }
+        }
+        return true;
+      }
+
+      function stale() {
+        var old = ed.editable.querySelector('.ad-document-index');
+        if (!old) return false;
+        return !builtMatches(collect(false));
       }
 
       function build() {
@@ -34970,7 +35004,7 @@
         var section = document.createElement('div');
         section.className = 'ad-document-index';
         var heading = document.createElement('h2');
-        heading.textContent = cfg.heading || t('documentIndexHeading');
+        heading.textContent = headingText();
         section.appendChild(heading);
         var ul = document.createElement('ul');
         list.forEach(function (item) {
@@ -35002,8 +35036,13 @@
         var termInput = kit.input('text', selected, { 'aria-label': t('documentIndexTerm') });
         var hint = document.createElement('p');
         hint.textContent = t('documentIndexHint');
+        var staleHint = document.createElement('p');
+        staleHint.className = 'aurora-field-hint ad-index-stale';
+        staleHint.textContent = t('documentIndexStale');
+        staleHint.hidden = !stale();
         api.body.appendChild(kit.field(t('documentIndexTerm'), termInput));
         api.body.appendChild(hint);
+        api.body.appendChild(staleHint);
 
         var buildButton = kit.button('secondary', t('documentIndexBuild'));
         buildButton.addEventListener('click', function () {
@@ -35041,7 +35080,8 @@
         mark: mark,
         markAll: markAll,
         entries: entries,
-        build: build
+        build: build,
+        stale: stale
       };
     }
   });
@@ -35068,6 +35108,7 @@
  * Public API (editor.getPlugin('table-of-figures')):
  *   entries()   [{ kind, n, id, caption, label }] in document order
  *   build()     rebuilds the list at the end of the document
+ *   stale()     true when the built lists no longer match the figures and tables
  */
 (function (AuroraDocs) {
   'use strict';
@@ -35149,14 +35190,15 @@
         return id;
       }
 
-      function entries() {
+      function collectEntries(assignIds) {
         var out = [];
         if (cfg.includeFigures) {
           figureList().forEach(function (fig, i) {
             var n = i + 1;
             var caption = captionOf(fig);
+            var id = fig.id || (assignIds === false ? '' : ensureId(fig, PREFIX.figure, n));
             out.push({
-              kind: 'figure', n: n, id: ensureId(fig, PREFIX.figure, n), caption: caption,
+              kind: 'figure', n: n, id: id, caption: caption,
               label: t('tofFigure') + ' ' + n + (caption ? ' — ' + caption : '')
             });
           });
@@ -35165,13 +35207,58 @@
           tableList().forEach(function (table, i) {
             var n = i + 1;
             var caption = captionOf(table);
+            var id = table.id || (assignIds === false ? '' : ensureId(table, PREFIX.table, n));
             out.push({
-              kind: 'table', n: n, id: ensureId(table, PREFIX.table, n), caption: caption,
+              kind: 'table', n: n, id: id, caption: caption,
               label: t('tofTable') + ' ' + n + (caption ? ' — ' + caption : '')
             });
           });
         }
         return out;
+      }
+
+      function entries() { return collectEntries(true); }
+
+      function sectionSpecs(list) {
+        var figures = list.filter(function (item) { return item.kind === 'figure'; });
+        var tables = list.filter(function (item) { return item.kind === 'table'; });
+        var specs = [];
+        if (figures.length) {
+          specs.push({
+            className: 'ad-figures',
+            title: cfg.figuresHeading || t('tofFigures'),
+            items: figures,
+            links: figures.map(function (item) { return { href: '#' + item.id, text: item.label }; })
+          });
+        }
+        if (tables.length) {
+          specs.push({
+            className: 'ad-tables',
+            title: cfg.tablesHeading || t('tofTables'),
+            items: tables,
+            links: tables.map(function (item) { return { href: '#' + item.id, text: item.label }; })
+          });
+        }
+        return specs;
+      }
+
+      function stale() {
+        var box = ed.editable.querySelector(LIST);
+        if (!box) return false;
+        var actual = Array.prototype.map.call(box.children, function (child) {
+          var heading = child.querySelector('h2');
+          return {
+            className: String(child.className || ''),
+            title: heading ? heading.textContent : '',
+            links: Array.prototype.map.call(child.querySelectorAll('a'), function (a) {
+              return { href: a.getAttribute('href'), text: a.textContent };
+            })
+          };
+        });
+        var expected = sectionSpecs(collectEntries(false)).map(function (spec) {
+          return { className: spec.className, title: spec.title, links: spec.links };
+        });
+        return JSON.stringify(actual) !== JSON.stringify(expected);
       }
 
       function sectionFor(title, list, className) {
@@ -35201,17 +35288,16 @@
           ed.notify(t('tofEmpty'), 'info');
           return false;
         }
-        var figures = all.filter(function (item) { return item.kind === 'figure'; });
-        var tables = all.filter(function (item) { return item.kind === 'table'; });
+        var specs = sectionSpecs(all);
         if (ed._pushHistory) ed._pushHistory();
         var old = ed.editable.querySelector(LIST);
         if (old && old.parentNode) old.parentNode.removeChild(old);
         var box = document.createElement('div');
         box.className = LIST.slice(1);
-        var figSection = sectionFor(cfg.figuresHeading || t('tofFigures'), figures, 'ad-figures');
-        var tabSection = sectionFor(cfg.tablesHeading || t('tofTables'), tables, 'ad-tables');
-        if (figSection) box.appendChild(figSection);
-        if (tabSection) box.appendChild(tabSection);
+        specs.forEach(function (spec) {
+          var section = sectionFor(spec.title, spec.items, spec.className);
+          if (section) box.appendChild(section);
+        });
         ed.editable.appendChild(box);
         ed.afterEdit();
         ed.notify(t('tofBuilt'), 'ok', 1500);
@@ -35223,7 +35309,7 @@
         run: function () { build(); }
       });
 
-      return { entries: entries, build: build };
+      return { entries: entries, build: build, stale: stale };
     }
   });
 })(window.AuroraDocs);
@@ -35266,6 +35352,7 @@
       galleryEmpty: 'No media is available.',
       galleryNoResults: 'No media matches your search.',
       galleryLoadError: 'Could not load the gallery.',
+      galleryRetry: 'Try again',
       galleryImageError: 'This picture could not be loaded.',
       galleryCaption: 'Gallery caption',
       galleryInsert: 'Insert gallery',
@@ -35277,11 +35364,12 @@
       gallery: 'Galerie',
       galleryTitle: 'Galerie einfügen',
       gallerySearch: 'Medien durchsuchen',
-      gallerySearchPlaceholder: 'Nach Name oder Beschreibung suchen',
+      gallerySearchPlaceholder: 'Name oder Beschreibung suchen',
       galleryLoading: 'Medien werden geladen…',
       galleryEmpty: 'Es sind keine Medien verfügbar.',
       galleryNoResults: 'Keine Medien passen zur Suche.',
       galleryLoadError: 'Die Galerie konnte nicht geladen werden.',
+      galleryRetry: 'Erneut versuchen',
       galleryImageError: 'Dieses Bild konnte nicht geladen werden.',
       galleryCaption: 'Bildunterschrift der Galerie',
       galleryInsert: 'Galerie einfügen',
@@ -35429,10 +35517,14 @@
         });
         search.disabled = true;
         var status = ci.make('p', { class: 'aurora-field-hint', role: 'status', text: t('galleryLoading') });
+        var retry = kit.button('secondary', t('galleryRetry'));
+        retry.className += ' ad-gallery-retry';
+        retry.hidden = true;
         var listBox = ci.make('div', { class: 'ad-gallery-pick-list' });
         var caption = kit.input('text', '', { 'aria-label': t('galleryCaption') });
         api.body.appendChild(kit.field(t('gallerySearch'), search));
         api.body.appendChild(status);
+        api.body.appendChild(retry);
         api.body.appendChild(listBox);
         api.body.appendChild(kit.field(t('galleryCaption'), caption));
 
@@ -35494,14 +35586,22 @@
           insert(ids, caption.value).then(function (ok) { if (ok) api.close(); });
         });
 
-        load().then(function (items) {
-          search.disabled = false;
-          if (!items) {
-            status.textContent = t('galleryLoadError');
-            return;
-          }
-          render(items);
-        });
+        function loadIntoDialog(promise) {
+          search.disabled = true;
+          retry.hidden = true;
+          status.textContent = t('galleryLoading');
+          (promise || load()).then(function (items) {
+            if (!items) {
+              status.textContent = t('galleryLoadError');
+              retry.hidden = false;
+              return;
+            }
+            search.disabled = false;
+            render(items);
+          });
+        }
+        retry.addEventListener('click', function () { loadIntoDialog(refresh()); });
+        loadIntoDialog();
       });
 
       ed.addCommand({
@@ -35779,7 +35879,8 @@
  *
  * Public API (editor.getPlugin('print-layout')):
  *   options()          a copy of the current print settings
- *   set(values)        validates, stores and applies new settings; returns the settings
+ *   set(values)        validates, stores and applies new settings; marks the document
+ *                      changed so the host saves the new data; returns the settings
  *   preview()          opens the print preview with the current settings
  *   print()            prints the document with the current settings
  */
@@ -35818,7 +35919,7 @@
       printMarginLeft: 'Linker Rand',
       printHeader: 'Kopfzeile',
       printFooter: 'Fußzeile',
-      printHeaderHint: 'Im Kopf oder Fuß {title}, {date} und {url} verwenden.',
+      printHeaderHint: 'In der Kopf- oder Fußzeile {title}, {date} und {url} verwenden.',
       printPageNumbers: 'Seitenzahlen',
       printTitle: 'Titel in der Kopfzeile',
       printSave: 'Drucklayout speichern',
@@ -35915,6 +36016,8 @@
         apply();
         ed.setData(KEY, copy(current));
         ed.afterEdit();
+        // The settings are document data, so they are unsaved work even when the HTML is the same.
+        if (ed._setDirty) ed._setDirty(true);
         ed.notify(t('printSaved'), 'ok', 1500);
         ed.emit('print-layout:change', { config: copy(current) });
         return copy(current);

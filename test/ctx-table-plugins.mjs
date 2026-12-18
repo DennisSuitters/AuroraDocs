@@ -33,8 +33,15 @@ check('table cell menu still has its table items', cell.some(t => /row/i.test(t)
 
 // Table editing commands are contextual: the right-click menu and the Table ribbon tab show them,
 // the flat toolbar does not.
-const toolbarTable = await p.evaluate(() => [...document.querySelectorAll('.aurora-toolbar [data-cmd]')]
-  .map((b) => b.getAttribute('data-cmd')).filter((n) => /^table/.test(n)));
+const toolbarTable = await p.evaluate(() => {
+  const commands = window.auroraEditors.top.commands;
+  return [...document.querySelectorAll('.aurora-toolbar [data-cmd]')]
+    .map((b) => b.getAttribute('data-cmd'))
+    .filter((name) => {
+      const command = commands.get(name);
+      return command && command.contextual === 'table';
+    });
+});
 check('the flat toolbar has no table commands', toolbarTable.length === 0, toolbarTable);
 check('text menu still has the example-plugin entry', hasExample(text), text.filter(t => /greeting|example/i.test(t)));
 check('no page errors', errors.length === 0, errors);

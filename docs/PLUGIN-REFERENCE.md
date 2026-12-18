@@ -95,13 +95,13 @@ The Blocks picker is the `snippets` plugin, not the `blocks` plugin: its source 
 | `code-highlight` | `plugins/code-highlight/aurora-code-highlight.js` | — | — |
 | `document-properties` | `plugins/document-properties/aurora-document-properties.js` | — | — |
 | `style-check` | `plugins/style-check/aurora-style-check.js` | — | — |
-| `special-chars` | `plugins/special-chars/aurora-special-chars.js` | — | — |
-| `tabs` | `plugins/tabs/aurora-tabs.js` | — | — |
-| `document-index` | `plugins/document-index/aurora-document-index.js` | — | — |
-| `table-of-figures` | `plugins/table-of-figures/aurora-table-of-figures.js` | — | — |
-| `gallery` | `plugins/gallery/aurora-gallery.js` | `content-index` | — |
-| `anchors` | `plugins/anchors/aurora-anchors.js` | — | — |
-| `print-layout` | `plugins/print-layout/aurora-print-layout.js` | — | — |
+| `special-chars` | `plugins/special-chars/aurora-special-chars.js` | — | `dialogs` |
+| `tabs` | `plugins/tabs/aurora-tabs.js` | — | `dialogs` |
+| `document-index` | `plugins/document-index/aurora-document-index.js` | — | `dialogs` |
+| `table-of-figures` | `plugins/table-of-figures/aurora-table-of-figures.js` | — | `dialogs` |
+| `gallery` | `plugins/gallery/aurora-gallery.js` | `content-index` | `dialogs` |
+| `anchors` | `plugins/anchors/aurora-anchors.js` | — | `dialogs` |
+| `print-layout` | `plugins/print-layout/aurora-print-layout.js` | — | `dialogs` |
 
 The `example` plugin shows the plugin API; `plugins/_template/plugin.js` is the starting skeleton
   described below. Every plugin also has a generated page with a live editor in the catalog
@@ -2122,7 +2122,9 @@ Each finding also has an **Ignore** button. An ignored wording leaves the report
   index, and **Mark all uses** wraps every whole-word plain-text occurrence. Option: `heading`
   changes the section heading; the default is the localized **Index**. There are no options under
   `pluginOptions` beyond the heading. `getPlugin('document-index')` exposes `mark(term)`,
-  `markAll(term)`, `entries()` and `build()`.
+  `markAll(term)`, `entries()`, `build()` and `stale()`. `stale()` returns true when a built index
+  no longer matches the marked terms; the **Document index** dialog then shows a hint to build it
+  again.
 
 ## Table of figures plugin
 
@@ -2131,7 +2133,9 @@ Each finding also has an **Ignore** button. An ignored wording leaves the report
   are kept and missing ids are added as `ad-fig-N` or `ad-tab-N`, so the list can be rebuilt
   without breaking references. Options under `pluginOptions`: `includeFigures` and `includeTables`
   (both `true`), `figuresHeading` and `tablesHeading` (the localized **Figures** and **Tables**).
-  `getPlugin('table-of-figures')` exposes `entries()` and `build()`.
+  `getPlugin('table-of-figures')` exposes `entries()`, `build()` and `stale()`. `stale()` returns
+  true when the built lists no longer match the figures and tables in the document, so a host can
+  prompt the writer to rebuild them.
 
 ## Gallery plugin
 
@@ -2142,7 +2146,9 @@ Each finding also has an **Ignore** button. An ignored wording leaves the report
   saved page is shown without the editor. The plugin needs `content-index`, so load that module
   before it or let `loadPlugins('gallery')` resolve the order. Options under `pluginOptions`:
   `index` (defaults to the media library index) and `items` for an inline entry list.
-  `getPlugin('gallery')` exposes `items()`, `insert(ids, caption)` and `refresh()`.
+  `getPlugin('gallery')` exposes `items()`, `insert(ids, caption)` and `refresh()`. If the index
+  cannot be loaded, the dialog shows an error and a **Try again** button that reads the index
+  again. An insert emits `gallery:insert` with `{ ids }`.
 
 ## Anchors plugin
 
@@ -2162,5 +2168,7 @@ Each finding also has an **Ignore** button. An ignored wording leaves the report
   editor data under `printLayout`, so a host can save them with the document. Restore them with
   `editor.setData('printLayout', saved)` or `set(saved)`. Options under `pluginOptions['print-layout']`
   (also accepted as `pluginOptions.printLayout`) use the same fields as the core `print` option.
-  `set(values)` merges the given fields with the current settings. `getPlugin('print-layout')`
-  exposes `options()`, `set(values)`, `preview()` and `print()`.
+  `set(values)` merges the given fields with the current settings, stores them and marks the
+  document changed so the host saves them; it emits `print-layout:change` with `{ config }`.
+  `getPlugin('print-layout')` exposes `options()`, `set(values)`, `preview()` and `print()`.
+  `preview()` and `print()` apply the current settings before they call the core commands.

@@ -23,6 +23,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  * Public API (editor.getPlugin('table-of-figures')):
  *   entries()   [{ kind, n, id, caption, label }] in document order
  *   build()     rebuilds the list at the end of the document
+ *   stale()     true when the built lists no longer match the figures and tables
  */
 (function (AuroraDocs) {
   'use strict';
@@ -104,14 +105,15 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         return id;
       }
 
-      function entries() {
+      function collectEntries(assignIds) {
         var out = [];
         if (cfg.includeFigures) {
           figureList().forEach(function (fig, i) {
             var n = i + 1;
             var caption = captionOf(fig);
+            var id = fig.id || (assignIds === false ? '' : ensureId(fig, PREFIX.figure, n));
             out.push({
-              kind: 'figure', n: n, id: ensureId(fig, PREFIX.figure, n), caption: caption,
+              kind: 'figure', n: n, id: id, caption: caption,
               label: t('tofFigure') + ' ' + n + (caption ? ' — ' + caption : '')
             });
           });
@@ -120,13 +122,58 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           tableList().forEach(function (table, i) {
             var n = i + 1;
             var caption = captionOf(table);
+            var id = table.id || (assignIds === false ? '' : ensureId(table, PREFIX.table, n));
             out.push({
-              kind: 'table', n: n, id: ensureId(table, PREFIX.table, n), caption: caption,
+              kind: 'table', n: n, id: id, caption: caption,
               label: t('tofTable') + ' ' + n + (caption ? ' — ' + caption : '')
             });
           });
         }
         return out;
+      }
+
+      function entries() { return collectEntries(true); }
+
+      function sectionSpecs(list) {
+        var figures = list.filter(function (item) { return item.kind === 'figure'; });
+        var tables = list.filter(function (item) { return item.kind === 'table'; });
+        var specs = [];
+        if (figures.length) {
+          specs.push({
+            className: 'ad-figures',
+            title: cfg.figuresHeading || t('tofFigures'),
+            items: figures,
+            links: figures.map(function (item) { return { href: '#' + item.id, text: item.label }; })
+          });
+        }
+        if (tables.length) {
+          specs.push({
+            className: 'ad-tables',
+            title: cfg.tablesHeading || t('tofTables'),
+            items: tables,
+            links: tables.map(function (item) { return { href: '#' + item.id, text: item.label }; })
+          });
+        }
+        return specs;
+      }
+
+      function stale() {
+        var box = ed.editable.querySelector(LIST);
+        if (!box) return false;
+        var actual = Array.prototype.map.call(box.children, function (child) {
+          var heading = child.querySelector('h2');
+          return {
+            className: String(child.className || ''),
+            title: heading ? heading.textContent : '',
+            links: Array.prototype.map.call(child.querySelectorAll('a'), function (a) {
+              return { href: a.getAttribute('href'), text: a.textContent };
+            })
+          };
+        });
+        var expected = sectionSpecs(collectEntries(false)).map(function (spec) {
+          return { className: spec.className, title: spec.title, links: spec.links };
+        });
+        return JSON.stringify(actual) !== JSON.stringify(expected);
       }
 
       function sectionFor(title, list, className) {
@@ -156,17 +203,16 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           ed.notify(t('tofEmpty'), 'info');
           return false;
         }
-        var figures = all.filter(function (item) { return item.kind === 'figure'; });
-        var tables = all.filter(function (item) { return item.kind === 'table'; });
+        var specs = sectionSpecs(all);
         if (ed._pushHistory) ed._pushHistory();
         var old = ed.editable.querySelector(LIST);
         if (old && old.parentNode) old.parentNode.removeChild(old);
         var box = document.createElement('div');
         box.className = LIST.slice(1);
-        var figSection = sectionFor(cfg.figuresHeading || t('tofFigures'), figures, 'ad-figures');
-        var tabSection = sectionFor(cfg.tablesHeading || t('tofTables'), tables, 'ad-tables');
-        if (figSection) box.appendChild(figSection);
-        if (tabSection) box.appendChild(tabSection);
+        specs.forEach(function (spec) {
+          var section = sectionFor(spec.title, spec.items, spec.className);
+          if (section) box.appendChild(section);
+        });
         ed.editable.appendChild(box);
         ed.afterEdit();
         ed.notify(t('tofBuilt'), 'ok', 1500);
@@ -178,7 +224,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         run: function () { build(); }
       });
 
-      return { entries: entries, build: build };
+      return { entries: entries, build: build, stale: stale };
     }
   });
 })(AuroraDocs);

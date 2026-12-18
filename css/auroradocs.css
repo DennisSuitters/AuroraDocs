@@ -2037,5 +2037,8 @@ code { overflow-wrap: anywhere; }
 }
 .aurora-dialog .ad-special-grid button { font-size: 1.15em; padding: 6px 4px; }
 @media (max-width: 480px) {
+  /* Tighter horizontal padding keeps extra footer and anchor actions on one row. */
+  .aurora-dialog .aurora-dialog-foot > button { padding-inline: 10px; }
   .aurora-dialog .ad-anchor-list li > span { flex-basis: 100%; }
+  .aurora-dialog .ad-anchor-list li > .aurora-secondary { padding-inline: 8px; }
 }

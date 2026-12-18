@@ -34,6 +34,7 @@
       galleryEmpty: 'No media is available.',
       galleryNoResults: 'No media matches your search.',
       galleryLoadError: 'Could not load the gallery.',
+      galleryRetry: 'Try again',
       galleryImageError: 'This picture could not be loaded.',
       galleryCaption: 'Gallery caption',
       galleryInsert: 'Insert gallery',
@@ -45,11 +46,12 @@
       gallery: 'Galerie',
       galleryTitle: 'Galerie einfügen',
       gallerySearch: 'Medien durchsuchen',
-      gallerySearchPlaceholder: 'Nach Name oder Beschreibung suchen',
+      gallerySearchPlaceholder: 'Name oder Beschreibung suchen',
       galleryLoading: 'Medien werden geladen…',
       galleryEmpty: 'Es sind keine Medien verfügbar.',
       galleryNoResults: 'Keine Medien passen zur Suche.',
       galleryLoadError: 'Die Galerie konnte nicht geladen werden.',
+      galleryRetry: 'Erneut versuchen',
       galleryImageError: 'Dieses Bild konnte nicht geladen werden.',
       galleryCaption: 'Bildunterschrift der Galerie',
       galleryInsert: 'Galerie einfügen',
@@ -197,10 +199,14 @@
         });
         search.disabled = true;
         var status = ci.make('p', { class: 'aurora-field-hint', role: 'status', text: t('galleryLoading') });
+        var retry = kit.button('secondary', t('galleryRetry'));
+        retry.className += ' ad-gallery-retry';
+        retry.hidden = true;
         var listBox = ci.make('div', { class: 'ad-gallery-pick-list' });
         var caption = kit.input('text', '', { 'aria-label': t('galleryCaption') });
         api.body.appendChild(kit.field(t('gallerySearch'), search));
         api.body.appendChild(status);
+        api.body.appendChild(retry);
         api.body.appendChild(listBox);
         api.body.appendChild(kit.field(t('galleryCaption'), caption));
 
@@ -262,14 +268,22 @@
           insert(ids, caption.value).then(function (ok) { if (ok) api.close(); });
         });
 
-        load().then(function (items) {
-          search.disabled = false;
-          if (!items) {
-            status.textContent = t('galleryLoadError');
-            return;
-          }
-          render(items);
-        });
+        function loadIntoDialog(promise) {
+          search.disabled = true;
+          retry.hidden = true;
+          status.textContent = t('galleryLoading');
+          (promise || load()).then(function (items) {
+            if (!items) {
+              status.textContent = t('galleryLoadError');
+              retry.hidden = false;
+              return;
+            }
+            search.disabled = false;
+            render(items);
+          });
+        }
+        retry.addEventListener('click', function () { loadIntoDialog(refresh()); });
+        loadIntoDialog();
       });
 
       ed.addCommand({

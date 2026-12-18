@@ -2084,7 +2084,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 248.4,
+        "ceiling": 249.5,
         "floor": 2,
         "history": [
           {
@@ -2439,11 +2439,17 @@
             "ceiling": 248.4,
             "measured": 246.29,
             "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 249.5,
+            "measured": 246.97,
+            "reason": "gallery retry, stale index hints and plugin dialog coverage"
           }
         ]
       },
       "brotli": {
-        "ceiling": 198.2,
+        "ceiling": 199.5,
         "floor": 2,
         "history": [
           {
@@ -2768,11 +2774,17 @@
             "ceiling": 198.2,
             "measured": 195.96,
             "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 199.5,
+            "measured": 196.78,
+            "reason": "gallery retry, stale index hints and plugin dialog coverage"
           }
         ]
       },
       "raw": {
-        "ceiling": 856.3,
+        "ceiling": 859,
         "floor": 4,
         "history": [
           {
@@ -3283,11 +3295,17 @@
             "ceiling": 856.3,
             "measured": 852.24,
             "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 859,
+            "measured": 854.41,
+            "reason": "gallery retry, stale index hints and plugin dialog coverage"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 213.9,
+        "ceiling": 215,
         "floor": 2,
         "history": [
           {
@@ -3600,6 +3618,12 @@
             "ceiling": 213.9,
             "measured": 211.66,
             "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 215,
+            "measured": 212.46,
+            "reason": "gallery retry, stale index hints and plugin dialog coverage"
           }
         ]
       }
@@ -8523,7 +8547,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 429.8,
+        "ceiling": 431.5,
         "floor": 2,
         "history": [
           {
@@ -8986,6 +9010,12 @@
             "ceiling": 429.8,
             "measured": 427.69,
             "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 431.5,
+            "measured": 428.78,
+            "reason": "gallery retry, stale index hints and plugin dialog coverage"
           }
         ]
       },
@@ -9457,7 +9487,7 @@
         ]
       },
       "raw": {
-        "ceiling": 1649.1,
+        "ceiling": 1653,
         "floor": 4,
         "history": [
           {
@@ -10106,6 +10136,12 @@
             "ceiling": 1649.1,
             "measured": 1644.2,
             "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 1653,
+            "measured": 1648.41,
+            "reason": "gallery retry, stale index hints and plugin dialog coverage"
           }
         ]
       },
@@ -13843,7 +13879,7 @@
       },
       "plugins.html": {
         "htmlKB": {
-          "ceiling": 33,
+          "ceiling": 33.4,
           "floor": 0.2,
           "history": [
             {
@@ -13959,6 +13995,12 @@
               "ceiling": 33,
               "measured": 32.62,
               "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
+            },
+            {
+              "date": "2026-12-18",
+              "ceiling": 33.4,
+              "measured": 33.08,
+              "reason": "plugin dialog demo buttons and setup description"
             }
           ]
         }
@@ -15780,7 +15822,7 @@
       },
       "plugin-reference.html": {
         "htmlKB": {
-          "ceiling": 170.5,
+          "ceiling": 170.9,
           "floor": 0.5,
           "history": [
             {
@@ -15992,6 +16034,12 @@
               "ceiling": 170.5,
               "measured": 169.1,
               "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
+            },
+            {
+              "date": "2026-12-18",
+              "ceiling": 170.9,
+              "measured": 170.05,
+              "reason": "gallery retry, stale hints and plugin events in the reference"
             }
           ]
         }

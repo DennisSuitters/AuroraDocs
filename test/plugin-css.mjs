@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { styleRules, splitSelectors, skipString } from '../scripts/css-rules.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CORE_CSS = 'css/auroradocs.css';
@@ -17,75 +18,6 @@ const check = (name, pass, detail) => {
   total++; if (pass) ok++;
   console.log((pass ? 'PASS ' : 'FAIL ') + name + (detail && !pass ? '  ' + String(detail).slice(0, 700) : ''));
 };
-
-const stripComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
-
-/** The index just past the string starting at `i`, so braces inside a quoted value are ignored. */
-const skipString = (text, i) => {
-  const quote = text[i];
-  i++;
-  while (i < text.length && text[i] !== quote) {
-    if (text[i] === '\\') i++;
-    i++;
-  }
-  return i + 1;
-};
-
-/** Style rules as `{ selector, body }`, descending into grouping at-rules. */
-function styleRules(css) {
-  const out = [];
-  const GROUP = /^@(media|supports|layer|container|scope|document)\b/i;
-  const walk = (text) => {
-    let i = 0;
-    while (i < text.length) {
-      const decl = /^\s*@layer\s+[^;{]+;/i.exec(text.slice(i));
-      if (decl) { i += decl[0].length; continue; }
-      let j = i, paren = 0;
-      while (j < text.length) {
-        const c = text[j];
-        if (c === '"' || c === "'") { j = skipString(text, j); continue; }
-        if (c === '(') paren++;
-        else if (c === ')') paren = Math.max(0, paren - 1);
-        else if (c === '{' && paren === 0) break;
-        else if (c === '}') { j++; continue; }
-        j++;
-      }
-      if (j >= text.length) return;
-      const prelude = text.slice(i, j).trim();
-      let depth = 0, k = j;
-      while (k < text.length) {
-        const c = text[k];
-        if (c === '"' || c === "'") { k = skipString(text, k); continue; }
-        if (c === '{') depth++;
-        else if (c === '}') { depth--; if (depth === 0) break; }
-        k++;
-      }
-      const body = text.slice(j + 1, k);
-      if (prelude.startsWith('@')) {
-        if (GROUP.test(prelude)) walk(body);
-      } else if (prelude) {
-        out.push({ selector: prelude, body });
-      }
-      i = k + 1;
-    }
-  };
-  walk(stripComments(css));
-  return out;
-}
-
-/** Comma-separated selector parts, split only at the top level (`:where(a, b)` stays whole). */
-function splitSelectors(selector) {
-  const parts = [];
-  let depth = 0, start = 0;
-  for (let i = 0; i < selector.length; i++) {
-    const c = selector[i];
-    if (c === '(' || c === '[') depth++;
-    else if (c === ')' || c === ']') depth = Math.max(0, depth - 1);
-    else if (c === ',' && depth === 0) { parts.push(selector.slice(start, i)); start = i + 1; }
-  }
-  parts.push(selector.slice(start));
-  return parts.map((part) => part.replace(/\s+/g, ' ').trim()).filter(Boolean);
-}
 
 /** Converts var(--name, fallback) to var(--name); flags a published reference without a fallback. */
 function normaliseValue(value, requireFallback, problems, where) {
@@ -167,27 +99,33 @@ const compareRules = (expected, actual) => {
 const coreRules = styleRules(fs.readFileSync(path.join(ROOT, CORE_CSS), 'utf8'));
 const publishedCopy = (css) => readRules(styleRules(css), (selectors) => selectors, true);
 
-const plugins = [
-  {
-    name: 'tabs',
-    file: 'plugins/tabs/aurora-tabs.css',
-    belongs: (selector) => /^\.ad-(?:tabs|tab)(?![\w])/.test(selector)
-  },
-  {
-    name: 'gallery',
-    file: 'plugins/gallery/aurora-gallery.css',
-    belongs: (selector) => /^\.ad-gallery(?![\w])/.test(selector)
-  }
+// The plugin stylesheets that copy editor content rules. Their `.ad-` classes say which scoped
+// rules in the core stylesheet belong to each one.
+const CONTENT_STYLESHEETS = [
+  'plugins/tabs/aurora-tabs.css',
+  'plugins/gallery/aurora-gallery.css'
 ];
+const plugins = CONTENT_STYLESHEETS.map((file) => {
+  const published = publishedCopy(fs.readFileSync(path.join(ROOT, file), 'utf8'));
+  const roots = new Set();
+  published.rules.forEach((rule) => splitSelectors(rule.selector).forEach((selector) => {
+    const match = /^\.(ad-[\w-]+)/.exec(selector);
+    if (match) roots.add(match[1]);
+  }));
+  const belongs = (selector) => {
+    const match = /^\.(ad-[\w-]+)/.exec(selector);
+    return !!match && roots.has(match[1]);
+  };
+  return { name: path.basename(path.dirname(file)), file, published, belongs };
+});
 
 for (const plugin of plugins) {
-  const css = fs.readFileSync(path.join(ROOT, plugin.file), 'utf8');
   const editor = readRules(coreRules, (selectors) => {
     if (!selectors.every((selector) => selector.startsWith('.aurora-editable '))) return null;
     const bare = selectors.map((selector) => selector.slice('.aurora-editable '.length));
     return bare.every(plugin.belongs) ? bare : null;
   }, false);
-  const published = publishedCopy(css);
+  const published = plugin.published;
   const problems = [
     ...published.problems,
     ...editor.problems,

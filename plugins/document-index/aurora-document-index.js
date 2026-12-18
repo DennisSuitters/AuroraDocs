@@ -16,6 +16,7 @@
  *   markAll(term)     marks every whole-word plain-text use of a term; returns the count
  *   entries()         [{ term, count, ids }] sorted by term
  *   build()           rebuilds the index section at the end of the document
+ *   stale()           true when the built index no longer matches the marked terms
  */
 (function (AuroraDocs) {
   'use strict';
@@ -36,13 +37,14 @@
       documentIndexAll: 'Mark all uses',
       documentIndexAllDone: '{count} uses marked',
       documentIndexAllNone: 'No plain use of this term was found.',
-      documentIndexOccurrence: 'Occurrence'
+      documentIndexOccurrence: 'Occurrence',
+      documentIndexStale: 'The built index is out of date. Build it again to include the latest terms.'
     },
     de: {
       documentIndex: 'Stichwortverzeichnis',
       documentIndexTitle: 'Stichwortverzeichnis',
       documentIndexTerm: 'Begriff',
-      documentIndexHint: 'Begriff eingeben oder zuerst Text im Dokument markieren.',
+      documentIndexHint: 'Begriff eingeben oder zuerst Text im Dokument auswählen.',
       documentIndexHeading: 'Index',
       documentIndexMark: 'Begriff markieren',
       documentIndexBuild: 'Index erstellen',
@@ -50,10 +52,11 @@
       documentIndexAsk: 'Bitte zuerst einen Begriff eingeben oder auswählen.',
       documentIndexMarked: 'Begriff markiert',
       documentIndexBuilt: 'Index erstellt',
-      documentIndexAll: 'Alle Vorkommen markieren',
+      documentIndexAll: 'Alle markieren',
       documentIndexAllDone: '{count} Vorkommen markiert',
       documentIndexAllNone: 'Kein einfaches Vorkommen dieses Begriffs gefunden.',
-      documentIndexOccurrence: 'Vorkommen'
+      documentIndexOccurrence: 'Vorkommen',
+      documentIndexStale: 'Der erstellte Index ist veraltet. Erstellen Sie ihn neu, damit die neuesten Begriffe enthalten sind.'
     }
   };
 
@@ -203,23 +206,54 @@
         return count;
       }
 
-      function entries() {
+      function collect(assignIds) {
         var seen = Object.create(null);
         var out = [];
         spans().forEach(function (el) {
           var term = squash(el.textContent);
           if (!term) return;
           var key = term.toLowerCase();
-          if (!el.id) el.id = nextId();
+          if (!el.id && assignIds !== false) el.id = nextId();
           if (!seen[key]) {
             seen[key] = { term: term, count: 0, ids: [] };
             out.push(seen[key]);
           }
           seen[key].count++;
-          seen[key].ids.push(el.id);
+          seen[key].ids.push(el.id || '');
         });
         out.sort(function (a, b) { return a.term.toLowerCase() < b.term.toLowerCase() ? -1 : a.term.toLowerCase() > b.term.toLowerCase() ? 1 : 0; });
         return out;
+      }
+
+      function entries() { return collect(true); }
+
+      function headingText() {
+        return cfg.heading || t('documentIndexHeading');
+      }
+
+      function builtMatches(list) {
+        var old = ed.editable.querySelector('.ad-document-index');
+        if (!old) return true;
+        var heading = old.querySelector('h2');
+        if (!heading || squash(heading.textContent) !== headingText()) return false;
+        var items = old.querySelectorAll('li');
+        if (items.length !== list.length) return false;
+        for (var i = 0; i < list.length; i++) {
+          var strong = items[i].querySelector('strong');
+          if (!strong || squash(strong.textContent) !== list[i].term) return false;
+          var links = items[i].querySelectorAll('a');
+          if (links.length !== list[i].ids.length) return false;
+          for (var j = 0; j < links.length; j++) {
+            if (links[j].getAttribute('href') !== '#' + list[i].ids[j]) return false;
+          }
+        }
+        return true;
+      }
+
+      function stale() {
+        var old = ed.editable.querySelector('.ad-document-index');
+        if (!old) return false;
+        return !builtMatches(collect(false));
       }
 
       function build() {
@@ -234,7 +268,7 @@
         var section = document.createElement('div');
         section.className = 'ad-document-index';
         var heading = document.createElement('h2');
-        heading.textContent = cfg.heading || t('documentIndexHeading');
+        heading.textContent = headingText();
         section.appendChild(heading);
         var ul = document.createElement('ul');
         list.forEach(function (item) {
@@ -266,8 +300,13 @@
         var termInput = kit.input('text', selected, { 'aria-label': t('documentIndexTerm') });
         var hint = document.createElement('p');
         hint.textContent = t('documentIndexHint');
+        var staleHint = document.createElement('p');
+        staleHint.className = 'aurora-field-hint ad-index-stale';
+        staleHint.textContent = t('documentIndexStale');
+        staleHint.hidden = !stale();
         api.body.appendChild(kit.field(t('documentIndexTerm'), termInput));
         api.body.appendChild(hint);
+        api.body.appendChild(staleHint);
 
         var buildButton = kit.button('secondary', t('documentIndexBuild'));
         buildButton.addEventListener('click', function () {
@@ -305,7 +344,8 @@
         mark: mark,
         markAll: markAll,
         entries: entries,
-        build: build
+        build: build,
+        stale: stale
       };
     }
   });

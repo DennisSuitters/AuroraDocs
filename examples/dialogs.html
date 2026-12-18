@@ -39,6 +39,18 @@
     <div><button type="button" data-cmd="styleCheck">Style check</button><span>Long sentences, passive voice, wordy phrases.</span></div>
     <div><button type="button" data-cmd="exportCheck">Check before export</button><span>The picture, heading and link problems first.</span></div>
     <div><button type="button" data-cmd="loremIpsum">Lorem ipsum</button><span>Placeholder paragraphs, by count.</span></div>
+    <div><button type="button" data-cmd="specialChars">Special characters</button><span>Currency, math, arrows and other symbols.</span></div>
+    <div><button type="button" data-cmd="documentIndex">Document index</button><span>Mark a term or build the index.</span></div>
+    <div><button type="button" data-cmd="gallery">Gallery</button><span>Pick media entries and insert them.</span></div>
+    <div><button type="button" data-cmd="anchors">Anchors</button><span>Insert a marker or link to one.</span></div>
+    <div><button type="button" data-cmd="printLayout">Print layout</button><span>Page size, margins, header and footer.</span></div>
+  </div>
+  <h2>Direct commands</h2>
+  <p>These two authoring plugins add commands without a dialog. The buttons insert a sample tab
+  block and build the lists of figures and tables from the captions above.</p>
+  <div class="ao-dlg-grid" id="direct-commands">
+    <div><button type="button" data-run="tabs">Insert tabs</button><span>A tabbed block with three panels.</span></div>
+    <div><button type="button" data-run="tableOfFigures">Build table of figures</button><span>Lists the figure and table captions.</span></div>
   </div>
 
   <div id="editor">
@@ -76,7 +88,9 @@
   lang: lang,
   plugins: ['version-compare', 'cross-references', 'citations', 'merge-fields', 'callouts',
     'collapsible', 'chart', 'glossary', 'code-highlight', 'document-properties', 'style-check',
-    'ebook-export', 'lorem-ipsum']
+    'ebook-export', 'lorem-ipsum', 'special-chars', 'tabs', 'document-index', 'table-of-figures',
+    'gallery', 'anchors', 'print-layout'],
+  pluginOptions: { gallery: { index: '../plugins/media-library/content/index.json' } }
 }).then(function (ed) {
   window.ed = ed;
 });</code></pre>
@@ -91,7 +105,8 @@
         <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
         <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
         <tr><td><code>lang</code></td><td><code>'en'</code></td><td><code>'en'</code>, or <code>'de'</code> from the page's query</td><td>The language of the dialog strings.</td></tr>
-        <tr><td><code>plugins</code></td><td><code>[]</code></td><td>the authoring set</td><td>The plugins whose dialogs this page opens.</td></tr>
+        <tr><td><code>plugins</code></td><td><code>[]</code></td><td>the authoring set</td><td>The plugins whose dialogs and commands this page opens.</td></tr>
+        <tr><td><code>pluginOptions.gallery.index</code></td><td><code>'plugins/media-library/content/index.json'</code></td><td><code>'../plugins/media-library/content/index.json'</code></td><td>The media index the gallery reads on this page.</td></tr>
       </tbody>
     </table>
   </section>
@@ -110,6 +125,14 @@
 <script src="../plugins/style-check/aurora-style-check.min.js"></script>
 <script src="../plugins/ebook-export/aurora-ebook-export.min.js"></script>
 <script src="../plugins/lorem-ipsum/aurora-lorem-ipsum.min.js"></script>
+<script src="../plugins/content-index/aurora-content-index.min.js"></script>
+<script src="../plugins/special-chars/aurora-special-chars.min.js"></script>
+<script src="../plugins/tabs/aurora-tabs.min.js"></script>
+<script src="../plugins/document-index/aurora-document-index.min.js"></script>
+<script src="../plugins/table-of-figures/aurora-table-of-figures.min.js"></script>
+<script src="../plugins/gallery/aurora-gallery.min.js"></script>
+<script src="../plugins/anchors/aurora-anchors.min.js"></script>
+<script src="../plugins/print-layout/aurora-print-layout.min.js"></script>
 <script>
 (function () {
   var params = new URLSearchParams(window.location.search);
@@ -122,13 +145,20 @@
       if (window.ed) window.ed.exec(button.getAttribute('data-cmd'));
     });
   });
+  [].slice.call(document.querySelectorAll('#direct-commands [data-run]')).forEach(function (button) {
+    button.addEventListener('click', function () {
+      if (window.ed) window.ed.exec(button.getAttribute('data-run'));
+    });
+  });
   AuroraDocs.create('#editor', {
     iconPath: '../icons/',
     langPath: '../lang/',
     lang: lang,
     plugins: ['version-compare', 'cross-references', 'citations', 'merge-fields', 'callouts',
       'collapsible', 'chart', 'glossary', 'code-highlight', 'document-properties', 'style-check',
-      'ebook-export', 'lorem-ipsum']
+      'ebook-export', 'lorem-ipsum', 'special-chars', 'tabs', 'document-index', 'table-of-figures',
+      'gallery', 'anchors', 'print-layout'],
+    pluginOptions: { gallery: { index: '../plugins/media-library/content/index.json' } }
   }).then(function (ed) {
     window.ed = ed;
     document.documentElement.setAttribute('data-ready', '1');
