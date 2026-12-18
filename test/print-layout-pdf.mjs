@@ -149,6 +149,29 @@ try {
       && printed.indexVisible && printed.figureVisible,
     JSON.stringify(printed));
 
+  const beforePrint = await p.evaluate(() => {
+    window.dispatchEvent(new Event('beforeprint'));
+    const img = document.querySelector('.ad-gallery-item img');
+    const top = document.querySelector('.running-top');
+    const bottom = document.querySelector('.running-bottom');
+    return {
+      pages: document.querySelectorAll('.print-page').length,
+      pageNumbers: [...document.querySelectorAll('.print-page-number')].map((el) => el.textContent.trim()),
+      topText: top ? top.textContent.trim() : '',
+      bottomText: bottom ? bottom.textContent.trim() : '',
+      imgLoaded: !!img && img.naturalWidth > 0,
+      panels: [...document.querySelectorAll('.ad-tab-panel')].map((el) => getComputedStyle(el).display),
+      indexVisible: !!document.querySelector('.ad-document-index a')
+    };
+  });
+  check('beforeprint keeps the pages, header, footer, page numbers, tabs and picture',
+    beforePrint.pages >= 2
+      && beforePrint.pageNumbers.every((label, i) => label === 'Page ' + (i + 1) + ' of ' + beforePrint.pages)
+      && beforePrint.topText === 'Acme — Quarterly review' && beforePrint.bottomText === 'Confidential'
+      && beforePrint.imgLoaded && beforePrint.panels[0] === 'block' && beforePrint.panels[1] === 'none'
+      && beforePrint.indexVisible,
+    JSON.stringify(beforePrint));
+
   // Real PDF output: page size, page count and repeated text.
   await p.pdf({ path: pdfPath, printBackground: true, preferCSSPageSize: true });
   const info = execFileSync('pdfinfo', [pdfPath], { encoding: 'utf8' });
@@ -168,6 +191,10 @@ try {
   check('the running header and footer repeat on every printed page', headerEverywhere && footerEverywhere,
     sheets.map((s, i) => (i + 1) + ': ' + s.slice(0, 60).replace(/\n/g, ' | ') + ' ... '
       + s.slice(-60).replace(/\n/g, ' | ')).join(' // '));
+  const numbered = sheets.length === pages && sheets.every((s, i) =>
+    s.includes('Page ' + (i + 1) + ' of ' + pages));
+  check('every printed page shows its page number in Chrome', numbered,
+    sheets.map((s, i) => (i + 1) + ': ' + s.slice(-80).replace(/\n/g, ' | ')).join(' // '));
   check('the PDF keeps the selected tab, gallery, index and figure content',
     /Visible tab text/.test(text) && /Gallery picture caption/.test(text)
       && /Overall gallery caption/.test(text) && /Index/.test(text)
@@ -175,6 +202,152 @@ try {
     text.slice(0, 400));
   check('the PDF leaves out the hidden tab panel', !/Hidden tab text/.test(text),
     text.match(/.{0,40}Hidden tab text.{0,40}/) || '');
+
+  // Focused paginator cases: a long paragraph, a long list, a long table and a landscape page.
+  const paraWords = Array.from({ length: 900 }, (_, i) => 'P' + String(i + 1).padStart(4, '0'));
+  const listItems = Array.from({ length: 100 }, (_, i) => 'ITEM-' + String(i + 1).padStart(3, '0'));
+  const tableRows = Array.from({ length: 90 }, (_, i) => ({
+    code: 'ROW-' + String(i + 1).padStart(3, '0'), value: 'Value ' + (i + 1)
+  }));
+  const baseConfig = {
+    pageSize: 'A4', margin: '15mm', header: 'Top {title}', footer: 'Bottom',
+    pageNumbers: true, title: false
+  };
+  const cases = [
+    { name: 'paragraph', body: '<p>' + paraWords.join(' ') + '</p>', config: baseConfig },
+    { name: 'list', body: '<ul>' + listItems.map((item) => '<li>' + item + '</li>').join('') + '</ul>',
+      config: baseConfig },
+    { name: 'table',
+      body: '<table><thead><tr><th>Code</th><th>Value</th></tr></thead><tbody>'
+        + tableRows.map((row) => '<tr><td>' + row.code + '</td><td>' + row.value + '</td></tr>').join('')
+        + '</tbody></table>',
+      config: baseConfig },
+    { name: 'landscape', body: '<p>Landscape page check</p>',
+      config: Object.assign({}, baseConfig, { pageSize: 'A4 landscape' }) }
+  ];
+  await p.emulateMedia({ media: 'screen' });
+  await p.goto(BASE + '/_print-layout-pdf-test.html', { waitUntil: 'load' });
+  await p.waitForFunction(() => window.ready, null, { timeout: 15000 });
+  await p.evaluate(() => window.ready);
+  const docs = await p.evaluate((items) => {
+    const ed = window.ed;
+    const api = ed.getPlugin('print-layout');
+    const out = {};
+    items.forEach((item) => {
+      ed.setHTML(item.body);
+      api.set(item.config);
+      let captured = '';
+      const origOpen = window.open;
+      window.open = function () {
+        return {
+          focus: function () {}, print: function () {},
+          document: { open: function () {}, write: function (html) { captured += html; }, close: function () {} }
+        };
+      };
+      api.preview();
+      window.open = origOpen;
+      out[item.name] = captured;
+    });
+    return out;
+  }, cases);
+
+  const show = async (html) => {
+    await p.setContent(html, { waitUntil: 'load' });
+    await p.emulateMedia({ media: 'print' });
+    await p.waitForTimeout(120);
+    return p.evaluate(() => {
+      const pages = [...document.querySelectorAll('.print-page')];
+      const bodies = [...document.querySelectorAll('.print-page-body')];
+      return {
+        pageCount: pages.length,
+        sizes: pages.map((el) => {
+          const r = el.getBoundingClientRect();
+          return { w: r.width, h: r.height };
+        }),
+        pageNumbers: [...document.querySelectorAll('.print-page-number')].map((el) => el.textContent.trim()),
+        overflow: bodies.map((body) => body.scrollHeight - body.clientHeight),
+        paragraphs: [...document.querySelectorAll('.print-page-body p')].map((el) => el.textContent),
+        lists: [...document.querySelectorAll('.print-page-body ul')]
+          .map((ul) => [...ul.querySelectorAll('li')].map((li) => li.textContent.trim())),
+        listItems: [...document.querySelectorAll('.print-page-body li')].map((li) => li.textContent.trim()),
+        tables: [...document.querySelectorAll('.print-page-body table')].map((table) => ({
+          heads: [...table.querySelectorAll('thead th')].map((th) => th.textContent.trim()),
+          rows: [...table.querySelectorAll('tbody tr')].map((tr) => {
+            const cell = tr.querySelector('td');
+            return cell ? cell.textContent.trim() : '';
+          })
+        })),
+        pageRule: (document.getElementById('print-page-rule') || {}).textContent || ''
+      };
+    });
+  };
+  const printPdf = async () => {
+    await p.pdf({ path: pdfPath, printBackground: true, preferCSSPageSize: true });
+    const pdfInfo = execFileSync('pdfinfo', [pdfPath], { encoding: 'utf8' });
+    const pdfText = execFileSync('pdftotext', ['-layout', pdfPath, '-'], { encoding: 'utf8' });
+    const pdfSize = pdfInfo.match(/Page size:\s+([\d.]+)\s+x\s+([\d.]+)\s+pts/);
+    const pdfPages = pdfInfo.match(/Pages:\s+(\d+)/);
+    return {
+      pages: pdfPages ? Number(pdfPages[1]) : 0,
+      w: pdfSize ? Number(pdfSize[1]) : 0,
+      h: pdfSize ? Number(pdfSize[2]) : 0,
+      text: pdfText
+    };
+  };
+
+  const para = await show(docs.paragraph);
+  const paraPdf = await printPdf();
+  const paraText = para.paragraphs.join(' ').trim().split(/\s+/).filter(Boolean);
+  check('a long paragraph splits across pages with every word kept',
+    para.pageCount >= 2 && para.paragraphs.length >= 2
+      && para.pageNumbers.every((label, i) => label === 'Page ' + (i + 1) + ' of ' + para.pageCount)
+      && para.overflow.every((n) => n <= 1)
+      && paraText.length === paraWords.length && paraText.every((word, i) => word === paraWords[i])
+      && paraPdf.pages === para.pageCount
+      && paraPdf.text.includes(paraWords[0]) && paraPdf.text.includes(paraWords[paraWords.length - 1]),
+    JSON.stringify({ pages: para.pageCount, pdfPages: paraPdf.pages, paragraphs: para.paragraphs.length,
+      words: paraText.length, expected: paraWords.length, overflow: para.overflow }));
+
+  const list = await show(docs.list);
+  const listPdf = await printPdf();
+  check('a long list splits across pages with every item kept once',
+    list.pageCount >= 2 && list.lists.length >= 2 && list.lists.every((items) => items.length > 0)
+      && list.overflow.every((n) => n <= 1)
+      && list.listItems.length === listItems.length
+      && list.listItems.every((item, i) => item === listItems[i])
+      && listPdf.pages === list.pageCount
+      && listPdf.text.includes(listItems[0]) && listPdf.text.includes(listItems[listItems.length - 1]),
+    JSON.stringify({ pages: list.pageCount, pdfPages: listPdf.pages, lists: list.lists.length,
+      items: list.listItems.length, expected: listItems.length, overflow: list.overflow }));
+
+  const table = await show(docs.table);
+  const tablePdf = await printPdf();
+  const flatRows = table.tables.flatMap((part) => part.rows);
+  check('a long table splits across pages and repeats its header',
+    table.pageCount >= 2 && table.tables.length >= 2
+      && table.tables.every((part) => part.heads.join('|') === 'Code|Value')
+      && table.overflow.every((n) => n <= 1)
+      && flatRows.length === tableRows.length && flatRows.every((code, i) => code === tableRows[i].code)
+      && tablePdf.pages === table.pageCount
+      && tablePdf.text.includes('ROW-001') && tablePdf.text.includes('ROW-090'),
+    JSON.stringify({ pages: table.pageCount, pdfPages: tablePdf.pages, tables: table.tables.length,
+      rows: flatRows.length, expected: tableRows.length,
+      heads: table.tables.map((part) => part.heads), overflow: table.overflow }));
+
+  const land = await show(docs.landscape);
+  const landPdf = await printPdf();
+  const landSize = land.sizes[0] || { w: 0, h: 0 };
+  const landRatio = landSize.h ? landSize.w / landSize.h : 0;
+  check('the landscape setting makes landscape pages on screen and in the PDF',
+    land.pageCount === 1 && landSize.w > landSize.h && Math.abs(landRatio - 297 / 210) < 0.03
+      && land.pageRule === '@page{size:297mm 210mm;margin:0}'
+      && land.pageNumbers[0] === 'Page 1 of 1' && land.overflow.every((n) => n <= 1)
+      && landPdf.pages === 1 && landPdf.w > landPdf.h
+      && Math.abs(landPdf.w - 841.89) < 3 && Math.abs(landPdf.h - 595.28) < 3
+      && landPdf.text.includes('Landscape page check') && landPdf.text.includes('Page 1 of 1'),
+    JSON.stringify({ pages: land.pageCount, size: landSize, ratio: landRatio, rule: land.pageRule,
+      pdf: { pages: landPdf.pages, w: landPdf.w, h: landPdf.h } }));
+
   check('no page errors', errs.length === 0, errs.join(' | '));
 } finally {
   await b.close();
