@@ -11510,12 +11510,29 @@
       '.running-top{top:0}.running-bottom{bottom:0}' +
       '.preview-bar{display:flex;gap:8px;align-items:center;padding:10px 16px;background:#f3f4f6;border-bottom:1px solid #ccc;font:13px system-ui,sans-serif}' +
       '.preview-bar button{padding:6px 14px;border:1px solid #888;border-radius:5px;background:#fff;cursor:pointer}' +
+      // The saved markup can carry the plugin blocks; the print window has no editor stylesheet.
+      '.ad-tabs{position:relative;display:flex;flex-wrap:wrap;align-items:flex-start;border:1px solid #bbb;border-radius:6px;margin:10px 0;padding:8px}' +
+      '.ad-tab{display:contents}' +
+      '.ad-tab>input[type="radio"]{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}' +
+      '.ad-tab>label{display:inline-block;padding:4px 10px;margin:0 4px 6px 0;border:1px solid #bbb;border-radius:5px}' +
+      '.ad-tab>input[type="radio"]:checked+label{background:#444;border-color:#444;color:#fff}' +
+      '.ad-tab>.ad-tab-panel{order:1;flex:1 0 100%;min-width:0;display:none;border-top:1px solid #bbb;margin-top:2px;padding-top:6px}' +
+      '.ad-tab>input[type="radio"]:checked~.ad-tab-panel{display:block}' +
+      '.ad-gallery{margin:10px 0}' +
+      '.ad-gallery-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}' +
+      '.ad-gallery-item{margin:0}' +
+      '.ad-gallery-item img{display:block;max-width:100%;height:auto}' +
+      '.ad-gallery-item figcaption,.ad-gallery>.ad-gallery-caption{margin-top:4px;font-size:.875em;color:#555;text-align:start}' +
+      'figure,.ad-gallery,.ad-tabs{break-inside:avoid}' +
       '@media print{.preview-bar{display:none}body{margin:0}.running{display:block}}';
     var bar = preview ? '<div class="preview-bar"><strong>' + escapeText(this.t('printPreview')) + '</strong><button type="button" onclick="window.print()">' + escapeText(this.t('printNow')) + '</button></div>' : '';
     var running = '<div class="running running-top" aria-hidden="true">' + top + '</div>' +
       '<div class="running running-bottom" aria-hidden="true">' + bottom + '</div>';
     var lang = escapeText(this.options.lang || 'en');
-    return '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8"><title>' + title + '</title><style>' + css + '</style></head><body>' + bar + running + html + '</body></html>';
+    // Relative pictures and links in the saved document resolve against the editor's page.
+    var base = '';
+    try { base = '<base href="' + escapeText(location.href.replace(/[?#].*$/, '')) + '">'; } catch (e) { base = ''; }
+    return '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8">' + base + '<title>' + title + '</title><style>' + css + '</style></head><body>' + bar + running + html + '</body></html>';
   };
 
   /** Prints only the editor content in a clean window. options.preview opens the preview instead. */

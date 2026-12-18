@@ -340,7 +340,7 @@ check('only the generated plugin pages name the manifest',
   ALL_PAGES.filter((page) => !page.startsWith('plugins/') && page !== 'plugins.html'
     && /generated from plugins\/manifest\.json/.test(footerOf(page))).length === 0);
 check('the security notes and changelog are pages',
-  /<h1>/.test(read('security.html')) && /id="100-unreleased"/.test(read('changelog.html')));
+  /<h1>/.test(read('security.html')) && /<h2 id="100-[^"]*">1\.0\.0/.test(read('changelog.html')));
 check('the developer guide is a page', /<h1>Developing AuroraDocs<\/h1>/.test(read('developing.html')));
 check('the framework, saving, accessibility and translating pages render',
   /<h1>Framework integration<\/h1>/.test(read('frameworks.html')) &&

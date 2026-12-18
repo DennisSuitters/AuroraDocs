@@ -335,10 +335,13 @@ run merge-fields-rows    node merge-fields-rows.mjs
 run version-storage      node version-storage.mjs
 run version-compare-two  node version-compare-two.mjs
 run dialogs-narrow       node dialogs-narrow.mjs
+run dialogs-visual       node dialogs-visual.mjs
 run fullscreen-phone     node fullscreen-phone.mjs
 run toasts               node toasts.mjs
 run slash-twelve         node slash-twelve.mjs
 run authoring-export     node authoring-export.mjs
+run plugin-output        node plugin-output.mjs
+run plugin-roundtrip     node plugin-roundtrip.mjs
 run preset-budget        node preset-budget.mjs
 run slot-sanitize        node slot-sanitize.mjs
 run image-slots          node image-slots.mjs
@@ -429,6 +432,7 @@ run math                 node math.mjs
 run offline              node offline.mjs
 run server-render        node server-render.mjs
 run print-page           node print-page.mjs
+run print-layout-pdf     node print-layout-pdf.mjs
 run web-component        node web-component.mjs
 run trusted-types        node trusted-types.mjs
 run i18n-preflight       node i18n-preflight.mjs

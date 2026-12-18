@@ -1261,13 +1261,13 @@
       "contentFiles": [],
       "source": {
         "name": "ebook-export/aurora-ebook-export.js",
-        "bytes": 39369,
-        "sha256": "2eda7f5a2b520b20bce87934e7c29e57407429117234f76b05e72521bd91ff6d"
+        "bytes": 39437,
+        "sha256": "7599034fb1fd94e3375f2592fd134ab2b232757620457f54e513ffe1bedbf0a4"
       },
       "min": {
         "name": "ebook-export/aurora-ebook-export.min.js",
-        "bytes": 23399,
-        "sha256": "695a4d205c628b270a469ec9ed29c7e10a4172002bd30bf24f57b5d267db87f1"
+        "bytes": 23371,
+        "sha256": "b4d5f29639ebe0ebcfd91af67ec56e53aff61423e2dbce61cda55ee32ae523ae"
       }
     },
     {
