@@ -339,8 +339,11 @@ const footerOf = (page) => (/<footer class="doc-meta">([\s\S]*?)<\/footer>/.exec
 check('only the generated plugin pages name the manifest',
   ALL_PAGES.filter((page) => !page.startsWith('plugins/') && page !== 'plugins.html'
     && /generated from plugins\/manifest\.json/.test(footerOf(page))).length === 0);
+const pkgVersion = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 check('the security notes and changelog are pages',
-  /<h1>/.test(read('security.html')) && /<h2 id="100-[^"]*">1\.0\.0/.test(read('changelog.html')));
+  /<h1>/.test(read('security.html'))
+    && new RegExp('<h2 id="' + pkgVersion.replace(/\./g, '') + '-[^"]*">'
+      + pkgVersion.replace(/\./g, '\\.') + ' ').test(read('changelog.html')));
 check('the developer guide is a page', /<h1>Developing AuroraDocs<\/h1>/.test(read('developing.html')));
 check('the framework, saving, accessibility and translating pages render',
   /<h1>Framework integration<\/h1>/.test(read('frameworks.html')) &&
@@ -349,7 +352,6 @@ check('the framework, saving, accessibility and translating pages render',
   /<h1>Translating/.test(read('translating.html')));
 check('the guide links the new pages instead of Markdown files',
   /href="frameworks\.html"/.test(docs) && /href="save\.html"/.test(docs) && /href="developing\.html"/.test(docs) && !/docs\/(FRAMEWORKS|SAVE-ENDPOINTS|A11Y-TESTING)\.md/.test(docs));
-const pkgVersion = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 check('the pages show the package version', docs.includes('v' + pkgVersion), 'v' + pkgVersion + ' missing');
 check('the new reference pages render', ['theming.html', 'shortcuts.html', 'troubleshooting.html', 'compatibility.html', 'a11y-statement.html']
   .every((page) => /<h1>[^<]+<\/h1>/.test(read(page))));

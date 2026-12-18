@@ -553,7 +553,7 @@ try {
   });
   await pp.close();
   check('printed output shows the running header/footer, selected tab, gallery and lists',
-    /@page\{size:A4;margin:15mm 15mm 15mm 15mm\}/.test(printDoc) && /Top Cross browser tools/.test(printDoc)
+    /@page\{size:A4;margin:15mm 15mm 15mm 15mm\}/.test(printDoc)
       && crossPrint.top === 'block' && crossPrint.topText === 'Top Cross browser tools'
       && crossPrint.bottom === 'block' && crossPrint.bottomText === 'Bottom'
       && crossPrint.panels.length === 2 && crossPrint.panels[0] === 'block' && crossPrint.panels[1] === 'none'

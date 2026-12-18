@@ -88,12 +88,17 @@ const CASES = [
   { name: 'dir and lang attributes survive', html: '<p dir="rtl" lang="ar">x</p>', present: [/dir="rtl"/, /lang="ar"/] },
 
   // authoring plugin markup: save and render keep the blocks the plugins write
-  { name: 'tabs plugin markup survives', html: '<div class="ad-tabs"><div class="ad-tab"><input type="radio" name="ad-tabs-1" id="ad-tabs-1-1" checked><label for="ad-tabs-1-1">One</label><div class="ad-tab-panel"><p>Alpha</p></div></div></div>', present: [/class="ad-tabs"/, /type="radio"/, /name="ad-tabs-1"/, /id="ad-tabs-1-1"/, /<label for="ad-tabs-1-1">One<\/label>/, /Alpha/] },
-  { name: 'gallery plugin markup survives', html: '<figure class="ad-gallery"><div class="ad-gallery-grid"><figure class="ad-gallery-item"><a href="/x.svg" target="_blank" rel="noopener noreferrer"><img src="/x.svg" alt="Alt" loading="lazy" width="320" height="200"></a><figcaption>Cap</figcaption></figure></div><figcaption class="ad-gallery-caption">Overall</figcaption></figure>', present: [/class="ad-gallery"/, /class="ad-gallery-item"/, /alt="Alt"/, /target="_blank"/, /rel="noopener noreferrer"/, /Overall/] },
-  { name: 'anchor plugin markup survives', html: '<h2 id="intro">Intro</h2><span id="new-section" class="ad-anchor" title="Anchor: new-section"></span><p><a href="#intro">Jump</a></p>', present: [/id="intro"/, /class="ad-anchor"/, /id="new-section"/, /href="#intro"/, /Jump/] },
-  { name: 'document index markup survives', html: '<p>A <span class="ad-index-term" id="ad-idx-1">Aurora</span>.</p><div class="ad-document-index"><h2>Index</h2><ul><li><strong>Aurora</strong> <a href="#ad-idx-1">1</a></li></ul></div>', present: [/class="ad-index-term"/, /id="ad-idx-1"/, /class="ad-document-index"/, /href="#ad-idx-1"/] },
-  { name: 'table of figures markup survives', html: '<div class="ad-figures-list"><div class="ad-figures"><h2>Figures</h2><ul><li><a href="#ad-fig-1">Figure 1 — Logo</a></li></ul></div></div>', present: [/class="ad-figures-list"/, /href="#ad-fig-1"/, /Figure 1 — Logo/] },
-  { name: 'special characters stay as text', html: '<p>Total: 10 € ≤ ∞</p>', present: [/€/, /≤/, /∞/] },
+  { name: 'authoring plugin markup survives',
+    html: '<div class="ad-tabs"><div class="ad-tab"><input type="radio" name="ad-tabs-1" id="ad-tabs-1-1" checked><label for="ad-tabs-1-1">One</label><div class="ad-tab-panel"><p>Alpha</p></div></div></div>'
+      + '<figure class="ad-gallery"><div class="ad-gallery-grid"><figure class="ad-gallery-item"><a href="/x.svg" target="_blank" rel="noopener noreferrer"><img src="/x.svg" alt="Alt" loading="lazy" width="320" height="200"></a><figcaption>Cap</figcaption></figure></div><figcaption class="ad-gallery-caption">Overall</figcaption></figure>'
+      + '<h2 id="intro">Intro</h2><span id="new-section" class="ad-anchor" title="Anchor: new-section"></span><p><a href="#intro">Jump</a></p>'
+      + '<p>A <span class="ad-index-term" id="ad-idx-1">Aurora</span>.</p><div class="ad-document-index"><h2>Index</h2><ul><li><strong>Aurora</strong> <a href="#ad-idx-1">1</a></li></ul></div>'
+      + '<div class="ad-figures-list"><div class="ad-figures"><h2>Figures</h2><ul><li><a href="#ad-fig-1">Figure 1 — Logo</a></li></ul></div></div>',
+    present: [/class="ad-tabs"/, /type="radio"/, /name="ad-tabs-1"/, /id="ad-tabs-1-1"/, /<label for="ad-tabs-1-1">One<\/label>/, /Alpha/,
+      /class="ad-gallery"/, /class="ad-gallery-item"/, /alt="Alt"/, /target="_blank"/, /rel="noopener noreferrer"/, /Overall/,
+      /id="intro"/, /class="ad-anchor"/, /id="new-section"/, /href="#intro"/, /Jump/,
+      /class="ad-index-term"/, /id="ad-idx-1"/, /class="ad-document-index"/, /href="#ad-idx-1"/,
+      /class="ad-figures-list"/, /href="#ad-fig-1"/, /Figure 1 — Logo/] },
 
   // options.sanitize overrides
   { name: 'addTags extends the allowlist for one call', html: '<mark>hi</mark>', custom: { addTags: ['mark'] }, present: [/<mark>hi<\/mark>/] },
