@@ -2,12 +2,13 @@
 
 All notable changes to AuroraDocs. The version number is in `package.json` and `AuroraDocs.VERSION`.
 
-## 1.0.0 (unreleased)
+## 1.0.0 (2026-12-18)
 
 First complete version. A plain JavaScript WYSIWYG editor with no `document.execCommand()`, multiple
 isolated instances, and a plugin API. Built up in these areas:
 
 ### Editing
+- The authoring dialogs and the new plugins close the remaining checks. The five new dialogs are checked at desktop width, in right-to-left pages, in the dark and high-contrast themes, by keyboard and with axe (`test/dialogs-visual.mjs`). A real Chromium print of the print-layout preview reads the PDF back for its A4 size, page count, repeated header and footer and selected tab content (`test/print-layout-pdf.mjs`); `test/plugin-output.mjs` checks the inserted blocks at 360 px on screen and in print, keyboard tab switching and accessible names; `test/plugin-roundtrip.mjs` runs all seven through the browser, Node and PHP cleaners, the email export and the EPUB and ODT archives; and `test/cross-browser.mjs` covers the five new dialogs and the printed document in Firefox and WebKit. The invalid `:::highlight(aurora-search-1)` selector is fixed, the print document carries the page base URL and tab and gallery styles, and the ebook export fetches relative pictures in folders. Version 1.0.0 is marked released.
 - Seven authoring plugins join the set: **special-chars** for a searchable symbol picker, **tabs** for script-free tabbed panels, **document-index** for a linked back-of-book index, **table-of-figures** for a linked list of figures and tables, **gallery** for multi-image captions, **anchors** for jump targets and links, and **print-layout** for page size, margins, headers, footers and page numbers. Each ships English and German strings, docs, a live demo and generated package entries; the full bundle carries them.
 - The toast split is checked end to end: `AURORA_TOASTS` works for the core build, CSS copy, type check, static export and both dev servers, and an invalid path fails clearly. `AuroraToasts` has its own git repository, CI, package check and LICENSE; the published unminified stylesheet imports a local toast copy; and `npm run toasts:export` prepares the `/AuroraToasts/` mount for static hosts.
 - The toast layer gains a follow-up batch for focus, history and page fit. A focused card pauses its timer and is never dropped by a cap. `toastHistory()`, `replayToast()` and `clearToastHistory()` recover recent cards with their actions, and `runWithToast(work, options)` runs a promise or function through a loading card to a success or error card with Undo and Retry. `notify()` accepts per-card `position`, `compact`, `dismissible`, `pinned` and `priority` overrides, and actions can be safe links. Labels and repeat counts are localizable, bottom stacks follow the visual viewport above an on-screen keyboard, `AuroraToasts.hub()` shares one manager across a page, and long action lists scroll inside the card. The standalone project moves to 1.3.0 and has its own build path; AuroraDocs consumes its built files. Tests, types, docs, example options, bundles, hashes and size records are updated.
@@ -1746,8 +1747,8 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `index.d.ts` declares the options, every documented method, the built-in events and the plugin
   API. `package.json` gains `types`, an `exports` map, `unpkg`/`jsdelivr`, `homepage` and `author`;
   `test/types.mjs` compiles a usage fixture with `tsc --strict`.
-- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (86.3 KB
-  gzip against 90.9 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (246.9 KB
+- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (86.7 KB
+  gzip against 91.3 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (247.3 KB
   gzip). Both ship readable twins and source maps, and `build-min.mjs --check` covers all 39
   outputs. `test/build-variants.mjs` loads each bundle alone.
 - `AuroraDocs.loadPlugins(names, opts)` reads `plugins/manifest.json`, resolves `requires` and

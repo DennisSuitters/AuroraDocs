@@ -371,7 +371,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       try { return Promise.resolve({ bytes: bytesFromBase64(data[3]), mime: data[1] || 'image/png' }); }
       catch (err) { return Promise.resolve(null); }
     }
-    if (!/^(?:https?:|\.{0,2}\/|[A-Za-z0-9_-]+\.(?:png|jpe?g|gif|webp|svg|bmp))/.test(src)) {
+    // Any relative path resolves against the page; only a non-http scheme is refused here.
+    if (/^[a-z][a-z0-9+.-]*:/i.test(src) && !/^https?:/i.test(src)) {
       return Promise.resolve(null);
     }
     var base = (document.baseURI || window.location.href);

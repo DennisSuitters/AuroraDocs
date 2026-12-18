@@ -553,7 +553,7 @@
 /* Native CSS Custom Highlight API: search matches. Per-instance rules are added by the plugin. */
 ::highlight(aurora-search) { background-color: var(--aurora-highlight); color: inherit; }
 ::highlight(aurora-search-current) { background-color: #f97316; color: #fff; }
-:::highlight(aurora-search-1) { background-color: var(--aurora-highlight); color: inherit; }
+::highlight(aurora-search-1) { background-color: var(--aurora-highlight); color: inherit; }
 ::highlight(aurora-search-current-1) { background-color: #f97316; color: #fff; }
 ::highlight(aurora-search-2) { background-color: var(--aurora-highlight); color: inherit; }
 ::highlight(aurora-search-current-2) { background-color: #f97316; color: #fff; }

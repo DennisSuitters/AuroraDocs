@@ -1,7 +1,8 @@
 // Cross-browser smoke test. AD_BROWSER picks the engine: chromium (default), firefox or
 // webkit. CI runs one engine per job; locally, a missing browser skips instead of failing.
 // It covers the paths most likely to differ between engines: Range/Selection editing,
-// inline formatting, the native <dialog> engine, table insertion and the sanitiser.
+// inline formatting, the native <dialog> engine, table insertion, the sanitiser, the five new
+// authoring dialogs and the printed document with tabs, a gallery, lists and anchors.
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -35,10 +36,20 @@ try {
 
 const pageFile = path.join(ROOT, '_cross-browser-test.html');
 fs.writeFileSync(pageFile, '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>cross-browser</title>'
-  + '<link rel="stylesheet" href="/dist/auroradocs.min.css"></head>'
+  + '<link rel="stylesheet" href="/dist/auroradocs.min.css">'
+  + '<link rel="stylesheet" href="/plugins/tabs/aurora-tabs.css">'
+  + '<link rel="stylesheet" href="/plugins/gallery/aurora-gallery.css"></head>'
   + '<body><div id="host"><p>Start</p></div>'
   + '<script src="/dist/auroradocs.min.js"></script>'
   + '<script src="/plugins/track-changes/aurora-track-changes.min.js"></script>'
+  + '<script src="/plugins/content-index/aurora-content-index.min.js"></script>'
+  + '<script src="/plugins/special-chars/aurora-special-chars.min.js"></script>'
+  + '<script src="/plugins/tabs/aurora-tabs.min.js"></script>'
+  + '<script src="/plugins/document-index/aurora-document-index.min.js"></script>'
+  + '<script src="/plugins/table-of-figures/aurora-table-of-figures.min.js"></script>'
+  + '<script src="/plugins/gallery/aurora-gallery.min.js"></script>'
+  + '<script src="/plugins/anchors/aurora-anchors.min.js"></script>'
+  + '<script src="/plugins/print-layout/aurora-print-layout.min.js"></script>'
   + '</body></html>');
 
 const p = await browser.newPage({ viewport: { width: 1000, height: 700 } });
@@ -369,6 +380,187 @@ try {
     JSON.stringify(toastCross));
   check('Escape on a focused card closes the card without closing the dialog',
     afterCardEsc.cardGone && afterCardEsc.dialogStill, JSON.stringify(afterCardEsc));
+
+  // The new authoring plugins on this engine: the five dialogs at phone and desktop width, and
+  // the printed document under print media with tabs, a gallery, lists and anchors.
+  const newSaved = await p.evaluate(async () => {
+    const host = document.createElement('div');
+    host.id = 'xb-new-tools';
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create('#xb-new-tools', {
+      id: 'xb-new-tools', iconPath: '/icons/', langPath: '/lang/', title: 'Cross browser tools',
+      plugins: ['special-chars', 'tabs', 'document-index', 'table-of-figures', 'gallery', 'anchors', 'print-layout'],
+      pluginOptions: { gallery: { index: 'plugins/media-library/content/index.json', items: [
+        { id: 'teal', name: 'Teal', src: 'shape-teal.svg', alt: 'Teal alt', caption: 'Teal caption', width: 320, height: 200 }
+      ] } },
+      initialContent: '<h2 id="intro">Intro</h2><p id="end">Start term. </p>'
+        + '<figure id="logo-figure"><img src="/favicon.svg" alt="Logo alt"><figcaption>Logo caption</figcaption></figure>'
+        + '<table><caption>Revenue table</caption><tbody><tr><td>Q1</td><td>120</td></tr></tbody></table>'
+    });
+    window.edNew = ed;
+    const atEnd = () => {
+      const para = ed.editable.querySelector('#end');
+      const r = document.createRange();
+      r.setStart(para, para.childNodes.length);
+      r.collapse(true);
+      ed._setSelectionRange(r);
+    };
+    atEnd();
+    ed.getPlugin('tabs').insert([
+      { title: 'First tab', body: 'Visible tab body' },
+      { title: 'Second tab', body: 'Hidden tab body' }
+    ]);
+    atEnd();
+    await ed.getPlugin('gallery').insert(['teal'], 'Gallery caption');
+    atEnd();
+    ed.getPlugin('anchors').insert('section-two');
+    atEnd();
+    ed.getPlugin('anchors').link('intro', 'Jump to intro');
+    atEnd();
+    ed.getPlugin('special-chars').insert('€');
+    ed.getPlugin('document-index').markAll('term');
+    ed.getPlugin('document-index').build();
+    ed.getPlugin('table-of-figures').build();
+    await new Promise((r) => setTimeout(r, 80));
+    return ed.getHTML();
+  });
+  check('the new authoring plugins insert their blocks on this engine',
+    /class="ad-tabs"/.test(newSaved) && /Visible tab body/.test(newSaved)
+      && /class="ad-gallery"/.test(newSaved) && /alt="Teal alt"/.test(newSaved)
+      && /class="ad-document-index"/.test(newSaved) && /class="ad-figures-list"/.test(newSaved)
+      && /class="ad-anchor"/.test(newSaved) && /Jump to intro/.test(newSaved) && /€/.test(newSaved),
+    newSaved.slice(0, 500));
+
+  const modalSpecs = [
+    ['special-chars', 'specialCharsTitle'],
+    ['document-index', 'documentIndexTitle'],
+    ['gallery', 'galleryTitle'],
+    ['anchors', 'anchorsTitle'],
+    ['print-layout', 'printLayoutTitle']
+  ];
+  const dialogFails = [];
+  for (const width of [360, 1200]) {
+    await p.setViewportSize({ width, height: width === 360 ? 640 : 800 });
+    for (const [kind, titleKey] of modalSpecs) {
+      const r = await p.evaluate(async (spec) => {
+        const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+        const ed = window.edNew;
+        ed.closeModals();
+        for (let i = 0; i < 15 && document.querySelector('dialog[open]'); i++) await sleep(20);
+        ed.openModal(spec.kind, { title: spec.titleKey });
+        const started = Date.now();
+        while (!document.querySelector('dialog[open]') && Date.now() - started < 1500) await sleep(10);
+        if (spec.kind === 'gallery') {
+          while (!document.querySelectorAll('.ad-gallery-pick').length && Date.now() - started < 2500) await sleep(20);
+        }
+        await sleep(50);
+        const dlg = document.querySelector('dialog[open]');
+        if (!dlg) return { error: 'no dialog opened' };
+        const box = dlg.querySelector('.aurora-dialog-box') || dlg;
+        const rect = box.getBoundingClientRect();
+        const body = dlg.querySelector('.aurora-dialog-body');
+        const foot = dlg.querySelector('.aurora-dialog-foot');
+        const visible = (el) => {
+          const style = getComputedStyle(el);
+          const r2 = el.getBoundingClientRect();
+          return style.display !== 'none' && style.visibility !== 'hidden' && r2.width > 0 && r2.height > 0;
+        };
+        const fields = body
+          ? [...body.querySelectorAll('input:not([type="hidden"]), select, textarea')].filter(visible) : [];
+        const unlabeled = fields.filter((el) => {
+          if (el.getAttribute('aria-label') || el.getAttribute('aria-labelledby')) return false;
+          if (el.closest('label')) return false;
+          if (el.id && dlg.querySelector('label[for="' + CSS.escape(el.id) + '"]')) return false;
+          return true;
+        }).length;
+        const buttons = foot ? [...foot.querySelectorAll('button')].filter(visible) : [];
+        const buttonsInside = buttons.every((el) => {
+          const r2 = el.getBoundingClientRect();
+          return r2.left >= rect.left - 1 && r2.right <= rect.right + 1;
+        });
+        const closes = [...dlg.querySelectorAll('.ab-close, .aurora-close')].filter(visible).length;
+        const head = dlg.querySelector('.aurora-dialog-title, h1, h2, h3');
+        return {
+          title: head ? head.textContent.trim() : '',
+          left: Math.round(rect.left), right: Math.round(rect.right), vw: window.innerWidth,
+          boxOverflow: box.scrollWidth - box.clientWidth,
+          bodyOverflow: body ? body.scrollWidth - body.clientWidth : 0,
+          footOverflow: foot ? foot.scrollWidth - foot.clientWidth : 0,
+          unlabeled, buttonsInside, closes,
+          focusInside: dlg.contains(document.activeElement)
+        };
+      }, { kind, titleKey });
+      const pass = !r.error && !!r.title && r.left >= -1 && r.right <= r.vw + 1
+        && r.boxOverflow <= 1 && r.bodyOverflow <= 1 && r.footOverflow <= 1
+        && r.unlabeled === 0 && r.buttonsInside && r.closes === 1 && r.focusInside;
+      if (!pass) dialogFails.push({ width, kind, r });
+    }
+  }
+  await p.evaluate(() => window.edNew.closeModals());
+  check('the five new dialogs open and fit at 360 px and desktop width', dialogFails.length === 0,
+    JSON.stringify(dialogFails).slice(0, 1000));
+
+  const printDoc = await p.evaluate(() => {
+    const ed = window.edNew;
+    ed.getPlugin('print-layout').set({
+      pageSize: 'A4', margin: '15mm', header: 'Top {title}', footer: 'Bottom',
+      pageNumbers: true, title: false
+    });
+    let captured = '';
+    const origOpen = window.open;
+    window.open = function () {
+      return {
+        focus: function () {}, print: function () {},
+        document: {
+          open: function () {},
+          write: function (html) { captured += html; },
+          close: function () {}
+        }
+      };
+    };
+    ed.getPlugin('print-layout').preview();
+    window.open = origOpen;
+    return captured;
+  });
+  const pp = await browser.newPage({ viewport: { width: 1000, height: 800 } });
+  await pp.setContent(printDoc, { waitUntil: 'load' });
+  await pp.emulateMedia({ media: 'print' });
+  await pp.waitForTimeout(120);
+  const crossPrint = await pp.evaluate(() => {
+    const visible = (el) => {
+      if (!el) return false;
+      const style = getComputedStyle(el);
+      const r2 = el.getBoundingClientRect();
+      return style.display !== 'none' && style.visibility !== 'hidden' && r2.width > 0 && r2.height > 0;
+    };
+    const panels = [...document.querySelectorAll('.ad-tab-panel')];
+    const grid = document.querySelector('.ad-gallery-grid');
+    const img = document.querySelector('.ad-gallery-item img');
+    const top = document.querySelector('.running-top');
+    const bottom = document.querySelector('.running-bottom');
+    return {
+      top: top ? getComputedStyle(top).display : '', topText: top ? top.textContent.trim() : '',
+      bottom: bottom ? getComputedStyle(bottom).display : '', bottomText: bottom ? bottom.textContent.trim() : '',
+      panels: panels.map((el) => getComputedStyle(el).display),
+      grid: grid ? getComputedStyle(grid).display : '',
+      imgLoaded: !!img && img.naturalWidth > 0, imgVisible: visible(img),
+      captionVisible: visible(document.querySelector('.ad-gallery-caption')),
+      indexVisible: visible(document.querySelector('.ad-document-index a')),
+      figuresVisible: visible(document.querySelector('.ad-figures-list a')),
+      anchorVisible: visible(document.querySelector('#end a')),
+      tabsVisible: visible(document.querySelector('.ad-tabs'))
+    };
+  });
+  await pp.close();
+  check('printed output shows the running header/footer, selected tab, gallery and lists',
+    /@page\{size:A4;margin:15mm 15mm 15mm 15mm\}/.test(printDoc) && /Top Cross browser tools/.test(printDoc)
+      && crossPrint.top === 'block' && crossPrint.topText === 'Top Cross browser tools'
+      && crossPrint.bottom === 'block' && crossPrint.bottomText === 'Bottom'
+      && crossPrint.panels.length === 2 && crossPrint.panels[0] === 'block' && crossPrint.panels[1] === 'none'
+      && crossPrint.grid === 'grid' && crossPrint.imgLoaded && crossPrint.imgVisible
+      && crossPrint.captionVisible && crossPrint.indexVisible && crossPrint.figuresVisible
+      && crossPrint.anchorVisible && crossPrint.tabsVisible,
+    JSON.stringify({ print: crossPrint, head: printDoc.slice(0, 160) }));
 
   check('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
 } finally {

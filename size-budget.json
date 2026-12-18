@@ -4,7 +4,7 @@
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 92.5,
+        "ceiling": 93.1,
         "floor": 1.5,
         "history": [
           {
@@ -245,11 +245,17 @@
             "ceiling": 92.5,
             "measured": 90.95,
             "reason": "the expanded built AuroraToasts script and stylesheet"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 93.1,
+            "measured": 91.34,
+            "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
           }
         ]
       },
       "brotli": {
-        "ceiling": 75.5,
+        "ceiling": 76,
         "floor": 0.2,
         "history": [
           {
@@ -472,11 +478,17 @@
             "ceiling": 75.5,
             "measured": 75.21,
             "reason": "the expanded built AuroraToasts script and stylesheet"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 76,
+            "measured": 75.49,
+            "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
           }
         ]
       },
       "raw": {
-        "ceiling": 326.7,
+        "ceiling": 328,
         "floor": 2,
         "history": [
           {
@@ -849,11 +861,17 @@
             "ceiling": 326.7,
             "measured": 324.48,
             "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes, editor error defaults and budget history rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 328,
+            "measured": 325.74,
+            "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 82.2,
+        "ceiling": 82.7,
         "floor": 1,
         "history": [
           {
@@ -1070,6 +1088,12 @@
             "ceiling": 82.2,
             "measured": 80.73,
             "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 82.7,
+            "measured": 81.38,
+            "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
           }
         ]
       }
@@ -1077,7 +1101,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 87.4,
+        "ceiling": 88,
         "floor": 1,
         "history": [
           {
@@ -1306,11 +1330,17 @@
             "ceiling": 87.4,
             "measured": 85.88,
             "reason": "toast lifecycle review and sibling toast shortcut: detached containers, earlier root cleanup, reused callbacks and one ownership list"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 88,
+            "measured": 86.71,
+            "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
           }
         ]
       },
       "brotli": {
-        "ceiling": 72,
+        "ceiling": 72.6,
         "floor": 0.5,
         "history": [
           {
@@ -1503,11 +1533,17 @@
             "ceiling": 72,
             "measured": 71.45,
             "reason": "the expanded built AuroraToasts script and stylesheet"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 72.6,
+            "measured": 71.76,
+            "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
           }
         ]
       },
       "raw": {
-        "ceiling": 308.7,
+        "ceiling": 310,
         "floor": 1.5,
         "history": [
           {
@@ -1874,6 +1910,12 @@
             "ceiling": 308.7,
             "measured": 306.97,
             "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes, editor error defaults and budget history rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 310,
+            "measured": 308.23,
+            "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
           }
         ]
       },
@@ -2784,7 +2826,7 @@
         ]
       },
       "raw": {
-        "ceiling": 859,
+        "ceiling": 859.7,
         "floor": 4,
         "history": [
           {
@@ -3301,6 +3343,12 @@
             "ceiling": 859,
             "measured": 854.41,
             "reason": "gallery retry, stale index hints and plugin dialog coverage"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 859.7,
+            "measured": 855.39,
+            "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
           }
         ]
       },
@@ -9020,7 +9068,7 @@
         ]
       },
       "brotli": {
-        "ceiling": 331.8,
+        "ceiling": 332.2,
         "floor": 2,
         "history": [
           {
@@ -9483,11 +9531,17 @@
             "ceiling": 331.8,
             "measured": 328.9,
             "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 332.2,
+            "measured": 329.89,
+            "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
           }
         ]
       },
       "raw": {
-        "ceiling": 1653,
+        "ceiling": 1654.3,
         "floor": 4,
         "history": [
           {
@@ -10142,11 +10196,17 @@
             "ceiling": 1653,
             "measured": 1648.41,
             "reason": "gallery retry, stale index hints and plugin dialog coverage"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 1654.3,
+            "measured": 1650.01,
+            "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 365.6,
+        "ceiling": 366.2,
         "floor": 2,
         "history": [
           {
@@ -10591,6 +10651,12 @@
             "ceiling": 365.6,
             "measured": 362.7,
             "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 366.2,
+            "measured": 363.89,
+            "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
           }
         ]
       }
@@ -10892,7 +10958,7 @@
         ]
       },
       "brotli": {
-        "ceiling": 169.8,
+        "ceiling": 170.3,
         "floor": 2,
         "history": [
           {
@@ -11157,6 +11223,12 @@
             "ceiling": 169.8,
             "measured": 167.36,
             "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes, editor error defaults and budget history rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 170.3,
+            "measured": 168.03,
+            "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
           }
         ]
       }
@@ -11438,7 +11510,7 @@
         ]
       },
       "brotli": {
-        "ceiling": 93,
+        "ceiling": 93.5,
         "floor": 1.5,
         "history": [
           {
@@ -11673,6 +11745,12 @@
             "ceiling": 93,
             "measured": 91.4,
             "reason": "the dialog styles for the gallery, special-characters and anchors dialogs and the hidden AuroraBox panel close"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 93.5,
+            "measured": 91.72,
+            "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
           }
         ]
       },
@@ -11829,7 +11907,7 @@
         "plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
-        "ceiling": 151.1,
+        "ceiling": 151.7,
         "floor": 2,
         "history": [
           {
@@ -12118,6 +12196,12 @@
             "ceiling": 151.1,
             "measured": 148.83,
             "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 151.7,
+            "measured": 149.35,
+            "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
           }
         ]
       },
@@ -14692,7 +14776,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 341.7,
+          "ceiling": 343,
           "floor": 0.5,
           "history": [
             {
@@ -15480,6 +15564,12 @@
               "ceiling": 341.7,
               "measured": 341.11,
               "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
+            },
+            {
+              "date": "2026-12-18",
+              "ceiling": 343,
+              "measured": 342.17,
+              "reason": "the release notes and new checks recorded in the changelog"
             }
           ]
         }
