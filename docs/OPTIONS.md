@@ -330,11 +330,17 @@ would have to strip.
 
 | Field | Default | Description |
 | --- | --- | --- |
-| `pageSize` | browser default | CSS page size such as `'A4'`, `'letter'` or `'210mm 297mm'`. |
+| `pageSize` | browser default | CSS page size such as `'A4'`, `'letter'` or `'210mm 297mm'`. With `pageNumbers` on, `'auto'` uses A4. |
 | `margin` | browser default | CSS margin string, or `{ top, right, bottom, left }`. |
 | `header` | browser default | Running header; `{title}`, `{date}` and `{url}` are replaced. |
 | `footer` | browser default | Running footer with the same placeholders. |
-| `pageNumbers` | browser default | Print “Page N of M” in the bottom margin. |
+| `pageNumbers` | browser default | Print “Page N of M” on every page. |
+
+With `pageNumbers: true`, the print document lays the content into pages so Chrome shows page
+numbers. Browsers do not expose their default paper size, so the layout uses A4 when `pageSize`
+is `'auto'` or unset. Set `pageSize` to the paper size you print on, for example `'A4'`,
+`'Letter'` or `'A4 landscape'`. With `pageNumbers: false`, `'auto'` keeps the browser's default page
+size.
 
 ## Text and image tools
 

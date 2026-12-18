@@ -4,7 +4,7 @@
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 93.1,
+        "ceiling": 95.3,
         "floor": 1.5,
         "history": [
           {
@@ -251,11 +251,17 @@
             "ceiling": 93.1,
             "measured": 91.34,
             "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 95.3,
+            "measured": 93.6,
+            "reason": "print document paginator that shows page numbers in Chrome"
           }
         ]
       },
       "brotli": {
-        "ceiling": 76,
+        "ceiling": 77.7,
         "floor": 0.2,
         "history": [
           {
@@ -484,11 +490,17 @@
             "ceiling": 76,
             "measured": 75.49,
             "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 77.7,
+            "measured": 77.29,
+            "reason": "print document paginator that shows page numbers in Chrome"
           }
         ]
       },
       "raw": {
-        "ceiling": 328,
+        "ceiling": 334.7,
         "floor": 2,
         "history": [
           {
@@ -867,11 +879,17 @@
             "ceiling": 328,
             "measured": 325.74,
             "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 334.7,
+            "measured": 332.54,
+            "reason": "print document paginator that shows page numbers in Chrome"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 82.7,
+        "ceiling": 84.5,
         "floor": 1,
         "history": [
           {
@@ -1094,6 +1112,12 @@
             "ceiling": 82.7,
             "measured": 81.38,
             "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 84.5,
+            "measured": 83.32,
+            "reason": "print document paginator that shows page numbers in Chrome"
           }
         ]
       }
@@ -1101,7 +1125,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 88,
+        "ceiling": 90.2,
         "floor": 1,
         "history": [
           {
@@ -1336,11 +1360,17 @@
             "ceiling": 88,
             "measured": 86.71,
             "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 90.2,
+            "measured": 88.97,
+            "reason": "print document paginator that shows page numbers in Chrome"
           }
         ]
       },
       "brotli": {
-        "ceiling": 72.6,
+        "ceiling": 74.3,
         "floor": 0.5,
         "history": [
           {
@@ -1539,11 +1569,17 @@
             "ceiling": 72.6,
             "measured": 71.76,
             "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 74.3,
+            "measured": 73.61,
+            "reason": "print document paginator that shows page numbers in Chrome"
           }
         ]
       },
       "raw": {
-        "ceiling": 310,
+        "ceiling": 316.7,
         "floor": 1.5,
         "history": [
           {
@@ -1916,11 +1952,17 @@
             "ceiling": 310,
             "measured": 308.23,
             "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 316.7,
+            "measured": 315.03,
+            "reason": "print document paginator that shows page numbers in Chrome"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 78.2,
+        "ceiling": 80.2,
         "floor": 0.75,
         "history": [
           {
@@ -2119,6 +2161,12 @@
             "ceiling": 78.2,
             "measured": 76.6,
             "reason": "toast lifecycle review and sibling toast shortcut: detached containers, earlier root cleanup, reused callbacks and one ownership list"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 80.2,
+            "measured": 79.23,
+            "reason": "print document paginator that shows page numbers in Chrome"
           }
         ]
       }
@@ -2126,7 +2174,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 249.5,
+        "ceiling": 251.8,
         "floor": 2,
         "history": [
           {
@@ -2487,11 +2535,17 @@
             "ceiling": 249.5,
             "measured": 246.97,
             "reason": "gallery retry, stale index hints and plugin dialog coverage"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 251.8,
+            "measured": 249.65,
+            "reason": "print document paginator that shows page numbers in Chrome"
           }
         ]
       },
       "brotli": {
-        "ceiling": 199.5,
+        "ceiling": 200.9,
         "floor": 2,
         "history": [
           {
@@ -2822,11 +2876,17 @@
             "ceiling": 199.5,
             "measured": 196.78,
             "reason": "gallery retry, stale index hints and plugin dialog coverage"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 200.9,
+            "measured": 198.65,
+            "reason": "print document paginator that shows page numbers in Chrome"
           }
         ]
       },
       "raw": {
-        "ceiling": 859.7,
+        "ceiling": 866.4,
         "floor": 4,
         "history": [
           {
@@ -3349,11 +3409,17 @@
             "ceiling": 859.7,
             "measured": 855.39,
             "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 866.4,
+            "measured": 862.19,
+            "reason": "print document paginator that shows page numbers in Chrome"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 215,
+        "ceiling": 216.8,
         "floor": 2,
         "history": [
           {
@@ -3672,6 +3738,12 @@
             "ceiling": 215,
             "measured": 212.46,
             "reason": "gallery retry, stale index hints and plugin dialog coverage"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 216.8,
+            "measured": 214.63,
+            "reason": "print document paginator that shows page numbers in Chrome"
           }
         ]
       }
@@ -8595,7 +8667,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 431.5,
+        "ceiling": 434.9,
         "floor": 2,
         "history": [
           {
@@ -9064,11 +9136,17 @@
             "ceiling": 431.5,
             "measured": 428.78,
             "reason": "gallery retry, stale index hints and plugin dialog coverage"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 434.9,
+            "measured": 432.66,
+            "reason": "print document paginator that shows page numbers in Chrome"
           }
         ]
       },
       "brotli": {
-        "ceiling": 332.2,
+        "ceiling": 334.6,
         "floor": 2,
         "history": [
           {
@@ -9537,11 +9615,17 @@
             "ceiling": 332.2,
             "measured": 329.89,
             "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 334.6,
+            "measured": 332.43,
+            "reason": "print document paginator that shows page numbers in Chrome"
           }
         ]
       },
       "raw": {
-        "ceiling": 1654.3,
+        "ceiling": 1667,
         "floor": 4,
         "history": [
           {
@@ -10202,11 +10286,23 @@
             "ceiling": 1654.3,
             "measured": 1650.01,
             "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 1666.7,
+            "measured": 1662.47,
+            "reason": "print document paginator that shows page numbers in Chrome"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 1667,
+            "measured": 1662.81,
+            "reason": "document the A4 fallback for automatic print page size"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 366.2,
+        "ceiling": 368.9,
         "floor": 2,
         "history": [
           {
@@ -10657,6 +10753,12 @@
             "ceiling": 366.2,
             "measured": 363.89,
             "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 368.9,
+            "measured": 366.69,
+            "reason": "print document paginator that shows page numbers in Chrome"
           }
         ]
       }
@@ -10665,7 +10767,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 199.3,
+        "ceiling": 201.3,
         "floor": 2,
         "history": [
           {
@@ -10954,11 +11056,17 @@
             "ceiling": 199.3,
             "measured": 196.4,
             "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 201.3,
+            "measured": 199.12,
+            "reason": "print document paginator that shows page numbers in Chrome"
           }
         ]
       },
       "brotli": {
-        "ceiling": 170.3,
+        "ceiling": 172,
         "floor": 2,
         "history": [
           {
@@ -11229,6 +11337,12 @@
             "ceiling": 170.3,
             "measured": 168.03,
             "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 172,
+            "measured": 169.82,
+            "reason": "print document paginator that shows page numbers in Chrome"
           }
         ]
       }
@@ -11241,7 +11355,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 112.4,
+        "ceiling": 114.3,
         "floor": 1.5,
         "history": [
           {
@@ -11506,11 +11620,17 @@
             "ceiling": 112.4,
             "measured": 110,
             "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 114.3,
+            "measured": 112.64,
+            "reason": "print document paginator that shows page numbers in Chrome"
           }
         ]
       },
       "brotli": {
-        "ceiling": 93.5,
+        "ceiling": 95.2,
         "floor": 1.5,
         "history": [
           {
@@ -11751,12 +11871,18 @@
             "ceiling": 93.5,
             "measured": 91.72,
             "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 95.2,
+            "measured": 93.51,
+            "reason": "print document paginator that shows page numbers in Chrome"
           }
         ]
       },
       "maxFiles": 2,
       "wire": {
-        "ceiling": 111.5,
+        "ceiling": 113.5,
         "floor": 0.1,
         "history": [
           {
@@ -11890,6 +12016,12 @@
             "ceiling": 111.5,
             "measured": 110.5,
             "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 113.5,
+            "measured": 113.23,
+            "reason": "print document paginator that shows page numbers in Chrome"
           }
         ]
       }
@@ -11907,7 +12039,7 @@
         "plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
-        "ceiling": 151.7,
+        "ceiling": 153.8,
         "floor": 2,
         "history": [
           {
@@ -12202,11 +12334,17 @@
             "ceiling": 151.7,
             "measured": 149.35,
             "reason": "print document base URL and plugin print styles, plus the release notes and new checks"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 153.8,
+            "measured": 151.61,
+            "reason": "print document paginator that shows page numbers in Chrome"
           }
         ]
       },
       "brotli": {
-        "ceiling": 128.9,
+        "ceiling": 130.4,
         "floor": 2,
         "history": [
           {
@@ -12471,12 +12609,18 @@
             "ceiling": 128.9,
             "measured": 126,
             "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 130.4,
+            "measured": 128.16,
+            "reason": "print document paginator that shows page numbers in Chrome"
           }
         ]
       },
       "maxFiles": 10,
       "wire": {
-        "ceiling": 152.6,
+        "ceiling": 154.5,
         "floor": 0.1,
         "history": [
           {
@@ -12646,6 +12790,12 @@
             "ceiling": 152.6,
             "measured": 151.6,
             "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 154.5,
+            "measured": 154.25,
+            "reason": "print document paginator that shows page numbers in Chrome"
           }
         ]
       }
@@ -12655,17 +12805,17 @@
     "maxMB": 4,
     "maxFiles": 330,
     "pluginPages": {
-      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, 143 KB for the toast follow-up batch, and 144 KB for the next toast follow-ups: editor controls, callbacks, order, card variables, touch actions, line breaks and the ESM Toastr entry, 147 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 148 KB for the built AuroraToasts files, and to 149 KB for the seven new authoring plugins and their dialog and content styles.",
+      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, 143 KB for the toast follow-up batch, and 144 KB for the next toast follow-ups: editor controls, callbacks, order, card variables, touch actions, line breaks and the ESM Toastr entry, 147 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 148 KB for the built AuroraToasts files, to 149 KB for the seven new authoring plugins and their dialog and content styles, and to 151 KB for the print document paginator that shows page numbers in Chrome.",
       "maxPageKB": 12.3,
       "maxTotalKB": 770,
       "maxFiles": 6,
-      "wireKB": 149
+      "wireKB": 151
     },
     "pages": {
       "docs.html": {
         "$comment": "The guide reproduces the README and the generated size block, so it grows when the documentation does: 60 KB for the history's version and commit columns, 61 for the ratchet rule and CI changes, 62 for the two-probe weekly run, the documentation-only job and the timing trend. It was raised to 63 once for the ratchet's coverage, the parallel suite and the flake trend and brought back to 62 by compressing those paragraphs: the budget is a page weight, not a place to put the prose that did not fit.",
         "htmlKB": {
-          "ceiling": 75.3,
+          "ceiling": 75.5,
           "floor": 0.5,
           "history": [
             {
@@ -12787,6 +12937,12 @@
               "ceiling": 75.3,
               "measured": 73.9,
               "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+            },
+            {
+              "date": "2026-12-18",
+              "ceiling": 75.5,
+              "measured": 74.85,
+              "reason": "document the A4 fallback for automatic print page size"
             }
           ]
         }
@@ -13155,7 +13311,7 @@
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 213.3,
+          "ceiling": 215,
           "floor": 0.5,
           "history": [
             {
@@ -13673,6 +13829,12 @@
               "ceiling": 213.3,
               "measured": 211.9,
               "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
+            },
+            {
+              "date": "2026-12-18",
+              "ceiling": 215,
+              "measured": 214.31,
+              "reason": "print document paginator that shows page numbers in Chrome"
             }
           ]
         }
@@ -15912,7 +16074,7 @@
       },
       "plugin-reference.html": {
         "htmlKB": {
-          "ceiling": 170.9,
+          "ceiling": 171.2,
           "floor": 0.5,
           "history": [
             {
@@ -16130,13 +16292,19 @@
               "ceiling": 170.9,
               "measured": 170.05,
               "reason": "gallery retry, stale hints and plugin events in the reference"
+            },
+            {
+              "date": "2026-12-18",
+              "ceiling": 171.2,
+              "measured": 170.46,
+              "reason": "document the A4 fallback for automatic print page size"
             }
           ]
         }
       }
     },
-    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule. The ceiling rose to 273 KB for the phone fullscreen strip, its exit button and the touch selection bar. The ceiling is 274.5 KB with the toast notifications in the core. The ceiling is 275 KB after the toast review. The ceiling is 276.5 KB after the toast corner follow-ups: four corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup. The ceiling rose to 277.5 KB for the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours.",
-    "exampleMaxKB": 277.5,
+    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule. The ceiling rose to 273 KB for the phone fullscreen strip, its exit button and the touch selection bar. The ceiling is 274.5 KB with the toast notifications in the core. The ceiling is 275 KB after the toast review. The ceiling is 276.5 KB after the toast corner follow-ups: four corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup. The ceiling rose to 277.5 KB for the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, and to 279 KB for the print document paginator that shows page numbers in Chrome.",
+    "exampleMaxKB": 279,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,
@@ -16727,7 +16895,7 @@
     },
     "docs/PLUGIN-REFERENCE.md": {
       "raw": {
-        "ceiling": 128.4,
+        "ceiling": 128.7,
         "floor": 1.5,
         "history": [
           {
@@ -16915,6 +17083,12 @@
             "ceiling": 128.4,
             "measured": 126,
             "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 128.7,
+            "measured": 127.03,
+            "reason": "document the A4 fallback for automatic print page size"
           }
         ]
       }
@@ -16929,10 +17103,10 @@
     "totalBrotliKB": 168
   },
   "pack": {
-    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups, and to 445 files for the lorem ipsum plugin, its icon and its page. It moved to 11.8 MB for the toast live region, its check and the theme tokens, to 11.9 MB when the toast project moved to vendors/aurora-toasts (its script, stylesheet, types, module entry, manifest and README are shipped with the package), and to 455 files for the authoring follow-ups: citation locators, a chart that can be edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel, the folded email note, the example page with every dialog and the two checks for a narrow screen and a phone. It moved to 12.1 MB for the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified standalone files, to 12.2 MB for the Toasts 1.2.0 integration, to 12.4 MB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, and to 12.5 MB and 480 files for the seven new authoring plugins and their documentation.",
+    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups, and to 445 files for the lorem ipsum plugin, its icon and its page. It moved to 11.8 MB for the toast live region, its check and the theme tokens, to 11.9 MB when the toast project moved to vendors/aurora-toasts (its script, stylesheet, types, module entry, manifest and README are shipped with the package), and to 455 files for the authoring follow-ups: citation locators, a chart that can be edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel, the folded email note, the example page with every dialog and the two checks for a narrow screen and a phone. It moved to 12.1 MB for the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified standalone files, to 12.2 MB for the Toasts 1.2.0 integration, to 12.4 MB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 12.5 MB and 480 files for the seven new authoring plugins and their documentation, and to 12.6 MB for the print document paginator that shows page numbers in Chrome.",
     "maxPackedRatio": 0.3,
     "maxRatioSlack": 0.03,
-    "maxUnpackedMB": 12.5,
+    "maxUnpackedMB": 12.6,
     "maxMapKB": 2850,
     "maxFiles": 480
   },

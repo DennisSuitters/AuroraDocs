@@ -538,9 +538,12 @@ try {
     const img = document.querySelector('.ad-gallery-item img');
     const top = document.querySelector('.running-top');
     const bottom = document.querySelector('.running-bottom');
+    const pageNumbers = [...document.querySelectorAll('.print-page-number')]
+      .map((el) => el.textContent.trim());
     return {
       top: top ? getComputedStyle(top).display : '', topText: top ? top.textContent.trim() : '',
       bottom: bottom ? getComputedStyle(bottom).display : '', bottomText: bottom ? bottom.textContent.trim() : '',
+      pageNumbers,
       panels: panels.map((el) => getComputedStyle(el).display),
       grid: grid ? getComputedStyle(grid).display : '',
       imgLoaded: !!img && img.naturalWidth > 0, imgVisible: visible(img),
@@ -556,6 +559,8 @@ try {
     /@page\{size:A4;margin:15mm 15mm 15mm 15mm\}/.test(printDoc)
       && crossPrint.top === 'block' && crossPrint.topText === 'Top Cross browser tools'
       && crossPrint.bottom === 'block' && crossPrint.bottomText === 'Bottom'
+      && crossPrint.pageNumbers.length >= 1 && crossPrint.pageNumbers.every((text, i) =>
+        text === 'Page ' + (i + 1) + ' of ' + crossPrint.pageNumbers.length)
       && crossPrint.panels.length === 2 && crossPrint.panels[0] === 'block' && crossPrint.panels[1] === 'none'
       && crossPrint.grid === 'grid' && crossPrint.imgLoaded && crossPrint.imgVisible
       && crossPrint.captionVisible && crossPrint.indexVisible && crossPrint.figuresVisible

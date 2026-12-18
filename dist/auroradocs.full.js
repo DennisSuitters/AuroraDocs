@@ -11578,11 +11578,14 @@
   /**
    * Print settings, shared by print() and printPreview():
    *
-   *   pageSize   'auto' (the browser's default), 'A4', 'Letter', 'Legal', …
+   *   pageSize   'auto' (the browser's default), 'A4', 'Letter', 'Legal', …; with page
+   *              numbers on, the paginator uses A4 for 'auto' because no browser exposes
+   *              its default paper size
    *   margin     any CSS length, or { top, right, bottom, left }
    *   header     running header text; {title}, {date}, {url} are replaced
    *   footer     running footer text
-   *   pageNumbers  adds "Page X of Y" through @page margin boxes
+   *   pageNumbers  prints "Page X of Y" on every page; Chrome ignores the @page margin
+   *                boxes, so the print document also lays the content out into pages
    *   title      prints the document title in the page header when no header is set
    */
   P._printConfig = function () {
@@ -12246,17 +12249,310 @@
     this._updateState && this._updateState();
   };
 
+  /**
+   * Lays the print document into page boxes with the header, footer and "Page N of M" on each
+   * page. Chrome ignores @page margin boxes, so this is what shows page numbers there. The function
+   * is serialised into the print window, which has no editor scripts. It builds fresh nodes from a
+   * saved copy of the content on each pass, so it runs at once, again on load and before print.
+   */
+  function printPaginate(cfg) {
+    if (!cfg) return;
+    // The CSS named page sizes.
+    var SIZES = {
+      a3: ['297mm', '420mm'], a4: ['210mm', '297mm'], a5: ['148mm', '210mm'],
+      b4: ['250mm', '353mm'], b5: ['176mm', '250mm'], 'jis-b4': ['257mm', '364mm'],
+      'jis-b5': ['182mm', '257mm'], letter: ['215.9mm', '279.4mm'],
+      legal: ['215.9mm', '355.6mm'], ledger: ['11in', '17in']
+    };
+    var rawSize = String(cfg.pageSize || 'auto').trim().toLowerCase();
+    var landscape = /\blandscape\b/.test(rawSize);
+    var sizeKey = rawSize.replace(/\b(portrait|landscape)\b/g, '').trim();
+    var pair = SIZES[sizeKey];
+    if (!pair) {
+      var parts = sizeKey.split(/\s+/);
+      if (parts.length === 2 && /^\d*\.?\d+(mm|cm|in|pt|px)$/.test(parts[0])
+        && /^\d*\.?\d+(mm|cm|in|pt|px)$/.test(parts[1])) pair = parts;
+    }
+    // Browsers do not expose their default paper size, so 'auto' and any unknown name use A4.
+    if (!pair) pair = SIZES.a4;
+    if (landscape) pair = [pair[1], pair[0]];
+
+    var content = document.getElementById('print-content');
+    if (!content) return;
+    var sourceHtml = content.innerHTML;
+    var oldRunning = document.querySelectorAll('body > .running');
+    var i;
+    for (i = 0; i < oldRunning.length; i++) oldRunning[i].parentNode.removeChild(oldRunning[i]);
+    content.parentNode.removeChild(content);
+    var rule = document.createElement('style');
+    rule.id = 'print-page-rule';
+    rule.textContent = '@page{size:' + pair[0] + ' ' + pair[1] + ';margin:0}';
+    document.head.appendChild(rule);
+
+    var probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;box-sizing:border-box;width:'
+      + pair[0] + ';height:' + pair[1] + ';padding:' + cfg.margin;
+    document.body.appendChild(probe);
+    var box = probe.getBoundingClientRect();
+    var probeStyle = getComputedStyle(probe);
+    var innerH = box.height - (parseFloat(probeStyle.paddingTop) || 0)
+      - (parseFloat(probeStyle.paddingBottom) || 0);
+    probe.parentNode.removeChild(probe);
+
+    var wrap = null;
+    var pages = [];
+    var current = null;
+    var bodyH = 0;
+
+    function buildPage() {
+      var page = document.createElement('div');
+      page.className = 'print-page';
+      page.style.width = pair[0];
+      page.style.height = pair[1];
+      page.style.padding = cfg.margin;
+      var top = document.createElement('div');
+      top.className = 'running running-top';
+      top.setAttribute('aria-hidden', 'true');
+      top.textContent = cfg.header || '';
+      var body = document.createElement('div');
+      body.className = 'print-page-body';
+      body.style.height = bodyH + 'px';
+      var foot = document.createElement('div');
+      foot.className = 'print-page-footer';
+      var bottom = document.createElement('div');
+      bottom.className = 'running running-bottom';
+      bottom.setAttribute('aria-hidden', 'true');
+      bottom.textContent = cfg.footer || '';
+      var number = document.createElement('div');
+      number.className = 'print-page-number';
+      number.textContent = 'Page 1 of 1';
+      foot.appendChild(bottom);
+      foot.appendChild(number);
+      page.appendChild(top);
+      page.appendChild(body);
+      page.appendChild(foot);
+      return { el: page, body: body, top: top, foot: foot, number: number };
+    }
+    function fits() { return current.body.scrollHeight <= bodyH + 1; }
+    function hasContent() { return current.body.childNodes.length > 0; }
+    function newPage() {
+      current = buildPage();
+      wrap.appendChild(current.el);
+      pages.push(current);
+    }
+    function isBreak(node) {
+      return !!(node && node.nodeType === 1 && node.classList && node.classList.contains('page-break'));
+    }
+    var BLOCKS = /^(P|DIV|H[1-6]|UL|OL|LI|TABLE|THEAD|TBODY|TFOOT|TR|BLOCKQUOTE|FIGURE|SECTION|ARTICLE|PRE|DL|DT|DD)$/;
+    function hasBlockChildren(el) {
+      for (var k = 0; k < el.children.length; k++) {
+        if (BLOCKS.test(el.children[k].tagName)) return true;
+      }
+      return false;
+    }
+    function pieceFits(piece) {
+      var body = current.body;
+      body.appendChild(piece);
+      var ok = fits();
+      body.removeChild(piece);
+      return ok;
+    }
+    function locate(el, offset) {
+      var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false);
+      var pos = 0, node, last = null;
+      while ((node = walker.nextNode())) {
+        var len = node.nodeValue.length;
+        if (offset <= pos + len) return [node, offset - pos];
+        pos += len;
+        last = node;
+      }
+      return last ? [last, last.nodeValue.length] : [el, el.childNodes.length];
+    }
+    function sliceElement(el, start, end) {
+      var clone = el.cloneNode(false);
+      if (end <= start) return clone;
+      var full = el.textContent || '';
+      var a = start === 0 ? [el, 0] : locate(el, start);
+      var b = end >= full.length ? [el, el.childNodes.length] : locate(el, end);
+      var range = document.createRange();
+      range.setStart(a[0], a[1]);
+      range.setEnd(b[0], b[1]);
+      clone.appendChild(range.cloneContents());
+      return clone;
+    }
+    function splitInline(el) {
+      var text = el.textContent || '';
+      if (!/\S/.test(text)) return;
+      if (el.querySelector && el.querySelector('img,svg,video,canvas,table,figure,pre,hr')) return;
+      if (el.parentNode) el.parentNode.removeChild(el);
+      var remaining = el;
+      while (remaining && /\S/.test(remaining.textContent || '')) {
+        if (pieceFits(remaining)) {
+          current.body.appendChild(remaining);
+          return;
+        }
+        var full = remaining.textContent || '';
+        var ends = [], re = /\S+/g, match;
+        while ((match = re.exec(full))) ends.push(match.index + match[0].length);
+        var lo = 0, hi = ends.length - 1, best = -1;
+        while (lo <= hi) {
+          var mid = (lo + hi) >> 1;
+          if (pieceFits(sliceElement(remaining, 0, ends[mid]))) { best = mid; lo = mid + 1; }
+          else hi = mid - 1;
+        }
+        if (best < 0) {
+          if (hasContent()) { newPage(); continue; }
+          best = 0;
+        }
+        var cut = ends[best];
+        current.body.appendChild(sliceElement(remaining, 0, cut));
+        remaining = sliceElement(remaining, cut, full.length);
+        if (/\S/.test(remaining.textContent || '') && !fits()) newPage();
+      }
+    }
+    function splitTable(table) {
+      var heads = [], cols = [], rows = [];
+      var k;
+      for (k = 0; k < table.children.length; k++) {
+        var part = table.children[k];
+        if (part.tagName === 'THEAD') {
+          for (var h = 0; h < part.children.length; h++) {
+            if (part.children[h].tagName === 'TR') heads.push(part.children[h]);
+          }
+        } else if (part.tagName === 'TR') {
+          rows.push(part);
+        } else if (part.tagName === 'TBODY' || part.tagName === 'TFOOT') {
+          for (var r = 0; r < part.children.length; r++) {
+            if (part.children[r].tagName === 'TR') rows.push(part.children[r]);
+          }
+        } else {
+          cols.push(part);
+        }
+      }
+      if (table.parentNode) table.parentNode.removeChild(table);
+      var tbody = null;
+      function openTable() {
+        var shell = table.cloneNode(false);
+        for (var c = 0; c < cols.length; c++) shell.appendChild(cols[c].cloneNode(true));
+        if (heads.length) {
+          var thead = document.createElement('thead');
+          for (var j = 0; j < heads.length; j++) thead.appendChild(heads[j].cloneNode(true));
+          shell.appendChild(thead);
+        }
+        tbody = document.createElement('tbody');
+        shell.appendChild(tbody);
+        current.body.appendChild(shell);
+      }
+      openTable();
+      for (k = 0; k < rows.length; k++) {
+        tbody.appendChild(rows[k]);
+        if (fits()) continue;
+        if (tbody.childNodes.length > 1) {
+          tbody.removeChild(rows[k]);
+          newPage();
+          openTable();
+          tbody.appendChild(rows[k]);
+        }
+      }
+    }
+    function splitChildren(el) {
+      var kids = [];
+      var k;
+      for (k = 0; k < el.childNodes.length; k++) kids.push(el.childNodes[k]);
+      if (el.parentNode) el.parentNode.removeChild(el);
+      var shell = null;
+      function openShell() {
+        shell = el.cloneNode(false);
+        current.body.appendChild(shell);
+      }
+      for (k = 0; k < kids.length; k++) {
+        var kid = kids[k];
+        if (kid.nodeType === 3 && !/\S/.test(kid.nodeValue)) continue;
+        if (isBreak(kid)) {
+          if (hasContent()) { newPage(); shell = null; }
+          continue;
+        }
+        if (!shell) openShell();
+        shell.appendChild(kid);
+        if (fits()) continue;
+        if (shell.childNodes.length > 1) {
+          shell.removeChild(kid);
+          newPage();
+          openShell();
+          shell.appendChild(kid);
+          if (fits()) continue;
+        }
+        shell.removeChild(kid);
+        if (!shell.childNodes.length && shell.parentNode) shell.parentNode.removeChild(shell);
+        shell = null;
+        current.body.appendChild(kid);
+        if (!fits()) splitNode(kid);
+      }
+    }
+    function splitNode(node) {
+      if (!node || node.nodeType !== 1) return;
+      if (node.tagName === 'TABLE') { splitTable(node); return; }
+      if (hasBlockChildren(node)) { splitChildren(node); return; }
+      splitInline(node);
+    }
+    function place(node) {
+      if (isBreak(node)) {
+        if (hasContent()) newPage();
+        return;
+      }
+      if (node.nodeType === 3 && !/\S/.test(node.nodeValue)) return;
+      var had = hasContent();
+      current.body.appendChild(node);
+      if (fits()) return;
+      if (!had) { splitNode(node); return; }
+      current.body.removeChild(node);
+      newPage();
+      current.body.appendChild(node);
+      if (!fits()) splitNode(node);
+    }
+    function render() {
+      if (wrap && wrap.parentNode) wrap.parentNode.removeChild(wrap);
+      wrap = document.createElement('div');
+      wrap.className = 'print-pages';
+      document.body.appendChild(wrap);
+      pages = [];
+      var sample = buildPage();
+      wrap.appendChild(sample.el);
+      bodyH = Math.max(1, innerH - sample.top.offsetHeight - sample.foot.offsetHeight);
+      sample.body.style.height = bodyH + 'px';
+      pages.push(sample);
+      current = sample;
+      var source = document.createElement('div');
+      source.innerHTML = sourceHtml;
+      var nodes = Array.prototype.slice.call(source.childNodes);
+      var i;
+      for (i = 0; i < nodes.length; i++) place(nodes[i]);
+      while (pages.length > 1 && !pages[pages.length - 1].body.childNodes.length) {
+        var last = pages.pop();
+        last.el.parentNode.removeChild(last.el);
+      }
+      for (i = 0; i < pages.length; i++) {
+        pages[i].number.textContent = 'Page ' + (i + 1) + ' of ' + pages.length;
+      }
+    }
+    render();
+    window.addEventListener('load', render);
+    window.addEventListener('beforeprint', render);
+  }
+
   /** The paged document shared by print and print preview. */
   P._printDocument = function (preview) {
     var cfg = this._printConfig();
     var title = escapeText(this.options.title || this.options.id || 'AuroraDocs');
     var html = this.getHTML();
     var header = cfg.header || (cfg.title ? '{title}' : '');
-    var top = header ? escapeText(this._printTokens(header)) : '';
-    var bottom = escapeText(this._printTokens(cfg.footer));
-    // Margin boxes are the only place a page counter is defined in print CSS. Browsers that do
-    // not implement them (Chrome) ignore these rules; the running header/footer below still
-    // repeats on every printed page there because it is position:fixed.
+    var topText = header ? this._printTokens(header) : '';
+    var bottomText = this._printTokens(cfg.footer);
+    var top = escapeText(topText);
+    var bottom = escapeText(bottomText);
+    // Margin boxes are the only place a page counter is defined in print CSS. Chrome ignores
+    // them, so when page numbers are on, the inline script below lays the document out into
+    // page boxes too. Without them, the fixed header/footer still repeat on every page.
     var marginBoxes = '@page{' + (cfg.pageNumbers ? '@bottom-center{content:"Page " counter(page) " of " counter(pages);font:10px system-ui,sans-serif;color:#555}' : '') +
       (top ? '@top-center{content:"' + top.replace(/"/g, '\\"') + '";font:10px system-ui,sans-serif;color:#555}' : '') + '}';
     var css = '@page{size:' + cfg.pageSize + ';margin:' + cfg.margin + '}' + marginBoxes +
@@ -12274,6 +12570,15 @@
       '.docx-comment{background:#fff3b0}.docx-del{text-decoration:line-through;color:#b00}.docx-ins{text-decoration:underline}' +
       '.running{position:fixed;left:0;right:0;color:#555;font:10px system-ui,sans-serif;display:none}' +
       '.running-top{top:0}.running-bottom{bottom:0}' +
+      '.print-page{box-sizing:border-box;overflow:hidden;background:#fff;break-after:page;page-break-after:always}' +
+      '.print-page:last-child{break-after:auto;page-break-after:auto}' +
+      '.print-page-body{overflow:hidden}' +
+      '.print-page .running{display:block;position:static;left:auto;right:auto}' +
+      '.print-page .running:empty{display:none}' +
+      '.print-page-footer{display:flex;align-items:baseline;gap:12px;color:#555;font:10px system-ui,sans-serif}' +
+      '.print-page-footer .running-bottom{flex:1 1 auto}' +
+      '.print-page-number{flex:none;white-space:nowrap;text-align:end}' +
+      '@media screen{.print-pages{padding:16px 0;background:#e5e7eb}.print-page{margin:0 auto 16px;box-shadow:0 1px 4px rgba(0,0,0,.2)}}' +
       '.preview-bar{display:flex;gap:8px;align-items:center;padding:10px 16px;background:#f3f4f6;border-bottom:1px solid #ccc;font:13px system-ui,sans-serif}' +
       '.preview-bar button{padding:6px 14px;border:1px solid #888;border-radius:5px;background:#fff;cursor:pointer}' +
       // The saved markup can carry the plugin blocks; the print window has no editor stylesheet.
@@ -12294,11 +12599,17 @@
     var bar = preview ? '<div class="preview-bar"><strong>' + escapeText(this.t('printPreview')) + '</strong><button type="button" onclick="window.print()">' + escapeText(this.t('printNow')) + '</button></div>' : '';
     var running = '<div class="running running-top" aria-hidden="true">' + top + '</div>' +
       '<div class="running running-bottom" aria-hidden="true">' + bottom + '</div>';
+    var pager = '';
+    if (cfg.pageNumbers) {
+      var data = JSON.stringify({ pageSize: cfg.pageSize, margin: cfg.margin, header: topText, footer: bottomText })
+        .replace(/<\//g, '<\\/');
+      pager = '<script>(' + printPaginate.toString().replace(/<\//g, '<\\/') + ')(' + data + ');</' + 'script>';
+    }
     var lang = escapeText(this.options.lang || 'en');
     // Relative pictures and links in the saved document resolve against the editor's page.
     var base = '';
     try { base = '<base href="' + escapeText(location.href.replace(/[?#].*$/, '')) + '">'; } catch (e) { base = ''; }
-    return '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8">' + base + '<title>' + title + '</title><style>' + css + '</style></head><body>' + bar + running + html + '</body></html>';
+    return '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8">' + base + '<title>' + title + '</title><style>' + css + '</style></head><body>' + bar + running + '<div id="print-content">' + html + '</div>' + pager + '</body></html>';
   };
 
   /** Prints only the editor content in a clean window. options.preview opens the preview instead. */
@@ -35885,11 +36196,13 @@
  *
  * Options (pluginOptions['print-layout'], also pluginOptions.printLayout, or the editor's print
  * option):
- *   pageSize: 'auto'     any CSS page size; the dialog also offers A4, Letter, Legal and A5
+ *   pageSize: 'auto'     any CSS page size; the dialog also offers A4, Letter, Legal and A5.
+ *                        With page numbers on, 'auto' uses A4 because no browser exposes its
+ *                        default paper size.
  *   margin: '18mm'       CSS length, or { top, right, bottom, left }
  *   header: ''           running header; {title}, {date} and {url} are replaced
  *   footer: ''           running footer
- *   pageNumbers: true    print "Page N of M" where the browser supports it
+ *   pageNumbers: true    print "Page N of M" on every page, including in Chrome
  *   title: true          print the document title in the header when no header is set
  *
  * A host restores saved data with editor.setData('printLayout', saved) or api.set(saved); the next

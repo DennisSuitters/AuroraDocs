@@ -11,11 +11,13 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  *
  * Options (pluginOptions['print-layout'], also pluginOptions.printLayout, or the editor's print
  * option):
- *   pageSize: 'auto'     any CSS page size; the dialog also offers A4, Letter, Legal and A5
+ *   pageSize: 'auto'     any CSS page size; the dialog also offers A4, Letter, Legal and A5.
+ *                        With page numbers on, 'auto' uses A4 because no browser exposes its
+ *                        default paper size.
  *   margin: '18mm'       CSS length, or { top, right, bottom, left }
  *   header: ''           running header; {title}, {date} and {url} are replaced
  *   footer: ''           running footer
- *   pageNumbers: true    print "Page N of M" where the browser supports it
+ *   pageNumbers: true    print "Page N of M" on every page, including in Chrome
  *   title: true          print the document title in the header when no header is set
  *
  * A host restores saved data with editor.setData('printLayout', saved) or api.set(saved); the next

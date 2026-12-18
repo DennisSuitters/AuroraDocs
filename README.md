@@ -148,10 +148,10 @@ instead of the `js/aurora-*.js` list above, then add the plugins you use. See [B
 
 Two more bundles cover the common cases:
 
-- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (855.4 KB, 247.3 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
+- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (862.1 KB, 249.6 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
   [builder.html](builder.html) shows the real size of each plugin and copies the script tags for
   just the set you choose.
-- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (308.2 KB, 86.7 KB gzip, against 91.3 KB for the full core). Tables already in the content still load, sanitise
+- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (314.9 KB, 88.9 KB gzip, against 93.6 KB for the full core). Tables already in the content still load, sanitise
   and save; the table button and dialog are simply absent.
 
 ### Loading plugins without script tags
@@ -436,7 +436,7 @@ Every option has a default. Pass only what you change.
 | `warnUnsaved` | `false` | Warn before leaving the page with unsaved changes. |
 | `confirmMarkup` | `false` | Ask before a `setMarkup()` switch that discards formatting: `true` for a native confirm, `'dialog'` for the editor's own dialog (use `requestMarkup()`). |
 | `onMarkupChange` | `null` | `function(change, editor)` before that switch, with what would be lost; return `false` to cancel. |
-| `print` | `null` | Page setup for `print()` and `printPreview()`: `{ pageSize, margin, header, footer, pageNumbers }`. `margin` is a CSS string or `{ top, right, bottom, left }`; `header` and `footer` replace `{title}`, `{date}` and `{url}`. |
+| `print` | `null` | Page setup for `print()` and `printPreview()`: `{ pageSize, margin, header, footer, pageNumbers }`. `margin` is a CSS string or `{ top, right, bottom, left }`; `header` and `footer` replace `{title}`, `{date}` and `{url}`. With `pageNumbers` on, `pageSize: 'auto'` lays pages out at A4 because browsers do not expose their default paper size. |
 | `title` | `null` | Document title for print headers and PDF bookmarks; falls back to `id`. |
 | `dialog` | `{ engine: 'auto', openTransition: 'fade-zoom', closeTransition: 'fade-zoom', duration: 180 }` | Dialog engine and animations. `engine`: `'auto'` runs dialogs in AuroraBox when it is loaded and in the native `<dialog>` otherwise; `'aurorabox'` and `'native'` force one. Transitions: `fade-zoom`, `fade`, `zoom`, `slide-up`, `slide-down`, `slide-left`, `slide-right`, `flip`, `drop`, `none`; an unknown name falls back to `fade-zoom`. `duration` is in milliseconds. |
 | `fileManager` | `{ url: null, options: {} }` | AuroraFM endpoint and options. `url: null` leaves AuroraFM's own default (`fm.php` beside the page); the demo passes `'vendor/fm.php'`. `options` is passed to AuroraFM as-is — see its `fm.d.ts`. |

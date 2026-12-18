@@ -1747,15 +1747,18 @@ AuroraDocs.create('#editor', {
 
 | `print` option | Default | Meaning |
 | --- | --- | --- |
-| `pageSize` | browser default | Any CSS page size, for example `'A4'`, `'letter'` or `'210mm 297mm'`. |
+| `pageSize` | browser default | Any CSS page size, for example `'A4'`, `'letter'` or `'210mm 297mm'`. With `pageNumbers` on, `'auto'` uses A4. |
 | `margin` | browser default | A CSS margin string, or `{ top, right, bottom, left }`. |
 | `header` | `null` | Running header. `{title}`, `{date}` and `{url}` are replaced. |
 | `footer` | `null` | Running footer, same tokens. |
-| `pageNumbers` | `false` | Prints `Page N of M` in the bottom margin box. |
+| `pageNumbers` | `false` | Prints `Page N of M` on every page. |
 
 The generated document also gives headings `bookmark-level`, so a PDF has an outline, prints a
-  running header and footer on every page, keeps table headers with `thead`, and prints
-  `hr.page-break` as a page break.
+  running header and footer on every page, prints page numbers in Chrome too by laying the
+  content out into pages, keeps table headers with `thead`, and prints
+  `hr.page-break` as a page break. Browsers do not expose their default paper size, so with
+  `pageNumbers` on, `pageSize: 'auto'` lays the pages out at A4; set `pageSize` to the paper size
+  you print on. With `pageNumbers` off, `'auto'` keeps the browser's default page size.
 
 ## Collaboration
 
