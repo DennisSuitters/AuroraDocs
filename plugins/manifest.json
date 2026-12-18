@@ -460,6 +460,55 @@
       "requires": [],
       "description": "Find long sentences, passive voice and wordy phrases, or ask a LanguageTool server.",
       "api": "style-check-plugin"
+    },
+    {
+      "name": "special-chars",
+      "file": "special-chars/aurora-special-chars.js",
+      "requires": [],
+      "description": "Search and insert currency, arrows, math symbols, punctuation and common symbols.",
+      "api": "special-chars-plugin"
+    },
+    {
+      "name": "tabs",
+      "file": "tabs/aurora-tabs.js",
+      "requires": [],
+      "description": "Insert a tabbed block with script-free panels for saved pages.",
+      "api": "tabs-plugin"
+    },
+    {
+      "name": "document-index",
+      "file": "document-index/aurora-document-index.js",
+      "requires": [],
+      "description": "Mark terms and build a sorted linked index for the document.",
+      "api": "document-index-plugin"
+    },
+    {
+      "name": "table-of-figures",
+      "file": "table-of-figures/aurora-table-of-figures.js",
+      "requires": [],
+      "description": "Build a linked list of figures and tables from their captions.",
+      "api": "table-of-figures-plugin"
+    },
+    {
+      "name": "gallery",
+      "file": "gallery/aurora-gallery.js",
+      "requires": ["content-index"],
+      "description": "Pick several media entries and insert them as a captioned gallery.",
+      "api": "gallery-plugin"
+    },
+    {
+      "name": "anchors",
+      "file": "anchors/aurora-anchors.js",
+      "requires": [],
+      "description": "List anchor targets, insert anchor markers and add jump links.",
+      "api": "anchors-plugin"
+    },
+    {
+      "name": "print-layout",
+      "file": "print-layout/aurora-print-layout.js",
+      "requires": [],
+      "description": "Set page size, margins, headers, footers and page numbers for printing.",
+      "api": "print-layout-plugin"
     }
   ]
 }

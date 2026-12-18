@@ -324,6 +324,51 @@ export const DEMOS = {
       'completed by the committee and the final decision was taken.</p>',
     interact: 'styleCheck',
   },
+  'special-chars': {
+    html: '<h2>Special characters</h2><p>Open the picker and search for a currency sign, an arrow, ' +
+      'a math symbol or punctuation. The chosen character is inserted as plain text.</p>',
+    interact: 'specialChars',
+  },
+  tabs: {
+    html: '<h2>Tabs</h2><p>Use the Tabs button to insert a tabbed block. Each panel is editable, ' +
+      'and the saved page switches tabs without a script.</p>',
+    focus: 'text',
+    interact: 'tabs',
+  },
+  'document-index': {
+    html: '<h2>Document index</h2><p>Mark a <span class="ad-index-term" id="ad-idx-1">term</span> ' +
+      'in the text, then build the index. Another <span class="ad-index-term" id="ad-idx-2">term</span> ' +
+      'links to the same entry.</p>',
+    interact: 'buildDocumentIndex',
+  },
+  'table-of-figures': {
+    html: '<h2>Table of figures</h2><p>Build a linked list from the captions of the figures and ' +
+      'tables below.</p>' +
+      '<figure><img src="../../favicon.svg" width="48" height="48" alt="The AuroraDocs logo">' +
+      '<figcaption>The AuroraDocs logo</figcaption></figure>' +
+      '<table><caption>Quarterly totals</caption><tbody><tr><td>Q1</td><td>120</td></tr>' +
+      '<tr><td>Q2</td><td>140</td></tr></tbody></table>',
+    interact: 'tableOfFigures',
+  },
+  gallery: {
+    html: '<h2>Image gallery</h2><p>Open the gallery picker and select several pictures. They are ' +
+      'inserted with their alt text and captions, and each picture opens its full file.</p>',
+    options: { gallery: { index: '../media-library/content/index.json' } },
+    interact: 'gallery',
+  },
+  anchors: {
+    html: '<h2>Anchors</h2><p>The headings below have ids. Open the anchor manager to jump to ' +
+      'one, insert a link or add a new anchor.</p>' +
+      '<h3 id="ad-demo-anchor-intro">Introduction</h3><p>Add a marker at the caret, or link to ' +
+      'an existing target.</p><h3 id="ad-demo-anchor-details">Details</h3><p>Anchors are plain ids, ' +
+      'so they survive saving wherever a link can point.</p>',
+    interact: 'anchors',
+  },
+  'print-layout': {
+    html: '<h2>Print layout</h2><p>Set the page size, margins, running header and footer, page numbers ' +
+      'and title. The settings apply to the print and print preview commands.</p>',
+    interact: 'printLayout',
+  },
 };
 
 /**

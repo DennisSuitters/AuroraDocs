@@ -7,13 +7,14 @@ export const GROUPS = [
     name: 'CMS content',
     about: 'Templates, reusable blocks, media, metadata, language versions and publishing state.',
     plugins: ['templates', 'snippets', 'content-meta', 'media-library', 'media-files',
-      'content-links', 'translations', 'relations', 'workflow', 'publish-queue', 'slug-history'],
+      'content-links', 'translations', 'relations', 'workflow', 'publish-queue', 'slug-history',
+      'gallery'],
   },
   {
     name: 'Structure and review',
     about: 'Navigate, outline and annotate the document.',
     plugins: ['toc', 'outline', 'blocks', 'comments', 'track-changes', 'revisions',
-      'version-compare', 'cross-references', 'citations'],
+      'version-compare', 'cross-references', 'citations', 'document-index', 'table-of-figures'],
   },
   {
     name: 'Links and quality',
@@ -27,12 +28,12 @@ export const GROUPS = [
     plugins: ['office-paste', 'spreadsheet-paste', 'class-menu', 'cell-style', 'direction',
       'google-fonts', 'code-lang', 'footnotes', 'math', 'mention', 'markdown', 'docx', 'checklist',
       'merge-fields', 'callouts', 'collapsible', 'chart', 'glossary', 'lorem-ipsum',
-      'code-highlight', 'document-properties'],
+      'code-highlight', 'document-properties', 'special-chars', 'tabs', 'anchors'],
   },
   {
     name: 'Publishing and collaboration',
     about: 'Server-backed or stateful features around the document.',
-    plugins: ['collab', 'offline', 'forms', 'preview', 'ebook-export'],
+    plugins: ['collab', 'offline', 'forms', 'preview', 'ebook-export', 'print-layout'],
   },
   {
     name: 'Utilities and examples',

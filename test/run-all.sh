@@ -420,6 +420,7 @@ run figure-sweep          node figure-sweep.mjs
 run image-dialog         node image-dialog.mjs
 run css-isolation        node css-isolation.mjs
 run css-fields           node css-fields.mjs
+run plugin-css           node plugin-css.mjs
 run overflow-host        node overflow-host.mjs
 run visual-rtl            node visual-rtl.mjs
 run docx                 node docx.mjs
@@ -434,6 +435,7 @@ run i18n-preflight       node i18n-preflight.mjs
 run i18n-coverage        node i18n-coverage.mjs
 run plugins-markup       node plugins-markup.mjs
 run plugin-contract      node plugin-contract.mjs
+run plugin-tools         node plugin-tools.mjs
 run_slow docx-corpus     node docx-corpus.mjs
 run_slow perf-large      node perf-large.mjs
 run mobile               node mobile.mjs

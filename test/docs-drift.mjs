@@ -224,6 +224,7 @@ const catalogRows = catalogStart >= 0 && catalogEnd > catalogStart
     return {
       name: (cells[1].match(/`([^`]+)`/) || [])[1],
       source: (cells[2].match(/`([^`]+)`/) || [])[1],
+      needs: [...(cells[3] || '').matchAll(/`([^`]+)`/g)].map((m) => m[1]),
       examples: [...(cells[4] || '').matchAll(/`([^`]+)`/g)].map((m) => m[1])
     };
   }) : [];
@@ -234,6 +235,15 @@ check('the shipped plugin table lists every manifest entry',
 check('every shipped plugin table source exists',
   catalogRows.every((row) => row.source && fs.existsSync(path.join(ROOT, row.source))),
   catalogRows.filter((row) => !row.source || !fs.existsSync(path.join(ROOT, row.source))).map((row) => row.name).join(', '));
+const needsDrift = shippedPlugins.flatMap((entry) => {
+  const row = catalogRows.find((r) => r.name === entry.name);
+  const expected = (entry.requires || []).slice().sort().join(',');
+  const actual = (row ? row.needs : []).slice().sort().join(',');
+  return expected === actual ? [] : [entry.name + ': manifest needs ' + (expected || 'nothing')
+    + ', table says ' + (actual || 'nothing')];
+});
+check('the shipped plugin table needs column matches the manifest',
+  needsDrift.length === 0, needsDrift.join('\n'));
 check('every example named by the shipped plugin table exists',
   catalogRows.every((row) => row.examples.every((name) => fs.existsSync(path.join(examplesDir, name + '.html')))),
   catalogRows.flatMap((row) => row.examples.filter((name) => !fs.existsSync(path.join(examplesDir, name + '.html'))).map((name) => row.name + ': ' + name)).join(', '));

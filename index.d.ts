@@ -311,6 +311,58 @@ export interface AuroraMentionPluginOptions {
   max?: number;
 }
 
+export interface AuroraDocumentIndexPluginOptions {
+  /** Heading for the built index section; the localized "Index" by default. */
+  heading?: string | null;
+}
+
+export interface AuroraTableOfFiguresPluginOptions {
+  includeFigures?: boolean;
+  includeTables?: boolean;
+  /** Heading for the figure list; the localized "Figures" by default. */
+  figuresHeading?: string | null;
+  /** Heading for the table list; the localized "Tables" by default. */
+  tablesHeading?: string | null;
+}
+
+/** One entry in the gallery media index, before or after normalisation. */
+export interface AuroraGalleryItem {
+  id: string;
+  name: string;
+  src: string;
+  alt: string;
+  caption?: string;
+  width?: number;
+  height?: number;
+}
+
+export interface AuroraGalleryPluginOptions {
+  /** Media index URL. Default `'plugins/media-library/content/index.json'`. */
+  index?: string;
+  /** Inline entries to use instead of fetching the index. */
+  items?: AuroraGalleryItem[] | null;
+}
+
+export interface AuroraPrintMargin {
+  top?: string;
+  right?: string;
+  bottom?: string;
+  left?: string;
+}
+
+/** Print layout settings; the same shape as the editor's `print` option. */
+export type AuroraPrintLayoutOptions = AuroraPrintOptions;
+
+/** The resolved print layout that `options()` and `set()` return. */
+export interface AuroraPrintLayoutState {
+  pageSize: string;
+  margin: Required<AuroraPrintMargin>;
+  header: string;
+  footer: string;
+  pageNumbers: boolean;
+  title: boolean;
+}
+
 export interface AuroraPluginOptions {
   search?: AuroraSearchPluginOptions;
   limit?: AuroraLimitPluginOptions;
@@ -323,6 +375,12 @@ export interface AuroraPluginOptions {
   templates?: AuroraTemplatesPluginOptions;
   snippets?: AuroraBlocksPluginOptions;
   mention?: AuroraMentionPluginOptions;
+  'document-index'?: AuroraDocumentIndexPluginOptions;
+  'table-of-figures'?: AuroraTableOfFiguresPluginOptions;
+  gallery?: AuroraGalleryPluginOptions;
+  'print-layout'?: AuroraPrintLayoutOptions;
+  /** Alias of `'print-layout'`; the named option wins when both are set. */
+  printLayout?: AuroraPrintLayoutOptions;
   [name: string]: any;
 }
 
@@ -513,13 +571,15 @@ export interface AuroraDocsOptions extends AuroraCallbacks {
 export interface AuroraPrintOptions {
   /** A CSS page size: 'A4', 'letter', '210mm 297mm'… */
   pageSize?: string;
-  margin?: string | { top?: string; right?: string; bottom?: string; left?: string };
+  margin?: string | AuroraPrintMargin;
   /** Running header. {title}, {date} and {url} are replaced. */
   header?: string | null;
   /** Running footer. */
   footer?: string | null;
   /** Print "Page N of M" in the bottom margin box. */
   pageNumbers?: boolean;
+  /** Print the document title in the header when no header is set. */
+  title?: boolean;
 }
 
 export interface AuroraRibbonTab {
@@ -1129,6 +1189,82 @@ export interface AuroraTrackChangesPluginApi {
   clearEmptyMarks(): void;
 }
 
+export interface AuroraSpecialChar {
+  char: string;
+  name: string;
+  group: string;
+}
+
+export interface AuroraSpecialCharsPluginApi {
+  groups(): string[];
+  search(query?: string): AuroraSpecialChar[];
+  insert(char: string): boolean;
+}
+
+export interface AuroraTab {
+  title?: string;
+  body?: string;
+}
+
+export interface AuroraTabsPluginApi {
+  insert(tabs?: AuroraTab[]): HTMLElement;
+  readonly maxTabs: number;
+}
+
+export interface AuroraDocumentIndexEntry {
+  term: string;
+  count: number;
+  ids: string[];
+}
+
+export interface AuroraDocumentIndexPluginApi {
+  mark(term?: string): boolean;
+  markAll(term?: string): number;
+  entries(): AuroraDocumentIndexEntry[];
+  build(): boolean;
+}
+
+export interface AuroraFigureEntry {
+  kind: 'figure' | 'table';
+  n: number;
+  id: string;
+  caption: string;
+  label: string;
+}
+
+export interface AuroraTableOfFiguresPluginApi {
+  entries(): AuroraFigureEntry[];
+  build(): boolean;
+}
+
+export interface AuroraGalleryPluginApi {
+  items(): Promise<AuroraGalleryItem[]>;
+  insert(ids: string | string[], caption?: string): Promise<boolean>;
+  refresh(): Promise<AuroraGalleryItem[] | null>;
+}
+
+export interface AuroraAnchor {
+  id: string;
+  tag: string;
+  label: string;
+}
+
+export interface AuroraAnchorsPluginApi {
+  anchors(): AuroraAnchor[];
+  insert(name: string): boolean;
+  link(name: string, text?: string): boolean;
+  goTo(name: string): boolean;
+  remove(name: string): boolean;
+}
+
+export interface AuroraPrintLayoutPluginApi {
+  options(): AuroraPrintLayoutState;
+  /** Validates, stores and applies new settings; returns the full settings. */
+  set(values: Partial<AuroraPrintLayoutOptions>): AuroraPrintLayoutState;
+  preview(): Window | null;
+  print(): void;
+}
+
 export interface AuroraEditor {
   readonly options: AuroraDocsOptions;
   readonly root: HTMLElement;
@@ -1383,6 +1519,13 @@ export interface AuroraEditor {
   getPlugin(name: 'theme-select'): AuroraThemeSelectPluginApi;
   getPlugin(name: 'office-paste'): AuroraOfficePastePluginApi;
   getPlugin(name: 'track-changes'): AuroraTrackChangesPluginApi;
+  getPlugin(name: 'special-chars'): AuroraSpecialCharsPluginApi;
+  getPlugin(name: 'tabs'): AuroraTabsPluginApi;
+  getPlugin(name: 'document-index'): AuroraDocumentIndexPluginApi;
+  getPlugin(name: 'table-of-figures'): AuroraTableOfFiguresPluginApi;
+  getPlugin(name: 'gallery'): AuroraGalleryPluginApi;
+  getPlugin(name: 'anchors'): AuroraAnchorsPluginApi;
+  getPlugin(name: 'print-layout'): AuroraPrintLayoutPluginApi;
   /** Any other plugin: the object its init() returned. */
   getPlugin(name: string): any;
   /** Loads plugin scripts on demand and initialises them on this editor. */
