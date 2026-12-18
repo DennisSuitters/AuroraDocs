@@ -24,18 +24,18 @@
       "brotli9": 78799
     },
     "dist/auroradocs.full.min.js": {
-      "raw": 872582,
-      "gzip": 252272,
-      "gzip6": 253172,
-      "brotli": 200881,
-      "brotli9": 216974
+      "raw": 874772,
+      "gzip": 252864,
+      "gzip6": 253772,
+      "brotli": 201438,
+      "brotli9": 217526
     },
     "dist/auroradocs.min.css": {
-      "raw": 120558,
-      "gzip": 19476,
-      "gzip6": 19703,
-      "brotli": 16580,
-      "brotli9": 17736
+      "raw": 120691,
+      "gzip": 19506,
+      "gzip6": 19734,
+      "brotli": 16620,
+      "brotli9": 17762
     },
     "dist/auroradocs.js": {
       "raw": 630776,
@@ -59,11 +59,11 @@
       "brotli9": 142827
     },
     "dist/auroradocs.full.js": {
-      "raw": 1683614,
-      "gzip": 438000,
-      "gzip6": 439851,
-      "brotli": 336785,
-      "brotli9": 371405
+      "raw": 1687971,
+      "gzip": 439056,
+      "gzip6": 440934,
+      "brotli": 337419,
+      "brotli9": 372236
     }
   },
   "modules": {
@@ -181,9 +181,9 @@
       "brotli": 727
     },
     "document-index/aurora-document-index.js": {
-      "minified": 6521,
-      "gzip": 2377,
-      "brotli": 2097
+      "minified": 7517,
+      "gzip": 2704,
+      "brotli": 2398
     },
     "document-properties/aurora-document-properties.js": {
       "minified": 3819,
@@ -221,9 +221,9 @@
       "brotli": 12237
     },
     "gallery/aurora-gallery.js": {
-      "minified": 5848,
-      "gzip": 2250,
-      "brotli": 1976
+      "minified": 6177,
+      "gzip": 2338,
+      "brotli": 2058
     },
     "glossary/aurora-glossary.js": {
       "minified": 8073,
@@ -316,9 +316,9 @@
       "brotli": 1243
     },
     "print-layout/aurora-print-layout.js": {
-      "minified": 4597,
-      "gzip": 1742,
-      "brotli": 1555
+      "minified": 4636,
+      "gzip": 1759,
+      "brotli": 1572
     },
     "publish-queue/aurora-publish-queue.js": {
       "minified": 24239,
@@ -381,9 +381,9 @@
       "brotli": 4024
     },
     "table-of-figures/aurora-table-of-figures.js": {
-      "minified": 2967,
-      "gzip": 1230,
-      "brotli": 1062
+      "minified": 3793,
+      "gzip": 1471,
+      "brotli": 1279
     },
     "tabs/aurora-tabs.js": {
       "minified": 1983,
@@ -429,25 +429,25 @@
   "pages": {
     "playground.html": {
       "files": 35,
-      "raw": 693398,
-      "gzip": 201158,
-      "brotli": 171739
+      "raw": 693531,
+      "gzip": 201188,
+      "brotli": 171779
     }
   },
   "configs": {
     "core": {
       "files": 2,
-      "raw": 452941,
-      "gzip": 112605,
-      "brotli": 93598,
-      "wire": 113205
+      "raw": 453074,
+      "gzip": 112635,
+      "brotli": 93638,
+      "wire": 113235
     },
     "common": {
       "files": 9,
-      "raw": 571102,
-      "gzip": 152508,
-      "brotli": 129080,
-      "wire": 155208
+      "raw": 571235,
+      "gzip": 152538,
+      "brotli": 129120,
+      "wire": 155238
     }
   }
 }

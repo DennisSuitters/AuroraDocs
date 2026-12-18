@@ -709,6 +709,8 @@ export interface AuroraEventMap {
   pluginunloaded: { name: string };
   'plugin-active': { name: string; api?: any };
   'plugin-inactive': { name: string };
+  'gallery:insert': { ids: string[] };
+  'print-layout:change': { config: AuroraPrintLayoutState };
   markupclipboard: { from: AuroraMarkup; to: AuroraMarkup; change: AuroraMarkupChange | null };
   destroy: AuroraDocs;
   [name: string]: any;
@@ -1222,6 +1224,8 @@ export interface AuroraDocumentIndexPluginApi {
   markAll(term?: string): number;
   entries(): AuroraDocumentIndexEntry[];
   build(): boolean;
+  /** True when a built index no longer matches the marked terms. */
+  stale(): boolean;
 }
 
 export interface AuroraFigureEntry {
@@ -1235,6 +1239,8 @@ export interface AuroraFigureEntry {
 export interface AuroraTableOfFiguresPluginApi {
   entries(): AuroraFigureEntry[];
   build(): boolean;
+  /** True when built lists no longer match the figures and tables. */
+  stale(): boolean;
 }
 
 export interface AuroraGalleryPluginApi {

@@ -46,7 +46,12 @@ fs.writeFileSync(pageFile, '<!doctype html><html lang="en"><head><meta charset="
   + ' ] } },'
   + ' print: { pageSize: "Letter", margin: "12mm", header: "Old header", footer: "Old footer", pageNumbers: false, title: true },'
   + ' initialContent: "<p>Start.</p>"'
-  + '}).then(function (ed) { window.ed = ed; return true; });</script></body></html>');
+  + '}).then(function (ed) { window.ed = ed; return true; });</script>'
+  + '<script>window.makeAlt = function (config) {'
+  + ' var host = document.createElement("div"); document.body.appendChild(host);'
+  + ' return AuroraDocs.create(host, Object.assign({ iconPath: "/icons/", langPath: "/lang/" }, config))'
+  + '   .then(function (ed) { return { ed: ed, host: host }; });'
+  + '}; window.dropAlt = function (pair) { pair.ed.destroy(); pair.host.remove(); };</script></body></html>');
 
 const browser = await chromium.launch({
   executablePath: process.env.CHROME || '/usr/bin/chromium',
@@ -461,6 +466,315 @@ try {
       && chars.text === 'Total: 10 €' && /<p>Total: 10 €<\/p>/.test(chars.html)
       && chars.names.indexOf('€') >= 0,
     JSON.stringify({ empty: chars.empty, inserted: chars.inserted, text: chars.text, html: chars.html }));
+
+  // 8. Print layout: preview and print apply the settings, set marks the document dirty, dialog saves.
+  const printUi = await p.evaluate(async () => {
+    const pair = await window.makeAlt({ id: 'print-ui', initialContent: '<p>Print</p>', plugins: ['print-layout'] });
+    const ed = pair.ed;
+    const api = ed.getPlugin('print-layout');
+    const dirtyStart = ed.isDirty();
+    api.set({ pageSize: 'A4', margin: '10mm', header: 'Top', footer: 'Bottom', pageNumbers: true, title: false });
+    const dirtyAfter = ed.isDirty();
+    const seen = [];
+    const origPreview = ed.printPreview, origPrint = ed.print;
+    ed.printPreview = function () { seen.push({ via: 'preview', print: JSON.parse(JSON.stringify(this.options.print)) }); return null; };
+    ed.print = function () { seen.push({ via: 'print', print: JSON.parse(JSON.stringify(this.options.print)) }); };
+    api.preview();
+    api.print();
+    ed.setData('printLayout', {
+      pageSize: 'Legal', margin: '15mm', header: 'Restored', footer: 'Restored footer', pageNumbers: false, title: true
+    });
+    api.preview();
+    ed.printPreview = origPreview; ed.print = origPrint;
+    ed.openModal('print-layout', { title: 'printLayoutTitle' });
+    const dlg = document.querySelector('dialog[open]');
+    const box = dlg.querySelector('.aurora-dialog-box');
+    const select = box.querySelector('select');
+    const inputs = Array.from(box.querySelectorAll('input[type="text"]'));
+    const linked = Array.from(box.querySelectorAll('input:not([type="checkbox"]), select')).every((el) =>
+      el.getAttribute('aria-label') || el.getAttribute('aria-labelledby')
+      || (el.id && box.querySelector('label[for="' + el.id + '"]')) || el.closest('label'));
+    const initial = { pageSize: select.value, options: Array.from(select.options).map((o) => o.value), values: inputs.map((i) => i.value) };
+    select.value = 'A5';
+    inputs[0].value = '21mm';
+    inputs[4].value = 'New header';
+    box.querySelector('input[type="checkbox"]').checked = false;
+    Array.from(box.querySelectorAll('button')).find((b) => /Save print layout/.test(b.textContent)).click();
+    const afterSave = api.options();
+    const stored = ed.getData('printLayout');
+    window.dropAlt(pair);
+    return { dirtyStart, dirtyAfter, seen, initial, linked, afterSave, stored };
+  });
+  const printSeenOk = printUi.seen.length === 3
+    && printUi.seen[0].via === 'preview' && printUi.seen[0].print.pageSize === 'A4'
+    && printUi.seen[0].print.header === 'Top' && printUi.seen[0].print.title === false
+    && printUi.seen[1].via === 'print' && printUi.seen[1].print.pageSize === 'A4'
+    && printUi.seen[2].via === 'preview' && printUi.seen[2].print.pageSize === 'Legal'
+    && printUi.seen[2].print.header === 'Restored' && printUi.seen[2].print.margin.top === '15mm'
+    && printUi.seen[2].print.pageNumbers === false && printUi.seen[2].print.title === true;
+  check('print layout preview and print apply the current settings', printSeenOk, JSON.stringify(printUi.seen));
+  check('print layout set marks the document dirty so the host saves it',
+    printUi.dirtyStart === false && printUi.dirtyAfter === true,
+    JSON.stringify({ before: printUi.dirtyStart, after: printUi.dirtyAfter }));
+  check('print layout dialog shows current fields with labels and saves them',
+    printUi.linked === true
+      && printUi.initial.pageSize === 'Legal'
+      && printUi.initial.options.join(',') === 'auto,A4,Letter,Legal,A5'
+      && printUi.initial.values.slice(0, 4).join(',') === '15mm,15mm,15mm,15mm'
+      && printUi.initial.values[4] === 'Restored' && printUi.initial.values[5] === 'Restored footer'
+      && printUi.afterSave.pageSize === 'A5' && printUi.afterSave.margin.top === '21mm'
+      && printUi.afterSave.margin.bottom === '15mm' && printUi.afterSave.header === 'New header'
+      && printUi.afterSave.footer === 'Restored footer' && printUi.afterSave.pageNumbers === false
+      && printUi.afterSave.title === true
+      && JSON.stringify(printUi.stored) === JSON.stringify(printUi.afterSave),
+    JSON.stringify({ initial: printUi.initial, linked: printUi.linked, after: printUi.afterSave, stored: printUi.stored }));
+
+  // 9. Document index: custom heading, stale detection and the dialog hint.
+  const indexExtra = await p.evaluate(async () => {
+    const pair = await window.makeAlt({
+      id: 'doc-index-alt', plugins: ['document-index'],
+      pluginOptions: { 'document-index': { heading: 'Terms' } },
+      initialContent: '<p>Alpha beta Alpha.</p>'
+    });
+    const ed = pair.ed;
+    const api = ed.getPlugin('document-index');
+    const staleBefore = api.stale();
+    api.markAll('alpha');
+    api.markAll('beta');
+    api.build();
+    const heading = ed.editable.querySelector('.ad-document-index h2').textContent;
+    const staleAfterBuild = api.stale();
+    ed.openModal('document-index', { title: 'documentIndexTitle' });
+    let dlg = document.querySelector('dialog[open]');
+    const hintHiddenBefore = dlg.querySelector('.ad-index-stale').hidden;
+    ed.closeModals();
+    ed.editable.querySelector('span.ad-index-term').textContent = 'Gamma';
+    const staleAfterEdit = api.stale();
+    ed.openModal('document-index', { title: 'documentIndexTitle' });
+    dlg = document.querySelector('dialog[open]');
+    const hintHiddenAfter = dlg.querySelector('.ad-index-stale').hidden;
+    ed.closeModals();
+    api.build();
+    const staleAfterRebuild = api.stale();
+    window.dropAlt(pair);
+    return { staleBefore, heading, staleAfterBuild, hintHiddenBefore, staleAfterEdit, hintHiddenAfter, staleAfterRebuild };
+  });
+  check('document index accepts a custom heading and warns when the built index is stale',
+    indexExtra.staleBefore === false && indexExtra.heading === 'Terms'
+      && indexExtra.staleAfterBuild === false && indexExtra.hintHiddenBefore === true
+      && indexExtra.staleAfterEdit === true && indexExtra.hintHiddenAfter === false
+      && indexExtra.staleAfterRebuild === false,
+    JSON.stringify(indexExtra));
+
+  // 10. Table of figures: include options, custom headings and stale detection.
+  const tofExtra = await p.evaluate(async () => {
+    const html = '<figure><img src="/favicon.svg" alt="Logo"><figcaption>Logo</figcaption></figure>'
+      + '<table><caption>Totals</caption><tbody><tr><td>1</td></tr></tbody></table>';
+    const pair = await window.makeAlt({
+      id: 'tof-figs', plugins: ['table-of-figures'], initialContent: html,
+      pluginOptions: { 'table-of-figures': { includeTables: false, figuresHeading: 'List of figures', tablesHeading: 'Table captions' } }
+    });
+    const ed = pair.ed;
+    const api = ed.getPlugin('table-of-figures');
+    const entries = api.entries().map((e) => e.kind);
+    const built = api.build();
+    const box = ed.editable.querySelector('.ad-figures-list');
+    const headings = Array.from(box.querySelectorAll('h2')).map((h) => h.textContent);
+    const sections = Array.from(box.children).map((c) => c.className);
+    const links = Array.from(box.querySelectorAll('a')).map((a) => a.textContent);
+    const staleBuilt = api.stale();
+    ed.editable.querySelector('figcaption').textContent = 'Logo changed';
+    const staleEdited = api.stale();
+    api.build();
+    const staleRebuilt = api.stale();
+    window.dropAlt(pair);
+    const pair2 = await window.makeAlt({
+      id: 'tof-tables', plugins: ['table-of-figures'], initialContent: html,
+      pluginOptions: { 'table-of-figures': { includeFigures: false, tablesHeading: 'Table captions' } }
+    });
+    const ed2 = pair2.ed;
+    const api2 = ed2.getPlugin('table-of-figures');
+    const entries2 = api2.entries().map((e) => e.kind);
+    api2.build();
+    const box2 = ed2.editable.querySelector('.ad-figures-list');
+    const headings2 = Array.from(box2.querySelectorAll('h2')).map((h) => h.textContent);
+    const sections2 = Array.from(box2.children).map((c) => c.className);
+    const links2 = Array.from(box2.querySelectorAll('a')).map((a) => a.textContent);
+    window.dropAlt(pair2);
+    return { entries, built, headings, sections, links, staleBuilt, staleEdited, staleRebuilt,
+      entries2, headings2, sections2, links2 };
+  });
+  check('table of figures applies include flags and custom headings',
+    tofExtra.entries.join(',') === 'figure' && tofExtra.built === true
+      && tofExtra.headings.join(',') === 'List of figures'
+      && tofExtra.sections.join(',') === 'ad-figures'
+      && tofExtra.links.join(',') === 'Figure 1 — Logo'
+      && tofExtra.entries2.join(',') === 'table'
+      && tofExtra.headings2.join(',') === 'Table captions'
+      && tofExtra.sections2.join(',') === 'ad-tables'
+      && tofExtra.links2.join(',') === 'Table 1 — Totals',
+    JSON.stringify(tofExtra));
+  check('table of figures reports stale lists until they are rebuilt',
+    tofExtra.staleBuilt === false && tofExtra.staleEdited === true && tofExtra.staleRebuilt === false,
+    JSON.stringify({ built: tofExtra.staleBuilt, edited: tofExtra.staleEdited, rebuilt: tofExtra.staleRebuilt }));
+
+  // 11. Gallery: missing content-index error, fetched index, failure, retry, search and refresh.
+  let galleryMode = 'fail';
+  await p.route('**/plugins/media-library/content/test-index.json', async (route) => {
+    if (galleryMode === 'fail') {
+      await route.fulfill({ status: 500, contentType: 'text/plain', body: 'fail' });
+      return;
+    }
+    if (galleryMode === 'slow') await new Promise((resolve) => setTimeout(resolve, 250));
+    await route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify([
+        { id: 'teal-box', name: 'Teal shapes', src: 'shape-teal.svg', alt: 'Teal alt', caption: 'Teal caption', width: 320, height: 200 },
+        { id: 'orange-rings', name: 'Orange rings', src: 'shape-orange.svg', alt: 'Orange alt' }
+      ])
+    });
+  });
+  await p.exposeFunction('setGalleryMode', (mode) => { galleryMode = mode; });
+  const missingIndex = await p.evaluate(async () => {
+    const saved = window.AuroraContentIndex;
+    window.AuroraContentIndex = undefined;
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    let message = '';
+    try {
+      await AuroraDocs.create(host, { id: 'gallery-missing', iconPath: '/icons/', langPath: '/lang/', plugins: ['gallery'] });
+    } catch (err) {
+      message = String((err && err.message) || err);
+    }
+    window.AuroraContentIndex = saved;
+    host.remove();
+    return message;
+  });
+  check('gallery reports a clear error when content-index is missing',
+    /content-index/.test(missingIndex) && /requires/.test(missingIndex), missingIndex);
+  const galleryNet = await p.evaluate(async () => {
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const pair = await window.makeAlt({
+      id: 'gallery-net', plugins: ['gallery'],
+      pluginOptions: { gallery: { index: '/plugins/media-library/content/test-index.json' } }
+    });
+    const ed = pair.ed;
+    const api = ed.getPlugin('gallery');
+    const firstItems = await api.items();
+    const failedRefresh = await api.refresh();
+    ed.openModal('gallery', { title: 'galleryTitle' });
+    const dlg = () => document.querySelector('dialog[open]');
+    await wait(100);
+    const search = dlg().querySelector('input[type="search"]');
+    const retry = dlg().querySelector('.ad-gallery-retry');
+    const status = dlg().querySelector('[role="status"]');
+    const errorState = {
+      status: status.textContent, retryHidden: retry.hidden,
+      searchDisabled: search.disabled, rows: dlg().querySelectorAll('.ad-gallery-pick').length
+    };
+    await window.setGalleryMode('slow');
+    retry.click();
+    const loadingState = { searchDisabled: search.disabled, retryHidden: retry.hidden, status: status.textContent };
+    await wait(350);
+    const rows = Array.from(dlg().querySelectorAll('.ad-gallery-pick'));
+    const loadedState = {
+      status: status.textContent, retryHidden: retry.hidden, searchDisabled: search.disabled,
+      rows: rows.length, names: rows.map((r) => r.textContent.trim())
+    };
+    const primary = Array.from(dlg().querySelectorAll('.aurora-dialog-foot button'))
+      .find((b) => /Insert gallery/.test(b.textContent));
+    search.value = 'orange';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    const filtered = { hidden: rows.map((r) => r.hidden), primaryDisabled: primary.disabled };
+    rows[1].querySelector('input').checked = true;
+    rows[1].querySelector('input').dispatchEvent(new Event('change', { bubbles: true }));
+    const checked = { primaryDisabled: primary.disabled };
+    search.value = 'zzz';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    const noResults = { status: status.textContent, hidden: rows.map((r) => r.hidden), primaryDisabled: primary.disabled };
+    search.value = '';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    const reset = { status: status.textContent, primaryDisabled: primary.disabled };
+    ed.closeModals();
+    const refreshed = await api.refresh();
+    const itemsAfter = await api.items();
+    window.dropAlt(pair);
+    return {
+      firstItems, failedRefresh, errorState, loadingState, loadedState, filtered, checked, noResults, reset,
+      refreshed: refreshed && refreshed.map((i) => ({ id: i.id, src: i.src, caption: i.caption, width: i.width })),
+      itemsAfter: itemsAfter.map((i) => i.id)
+    };
+  });
+  check('gallery reads an index URL, returns empty on failure and refreshes its cache',
+    galleryNet.firstItems.length === 0 && galleryNet.failedRefresh === null
+      && galleryNet.refreshed && galleryNet.refreshed.length === 2
+      && galleryNet.refreshed[0].id === 'teal-box'
+      && galleryNet.refreshed[0].src === '/plugins/media-library/content/shape-teal.svg'
+      && galleryNet.refreshed[0].caption === 'Teal caption' && galleryNet.refreshed[0].width === 320
+      && galleryNet.itemsAfter.join(',') === 'teal-box,orange-rings',
+    JSON.stringify({ first: galleryNet.firstItems, failed: galleryNet.failedRefresh,
+      refreshed: galleryNet.refreshed, after: galleryNet.itemsAfter }));
+  check('gallery dialog shows a load error and retries into the list',
+    galleryNet.errorState.status === 'Could not load the gallery.'
+      && galleryNet.errorState.retryHidden === false && galleryNet.errorState.searchDisabled === true
+      && galleryNet.errorState.rows === 0
+      && galleryNet.loadingState.searchDisabled === true && galleryNet.loadingState.retryHidden === true
+      && /Loading media/.test(galleryNet.loadingState.status)
+      && galleryNet.loadedState.status === '' && galleryNet.loadedState.retryHidden === true
+      && galleryNet.loadedState.searchDisabled === false && galleryNet.loadedState.rows === 2
+      && galleryNet.loadedState.names.join(',') === 'Teal shapes,Orange rings',
+    JSON.stringify({ error: galleryNet.errorState, loading: galleryNet.loadingState, loaded: galleryNet.loadedState }));
+  check('gallery dialog filters items and enables Insert only for visible checked rows',
+    galleryNet.filtered.hidden.join(',') === 'true,false' && galleryNet.filtered.primaryDisabled === true
+      && galleryNet.checked.primaryDisabled === false
+      && galleryNet.noResults.status === 'No media matches your search.'
+      && galleryNet.noResults.hidden.join(',') === 'true,true' && galleryNet.noResults.primaryDisabled === true
+      && galleryNet.reset.status === '' && galleryNet.reset.primaryDisabled === false,
+    JSON.stringify({ filtered: galleryNet.filtered, checked: galleryNet.checked,
+      noResults: galleryNet.noResults, reset: galleryNet.reset }));
+
+  // 12. German labels in the five new authoring dialogs.
+  const deDialogs = await p.evaluate(async () => {
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const pair = await window.makeAlt({
+      id: 'de-dialogs', lang: 'de',
+      plugins: ['special-chars', 'document-index', 'gallery', 'anchors', 'print-layout'],
+      pluginOptions: { gallery: { items: [{ id: 'one', name: 'Eins', src: 'shape-teal.svg', alt: 'Eins' }] } },
+      initialContent: '<h2 id="start">Start</h2><p>Aurora.</p>'
+    });
+    const ed = pair.ed;
+    const specs = [
+      ['special-chars', 'specialCharsTitle'], ['document-index', 'documentIndexTitle'],
+      ['gallery', 'galleryTitle'], ['anchors', 'anchorsTitle'], ['print-layout', 'printLayoutTitle']
+    ];
+    const out = {};
+    for (const spec of specs) {
+      ed.openModal(spec[0], { title: spec[1] });
+      await wait(30);
+      const dlg = document.querySelector('dialog[open]');
+      const body = dlg.querySelector('.aurora-dialog-body');
+      out[spec[0]] = {
+        title: dlg.querySelector('.aurora-dialog-head h3').textContent,
+        labels: Array.from(body.querySelectorAll('label')).map((l) => l.textContent.trim())
+      };
+      ed.closeModals();
+      await wait(220);
+    }
+    window.dropAlt(pair);
+    return out;
+  });
+  check('the new dialogs show German titles and labels',
+    deDialogs['special-chars'].title === 'Sonderzeichen'
+      && deDialogs['special-chars'].labels.indexOf('Zeichen suchen') >= 0
+      && deDialogs['document-index'].title === 'Stichwortverzeichnis'
+      && deDialogs['document-index'].labels.indexOf('Begriff') >= 0
+      && deDialogs.gallery.title === 'Galerie einfügen'
+      && deDialogs.gallery.labels.indexOf('Medien durchsuchen') >= 0
+      && deDialogs.anchors.title === 'Sprungmarken'
+      && deDialogs.anchors.labels.indexOf('Name der Sprungmarke') >= 0
+      && deDialogs['print-layout'].title === 'Drucklayout'
+      && deDialogs['print-layout'].labels.indexOf('Seitengröße') >= 0,
+    JSON.stringify(deDialogs));
 
   check('no page errors', errs.length === 0, errs.join(' | '));
 } finally {

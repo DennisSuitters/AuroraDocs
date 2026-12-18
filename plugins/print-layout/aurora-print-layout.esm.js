@@ -23,7 +23,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  *
  * Public API (editor.getPlugin('print-layout')):
  *   options()          a copy of the current print settings
- *   set(values)        validates, stores and applies new settings; returns the settings
+ *   set(values)        validates, stores and applies new settings; marks the document
+ *                      changed so the host saves the new data; returns the settings
  *   preview()          opens the print preview with the current settings
  *   print()            prints the document with the current settings
  */
@@ -62,7 +63,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       printMarginLeft: 'Linker Rand',
       printHeader: 'Kopfzeile',
       printFooter: 'Fußzeile',
-      printHeaderHint: 'Im Kopf oder Fuß {title}, {date} und {url} verwenden.',
+      printHeaderHint: 'In der Kopf- oder Fußzeile {title}, {date} und {url} verwenden.',
       printPageNumbers: 'Seitenzahlen',
       printTitle: 'Titel in der Kopfzeile',
       printSave: 'Drucklayout speichern',
@@ -159,6 +160,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         apply();
         ed.setData(KEY, copy(current));
         ed.afterEdit();
+        // The settings are document data, so they are unsaved work even when the HTML is the same.
+        if (ed._setDirty) ed._setDirty(true);
         ed.notify(t('printSaved'), 'ok', 1500);
         ed.emit('print-layout:change', { config: copy(current) });
         return copy(current);

@@ -32,7 +32,7 @@
     fileManager: { url: 'vendor/fm.php', options: {} },  // AuroraFM; fm.php is in vendor/ (needs a writable vendor/uploads/)
     save: { url: 'filemanager/save.php' },
     codeView: { codeMirror: false },
-    plugins: ['mention', 'class-menu', 'spreadsheet-paste', 'office-paste', 'templates', 'snippets', 'track-changes', 'map', 'example', 'theme-select', 'code-lang', 'cell-style', 'toc', 'revisions', 'comments', 'limit', 'markdown', 'spellcheck', 'slash', 'google-fonts', 'blocks', 'seo', 'link-suggest', 'footnotes', 'link-check', 'a11y-check', 'direction'],
+    plugins: ['mention', 'class-menu', 'spreadsheet-paste', 'office-paste', 'templates', 'snippets', 'track-changes', 'map', 'example', 'theme-select', 'code-lang', 'cell-style', 'toc', 'revisions', 'comments', 'limit', 'markdown', 'spellcheck', 'slash', 'google-fonts', 'blocks', 'seo', 'link-suggest', 'footnotes', 'link-check', 'a11y-check', 'direction', 'special-chars', 'tabs', 'document-index', 'table-of-figures', 'gallery', 'anchors', 'print-layout'],
     pluginOptions: {
       'link-suggest': { pages: [
         { title: 'Home', url: '/' },
