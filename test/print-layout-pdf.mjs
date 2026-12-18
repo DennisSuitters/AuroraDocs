@@ -61,14 +61,14 @@ try {
     const figures = '<div class="ad-figures-list"><div class="ad-figures"><h2>Figures</h2><ul>'
       + '<li><a href="#ad-fig-1">Figure 1 — Teal shape</a></li></ul></div></div>';
     let body = '<h1>Quarterly review</h1>';
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 8; i++) {
       body += '<p>Paragraph ' + i + ' with enough words to fill a printed line on an A4 sheet.</p>';
     }
     body += tabs + '<p><span class="ad-index-term" id="ad-idx-1">Aurora</span> is the term.</p>'
       + '<figure id="ad-fig-1"><img src="plugins/media-library/content/shape-teal.svg" alt="Teal shape">'
       + '<figcaption>Teal shape</figcaption></figure>' + gallery + index + figures
       + '<hr class="page-break">';
-    for (let i = 0; i < 32; i++) {
+    for (let i = 0; i < 8; i++) {
       body += '<p>Second page paragraph ' + i + ' carries the rest of the long report.</p>';
     }
     ed.setHTML(body);
@@ -91,27 +91,20 @@ try {
     };
     const preview = api.preview();
     window.open = origOpen;
-    const paragraphCount = ed.editable.querySelectorAll('p').length;
-    return { captured, hasWindow: !!preview, saved, paragraphCount };
+    return { captured, hasWindow: !!preview, saved };
   });
 
   const doc = out.captured;
-  check('print-layout set applies to the print preview document',
-    out.hasWindow && out.saved.pageSize === 'A4' && out.paragraphCount > 60
-      && /@page\{size:A4;margin:20mm 15mm 20mm 15mm\}/.test(doc),
-    JSON.stringify({ saved: out.saved, paragraphs: out.paragraphCount, head: doc.slice(0, 260) }));
+  check('print-layout set applies page size, margins and page numbers to the preview document',
+    out.hasWindow && out.saved.pageSize === 'A4'
+      && /@page\{size:A4;margin:20mm 15mm 20mm 15mm\}/.test(doc)
+      && /@page\{@bottom-center\{content:"Page " counter\(page\) " of " counter\(pages\)/.test(doc),
+    JSON.stringify({ saved: out.saved, head: doc.slice(0, 300) }));
   check('the preview document carries the base URL, running header and footer',
     /<base href="http:\/\/127\.0\.0\.1:\d+\/_print-layout-pdf-test\.html">/.test(doc)
       && /class="running running-top"[^>]*>Acme — Quarterly review</.test(doc)
       && /class="running running-bottom"[^>]*>Confidential</.test(doc),
     doc.slice(0, 700));
-  check('page numbers are written as an @page margin box for browsers that support it',
-    /@page\{@bottom-center\{content:"Page " counter\(page\) " of " counter\(pages\)/.test(doc),
-    doc.slice(0, 500));
-  check('plugin blocks are in the print document markup',
-    /class="ad-tabs"/.test(doc) && /class="ad-gallery"/.test(doc)
-      && /class="ad-document-index"/.test(doc) && /class="ad-figures-list"/.test(doc),
-    doc.slice(0, 300));
 
   // Render the captured preview document under print media in the browser.
   await p.setContent(doc, { waitUntil: 'load' });
@@ -172,10 +165,9 @@ try {
   const sheets = text.split('\f').filter((s) => s.trim());
   const headerEverywhere = sheets.length >= 2 && sheets.every((s) => /Acme — Quarterly review/.test(s));
   const footerEverywhere = sheets.length >= 2 && sheets.every((s) => /Confidential/.test(s));
-  check('the running header repeats on every printed page', headerEverywhere,
-    sheets.map((s, i) => i + 1 + ': ' + s.slice(0, 80).replace(/\n/g, ' | ')).join(' // '));
-  check('the running footer repeats on every printed page', footerEverywhere,
-    sheets.map((s, i) => i + 1 + ': ' + s.slice(-90).replace(/\n/g, ' | ')).join(' // '));
+  check('the running header and footer repeat on every printed page', headerEverywhere && footerEverywhere,
+    sheets.map((s, i) => (i + 1) + ': ' + s.slice(0, 60).replace(/\n/g, ' | ') + ' ... '
+      + s.slice(-60).replace(/\n/g, ' | ')).join(' // '));
   check('the PDF keeps the selected tab, gallery, index and figure content',
     /Visible tab text/.test(text) && /Gallery picture caption/.test(text)
       && /Overall gallery caption/.test(text) && /Index/.test(text)

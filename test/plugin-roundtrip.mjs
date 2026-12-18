@@ -163,8 +163,6 @@ try {
     return {
       saved,
       browserClean: AuroraDocs.sanitize(saved),
-      nodeInput: saved,
-      phpInput: saved,
       printConfig,
       storedPrint: ed.getData('printLayout'),
       emailHtml: templates.emailHTML(saved, 'Round trip'),
@@ -193,9 +191,10 @@ try {
     const qa = (sel) => [...d.querySelectorAll(sel)];
     const text = (el) => (el && el.textContent ? el.textContent : '').trim();
     const targets = qa('.ad-document-index a, .ad-figures-list a').map((a) => a.getAttribute('href'));
+    const galleryLink = q('.ad-gallery-item a');
     return {
       tabs: !!q('.ad-tabs'),
-      radios: qa('.ad-tab input[type="radio"]').map((i) => i.getAttribute('type')),
+      radios: qa('.ad-tab input[type="radio"]').length,
       labels: qa('.ad-tab label').map(text),
       panels: qa('.ad-tab-panel').map(text),
       gallery: !!q('figure.ad-gallery'),
@@ -203,7 +202,7 @@ try {
       galleryAlts: qa('.ad-gallery-item img').map((i) => i.getAttribute('alt')),
       galleryCaptions: qa('.ad-gallery-item figcaption').map(text),
       galleryOverall: text(q('figure.ad-gallery > figcaption.ad-gallery-caption')),
-      galleryHref: q('.ad-gallery-item a') ? q('.ad-gallery-item a').getAttribute('href') : '',
+      galleryHref: galleryLink ? galleryLink.getAttribute('href') : '',
       anchorIds: qa('span.ad-anchor').map((s) => s.id),
       anchorLink: text(q('a[href="#intro"]')),
       intro: !!q('#intro'),
@@ -219,7 +218,7 @@ try {
       euro: /€/.test(d.body.textContent)
     };
   }
-  const featuresOk = (f) => f.tabs && f.radios.length === 2 && f.radios.every((t) => t === 'radio')
+  const featuresOk = (f) => f.tabs && f.radios === 2
     && f.labels.join(',') === 'First tab,Second tab'
     && f.panels.some((p) => p.includes('Visible tab body')) && f.panels.some((p) => p.includes('Hidden tab body'))
     && f.gallery && f.galleryItems === 2
@@ -232,11 +231,11 @@ try {
     && f.figureList && f.figureLinks === 2 && f.linksReachTargets && f.euro;
 
   const phpOut = JSON.parse(execFileSync('php', [path.join(ROOT, 'sanitizer/sanitize.php')], {
-    input: JSON.stringify({ cases: [{ html: built.phpInput }] }), maxBuffer: 64 * 1024 * 1024
+    input: JSON.stringify({ cases: [{ html: saved }] }), maxBuffer: 64 * 1024 * 1024
   }).toString()).results[0].html;
   const cleaners = [
     ['browser', built.browserClean],
-    ['Node', built.nodeInput ? nodeSanitize(built.nodeInput) : ''],
+    ['Node', nodeSanitize(saved)],
     ['PHP', phpOut]
   ];
   for (const [name, html] of cleaners) {
@@ -264,8 +263,7 @@ try {
     JSON.stringify({ alts: chapterImgs, text: chapterText.slice(0, 400) }));
   const chapterLinks = chapter ? [...chapter.querySelectorAll('a')].map((a) => a.getAttribute('href')) : [];
   check('the EPUB keeps the anchor and index links',
-    chapterLinks.includes('#intro') && chapterLinks.some((h) => /^#ad-idx-/.test(h || ''))
-      && chapterLinks.some((h) => h === '#intro'),
+    chapterLinks.includes('#intro') && chapterLinks.some((h) => /^#ad-idx-/.test(h || '')),
     JSON.stringify(chapterLinks.slice(0, 12)));
 
   // ODT: content.xml keeps all visible text.

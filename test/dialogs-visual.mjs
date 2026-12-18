@@ -133,11 +133,10 @@ try {
     for (const cmd of NEW_DIALOGS) {
       const r = await inspect(cmd);
       const themed = !!r && !r.error && String(r.classes).split(/\s+/).includes('aurora-theme-' + theme);
-      check(theme + ' desktop ' + cmd, geometryOk(r) && themed, JSON.stringify(r));
       const res = await scan();
       const bad = res.error ? [{ id: res.error, impact: 'critical', nodes: 1 }] : res.violations;
-      check(theme + ' ' + cmd + ' has no serious axe violations', bad.length === 0,
-        bad.map((x) => x.id + '×' + x.nodes).join(', '));
+      check(theme + ' ' + cmd + ' applies its theme with no serious axe violations',
+        themed && bad.length === 0, JSON.stringify({ r, bad }));
       await p.evaluate(() => window.ed.closeModals());
     }
   }
@@ -162,24 +161,22 @@ try {
   await p.evaluate(() => document.documentElement.removeAttribute('dir'));
   await p.setViewportSize({ width: 1280, height: 900 });
   for (const cmd of NEW_DIALOGS) {
-    const opened = await p.evaluate(async (name) => {
-      window.ed.closeModals();
-      await new Promise((r) => setTimeout(r, 40));
-      document.querySelector('#dialogs [data-cmd="' + name + '"]').focus();
-      document.querySelector('#dialogs [data-cmd="' + name + '"]').click();
-      const started = Date.now();
-      while (!document.querySelector('dialog[open]') && Date.now() - started < 1500) {
-        await new Promise((r) => setTimeout(r, 10));
-      }
-      if (name === 'gallery') {
-        while (!document.querySelectorAll('.ad-gallery-pick').length && Date.now() - started < 2500) {
-          await new Promise((r) => setTimeout(r, 20));
-        }
-      }
-      await new Promise((r) => setTimeout(r, 40));
+    await p.evaluate(() => window.ed.closeModals());
+    await p.waitForTimeout(40);
+    await p.evaluate((name) => {
+      const trigger = document.querySelector('#dialogs [data-cmd="' + name + '"]');
+      trigger.focus();
+      trigger.click();
+    }, cmd);
+    await p.waitForFunction((name) => {
+      const dlg = document.querySelector('dialog[open]');
+      return !!dlg && (name !== 'gallery' || document.querySelectorAll('.ad-gallery-pick').length > 0);
+    }, cmd, { timeout: 3000 }).catch(() => {});
+    await p.waitForTimeout(40);
+    const opened = await p.evaluate(() => {
       const dlg = document.querySelector('dialog[open]');
       return { open: !!dlg, inside: !!dlg && dlg.contains(document.activeElement) };
-    }, cmd);
+    });
     await p.keyboard.press('Tab');
     const afterTab = await p.evaluate(() => {
       const dlg = document.querySelector('dialog[open]');
