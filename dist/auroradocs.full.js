@@ -34372,6 +34372,1632 @@
 })(window.AuroraDocs);
 
 
+/* ===== plugins/special-chars/aurora-special-chars.js ===== */
+/* Plugin: special characters. A searchable picker with currency, math, arrows, punctuation and
+ * common symbols, inserted as plain text at the caret.
+ *
+ * Options: none.
+ *
+ * Public API (editor.getPlugin('special-chars')):
+ *   groups()          the group labels, in picker order
+ *   search(query)     [{ char, name, group }] matching a character, name or group
+ *   insert(char)      inserts a character as text at the caret; returns true
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  var GROUPS = [
+    { label: 'scCurrency', items: [
+      ['€', 'Euro sign', 'Euro-Zeichen'], ['£', 'Pound sign', 'Pfundzeichen'],
+      ['¥', 'Yen sign', 'Yen-Zeichen'], ['$', 'Dollar sign', 'Dollarzeichen'],
+      ['¢', 'Cent sign', 'Cent-Zeichen'], ['₹', 'Indian rupee sign', 'Indisches Rupie-Zeichen'],
+      ['₽', 'Russian ruble sign', 'Russisches Rubel-Zeichen'], ['₩', 'Won sign', 'Won-Zeichen'],
+      ['₿', 'Bitcoin sign', 'Bitcoin-Zeichen'], ['₺', 'Turkish lira sign', 'Türkisches Lira-Zeichen'],
+      ['¤', 'Currency sign', 'Währungszeichen'], ['₴', 'Hryvnia sign', 'Hrywnja-Zeichen']
+    ] },
+    { label: 'scMath', items: [
+      ['±', 'Plus-minus sign', 'Plus-minus-Zeichen'], ['×', 'Multiplication sign', 'Malzeichen'],
+      ['÷', 'Division sign', 'Divisionszeichen'], ['≈', 'Almost equal to', 'Ungefähr gleich'],
+      ['≠', 'Not equal to', 'Ungleich'], ['≤', 'Less than or equal to', 'Kleiner oder gleich'],
+      ['≥', 'Greater than or equal to', 'Größer oder gleich'], ['∞', 'Infinity', 'Unendlich'],
+      ['∑', 'Summation', 'Summe'], ['∏', 'Product', 'Produkt'],
+      ['√', 'Square root', 'Quadratwurzel'], ['∂', 'Partial derivative', 'Partielle Ableitung'],
+      ['∆', 'Increment', 'Delta'], ['∫', 'Integral', 'Integral'],
+      ['°', 'Degree sign', 'Gradzeichen'], ['µ', 'Micro sign', 'Mikro-Zeichen']
+    ] },
+    { label: 'scArrows', items: [
+      ['←', 'Left arrow', 'Pfeil nach links'], ['→', 'Right arrow', 'Pfeil nach rechts'],
+      ['↑', 'Up arrow', 'Pfeil nach oben'], ['↓', 'Down arrow', 'Pfeil nach unten'],
+      ['↔', 'Left-right arrow', 'Pfeil nach links und rechts'], ['⇐', 'Left double arrow', 'Doppelpfeil nach links'],
+      ['⇒', 'Right double arrow', 'Doppelpfeil nach rechts'], ['⇔', 'Left-right double arrow', 'Doppelpfeil nach links und rechts'],
+      ['↗', 'Up-right arrow', 'Pfeil nach oben rechts'], ['↘', 'Down-right arrow', 'Pfeil nach unten rechts'],
+      ['↖', 'Up-left arrow', 'Pfeil nach oben links'], ['↙', 'Down-left arrow', 'Pfeil nach unten links'],
+      ['↩', 'Return arrow', 'Rückläufer'], ['↪', 'Forward arrow', 'Weiterleitungspfeil']
+    ] },
+    { label: 'scPunctuation', items: [
+      ['—', 'Em dash', 'Gedankenstrich'], ['–', 'En dash', 'Halbgeviertstrich'],
+      ['…', 'Ellipsis', 'Auslassungspunkte'], ['•', 'Bullet', 'Aufzählungszeichen'],
+      ['·', 'Middle dot', 'Mittelpunkt'], ['«', 'Left guillemet', 'Guillemet links'],
+      ['»', 'Right guillemet', 'Guillemet rechts'], ['“', 'Left double quotation mark', 'Deutsches Anführungszeichen unten'],
+      ['”', 'Right double quotation mark', 'Deutsches Anführungszeichen oben'], ['‘', 'Left single quotation mark', 'Einfaches Anführungszeichen unten'],
+      ['’', 'Right single quotation mark', 'Einfaches Anführungszeichen oben'], ['¡', 'Inverted exclamation mark', 'Umgekehrtes Ausrufezeichen'],
+      ['¿', 'Inverted question mark', 'Umgekehrtes Fragezeichen'], ['§', 'Section sign', 'Paragraphenzeichen'],
+      ['¶', 'Pilcrow sign', 'Absatzzeichen'], ['†', 'Dagger', 'Dolchzeichen'],
+      ['‡', 'Double dagger', 'Doppeldolch'], ['′', 'Prime', 'Strich'], ['″', 'Double prime', 'Doppelstrich']
+    ] },
+    { label: 'scSymbols', items: [
+      ['©', 'Copyright sign', 'Urheberrechtszeichen'], ['®', 'Registered sign', 'Eingetragenes Warenzeichen'],
+      ['™', 'Trademark sign', 'Warenzeichen'], ['✓', 'Check mark', 'Häkchen'],
+      ['✔', 'Heavy check mark', 'Kräftiges Häkchen'], ['✗', 'Ballot X', 'Kreuzzeichen'],
+      ['★', 'Filled star', 'Gefüllter Stern'], ['☆', 'White star', 'Leerer Stern'],
+      ['♥', 'Heart', 'Herz'], ['♪', 'Music note', 'Note'],
+      ['☀', 'Sun', 'Sonne'], ['☎', 'Telephone', 'Telefon'],
+      ['✉', 'Envelope', 'Briefumschlag'], ['⚠', 'Warning sign', 'Warnzeichen'],
+      ['ℹ', 'Information sign', 'Informationszeichen'], ['☺', 'Smiling face', 'Lächelndes Gesicht']
+    ] }
+  ];
+
+  var strings = {
+    en: {
+      specialChars: 'Special characters',
+      specialCharsTitle: 'Special characters',
+      specialCharsHint: 'Choose a character to insert at the caret.',
+      specialCharsSearch: 'Search characters',
+      specialCharsSearchPlaceholder: 'Currency, arrows, math…',
+      specialCharsNoResults: 'No character matches your search.',
+      specialCharsClose: 'Close',
+      specialCharsInserted: 'Character inserted',
+      scCurrency: 'Currency',
+      scMath: 'Math',
+      scArrows: 'Arrows',
+      scPunctuation: 'Punctuation',
+      scSymbols: 'Symbols'
+    },
+    de: {
+      specialChars: 'Sonderzeichen',
+      specialCharsTitle: 'Sonderzeichen',
+      specialCharsHint: 'Ein Zeichen auswählen und an der Schreibmarke einfügen.',
+      specialCharsSearch: 'Zeichen suchen',
+      specialCharsSearchPlaceholder: 'Währung, Pfeile, Mathematik…',
+      specialCharsNoResults: 'Kein Zeichen passt zur Suche.',
+      specialCharsClose: 'Schließen',
+      specialCharsInserted: 'Zeichen eingefügt',
+      scCurrency: 'Währung',
+      scMath: 'Mathematik',
+      scArrows: 'Pfeile',
+      scPunctuation: 'Satzzeichen',
+      scSymbols: 'Symbole'
+    }
+  };
+
+  AuroraDocs.registerPlugin({
+    name: 'special-chars',
+    displayName: 'Special characters',
+    strings: strings,
+
+    init: function (ed) {
+      var t = function (key, vars) { return ed.t(key, vars); };
+
+      function all() {
+        var lang = ed.options.lang;
+        var out = [];
+        GROUPS.forEach(function (group) {
+          var label = t(group.label);
+          group.items.forEach(function (row) {
+            var name = String(lang === 'de' ? row[2] : row[1]);
+            out.push({
+              char: row[0],
+              name: name,
+              group: label,
+              hay: (row[0] + ' ' + name + ' ' + label).toLowerCase()
+            });
+          });
+        });
+        return out;
+      }
+
+      function entries() {
+        return all().map(function (item) {
+          return { char: item.char, name: item.name, group: item.group };
+        });
+      }
+
+      function search(query) {
+        var q = String(query == null ? '' : query).trim().toLowerCase();
+        return all().filter(function (item) {
+          return !q || item.hay.indexOf(q) >= 0;
+        }).map(function (item) {
+          return { char: item.char, name: item.name, group: item.group };
+        });
+      }
+
+      function insert(ch) {
+        var value = String(ch == null ? '' : ch).slice(0, 16);
+        if (!value) return false;
+        if (ed._restoreRange) ed._restoreRange();
+        ed.insertText(value);
+        ed.notify(t('specialCharsInserted'), 'ok', 1500);
+        return true;
+      }
+
+      ed.registerModal('special-chars', function (api) {
+        var kit = AuroraDocs.dialog;
+        var searchInput = kit.input('search', '', {
+          placeholder: t('specialCharsSearchPlaceholder'),
+          'aria-label': t('specialCharsSearch')
+        });
+        var hint = document.createElement('p');
+        hint.textContent = t('specialCharsHint');
+        var status = document.createElement('p');
+        status.className = 'aurora-field-hint';
+        status.setAttribute('role', 'status');
+        status.hidden = true;
+        status.textContent = t('specialCharsNoResults');
+        api.body.appendChild(hint);
+        api.body.appendChild(kit.field(t('specialCharsSearch'), searchInput));
+        api.body.appendChild(status);
+
+        var sections = [];
+        var byGroup = {};
+        all().forEach(function (item) {
+          (byGroup[item.group] || (byGroup[item.group] = [])).push(item);
+        });
+        GROUPS.forEach(function (group) {
+          var label = t(group.label);
+          var section = document.createElement('section');
+          section.className = 'ad-special-group';
+          var heading = document.createElement('h4');
+          heading.textContent = label;
+          section.appendChild(heading);
+          var grid = document.createElement('div');
+          grid.className = 'ad-special-grid';
+          var buttons = [];
+          (byGroup[label] || []).forEach(function (item) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'aurora-secondary';
+            button.textContent = item.char;
+            button.setAttribute('aria-label', item.name);
+            button.title = item.name;
+            button.addEventListener('click', function () {
+              api.close();
+              insert(item.char);
+            });
+            grid.appendChild(button);
+            buttons.push({ button: button, hay: item.hay });
+          });
+          section.appendChild(grid);
+          api.body.appendChild(section);
+          sections.push({ section: section, buttons: buttons });
+        });
+
+        var cancel = kit.button('secondary', t('specialCharsClose'));
+        cancel.addEventListener('click', api.close);
+        api.foot.appendChild(cancel);
+
+        function filter() {
+          var q = searchInput.value.trim().toLowerCase();
+          var shown = 0;
+          sections.forEach(function (item) {
+            var visible = 0;
+            item.buttons.forEach(function (entry) {
+              var match = !q || entry.hay.indexOf(q) >= 0;
+              entry.button.hidden = !match;
+              if (match) visible++;
+            });
+            item.section.hidden = !visible;
+            shown += visible;
+          });
+          status.hidden = shown > 0;
+        }
+        searchInput.addEventListener('input', filter);
+        setTimeout(function () { searchInput.focus(); }, 0);
+      });
+
+      ed.addCommand({
+        name: 'specialChars', group: 'insert', type: 'button', label: 'specialChars', icon: 'emoji',
+        run: function () { ed.openModal('special-chars', { title: 'specialCharsTitle' }); }
+      });
+
+      return {
+        groups: function () { return GROUPS.map(function (group) { return t(group.label); }); },
+        search: search,
+        insert: insert
+      };
+    }
+  });
+})(window.AuroraDocs);
+
+
+/* ===== plugins/tabs/aurora-tabs.js ===== */
+/* Plugin: tabs. Inserts a tabbed block: radio controls, their labels and the panels are plain
+ * HTML, so a saved page switches tabs without a script when the shared stylesheet is loaded.
+ *
+ * Saved markup:
+ *   <div class="ad-tabs">
+ *     <div class="ad-tab">
+ *       <input type="radio" name="ad-tabs-1" id="ad-tabs-1-1" checked>
+ *       <label for="ad-tabs-1-1">Tab 1</label>
+ *       <div class="ad-tab-panel"><p>First tab content.</p></div>
+ *     </div>
+ *   </div>
+ *
+ * Up to six tabs are allowed. Each panel is an ordinary editable block.
+ *
+ * Options: none.
+ *
+ * Public API (editor.getPlugin('tabs')):
+ *   insert(tabs?)   inserts up to six tabs, each { title, body }; returns the block element
+ *   maxTabs         the limit of six tabs per block
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  var MAX = 6;
+
+  var strings = {
+    en: {
+      tabs: 'Tabs',
+      tabsInserted: 'Tabs inserted',
+      tabsEmpty: 'Tab content',
+      tabOne: 'Tab 1',
+      tabTwo: 'Tab 2',
+      tabOneBody: 'First tab content.',
+      tabTwoBody: 'Second tab content.',
+      tabLabel: 'Tab {count}'
+    },
+    de: {
+      tabs: 'Registerkarten',
+      tabsInserted: 'Registerkarten eingefügt',
+      tabsEmpty: 'Inhalt der Registerkarte',
+      tabOne: 'Registerkarte 1',
+      tabTwo: 'Registerkarte 2',
+      tabOneBody: 'Inhalt der ersten Registerkarte.',
+      tabTwoBody: 'Inhalt der zweiten Registerkarte.',
+      tabLabel: 'Registerkarte {count}'
+    }
+  };
+
+  function linesToParagraphs(panel, body, fallback) {
+    var text = String(body == null ? '' : body);
+    if (!text.trim()) text = fallback;
+    var lines = text.split(/\r?\n/);
+    lines.forEach(function (line) {
+      var p = document.createElement('p');
+      if (line) p.textContent = line;
+      else p.appendChild(document.createElement('br'));
+      panel.appendChild(p);
+    });
+  }
+
+  AuroraDocs.registerPlugin({
+    name: 'tabs',
+    displayName: 'Tabs',
+    strings: strings,
+
+    init: function (ed) {
+      var t = function (key, vars) { return ed.t(key, vars); };
+
+      function baseFor() {
+        var n = 1;
+        while (true) {
+          var selector = '[id^="ad-tabs-' + n + '-"], input[name="ad-tabs-' + n + '"]';
+          if (!document.querySelector(selector) && !ed.editable.querySelector(selector)) return 'ad-tabs-' + n;
+          n++;
+        }
+      }
+
+      function insert(tabs) {
+        var list = Array.isArray(tabs) && tabs.length ? tabs.slice(0, MAX) : [
+          { title: t('tabOne'), body: t('tabOneBody') },
+          { title: t('tabTwo'), body: t('tabTwoBody') }
+        ];
+        var base = baseFor();
+        var box = document.createElement('div');
+        box.className = 'ad-tabs';
+        list.forEach(function (tab, i) {
+          var row = tab && typeof tab === 'object' ? tab : { title: String(tab || '') };
+          var item = document.createElement('div');
+          item.className = 'ad-tab';
+          var id = base + '-' + (i + 1);
+          var input = document.createElement('input');
+          input.type = 'radio';
+          input.name = base;
+          input.id = id;
+          if (i === 0) input.setAttribute('checked', '');
+          var label = document.createElement('label');
+          label.htmlFor = id;
+          label.textContent = String(row.title || '').trim() || t('tabLabel', { count: i + 1 });
+          var panel = document.createElement('div');
+          panel.className = 'ad-tab-panel';
+          linesToParagraphs(panel, row.body, t('tabsEmpty'));
+          item.appendChild(input);
+          item.appendChild(label);
+          item.appendChild(panel);
+          box.appendChild(item);
+        });
+        if (ed._restoreRange) ed._restoreRange();
+        ed.insertHTML(box.outerHTML);
+        ed.notify(t('tabsInserted'), 'ok', 1500);
+        return box;
+      }
+
+      ed.addCommand({
+        name: 'tabs', group: 'insert', type: 'button', label: 'tabs', icon: 'blocks',
+        run: function () { insert(); }
+      });
+
+      return { insert: insert, maxTabs: MAX };
+    }
+  });
+})(window.AuroraDocs);
+
+
+/* ===== plugins/document-index/aurora-document-index.js ===== */
+/* Plugin: document index. Marks terms in the text and builds a sorted back-of-book index section
+ * with links to every marked occurrence.
+ *
+ * Saved markup:
+ *   term:    <span class="ad-index-term" id="ad-idx-1">term</span>
+ *   section: <div class="ad-document-index"><h2>Index</h2><ul><li><strong>term</strong> <a href="#ad-idx-1">1</a></li></ul></div>
+ *
+ * The index is rebuilt from the marked terms, so editing the text and building it again keeps the
+ * two in step. Terms are grouped without regard to case and sorted alphabetically.
+ *
+ * Options:
+ *   heading: null    the heading of the built section; the localized "Index" by default
+ *
+ * Public API (editor.getPlugin('document-index')):
+ *   mark(term)        marks the selection, or inserts and marks the term at the caret
+ *   markAll(term)     marks every whole-word plain-text use of a term; returns the count
+ *   entries()         [{ term, count, ids }] sorted by term
+ *   build()           rebuilds the index section at the end of the document
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  var strings = {
+    en: {
+      documentIndex: 'Document index',
+      documentIndexTitle: 'Document index',
+      documentIndexTerm: 'Term',
+      documentIndexHint: 'Type a term, or select text in the document first.',
+      documentIndexHeading: 'Index',
+      documentIndexMark: 'Mark term',
+      documentIndexBuild: 'Build index',
+      documentIndexEmpty: 'There are no marked terms yet.',
+      documentIndexAsk: 'Type or select a term first.',
+      documentIndexMarked: 'Term marked',
+      documentIndexBuilt: 'Index built',
+      documentIndexAll: 'Mark all uses',
+      documentIndexAllDone: '{count} uses marked',
+      documentIndexAllNone: 'No plain use of this term was found.',
+      documentIndexOccurrence: 'Occurrence'
+    },
+    de: {
+      documentIndex: 'Stichwortverzeichnis',
+      documentIndexTitle: 'Stichwortverzeichnis',
+      documentIndexTerm: 'Begriff',
+      documentIndexHint: 'Begriff eingeben oder zuerst Text im Dokument markieren.',
+      documentIndexHeading: 'Index',
+      documentIndexMark: 'Begriff markieren',
+      documentIndexBuild: 'Index erstellen',
+      documentIndexEmpty: 'Es gibt noch keine markierten Begriffe.',
+      documentIndexAsk: 'Bitte zuerst einen Begriff eingeben oder auswählen.',
+      documentIndexMarked: 'Begriff markiert',
+      documentIndexBuilt: 'Index erstellt',
+      documentIndexAll: 'Alle Vorkommen markieren',
+      documentIndexAllDone: '{count} Vorkommen markiert',
+      documentIndexAllNone: 'Kein einfaches Vorkommen dieses Begriffs gefunden.',
+      documentIndexOccurrence: 'Vorkommen'
+    }
+  };
+
+  function squash(value) {
+    return String(value == null ? '' : value).split(/\s+/).join(' ').trim();
+  }
+
+  function selectionText() {
+    var sel = window.getSelection && window.getSelection();
+    if (!sel || sel.isCollapsed) return '';
+    return squash(sel.toString());
+  }
+
+  function wordChar(ch) {
+    return !!ch && /[0-9A-Za-z_\u00C0-\u02AF\u0370-\uFFFF]/.test(ch);
+  }
+
+  function matchesAt(text, pos, term) {
+    var end = pos + term.length;
+    if (end > text.length) return false;
+    if (text.substr(pos, term.length).toLowerCase() !== term.toLowerCase()) return false;
+    var before = pos > 0 ? text.charAt(pos - 1) : '';
+    var after = end < text.length ? text.charAt(end) : '';
+    return (!wordChar(term.charAt(0)) || !wordChar(before))
+      && (!wordChar(term.charAt(term.length - 1)) || !wordChar(after));
+  }
+
+  AuroraDocs.registerPlugin({
+    name: 'document-index',
+    displayName: 'Document index',
+    strings: strings,
+
+    init: function (ed, options) {
+      var cfg = Object.assign({ heading: null }, options || {});
+      var t = function (key, vars) { return ed.t(key, vars); };
+
+      function nextId() {
+        var n = 1, id;
+        do {
+          id = 'ad-idx-' + n++;
+        } while (document.getElementById(id) || ed.editable.querySelector('[id="' + id + '"]'));
+        return id;
+      }
+
+      function spans() {
+        return Array.prototype.slice.call(ed.editable.querySelectorAll('span.ad-index-term'));
+      }
+
+      function termAt(range) {
+        if (!range) return null;
+        var node = range.startContainer;
+        while (node && node !== ed.editable) {
+          if (node.nodeType === 1 && /(^|\s)ad-index-term(\s|$)/.test(String(node.className || ''))) return node;
+          node = node.parentNode;
+        }
+        return null;
+      }
+
+      function mark(term) {
+        var text = squash(term || selectionText());
+        if (!text) {
+          ed.notify(t('documentIndexAsk'), 'error');
+          return false;
+        }
+        if (ed._restoreRange) ed._restoreRange();
+        var range = ed._currentRange();
+        var existing = termAt(range);
+        if (ed._pushHistory) ed._pushHistory();
+        if (existing) {
+          existing.textContent = text;
+          ed.afterEdit();
+          ed.notify(t('documentIndexMarked'), 'ok', 1500);
+          return true;
+        }
+        var span = document.createElement('span');
+        span.className = 'ad-index-term';
+        span.id = nextId();
+        span.textContent = text;
+        if (range && ed.editable.contains(range.startContainer)) {
+          range.deleteContents();
+          range.insertNode(span);
+          var after = document.createRange();
+          after.setStartAfter(span);
+          after.collapse(true);
+          ed._setSelectionRange(after);
+        } else {
+          ed.editable.appendChild(span);
+        }
+        ed.afterEdit();
+        ed.notify(t('documentIndexMarked'), 'ok', 1500);
+        return true;
+      }
+
+      function skipNode(node) {
+        var el = node.parentNode;
+        while (el && el !== ed.editable) {
+          if (el.nodeType === 1) {
+            if (/^(A|CODE|PRE|SCRIPT|STYLE|TEXTAREA|H1|H2|H3|H4|H5|H6)$/.test(el.nodeName)) return true;
+            if (/(^|\s)(ad-index-term|ad-document-index)(\s|$)/.test(String(el.className || ''))) return true;
+          }
+          el = el.parentNode;
+        }
+        return el !== ed.editable;
+      }
+
+      function markAll(term) {
+        var text = squash(term || '');
+        if (!text) {
+          ed.notify(t('documentIndexAsk'), 'error');
+          return 0;
+        }
+        var walker = document.createTreeWalker(ed.editable, 4, null, false);
+        var plans = [];
+        var node;
+        while ((node = walker.nextNode())) {
+          if (skipNode(node)) continue;
+          var value = String(node.nodeValue || '');
+          var at = [];
+          for (var pos = 0; pos <= value.length - text.length; pos++) {
+            if (!matchesAt(value, pos, text)) continue;
+            at.push(pos);
+            pos += text.length - 1;
+          }
+          if (at.length) plans.push({ node: node, at: at });
+        }
+        var count = 0;
+        if (plans.length) {
+          if (ed._pushHistory) ed._pushHistory();
+          plans.forEach(function (plan) {
+            var node = plan.node;
+            plan.at.slice().reverse().forEach(function (offset) {
+              if (offset + text.length > node.nodeValue.length) return;
+              var matched = node.splitText(offset);
+              matched.splitText(text.length);
+              var span = document.createElement('span');
+              span.className = 'ad-index-term';
+              span.id = nextId();
+              matched.parentNode.replaceChild(span, matched);
+              span.appendChild(matched);
+              count++;
+            });
+          });
+          if (count) ed.afterEdit();
+        }
+        if (count) ed.notify(t('documentIndexAllDone', { count: count }), 'ok', 1500);
+        else ed.notify(t('documentIndexAllNone'), 'info');
+        return count;
+      }
+
+      function entries() {
+        var seen = Object.create(null);
+        var out = [];
+        spans().forEach(function (el) {
+          var term = squash(el.textContent);
+          if (!term) return;
+          var key = term.toLowerCase();
+          if (!el.id) el.id = nextId();
+          if (!seen[key]) {
+            seen[key] = { term: term, count: 0, ids: [] };
+            out.push(seen[key]);
+          }
+          seen[key].count++;
+          seen[key].ids.push(el.id);
+        });
+        out.sort(function (a, b) { return a.term.toLowerCase() < b.term.toLowerCase() ? -1 : a.term.toLowerCase() > b.term.toLowerCase() ? 1 : 0; });
+        return out;
+      }
+
+      function build() {
+        var list = entries();
+        if (!list.length) {
+          ed.notify(t('documentIndexEmpty'), 'info');
+          return false;
+        }
+        if (ed._pushHistory) ed._pushHistory();
+        var old = ed.editable.querySelector('.ad-document-index');
+        if (old && old.parentNode) old.parentNode.removeChild(old);
+        var section = document.createElement('div');
+        section.className = 'ad-document-index';
+        var heading = document.createElement('h2');
+        heading.textContent = cfg.heading || t('documentIndexHeading');
+        section.appendChild(heading);
+        var ul = document.createElement('ul');
+        list.forEach(function (item) {
+          var li = document.createElement('li');
+          var strong = document.createElement('strong');
+          strong.textContent = item.term;
+          li.appendChild(strong);
+          li.appendChild(document.createTextNode(' — '));
+          item.ids.forEach(function (id, i) {
+            if (i) li.appendChild(document.createTextNode(', '));
+            var a = document.createElement('a');
+            a.href = '#' + id;
+            a.textContent = String(i + 1);
+            a.title = t('documentIndexOccurrence') + ' ' + (i + 1) + ': ' + item.term;
+            li.appendChild(a);
+          });
+          ul.appendChild(li);
+        });
+        section.appendChild(ul);
+        ed.editable.appendChild(section);
+        ed.afterEdit();
+        ed.notify(t('documentIndexBuilt'), 'ok', 1500);
+        return true;
+      }
+
+      ed.registerModal('document-index', function (api) {
+        var kit = AuroraDocs.dialog;
+        var selected = selectionText();
+        var termInput = kit.input('text', selected, { 'aria-label': t('documentIndexTerm') });
+        var hint = document.createElement('p');
+        hint.textContent = t('documentIndexHint');
+        api.body.appendChild(kit.field(t('documentIndexTerm'), termInput));
+        api.body.appendChild(hint);
+
+        var buildButton = kit.button('secondary', t('documentIndexBuild'));
+        buildButton.addEventListener('click', function () {
+          api.close();
+          build();
+        });
+        var allButton = kit.button('secondary', t('documentIndexAll'));
+        allButton.addEventListener('click', function () {
+          if (!termInput.value.trim()) { termInput.focus(); return; }
+          api.close();
+          markAll(termInput.value);
+        });
+
+        kit.foot(api, t('documentIndexMark'), function () {
+          if (!termInput.value.trim()) { termInput.focus(); return; }
+          api.close();
+          mark(termInput.value);
+        });
+        api.foot.insertBefore(buildButton, api.foot.lastChild);
+        api.foot.insertBefore(allButton, api.foot.lastChild);
+        setTimeout(function () { termInput.focus(); termInput.select(); }, 0);
+      });
+
+      ed.addCommand({
+        name: 'documentIndex', group: 'insert', type: 'button', label: 'documentIndex', icon: 'toc',
+        run: function () { ed.openModal('document-index', { title: 'documentIndexTitle' }); }
+      });
+
+      ed.addCommand({
+        name: 'buildDocumentIndex', group: 'insert', type: 'button', label: 'documentIndexBuild', icon: 'toc',
+        run: function () { build(); }
+      });
+
+      return {
+        mark: mark,
+        markAll: markAll,
+        entries: entries,
+        build: build
+      };
+    }
+  });
+})(window.AuroraDocs);
+
+
+/* ===== plugins/table-of-figures/aurora-table-of-figures.js ===== */
+/* Plugin: table of figures and tables. Builds a linked list of the document's captioned figures
+ * and tables, with numbers in document order.
+ *
+ * Saved markup:
+ *   <div class="ad-figures-list"><h2>Figures</h2><ul>
+ *     <li><a href="#ad-fig-1">Figure 1 — Caption</a></li></ul></div>
+ *
+ * Existing figure and table ids are kept, so links stay valid when a list is rebuilt. Figures
+ * inside a gallery or the list itself are skipped.
+ *
+ * Options:
+ *   includeFigures: true     list figures
+ *   includeTables: true      list tables with captions
+ *   figuresHeading: null     heading for the figure list; the localized "Figures" by default
+ *   tablesHeading: null      heading for the table list; the localized "Tables" by default
+ *
+ * Public API (editor.getPlugin('table-of-figures')):
+ *   entries()   [{ kind, n, id, caption, label }] in document order
+ *   build()     rebuilds the list at the end of the document
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  var strings = {
+    en: {
+      tableOfFigures: 'Table of figures',
+      tofFigures: 'Figures',
+      tofTables: 'Tables',
+      tofFigure: 'Figure',
+      tofTable: 'Table',
+      tofEmpty: 'There are no figures or tables with captions yet.',
+      tofBuilt: 'List built'
+    },
+    de: {
+      tableOfFigures: 'Abbildungs- und Tabellenverzeichnis',
+      tofFigures: 'Abbildungen',
+      tofTables: 'Tabellen',
+      tofFigure: 'Abbildung',
+      tofTable: 'Tabelle',
+      tofEmpty: 'Es gibt noch keine Abbildungen oder Tabellen mit Beschriftung.',
+      tofBuilt: 'Verzeichnis erstellt'
+    }
+  };
+
+  var LIST = '.ad-figures-list';
+  var PREFIX = { figure: 'ad-fig', table: 'ad-tab' };
+
+  AuroraDocs.registerPlugin({
+    name: 'table-of-figures',
+    displayName: 'Table of figures',
+    strings: strings,
+
+    init: function (ed, options) {
+      var cfg = Object.assign({
+        includeFigures: true, includeTables: true, figuresHeading: null, tablesHeading: null
+      }, options || {});
+      var t = function (key) { return ed.t(key); };
+
+      function figureList() {
+        var out = [];
+        var all = ed.editable.querySelectorAll('figure');
+        for (var i = 0; i < all.length; i++) {
+          var fig = all[i];
+          if (fig.closest && fig.closest('.ad-gallery, ' + LIST)) continue;
+          if (fig.querySelector('img, figcaption')) out.push(fig);
+        }
+        return out;
+      }
+
+      function tableList() {
+        var out = [];
+        var all = ed.editable.querySelectorAll('table');
+        for (var i = 0; i < all.length; i++) {
+          if (all[i].closest && all[i].closest(LIST)) continue;
+          if (all[i].querySelector('caption')) out.push(all[i]);
+        }
+        return out;
+      }
+
+      function captionOf(el) {
+        var cap = el.querySelector('figcaption') || el.querySelector('caption');
+        var text = cap && cap.textContent;
+        if (!text) {
+          var img = el.querySelector('img');
+          text = img && img.getAttribute('alt');
+        }
+        return String(text || '').trim().split(/\s+/).join(' ');
+      }
+
+      function ensureId(el, prefix, n) {
+        if (el.id) return el.id;
+        var id = prefix + '-' + n;
+        while (document.getElementById(id) || ed.editable.querySelector('[id="' + id + '"]')) {
+          n++;
+          id = prefix + '-' + n;
+        }
+        el.id = id;
+        return id;
+      }
+
+      function entries() {
+        var out = [];
+        if (cfg.includeFigures) {
+          figureList().forEach(function (fig, i) {
+            var n = i + 1;
+            var caption = captionOf(fig);
+            out.push({
+              kind: 'figure', n: n, id: ensureId(fig, PREFIX.figure, n), caption: caption,
+              label: t('tofFigure') + ' ' + n + (caption ? ' — ' + caption : '')
+            });
+          });
+        }
+        if (cfg.includeTables) {
+          tableList().forEach(function (table, i) {
+            var n = i + 1;
+            var caption = captionOf(table);
+            out.push({
+              kind: 'table', n: n, id: ensureId(table, PREFIX.table, n), caption: caption,
+              label: t('tofTable') + ' ' + n + (caption ? ' — ' + caption : '')
+            });
+          });
+        }
+        return out;
+      }
+
+      function sectionFor(title, list, className) {
+        if (!list.length) return null;
+        var section = document.createElement('div');
+        section.className = className;
+        var heading = document.createElement('h2');
+        heading.textContent = title;
+        section.appendChild(heading);
+        var ul = document.createElement('ul');
+        for (var i = 0; i < list.length; i++) {
+          var item = list[i];
+          var a = document.createElement('a');
+          a.href = '#' + item.id;
+          a.textContent = item.label;
+          var li = document.createElement('li');
+          li.appendChild(a);
+          ul.appendChild(li);
+        }
+        section.appendChild(ul);
+        return section;
+      }
+
+      function build() {
+        var all = entries();
+        if (!all.length) {
+          ed.notify(t('tofEmpty'), 'info');
+          return false;
+        }
+        var figures = all.filter(function (item) { return item.kind === 'figure'; });
+        var tables = all.filter(function (item) { return item.kind === 'table'; });
+        if (ed._pushHistory) ed._pushHistory();
+        var old = ed.editable.querySelector(LIST);
+        if (old && old.parentNode) old.parentNode.removeChild(old);
+        var box = document.createElement('div');
+        box.className = LIST.slice(1);
+        var figSection = sectionFor(cfg.figuresHeading || t('tofFigures'), figures, 'ad-figures');
+        var tabSection = sectionFor(cfg.tablesHeading || t('tofTables'), tables, 'ad-tables');
+        if (figSection) box.appendChild(figSection);
+        if (tabSection) box.appendChild(tabSection);
+        ed.editable.appendChild(box);
+        ed.afterEdit();
+        ed.notify(t('tofBuilt'), 'ok', 1500);
+        return true;
+      }
+
+      ed.addCommand({
+        name: 'tableOfFigures', group: 'insert', type: 'button', label: 'tableOfFigures', icon: 'xref',
+        run: function () { build(); }
+      });
+
+      return { entries: entries, build: build };
+    }
+  });
+})(window.AuroraDocs);
+
+
+/* ===== plugins/gallery/aurora-gallery.js ===== */
+/* Plugin: image gallery. Browses a media index, lets the writer pick several entries and inserts
+ * them as a captioned gallery. Each picture links to its full file in a new tab.
+ *
+ * The index is the same JSON shape as the media library: a JSON array (or { items: [...] }) of
+ * { id, name, src, alt, caption, width, height }. `src` is relative to the index folder.
+ *
+ * Saved markup:
+ *   <figure class="ad-gallery"><div class="ad-gallery-grid">
+ *     <figure class="ad-gallery-item"><a href="…"><img src="…" alt="…"></a>
+ *       <figcaption>Caption</figcaption></figure>
+ *   </div><figcaption>Gallery caption</figcaption></figure>
+ *
+ * Options (pluginOptions.gallery):
+ *   index: 'plugins/media-library/content/index.json'
+ *   items: null    inline entries instead of fetching the index
+ *
+ * Public API (editor.getPlugin('gallery')):
+ *   items()                Promise of the normalised entries
+ *   insert(ids, caption?)  Promise<boolean>; inserts the chosen entries in the order given
+ *   refresh()              forgets the cached index and reads it again
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  var DEFAULT_INDEX = 'plugins/media-library/content/index.json';
+
+  var strings = {
+    en: {
+      gallery: 'Gallery',
+      galleryTitle: 'Insert gallery',
+      gallerySearch: 'Search media',
+      gallerySearchPlaceholder: 'Search by name or description',
+      galleryLoading: 'Loading media…',
+      galleryEmpty: 'No media is available.',
+      galleryNoResults: 'No media matches your search.',
+      galleryLoadError: 'Could not load the gallery.',
+      galleryImageError: 'This picture could not be loaded.',
+      galleryCaption: 'Gallery caption',
+      galleryInsert: 'Insert gallery',
+      galleryCancel: 'Cancel',
+      galleryInserted: 'Gallery inserted',
+      galleryItem: 'Choose {name}'
+    },
+    de: {
+      gallery: 'Galerie',
+      galleryTitle: 'Galerie einfügen',
+      gallerySearch: 'Medien durchsuchen',
+      gallerySearchPlaceholder: 'Nach Name oder Beschreibung suchen',
+      galleryLoading: 'Medien werden geladen…',
+      galleryEmpty: 'Es sind keine Medien verfügbar.',
+      galleryNoResults: 'Keine Medien passen zur Suche.',
+      galleryLoadError: 'Die Galerie konnte nicht geladen werden.',
+      galleryImageError: 'Dieses Bild konnte nicht geladen werden.',
+      galleryCaption: 'Bildunterschrift der Galerie',
+      galleryInsert: 'Galerie einfügen',
+      galleryCancel: 'Abbrechen',
+      galleryInserted: 'Galerie eingefügt',
+      galleryItem: '{name} auswählen'
+    }
+  };
+
+  function positiveInt(value) {
+    var n = Number(value);
+    return isFinite(n) && n > 0 ? Math.round(n) : null;
+  }
+
+  function normalise(ci, data, base) {
+    var rows = ci.rows(data, 'items');
+    var seen = Object.create(null);
+    return rows.filter(function (row) {
+      if (!row || typeof row !== 'object') return false;
+      var key = typeof row.id === 'string' ? row.id.toLowerCase() : '';
+      if (!ci.id(row.id) || !key || seen[key]) return false;
+      if (typeof row.name !== 'string' || !row.name.trim()) return false;
+      if (typeof row.alt !== 'string') return false;
+      if (!ci.assetSrc(row.src)) return false;
+      seen[key] = true;
+      return true;
+    }).map(function (row) {
+      var item = {
+        id: String(row.id),
+        name: ci.text(row.name, 120),
+        src: base + ci.text(row.src),
+        alt: ci.text(row.alt)
+      };
+      var caption = ci.text(row.caption, 240);
+      if (caption) item.caption = caption;
+      var width = positiveInt(row.width);
+      var height = positiveInt(row.height);
+      if (width) item.width = width;
+      if (height) item.height = height;
+      return item;
+    });
+  }
+
+  AuroraDocs.registerPlugin({
+    name: 'gallery',
+    displayName: 'Image gallery',
+    strings: strings,
+
+    init: function (ed, opts) {
+      var ci = window.AuroraContentIndex;
+      if (!ci || typeof ci.load !== 'function') {
+        throw new Error('AuroraDocs plugin "gallery" requires "content-index".');
+      }
+      var cfg = Object.assign({ index: DEFAULT_INDEX, items: null }, opts || {});
+      var t = function (key, vars) { return ed.t(key, vars); };
+      var list = null;
+      var loading = null;
+
+      function load() {
+        if (list) return Promise.resolve(list);
+        if (loading) return loading;
+        if (Array.isArray(cfg.items)) {
+          list = normalise(ci, cfg.items, ci.folderOf(cfg.index));
+          return Promise.resolve(list);
+        }
+        loading = ci.load(cfg.index).then(function (data) {
+          if (!data) { loading = null; return null; }
+          list = normalise(ci, data, ci.folderOf(cfg.index));
+          return list;
+        });
+        return loading;
+      }
+
+      function refresh() {
+        list = null;
+        loading = null;
+        return load();
+      }
+
+      function itemById(items, id) {
+        var wanted = String(id || '').toLowerCase();
+        return items.filter(function (item) { return item.id.toLowerCase() === wanted; })[0] || null;
+      }
+
+      function markup(items, caption) {
+        var figure = document.createElement('figure');
+        figure.className = 'ad-gallery';
+        var grid = document.createElement('div');
+        grid.className = 'ad-gallery-grid';
+        items.forEach(function (item) {
+          var cell = document.createElement('figure');
+          cell.className = 'ad-gallery-item';
+          var link = document.createElement('a');
+          link.href = item.src;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          var img = document.createElement('img');
+          img.src = item.src;
+          img.alt = item.alt;
+          img.loading = 'lazy';
+          if (item.width) img.width = item.width;
+          if (item.height) img.height = item.height;
+          link.appendChild(img);
+          cell.appendChild(link);
+          if (item.caption) {
+            var cap = document.createElement('figcaption');
+            cap.textContent = item.caption;
+            cell.appendChild(cap);
+          }
+          grid.appendChild(cell);
+        });
+        figure.appendChild(grid);
+        if (caption && String(caption).trim()) {
+          var overall = document.createElement('figcaption');
+          overall.className = 'ad-gallery-caption';
+          overall.textContent = String(caption).trim();
+          figure.appendChild(overall);
+        }
+        return figure.outerHTML;
+      }
+
+      function insert(ids, caption) {
+        return load().then(function (items) {
+          if (!items) return false;
+          var wanted = Array.isArray(ids) ? ids : [ids];
+          var chosen = [];
+          wanted.forEach(function (id) {
+            var item = itemById(items, id);
+            if (item && chosen.indexOf(item) < 0) chosen.push(item);
+          });
+          if (!chosen.length) return false;
+          if (ed._restoreRange) ed._restoreRange();
+          ed.insertHTML(markup(chosen, caption));
+          ed.notify(t('galleryInserted'), 'ok', 1500);
+          ed.emit('gallery:insert', { ids: chosen.map(function (item) { return item.id; }) });
+          return true;
+        });
+      }
+
+      ed.registerModal('gallery', function (api) {
+        var kit = AuroraDocs.dialog;
+        var search = ci.make('input', {
+          type: 'search', class: 'aurora-media-search',
+          placeholder: t('gallerySearchPlaceholder'), 'aria-label': t('gallerySearch')
+        });
+        search.disabled = true;
+        var status = ci.make('p', { class: 'aurora-field-hint', role: 'status', text: t('galleryLoading') });
+        var listBox = ci.make('div', { class: 'ad-gallery-pick-list' });
+        var caption = kit.input('text', '', { 'aria-label': t('galleryCaption') });
+        api.body.appendChild(kit.field(t('gallerySearch'), search));
+        api.body.appendChild(status);
+        api.body.appendChild(listBox);
+        api.body.appendChild(kit.field(t('galleryCaption'), caption));
+
+        var cancel = kit.button('secondary', t('galleryCancel'));
+        var primary = kit.button('primary', t('galleryInsert'));
+        primary.disabled = true;
+        cancel.addEventListener('click', api.close);
+        api.foot.appendChild(cancel);
+        api.foot.appendChild(primary);
+
+        var rows = [];
+        function sync() {
+          var any = rows.some(function (row) { return row.input.checked && !row.label.hidden; });
+          primary.disabled = !any;
+        }
+        function filter() {
+          var q = search.value.trim().toLowerCase();
+          var shown = 0;
+          rows.forEach(function (row) {
+            var item = row.item;
+            var match = !q || item.name.toLowerCase().indexOf(q) >= 0
+              || item.alt.toLowerCase().indexOf(q) >= 0
+              || (item.caption || '').toLowerCase().indexOf(q) >= 0;
+            row.label.hidden = !match;
+            if (match) shown++;
+          });
+          status.textContent = rows.length
+            ? (shown ? '' : t('galleryNoResults'))
+            : t('galleryEmpty');
+          sync();
+        }
+        search.addEventListener('input', filter);
+        listBox.addEventListener('change', sync);
+
+        function render(items) {
+          listBox.textContent = '';
+          rows = [];
+          if (!items.length) { filter(); return; }
+          items.forEach(function (item) {
+            var label = ci.make('label', { class: 'ad-gallery-pick' });
+            var input = ci.make('input', { type: 'checkbox', value: item.id });
+            input.setAttribute('aria-label', t('galleryItem', { name: item.name }));
+            var img = ci.make('img', { src: item.src, alt: '', loading: 'lazy' });
+            img.addEventListener('error', function () { label.title = t('galleryImageError'); });
+            var name = ci.make('span', { text: item.name });
+            label.appendChild(input);
+            label.appendChild(img);
+            label.appendChild(name);
+            listBox.appendChild(label);
+            rows.push({ item: item, label: label, input: input });
+          });
+          filter();
+        }
+
+        primary.addEventListener('click', function () {
+          var ids = rows.filter(function (row) { return row.input.checked; })
+            .map(function (row) { return row.item.id; });
+          if (!ids.length) return;
+          insert(ids, caption.value).then(function (ok) { if (ok) api.close(); });
+        });
+
+        load().then(function (items) {
+          search.disabled = false;
+          if (!items) {
+            status.textContent = t('galleryLoadError');
+            return;
+          }
+          render(items);
+        });
+      });
+
+      ed.addCommand({
+        name: 'gallery', group: 'insert', type: 'button', label: 'gallery', icon: 'image',
+        run: function () { ed.openModal('gallery', { title: 'galleryTitle' }); }
+      });
+
+      return {
+        items: function () { return load().then(function (items) { return items ? items.slice() : []; }); },
+        insert: insert,
+        refresh: refresh
+      };
+    }
+  });
+})(window.AuroraDocs);
+
+
+/* ===== plugins/anchors/aurora-anchors.js ===== */
+/* Plugin: anchors. Lists the id targets of a document, inserts an anchor marker at the caret,
+ * inserts a jump link to a target and removes an id again.
+ *
+ * Saved markup:
+ *   marker: <span id="intro" class="ad-anchor" title="Anchor: intro"></span>
+ *   link:   <a href="#intro">Selected text</a>
+ *
+ * An anchor is a plain id, so headings and other blocks can be targets too. The dialog lists every
+ * element with an id and lets the writer jump to, link to or remove it.
+ *
+ * Options: none.
+ *
+ * Public API (editor.getPlugin('anchors')):
+ *   anchors()            [{ id, tag, label }] in document order
+ *   insert(name)         inserts an anchor marker at the caret; returns true or false
+ *   link(name, text?)    inserts a link to an existing anchor; returns true or false
+ *   goTo(name)           scrolls to an anchor; returns true when found
+ *   remove(name)         removes an id, or the marker; returns true or false
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  var strings = {
+    en: {
+      anchors: 'Anchors',
+      anchorsTitle: 'Anchors',
+      anchorsName: 'Anchor name',
+      anchorsNameHint: 'Use letters, digits and hyphens. The name becomes a link target.',
+      anchorsList: 'Document anchors',
+      anchorsEmpty: 'There are no anchors yet.',
+      anchorsInsert: 'Insert anchor',
+      anchorsLink: 'Insert link',
+      anchorsGoTo: 'Go to',
+      anchorsRemove: 'Remove',
+      anchorsExists: 'An anchor with this name already exists.',
+      anchorsMissing: 'No anchor has that name.',
+      anchorsAsk: 'Enter an anchor name first.',
+      anchorsInserted: 'Anchor inserted',
+      anchorsLinked: 'Link inserted',
+      anchorsRemoved: 'Anchor removed'
+    },
+    de: {
+      anchors: 'Sprungmarken',
+      anchorsTitle: 'Sprungmarken',
+      anchorsName: 'Name der Sprungmarke',
+      anchorsNameHint: 'Buchstaben, Ziffern und Bindestriche verwenden. Der Name wird zum Linkziel.',
+      anchorsList: 'Sprungmarken im Dokument',
+      anchorsEmpty: 'Es gibt noch keine Sprungmarken.',
+      anchorsInsert: 'Sprungmarke einfügen',
+      anchorsLink: 'Link einfügen',
+      anchorsGoTo: 'Dorthin',
+      anchorsRemove: 'Entfernen',
+      anchorsExists: 'Eine Sprungmarke mit diesem Namen gibt es bereits.',
+      anchorsMissing: 'Keine Sprungmarke hat diesen Namen.',
+      anchorsAsk: 'Bitte zuerst einen Namen eingeben.',
+      anchorsInserted: 'Sprungmarke eingefügt',
+      anchorsLinked: 'Link eingefügt',
+      anchorsRemoved: 'Sprungmarke entfernt'
+    }
+  };
+
+  function slug(text) {
+    return String(text || '').toLowerCase().trim()
+      .split(/[^a-z0-9\u00C0-\uFFFF]+/)
+      .filter(function (part) { return !!part; })
+      .join('-');
+  }
+
+  function labelOf(el, id) {
+    var text = String(el.getAttribute('title') || el.textContent || '').trim().split(/\s+/).join(' ');
+    return text ? text.slice(0, 80) : id;
+  }
+
+  AuroraDocs.registerPlugin({
+    name: 'anchors',
+    displayName: 'Anchors',
+    strings: strings,
+
+    init: function (ed) {
+      var t = function (key) { return ed.t(key); };
+
+      function find(id) {
+        var all = ed.editable.querySelectorAll('[id]');
+        for (var i = 0; i < all.length; i++) {
+          if (all[i].id === id) return all[i];
+        }
+        return null;
+      }
+
+      function anchors() {
+        var out = [];
+        Array.prototype.forEach.call(ed.editable.querySelectorAll('[id]'), function (el) {
+          var id = el.id;
+          if (!id) return;
+          out.push({ id: id, tag: el.nodeName.toLowerCase(), label: labelOf(el, id) });
+        });
+        return out;
+      }
+
+      function insert(name) {
+        var id = slug(name);
+        if (!id) {
+          ed.notify(t('anchorsAsk'), 'error');
+          return false;
+        }
+        if (find(id) || document.getElementById(id)) {
+          ed.notify(t('anchorsExists'), 'error');
+          return false;
+        }
+        if (ed._restoreRange) ed._restoreRange();
+        var range = ed._currentRange();
+        var span = document.createElement('span');
+        span.id = id;
+        span.className = 'ad-anchor';
+        span.setAttribute('title', t('anchorsName') + ': ' + id);
+        if (ed._pushHistory) ed._pushHistory();
+        if (range && ed.editable.contains(range.startContainer)) {
+          range.deleteContents();
+          range.insertNode(span);
+          var after = document.createRange();
+          after.setStartAfter(span);
+          after.collapse(true);
+          ed._setSelectionRange(after);
+        } else {
+          var block = ed.editable.lastElementChild || ed.editable;
+          block.appendChild(span);
+        }
+        ed.afterEdit();
+        ed.notify(t('anchorsInserted'), 'ok', 1500);
+        return true;
+      }
+
+      function link(name, text) {
+        var id = slug(name);
+        if (!find(id)) {
+          ed.notify(t('anchorsMissing'), 'error');
+          return false;
+        }
+        var sel = window.getSelection && window.getSelection();
+        var label = String(text == null ? (sel && !sel.isCollapsed ? sel.toString() : id) : text)
+          .trim().split(/\s+/).join(' ') || id;
+        var a = document.createElement('a');
+        a.href = '#' + id;
+        a.textContent = label;
+        if (ed._restoreRange) ed._restoreRange();
+        ed.insertHTML(a.outerHTML);
+        ed.notify(t('anchorsLinked'), 'ok', 1500);
+        return true;
+      }
+
+      function goTo(name) {
+        var el = find(slug(name));
+        if (!el) {
+          ed.notify(t('anchorsMissing'), 'error');
+          return false;
+        }
+        if (typeof el.scrollIntoView === 'function') {
+          try { el.scrollIntoView({ block: 'center' }); } catch (e) { el.scrollIntoView(); }
+        }
+        return true;
+      }
+
+      function remove(name) {
+        var el = find(slug(name));
+        if (!el) {
+          ed.notify(t('anchorsMissing'), 'error');
+          return false;
+        }
+        if (ed._pushHistory) ed._pushHistory();
+        if (el.classList && el.classList.contains('ad-anchor') && !el.textContent.trim()) {
+          if (el.parentNode) el.parentNode.removeChild(el);
+        } else {
+          el.removeAttribute('id');
+        }
+        ed.afterEdit();
+        ed.notify(t('anchorsRemoved'), 'ok', 1500);
+        return true;
+      }
+
+      ed.registerModal('anchors', function (api) {
+        var kit = AuroraDocs.dialog;
+        var nameInput = kit.input('text', '', { 'aria-label': t('anchorsName') });
+        var hint = document.createElement('p');
+        hint.textContent = t('anchorsNameHint');
+        api.body.appendChild(kit.field(t('anchorsName'), nameInput));
+        api.body.appendChild(hint);
+
+        var list = anchors();
+        var heading = document.createElement('h4');
+        heading.textContent = t('anchorsList');
+        api.body.appendChild(heading);
+        if (!list.length) {
+          var empty = document.createElement('p');
+          empty.textContent = t('anchorsEmpty');
+          api.body.appendChild(empty);
+        } else {
+          var ul = document.createElement('ul');
+          ul.className = 'ad-anchor-list';
+          list.forEach(function (item) {
+            var label = document.createElement('span');
+            label.textContent = item.label + ' (' + item.id + ')';
+            var li = document.createElement('li');
+            li.appendChild(label);
+            var go = kit.button('secondary', t('anchorsGoTo'));
+            go.setAttribute('aria-label', t('anchorsGoTo') + ': ' + item.id);
+            go.addEventListener('click', function () { api.close(); goTo(item.id); });
+            var linkBtn = kit.button('secondary', t('anchorsLink'));
+            linkBtn.setAttribute('aria-label', t('anchorsLink') + ': ' + item.id);
+            linkBtn.addEventListener('click', function () { api.close(); link(item.id); });
+            var removeBtn = kit.button('secondary', t('anchorsRemove'));
+            removeBtn.setAttribute('aria-label', t('anchorsRemove') + ': ' + item.id);
+            removeBtn.addEventListener('click', function () { api.close(); remove(item.id); });
+            li.appendChild(go);
+            li.appendChild(linkBtn);
+            li.appendChild(removeBtn);
+            ul.appendChild(li);
+          });
+          api.body.appendChild(ul);
+        }
+
+        kit.foot(api, t('anchorsInsert'), function () {
+          if (!nameInput.value.trim()) { nameInput.focus(); return; }
+          api.close();
+          insert(nameInput.value);
+        });
+        setTimeout(function () { nameInput.focus(); }, 0);
+      });
+
+      ed.addCommand({
+        name: 'anchors', group: 'insert', type: 'button', label: 'anchors', icon: 'link',
+        run: function () { ed.openModal('anchors', { title: 'anchorsTitle' }); }
+      });
+
+      return { anchors: anchors, insert: insert, link: link, goTo: goTo, remove: remove };
+    }
+  });
+})(window.AuroraDocs);
+
+
+/* ===== plugins/print-layout/aurora-print-layout.js ===== */
+/* Plugin: print layout. A dialog and small API for the editor's page setup: page size, four
+ * margins, running header and footer, page numbers and the title in the header. The settings are
+ * applied to the core print and print preview commands and stored in the editor data under
+ * 'printLayout', so a host can save and restore them with the document.
+ *
+ * Options (pluginOptions['print-layout'], also pluginOptions.printLayout, or the editor's print
+ * option):
+ *   pageSize: 'auto'     any CSS page size; the dialog also offers A4, Letter, Legal and A5
+ *   margin: '18mm'       CSS length, or { top, right, bottom, left }
+ *   header: ''           running header; {title}, {date} and {url} are replaced
+ *   footer: ''           running footer
+ *   pageNumbers: true    print "Page N of M" where the browser supports it
+ *   title: true          print the document title in the header when no header is set
+ *
+ * A host restores saved data with editor.setData('printLayout', saved) or api.set(saved); the next
+ * options(), dialog open or print command picks it up.
+ *
+ * Public API (editor.getPlugin('print-layout')):
+ *   options()          a copy of the current print settings
+ *   set(values)        validates, stores and applies new settings; returns the settings
+ *   preview()          opens the print preview with the current settings
+ *   print()            prints the document with the current settings
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  var KEY = 'printLayout';
+  var PAGE_SIZES = ['auto', 'A4', 'Letter', 'Legal', 'A5'];
+
+  var strings = {
+    en: {
+      printLayout: 'Print layout',
+      printLayoutTitle: 'Print layout',
+      printPageSize: 'Page size',
+      printPageAuto: 'Browser default',
+      printMarginTop: 'Top margin',
+      printMarginRight: 'Right margin',
+      printMarginBottom: 'Bottom margin',
+      printMarginLeft: 'Left margin',
+      printHeader: 'Header',
+      printFooter: 'Footer',
+      printHeaderHint: 'Use {title}, {date} and {url} in the header or footer.',
+      printPageNumbers: 'Page numbers',
+      printTitle: 'Title in header',
+      printSave: 'Save print layout',
+      printSaved: 'Print layout saved'
+    },
+    de: {
+      printLayout: 'Drucklayout',
+      printLayoutTitle: 'Drucklayout',
+      printPageSize: 'Seitengröße',
+      printPageAuto: 'Browser-Standard',
+      printMarginTop: 'Oberer Rand',
+      printMarginRight: 'Rechter Rand',
+      printMarginBottom: 'Unterer Rand',
+      printMarginLeft: 'Linker Rand',
+      printHeader: 'Kopfzeile',
+      printFooter: 'Fußzeile',
+      printHeaderHint: 'Im Kopf oder Fuß {title}, {date} und {url} verwenden.',
+      printPageNumbers: 'Seitenzahlen',
+      printTitle: 'Titel in der Kopfzeile',
+      printSave: 'Drucklayout speichern',
+      printSaved: 'Drucklayout gespeichert'
+    }
+  };
+
+  function text(value, fallback) {
+    return String(value == null ? '' : value).trim() || fallback;
+  }
+
+  function normMargin(value, fallback) {
+    var base = fallback && typeof fallback === 'object' ? fallback : {};
+    if (typeof value === 'string' && value.trim()) {
+      return { top: value.trim(), right: value.trim(), bottom: value.trim(), left: value.trim() };
+    }
+    var obj = value && typeof value === 'object' ? value : {};
+    return {
+      top: text(obj.top, text(base.top, '18mm')),
+      right: text(obj.right, text(base.right, '18mm')),
+      bottom: text(obj.bottom, text(base.bottom, '18mm')),
+      left: text(obj.left, text(base.left, '18mm'))
+    };
+  }
+
+  function normalise(values, base) {
+    var src = values && typeof values === 'object' ? values : {};
+    var prev = base && typeof base === 'object' ? base : {};
+    var has = function (key) { return Object.prototype.hasOwnProperty.call(src, key); };
+    var rawSize = has('pageSize') ? src.pageSize : prev.pageSize;
+    var size = String(rawSize == null ? '' : rawSize).trim().slice(0, 64) || 'auto';
+    return {
+      pageSize: size,
+      margin: normMargin(has('margin') ? src.margin : prev.margin, prev.margin),
+      header: has('header') ? String(src.header == null ? '' : src.header).trim().slice(0, 200) : String(prev.header || ''),
+      footer: has('footer') ? String(src.footer == null ? '' : src.footer).trim().slice(0, 200) : String(prev.footer || ''),
+      pageNumbers: has('pageNumbers') ? src.pageNumbers !== false : prev.pageNumbers !== false,
+      title: has('title') ? src.title !== false : prev.title !== false
+    };
+  }
+
+  function copy(cfg) {
+    return {
+      pageSize: cfg.pageSize,
+      margin: { top: cfg.margin.top, right: cfg.margin.right, bottom: cfg.margin.bottom, left: cfg.margin.left },
+      header: cfg.header,
+      footer: cfg.footer,
+      pageNumbers: cfg.pageNumbers,
+      title: cfg.title
+    };
+  }
+
+  AuroraDocs.registerPlugin({
+    name: 'print-layout',
+    displayName: 'Print layout',
+    strings: strings,
+
+    init: function (ed, options) {
+      var all = (ed.options && ed.options.pluginOptions) || {};
+      var configured = Object.assign({},
+        all.printLayout && typeof all.printLayout === 'object' ? all.printLayout : {},
+        options && typeof options === 'object' ? options : {});
+      var t = function (key) { return ed.t(key); };
+
+      function stored() {
+        var data = ed.getData(KEY);
+        return data && typeof data === 'object' ? data : null;
+      }
+
+      function apply() {
+        ed.options.print = copy(current);
+      }
+
+      function sync() {
+        var data = stored();
+        if (data) {
+          var next = normalise(data);
+          if (JSON.stringify(next) !== JSON.stringify(current)) {
+            current = next;
+            apply();
+          }
+        }
+        return current;
+      }
+
+      var initial = stored() || (Object.keys(configured).length ? configured
+        : (ed.options.print && typeof ed.options.print === 'object' ? ed.options.print : null));
+      var current = normalise(initial || {});
+      if (stored() || Object.keys(configured).length) apply();
+
+      function set(values) {
+        sync();
+        current = normalise(values, current);
+        apply();
+        ed.setData(KEY, copy(current));
+        ed.afterEdit();
+        ed.notify(t('printSaved'), 'ok', 1500);
+        ed.emit('print-layout:change', { config: copy(current) });
+        return copy(current);
+      }
+
+      function preview() {
+        sync();
+        apply();
+        return ed.printPreview();
+      }
+
+      function printDoc() {
+        sync();
+        apply();
+        ed.print();
+      }
+
+      ed.registerModal('print-layout', function (api) {
+        sync();
+        var kit = AuroraDocs.dialog;
+        var sizes = PAGE_SIZES.slice();
+        if (sizes.indexOf(current.pageSize) < 0) sizes.push(current.pageSize);
+        var pageSelect = kit.select(sizes.map(function (size) {
+          return [size, size === 'auto' ? t('printPageAuto') : size];
+        }), null, current.pageSize);
+        api.body.appendChild(kit.field(t('printPageSize'), pageSelect));
+
+        var marginFields = {};
+        ['top', 'right', 'bottom', 'left'].forEach(function (side) {
+          var labelKey = 'printMargin' + side.charAt(0).toUpperCase() + side.slice(1);
+          var input = kit.input('text', current.margin[side], { 'aria-label': t(labelKey) });
+          marginFields[side] = input;
+          api.body.appendChild(kit.field(t(labelKey), input));
+        });
+        var header = kit.input('text', current.header, { 'aria-label': t('printHeader') });
+        var footer = kit.input('text', current.footer, { 'aria-label': t('printFooter') });
+        api.body.appendChild(kit.field(t('printHeader'), header));
+        api.body.appendChild(kit.field(t('printFooter'), footer));
+        var hint = document.createElement('p');
+        hint.className = 'aurora-field-hint';
+        hint.textContent = t('printHeaderHint');
+        api.body.appendChild(hint);
+
+        var pageNumbers = kit.checkbox(t('printPageNumbers'), current.pageNumbers);
+        var title = kit.checkbox(t('printTitle'), current.title);
+        api.body.appendChild(pageNumbers.el);
+        api.body.appendChild(title.el);
+
+        kit.foot(api, t('printSave'), function () {
+          api.close();
+          set({
+            pageSize: pageSelect.value,
+            margin: {
+              top: marginFields.top.value,
+              right: marginFields.right.value,
+              bottom: marginFields.bottom.value,
+              left: marginFields.left.value
+            },
+            header: header.value,
+            footer: footer.value,
+            pageNumbers: pageNumbers.input.checked,
+            title: title.input.checked
+          });
+        });
+        setTimeout(function () { pageSelect.focus(); }, 0);
+      });
+
+      ed.addCommand({
+        name: 'printLayout', group: 'file', type: 'button', label: 'printLayout', icon: 'print',
+        run: function () { ed.openModal('print-layout', { title: 'printLayoutTitle' }); }
+      });
+
+      return {
+        options: function () { return copy(sync()); },
+        set: set,
+        preview: preview,
+        print: printDoc
+      };
+    }
+  });
+})(window.AuroraDocs);
+
+
 /* ===== plugins/templates/templates-email.js (email export chunk) ===== */
 /* Email export dialog for the Templates plugin.
  *

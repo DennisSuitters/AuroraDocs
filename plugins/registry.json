@@ -1421,6 +1421,141 @@
         "bytes": 12243,
         "sha256": "b63f77b2349563d6eecb3959052be0b90207e3a65668218c2695fcfeb9ed2acc"
       }
+    },
+    {
+      "name": "special-chars",
+      "kind": "plugin",
+      "description": "Search and insert currency, arrows, math symbols, punctuation and common symbols.",
+      "api": "special-chars-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "special-chars/aurora-special-chars.js",
+        "bytes": 10574,
+        "sha256": "c6cdc5528c651378b7c3c1d9dadf06745122246fb8971b6cc52b7e04ddf90c81"
+      },
+      "min": {
+        "name": "special-chars/aurora-special-chars.min.js",
+        "bytes": 7014,
+        "sha256": "2b410b8470b180557d975cefd79ca4bfd54b07153ffd090a2c60786876562614"
+      }
+    },
+    {
+      "name": "tabs",
+      "kind": "plugin",
+      "description": "Insert a tabbed block with script-free panels for saved pages.",
+      "api": "tabs-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "tabs/aurora-tabs.js",
+        "bytes": 4056,
+        "sha256": "9c17fbd5ca72cdd60b5feb4b6b67caed7d968693f3621e25e971674b6751779d"
+      },
+      "min": {
+        "name": "tabs/aurora-tabs.min.js",
+        "bytes": 1983,
+        "sha256": "23c3e4c493c742e1fca70cc7eb5c68e460c432f21714fae1ae6ec9244f6b40b5"
+      }
+    },
+    {
+      "name": "document-index",
+      "kind": "plugin",
+      "description": "Mark terms and build a sorted linked index for the document.",
+      "api": "document-index-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "document-index/aurora-document-index.js",
+        "bytes": 11835,
+        "sha256": "9354cb5f8c6412a974653cbb35c2a76202cf2773e0b7bf72f9cba8f2a22fc4bc"
+      },
+      "min": {
+        "name": "document-index/aurora-document-index.min.js",
+        "bytes": 6521,
+        "sha256": "6ee935b599654f1a4163342f914aa716c4e246149c04f9b8bd0570ea20ddd530"
+      }
+    },
+    {
+      "name": "table-of-figures",
+      "kind": "plugin",
+      "description": "Build a linked list of figures and tables from their captions.",
+      "api": "table-of-figures-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "table-of-figures/aurora-table-of-figures.js",
+        "bytes": 6262,
+        "sha256": "9607a49d9e18d0a790d596f91a765d6bba2b38517e644e1b4cccf618013a1a25"
+      },
+      "min": {
+        "name": "table-of-figures/aurora-table-of-figures.min.js",
+        "bytes": 2967,
+        "sha256": "9625e6a75637ecfac2272e1da9465e660d1e8c8aa74c3c6e79d89cc34b038cbf"
+      }
+    },
+    {
+      "name": "gallery",
+      "kind": "plugin",
+      "description": "Pick several media entries and insert them as a captioned gallery.",
+      "api": "gallery-plugin",
+      "requires": [
+        "content-index"
+      ],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "gallery/aurora-gallery.js",
+        "bytes": 11083,
+        "sha256": "d6d514a5d256215dce3230486f42719ff6f719ed145c81559dd63f89faab2f44"
+      },
+      "min": {
+        "name": "gallery/aurora-gallery.min.js",
+        "bytes": 5848,
+        "sha256": "3727f36b0bc7ef772b64a8091ccdfefbb24434f235429e6ac8875ed80ef3e50e"
+      }
+    },
+    {
+      "name": "anchors",
+      "kind": "plugin",
+      "description": "List anchor targets, insert anchor markers and add jump links.",
+      "api": "anchors-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "anchors/aurora-anchors.js",
+        "bytes": 8876,
+        "sha256": "1e171da77a97a56ca4d55935f5448fb9d8f188870a6da0b6cbfda6f62f24ac20"
+      },
+      "min": {
+        "name": "anchors/aurora-anchors.min.js",
+        "bytes": 5068,
+        "sha256": "b020d9297d9ac8cf1ee77cd79a2fce781960dacf3e1f53161f40610296fdff33"
+      }
+    },
+    {
+      "name": "print-layout",
+      "kind": "plugin",
+      "description": "Set page size, margins, headers, footers and page numbers for printing.",
+      "api": "print-layout-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "print-layout/aurora-print-layout.js",
+        "bytes": 9130,
+        "sha256": "f1d5c3685ea024c3a8ff7bcc7c646062ea171997947fbb8928286a12c902ea88"
+      },
+      "min": {
+        "name": "print-layout/aurora-print-layout.min.js",
+        "bytes": 4597,
+        "sha256": "b4baee343f5fff82ee78d0a683537d55ce85ead6f9c47b696280e35a023e391e"
+      }
     }
   ]
 }

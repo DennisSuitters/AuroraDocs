@@ -43,14 +43,14 @@ The Blocks picker is the `snippets` plugin, not the `blocks` plugin: its source 
 | `content-meta` | `plugins/content-meta/aurora-content-meta.js` | — | `markdown-reference-de` |
 | `media-library` | `plugins/media-library/aurora-media-library.js` | — | `markdown-reference-de` |
 | `workflow` | `plugins/workflow/aurora-workflow.js` | — | `markdown-reference-de` |
-| `content-links` | `plugins/content-links/aurora-content-links.js` | — | — |
-| `slug-history` | `plugins/slug-history/aurora-slug-history.js` | — | — |
-| `translations` | `plugins/translations/aurora-translations.js` | — | — |
-| `relations` | `plugins/relations/aurora-relations.js` | — | — |
-| `publish-queue` | `plugins/publish-queue/aurora-publish-queue.js` | — | — |
-| `preview` | `plugins/preview/aurora-preview.js` | — | — |
-| `media-files` | `plugins/media-files/aurora-media-files.js` | — | — |
-| `sitemap` | `plugins/sitemap/aurora-sitemap.js` | — | — |
+| `content-links` | `plugins/content-links/aurora-content-links.js` | `content-index` | — |
+| `slug-history` | `plugins/slug-history/aurora-slug-history.js` | `content-index` | — |
+| `translations` | `plugins/translations/aurora-translations.js` | `content-index` | — |
+| `relations` | `plugins/relations/aurora-relations.js` | `content-index` | — |
+| `publish-queue` | `plugins/publish-queue/aurora-publish-queue.js` | `content-index` | — |
+| `preview` | `plugins/preview/aurora-preview.js` | `content-index` | — |
+| `media-files` | `plugins/media-files/aurora-media-files.js` | `content-index` | — |
+| `sitemap` | `plugins/sitemap/aurora-sitemap.js` | `content-index` | — |
 | `example` | `plugins/example/aurora-example-full.js` | — | `markdown-reference-de` |
 | `theme-select` | `plugins/theme-select/aurora-theme-select.js` | — | `markdown-reference-de`, `new-plugins` |
 | `code-lang` | `plugins/code-lang/aurora-code-lang.js` | — | `markdown-reference-de`, `new-plugins` |
@@ -75,9 +75,9 @@ The Blocks picker is the `snippets` plugin, not the `blocks` plugin: its source 
 | `link-suggest` | `plugins/link-suggest/aurora-link-suggest.js` | — | `markdown-reference-de`, `new-features` |
 | `footnotes` | `plugins/footnotes/aurora-footnotes.js` | — | `markdown-reference-de`, `new-features` |
 | `math` | `plugins/math/aurora-math.js` | — | — |
-| `link-check` | `plugins/link-check/aurora-link-check.js` | — | `markdown-reference-de`, `new-features` |
+| `link-check` | `plugins/link-check/aurora-link-check.js` | `content-index` | `markdown-reference-de`, `new-features` |
 | `a11y-check` | `plugins/a11y-check/aurora-a11y-check.js` | — | `markdown-reference-de`, `new-features` |
-| `forms` | `plugins/forms/aurora-forms.js` | — | — |
+| `forms` | `plugins/forms/aurora-forms.js` | `forms-runtime` | — |
 | `forms-runtime` | `plugins/forms-runtime/aurora-forms-runtime.js` | — | — |
 | `content-index` | `plugins/content-index/aurora-content-index.js` | — | — |
 | `direction` | `plugins/direction/aurora-direction.js` | — | `markdown-reference-de`, `new-features` |
@@ -95,6 +95,13 @@ The Blocks picker is the `snippets` plugin, not the `blocks` plugin: its source 
 | `code-highlight` | `plugins/code-highlight/aurora-code-highlight.js` | — | — |
 | `document-properties` | `plugins/document-properties/aurora-document-properties.js` | — | — |
 | `style-check` | `plugins/style-check/aurora-style-check.js` | — | — |
+| `special-chars` | `plugins/special-chars/aurora-special-chars.js` | — | — |
+| `tabs` | `plugins/tabs/aurora-tabs.js` | — | — |
+| `document-index` | `plugins/document-index/aurora-document-index.js` | — | — |
+| `table-of-figures` | `plugins/table-of-figures/aurora-table-of-figures.js` | — | — |
+| `gallery` | `plugins/gallery/aurora-gallery.js` | `content-index` | — |
+| `anchors` | `plugins/anchors/aurora-anchors.js` | — | — |
+| `print-layout` | `plugins/print-layout/aurora-print-layout.js` | — | — |
 
 The `example` plugin shows the plugin API; `plugins/_template/plugin.js` is the starting skeleton
   described below. Every plugin also has a generated page with a live editor in the catalog
@@ -1483,7 +1490,7 @@ With `pluginOptions.workflow.lockStatuses` (default `['in-review']`), the editor
 
 ### Content index module
 
-`content-index` is a module, not a plugin: the eight CMS page-index plugins declare it in
+`content-index` is a module, not a plugin: the plugins that read an index declare it in
   `requires` and use its global, `AuroraContentIndex`, instead of repeating the same code. It
   fetches a same-origin JSON file (`load(url)`, which resolves `null` on any failure), reads the
   row array from a reply (`rows(data, key)`), caches one read (`source(read, parse)`), trims and
@@ -2087,3 +2094,73 @@ Command: **Style check**. The report lists each finding with a **Go to** button 
 Each finding also has an **Ignore** button. An ignored wording leaves the report and later runs,
   including **Check all**, until the page reloads; it is keyed by the rule and the wording, so the
   same words elsewhere are skipped too. **Restore ignored** puts them back.
+
+## Special chars plugin
+
+`plugins/special-chars/aurora-special-chars.js` adds a searchable **Special characters** dialog
+  with currency signs, math symbols, arrows, punctuation and common symbols. The search matches
+  the character, its English or German name and the group. Choosing a character inserts it as plain
+  text at the caret, so it works in rich HTML and email content. The plugin has no options under
+  `pluginOptions`. `getPlugin('special-chars')` exposes `groups()`, `search(query)` and
+  `insert(char)`.
+
+## Tabs plugin
+
+`plugins/tabs/aurora-tabs.js` adds **Tabs**, which inserts a tabbed block with up to six editable
+  panels. Each tab uses a radio input, a label and a panel; the saved page switches tabs with no
+  script when `plugins/tabs/aurora-tabs.css` is loaded. Inside the editor the core stylesheet
+  carries the same rules. The block has no
+  options under `pluginOptions`. `getPlugin('tabs')` exposes `insert(tabs)` (each item is
+  `{ title, body }`) and `maxTabs`, which is 6.
+
+## Document index plugin
+
+`plugins/document-index/aurora-document-index.js` marks terms and builds a sorted back-of-book
+  index at the end of the document. A marked term is a `span.ad-index-term` with an id, so each
+  index link jumps back to that occurrence; repeated terms are grouped without regard to case and
+  each occurrence gets its own link. The **Document index** dialog marks a term or builds the
+  index, and **Mark all uses** wraps every whole-word plain-text occurrence. Option: `heading`
+  changes the section heading; the default is the localized **Index**. There are no options under
+  `pluginOptions` beyond the heading. `getPlugin('document-index')` exposes `mark(term)`,
+  `markAll(term)`, `entries()` and `build()`.
+
+## Table of figures plugin
+
+`plugins/table-of-figures/aurora-table-of-figures.js` adds **Table of figures**, which builds a
+  linked list of the figures and captioned tables in the document, in document order. Existing ids
+  are kept and missing ids are added as `ad-fig-N` or `ad-tab-N`, so the list can be rebuilt
+  without breaking references. Options under `pluginOptions`: `includeFigures` and `includeTables`
+  (both `true`), `figuresHeading` and `tablesHeading` (the localized **Figures** and **Tables**).
+  `getPlugin('table-of-figures')` exposes `entries()` and `build()`.
+
+## Gallery plugin
+
+`plugins/gallery/aurora-gallery.js` adds **Gallery**, a media picker that accepts several entries
+  from the media index and inserts them as a captioned gallery. Each picture opens its full file in
+  a new tab, and the overall caption is optional. The saved markup uses `ad-gallery`,
+  `ad-gallery-grid` and `ad-gallery-item`; load `plugins/gallery/aurora-gallery.css` wherever the
+  saved page is shown without the editor. The plugin needs `content-index`, so load that module
+  before it or let `loadPlugins('gallery')` resolve the order. Options under `pluginOptions`:
+  `index` (defaults to the media library index) and `items` for an inline entry list.
+  `getPlugin('gallery')` exposes `items()`, `insert(ids, caption)` and `refresh()`.
+
+## Anchors plugin
+
+`plugins/anchors/aurora-anchors.js` adds **Anchors**, a list of every id target in the document.
+  The dialog inserts an anchor marker at the caret, links selected text to an existing anchor,
+  scrolls to a target and removes an id without deleting the heading or block around it. Markers
+  are `span.ad-anchor`; a jump link is an ordinary `a[href="#id"]`. The plugin has no options under
+  `pluginOptions`. `getPlugin('anchors')` exposes `anchors()`, `insert(name)`, `link(name, text)`,
+  `goTo(name)` and `remove(name)`.
+
+## Print layout plugin
+
+`plugins/print-layout/aurora-print-layout.js` adds **Print layout**, a dialog for the editor's
+  print settings: page size (browser default, A4, Letter, Legal or A5), four margins, running
+  header and footer with `{title}`, `{date}` and `{url}`, page numbers and the title in the header.
+  The settings are applied to the core `print()` and `printPreview()` commands and stored in the
+  editor data under `printLayout`, so a host can save them with the document. Restore them with
+  `editor.setData('printLayout', saved)` or `set(saved)`. Options under `pluginOptions['print-layout']`
+  (also accepted as `pluginOptions.printLayout`) use the same fields as the core `print` option.
+  `set(values)` merges the given fields with the current settings. `getPlugin('print-layout')`
+  exposes `options()`, `set(values)`, `preview()` and `print()`.

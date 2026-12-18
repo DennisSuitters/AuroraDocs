@@ -1,0 +1,10 @@
+/* Gallery content for a published page. The editor carries the same rules scoped to .aurora-editable
+   in dist/auroradocs.css; load this file where the saved HTML is shown outside the editor. */
+.ad-gallery { margin: 10px 0; }
+.ad-gallery-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.ad-gallery-item { margin: 0; }
+.ad-gallery-item img { display: block; max-width: 100%; height: auto; }
+.ad-gallery-item figcaption, .ad-gallery > .ad-gallery-caption {
+  margin-top: 4px; font-size: .875em; color: var(--aurora-muted, #555); text-align: start;
+}
+.ad-gallery > .ad-gallery-caption { margin-top: 8px; }

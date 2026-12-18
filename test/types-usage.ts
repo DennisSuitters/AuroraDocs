@@ -1,5 +1,8 @@
 // Type-level usage of the public API. `npm run typecheck` compiles this with tsc --strict.
-import AuroraDocs, { AuroraDocs as Named, AuroraPlugin, AuroraPasteContext } from '../index';
+import AuroraDocs, {
+  AuroraDocs as Named, AuroraDocumentIndexEntry, AuroraFigureEntry, AuroraPasteContext,
+  AuroraPlugin, AuroraPrintLayoutState
+} from '../index';
 import AuroraToasts, { AuroraToastManager } from 'aurora-toasts';
 import toastr, { AuroraToastr } from 'aurora-toasts/toastr';
 
@@ -12,7 +15,15 @@ const editor: AuroraDocs = await AuroraDocs.create('#editor', {
   plugins: ['markdown'],
   pluginOptions: {
     markdown: { liveConvert: true, allowHtml: false },
-    limit: { mode: 'words', max: 500 }
+    limit: { mode: 'words', max: 500 },
+    'document-index': { heading: 'Index' },
+    'table-of-figures': { includeFigures: true, includeTables: true, figuresHeading: null, tablesHeading: 'Tables' },
+    gallery: {
+      index: 'plugins/media-library/content/index.json',
+      items: [{ id: 'one', name: 'One', src: 'one.jpg', alt: 'One', caption: 'First', width: 640, height: 480 }]
+    },
+    'print-layout': { pageSize: 'A4', margin: '18mm', header: '{title}', footer: null, pageNumbers: true, title: true },
+    printLayout: { margin: { top: '20mm', right: '20mm', bottom: '20mm', left: '20mm' } }
   },
   search: { enabled: true },
   wordcount: { chars: true, selection: false, onCount: (stats) => stats.words },
@@ -180,6 +191,44 @@ editor.getPlugin('map').search('Berlin').then((places) => places[0]?.lat);
 editor.getPlugin('spreadsheet-paste').detect('<table></table>');
 editor.getPlugin('themeSelect').set('dark');
 editor.getPlugin('track-changes').acceptAll();
+
+// The seven authoring plugin APIs are typed per plugin, with their options.
+editor.getPlugin('special-chars').groups().join('|');
+editor.getPlugin('special-chars').search('arrow').map((item) => item.char + item.name + item.group);
+editor.getPlugin('special-chars').insert('€');
+const tabBlock: HTMLElement = editor.getPlugin('tabs').insert([{ title: 'One', body: 'First' }]);
+tabBlock.dataset.tabCount = String(editor.getPlugin('tabs').maxTabs);
+const indexEntry: AuroraDocumentIndexEntry | undefined = editor.getPlugin('document-index').entries()[0];
+if (indexEntry) indexEntry.ids.join(',');
+editor.getPlugin('document-index').mark('term');
+editor.getPlugin('document-index').markAll('term').toFixed(0);
+editor.getPlugin('document-index').build();
+const figureEntry: AuroraFigureEntry | undefined = editor.getPlugin('table-of-figures').entries()[0];
+if (figureEntry && figureEntry.kind === 'figure') figureEntry.label.length + figureEntry.n;
+editor.getPlugin('table-of-figures').build();
+const galleryItems = await editor.getPlugin('gallery').items();
+galleryItems[0]?.caption?.toUpperCase();
+editor.getPlugin('gallery').insert(['one', 'two'], 'Caption').then((ok: boolean) => ok);
+editor.getPlugin('gallery').insert('one');
+const refreshedGallery = await editor.getPlugin('gallery').refresh();
+refreshedGallery?.length.toFixed(0);
+editor.getPlugin('anchors').anchors().map((anchor) => anchor.id + anchor.tag + anchor.label);
+editor.getPlugin('anchors').insert('intro');
+editor.getPlugin('anchors').link('intro', 'Intro');
+editor.getPlugin('anchors').goTo('intro');
+editor.getPlugin('anchors').remove('intro');
+const layout = editor.getPlugin('print-layout');
+const layoutState: AuroraPrintLayoutState = layout.options();
+layoutState.margin.top.trim();
+const savedLayout: AuroraPrintLayoutState = layout.set({
+  pageSize: 'A4', margin: { top: '20mm' }, header: '{title}', footer: null, pageNumbers: true, title: false
+});
+savedLayout.footer.trim();
+const layoutWindow: Window | null = layout.preview();
+if (layoutWindow) layoutWindow.focus();
+layout.print();
+// @ts-expect-error gallery insert takes ids, not a number
+editor.getPlugin('gallery').insert(1);
 // @ts-expect-error openSearch() takes text, not a number
 editor.openSearch(1);
 

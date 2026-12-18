@@ -2084,7 +2084,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 239.2,
+        "ceiling": 248.4,
         "floor": 2,
         "history": [
           {
@@ -2433,11 +2433,17 @@
             "ceiling": 239.2,
             "measured": 236.67,
             "reason": "toast lifecycle review and sibling toast shortcut: detached containers, earlier root cleanup, reused callbacks and one ownership list"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 248.4,
+            "measured": 246.29,
+            "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
           }
         ]
       },
       "brotli": {
-        "ceiling": 191.8,
+        "ceiling": 198.2,
         "floor": 2,
         "history": [
           {
@@ -2756,11 +2762,17 @@
             "ceiling": 191.8,
             "measured": 189.66,
             "reason": "the expanded built AuroraToasts script and stylesheet"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 198.2,
+            "measured": 195.96,
+            "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
           }
         ]
       },
       "raw": {
-        "ceiling": 823.2,
+        "ceiling": 856.3,
         "floor": 4,
         "history": [
           {
@@ -3265,11 +3277,17 @@
             "ceiling": 823.2,
             "measured": 818.82,
             "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes, editor error defaults and budget history rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 856.3,
+            "measured": 852.24,
+            "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 206.9,
+        "ceiling": 213.9,
         "floor": 2,
         "history": [
           {
@@ -3576,6 +3594,12 @@
             "ceiling": 206.9,
             "measured": 204.42,
             "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 213.9,
+            "measured": 211.66,
+            "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
           }
         ]
       }
@@ -3583,7 +3607,7 @@
     "dist/auroradocs.min.css": {
       "maxBrotliRatio": 0.22,
       "gzip": {
-        "ceiling": 19.2,
+        "ceiling": 19.6,
         "floor": 0.5,
         "history": [
           {
@@ -3668,11 +3692,17 @@
             "ceiling": 19.2,
             "measured": 18.62,
             "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes and editor error defaults"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 19.6,
+            "measured": 18.92,
+            "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
           }
         ]
       },
       "brotli": {
-        "ceiling": 16.5,
+        "ceiling": 16.8,
         "floor": 0.5,
         "history": [
           {
@@ -3745,11 +3775,17 @@
             "ceiling": 16.5,
             "measured": 15.1,
             "reason": "the toast follow-up batch: duplicate folding, tags, clear-all, remaining-time pause, length-based timeouts, phone stacking, print and forced colours"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 16.8,
+            "measured": 16.11,
+            "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
           }
         ]
       },
       "raw": {
-        "ceiling": 116.8,
+        "ceiling": 119.6,
         "floor": 1,
         "history": [
           {
@@ -3942,11 +3978,17 @@
             "ceiling": 116.8,
             "measured": 115.7,
             "reason": "the expanded built AuroraToasts script and stylesheet"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 119.6,
+            "measured": 117.7,
+            "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 17.5,
+        "ceiling": 18.6,
         "floor": 0.4,
         "history": [
           {
@@ -4019,6 +4061,12 @@
             "ceiling": 17.5,
             "measured": 16.96,
             "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes and editor error defaults"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 18.6,
+            "measured": 17.3,
+            "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
           }
         ]
       }
@@ -8475,7 +8523,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 422.3,
+        "ceiling": 429.8,
         "floor": 2,
         "history": [
           {
@@ -8932,11 +8980,17 @@
             "ceiling": 422.3,
             "measured": 419.84,
             "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 429.8,
+            "measured": 427.69,
+            "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
           }
         ]
       },
       "brotli": {
-        "ceiling": 325.9,
+        "ceiling": 331.8,
         "floor": 2,
         "history": [
           {
@@ -9393,11 +9447,17 @@
             "ceiling": 325.9,
             "measured": 323.43,
             "reason": "toast lifecycle review and sibling default manager: earlier root cleanup, detached containers, reused callbacks and editor error defaults"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 331.8,
+            "measured": 328.9,
+            "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
           }
         ]
       },
       "raw": {
-        "ceiling": 1617.4,
+        "ceiling": 1649.1,
         "floor": 4,
         "history": [
           {
@@ -10040,11 +10100,17 @@
             "ceiling": 1617.4,
             "measured": 1612.95,
             "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 1649.1,
+            "measured": 1644.2,
+            "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 359.5,
+        "ceiling": 365.6,
         "floor": 2,
         "history": [
           {
@@ -10483,6 +10549,12 @@
             "ceiling": 359.5,
             "measured": 357.04,
             "reason": "toast lifecycle review and sibling default manager: earlier root cleanup, detached containers, reused callbacks and plain toast config"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 365.6,
+            "measured": 362.7,
+            "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
           }
         ]
       }
@@ -10491,7 +10563,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 198.1,
+        "ceiling": 199.3,
         "floor": 2,
         "history": [
           {
@@ -10774,6 +10846,12 @@
             "ceiling": 198.1,
             "measured": 195.99,
             "reason": "the expanded built AuroraToasts script and stylesheet"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 199.3,
+            "measured": 196.4,
+            "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
           }
         ]
       },
@@ -11055,7 +11133,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 111.1,
+        "ceiling": 112.4,
         "floor": 1.5,
         "history": [
           {
@@ -11314,11 +11392,17 @@
             "ceiling": 111.1,
             "measured": 109.51,
             "reason": "the expanded built AuroraToasts script and stylesheet"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 112.4,
+            "measured": 110,
+            "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
           }
         ]
       },
       "brotli": {
-        "ceiling": 92.9,
+        "ceiling": 93,
         "floor": 1.5,
         "history": [
           {
@@ -11547,12 +11631,18 @@
             "ceiling": 92.9,
             "measured": 91.05,
             "reason": "toast review and standalone project build path: lifecycle cleanup, callbacks, theme classes, editor error defaults and budget history rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 93,
+            "measured": 91.4,
+            "reason": "the dialog styles for the gallery, special-characters and anchors dialogs and the hidden AuroraBox panel close"
           }
         ]
       },
       "maxFiles": 2,
       "wire": {
-        "ceiling": 110.3,
+        "ceiling": 111.5,
         "floor": 0.1,
         "history": [
           {
@@ -11680,6 +11770,12 @@
             "ceiling": 110.3,
             "measured": 110.1,
             "reason": "the expanded built AuroraToasts script and stylesheet"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 111.5,
+            "measured": 110.5,
+            "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
           }
         ]
       }
@@ -11697,7 +11793,7 @@
         "plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
-        "ceiling": 150.6,
+        "ceiling": 151.1,
         "floor": 2,
         "history": [
           {
@@ -11980,11 +12076,17 @@
             "ceiling": 150.6,
             "measured": 148.48,
             "reason": "the expanded built AuroraToasts script and stylesheet"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 151.1,
+            "measured": 148.83,
+            "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
           }
         ]
       },
       "brotli": {
-        "ceiling": 127.9,
+        "ceiling": 128.9,
         "floor": 2,
         "history": [
           {
@@ -12243,12 +12345,18 @@
             "ceiling": 127.9,
             "measured": 125.76,
             "reason": "the expanded built AuroraToasts script and stylesheet"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 128.9,
+            "measured": 126,
+            "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
           }
         ]
       },
       "maxFiles": 10,
       "wire": {
-        "ceiling": 151.3,
+        "ceiling": 152.6,
         "floor": 0.1,
         "history": [
           {
@@ -12412,6 +12520,12 @@
             "ceiling": 151.3,
             "measured": 151.12,
             "reason": "the expanded built AuroraToasts script and stylesheet"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 152.6,
+            "measured": 151.6,
+            "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
           }
         ]
       }
@@ -12421,11 +12535,11 @@
     "maxMB": 4,
     "maxFiles": 330,
     "pluginPages": {
-      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, 143 KB for the toast follow-up batch, and 144 KB for the next toast follow-ups: editor controls, callbacks, order, card variables, touch actions, line breaks and the ESM Toastr entry, and 147 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, and to 148 KB for the built AuroraToasts files.",
+      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, 143 KB for the toast follow-up batch, and 144 KB for the next toast follow-ups: editor controls, callbacks, order, card variables, touch actions, line breaks and the ESM Toastr entry, 147 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 148 KB for the built AuroraToasts files, and to 149 KB for the seven new authoring plugins and their dialog and content styles.",
       "maxPageKB": 12.3,
-      "maxTotalKB": 695,
+      "maxTotalKB": 770,
       "maxFiles": 6,
-      "wireKB": 148
+      "wireKB": 149
     },
     "pages": {
       "docs.html": {
@@ -12559,7 +12673,7 @@
       },
       "api.html": {
         "htmlKB": {
-          "ceiling": 142.3,
+          "ceiling": 143.4,
           "floor": 0.5,
           "history": [
             {
@@ -12909,13 +13023,19 @@
               "ceiling": 142.3,
               "measured": 141.21,
               "reason": "toast follow-up features: shared hubs, late promise guards, history snapshots, container cleanup and callbacks"
+            },
+            {
+              "date": "2026-12-18",
+              "ceiling": 143.4,
+              "measured": 142.78,
+              "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
             }
           ]
         }
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 209,
+          "ceiling": 213.3,
           "floor": 0.5,
           "history": [
             {
@@ -13427,6 +13547,12 @@
               "ceiling": 209,
               "measured": 208.07,
               "reason": "toast split follow-up documentation adds the static export and package notes"
+            },
+            {
+              "date": "2026-12-18",
+              "ceiling": 213.3,
+              "measured": 211.9,
+              "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
             }
           ]
         }
@@ -13717,7 +13843,7 @@
       },
       "plugins.html": {
         "htmlKB": {
-          "ceiling": 31,
+          "ceiling": 33,
           "floor": 0.2,
           "history": [
             {
@@ -13827,6 +13953,12 @@
               "ceiling": 31,
               "measured": 30.23,
               "reason": "the authoring example is listed with the plugin pages"
+            },
+            {
+              "date": "2026-12-18",
+              "ceiling": 33,
+              "measured": 32.62,
+              "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
             }
           ]
         }
@@ -14133,7 +14265,7 @@
       },
       "builder.html": {
         "htmlKB": {
-          "ceiling": 30,
+          "ceiling": 31.8,
           "floor": 0.2,
           "history": [
             {
@@ -14213,12 +14345,18 @@
               "ceiling": 30,
               "measured": 29.13,
               "reason": "the builder gained a preset row"
+            },
+            {
+              "date": "2026-12-18",
+              "ceiling": 31.8,
+              "measured": 31.07,
+              "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
             }
           ]
         },
         "maxFiles": 3,
-        "wireKB": 19,
-        "$comment": "The compressed page and its request overhead stay under 19 KB; the builder page grew to 18.9 KB with the larger built AuroraToasts stylesheet."
+        "wireKB": 19.5,
+        "$comment": "The compressed page and its request overhead stay under 19.5 KB; the builder page grew to 19.1 KB with the seven new plugins in its groups."
       },
       "features.html": {
         "htmlKB": {
@@ -14512,7 +14650,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 341.5,
+          "ceiling": 341.7,
           "floor": 0.5,
           "history": [
             {
@@ -15294,6 +15432,12 @@
               "ceiling": 341.5,
               "measured": 340.1,
               "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+            },
+            {
+              "date": "2026-12-18",
+              "ceiling": 341.7,
+              "measured": 341.11,
+              "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
             }
           ]
         }
@@ -15636,7 +15780,7 @@
       },
       "plugin-reference.html": {
         "htmlKB": {
-          "ceiling": 162.6,
+          "ceiling": 170.5,
           "floor": 0.5,
           "history": [
             {
@@ -15842,6 +15986,12 @@
               "ceiling": 162.6,
               "measured": 162.1,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-18",
+              "ceiling": 170.5,
+              "measured": 169.1,
+              "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
             }
           ]
         }
@@ -16439,7 +16589,7 @@
     },
     "docs/PLUGIN-REFERENCE.md": {
       "raw": {
-        "ceiling": 122.5,
+        "ceiling": 128.4,
         "floor": 1.5,
         "history": [
           {
@@ -16621,6 +16771,12 @@
             "ceiling": 122.5,
             "measured": 121,
             "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 128.4,
+            "measured": 126,
+            "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
           }
         ]
       }
@@ -16631,16 +16787,16 @@
     "maxEachKB": 47,
     "growthKB": 2,
     "maxEachBrotliKB": 12.5,
-    "totalMinifiedKB": 492,
-    "totalBrotliKB": 158
+    "totalMinifiedKB": 524,
+    "totalBrotliKB": 168
   },
   "pack": {
-    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups, and to 445 files for the lorem ipsum plugin, its icon and its page. It moved to 11.8 MB for the toast live region, its check and the theme tokens, to 11.9 MB when the toast project moved to vendors/aurora-toasts (its script, stylesheet, types, module entry, manifest and README are shipped with the package), and to 455 files for the authoring follow-ups: citation locators, a chart that can be edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel, the folded email note, the example page with every dialog and the two checks for a narrow screen and a phone. It moved to 12.1 MB for the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified standalone files, to 12.2 MB for the Toasts 1.2.0 integration, and to 12.4 MB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch.",
+    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups, and to 445 files for the lorem ipsum plugin, its icon and its page. It moved to 11.8 MB for the toast live region, its check and the theme tokens, to 11.9 MB when the toast project moved to vendors/aurora-toasts (its script, stylesheet, types, module entry, manifest and README are shipped with the package), and to 455 files for the authoring follow-ups: citation locators, a chart that can be edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel, the folded email note, the example page with every dialog and the two checks for a narrow screen and a phone. It moved to 12.1 MB for the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified standalone files, to 12.2 MB for the Toasts 1.2.0 integration, to 12.4 MB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, and to 12.5 MB and 480 files for the seven new authoring plugins and their documentation.",
     "maxPackedRatio": 0.3,
     "maxRatioSlack": 0.03,
-    "maxUnpackedMB": 12.4,
+    "maxUnpackedMB": 12.5,
     "maxMapKB": 2850,
-    "maxFiles": 456
+    "maxFiles": 480
   },
   "history": {
     "maxGrowthBrotliBytes": 32768
@@ -16684,7 +16840,7 @@
   },
   "types": {
     "$comment": "index.d.ts, the declarations a TypeScript user downloads. One cap rather than a ceiling and a floor, because the file is too small for a floor to be a meaningful part of it; scripts/file-caps.mjs measures this and the files the `styles` and `icons` sections cap.",
-    "maxKB": 58.4,
+    "maxKB": 63,
     "history": [
       {
         "date": "2026-12-08",
@@ -16745,6 +16901,12 @@
         "maxKB": 58.4,
         "measured": 57.4,
         "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+      },
+      {
+        "date": "2026-12-18",
+        "maxKB": 63,
+        "measured": 62.01,
+        "reason": "the seven authoring plugin declarations and their options"
       }
     ]
   },

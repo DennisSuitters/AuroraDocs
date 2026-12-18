@@ -1,0 +1,27 @@
+/* Tabs content for a published page. The editor carries the same rules scoped to .aurora-editable
+   in dist/auroradocs.css; load this file where saved HTML is shown outside the editor. The radio
+   controls and labels switch panels with no script. */
+.ad-tabs {
+  position: relative; display: flex; flex-wrap: wrap; align-items: flex-start;
+  border: 1px solid var(--aurora-border, #d0d5dd); border-radius: 6px; margin: 10px 0; padding: 8px;
+}
+.ad-tab { display: contents; }
+.ad-tab > input[type="radio"] {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.ad-tab > label {
+  display: inline-block; padding: 4px 10px; margin: 0 4px 6px 0;
+  border: 1px solid var(--aurora-border, #d0d5dd); border-radius: 5px; cursor: pointer;
+}
+.ad-tab > input[type="radio"]:checked + label {
+  background: var(--aurora-accent, #4f46e5); border-color: var(--aurora-accent, #4f46e5); color: #fff;
+}
+.ad-tab > input[type="radio"]:focus-visible + label {
+  outline: 2px solid var(--aurora-accent, #4f46e5); outline-offset: 2px;
+}
+.ad-tab > .ad-tab-panel {
+  order: 1; flex: 1 0 100%; min-width: 0; display: none;
+  border-top: 1px solid var(--aurora-border, #d0d5dd); margin-top: 2px; padding-top: 6px;
+}
+.ad-tab > input[type="radio"]:checked ~ .ad-tab-panel { display: block; }
