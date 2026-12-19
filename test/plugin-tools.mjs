@@ -529,6 +529,67 @@ try {
       && JSON.stringify(printUi.stored) === JSON.stringify(printUi.afterSave),
     JSON.stringify({ initial: printUi.initial, linked: printUi.linked, after: printUi.afterSave, stored: printUi.stored }));
 
+  const printPreserve = await p.evaluate(async () => {
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const settings = {
+      pageSize: 'A5', margin: '12mm', footer: { left: 'FL', center: 'FC', right: 'FR' },
+      pageNumbers: true, title: false,
+      firstPage: { header: { left: 'First L', center: 'First C', right: 'First R' },
+        footer: 'First foot', pageNumbers: false },
+      evenPage: { header: { left: 'Even L', center: 'Even C', right: 'Even R' },
+        footer: { left: 'EF L', center: 'EF C', right: 'EF R' }, pageNumbers: false }
+    };
+    const save = (ed) => {
+      ed.openModal('print-layout', { title: 'printLayoutTitle' });
+      const box = document.querySelector('dialog[open]').querySelector('.aurora-dialog-box');
+      Array.from(box.querySelectorAll('button')).find((b) => /Save print layout/.test(b.textContent)).click();
+      return JSON.parse(JSON.stringify(ed.getPlugin('print-layout').options()));
+    };
+    async function roundTrip(id, extra, setup, editCenter) {
+      const pair = await window.makeAlt(Object.assign({
+        id: id, initialContent: '<p>Preserve</p>', plugins: ['print-layout']
+      }, extra));
+      const ed = pair.ed;
+      const api = ed.getPlugin('print-layout');
+      if (setup) setup(api);
+      const before = JSON.parse(JSON.stringify(api.options()));
+      const untouched = save(ed);
+      let edited = untouched;
+      if (editCenter) {
+        ed.openModal('print-layout', { title: 'printLayoutTitle' });
+        const box = document.querySelector('dialog[open]').querySelector('.aurora-dialog-box');
+        const inputs = Array.from(box.querySelectorAll('input[type="text"]'));
+        inputs[10].value = 'First C2';
+        Array.from(box.querySelectorAll('button')).find((b) => /Save print layout/.test(b.textContent)).click();
+        edited = JSON.parse(JSON.stringify(api.options()));
+      }
+      window.dropAlt(pair);
+      await wait(350);
+      return { before: before, untouched: untouched, edited: edited };
+    }
+    await wait(300);
+    const api = await roundTrip('print-preserve', {}, (api) => api.set(settings), true);
+    const core = await roundTrip('print-opt-core', { print: settings }, null, false);
+    const plugin = await roundTrip('print-opt-plugin', { pluginOptions: { printLayout: settings } }, null, false);
+    return { api: api, core: core, plugin: plugin };
+  });
+  const keepsOverrides = (o, center) => o.firstPage.header.left === 'First L'
+    && o.firstPage.header.center === center && o.firstPage.header.right === 'First R'
+    && o.firstPage.footer === 'First foot' && o.firstPage.pageNumbers === false
+    && o.evenPage.header.left === 'Even L' && o.evenPage.header.center === 'Even C'
+    && o.evenPage.header.right === 'Even R'
+    && o.evenPage.footer.left === 'EF L' && o.evenPage.footer.center === 'EF C'
+    && o.evenPage.footer.right === 'EF R' && o.evenPage.pageNumbers === false;
+  const samePrint = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  check('print layout dialog keeps hidden slots set through the API and options',
+    keepsOverrides(printPreserve.api.before, 'First C')
+      && samePrint(printPreserve.api.untouched, printPreserve.api.before)
+      && keepsOverrides(printPreserve.api.edited, 'First C2')
+      && ['core', 'plugin'].every((key) =>
+        samePrint(printPreserve[key].untouched, printPreserve[key].before)
+          && keepsOverrides(printPreserve[key].untouched, 'First C')),
+    JSON.stringify(printPreserve));
+
   // 9. Document index: custom heading, stale detection and the dialog hint.
   const indexExtra = await p.evaluate(async () => {
     const pair = await window.makeAlt({

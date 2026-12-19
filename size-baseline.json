@@ -10,25 +10,25 @@
   },
   "artifacts": {
     "dist/auroradocs.min.js": {
-      "raw": 351582,
-      "gzip": 99424,
-      "gzip6": 99837,
-      "brotli": 82251,
-      "brotli9": 88605
+      "raw": 352171,
+      "gzip": 99664,
+      "gzip6": 100075,
+      "brotli": 82379,
+      "brotli9": 88796
     },
     "dist/auroradocs.lite.min.js": {
-      "raw": 333652,
-      "gzip": 94688,
-      "gzip6": 95063,
-      "brotli": 78382,
-      "brotli9": 84447
+      "raw": 334241,
+      "gzip": 94927,
+      "gzip6": 95300,
+      "brotli": 78629,
+      "brotli9": 84655
     },
     "dist/auroradocs.full.min.js": {
-      "raw": 897956,
-      "gzip": 260321,
-      "gzip6": 261231,
-      "brotli": 207201,
-      "brotli9": 223884
+      "raw": 898821,
+      "gzip": 260631,
+      "gzip6": 261540,
+      "brotli": 207472,
+      "brotli9": 224115
     },
     "dist/auroradocs.min.css": {
       "raw": 120690,
@@ -38,51 +38,51 @@
       "brotli9": 17758
     },
     "dist/auroradocs.js": {
-      "raw": 668741,
-      "gzip": 179270,
-      "gzip6": 179886,
-      "brotli": 144948,
-      "brotli9": 158218
+      "raw": 670226,
+      "gzip": 179655,
+      "gzip6": 180267,
+      "brotli": 145237,
+      "brotli9": 158522
     },
     "dist/auroradocs.esm.js": {
-      "raw": 668688,
-      "gzip": 179259,
-      "gzip6": 179878,
-      "brotli": 144944,
-      "brotli9": 158223
+      "raw": 670173,
+      "gzip": 179642,
+      "gzip6": 180257,
+      "brotli": 145198,
+      "brotli9": 158534
     },
     "dist/auroradocs.lite.js": {
-      "raw": 634338,
-      "gzip": 171272,
-      "gzip6": 171818,
-      "brotli": 138574,
-      "brotli9": 151171
+      "raw": 635823,
+      "gzip": 171651,
+      "gzip6": 172202,
+      "brotli": 138922,
+      "brotli9": 151508
     },
     "dist/auroradocs.full.js": {
-      "raw": 1733441,
-      "gzip": 450219,
-      "gzip6": 452141,
-      "brotli": 345849,
-      "brotli9": 381686
+      "raw": 1735837,
+      "gzip": 450812,
+      "gzip6": 452736,
+      "brotli": 346523,
+      "brotli9": 382251
     }
   },
   "modules": {
-    "js/auroradocs.js": 22836,
-    "js/aurora-sanitize.js": 2650,
-    "js/aurora-format.js": 2396,
-    "js/aurora-tables.js": 3175,
-    "js/aurora-col-resize.js": 704,
-    "js/aurora-search.js": 1360,
-    "js/aurora-wordcount.js": 148,
-    "js/aurora-image-resize.js": 1333,
-    "js/aurora-image-slots.js": 736,
-    "js/aurora-alt-prompt.js": 487,
-    "js/aurora-ui.js": 18382,
-    "js/aurora-modals.js": 7154,
-    "js/aurora-commands.js": 1036,
-    "js/aurora-extras.js": 11774,
-    "js/aurora-field.js": 471,
-    "js/aurora-diff.js": 435
+    "js/auroradocs.js": 22906,
+    "js/aurora-sanitize.js": 2626,
+    "js/aurora-format.js": 2350,
+    "js/aurora-tables.js": 3313,
+    "js/aurora-col-resize.js": 759,
+    "js/aurora-search.js": 1366,
+    "js/aurora-wordcount.js": 345,
+    "js/aurora-image-resize.js": 1371,
+    "js/aurora-image-slots.js": 710,
+    "js/aurora-alt-prompt.js": 510,
+    "js/aurora-ui.js": 18471,
+    "js/aurora-modals.js": 7241,
+    "js/aurora-commands.js": 1066,
+    "js/aurora-extras.js": 11996,
+    "js/aurora-field.js": 504,
+    "js/aurora-diff.js": 497
   },
   "plugins": {
     "a11y-check/aurora-a11y-check.js": {
@@ -316,9 +316,9 @@
       "brotli": 1243
     },
     "print-layout/aurora-print-layout.js": {
-      "minified": 8649,
-      "gzip": 2895,
-      "brotli": 2608
+      "minified": 8925,
+      "gzip": 2984,
+      "brotli": 2673
     },
     "publish-queue/aurora-publish-queue.js": {
       "minified": 24239,
@@ -429,25 +429,25 @@
   "pages": {
     "playground.html": {
       "files": 35,
-      "raw": 712729,
-      "gzip": 207480,
-      "brotli": 177006
+      "raw": 713318,
+      "gzip": 207720,
+      "brotli": 177134
     }
   },
   "configs": {
     "core": {
       "files": 2,
-      "raw": 472272,
-      "gzip": 118927,
-      "brotli": 98865,
-      "wire": 119527
+      "raw": 472861,
+      "gzip": 119167,
+      "brotli": 98993,
+      "wire": 119767
     },
     "common": {
       "files": 9,
-      "raw": 590433,
-      "gzip": 158830,
-      "brotli": 134347,
-      "wire": 161530
+      "raw": 591022,
+      "gzip": 159070,
+      "brotli": 134475,
+      "wire": 161770
     }
   }
 }

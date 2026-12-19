@@ -148,10 +148,10 @@ instead of the `js/aurora-*.js` list above, then add the plugins you use. See [B
 
 Two more bundles cover the common cases:
 
-- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (876.9 KB, 254.2 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
+- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (877.8 KB, 254.5 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
   [builder.html](builder.html) shows the real size of each plugin and copies the script tags for
   just the set you choose.
-- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (325.8 KB, 92.5 KB gzip, against 97.1 KB for the full core). Tables already in the content still load, sanitise
+- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (326.4 KB, 92.7 KB gzip, against 97.3 KB for the full core). Tables already in the content still load, sanitise
   and save; the table button and dialog are simply absent.
 
 ### Loading plugins without script tags
@@ -574,7 +574,7 @@ policy needs to allow more only for what your content and plugins use:
 | Directive | Needed for |
 |---|---|
 | `script-src 'self'` | The core and the plugins. No inline script is generated. |
-| `style-src 'self' 'unsafe-inline'` | Only if saved content carries `style="…"` attributes, which the sanitiser keeps. Add it when your writers paste styled HTML. |
+| `style-src 'self' 'unsafe-inline'` | Saved `style="…"` attributes, which the sanitiser keeps, and the print and preview document's inline stylesheet. Add it when your writers paste styled HTML or you use print preview. |
 | `img-src 'self' data: https:` | Dropped and pasted images are `data:` URLs until they are uploaded; remote images need their host. |
 | `frame-src https://www.youtube.com` | YouTube embeds that arrive from pasted content or the file manager. |
 | `connect-src 'self' https://nominatim.openstreetmap.org` | The map plugin's place search. The link checker needs the hosts it checks. |

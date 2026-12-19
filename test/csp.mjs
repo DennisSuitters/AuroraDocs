@@ -57,6 +57,7 @@ try {
     const e = await AuroraDocs.create('#host', {
       initialContent: '<p>Policy</p>', iconPath: '/icons/', langPath: '/lang/'
     });
+    window.ed = e;
     e.focus();
     const range = document.createRange();
     range.selectNodeContents(e.editable.querySelector('p'));
@@ -106,6 +107,61 @@ try {
   check("the editor also boots with style-src 'self' alone", strictResult.ready);
   check("its own UI raises no style-src violation", strictResult.violations.length === 0, strictResult.violations.slice(0, 2).join(' | '));
   check("the image handles appear with style-src 'self' alone", strictResult.overlay && strictResult.handles === 2 && strictResult.visible && strictResult.display !== 'none', JSON.stringify(strictResult));
+
+  // Print windows from a CSP page inherit the policy, so each document must carry no inline
+  // script or handler and the opener lays out the pages itself.
+  await p.evaluate(() => {
+    window.ed.options.print = { pageSize: 'A4', margin: '15mm', header: 'Head {title}',
+      footer: 'Foot', pageNumbers: true, title: false };
+    window.ed.setHTML('<p>Policy page one</p><hr class="page-break"><p>Policy page two</p>');
+    [['csp-preview', 'Preview', () => window.ed.printPreview()],
+      ['csp-print', 'Print', () => window.ed.print()]].forEach((item) => {
+      const btn = document.createElement('button');
+      btn.id = item[0]; btn.type = 'button'; btn.textContent = item[1];
+      btn.addEventListener('click', item[2]);
+      document.body.appendChild(btn);
+    });
+  });
+  const openCspWindow = async (id) => {
+    const popupPromise = p.waitForEvent('popup');
+    await p.click('#' + id);
+    const win = await popupPromise;
+    const errors = [];
+    win.on('pageerror', (e) => errors.push(e.message));
+    await win.waitForFunction(() => {
+      const pages = document.querySelectorAll('.print-page').length;
+      return pages >= 2 && document.querySelectorAll('.print-page-number').length === pages;
+    }, null, { timeout: 8000 });
+    const info = await win.evaluate(() => ({
+      pages: document.querySelectorAll('.print-page').length,
+      numbers: [...document.querySelectorAll('.print-page-number')].map((el) => el.textContent.trim()),
+      headers: [...document.querySelectorAll('.print-page .running-top')].map((el) => el.textContent.trim()),
+      inlineScripts: document.querySelectorAll('script').length,
+      inlineHandlers: /onclick=/i.test(document.body.innerHTML),
+      openerNull: window.opener === null,
+      previewBar: !!document.querySelector('.preview-bar')
+    }));
+    return { win: win, info: info, errors: errors };
+  };
+  const cspPrintOk = (item) => item.info.pages >= 2 && item.info.inlineScripts === 0
+    && !item.info.inlineHandlers && item.info.openerNull && item.errors.length === 0
+    && item.info.numbers.every((label, i) => label === 'Page ' + (i + 1) + ' of ' + item.info.pages)
+    && item.info.headers.every((text) => /^Head /.test(text));
+
+  const preview = await openCspWindow('csp-preview');
+  await preview.win.evaluate(() => { window.__printCalls = 0; window.print = function () { window.__printCalls++; }; });
+  await preview.win.click('#print-preview-button');
+  const printClicks = await preview.win.evaluate(() => window.__printCalls);
+  await preview.win.close();
+  check('print preview works under the documented CSP with no inline script',
+    cspPrintOk(preview) && printClicks === 1,
+    JSON.stringify({ preview: preview.info, clicks: printClicks, errors: preview.errors }));
+
+  const printWin = await openCspWindow('csp-print');
+  await printWin.win.close();
+  check('print works under the documented CSP with no inline script',
+    cspPrintOk(printWin) && !printWin.info.previewBar,
+    JSON.stringify({ print: printWin.info, errors: printWin.errors }));
 } finally {
   try { fs.unlinkSync(pageFile); } catch (e) {}
   await b.close();

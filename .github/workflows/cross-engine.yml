@@ -61,7 +61,7 @@ jobs:
       - name: ${{ matrix.engine }}
         run: |
           AD_BROWSER=${{ matrix.engine }} node test/cross-browser.mjs
-          if [ "${{ matrix.engine }}" = "firefox" ]; then node test/print-preview-firefox.mjs; fi
+          AD_BROWSER=${{ matrix.engine }} node test/print-preview.mjs
           # The cascade-layer contract is engine-independent, so the same field fixture runs here.
           AD_BROWSER=${{ matrix.engine }} node test/css-isolation.mjs
         env:

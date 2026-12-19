@@ -335,7 +335,7 @@ would have to strip.
 | `header` | browser default | Running header text or `{ left, center, right }`; `{title}`, `{date}`, `{url}` and `{author}` are replaced. |
 | `footer` | browser default | Running footer text or `{ left, center, right }` with the same placeholders. |
 | `pageNumbers` | browser default | Print page numbers on every page. |
-| `pageNumberFormat` | `'Page {page} of {pages}'` | Page number template; `{page}`, `{pages}` and `{total}` are replaced. |
+| `pageNumberFormat` | `'Page {page} of {pages}'` | Page number template; `{page}`, `{pages}` and `{total}` are replaced. `{pages}` and `{total}` both show the last page number, including `pageNumberStart`. |
 | `pageNumberStart` | `1` | Number printed on the first page. |
 | `firstPage` | `null` | Overrides for page 1: `{ header, footer, pageNumbers }`. |
 | `evenPage` | `null` | Overrides for even pages: `{ header, footer, pageNumbers }`. |
@@ -343,8 +343,10 @@ would have to strip.
 | `title` | `true` | Print the document title in the header when no header is set. |
 
 When page numbers, a header, a footer, `firstPage` or `evenPage` asks for page decoration, the print
-document lays the content into page boxes. Chrome ignores `@page` margin boxes, so this is what
-shows page numbers and placed headers and footers there. The paginator splits long paragraphs,
+document lays the content into page boxes and draws page numbers and placed headers and footers in
+every browser. The editor lays out the document itself with no inline script, so the preview works
+under the documented Content Security Policy, follows the editor's text direction, and scales the
+pages to a narrow window on screen while print keeps the paper size. The paginator splits long paragraphs,
 lists, code blocks, block quotes and tables, keeps headings with the next block, keeps figures
 and small blocks together where they fit, scales oversized images and media to the page, preserves
 ordered-list numbering, keeps IDs unique on cloned fragments and honors page-break controls:
