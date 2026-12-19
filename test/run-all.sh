@@ -433,6 +433,7 @@ run offline              node offline.mjs
 run server-render        node server-render.mjs
 run print-page           node print-page.mjs
 run print-layout-pdf     node print-layout-pdf.mjs
+run print-preview-firefox node print-preview-firefox.mjs
 run web-component        node web-component.mjs
 run trusted-types        node trusted-types.mjs
 run i18n-preflight       node i18n-preflight.mjs

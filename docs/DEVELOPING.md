@@ -53,6 +53,8 @@ run stops rather than testing another server. The harness also verifies the serv
 folder before trusting 100+ checks to it. Chromium is required for the browser checks; Firefox and
 WebKit coverage lives in `test/cross-browser.mjs` (`AD_BROWSER=firefox|webkit`) and in CI, where
 those two legs run on merges to the default branch and on a pull request labelled `cross-browser`.
+The Firefox leg also runs `test/print-preview-firefox.mjs`, which opens the print preview document
+and checks its page boxes, repeated headers and page numbers; it skips when Firefox is not installed.
 
 `npm test -- --only markdown` filters by name and `-- --jobs 4` runs four at a time (the PHP check
 holding port 8771 runs alone, and so do the checks that write `dist/`). Neither writes timing or outcome history: only a full serial run
