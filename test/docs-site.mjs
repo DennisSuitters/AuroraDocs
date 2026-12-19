@@ -374,9 +374,6 @@ const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bi
 const p = await b.newPage({ viewport: { width: 1100, height: 800 } });
 const errs = [];
 p.on('pageerror', (e) => errs.push(e.message));
-// The footnote command asks for its text with window.prompt(); answer it so the demo can insert
-// the footnote instead of being auto-dismissed.
-p.on('dialog', (dialog) => dialog.accept('A footnote from the demo').catch(() => {}));
 for (const target of TARGETS) {
   await p.goto(BASE + '/' + target, { waitUntil: 'load' });
   const h1 = (await p.textContent('h1')) || '';
