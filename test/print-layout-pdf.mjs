@@ -18,6 +18,9 @@ const check = (name, pass, detail) => {
 
 const core = ['auroradocs.js', 'aurora-format.js', 'aurora-sanitize.js', 'aurora-tables.js',
   'aurora-col-resize.js', 'aurora-ui.js', 'aurora-modals.js', 'aurora-commands.js', 'aurora-extras.js'];
+const tallSvgFile = path.join(ROOT, '_print-tall-test.svg');
+fs.writeFileSync(tallSvgFile, '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="4000" viewBox="0 0 200 4000">'
+  + '<rect width="200" height="4000" fill="#0aa"/></svg>');
 const pageFile = path.join(ROOT, '_print-layout-pdf-test.html');
 fs.writeFileSync(pageFile, '<!doctype html><html lang="en"><head><meta charset="utf-8">'
   + '<title>Print layout PDF</title><link rel="stylesheet" href="/css/auroradocs.css"></head><body>'
@@ -205,10 +208,25 @@ try {
 
   // Focused paginator cases: a long paragraph, a long list, a long table and a landscape page.
   const paraWords = Array.from({ length: 900 }, (_, i) => 'P' + String(i + 1).padStart(4, '0'));
+  const tallItemWords = Array.from({ length: 900 }, (_, i) => 'L' + String(i + 1).padStart(4, '0'));
+  const tallRowWords = Array.from({ length: 900 }, (_, i) => 'R' + String(i + 1).padStart(4, '0'));
   const listItems = Array.from({ length: 100 }, (_, i) => 'ITEM-' + String(i + 1).padStart(3, '0'));
   const tableRows = Array.from({ length: 90 }, (_, i) => ({
     code: 'ROW-' + String(i + 1).padStart(3, '0'), value: 'Value ' + (i + 1)
   }));
+  const cjkText = Array.from({ length: 1200 }, (_, i) => String.fromCharCode(0x4e00 + (i % 200))).join('');
+  const longToken = 'https://example.com/' + 'abcdefghij'.repeat(350);
+  const orderedWords = Array.from({ length: 700 }, (_, i) => 'O' + String(i + 1).padStart(4, '0'));
+  const complexWords = Array.from({ length: 500 }, (_, i) => 'C' + String(i + 1).padStart(4, '0'));
+  const quoteWords = Array.from({ length: 500 }, (_, i) => 'Q' + String(i + 1).padStart(4, '0'));
+  const codeLines = Array.from({ length: 140 }, (_, i) => 'LINE-' + String(i + 1).padStart(3, '0') + ' const value = ' + i + ';').join('\n');
+  const headingBody = Array.from({ length: 18 }, (_, i) => '<p>Filler line ' + i + '.</p>').join('')
+    + '<h2>Kept heading</h2><p>' + paraWords.join(' ') + '</p>'
+    + '<figure><img src="plugins/media-library/content/shape-teal.svg" alt="Shape" width="400" height="200">'
+    + '<figcaption>Kept caption</figcaption></figure>';
+  const slotBody = '<p>' + paraWords.concat(paraWords).join(' ') + '</p>';
+  const largeBody = Array.from({ length: 260 }, (_, i) =>
+    '<p>Large paragraph ' + i + ' with enough words to fill a printed line and check the paginator timing budget.</p>').join('');
   const baseConfig = {
     pageSize: 'A4', margin: '15mm', header: 'Top {title}', footer: 'Bottom',
     pageNumbers: true, title: false
@@ -217,13 +235,64 @@ try {
     { name: 'paragraph', body: '<p>' + paraWords.join(' ') + '</p>', config: baseConfig },
     { name: 'list', body: '<ul>' + listItems.map((item) => '<li>' + item + '</li>').join('') + '</ul>',
       config: baseConfig },
+    { name: 'tall-item',
+      body: '<ul><li>' + tallItemWords.join(' ') + '</li><li>Second item</li></ul>',
+      config: baseConfig },
+    { name: 'tall-row',
+      body: '<table><thead><tr><th>Code</th><th>Note</th></tr></thead><tbody>'
+        + '<tr><td>ROWCODE</td><td>' + tallRowWords.join(' ') + '</td></tr>'
+        + '</tbody></table>',
+      config: baseConfig },
     { name: 'table',
       body: '<table><thead><tr><th>Code</th><th>Value</th></tr></thead><tbody>'
         + tableRows.map((row) => '<tr><td>' + row.code + '</td><td>' + row.value + '</td></tr>').join('')
         + '</tbody></table>',
       config: baseConfig },
     { name: 'landscape', body: '<p>Landscape page check</p>',
-      config: Object.assign({}, baseConfig, { pageSize: 'A4 landscape' }) }
+      config: Object.assign({}, baseConfig, { pageSize: 'A4 landscape' }) },
+    { name: 'headings', body: headingBody, config: baseConfig },
+    { name: 'cjk', body: '<p>' + cjkText + '</p><p>' + longToken + '</p>', config: baseConfig },
+    { name: 'ordered',
+      body: '<ol start="5"><li>' + orderedWords.join(' ') + '</li><li>Second ordered</li>'
+        + '<li value="12">Third valued</li></ol>',
+      config: baseConfig },
+    { name: 'tall-image',
+      body: '<figure><img src="_print-tall-test.svg" alt="Tall picture" width="200" height="4000">'
+        + '<figcaption>Tall caption</figcaption></figure>',
+      config: baseConfig },
+    { name: 'complex-table',
+      body: '<table><caption>Cap</caption><thead><tr><th>A</th><th>B</th></tr></thead><tbody>'
+        + '<tr><td rowspan="2">ROWCODE</td><td><p>' + complexWords.join(' ') + '</p>'
+        + '<p>Second paragraph in cell</p></td></tr><tr><td>Next row</td></tr>'
+        + '</tbody><tfoot><tr><td>Foot</td><td>Total</td></tr></tfoot></table>',
+      config: baseConfig },
+    { name: 'code-quote',
+      body: '<pre>' + codeLines + '</pre><blockquote><p>' + quoteWords.join(' ') + '</p></blockquote>',
+      config: baseConfig },
+    { name: 'ids',
+      body: '<table id="tbl-id"><thead><tr><th>Code</th><th>Value</th></tr></thead><tbody>'
+        + tableRows.map((row) => '<tr><td>' + row.code + '</td><td>' + row.value + '</td></tr>').join('')
+        + '</tbody></table><p><a href="#tbl-id">Jump</a></p>',
+      config: baseConfig },
+    { name: 'no-pager', body: '<p>Plain print</p>',
+      config: Object.assign({}, baseConfig, { pageNumbers: false, header: '', footer: '', pageSize: 'auto' }) },
+    { name: 'auto-paper', body: '<p>Auto paper check</p>',
+      config: Object.assign({}, baseConfig, { pageSize: 'auto' }) },
+    { name: 'header-no-numbers', body: '<p>' + paraWords.join(' ') + '</p>',
+      config: Object.assign({}, baseConfig, { pageNumbers: false, header: 'Head only', footer: 'Foot only' }) },
+    { name: 'breaks',
+      body: '<p>One</p><p class="page-break-before">Two</p><p>Three</p>'
+        + '<p style="break-after:page">Four</p><p>Five</p><p data-page-break="before">Six</p>',
+      config: baseConfig },
+    { name: 'large', body: largeBody, config: baseConfig },
+    { name: 'slots', body: slotBody,
+      config: Object.assign({}, baseConfig, {
+        header: { left: 'Left {title}', center: 'Center', right: 'Right' },
+        footer: { left: 'FL', center: 'FC', right: 'FR' },
+        firstPage: { header: 'First header', footer: 'First footer', pageNumbers: false },
+        evenPage: { header: 'Even header' },
+        pageNumberFormat: 'Sheet {page} / {pages}', pageNumberStart: 4, author: 'Ada Lovelace'
+      }) }
   ];
   await p.emulateMedia({ media: 'screen' });
   await p.goto(BASE + '/_print-layout-pdf-test.html', { waitUntil: 'load' });
@@ -255,9 +324,14 @@ try {
     await p.setContent(html, { waitUntil: 'load' });
     await p.emulateMedia({ media: 'print' });
     await p.waitForTimeout(120);
+    await p.waitForFunction(() => [...document.images].every((img) => img.complete), null, { timeout: 5000 }).catch(() => {});
     return p.evaluate(() => {
       const pages = [...document.querySelectorAll('.print-page')];
       const bodies = [...document.querySelectorAll('.print-page-body')];
+      const slot = (el, cls) => {
+        const part = el && el.querySelector('.' + cls);
+        return part ? part.textContent.trim() : '';
+      };
       return {
         pageCount: pages.length,
         sizes: pages.map((el) => {
@@ -270,12 +344,54 @@ try {
         lists: [...document.querySelectorAll('.print-page-body ul')]
           .map((ul) => [...ul.querySelectorAll('li')].map((li) => li.textContent.trim())),
         listItems: [...document.querySelectorAll('.print-page-body li')].map((li) => li.textContent.trim()),
+        orderedLists: [...document.querySelectorAll('.print-page-body ol')].map((ol) => ({
+          start: ol.getAttribute('start'),
+          items: [...ol.children].filter((el) => el.tagName === 'LI').map((li) => ({
+            text: li.textContent.trim(),
+            hidden: /list-style\s*:\s*none/i.test(li.getAttribute('style') || ''),
+            value: li.getAttribute('value')
+          }))
+        })),
         tables: [...document.querySelectorAll('.print-page-body table')].map((table) => ({
           heads: [...table.querySelectorAll('thead th')].map((th) => th.textContent.trim()),
+          captions: [...table.querySelectorAll('caption')].map((c) => c.textContent.trim()),
+          feet: [...table.querySelectorAll('tfoot tr')].map((tr) => [...tr.children].map((c) => c.textContent.trim()).join('|')),
           rows: [...table.querySelectorAll('tbody tr')].map((tr) => {
             const cell = tr.querySelector('td');
             return cell ? cell.textContent.trim() : '';
           })
+        })),
+        tableCells: [...document.querySelectorAll('.print-page-body tbody tr')]
+          .map((tr) => [...tr.children].map((cell) => cell.textContent.trim())),
+        allTableRows: [...document.querySelectorAll('.print-page-body tr')].length,
+        tbodyRows: [...document.querySelectorAll('.print-page-body tbody tr')].length,
+        orphanTableRows: [...document.querySelectorAll('.print-page-body tr')]
+          .filter((tr) => !tr.closest('table') || !tr.closest('thead,tbody,tfoot')).length,
+        headings: [...document.querySelectorAll('.print-page-body h1,.print-page-body h2,.print-page-body h3,.print-page-body h4,.print-page-body h5,.print-page-body h6')]
+          .map((h) => {
+            const body = h.closest('.print-page-body');
+            const next = h.nextElementSibling;
+            return { text: h.textContent.trim(), hasNextSamePage: !!(next && next.closest('.print-page-body') === body),
+              endsPage: body && body.lastElementChild === h };
+          }),
+        pres: [...document.querySelectorAll('.print-page-body pre')].map((el) => el.textContent),
+        blockquotes: [...document.querySelectorAll('.print-page-body blockquote')].map((el) => el.textContent.trim()),
+        figures: [...document.querySelectorAll('.print-page-body figure')].map((fig) => ({
+          captionSame: [...fig.querySelectorAll('figcaption')].every((cap) => cap.closest('.print-page-body') === fig.closest('.print-page-body')),
+          imageHeight: Math.round((fig.querySelector('img') || fig).getBoundingClientRect().height)
+        })),
+        ids: [...document.querySelectorAll('.print-page-body [id]')].map((el) => el.id),
+        pageText: bodies.map((body) => [...body.querySelectorAll('p')].map((p) => p.textContent.trim()).join(' ')),
+        pageInfo: pages.map((el) => ({
+          label: el.getAttribute('aria-label') || '',
+          top: (el.querySelector('.running-top') || {}).textContent || '',
+          bottom: (el.querySelector('.running-bottom') || {}).textContent || '',
+          topLeft: slot(el.querySelector('.running-top'), 'print-slot-left'),
+          topCenter: slot(el.querySelector('.running-top'), 'print-slot-center'),
+          topRight: slot(el.querySelector('.running-top'), 'print-slot-right'),
+          bottomLeft: slot(el.querySelector('.running-bottom'), 'print-slot-left'),
+          bottomCenter: slot(el.querySelector('.running-bottom'), 'print-slot-center'),
+          bottomRight: slot(el.querySelector('.running-bottom'), 'print-slot-right')
         })),
         pageRule: (document.getElementById('print-page-rule') || {}).textContent || ''
       };
@@ -291,6 +407,7 @@ try {
       pages: pdfPages ? Number(pdfPages[1]) : 0,
       w: pdfSize ? Number(pdfSize[1]) : 0,
       h: pdfSize ? Number(pdfSize[2]) : 0,
+      info: pdfInfo,
       text: pdfText
     };
   };
@@ -334,6 +451,49 @@ try {
       rows: flatRows.length, expected: tableRows.length,
       heads: table.tables.map((part) => part.heads), overflow: table.overflow }));
 
+  const tallItem = await show(docs['tall-item']);
+  const tallItemPdf = await printPdf();
+  const tallItemTokens = tallItem.listItems.join(' ').trim().split(/\s+/).filter(Boolean);
+  const expectedTallItemTokens = tallItemWords.concat(['Second', 'item']);
+  check('a list item taller than a page splits inside its list wrapper',
+    tallItem.pageCount >= 2 && tallItem.lists.length >= 2
+      && tallItem.lists.every((items) => items.length > 0)
+      && tallItem.lists.flat().length === tallItem.listItems.length
+      && tallItem.overflow.every((n) => n <= 1)
+      && tallItemTokens.length === expectedTallItemTokens.length
+      && tallItemTokens.every((word, i) => word === expectedTallItemTokens[i])
+      && tallItemPdf.pages === tallItem.pageCount
+      && tallItemPdf.text.includes(tallItemWords[0])
+      && tallItemPdf.text.includes(tallItemWords[tallItemWords.length - 1])
+      && tallItemPdf.text.includes('Second item'),
+    JSON.stringify({ pages: tallItem.pageCount, pdfPages: tallItemPdf.pages,
+      lists: tallItem.lists.length, items: tallItem.listItems.length,
+      wrapped: tallItem.lists.flat().length, tokens: tallItemTokens.length,
+      expected: expectedTallItemTokens.length, overflow: tallItem.overflow }));
+
+  const tallRow = await show(docs['tall-row']);
+  const tallRowPdf = await printPdf();
+  const tallRowTokens = tallRow.tableCells.map((cells) => cells[1] || '')
+    .join(' ').trim().split(/\s+/).filter(Boolean);
+  check('a table row taller than a page splits inside its table wrapper',
+    tallRow.pageCount >= 2 && tallRow.tables.length >= 2
+      && tallRow.tables.every((part) => part.heads.join('|') === 'Code|Note')
+      && tallRow.orphanTableRows === 0 && tallRow.tbodyRows >= 2
+      && tallRow.tableCells.every((cells) => cells.length === 2)
+      && tallRow.tableCells[0][0] === 'ROWCODE'
+      && tallRow.tableCells.slice(1).every((cells) => cells[0] === '')
+      && tallRow.overflow.every((n) => n <= 1)
+      && tallRowTokens.length === tallRowWords.length
+      && tallRowTokens.every((word, i) => word === tallRowWords[i])
+      && tallRowPdf.pages === tallRow.pageCount
+      && tallRowPdf.text.includes(tallRowWords[0])
+      && tallRowPdf.text.includes(tallRowWords[tallRowWords.length - 1]),
+    JSON.stringify({ pages: tallRow.pageCount, pdfPages: tallRowPdf.pages,
+      tables: tallRow.tables.length, heads: tallRow.tables.map((part) => part.heads),
+      rows: tallRow.tableCells.length, wrapped: tallRow.tbodyRows + '/' + tallRow.allTableRows,
+      orphanRows: tallRow.orphanTableRows, cellCounts: tallRow.tableCells.map((cells) => cells.length),
+      tokens: tallRowTokens.length, expected: tallRowWords.length, overflow: tallRow.overflow }));
+
   const land = await show(docs.landscape);
   const landPdf = await printPdf();
   const landSize = land.sizes[0] || { w: 0, h: 0 };
@@ -348,10 +508,186 @@ try {
     JSON.stringify({ pages: land.pageCount, size: landSize, ratio: landRatio, rule: land.pageRule,
       pdf: { pages: landPdf.pages, w: landPdf.w, h: landPdf.h } }));
 
+  const headings = await show(docs.headings);
+  const headingsPdf = await printPdf();
+  check('a heading stays with the next block and a figure keeps its caption',
+    headings.headings.some((h) => h.text === 'Kept heading')
+      && headings.headings.every((h) => h.hasNextSamePage && !h.endsPage)
+      && headings.figures.length >= 1 && headings.figures.every((f) => f.captionSame)
+      && headings.overflow.every((n) => n <= 1) && headingsPdf.pages === headings.pageCount,
+    JSON.stringify({ pages: headings.pageCount, pdfPages: headingsPdf.pages,
+      headings: headings.headings, figures: headings.figures, overflow: headings.overflow }));
+
+  const cjk = await show(docs.cjk);
+  const cjkPdf = await printPdf();
+  check('text without spaces and long tokens split across pages without loss',
+    cjk.pageCount >= 2 && cjk.overflow.every((n) => n <= 1)
+      && cjk.paragraphs.join('') === cjkText + longToken
+      && cjkPdf.pages === cjk.pageCount,
+    JSON.stringify({ pages: cjk.pageCount, pdfPages: cjkPdf.pages,
+      length: cjk.paragraphs.join('').length, expected: cjkText.length + longToken.length,
+      overflow: cjk.overflow }));
+
+  const ordered = await show(docs.ordered);
+  const orderedPdf = await printPdf();
+  const orderedItems = ordered.orderedLists.flatMap((ol) => ol.items);
+  const visibleOrdered = orderedItems.filter((item) => !item.hidden);
+  const orderedTokens = orderedItems.map((item) => item.text).join(' ').trim().split(/\s+/).filter(Boolean);
+  const expectedOrdered = orderedWords.concat(['Second', 'ordered', 'Third', 'valued']);
+  check('ordered lists keep numbering, hidden continuation markers and explicit values',
+    ordered.pageCount >= 2 && ordered.orderedLists.length >= 2
+      && ordered.orderedLists.every((ol) => ol.start) && ordered.orderedLists[0].start === '5'
+      && orderedItems.some((item) => item.hidden) && visibleOrdered.length === 3
+      && visibleOrdered.some((item) => item.text.includes('Second ordered'))
+      && visibleOrdered.some((item) => item.text.includes('Third valued') && item.value === '12')
+      && orderedTokens.length === expectedOrdered.length
+      && orderedTokens.every((word, i) => word === expectedOrdered[i])
+      && ordered.overflow.every((n) => n <= 1) && orderedPdf.pages === ordered.pageCount,
+    JSON.stringify({ pages: ordered.pageCount, pdfPages: orderedPdf.pages,
+      starts: ordered.orderedLists.map((ol) => ol.start), visible: visibleOrdered.length,
+      hidden: orderedItems.filter((item) => item.hidden).length,
+      tokens: orderedTokens.length, expected: expectedOrdered.length, overflow: ordered.overflow }));
+
+  const tallImage = await show(docs['tall-image']);
+  const tallImagePdf = await printPdf();
+  const tallImageHeight = tallImage.figures[0] ? tallImage.figures[0].imageHeight : 0;
+  check('oversized media scales to fit the page and keeps its caption',
+    tallImage.pageCount === 1 && tallImage.overflow.every((n) => n <= 1)
+      && tallImage.figures.length === 1 && tallImage.figures[0].captionSame
+      && tallImageHeight > 0 && tallImageHeight <= tallImage.sizes[0].h
+      && tallImagePdf.pages === 1,
+    JSON.stringify({ pages: tallImage.pageCount, imageHeight: tallImageHeight,
+      page: tallImage.sizes[0], figures: tallImage.figures, overflow: tallImage.overflow }));
+
+  const complex = await show(docs['complex-table']);
+  const complexPdf = await printPdf();
+  const complexTokens = complex.paragraphs.join(' ').trim().split(/\s+/).filter(Boolean);
+  const expectedComplex = complexWords.concat(['Second', 'paragraph', 'in', 'cell']);
+  check('complex table rows keep captions, repeated footers, colspan and block cells',
+    complex.pageCount >= 2 && complex.tables.length >= 2
+      && complex.tables.every((part) => part.heads.join('|') === 'A|B'
+        && part.captions.join('|') === 'Cap' && part.feet.join('|') === 'Foot|Total')
+      && complex.orphanTableRows === 0
+      && complexTokens.length === expectedComplex.length
+      && complexTokens.every((word, i) => word === expectedComplex[i])
+      && complex.overflow.every((n) => n <= 1) && complexPdf.pages === complex.pageCount,
+    JSON.stringify({ pages: complex.pageCount, pdfPages: complexPdf.pages,
+      tables: complex.tables.map((part) => ({ heads: part.heads, captions: part.captions, feet: part.feet })),
+      tokens: complexTokens.length, expected: expectedComplex.length, overflow: complex.overflow }));
+
+  const codeQuote = await show(docs['code-quote']);
+  const codeQuotePdf = await printPdf();
+  const codeJoined = codeQuote.pres.join('');
+  const quoteTokens = codeQuote.blockquotes.join(' ').trim().split(/\s+/).filter(Boolean);
+  check('code blocks split at lines and block quotes keep their wrapper on each page',
+    codeQuote.pageCount >= 3 && codeQuote.pres.length >= 2
+      && codeQuote.pres.every((textPart) => textPart.length > 0)
+      && codeJoined === codeLines && codeJoined.split('\n').length === 140
+      && codeQuote.blockquotes.length >= 2 && codeQuote.blockquotes.every((textPart) => textPart.length > 0)
+      && quoteTokens.length === quoteWords.length
+      && quoteTokens.every((word, i) => word === quoteWords[i])
+      && codeQuote.overflow.every((n) => n <= 1) && codeQuotePdf.pages === codeQuote.pageCount,
+    JSON.stringify({ pages: codeQuote.pageCount, pdfPages: codeQuotePdf.pages,
+      pres: codeQuote.pres.length, codeLength: codeJoined.length, expectedLength: codeLines.length,
+      quotes: codeQuote.blockquotes.length, tokens: quoteTokens.length, overflow: codeQuote.overflow }));
+
+  const ids = await show(docs.ids);
+  const uniqueIds = new Set(ids.ids);
+  check('cloned page fragments do not duplicate IDs and anchors still resolve',
+    ids.pageCount >= 2 && ids.ids.length > 1 && uniqueIds.size === ids.ids.length
+      && ids.ids.includes('tbl-id')
+      && ids.ids.filter((id) => id === 'tbl-id' || id.indexOf('tbl-id-') === 0).length >= 2
+      && ids.overflow.every((n) => n <= 1),
+    JSON.stringify({ pages: ids.pageCount, ids: ids.ids.slice(0, 12), unique: uniqueIds.size }));
+
+  check('a print document with no page numbers, header or footer uses the plain @page path',
+    !/<script>/.test(docs['no-pager'])
+      && /@page\{size:auto;margin:15mm 15mm 15mm 15mm\}/.test(docs['no-pager'])
+      && !/counter\(page\)/.test(docs['no-pager']),
+    docs['no-pager'].slice(0, 500));
+
+  const autoPaper = await show(docs['auto-paper']);
+  const autoPaperPdf = await printPdf();
+  check('auto paper size uses A4 only when the paginator creates pages',
+    autoPaper.pageCount === 1 && autoPaper.pageNumbers[0] === 'Page 1 of 1'
+      && autoPaper.pageRule === '@page{size:210mm 297mm;margin:0}'
+      && Math.abs(autoPaper.sizes[0].w / autoPaper.sizes[0].h - 210 / 297) < 0.03
+      && autoPaper.overflow.every((n) => n <= 1) && autoPaperPdf.pages === 1
+      && Math.abs(autoPaperPdf.w - 595.28) < 3 && Math.abs(autoPaperPdf.h - 841.89) < 3,
+    JSON.stringify({ pages: autoPaper.pageCount, rule: autoPaper.pageRule,
+      size: autoPaper.sizes[0], pdf: { w: autoPaperPdf.w, h: autoPaperPdf.h } }));
+
+  const headerNoNumbers = await show(docs['header-no-numbers']);
+  const headerNoNumbersPdf = await printPdf();
+  check('a header and footer create page boxes even when page numbers are off',
+    docs['header-no-numbers'].includes('printPaginate')
+      && headerNoNumbers.pageCount >= 2 && headerNoNumbers.overflow.every((n) => n <= 1)
+      && headerNoNumbers.pageNumbers.every((text) => text === '')
+      && headerNoNumbers.pageInfo.every((p) => p.top === 'Head only' && p.bottom === 'Foot only')
+      && headerNoNumbersPdf.pages === headerNoNumbers.pageCount
+      && !/Page \d+ of \d+/.test(headerNoNumbersPdf.text),
+    JSON.stringify({ pages: headerNoNumbers.pageCount, pdfPages: headerNoNumbersPdf.pages,
+      numbers: headerNoNumbers.pageNumbers, tops: headerNoNumbers.pageInfo.map((p) => p.top) }));
+
+  const breaks = await show(docs.breaks);
+  const breaksPdf = await printPdf();
+  check('page-break classes, data attributes and inline styles start new pages',
+    breaks.pageCount === 4 && breaks.pageText.length === 4
+      && breaks.pageText[0] === 'One'
+      && breaks.pageText[1] === 'Two Three Four'
+      && breaks.pageText[2] === 'Five'
+      && breaks.pageText[3] === 'Six'
+      && breaks.overflow.every((n) => n <= 1) && breaksPdf.pages === 4,
+    JSON.stringify({ pages: breaks.pageCount, texts: breaks.pageText, overflow: breaks.overflow }));
+
+  const largeStart = Date.now();
+  const large = await show(docs.large);
+  const largeMs = Date.now() - largeStart;
+  const largeSkip = await p.evaluate(() => {
+    const wrap = document.querySelector('.print-pages');
+    const start = performance.now();
+    window.dispatchEvent(new Event('beforeprint'));
+    return { same: document.querySelector('.print-pages') === wrap, ms: Math.round(performance.now() - start) };
+  });
+  check('a large document paginates within the time budget and reuses pages before print',
+    large.pageCount >= 3 && large.overflow.every((n) => n <= 1)
+      && largeMs < 5000 && largeSkip.same && largeSkip.ms < 200,
+    JSON.stringify({ pages: large.pageCount, ms: largeMs, skip: largeSkip,
+      overflow: large.overflow.slice(0, 6) }));
+
+  const slots = await show(docs.slots);
+  const slotsPdf = await printPdf();
+  const slotsTotal = slots.pageCount + 3;
+  check('first-page, even-page and slot headers, custom numbering and author metadata work',
+    slots.pageCount >= 3 && slots.overflow.every((n) => n <= 1)
+      && slots.pageInfo[0].top === 'First header' && slots.pageInfo[0].bottom === 'First footer'
+      && slots.pageNumbers[0] === ''
+      && slots.pageInfo[1].top === 'Even header'
+      && slots.pageNumbers[1] === 'Sheet 5 / ' + slotsTotal
+      && slots.pageInfo[2].topLeft === 'Left Quarterly review'
+      && slots.pageInfo[2].topCenter === 'Center' && slots.pageInfo[2].topRight === 'Right'
+      && slots.pageInfo[2].bottomLeft === 'FL'
+      && slots.pageInfo[2].bottomCenter === 'FC' && slots.pageInfo[2].bottomRight === 'FR'
+      && slots.pageNumbers[2] === 'Sheet 6 / ' + slotsTotal
+      && /<meta name="author" content="Ada Lovelace">/.test(docs.slots)
+      && /<meta name="generator" content="AuroraDocs">/.test(docs.slots)
+      && /<title>Quarterly review<\/title>/.test(docs.slots)
+      && /<html lang="en">/.test(docs.slots)
+      && slots.pageInfo.every((p) => /^Page \d+ of \d+$/.test(p.label))
+      && /bookmark-level:1/.test(docs.slots)
+      && /@bottom-center\{content:"Sheet " counter\(page\) " \/ " counter\(pages\)/.test(docs.slots)
+      && slotsPdf.pages === slots.pageCount
+      && slotsPdf.text.includes('Sheet 5 / ' + slotsTotal)
+      && /Title:\s+Quarterly review/.test(slotsPdf.info || ''),
+    JSON.stringify({ pages: slots.pageCount, pdfPages: slotsPdf.pages, total: slotsTotal,
+      numbers: slots.pageNumbers, info: slots.pageInfo.slice(0, 3),
+      pdfTitle: /Title:\s*(.+)/.exec(slotsPdf.info || ''), overflow: slots.overflow }));
+
   check('no page errors', errs.length === 0, errs.join(' | '));
 } finally {
   await b.close();
   try { fs.unlinkSync(pageFile); } catch (e) { /* already gone */ }
+  try { fs.unlinkSync(tallSvgFile); } catch (e) { /* already gone */ }
   try { fs.unlinkSync(pdfPath); } catch (e) { /* already gone */ }
 }
 

@@ -350,6 +350,20 @@ export interface AuroraPrintMargin {
   left?: string;
 }
 
+/** Three-column running header or footer slots. */
+export interface AuroraPrintSlots {
+  left?: string | null;
+  center?: string | null;
+  right?: string | null;
+}
+
+/** Per-page overrides for the first page or even pages. */
+export interface AuroraPrintPageOverride {
+  header?: string | AuroraPrintSlots | null;
+  footer?: string | AuroraPrintSlots | null;
+  pageNumbers?: boolean;
+}
+
 /** Print layout settings; the same shape as the editor's `print` option. */
 export type AuroraPrintLayoutOptions = AuroraPrintOptions;
 
@@ -357,10 +371,15 @@ export type AuroraPrintLayoutOptions = AuroraPrintOptions;
 export interface AuroraPrintLayoutState {
   pageSize: string;
   margin: Required<AuroraPrintMargin>;
-  header: string;
-  footer: string;
+  header: string | AuroraPrintSlots;
+  footer: string | AuroraPrintSlots;
   pageNumbers: boolean;
   title: boolean;
+  pageNumberFormat: string;
+  pageNumberStart: number;
+  firstPage: AuroraPrintPageOverride | null;
+  evenPage: AuroraPrintPageOverride | null;
+  author: string;
 }
 
 export interface AuroraPluginOptions {
@@ -572,12 +591,22 @@ export interface AuroraPrintOptions {
   /** A CSS page size: 'A4', 'letter', '210mm 297mm'… */
   pageSize?: string;
   margin?: string | AuroraPrintMargin;
-  /** Running header. {title}, {date} and {url} are replaced. */
-  header?: string | null;
-  /** Running footer. */
-  footer?: string | null;
-  /** Print "Page N of M" in the bottom margin box. */
+  /** Running header text or slots. {title}, {date}, {url} and {author} are replaced. */
+  header?: string | AuroraPrintSlots | null;
+  /** Running footer text or slots. */
+  footer?: string | AuroraPrintSlots | null;
+  /** Print page numbers on every page. */
   pageNumbers?: boolean;
+  /** Page number template with {page}, {pages} and {total}; default 'Page {page} of {pages}'. */
+  pageNumberFormat?: string;
+  /** Number on the first page; default 1. */
+  pageNumberStart?: number;
+  /** Overrides for page 1, including whether its page number shows. */
+  firstPage?: AuroraPrintPageOverride | null;
+  /** Header, footer and page number overrides for even pages. */
+  evenPage?: AuroraPrintPageOverride | null;
+  /** PDF author metadata and the {author} token. */
+  author?: string | null;
   /** Print the document title in the header when no header is set. */
   title?: boolean;
 }

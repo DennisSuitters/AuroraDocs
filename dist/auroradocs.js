@@ -303,7 +303,7 @@
     // submitBy: 'ajax' posts to url with fetch; 'button' fills field and submits the enclosing form instead.
     save: { url: null, method: 'POST', field: 'content', markupField: null, data: null, dataField: 'data', submitBy: 'ajax', onSave: null, headers: null, etag: null, onConflict: null, ifNoneMatch: null, conflict: null, conflictUrl: null, crossTab: false, signal: null },
     autosave: null,            // null: off. { interval: ms } saves changed content every interval
-    print: null,               // null: browser defaults. { pageSize, margin, header, footer, pageNumbers, title } for print and print preview
+    print: null,               // null: browser defaults. { pageSize, margin, header, footer, pageNumbers, pageNumberFormat, pageNumberStart, firstPage, evenPage, author, title } for print and print preview
     title: null,               // document title used by print headers/bookmarks; falls back to options.id
     drafts: null,              // null: off. true or { storage: 'local'|'session', key, interval, restore: 'prompt'|'auto'|false } keeps a local copy so a reload can recover unsaved work
     dialog: {                   // dialog animation: fade | zoom | slide-up | slide-down | slide-left | slide-right | flip | drop | none
@@ -4304,7 +4304,13 @@
       "float",
       "transform",
       "left",
-      "top"
+      "top",
+      "break-before",
+      "break-after",
+      "break-inside",
+      "page-break-before",
+      "page-break-after",
+      "page-break-inside"
     ],
     "urlAttrs": [
       "href",
@@ -4318,7 +4324,7 @@
       "img": "^(https?:|mailto:|tel:|sms:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|svg\\+xml|bmp)|video/|audio/))"
     },
     "dropWithContent": "^(script|style|iframe|object|embed|noscript|template|frame|frameset|applet|svg|math|link|meta|base)$",
-    "dataAttrPattern": "^data-(mention|mention-id|figure-caption|note|ad-show-if|ad-(?:name|subject|preheader|lang))$",
+    "dataAttrPattern": "^data-(mention|mention-id|figure-caption|note|page-break|ad-show-if|ad-(?:name|subject|preheader|lang))$",
     "classPattern": "^[\\w-]{1,64}$",
     "classPrefixDeny": "aurora-",
     "styleValueDeny": "url\\s*\\(|expression\\s*\\(|javascript:|@import|\\\\",
@@ -11577,14 +11583,20 @@
   /**
    * Print settings, shared by print() and printPreview():
    *
-   *   pageSize   'auto' (the browser's default), 'A4', 'Letter', 'Legal', …; with page
-   *              numbers on, the paginator uses A4 for 'auto' because no browser exposes
-   *              its default paper size
+   *   pageSize   'auto' (the browser's default), 'A4', 'Letter', 'Legal', …; when the
+   *              paginator creates pages, 'auto' uses A4 because no browser exposes its
+   *              default paper size. With no header, footer or page numbers, it stays auto.
    *   margin     any CSS length, or { top, right, bottom, left }
-   *   header     running header text; {title}, {date}, {url} are replaced
-   *   footer     running footer text
-   *   pageNumbers  prints "Page X of Y" on every page; Chrome ignores the @page margin
+   *   header     running header text, or { left, center, right }; {title}, {date}, {url}
+   *              and {author} are replaced
+   *   footer     running footer text, or { left, center, right }
+   *   pageNumbers  prints page numbers on every page; Chrome ignores the @page margin
    *                boxes, so the print document also lays the content out into pages
+   *   pageNumberFormat  page number template with {page}, {pages} and {total}
+   *   pageNumberStart   first page number; default 1
+   *   firstPage  { header, footer, pageNumbers } overrides for page 1
+   *   evenPage   { header, footer, pageNumbers } overrides for even pages
+   *   author     PDF author metadata; {author} is also a header/footer token
    *   title      prints the document title in the page header when no header is set
    */
   P._printConfig = function () {
@@ -11593,27 +11605,53 @@
     if (margin && typeof margin === 'object') {
       margin = [margin.top || '18mm', margin.right || '18mm', margin.bottom || '18mm', margin.left || '18mm'].join(' ');
     }
+    function copySlots(value) {
+      if (value === undefined) return '';
+      if (value && typeof value === 'object') {
+        return { left: value.left == null ? '' : String(value.left),
+          center: value.center == null ? '' : String(value.center),
+          right: value.right == null ? '' : String(value.right) };
+      }
+      return value == null ? '' : String(value);
+    }
+    function copyOverride(value) {
+      if (!value || typeof value !== 'object') return null;
+      var out = {};
+      if (Object.prototype.hasOwnProperty.call(value, 'header')) out.header = copySlots(value.header);
+      if (Object.prototype.hasOwnProperty.call(value, 'footer')) out.footer = copySlots(value.footer);
+      if (Object.prototype.hasOwnProperty.call(value, 'pageNumbers')) out.pageNumbers = value.pageNumbers !== false;
+      return out;
+    }
+    var start = parseInt(cfg.pageNumberStart, 10);
+    if (!isFinite(start) || start < 1) start = 1;
     return {
       pageSize: cfg.pageSize || 'auto',
       margin: margin || '18mm',
-      header: cfg.header === undefined ? '' : String(cfg.header),
-      footer: cfg.footer === undefined ? '' : String(cfg.footer),
+      header: copySlots(cfg.header),
+      footer: copySlots(cfg.footer),
       pageNumbers: cfg.pageNumbers !== false,
-      title: cfg.title !== false
+      title: cfg.title !== false,
+      pageNumberFormat: cfg.pageNumberFormat === undefined ? 'Page {page} of {pages}' : String(cfg.pageNumberFormat),
+      pageNumberStart: start,
+      firstPage: copyOverride(cfg.firstPage),
+      evenPage: copyOverride(cfg.evenPage),
+      author: cfg.author == null ? '' : String(cfg.author)
     };
   };
 
-  /** Fills {title}, {date}, {url} and {page} in running header/footer text. */
-  P._printTokens = function (text) {
+  /** Fills {title}, {date}, {url}, {author} and {page} in running header/footer text. */
+  P._printTokens = function (text, cfg) {
     var title = this.options.title || this.options.id || document.title || 'AuroraDocs';
     var date = '';
     try { date = new Date().toLocaleDateString(this.options.lang || undefined); } catch (e) { date = new Date().toDateString(); }
     var url = '';
     try { url = location.href; } catch (e) { url = ''; }
+    var author = (cfg && cfg.author) || '';
     return String(text)
       .replace(/\{title\}/g, title)
       .replace(/\{date\}/g, date)
       .replace(/\{url\}/g, url)
+      .replace(/\{author\}/g, author)
       .replace(/\{page\}/g, '');
   };
 
@@ -12275,6 +12313,15 @@
     // Browsers do not expose their default paper size, so 'auto' and any unknown name use A4.
     if (!pair) pair = SIZES.a4;
     if (landscape) pair = [pair[1], pair[0]];
+    var pageNumbersOn = cfg.pageNumbers !== false;
+    var pageFormat = cfg.pageNumberFormat;
+    var pageStart = cfg.pageNumberStart;
+    var firstCfg = cfg.firstPage && typeof cfg.firstPage === 'object' ? cfg.firstPage : null;
+    var evenCfg = cfg.evenPage && typeof cfg.evenPage === 'object' ? cfg.evenPage : null;
+    var graphemeSegmenter = null;
+    try {
+      if (typeof Intl !== 'undefined' && Intl.Segmenter) graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+    } catch (e) { graphemeSegmenter = null; }
 
     var content = document.getElementById('print-content');
     if (!content) return;
@@ -12303,16 +12350,56 @@
     var current = null;
     var bodyH = 0;
 
+    function fillSlots(el, spec) {
+      el.textContent = '';
+      el.className = el.className.replace(/\s*has-slots\b/g, '');
+      if (spec === undefined || spec === null) return;
+      if (typeof spec !== 'object') { el.textContent = String(spec); return; }
+      var cols = ['left', 'center', 'right'], any = false;
+      for (var s = 0; s < 3; s++) {
+        if (spec[cols[s]] != null && String(spec[cols[s]])) any = true;
+      }
+      if (!any) return;
+      el.className += ' has-slots';
+      for (var t = 0; t < 3; t++) {
+        var span = document.createElement('span');
+        span.className = 'print-slot print-slot-' + cols[t];
+        span.textContent = spec[cols[t]] == null ? '' : String(spec[cols[t]]);
+        el.appendChild(span);
+      }
+    }
+    function pageOverride(index) {
+      if (index === 0 && firstCfg) return firstCfg;
+      if (evenCfg && index % 2 === 1) return evenCfg;
+      return null;
+    }
+    function pageSlot(index, which) {
+      var ov = pageOverride(index);
+      if (ov && Object.prototype.hasOwnProperty.call(ov, which) && ov[which] !== undefined) return ov[which];
+      return cfg[which] || '';
+    }
+    function showsPageNumber(index) {
+      var ov = pageOverride(index);
+      if (ov && Object.prototype.hasOwnProperty.call(ov, 'pageNumbers') && ov.pageNumbers !== undefined) return ov.pageNumbers !== false;
+      return pageNumbersOn;
+    }
+    function pageLabel(index, total) {
+      var n = pageStart + index;
+      var last = pageStart + total - 1;
+      return pageFormat.replace(/\{page\}/g, String(n)).replace(/\{pages\}|\{total\}/g, String(last));
+    }
     function buildPage() {
+      var index = pages.length;
       var page = document.createElement('div');
       page.className = 'print-page';
+      page.setAttribute('role', 'group');
       page.style.width = pair[0];
       page.style.height = pair[1];
       page.style.padding = cfg.margin;
       var top = document.createElement('div');
       top.className = 'running running-top';
       top.setAttribute('aria-hidden', 'true');
-      top.textContent = cfg.header || '';
+      fillSlots(top, pageSlot(index, 'header'));
       var body = document.createElement('div');
       body.className = 'print-page-body';
       body.style.height = bodyH + 'px';
@@ -12321,16 +12408,16 @@
       var bottom = document.createElement('div');
       bottom.className = 'running running-bottom';
       bottom.setAttribute('aria-hidden', 'true');
-      bottom.textContent = cfg.footer || '';
+      fillSlots(bottom, pageSlot(index, 'footer'));
       var number = document.createElement('div');
       number.className = 'print-page-number';
-      number.textContent = 'Page 1 of 1';
+      number.textContent = '';
       foot.appendChild(bottom);
       foot.appendChild(number);
       page.appendChild(top);
       page.appendChild(body);
       page.appendChild(foot);
-      return { el: page, body: body, top: top, foot: foot, number: number };
+      return { el: page, body: body, top: top, foot: foot, bottom: bottom, number: number };
     }
     function fits() { return current.body.scrollHeight <= bodyH + 1; }
     function hasContent() { return current.body.childNodes.length > 0; }
@@ -12349,12 +12436,135 @@
       }
       return false;
     }
-    function pieceFits(piece) {
-      var body = current.body;
-      body.appendChild(piece);
+    function bodyAppend(node) { current.body.appendChild(node); }
+    function pieceFits(piece, append) {
+      append = append || bodyAppend;
+      append(piece);
       var ok = fits();
-      body.removeChild(piece);
+      if (piece.parentNode) piece.parentNode.removeChild(piece);
       return ok;
+    }
+    function hasClass(el, cls) {
+      return !!(el && el.classList && el.classList.contains(cls));
+    }
+    function explicitBreak(el, side) {
+      if (!el || el.nodeType !== 1) return false;
+      if (hasClass(el, 'page-break-' + side) || hasClass(el, side === 'before' ? 'break-before' : 'break-after')) return true;
+      var dp = el.getAttribute('data-page-break');
+      if (dp === side || dp === 'both') return true;
+      var style = el.getAttribute('style') || '';
+      return new RegExp('(?:^|;)\\s*(?:break|page-break)-' + side + '\\s*:\\s*(?:page|always)', 'i').test(style);
+    }
+    function keepWithNext(el) {
+      if (!el || el.nodeType !== 1) return false;
+      if (/^H[1-6]$/.test(el.tagName) || hasClass(el, 'keep-with-next')) return true;
+      var style = el.getAttribute('style') || '';
+      return /(?:break-after|page-break-after)\s*:\s*avoid/i.test(style);
+    }
+    function nextContent(nodes, start) {
+      for (var n = start + 1; n < nodes.length; n++) {
+        var node = nodes[n];
+        if (node.nodeType === 3 && !/\S/.test(node.nodeValue)) continue;
+        if (isBreak(node)) return null;
+        return node;
+      }
+      return null;
+    }
+    function shrinkMedia(root, maxH) {
+      if (!root || root.nodeType !== 1) return;
+      var media = [];
+      if (/^(IMG|SVG|VIDEO|CANVAS)$/.test(root.tagName)) media.push(root);
+      if (root.querySelectorAll) {
+        var found = root.querySelectorAll('img,svg,video,canvas');
+        for (var m = 0; m < found.length; m++) media.push(found[m]);
+      }
+      if (!media.length) return;
+      var rootH = root.getBoundingClientRect ? root.getBoundingClientRect().height : 0;
+      for (var i = 0; i < media.length; i++) {
+        var item = media[i];
+        var avail;
+        if (maxH) avail = maxH;
+        else {
+          var itemH = item.getBoundingClientRect ? item.getBoundingClientRect().height : 0;
+          var otherH = Math.max(0, rootH - itemH);
+          avail = Math.max(24, bodyH - otherH - 4);
+        }
+        item.style.maxHeight = avail + 'px';
+        item.style.height = 'auto';
+        item.style.maxWidth = '100%';
+        item.style.width = 'auto';
+      }
+      if (!maxH) {
+        var guard = 0;
+        while (guard++ < 10 && !fits()) {
+          var over = current.body.scrollHeight - current.body.clientHeight;
+          if (over <= 0) break;
+          var reduced = false;
+          for (var n = 0; n < media.length; n++) {
+            var cur = parseFloat(media[n].style.maxHeight);
+            var nextH = Math.max(24, (isNaN(cur) ? bodyH : cur) - over - 8);
+            if (isNaN(cur) || nextH < cur) {
+              media[n].style.maxHeight = nextH + 'px';
+              reduced = true;
+            }
+          }
+          if (!reduced) break;
+        }
+      }
+    }
+    function hideMarker(node) {
+      if (!node || node.tagName !== 'LI') return node;
+      var style = node.getAttribute('style') || '';
+      if (!/list-style/i.test(style)) node.setAttribute('style', (style ? style.replace(/;\s*$/, '') + ';' : '') + 'list-style:none');
+      return node;
+    }
+    function graphemeEnds(text, start, end, out) {
+      var sub = text.slice(start, end);
+      if (graphemeSegmenter && typeof Symbol !== 'undefined' && Symbol.iterator) {
+        try {
+          var it = graphemeSegmenter.segment(sub)[Symbol.iterator]();
+          var step;
+          while (!(step = it.next()).done) {
+            var idx = step.value.index + step.value.segment.length;
+            if (idx > 0 && idx < sub.length) out.push(start + idx);
+          }
+          return;
+        } catch (e) { /* fall back below */ }
+      }
+      var pos = 0;
+      while (pos < sub.length) {
+        if (pos > 0) out.push(start + pos);
+        var code = sub.charCodeAt(pos);
+        pos += (code >= 0xD800 && code <= 0xDBFF && pos + 1 < sub.length) ? 2 : 1;
+      }
+    }
+    function textBoundaries(text) {
+      var ends = [];
+      if (!text) return ends;
+      var re = /\S+/g, match;
+      var hasSpace = /\s/.test(text);
+      while ((match = re.exec(text))) {
+        var start = match.index, end = match.index + match[0].length;
+        ends.push(end);
+        var word = match[0];
+        var cjk = /[\u2e80-\u9fff\uf900-\ufaff\uac00-\ud7af\u3040-\u30ff]/.test(word);
+        if (!hasSpace || word.length > 16 || cjk) graphemeEnds(text, start, end, ends);
+      }
+      if (!ends.length && /\S/.test(text)) ends.push(text.length);
+      ends.sort(function (a, b) { return a - b; });
+      var unique = [];
+      for (var i = 0; i < ends.length; i++) {
+        if (ends[i] > 0 && ends[i] <= text.length && (!unique.length || ends[i] !== unique[unique.length - 1])) unique.push(ends[i]);
+      }
+      if (!unique.length && text.length) unique.push(text.length);
+      return unique;
+    }
+    function preBoundaries(text) {
+      var ends = [];
+      for (var i = 0; i < text.length; i++) {
+        if (text.charAt(i) === '\n') ends.push(i + 1);
+      }
+      return ends.length ? ends : textBoundaries(text);
     }
     function locate(el, offset) {
       var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false);
@@ -12379,38 +12589,65 @@
       clone.appendChild(range.cloneContents());
       return clone;
     }
-    function splitInline(el) {
+    function splitInline(el, append) {
+      append = append || bodyAppend;
       var text = el.textContent || '';
-      if (!/\S/.test(text)) return;
-      if (el.querySelector && el.querySelector('img,svg,video,canvas,table,figure,pre,hr')) return;
+      var hasMedia = !!(el.querySelector && el.querySelector('img,svg,video,canvas,table,figure,pre,hr'))
+        || /^(IMG|SVG|VIDEO|CANVAS)$/.test(el.tagName);
+      if (!/\S/.test(text) || hasMedia) {
+        if (el.parentNode) el.parentNode.removeChild(el);
+        append(el);
+        if (!fits()) shrinkMedia(el);
+        return;
+      }
       if (el.parentNode) el.parentNode.removeChild(el);
       var remaining = el;
+      var usedPage = null;
+      var emitted = false;
+      var isPre = el.tagName === 'PRE';
       while (remaining && /\S/.test(remaining.textContent || '')) {
-        if (pieceFits(remaining)) {
-          current.body.appendChild(remaining);
+        if (pieceFits(remaining, append)) {
+          if (el.tagName === 'LI' && emitted) hideMarker(remaining);
+          append(remaining);
           return;
         }
         var full = remaining.textContent || '';
-        var ends = [], re = /\S+/g, match;
-        while ((match = re.exec(full))) ends.push(match.index + match[0].length);
+        var ends = isPre ? preBoundaries(full) : textBoundaries(full);
+        if (!ends.length) { append(remaining); return; }
         var lo = 0, hi = ends.length - 1, best = -1;
         while (lo <= hi) {
           var mid = (lo + hi) >> 1;
-          if (pieceFits(sliceElement(remaining, 0, ends[mid]))) { best = mid; lo = mid + 1; }
+          if (pieceFits(sliceElement(remaining, 0, ends[mid]), append)) { best = mid; lo = mid + 1; }
           else hi = mid - 1;
         }
+        if (best < 0 && isPre && usedPage !== current) {
+          var altEnds = textBoundaries(full);
+          if (altEnds.length && altEnds[altEnds.length - 1] !== ends[ends.length - 1]) {
+            ends = altEnds; lo = 0; hi = ends.length - 1; best = -1;
+            while (lo <= hi) {
+              var mid2 = (lo + hi) >> 1;
+              if (pieceFits(sliceElement(remaining, 0, ends[mid2]), append)) { best = mid2; lo = mid2 + 1; }
+              else hi = mid2 - 1;
+            }
+          }
+        }
         if (best < 0) {
-          if (hasContent()) { newPage(); continue; }
+          if (usedPage === current) { newPage(); continue; }
           best = 0;
         }
         var cut = ends[best];
-        current.body.appendChild(sliceElement(remaining, 0, cut));
+        var piece = sliceElement(remaining, 0, cut);
+        if (el.tagName === 'LI' && emitted) hideMarker(piece);
+        append(piece);
+        emitted = true;
+        usedPage = current;
         remaining = sliceElement(remaining, cut, full.length);
         if (/\S/.test(remaining.textContent || '') && !fits()) newPage();
       }
     }
-    function splitTable(table) {
-      var heads = [], cols = [], rows = [];
+    function splitTable(table, outerAppend) {
+      outerAppend = outerAppend || bodyAppend;
+      var heads = [], cols = [], rows = [], feet = [];
       var k;
       for (k = 0; k < table.children.length; k++) {
         var part = table.children[k];
@@ -12418,18 +12655,23 @@
           for (var h = 0; h < part.children.length; h++) {
             if (part.children[h].tagName === 'TR') heads.push(part.children[h]);
           }
-        } else if (part.tagName === 'TR') {
-          rows.push(part);
-        } else if (part.tagName === 'TBODY' || part.tagName === 'TFOOT') {
+        } else if (part.tagName === 'TBODY') {
           for (var r = 0; r < part.children.length; r++) {
             if (part.children[r].tagName === 'TR') rows.push(part.children[r]);
           }
+        } else if (part.tagName === 'TFOOT') {
+          for (var f = 0; f < part.children.length; f++) {
+            if (part.children[f].tagName === 'TR') feet.push(part.children[f]);
+          }
+        } else if (part.tagName === 'TR') {
+          rows.push(part);
         } else {
           cols.push(part);
         }
       }
       if (table.parentNode) table.parentNode.removeChild(table);
       var tbody = null;
+      var tablePage = null;
       function openTable() {
         var shell = table.cloneNode(false);
         for (var c = 0; c < cols.length; c++) shell.appendChild(cols[c].cloneNode(true));
@@ -12440,79 +12682,301 @@
         }
         tbody = document.createElement('tbody');
         shell.appendChild(tbody);
-        current.body.appendChild(shell);
+        if (feet.length) {
+          var tfoot = document.createElement('tfoot');
+          for (var q = 0; q < feet.length; q++) tfoot.appendChild(feet[q].cloneNode(true));
+          shell.appendChild(tfoot);
+        }
+        outerAppend(shell);
+        tablePage = current;
+      }
+      function ensureTable() {
+        if (!tbody || tablePage !== current) openTable();
+        return tbody;
+      }
+      function appendRow(tr) { ensureTable().appendChild(tr); }
+      function splitRow(row) {
+        var templates = [];
+        var remaining = [];
+        for (var ci = 0; ci < row.children.length; ci++) {
+          var cell = row.children[ci];
+          if (cell.tagName === 'TD' || cell.tagName === 'TH') {
+            templates.push(cell.cloneNode(false));
+            remaining.push(cell.cloneNode(true));
+          }
+        }
+        if (!templates.length) {
+          appendRow(row.cloneNode(true));
+          return;
+        }
+        function hasContent(cell) {
+          return !!/\S/.test(cell.textContent || '')
+            || !!(cell.querySelector && cell.querySelector('img,svg,video,canvas,table,figure,pre,hr'));
+        }
+        function anyLeft() {
+          for (var z = 0; z < remaining.length; z++) if (hasContent(remaining[z])) return true;
+          return false;
+        }
+        while (anyLeft()) {
+          var tr = row.cloneNode(false);
+          var j;
+          for (j = 0; j < templates.length; j++) {
+            var rem = remaining[j];
+            var full = rem.textContent || '';
+            var pieceCell;
+            if (/\S/.test(full)) {
+              var firstEnds = textBoundaries(full);
+              pieceCell = sliceElement(rem, 0, firstEnds[0]);
+            } else if (hasContent(rem)) {
+              pieceCell = rem.cloneNode(true);
+              remaining[j] = templates[j].cloneNode(false);
+            } else {
+              pieceCell = templates[j].cloneNode(false);
+            }
+            tr.appendChild(pieceCell);
+          }
+          appendRow(tr);
+          for (j = 0; j < tr.children.length; j++) {
+            var cellEl = tr.children[j];
+            if (cellEl.querySelector && cellEl.querySelector('img,svg,video,canvas')) {
+              shrinkMedia(cellEl, Math.max(24, bodyH - 80));
+            }
+          }
+          for (j = 0; j < templates.length; j++) {
+            var left = remaining[j];
+            var text = left.textContent || '';
+            if (!/\S/.test(text)) continue;
+            var ends = textBoundaries(text);
+            if (!ends.length) continue;
+            var lo = 0, hi = ends.length - 1, best = 0;
+            var cellNode = tr.children[j];
+            while (lo <= hi) {
+              var mid = (lo + hi) >> 1;
+              var candidate = sliceElement(left, 0, ends[mid]);
+              tr.replaceChild(candidate, cellNode);
+              var okay = fits();
+              tr.replaceChild(cellNode, candidate);
+              if (okay) { best = mid; lo = mid + 1; } else hi = mid - 1;
+            }
+            if (best > 0) {
+              var grown = sliceElement(left, 0, ends[best]);
+              tr.replaceChild(grown, cellNode);
+              remaining[j] = sliceElement(left, ends[best], text.length);
+            } else {
+              remaining[j] = sliceElement(left, ends[0], text.length);
+            }
+          }
+          if (anyLeft()) {
+            for (j = 0; j < tr.children.length; j++) {
+              var rs = tr.children[j].getAttribute('rowspan');
+              if (rs && rs !== '1') tr.children[j].setAttribute('rowspan', '1');
+            }
+            newPage();
+          }
+        }
       }
       openTable();
       for (k = 0; k < rows.length; k++) {
-        tbody.appendChild(rows[k]);
+        var row = rows[k];
+        var tb = ensureTable();
+        tb.appendChild(row);
         if (fits()) continue;
-        if (tbody.childNodes.length > 1) {
-          tbody.removeChild(rows[k]);
+        if (tb.childNodes.length > 1) {
+          tb.removeChild(row);
           newPage();
           openTable();
-          tbody.appendChild(rows[k]);
+          tb = tbody;
+          tb.appendChild(row);
+          if (fits()) continue;
         }
+        tb.removeChild(row);
+        splitRow(row);
       }
     }
-    function splitChildren(el) {
+    function splitChildren(el, outerAppend) {
+      outerAppend = outerAppend || bodyAppend;
       var kids = [];
       var k;
       for (k = 0; k < el.childNodes.length; k++) kids.push(el.childNodes[k]);
       if (el.parentNode) el.parentNode.removeChild(el);
-      var shell = null;
-      function openShell() {
-        shell = el.cloneNode(false);
-        current.body.appendChild(shell);
+      var isOL = el.tagName === 'OL';
+      var isLI = el.tagName === 'LI';
+      var numbers = {};
+      if (isOL) {
+        var reversed = el.hasAttribute('reversed');
+        var startAttr = parseInt(el.getAttribute('start'), 10);
+        var liCount = 0;
+        for (k = 0; k < kids.length; k++) {
+          if (kids[k].nodeType === 1 && kids[k].tagName === 'LI') liCount++;
+        }
+        var nextNum = !isNaN(startAttr) ? startAttr : (reversed ? liCount : 1);
+        for (k = 0; k < kids.length; k++) {
+          if (kids[k].nodeType === 1 && kids[k].tagName === 'LI') {
+            var valAttr = parseInt(kids[k].getAttribute('value'), 10);
+            if (!isNaN(valAttr)) nextNum = valAttr;
+            numbers[k] = nextNum;
+            nextNum += reversed ? -1 : 1;
+          }
+        }
       }
+      var currentNumber = 1;
+      var shell = null, shellPage = null, shellCount = 0;
+      function ensureShell() {
+        if (!shell || shellPage !== current) {
+          shell = el.cloneNode(false);
+          if (isOL) shell.setAttribute('start', String(currentNumber));
+          if (isLI && shellCount > 0) hideMarker(shell);
+          outerAppend(shell);
+          shellPage = current;
+          shellCount++;
+        }
+        return shell;
+      }
+      function appendInShell(node) { ensureShell().appendChild(node); }
       for (k = 0; k < kids.length; k++) {
         var kid = kids[k];
         if (kid.nodeType === 3 && !/\S/.test(kid.nodeValue)) continue;
+        if (isOL && kid.nodeType === 1 && kid.tagName === 'LI') currentNumber = numbers[k] || currentNumber;
         if (isBreak(kid)) {
-          if (hasContent()) { newPage(); shell = null; }
+          if (hasContent()) { newPage(); shell = null; shellPage = null; }
           continue;
         }
-        if (!shell) openShell();
-        shell.appendChild(kid);
-        if (fits()) continue;
-        if (shell.childNodes.length > 1) {
-          shell.removeChild(kid);
-          newPage();
-          openShell();
-          shell.appendChild(kid);
-          if (fits()) continue;
+        var sh = ensureShell();
+        var beforeKids = sh.childNodes.length;
+        if (beforeKids > 0 && kid.nodeType === 1 && keepWithNext(kid)) {
+          var nk = nextContent(kids, k);
+          if (nk && nk.nodeType === 1) {
+            sh.appendChild(kid);
+            sh.appendChild(nk);
+            var together = fits();
+            sh.removeChild(nk);
+            sh.removeChild(kid);
+            if (!together) {
+              newPage();
+              shell = null; shellPage = null;
+            }
+          }
         }
-        shell.removeChild(kid);
-        if (!shell.childNodes.length && shell.parentNode) shell.parentNode.removeChild(shell);
+        if (kid.nodeType === 1 && explicitBreak(kid, 'before') && hasContent()) {
+          newPage();
+          shell = null; shellPage = null;
+        }
+        sh = ensureShell();
+        sh.appendChild(kid);
+        var afterBreak = kid.nodeType === 1 && explicitBreak(kid, 'after');
+        if (fits()) {
+          if (afterBreak && hasContent()) { newPage(); shell = null; shellPage = null; }
+          continue;
+        }
+        if (sh.childNodes.length > 1) {
+          sh.removeChild(kid);
+          newPage();
+          shell = null; shellPage = null;
+          sh = ensureShell();
+          sh.appendChild(kid);
+          if (fits()) {
+            if (afterBreak && hasContent()) { newPage(); shell = null; shellPage = null; }
+            continue;
+          }
+        }
+        sh.removeChild(kid);
+        if (!sh.childNodes.length && sh.parentNode) sh.parentNode.removeChild(sh);
         shell = null;
-        current.body.appendChild(kid);
-        if (!fits()) splitNode(kid);
+        shellPage = null;
+        splitNode(kid, appendInShell);
+        if (afterBreak && hasContent()) { newPage(); shell = null; shellPage = null; }
       }
     }
-    function splitNode(node) {
+    function splitNode(node, append) {
       if (!node || node.nodeType !== 1) return;
-      if (node.tagName === 'TABLE') { splitTable(node); return; }
-      if (hasBlockChildren(node)) { splitChildren(node); return; }
-      splitInline(node);
+      if (node.tagName === 'TABLE') { splitTable(node, append); return; }
+      if (hasBlockChildren(node)) { splitChildren(node, append); return; }
+      splitInline(node, append);
     }
-    function place(node) {
+    function place(node, next) {
       if (isBreak(node)) {
         if (hasContent()) newPage();
         return;
       }
       if (node.nodeType === 3 && !/\S/.test(node.nodeValue)) return;
+      if (node.nodeType === 1 && explicitBreak(node, 'before') && hasContent()) newPage();
       var had = hasContent();
+      if (had && node.nodeType === 1 && keepWithNext(node) && next && next.nodeType === 1) {
+        current.body.appendChild(node);
+        current.body.appendChild(next);
+        var pairFits = fits();
+        current.body.removeChild(next);
+        current.body.removeChild(node);
+        if (!pairFits) { newPage(); had = false; }
+      }
       current.body.appendChild(node);
-      if (fits()) return;
-      if (!had) { splitNode(node); return; }
+      var afterBreak = node.nodeType === 1 && explicitBreak(node, 'after');
+      if (fits()) {
+        if (afterBreak && hasContent()) newPage();
+        return;
+      }
+      if (!had) {
+        splitNode(node);
+        if (afterBreak && hasContent()) newPage();
+        return;
+      }
+      var prev = node.previousSibling;
+      while (prev && prev.nodeType === 3 && !/\S/.test(prev.nodeValue)) prev = prev.previousSibling;
+      if (prev && prev.nodeType === 1 && keepWithNext(prev)) {
+        splitNode(node);
+        if (afterBreak && hasContent()) newPage();
+        return;
+      }
       current.body.removeChild(node);
       newPage();
       current.body.appendChild(node);
-      if (!fits()) splitNode(node);
+      if (fits()) {
+        if (afterBreak && hasContent()) newPage();
+        return;
+      }
+      splitNode(node);
+      if (afterBreak && hasContent()) newPage();
     }
-    function render() {
+    function dedupeIds() {
+      if (!wrap) return;
+      var seen = {};
+      var els = wrap.querySelectorAll('[id]');
+      var i;
+      for (i = 0; i < els.length; i++) {
+        var el = els[i], id = el.getAttribute('id');
+        if (!id) continue;
+        if (seen[id]) {
+          var n = 2;
+          while (seen[id + '-' + n]) n++;
+          var next = id + '-' + n;
+          seen[next] = true;
+          el.setAttribute('id', next);
+        } else seen[id] = true;
+      }
+      seen = {};
+      var names = wrap.querySelectorAll('a[name]');
+      for (i = 0; i < names.length; i++) {
+        var a = names[i], nm = a.getAttribute('name');
+        if (!nm) continue;
+        if (seen[nm]) a.removeAttribute('name'); else seen[nm] = true;
+      }
+    }
+    function imagesReady() {
+      if (!wrap) return true;
+      var imgs = wrap.querySelectorAll('img');
+      for (var i = 0; i < imgs.length; i++) {
+        if (imgs[i] && !imgs[i].complete) return false;
+      }
+      return true;
+    }
+    var lastKey = null;
+    function render(force) {
+      var key = sourceHtml.length + '|' + JSON.stringify(cfg);
+      if (!force && wrap && lastKey === key && imagesReady()) return;
       if (wrap && wrap.parentNode) wrap.parentNode.removeChild(wrap);
       wrap = document.createElement('div');
       wrap.className = 'print-pages';
+      wrap.setAttribute('role', 'document');
       document.body.appendChild(wrap);
       pages = [];
       var sample = buildPage();
@@ -12525,41 +12989,106 @@
       source.innerHTML = sourceHtml;
       var nodes = Array.prototype.slice.call(source.childNodes);
       var i;
-      for (i = 0; i < nodes.length; i++) place(nodes[i]);
+      for (i = 0; i < nodes.length; i++) place(nodes[i], nextContent(nodes, i));
       while (pages.length > 1 && !pages[pages.length - 1].body.childNodes.length) {
         var last = pages.pop();
         last.el.parentNode.removeChild(last.el);
       }
+      dedupeIds();
       for (i = 0; i < pages.length; i++) {
-        pages[i].number.textContent = 'Page ' + (i + 1) + ' of ' + pages.length;
+        if (showsPageNumber(i)) pages[i].number.textContent = pageLabel(i, pages.length);
+        else pages[i].number.textContent = '';
+        pages[i].el.setAttribute('aria-label', 'Page ' + (i + 1) + ' of ' + pages.length);
       }
+      lastKey = key;
     }
-    render();
-    window.addEventListener('load', render);
-    window.addEventListener('beforeprint', render);
+    render(true);
+    window.addEventListener('load', function () { render(true); });
+    window.addEventListener('beforeprint', function () { render(false); });
   }
 
   /** The paged document shared by print and print preview. */
   P._printDocument = function (preview) {
     var cfg = this._printConfig();
-    var title = escapeText(this.options.title || this.options.id || 'AuroraDocs');
+    var self = this;
+    var title = escapeText(this.options.title || this.options.id || document.title || 'AuroraDocs');
     var html = this.getHTML();
-    var header = cfg.header || (cfg.title ? '{title}' : '');
-    var topText = header ? this._printTokens(header) : '';
-    var bottomText = this._printTokens(cfg.footer);
-    var top = escapeText(topText);
-    var bottom = escapeText(bottomText);
-    // Margin boxes are the only place a page counter is defined in print CSS. Chrome ignores
-    // them, so when page numbers are on, the inline script below lays the document out into
-    // page boxes too. Without them, the fixed header/footer still repeat on every page.
-    var marginBoxes = '@page{' + (cfg.pageNumbers ? '@bottom-center{content:"Page " counter(page) " of " counter(pages);font:10px system-ui,sans-serif;color:#555}' : '') +
-      (top ? '@top-center{content:"' + top.replace(/"/g, '\\"') + '";font:10px system-ui,sans-serif;color:#555}' : '') + '}';
+    function expandSpec(value) {
+      var spec = value && typeof value === 'object'
+        ? { left: value.left, center: value.center, right: value.right }
+        : { left: '', center: value, right: '' };
+      return { left: self._printTokens(spec.left == null ? '' : spec.left, cfg),
+        center: self._printTokens(spec.center == null ? '' : spec.center, cfg),
+        right: self._printTokens(spec.right == null ? '' : spec.right, cfg) };
+    }
+    function specHasText(spec) { return !!(spec && (spec.left || spec.center || spec.right)); }
+    function compactSpec(spec) {
+      if (!spec.left && !spec.right) return spec.center;
+      return spec;
+    }
+    function specText(spec) {
+      var parts = [];
+      if (spec.left) parts.push(spec.left);
+      if (spec.center) parts.push(spec.center);
+      if (spec.right) parts.push(spec.right);
+      return parts.join(' ');
+    }
+    function slotsHtml(spec) {
+      if (!spec) return '';
+      if (!spec.left && !spec.right) return escapeText(spec.center || '');
+      return '<span class="print-slot print-slot-left">' + escapeText(spec.left) + '</span>'
+        + '<span class="print-slot print-slot-center">' + escapeText(spec.center) + '</span>'
+        + '<span class="print-slot print-slot-right">' + escapeText(spec.right) + '</span>';
+    }
+    function pageCounterContent(format) {
+      var parts = String(format).split(/(\{page\}|\{pages\}|\{total\})/);
+      var out = '';
+      for (var i = 0; i < parts.length; i++) {
+        var part = parts[i];
+        if (!part) continue;
+        if (part === '{page}') out += ' counter(page) ';
+        else if (part === '{pages}' || part === '{total}') out += ' counter(pages) ';
+        else out += '"' + part.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+      }
+      return out.trim();
+    }
+    function buildOverride(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      var out = null;
+      if (Object.prototype.hasOwnProperty.call(raw, 'header')) {
+        out = out || {};
+        out.header = compactSpec(expandSpec(raw.header));
+      }
+      if (Object.prototype.hasOwnProperty.call(raw, 'footer')) {
+        out = out || {};
+        out.footer = compactSpec(expandSpec(raw.footer));
+      }
+      if (Object.prototype.hasOwnProperty.call(raw, 'pageNumbers')) {
+        out = out || {};
+        out.pageNumbers = raw.pageNumbers !== false;
+      }
+      return out;
+    }
+    var headerValue = cfg.header;
+    var headerSpec = expandSpec(headerValue);
+    if (!specHasText(headerSpec) && cfg.title) headerSpec = expandSpec('{title}');
+    var footerSpec = expandSpec(cfg.footer);
+    var firstData = buildOverride(cfg.firstPage);
+    var evenData = buildOverride(cfg.evenPage);
+    var topPlain = specText(headerSpec);
+    var numContent = pageCounterContent(cfg.pageNumberFormat);
+    // Margin boxes carry the print CSS path; the inline paginator draws the same slots per page.
+    var marginBoxes = '@page{' + (cfg.pageNumbers && numContent ? '@bottom-center{content:' + numContent + ';font:10px system-ui,sans-serif;color:#555}' : '') +
+      (topPlain ? '@top-center{content:"' + topPlain.replace(/"/g, '\\"') + '";font:10px system-ui,sans-serif;color:#555}' : '') + '}';
+    if (cfg.firstPage && cfg.firstPage.pageNumbers === false) marginBoxes += '@page:first{@bottom-center{content:none}}';
     var css = '@page{size:' + cfg.pageSize + ';margin:' + cfg.margin + '}' + marginBoxes +
-      'body{font:16px/1.5 system-ui,sans-serif;margin:0;color:#000}' +
+      'body{font:16px/1.5 system-ui,sans-serif;margin:0;color:#000;overflow-wrap:anywhere;word-break:break-word}' +
       'table{border-collapse:collapse}td,th{border:1px solid #888;padding:4px}th{text-align:start}' +
       'img{max-width:100%}hr{border:0;border-top:1px solid #888}hr.page-break{border:0;break-after:page;page-break-after:always;height:0;margin:0}' +
+      '.page-break-before,.break-before,[data-page-break="before"],[data-page-break="both"]{break-before:page;page-break-before:always}' +
+      '.page-break-after,.break-after,[data-page-break="after"],[data-page-break="both"]{break-after:page;page-break-after:always}' +
       'pre{white-space:pre-wrap;background:#f3f4f6;padding:8px;break-inside:avoid}' +
-      'blockquote{border-left:3px solid #888;margin-left:0;padding-left:1em}h1,h2,h3{break-after:avoid}' +
+      'blockquote{border-left:3px solid #888;margin-left:0;padding-left:1em;break-inside:avoid}h1,h2,h3,h4,h5,h6{break-after:avoid}' +
       // PDF bookmarks, so a printed PDF keeps a navigable outline (Chrome and Firefox read these).
       'h1{bookmark-level:1}h2{bookmark-level:2}h3{bookmark-level:3}h4{bookmark-level:4}h5{bookmark-level:5}h6{bookmark-level:6}' +
       'tr,img{break-inside:avoid}thead{display:table-header-group}' +
@@ -12574,9 +13103,12 @@
       '.print-page-body{overflow:hidden}' +
       '.print-page .running{display:block;position:static;left:auto;right:auto}' +
       '.print-page .running:empty{display:none}' +
+      '.print-page .running.has-slots{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:baseline}' +
+      '.print-slot-left{grid-column:1;text-align:start}.print-slot-center{grid-column:2;text-align:center}.print-slot-right{grid-column:3;text-align:end}' +
       '.print-page-footer{display:flex;align-items:baseline;gap:12px;color:#555;font:10px system-ui,sans-serif}' +
       '.print-page-footer .running-bottom{flex:1 1 auto}' +
       '.print-page-number{flex:none;white-space:nowrap;text-align:end}' +
+      '.print-page-number:empty{display:none}' +
       '@media screen{.print-pages{padding:16px 0;background:#e5e7eb}.print-page{margin:0 auto 16px;box-shadow:0 1px 4px rgba(0,0,0,.2)}}' +
       '.preview-bar{display:flex;gap:8px;align-items:center;padding:10px 16px;background:#f3f4f6;border-bottom:1px solid #ccc;font:13px system-ui,sans-serif}' +
       '.preview-bar button{padding:6px 14px;border:1px solid #888;border-radius:5px;background:#fff;cursor:pointer}' +
@@ -12596,19 +13128,28 @@
       'figure,.ad-gallery,.ad-tabs{break-inside:avoid}' +
       '@media print{.preview-bar{display:none}body{margin:0}.running{display:block}}';
     var bar = preview ? '<div class="preview-bar"><strong>' + escapeText(this.t('printPreview')) + '</strong><button type="button" onclick="window.print()">' + escapeText(this.t('printNow')) + '</button></div>' : '';
-    var running = '<div class="running running-top" aria-hidden="true">' + top + '</div>' +
-      '<div class="running running-bottom" aria-hidden="true">' + bottom + '</div>';
+    var running = '<div class="running running-top" aria-hidden="true">' + slotsHtml(headerSpec) + '</div>' +
+      '<div class="running running-bottom" aria-hidden="true">' + slotsHtml(footerSpec) + '</div>';
     var pager = '';
-    if (cfg.pageNumbers) {
-      var data = JSON.stringify({ pageSize: cfg.pageSize, margin: cfg.margin, header: topText, footer: bottomText })
-        .replace(/<\//g, '<\\/');
+    var needPager = cfg.pageNumbers || specHasText(headerSpec) || specHasText(footerSpec)
+      || !!(cfg.firstPage && (cfg.firstPage.header !== undefined || cfg.firstPage.footer !== undefined || cfg.firstPage.pageNumbers === true))
+      || !!(cfg.evenPage && (cfg.evenPage.header !== undefined || cfg.evenPage.footer !== undefined
+        || cfg.evenPage.pageNumbers === true));
+    if (needPager) {
+      var data = JSON.stringify({
+        pageSize: cfg.pageSize, margin: cfg.margin, header: compactSpec(headerSpec), footer: compactSpec(footerSpec),
+        pageNumbers: cfg.pageNumbers, pageNumberFormat: cfg.pageNumberFormat, pageNumberStart: cfg.pageNumberStart,
+        firstPage: firstData, evenPage: evenData
+      }).replace(/<\//g, '<\\/');
       pager = '<script>(' + printPaginate.toString().replace(/<\//g, '<\\/') + ')(' + data + ');</' + 'script>';
     }
     var lang = escapeText(this.options.lang || 'en');
+    var meta = '<meta name="generator" content="AuroraDocs">'
+      + (cfg.author ? '<meta name="author" content="' + escapeText(cfg.author) + '">' : '');
     // Relative pictures and links in the saved document resolve against the editor's page.
     var base = '';
     try { base = '<base href="' + escapeText(location.href.replace(/[?#].*$/, '')) + '">'; } catch (e) { base = ''; }
-    return '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8">' + base + '<title>' + title + '</title><style>' + css + '</style></head><body>' + bar + running + '<div id="print-content">' + html + '</div>' + pager + '</body></html>';
+    return '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8">' + base + meta + '<title>' + title + '</title><style>' + css + '</style></head><body>' + bar + running + '<div id="print-content">' + html + '</div>' + pager + '</body></html>';
   };
 
   /** Prints only the editor content in a clean window. options.preview opens the preview instead. */

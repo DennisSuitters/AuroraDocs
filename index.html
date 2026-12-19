@@ -284,10 +284,16 @@
   // print: {
   //   pageSize: 'A4',                                           // CSS page size: 'A4', 'letter', '210mm 297mm'
   //   margin: '20mm',                                           // CSS margin, or { top, right, bottom, left }
-  //   header: '{title}',                                        // running header; {title}, {date} and {url} are replaced
+  //   header: '{title}',                                        // running header, or { left, center, right }; {title}, {date}, {url} and {author} are replaced
   //   footer: '{date}',                                         // running footer with the same placeholders
-  //   pageNumbers: true                                         // print "Page N of M" on every page
-  //   // With pageNumbers on, pageSize 'auto' uses A4: browsers do not expose their default size.
+  //   pageNumbers: true,                                        // print page numbers on every page
+  //   pageNumberFormat: 'Page {page} of {pages}',               // page number template
+  //   pageNumberStart: 1,                                       // first page number
+  //   author: 'Ada Lovelace',                                   // PDF author metadata and {author} token
+  //   firstPage: { header: '', footer: '', pageNumbers: false }, // page 1 overrides
+  //   evenPage: { header: '', footer: '', pageNumbers: true },   // even page overrides
+  //   // With no header, footer or page numbers, pageSize 'auto' keeps the browser default.
+  //   // When the paginator creates page boxes, 'auto' uses A4: browsers do not expose their default size.
   // },
 
   // plugins

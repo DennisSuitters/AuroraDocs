@@ -23,7 +23,7 @@ const editor = await AuroraDocs.create('#editor', {
 | `theme` | `'light'` | `'light'`, `'dark'`, `'hc'`, `'custom'` or `'auto'` (follows `data-theme` on `<body>` live). |
 | `styles` | `null` | CSS variables for the custom theme, e.g. `{ '--aurora-accent': '#0a0' }`. |
 | `initialContent` | `null` | HTML used instead of the container's own content. Wins over a textarea value. |
-| `title` | `null` | Document title for print headers and PDF bookmarks; falls back to `id`. |
+| `title` | `null` | Document title for print headers, PDF metadata and PDF bookmarks; falls back to `id`. |
 | `placeholder` | `''` | Text shown while the document is empty. |
 | `label` | `null` | Accessible name for this editor's group, so a page with several editors can tell them apart. Defaults to the container's `aria-label` or `aria-labelledby`. |
 | `initOnVisible` | `false` | `create()` only: build this editor when it first scrolls into view instead of immediately. The first editor in a call is always built now, because the promise carries it. |
@@ -330,17 +330,34 @@ would have to strip.
 
 | Field | Default | Description |
 | --- | --- | --- |
-| `pageSize` | browser default | CSS page size such as `'A4'`, `'letter'` or `'210mm 297mm'`. With `pageNumbers` on, `'auto'` uses A4. |
+| `pageSize` | browser default | CSS page size such as `'A4'`, `'letter'` or `'210mm 297mm'`. With no header, footer or page numbers, `'auto'` keeps the browser default. When the paginator creates page boxes, `'auto'` uses A4. |
 | `margin` | browser default | CSS margin string, or `{ top, right, bottom, left }`. |
-| `header` | browser default | Running header; `{title}`, `{date}` and `{url}` are replaced. |
-| `footer` | browser default | Running footer with the same placeholders. |
-| `pageNumbers` | browser default | Print “Page N of M” on every page. |
+| `header` | browser default | Running header text or `{ left, center, right }`; `{title}`, `{date}`, `{url}` and `{author}` are replaced. |
+| `footer` | browser default | Running footer text or `{ left, center, right }` with the same placeholders. |
+| `pageNumbers` | browser default | Print page numbers on every page. |
+| `pageNumberFormat` | `'Page {page} of {pages}'` | Page number template; `{page}`, `{pages}` and `{total}` are replaced. |
+| `pageNumberStart` | `1` | Number printed on the first page. |
+| `firstPage` | `null` | Overrides for page 1: `{ header, footer, pageNumbers }`. |
+| `evenPage` | `null` | Overrides for even pages: `{ header, footer, pageNumbers }`. |
+| `author` | `''` | PDF author metadata and the `{author}` token. |
+| `title` | `true` | Print the document title in the header when no header is set. |
 
-With `pageNumbers: true`, the print document lays the content into pages so Chrome shows page
-numbers. Browsers do not expose their default paper size, so the layout uses A4 when `pageSize`
-is `'auto'` or unset. Set `pageSize` to the paper size you print on, for example `'A4'`,
-`'Letter'` or `'A4 landscape'`. With `pageNumbers: false`, `'auto'` keeps the browser's default page
-size.
+When page numbers, a header, a footer, `firstPage` or `evenPage` asks for page decoration, the print
+document lays the content into page boxes. Chrome ignores `@page` margin boxes, so this is what
+shows page numbers and placed headers and footers there. The paginator splits long paragraphs,
+lists, code blocks, block quotes and tables, keeps headings with the next block, keeps figures
+and small blocks together where they fit, scales oversized images and media to the page, preserves
+ordered-list numbering, keeps IDs unique on cloned fragments and honors page-break controls:
+`hr.page-break`, `.page-break-before`, `.page-break-after`, `.break-before`, `.break-after`,
+`data-page-break="before|after|both"` and inline `break-before` / `break-after` styles. The
+sanitizer accepts those inline styles and the `data-page-break` attribute.
+
+Browsers do not expose their default paper size, so the paginator uses A4 when `pageSize` is
+`'auto'` or unset. Set `pageSize` to the paper size you print on, for example `'A4'`, `'Letter'`
+or `'A4 landscape'`. With no page decoration, `pageNumbers: false` and `'auto'` keep the plain
+`@page` path and the browser's default page size. The print document also sets the title, language,
+generator and author metadata, marks each page box for assistive tools, and keeps PDF bookmark
+levels on headings.
 
 ## Text and image tools
 

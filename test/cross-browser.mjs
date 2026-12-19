@@ -540,10 +540,20 @@ try {
     const bottom = document.querySelector('.running-bottom');
     const pageNumbers = [...document.querySelectorAll('.print-page-number')]
       .map((el) => el.textContent.trim());
+    const pageBoxes = [...document.querySelectorAll('.print-page')].map((page) => {
+      const box = page.getBoundingClientRect();
+      const topPart = page.querySelector('.running-top');
+      const bottomPart = page.querySelector('.running-bottom');
+      return {
+        w: box.width, h: box.height,
+        top: topPart ? topPart.textContent.trim() : '',
+        bottom: bottomPart ? bottomPart.textContent.trim() : ''
+      };
+    });
     return {
       top: top ? getComputedStyle(top).display : '', topText: top ? top.textContent.trim() : '',
       bottom: bottom ? getComputedStyle(bottom).display : '', bottomText: bottom ? bottom.textContent.trim() : '',
-      pageNumbers,
+      pageNumbers, pageBoxes,
       panels: panels.map((el) => getComputedStyle(el).display),
       grid: grid ? getComputedStyle(grid).display : '',
       imgLoaded: !!img && img.naturalWidth > 0, imgVisible: visible(img),
@@ -561,6 +571,10 @@ try {
       && crossPrint.bottom === 'block' && crossPrint.bottomText === 'Bottom'
       && crossPrint.pageNumbers.length >= 1 && crossPrint.pageNumbers.every((text, i) =>
         text === 'Page ' + (i + 1) + ' of ' + crossPrint.pageNumbers.length)
+      && crossPrint.pageBoxes.length === crossPrint.pageNumbers.length
+      && crossPrint.pageBoxes.every((box) =>
+        box.top === 'Top Cross browser tools' && box.bottom === 'Bottom'
+        && box.h > box.w && Math.abs(box.w / box.h - 210 / 297) < 0.03)
       && crossPrint.panels.length === 2 && crossPrint.panels[0] === 'block' && crossPrint.panels[1] === 'none'
       && crossPrint.grid === 'grid' && crossPrint.imgLoaded && crossPrint.imgVisible
       && crossPrint.captionVisible && crossPrint.indexVisible && crossPrint.figuresVisible
