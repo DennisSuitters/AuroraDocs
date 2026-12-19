@@ -6,12 +6,19 @@
  * Options (pluginOptions['print-layout'], also pluginOptions.printLayout, or the editor's print
  * option):
  *   pageSize: 'auto'     any CSS page size; the dialog also offers A4, Letter, Legal and A5.
- *                        With page numbers on, 'auto' uses A4 because no browser exposes its
- *                        default paper size.
+ *                        'auto' stays the browser default when no header, footer or page
+ *                        numbers are set. When the paginator creates pages, 'auto' uses A4
+ *                        because no browser exposes its default paper size.
  *   margin: '18mm'       CSS length, or { top, right, bottom, left }
- *   header: ''           running header; {title}, {date} and {url} are replaced
- *   footer: ''           running footer
- *   pageNumbers: true    print "Page N of M" on every page, including in Chrome
+ *   header: ''           running header text, or { left, center, right }; {title}, {date},
+ *                        {url} and {author} are replaced
+ *   footer: ''           running footer text, or { left, center, right }
+ *   pageNumbers: true    print page numbers on every page, including in Chrome
+ *   pageNumberFormat: 'Page {page} of {pages}'
+ *   pageNumberStart: 1   first page number
+ *   firstPage            { header, footer, pageNumbers } overrides for page 1
+ *   evenPage             { header, footer, pageNumbers } overrides for even pages
+ *   author: ''           PDF author metadata and the {author} token
  *   title: true          print the document title in the header when no header is set
  *
  * A host restores saved data with editor.setData('printLayout', saved) or api.set(saved); the next
@@ -42,7 +49,20 @@
       printMarginLeft: 'Left margin',
       printHeader: 'Header',
       printFooter: 'Footer',
-      printHeaderHint: 'Use {title}, {date} and {url} in the header or footer.',
+      printHeaderLeft: 'Header left',
+      printHeaderRight: 'Header right',
+      printFooterLeft: 'Footer left',
+      printFooterRight: 'Footer right',
+      printFirstHeader: 'First page header',
+      printFirstFooter: 'First page footer',
+      printFirstPageNumbers: 'Page number on first page',
+      printEvenHeader: 'Even page header',
+      printEvenFooter: 'Even page footer',
+      printPageNumberFormat: 'Page number format',
+      printPageNumberStart: 'First page number',
+      printAuthor: 'Author',
+      printHeaderHint: 'Use {title}, {date}, {url} and {author} in the header or footer.',
+      printPageAutoHint: 'Auto uses A4 when a header, footer or page number adds page boxes; choose a paper size to print on another size.',
       printPageNumbers: 'Page numbers',
       printTitle: 'Title in header',
       printSave: 'Save print layout',
@@ -59,7 +79,20 @@
       printMarginLeft: 'Linker Rand',
       printHeader: 'Kopfzeile',
       printFooter: 'Fußzeile',
-      printHeaderHint: 'In der Kopf- oder Fußzeile {title}, {date} und {url} verwenden.',
+      printHeaderLeft: 'Kopfzeile links',
+      printHeaderRight: 'Kopfzeile rechts',
+      printFooterLeft: 'Fußzeile links',
+      printFooterRight: 'Fußzeile rechts',
+      printFirstHeader: 'Kopfzeile erste Seite',
+      printFirstFooter: 'Fußzeile erste Seite',
+      printFirstPageNumbers: 'Seitenzahl auf der ersten Seite',
+      printEvenHeader: 'Kopfzeile gerade Seiten',
+      printEvenFooter: 'Fußzeile gerade Seiten',
+      printPageNumberFormat: 'Seitenzahlenformat',
+      printPageNumberStart: 'Erste Seitennummer',
+      printAuthor: 'Autor',
+      printHeaderHint: 'In der Kopf- oder Fußzeile {title}, {date}, {url} und {author} verwenden.',
+      printPageAutoHint: 'Automatisch nutzt A4, wenn Kopfzeile, Fußzeile oder Seitenzahlen Seitenrahmen erzeugen; wählen Sie ein anderes Papierformat zum Drucken.',
       printPageNumbers: 'Seitenzahlen',
       printTitle: 'Titel in der Kopfzeile',
       printSave: 'Drucklayout speichern',
@@ -85,19 +118,61 @@
     };
   }
 
+  function normSlots(value) {
+    if (value === undefined) return '';
+    if (value && typeof value === 'object') {
+      return {
+        left: text(value.left, '').slice(0, 200),
+        center: text(value.center, '').slice(0, 200),
+        right: text(value.right, '').slice(0, 200)
+      };
+    }
+    return value == null ? '' : String(value).trim().slice(0, 200);
+  }
+
+  function normOverride(value) {
+    if (!value || typeof value !== 'object') return null;
+    var out = {};
+    if (Object.prototype.hasOwnProperty.call(value, 'header')) out.header = normSlots(value.header);
+    if (Object.prototype.hasOwnProperty.call(value, 'footer')) out.footer = normSlots(value.footer);
+    if (Object.prototype.hasOwnProperty.call(value, 'pageNumbers')) out.pageNumbers = value.pageNumbers !== false;
+    return Object.keys(out).length ? out : null;
+  }
+
+  function mergeOverride(has, key, src, prev) {
+    var raw = has(key) ? src[key] : prev[key];
+    if (!raw || typeof raw !== 'object') return null;
+    var base = prev[key];
+    return normOverride(Object.assign({}, base && typeof base === 'object' ? base : {}, has(key) ? raw : {}));
+  }
+
+  function copySlots(value) {
+    return value && typeof value === 'object'
+      ? { left: value.left || '', center: value.center || '', right: value.right || '' } : value;
+  }
+
   function normalise(values, base) {
     var src = values && typeof values === 'object' ? values : {};
     var prev = base && typeof base === 'object' ? base : {};
     var has = function (key) { return Object.prototype.hasOwnProperty.call(src, key); };
     var rawSize = has('pageSize') ? src.pageSize : prev.pageSize;
     var size = String(rawSize == null ? '' : rawSize).trim().slice(0, 64) || 'auto';
+    var formatRaw = has('pageNumberFormat') ? src.pageNumberFormat : prev.pageNumberFormat;
+    var startRaw = has('pageNumberStart') ? src.pageNumberStart : prev.pageNumberStart;
+    var start = parseInt(startRaw, 10);
+    if (!isFinite(start) || start < 1) start = prev.pageNumberStart > 0 ? prev.pageNumberStart : 1;
     return {
       pageSize: size,
       margin: normMargin(has('margin') ? src.margin : prev.margin, prev.margin),
-      header: has('header') ? String(src.header == null ? '' : src.header).trim().slice(0, 200) : String(prev.header || ''),
-      footer: has('footer') ? String(src.footer == null ? '' : src.footer).trim().slice(0, 200) : String(prev.footer || ''),
+      header: has('header') ? normSlots(src.header) : normSlots(prev.header),
+      footer: has('footer') ? normSlots(src.footer) : normSlots(prev.footer),
       pageNumbers: has('pageNumbers') ? src.pageNumbers !== false : prev.pageNumbers !== false,
-      title: has('title') ? src.title !== false : prev.title !== false
+      title: has('title') ? src.title !== false : prev.title !== false,
+      pageNumberFormat: formatRaw === undefined ? 'Page {page} of {pages}' : String(formatRaw == null ? '' : formatRaw).slice(0, 120),
+      pageNumberStart: start,
+      firstPage: mergeOverride(has, 'firstPage', src, prev),
+      evenPage: mergeOverride(has, 'evenPage', src, prev),
+      author: has('author') ? String(src.author == null ? '' : src.author).trim().slice(0, 200) : String(prev.author || '')
     };
   }
 
@@ -105,10 +180,15 @@
     return {
       pageSize: cfg.pageSize,
       margin: { top: cfg.margin.top, right: cfg.margin.right, bottom: cfg.margin.bottom, left: cfg.margin.left },
-      header: cfg.header,
-      footer: cfg.footer,
+      header: copySlots(cfg.header),
+      footer: copySlots(cfg.footer),
       pageNumbers: cfg.pageNumbers,
-      title: cfg.title
+      title: cfg.title,
+      pageNumberFormat: cfg.pageNumberFormat,
+      pageNumberStart: cfg.pageNumberStart,
+      firstPage: cfg.firstPage ? JSON.parse(JSON.stringify(cfg.firstPage)) : null,
+      evenPage: cfg.evenPage ? JSON.parse(JSON.stringify(cfg.evenPage)) : null,
+      author: cfg.author
     };
   }
 
@@ -184,7 +264,15 @@
           return [size, size === 'auto' ? t('printPageAuto') : size];
         }), null, current.pageSize);
         api.body.appendChild(kit.field(t('printPageSize'), pageSelect));
+        var autoHint = document.createElement('p');
+        autoHint.className = 'aurora-field-hint';
+        autoHint.textContent = t('printPageAutoHint');
+        api.body.appendChild(autoHint);
 
+        function slotPart(value, part) {
+          if (value && typeof value === 'object') return String(value[part] == null ? '' : value[part]);
+          return part === 'center' ? String(value == null ? '' : value) : '';
+        }
         var marginFields = {};
         ['top', 'right', 'bottom', 'left'].forEach(function (side) {
           var labelKey = 'printMargin' + side.charAt(0).toUpperCase() + side.slice(1);
@@ -192,8 +280,8 @@
           marginFields[side] = input;
           api.body.appendChild(kit.field(t(labelKey), input));
         });
-        var header = kit.input('text', current.header, { 'aria-label': t('printHeader') });
-        var footer = kit.input('text', current.footer, { 'aria-label': t('printFooter') });
+        var header = kit.input('text', slotPart(current.header, 'center'), { 'aria-label': t('printHeader') });
+        var footer = kit.input('text', slotPart(current.footer, 'center'), { 'aria-label': t('printFooter') });
         api.body.appendChild(kit.field(t('printHeader'), header));
         api.body.appendChild(kit.field(t('printFooter'), footer));
         var hint = document.createElement('p');
@@ -201,13 +289,53 @@
         hint.textContent = t('printHeaderHint');
         api.body.appendChild(hint);
 
+        function extraField(key, value) {
+          var input = kit.input('text', value == null ? '' : String(value), { 'aria-label': t(key) });
+          api.body.appendChild(kit.field(t(key), input));
+          return input;
+        }
+        var first = current.firstPage || {};
+        var even = current.evenPage || {};
+        var headerLeft = extraField('printHeaderLeft', slotPart(current.header, 'left'));
+        var headerRight = extraField('printHeaderRight', slotPart(current.header, 'right'));
+        var footerLeft = extraField('printFooterLeft', slotPart(current.footer, 'left'));
+        var footerRight = extraField('printFooterRight', slotPart(current.footer, 'right'));
+        var firstHeader = extraField('printFirstHeader', slotPart(first.header, 'center'));
+        var firstFooter = extraField('printFirstFooter', slotPart(first.footer, 'center'));
+        var evenHeader = extraField('printEvenHeader', slotPart(even.header, 'center'));
+        var evenFooter = extraField('printEvenFooter', slotPart(even.footer, 'center'));
+        var pageNumberFormat = extraField('printPageNumberFormat', current.pageNumberFormat);
+        var pageNumberStart = extraField('printPageNumberStart', current.pageNumberStart);
+        var author = extraField('printAuthor', current.author);
+
         var pageNumbers = kit.checkbox(t('printPageNumbers'), current.pageNumbers);
         var title = kit.checkbox(t('printTitle'), current.title);
+        var firstPageNumbers = kit.checkbox(t('printFirstPageNumbers'), !(current.firstPage && current.firstPage.pageNumbers === false));
         api.body.appendChild(pageNumbers.el);
         api.body.appendChild(title.el);
+        api.body.appendChild(firstPageNumbers.el);
 
+        function combineSlots(center, left, right) {
+          var l = left.value.trim(), c = center.value.trim(), r = right.value.trim();
+          return l || r ? { left: l, center: c, right: r } : c;
+        }
         kit.foot(api, t('printSave'), function () {
           api.close();
+          var fh = firstHeader.value.trim(), ff = firstFooter.value.trim();
+          var firstPage = null;
+          if (fh || ff || !firstPageNumbers.input.checked) {
+            firstPage = {};
+            if (fh) firstPage.header = fh;
+            if (ff) firstPage.footer = ff;
+            if (!firstPageNumbers.input.checked) firstPage.pageNumbers = false;
+          }
+          var eh = evenHeader.value.trim(), ef = evenFooter.value.trim();
+          var evenPage = null;
+          if (eh || ef) {
+            evenPage = {};
+            if (eh) evenPage.header = eh;
+            if (ef) evenPage.footer = ef;
+          }
           set({
             pageSize: pageSelect.value,
             margin: {
@@ -216,10 +344,15 @@
               bottom: marginFields.bottom.value,
               left: marginFields.left.value
             },
-            header: header.value,
-            footer: footer.value,
+            header: combineSlots(header, headerLeft, headerRight),
+            footer: combineSlots(footer, footerLeft, footerRight),
             pageNumbers: pageNumbers.input.checked,
-            title: title.input.checked
+            title: title.input.checked,
+            pageNumberFormat: pageNumberFormat.value,
+            pageNumberStart: pageNumberStart.value,
+            firstPage: firstPage,
+            evenPage: evenPage,
+            author: author.value
           });
         });
         setTimeout(function () { pageSelect.focus(); }, 0);

@@ -54,7 +54,8 @@ export const ALLOWED_STYLES = [
   'color', 'background-color', 'font-family', 'font-size', 'font-weight', 'font-style',
   'text-decoration', 'text-align', 'text-decoration-line', 'width', 'height', 'max-width',
   'margin', 'margin-left', 'margin-right', 'margin-top', 'margin-bottom', 'padding',
-  'padding-left', 'border', 'vertical-align', 'display', 'float', 'transform', 'left', 'top'
+  'padding-left', 'border', 'vertical-align', 'display', 'float', 'transform', 'left', 'top',
+  'break-before', 'break-after', 'break-inside', 'page-break-before', 'page-break-after', 'page-break-inside'
 ];
 
 const VOID = new Set(['br', 'hr', 'img', 'col', 'source', 'input']);
@@ -62,7 +63,7 @@ const DROP_WITH_CONTENT = new Set(['script', 'style', 'iframe', 'object', 'embed
   'frame', 'frameset', 'applet', 'svg', 'math', 'link', 'meta', 'base']);
 const URL_ATTRS = new Set(['href', 'src', 'poster', 'action']);
 const STYLE_SET = new Set(ALLOWED_STYLES);
-const DATA_ATTR = /^data-(mention|mention-id|figure-caption|note|ad-show-if)$/;
+const DATA_ATTR = /^data-(mention|mention-id|figure-caption|note|page-break|ad-show-if|ad-(?:name|subject|preheader|lang))$/;
 const CLASS_PATTERN = /^[\w-]{1,64}$/;
 const STYLE_VALUE_DENY = /url\s*\(|expression\s*\(|javascript:|@import|\\/i;
 const TRANSFORM_OK = /^rotate\(\s*-?\d{1,3}(\.\d+)?deg\s*\)$/;

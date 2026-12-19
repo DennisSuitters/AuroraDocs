@@ -295,7 +295,7 @@
     // submitBy: 'ajax' posts to url with fetch; 'button' fills field and submits the enclosing form instead.
     save: { url: null, method: 'POST', field: 'content', markupField: null, data: null, dataField: 'data', submitBy: 'ajax', onSave: null, headers: null, etag: null, onConflict: null, ifNoneMatch: null, conflict: null, conflictUrl: null, crossTab: false, signal: null },
     autosave: null,            // null: off. { interval: ms } saves changed content every interval
-    print: null,               // null: browser defaults. { pageSize, margin, header, footer, pageNumbers, title } for print and print preview
+    print: null,               // null: browser defaults. { pageSize, margin, header, footer, pageNumbers, pageNumberFormat, pageNumberStart, firstPage, evenPage, author, title } for print and print preview
     title: null,               // document title used by print headers/bookmarks; falls back to options.id
     drafts: null,              // null: off. true or { storage: 'local'|'session', key, interval, restore: 'prompt'|'auto'|false } keeps a local copy so a reload can recover unsaved work
     dialog: {                   // dialog animation: fade | zoom | slide-up | slide-down | slide-left | slide-right | flip | drop | none

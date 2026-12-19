@@ -225,9 +225,16 @@ const layout = editor.getPlugin('print-layout');
 const layoutState: AuroraPrintLayoutState = layout.options();
 layoutState.margin.top.trim();
 const savedLayout: AuroraPrintLayoutState = layout.set({
-  pageSize: 'A4', margin: { top: '20mm' }, header: '{title}', footer: null, pageNumbers: true, title: false
+  pageSize: 'A4', margin: { top: '20mm' }, header: { left: 'Left', center: '{title}', right: '{author}' },
+  footer: { left: 'Foot', center: '{date}', right: '{url}' }, pageNumbers: true, title: false,
+  pageNumberFormat: 'Page {page} of {pages}', pageNumberStart: 1, author: 'Ada Lovelace',
+  firstPage: { header: 'First', footer: 'First footer', pageNumbers: false },
+  evenPage: { header: 'Even', footer: 'Even footer' }
 });
-savedLayout.footer.trim();
+savedLayout.pageNumberFormat.trim();
+savedLayout.pageNumberStart.toFixed(0);
+savedLayout.firstPage?.pageNumbers;
+if (typeof savedLayout.footer === 'string') savedLayout.footer.trim(); else savedLayout.footer.right?.trim();
 const layoutWindow: Window | null = layout.preview();
 if (layoutWindow) layoutWindow.focus();
 layout.print();

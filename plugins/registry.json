@@ -1548,13 +1548,13 @@
       "contentFiles": [],
       "source": {
         "name": "print-layout/aurora-print-layout.js",
-        "bytes": 9515,
-        "sha256": "efcc146fa0ac9456d41216642b488a008789381e0140da0c8307b394869aa3b8"
+        "bytes": 16806,
+        "sha256": "f5864101083b9ac94d3c1161fc69abe020dbe6ad9065db86afe9a1cb01b07988"
       },
       "min": {
         "name": "print-layout/aurora-print-layout.min.js",
-        "bytes": 4636,
-        "sha256": "f1f7b93dff53e7d0108459c05d36195693a59d9cd0373c8c1fc50a6e25991fae"
+        "bytes": 8649,
+        "sha256": "8da718f60a2b11497a1391f658afaccc7998225019a3db1d19a2d55eb0021994"
       }
     }
   ]

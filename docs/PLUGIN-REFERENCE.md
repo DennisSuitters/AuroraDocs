@@ -1747,18 +1747,25 @@ AuroraDocs.create('#editor', {
 
 | `print` option | Default | Meaning |
 | --- | --- | --- |
-| `pageSize` | browser default | Any CSS page size, for example `'A4'`, `'letter'` or `'210mm 297mm'`. With `pageNumbers` on, `'auto'` uses A4. |
+| `pageSize` | browser default | Any CSS page size, for example `'A4'`, `'letter'` or `'210mm 297mm'`. With no header, footer or page numbers, `'auto'` keeps the browser default. When the paginator creates page boxes, `'auto'` uses A4. |
 | `margin` | browser default | A CSS margin string, or `{ top, right, bottom, left }`. |
-| `header` | `null` | Running header. `{title}`, `{date}` and `{url}` are replaced. |
-| `footer` | `null` | Running footer, same tokens. |
-| `pageNumbers` | `false` | Prints `Page N of M` on every page. |
+| `header` | `null` | Running header text or `{ left, center, right }`. `{title}`, `{date}`, `{url}` and `{author}` are replaced. |
+| `footer` | `null` | Running footer text or `{ left, center, right }`, same tokens. |
+| `pageNumbers` | `false` | Prints page numbers on every page. |
+| `pageNumberFormat` | `'Page {page} of {pages}'` | Page number template with `{page}`, `{pages}` and `{total}`. |
+| `pageNumberStart` | `1` | Number printed on the first page. |
+| `firstPage` | `null` | Overrides for page 1: `{ header, footer, pageNumbers }`. |
+| `evenPage` | `null` | Overrides for even pages: `{ header, footer, pageNumbers }`. |
+| `author` | `''` | PDF author metadata and the `{author}` token. |
 
-The generated document also gives headings `bookmark-level`, so a PDF has an outline, prints a
-  running header and footer on every page, prints page numbers in Chrome too by laying the
-  content out into pages, keeps table headers with `thead`, and prints
-  `hr.page-break` as a page break. Browsers do not expose their default paper size, so with
-  `pageNumbers` on, `pageSize: 'auto'` lays the pages out at A4; set `pageSize` to the paper size
-  you print on. With `pageNumbers` off, `'auto'` keeps the browser's default page size.
+The generated document gives headings `bookmark-level` so a PDF has an outline, sets title,
+  language, generator and author metadata, and marks each page box for assistive tools. When page
+  decoration is needed it lays the content out into page boxes in every browser, repeats headers
+  and footers, keeps table headers and footers, splits long content, keeps headings with the next
+  block, scales oversized media, preserves list numbering and unique IDs, and honors page-break
+  classes, `data-page-break` and inline break styles. Browsers do not expose their default paper
+  size, so with page boxes `pageSize: 'auto'` uses A4; set `pageSize` to the paper size you print
+  on. With no page decoration, `'auto'` keeps the browser's default page size.
 
 ## Collaboration
 
@@ -2166,7 +2173,9 @@ Each finding also has an **Ignore** button. An ignored wording leaves the report
 
 `plugins/print-layout/aurora-print-layout.js` adds **Print layout**, a dialog for the editor's
   print settings: page size (browser default, A4, Letter, Legal or A5), four margins, running
-  header and footer with `{title}`, `{date}` and `{url}`, page numbers and the title in the header.
+  header and footer slots with `{title}`, `{date}`, `{url}` and `{author}`, page numbers, custom
+  page-number format and start, first-page and even-page overrides, author metadata and the title
+  in the header. Auto page size stays the browser default only when no page decoration is set.
   The settings are applied to the core `print()` and `printPreview()` commands and stored in the
   editor data under `printLayout`, so a host can save them with the document. Restore them with
   `editor.setData('printLayout', saved)` or `set(saved)`. Options under `pluginOptions['print-layout']`

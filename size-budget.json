@@ -4,7 +4,7 @@
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 95.3,
+        "ceiling": 99.8,
         "floor": 1.5,
         "history": [
           {
@@ -257,11 +257,23 @@
             "ceiling": 95.3,
             "measured": 93.6,
             "reason": "print document paginator that shows page numbers in Chrome"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 96,
+            "measured": 94.03,
+            "reason": "split tall list items and table rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 99.8,
+            "measured": 97.28,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 77.7,
+        "ceiling": 81.6,
         "floor": 0.2,
         "history": [
           {
@@ -496,11 +508,23 @@
             "ceiling": 77.7,
             "measured": 77.29,
             "reason": "print document paginator that shows page numbers in Chrome"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 78.3,
+            "measured": 77.64,
+            "reason": "split tall list items and table rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 81.6,
+            "measured": 80.38,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       },
       "raw": {
-        "ceiling": 334.7,
+        "ceiling": 347.2,
         "floor": 2,
         "history": [
           {
@@ -885,11 +909,23 @@
             "ceiling": 334.7,
             "measured": 332.54,
             "reason": "print document paginator that shows page numbers in Chrome"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 336.3,
+            "measured": 333.77,
+            "reason": "split tall list items and table rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 347.2,
+            "measured": 344.15,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 84.5,
+        "ceiling": 88.7,
         "floor": 1,
         "history": [
           {
@@ -1118,6 +1154,18 @@
             "ceiling": 84.5,
             "measured": 83.32,
             "reason": "print document paginator that shows page numbers in Chrome"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 85.2,
+            "measured": 83.72,
+            "reason": "split tall list items and table rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 88.7,
+            "measured": 86.69,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       }
@@ -1125,7 +1173,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 90.2,
+        "ceiling": 94.7,
         "floor": 1,
         "history": [
           {
@@ -1366,11 +1414,23 @@
             "ceiling": 90.2,
             "measured": 88.97,
             "reason": "print document paginator that shows page numbers in Chrome"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 90.9,
+            "measured": 89.4,
+            "reason": "split tall list items and table rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 94.7,
+            "measured": 92.65,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 74.3,
+        "ceiling": 78.2,
         "floor": 0.5,
         "history": [
           {
@@ -1575,11 +1635,23 @@
             "ceiling": 74.3,
             "measured": 73.61,
             "reason": "print document paginator that shows page numbers in Chrome"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 75,
+            "measured": 74.02,
+            "reason": "split tall list items and table rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 78.2,
+            "measured": 76.74,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       },
       "raw": {
-        "ceiling": 316.7,
+        "ceiling": 329.1,
         "floor": 1.5,
         "history": [
           {
@@ -1958,11 +2030,23 @@
             "ceiling": 316.7,
             "measured": 315.03,
             "reason": "print document paginator that shows page numbers in Chrome"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 318.3,
+            "measured": 316.26,
+            "reason": "split tall list items and table rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 329.1,
+            "measured": 326.64,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 80.2,
+        "ceiling": 84.3,
         "floor": 0.75,
         "history": [
           {
@@ -2167,6 +2251,18 @@
             "ceiling": 80.2,
             "measured": 79.23,
             "reason": "print document paginator that shows page numbers in Chrome"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 80.9,
+            "measured": 79.63,
+            "reason": "split tall list items and table rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 84.3,
+            "measured": 82.63,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       }
@@ -2174,7 +2270,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 251.8,
+        "ceiling": 257.4,
         "floor": 2,
         "history": [
           {
@@ -2541,11 +2637,23 @@
             "ceiling": 251.8,
             "measured": 249.65,
             "reason": "print document paginator that shows page numbers in Chrome"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 252.6,
+            "measured": 250.08,
+            "reason": "split tall list items and table rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 257.4,
+            "measured": 254.45,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 200.9,
+        "ceiling": 205.5,
         "floor": 2,
         "history": [
           {
@@ -2882,11 +2990,23 @@
             "ceiling": 200.9,
             "measured": 198.65,
             "reason": "print document paginator that shows page numbers in Chrome"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 201.6,
+            "measured": 199.09,
+            "reason": "split tall list items and table rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 205.5,
+            "measured": 202.51,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       },
       "raw": {
-        "ceiling": 866.4,
+        "ceiling": 882.9,
         "floor": 4,
         "history": [
           {
@@ -3415,11 +3535,23 @@
             "ceiling": 866.4,
             "measured": 862.19,
             "reason": "print document paginator that shows page numbers in Chrome"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 867.9,
+            "measured": 863.42,
+            "reason": "split tall list items and table rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 882.9,
+            "measured": 877.93,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 216.8,
+        "ceiling": 221.8,
         "floor": 2,
         "history": [
           {
@@ -3744,6 +3876,18 @@
             "ceiling": 216.8,
             "measured": 214.63,
             "reason": "print document paginator that shows page numbers in Chrome"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 217.5,
+            "measured": 215.03,
+            "reason": "split tall list items and table rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 221.8,
+            "measured": 218.81,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       }
@@ -4218,7 +4362,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 173.2,
+        "ceiling": 177.4,
         "floor": 1,
         "history": [
           {
@@ -4543,11 +4687,17 @@
             "ceiling": 173.2,
             "measured": 171.73,
             "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 177.4,
+            "measured": 175.39,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 139.2,
+        "ceiling": 143.7,
         "floor": 1,
         "history": [
           {
@@ -4848,11 +4998,17 @@
             "ceiling": 139.2,
             "measured": 137.74,
             "reason": "toast lifecycle review and sibling default manager: earlier root cleanup, detached containers, reused callbacks and plain toast config"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 143.7,
+            "measured": 141.74,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       },
       "raw": {
-        "ceiling": 648.1,
+        "ceiling": 657.6,
         "floor": 2,
         "history": [
           {
@@ -5345,11 +5501,17 @@
             "ceiling": 648.1,
             "measured": 645.57,
             "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 657.6,
+            "measured": 654.56,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 152.1,
+        "ceiling": 156.7,
         "floor": 1,
         "history": [
           {
@@ -5668,6 +5830,12 @@
             "ceiling": 152.1,
             "measured": 150.63,
             "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 156.7,
+            "measured": 154.73,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       }
@@ -5675,7 +5843,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 173.2,
+        "ceiling": 177.4,
         "floor": 1,
         "history": [
           {
@@ -5994,11 +6162,17 @@
             "ceiling": 173.2,
             "measured": 171.71,
             "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 177.4,
+            "measured": 175.38,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 139.2,
+        "ceiling": 143.7,
         "floor": 1,
         "history": [
           {
@@ -6305,11 +6479,17 @@
             "ceiling": 139.2,
             "measured": 137.73,
             "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 143.7,
+            "measured": 141.74,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       },
       "raw": {
-        "ceiling": 648,
+        "ceiling": 657.5,
         "floor": 2,
         "history": [
           {
@@ -6826,11 +7006,17 @@
             "ceiling": 648,
             "measured": 645.52,
             "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 657.5,
+            "measured": 654.51,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 152.2,
+        "ceiling": 156.7,
         "floor": 1,
         "history": [
           {
@@ -7149,6 +7335,12 @@
             "ceiling": 152.2,
             "measured": 150.65,
             "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 156.7,
+            "measured": 154.74,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       }
@@ -7156,7 +7348,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 165.4,
+        "ceiling": 169.6,
         "floor": 1,
         "history": [
           {
@@ -7481,11 +7673,17 @@
             "ceiling": 165.4,
             "measured": 163.87,
             "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 169.6,
+            "measured": 167.58,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 133,
+        "ceiling": 137.6,
         "floor": 1,
         "history": [
           {
@@ -7798,11 +7996,17 @@
             "ceiling": 133,
             "measured": 131.51,
             "reason": "toast lifecycle review and sibling default manager: earlier root cleanup, detached containers, reused callbacks and plain toast config"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 137.6,
+            "measured": 135.58,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       },
       "raw": {
-        "ceiling": 614.5,
+        "ceiling": 624,
         "floor": 2,
         "history": [
           {
@@ -8325,11 +8529,17 @@
             "ceiling": 614.5,
             "measured": 611.97,
             "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 624,
+            "measured": 620.97,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 145.2,
+        "ceiling": 149.9,
         "floor": 1,
         "history": [
           {
@@ -8660,6 +8870,12 @@
             "ceiling": 145.2,
             "measured": 143.73,
             "reason": "toast lifecycle review and sibling config helpers: earlier root cleanup, detached containers, reused callbacks and plain toast defaults"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 149.9,
+            "measured": 147.85,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       }
@@ -8667,7 +8883,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 434.9,
+        "ceiling": 443.1,
         "floor": 2,
         "history": [
           {
@@ -9142,11 +9358,23 @@
             "ceiling": 434.9,
             "measured": 432.66,
             "reason": "print document paginator that shows page numbers in Chrome"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 436.1,
+            "measured": 433.55,
+            "reason": "split tall list items and table rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 443.1,
+            "measured": 440.07,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 334.6,
+        "ceiling": 341.2,
         "floor": 2,
         "history": [
           {
@@ -9621,11 +9849,23 @@
             "ceiling": 334.6,
             "measured": 332.43,
             "reason": "print document paginator that shows page numbers in Chrome"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 335.6,
+            "measured": 333.11,
+            "reason": "split tall list items and table rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 341.2,
+            "measured": 338.24,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       },
       "raw": {
-        "ceiling": 1667,
+        "ceiling": 1699.7,
         "floor": 4,
         "history": [
           {
@@ -10298,11 +10538,23 @@
             "ceiling": 1667,
             "measured": 1662.81,
             "reason": "document the A4 fallback for automatic print page size"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 1670.9,
+            "measured": 1666.44,
+            "reason": "split tall list items and table rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 1699.7,
+            "measured": 1694.69,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 368.9,
+        "ceiling": 376,
         "floor": 2,
         "history": [
           {
@@ -10759,6 +11011,18 @@
             "ceiling": 368.9,
             "measured": 366.69,
             "reason": "print document paginator that shows page numbers in Chrome"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 369.9,
+            "measured": 367.44,
+            "reason": "split tall list items and table rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 376,
+            "measured": 373.03,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       }
@@ -10767,7 +11031,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 201.3,
+        "ceiling": 205.8,
         "floor": 2,
         "history": [
           {
@@ -11062,11 +11326,23 @@
             "ceiling": 201.3,
             "measured": 199.12,
             "reason": "print document paginator that shows page numbers in Chrome"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 202.1,
+            "measured": 199.55,
+            "reason": "split tall list items and table rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 205.8,
+            "measured": 202.8,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 172,
+        "ceiling": 175.9,
         "floor": 2,
         "history": [
           {
@@ -11343,6 +11619,18 @@
             "ceiling": 172,
             "measured": 169.82,
             "reason": "print document paginator that shows page numbers in Chrome"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 172.7,
+            "measured": 170.17,
+            "reason": "split tall list items and table rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 175.9,
+            "measured": 172.91,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       }
@@ -11355,7 +11643,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 114.3,
+        "ceiling": 118.8,
         "floor": 1.5,
         "history": [
           {
@@ -11626,11 +11914,23 @@
             "ceiling": 114.3,
             "measured": 112.64,
             "reason": "print document paginator that shows page numbers in Chrome"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 115.1,
+            "measured": 113.08,
+            "reason": "split tall list items and table rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 118.8,
+            "measured": 116.32,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 95.2,
+        "ceiling": 98.6,
         "floor": 1.5,
         "history": [
           {
@@ -11877,12 +12177,24 @@
             "ceiling": 95.2,
             "measured": 93.51,
             "reason": "print document paginator that shows page numbers in Chrome"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 95.9,
+            "measured": 93.86,
+            "reason": "split tall list items and table rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 98.6,
+            "measured": 96.6,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       },
       "maxFiles": 2,
       "wire": {
-        "ceiling": 113.5,
+        "ceiling": 118,
         "floor": 0.1,
         "history": [
           {
@@ -12022,6 +12334,18 @@
             "ceiling": 113.5,
             "measured": 113.23,
             "reason": "print document paginator that shows page numbers in Chrome"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 114.3,
+            "measured": 113.66,
+            "reason": "split tall list items and table rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 118,
+            "measured": 116.91,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       }
@@ -12039,7 +12363,7 @@
         "plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
-        "ceiling": 153.8,
+        "ceiling": 158.3,
         "floor": 2,
         "history": [
           {
@@ -12340,11 +12664,23 @@
             "ceiling": 153.8,
             "measured": 151.61,
             "reason": "print document paginator that shows page numbers in Chrome"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 154.5,
+            "measured": 152.04,
+            "reason": "split tall list items and table rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 158.3,
+            "measured": 155.29,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       },
       "brotli": {
-        "ceiling": 130.4,
+        "ceiling": 134.3,
         "floor": 2,
         "history": [
           {
@@ -12615,12 +12951,24 @@
             "ceiling": 130.4,
             "measured": 128.16,
             "reason": "print document paginator that shows page numbers in Chrome"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 131,
+            "measured": 128.51,
+            "reason": "split tall list items and table rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 134.3,
+            "measured": 131.25,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       },
       "maxFiles": 10,
       "wire": {
-        "ceiling": 154.5,
+        "ceiling": 159,
         "floor": 0.1,
         "history": [
           {
@@ -12796,6 +13144,18 @@
             "ceiling": 154.5,
             "measured": 154.25,
             "reason": "print document paginator that shows page numbers in Chrome"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 155.3,
+            "measured": 154.68,
+            "reason": "split tall list items and table rows"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 159,
+            "measured": 157.93,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       }
@@ -12805,17 +13165,17 @@
     "maxMB": 4,
     "maxFiles": 330,
     "pluginPages": {
-      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, 143 KB for the toast follow-up batch, and 144 KB for the next toast follow-ups: editor controls, callbacks, order, card variables, touch actions, line breaks and the ESM Toastr entry, 147 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 148 KB for the built AuroraToasts files, to 149 KB for the seven new authoring plugins and their dialog and content styles, and to 151 KB for the print document paginator that shows page numbers in Chrome.",
+      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, 143 KB for the toast follow-up batch, and 144 KB for the next toast follow-ups: editor controls, callbacks, order, card variables, touch actions, line breaks and the ESM Toastr entry, 147 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 148 KB for the built AuroraToasts files, to 149 KB for the seven new authoring plugins and their dialog and content styles, and to 151 KB for the print document paginator that shows page numbers in Chrome, and to 152 KB for splitting tall list items and table rows inside their list and table wrappers.",
       "maxPageKB": 12.3,
       "maxTotalKB": 770,
       "maxFiles": 6,
-      "wireKB": 151
+      "wireKB": 155
     },
     "pages": {
       "docs.html": {
         "$comment": "The guide reproduces the README and the generated size block, so it grows when the documentation does: 60 KB for the history's version and commit columns, 61 for the ratchet rule and CI changes, 62 for the two-probe weekly run, the documentation-only job and the timing trend. It was raised to 63 once for the ratchet's coverage, the parallel suite and the flake trend and brought back to 62 by compressing those paragraphs: the budget is a page weight, not a place to put the prose that did not fit.",
         "htmlKB": {
-          "ceiling": 75.5,
+          "ceiling": 76.7,
           "floor": 0.5,
           "history": [
             {
@@ -12943,6 +13303,12 @@
               "ceiling": 75.5,
               "measured": 74.85,
               "reason": "document the A4 fallback for automatic print page size"
+            },
+            {
+              "date": "2026-12-18",
+              "ceiling": 76.7,
+              "measured": 75.16,
+              "reason": "print paginator layout follow-up features and documentation"
             }
           ]
         }
@@ -13311,7 +13677,7 @@
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 215,
+          "ceiling": 220.3,
           "floor": 0.5,
           "history": [
             {
@@ -13835,6 +14201,24 @@
               "ceiling": 215,
               "measured": 214.31,
               "reason": "print document paginator that shows page numbers in Chrome"
+            },
+            {
+              "date": "2026-12-18",
+              "ceiling": 215.5,
+              "measured": 214.53,
+              "reason": "split tall list items and table rows"
+            },
+            {
+              "date": "2026-12-18",
+              "ceiling": 217,
+              "measured": 215.92,
+              "reason": "split tall list items and table rows"
+            },
+            {
+              "date": "2026-12-18",
+              "ceiling": 220.3,
+              "measured": 218.85,
+              "reason": "print paginator layout follow-up features and documentation"
             }
           ]
         }
@@ -14698,7 +15082,7 @@
       },
       "options.html": {
         "htmlKB": {
-          "ceiling": 55,
+          "ceiling": 57.7,
           "floor": 0.5,
           "history": [
             {
@@ -14850,6 +15234,12 @@
               "ceiling": 55,
               "measured": 53.6,
               "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+            },
+            {
+              "date": "2026-12-18",
+              "ceiling": 57.7,
+              "measured": 56.22,
+              "reason": "print paginator layout follow-up features and documentation"
             }
           ]
         }
@@ -16074,7 +16464,7 @@
       },
       "plugin-reference.html": {
         "htmlKB": {
-          "ceiling": 171.2,
+          "ceiling": 173.2,
           "floor": 0.5,
           "history": [
             {
@@ -16298,13 +16688,19 @@
               "ceiling": 171.2,
               "measured": 170.46,
               "reason": "document the A4 fallback for automatic print page size"
+            },
+            {
+              "date": "2026-12-18",
+              "ceiling": 173.2,
+              "measured": 171.69,
+              "reason": "print paginator layout follow-up features and documentation"
             }
           ]
         }
       }
     },
-    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule. The ceiling rose to 273 KB for the phone fullscreen strip, its exit button and the touch selection bar. The ceiling is 274.5 KB with the toast notifications in the core. The ceiling is 275 KB after the toast review. The ceiling is 276.5 KB after the toast corner follow-ups: four corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup. The ceiling rose to 277.5 KB for the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, and to 279 KB for the print document paginator that shows page numbers in Chrome.",
-    "exampleMaxKB": 279,
+    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule. The ceiling rose to 273 KB for the phone fullscreen strip, its exit button and the touch selection bar. The ceiling is 274.5 KB with the toast notifications in the core. The ceiling is 275 KB after the toast review. The ceiling is 276.5 KB after the toast corner follow-ups: four corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup. The ceiling rose to 277.5 KB for the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, and to 279 KB for the print document paginator that shows page numbers in Chrome, and to 280 KB for splitting tall list items and table rows inside their list and table wrappers.",
+    "exampleMaxKB": 284,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,
@@ -16337,7 +16733,7 @@
   "sources": {
     "README.md": {
       "raw": {
-        "ceiling": 54.4,
+        "ceiling": 55.6,
         "floor": 1.5,
         "history": [
           {
@@ -16441,6 +16837,12 @@
             "ceiling": 54.4,
             "measured": 52,
             "reason": "the toast focus, history, per-card, action, labels, hub, safe keyboard and async follow-up batch"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 55.6,
+            "measured": 53.06,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       }
@@ -16785,7 +17187,7 @@
     },
     "index.html": {
       "raw": {
-        "ceiling": 30.5,
+        "ceiling": 31.8,
         "floor": 0.5,
         "history": [
           {
@@ -16889,13 +17291,19 @@
             "ceiling": 30.5,
             "measured": 29.1,
             "reason": "the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified files"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 31.8,
+            "measured": 30.27,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       }
     },
     "docs/PLUGIN-REFERENCE.md": {
       "raw": {
-        "ceiling": 128.7,
+        "ceiling": 130.5,
         "floor": 1.5,
         "history": [
           {
@@ -17089,6 +17497,12 @@
             "ceiling": 128.7,
             "measured": 127.03,
             "reason": "document the A4 fallback for automatic print page size"
+          },
+          {
+            "date": "2026-12-18",
+            "ceiling": 130.5,
+            "measured": 127.99,
+            "reason": "print paginator layout follow-up features and documentation"
           }
         ]
       }
@@ -17099,14 +17513,14 @@
     "maxEachKB": 47,
     "growthKB": 2,
     "maxEachBrotliKB": 12.5,
-    "totalMinifiedKB": 524,
-    "totalBrotliKB": 168
+    "totalMinifiedKB": 526.5,
+    "totalBrotliKB": 168.5
   },
   "pack": {
     "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups, and to 445 files for the lorem ipsum plugin, its icon and its page. It moved to 11.8 MB for the toast live region, its check and the theme tokens, to 11.9 MB when the toast project moved to vendors/aurora-toasts (its script, stylesheet, types, module entry, manifest and README are shipped with the package), and to 455 files for the authoring follow-ups: citation locators, a chart that can be edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel, the folded email note, the example page with every dialog and the two checks for a narrow screen and a phone. It moved to 12.1 MB for the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified standalone files, to 12.2 MB for the Toasts 1.2.0 integration, to 12.4 MB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 12.5 MB and 480 files for the seven new authoring plugins and their documentation, and to 12.6 MB for the print document paginator that shows page numbers in Chrome.",
     "maxPackedRatio": 0.3,
     "maxRatioSlack": 0.03,
-    "maxUnpackedMB": 12.6,
+    "maxUnpackedMB": 13,
     "maxMapKB": 2850,
     "maxFiles": 480
   },
