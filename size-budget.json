@@ -3895,7 +3895,7 @@
     "dist/auroradocs.min.css": {
       "maxBrotliRatio": 0.22,
       "gzip": {
-        "ceiling": 19.6,
+        "ceiling": 19.9,
         "floor": 0.5,
         "history": [
           {
@@ -3986,6 +3986,12 @@
             "ceiling": 19.6,
             "measured": 18.92,
             "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
+          },
+          {
+            "date": "2026-12-19",
+            "ceiling": 19.9,
+            "measured": 19.12,
+            "reason": "the emoji picker uses the popover item styling"
           }
         ]
       },
@@ -9865,7 +9871,7 @@
         ]
       },
       "raw": {
-        "ceiling": 1699.7,
+        "ceiling": 1700.6,
         "floor": 4,
         "history": [
           {
@@ -10550,6 +10556,12 @@
             "ceiling": 1699.7,
             "measured": 1694.69,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-19",
+            "ceiling": 1700.6,
+            "measured": 1696.54,
+            "reason": "the footnotes command opens a dialog instead of a browser prompt"
           }
         ]
       },
@@ -17513,7 +17525,7 @@
     "maxEachKB": 47,
     "growthKB": 2,
     "maxEachBrotliKB": 12.5,
-    "totalMinifiedKB": 526.5,
+    "totalMinifiedKB": 527,
     "totalBrotliKB": 168.5
   },
   "pack": {

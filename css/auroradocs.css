@@ -737,6 +737,20 @@
 .aurora-swatch { width: 22px; height: 22px; border: 1px solid rgba(0,0,0,.2); border-radius: 3px; cursor: pointer; padding: 0; }
 .aurora-palette-custom { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; padding-top: 4px; }
 .aurora-popover .aurora-palette-custom button { font: inherit; padding: 2px 8px; }
+/* The emoji and symbol picker uses the same flat, rounded item look as the menus. */
+.aurora-popover .aurora-chars { display: grid; gap: 4px; }
+.aurora-popover .aurora-chars-grid { display: grid; grid-template-columns: repeat(8, 30px); gap: 2px; }
+.aurora-popover .aurora-chars-grid + .aurora-chars-grid {
+  margin-top: 2px; padding-top: 4px; border-top: 1px solid var(--aurora-border);
+}
+.aurora-popover .aurora-char {
+  display: flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; padding: 0; border: 0; border-radius: 4px;
+  background: transparent; color: inherit; font-size: 18px; line-height: 1; cursor: pointer;
+}
+.aurora-popover .aurora-char:hover, .aurora-popover .aurora-char:focus-visible {
+  background: var(--aurora-btn-hover); outline: none;
+}
 
 /* ---------- Context menu ---------- */
 /* The menu is appended to <body>, outside the editor, so it sets the theme colours itself. */

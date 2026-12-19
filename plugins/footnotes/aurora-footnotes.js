@@ -104,13 +104,51 @@
         return true;
       }
 
+      // The note is entered in a dialog, not window.prompt, so it matches the editor's look
+      // and does not block the page.
+      ed.registerModal('footnote', function (dlg) {
+        var kit = AuroraDocs.dialog;
+        var field = document.createElement('textarea');
+        field.className = 'aurora-footnote-field';
+        field.rows = 3;
+        field.maxLength = cfg.maxLength;
+        dlg.body.appendChild(kit.field(t('footnoteAsk'), field));
+        var error = document.createElement('p');
+        error.className = 'aurora-footnote-error';
+        error.setAttribute('role', 'alert');
+        error.hidden = true;
+        dlg.body.appendChild(error);
+        function submit() {
+          var text = field.value.trim();
+          if (!text) {
+            error.textContent = t('footnoteEmpty');
+            error.hidden = false;
+            field.setAttribute('aria-invalid', 'true');
+            field.focus();
+            return;
+          }
+          dlg.close();
+          insert(text);
+        }
+        field.addEventListener('input', function () {
+          error.hidden = true;
+          field.removeAttribute('aria-invalid');
+        });
+        field.addEventListener('keydown', function (event) {
+          if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+            event.preventDefault();
+            submit();
+          }
+        });
+        kit.foot(dlg, t('footnoteAdd'), submit);
+        setTimeout(function () { field.focus(); }, 0);
+      });
+
       ed.addCommand({
         name: 'footnote', group: 'insert', type: 'button', label: 'footnoteInsert', icon: 'footnote',
         run: function () {
-          // The toolbar calls run with the editor as its first argument.
-          var text = window.prompt(t('footnoteAsk'), '');
-          if (text === null) return;
-          insert(text);
+          ed._saveSelectionForUI && ed._saveSelectionForUI();
+          ed.openModal('footnote', { title: 'footnoteInsert' });
         }
       });
 

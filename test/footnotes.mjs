@@ -4,9 +4,9 @@ const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bi
 const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
 const errs = []; p.on('pageerror', e => errs.push(e.message));
 let ok = true; const note = (n, pass, x='') => { if (!pass) ok = false; console.log((pass?'PASS':'FAIL')+'  '+n+(x?'  '+x:'')); };
-// Answer the footnote prompt with whatever text the test asks for.
-let answer = '';
-p.on('dialog', d => d.accept(answer));
+// The footnote flow must not open a browser dialog.
+let nativeDialogs = 0;
+p.on('dialog', d => { nativeDialogs++; d.dismiss(); });
 await p.goto(`${BASE}/index.html`, { waitUntil: 'load' });
 await p.waitForFunction(() => window.auroraEditors && window.auroraEditors.top, null, { timeout: 10000 });
 const ed = () => window.auroraEditors.top;
@@ -14,7 +14,6 @@ const ed = () => window.auroraEditors.top;
 await p.evaluate(() => { const e = window.auroraEditors.top; e.setHTML('<p>First paragraph.</p><p>Second paragraph.</p>'); e.focus(); });
 // Put the caret at the end of the first paragraph and insert footnote A.
 await p.evaluate(() => { const e = window.auroraEditors.top; const t = e.editable.querySelector('p').firstChild; const r = document.createRange(); r.setStart(t, t.length); r.collapse(true); e._setSelectionRange(r); });
-answer = 'Source A';
 await p.evaluate(() => window.auroraEditors.top.getPlugin('footnotes').insert('Source A'));
 await p.waitForTimeout(150);
 // Put the caret at the end of the second paragraph and insert footnote B.
@@ -52,6 +51,73 @@ const before = await p.evaluate(() => window.auroraEditors.top.getPlugin('footno
 await p.evaluate(() => window.auroraEditors.top.getPlugin('footnotes').insert('   '));
 const after = await p.evaluate(() => window.auroraEditors.top.getPlugin('footnotes').notes().length);
 note('an empty note is refused', before === after, before + '->' + after);
+
+// The toolbar button opens the editor's own dialog, not window.prompt.
+await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  e.setHTML('<p>Modal paragraph.</p>');
+  e.focus();
+  const t = e.editable.querySelector('p').firstChild;
+  const r = document.createRange();
+  r.setStart(t, t.length);
+  r.collapse(true);
+  e._setSelectionRange(r);
+});
+await p.evaluate(() => window.auroraEditors.top.runCommand('footnote'));
+await p.waitForSelector('dialog[open]');
+const modal = await p.evaluate(() => {
+  const d = document.querySelector('dialog[open]');
+  const head = d.querySelector('.aurora-dialog-head h3');
+  const label = d.querySelector('.aurora-dialog-body label');
+  const area = d.querySelector('.aurora-dialog-body textarea');
+  const buttons = [...d.querySelectorAll('.aurora-dialog-foot button')].map((b) => b.textContent.trim());
+  return {
+    title: head ? head.textContent.trim() : '',
+    label: label ? label.textContent.trim() : '',
+    labelFor: label && area ? label.getAttribute('for') === area.id : false,
+    textarea: !!area,
+    buttons
+  };
+});
+note('the Footnote command opens an editor dialog with a labelled text area',
+  modal.title === 'Footnote' && modal.label === 'Footnote text' && modal.labelFor
+    && modal.textarea && modal.buttons.join('|') === 'Cancel|Insert footnote',
+  JSON.stringify(modal));
+await p.click('dialog[open] .aurora-dialog-foot .aurora-primary');
+await p.waitForTimeout(60);
+const emptyModal = await p.evaluate(() => {
+  const d = document.querySelector('dialog[open]');
+  const area = d ? d.querySelector('.aurora-dialog-body textarea') : null;
+  const error = d ? d.querySelector('.aurora-dialog-body [role="alert"]') : null;
+  return {
+    open: !!d,
+    notes: window.auroraEditors.top.getPlugin('footnotes').notes().length,
+    error: error && !error.hidden ? error.textContent.trim() : '',
+    invalid: area ? area.getAttribute('aria-invalid') : null,
+    focused: !!area && document.activeElement === area
+  };
+});
+note('an empty dialog note shows an error and keeps the dialog open',
+  emptyModal.open && emptyModal.notes === 0 && emptyModal.error === 'Type the note text first'
+    && emptyModal.invalid === 'true' && emptyModal.focused,
+  JSON.stringify(emptyModal));
+await p.fill('dialog[open] .aurora-dialog-body textarea', 'Modal note');
+await p.click('dialog[open] .aurora-dialog-foot .aurora-primary');
+await p.waitForTimeout(350);
+const modalResult = await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  const n = e.getPlugin('footnotes').notes();
+  return {
+    open: !!document.querySelector('dialog[open]'),
+    note: n.length === 1 ? n[0].text : '',
+    paragraph: e.editable.querySelector('p').textContent.trim()
+  };
+});
+note('the dialog inserts the note at the caret and closes',
+  !modalResult.open && modalResult.note === 'Modal note'
+    && /Modal paragraph\.1$/.test(modalResult.paragraph),
+  JSON.stringify(modalResult));
+note('the footnote flow opens no browser dialog', nativeDialogs === 0, String(nativeDialogs));
 note('no page errors', errs.length === 0, errs.join(' | '));
 console.log(ok ? 'PASS footnotes' : 'FAIL footnotes');
 await b.close(); process.exit(ok ? 0 : 1);

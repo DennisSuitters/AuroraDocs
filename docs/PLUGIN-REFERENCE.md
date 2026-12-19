@@ -1234,9 +1234,9 @@ Only `http(s)` and site-relative addresses are accepted from the index. Entries 
 
 ### Footnotes plugin
 
-The `footnotes` plugin adds a **Footnote** button. It asks for the note text and inserts a numbered
-  reference at the caret. The notes are listed at the end of the content in a section generated from
-  the references.
+The `footnotes` plugin adds a **Footnote** button. It opens a dialog for the note text and inserts
+  a numbered reference at the caret. The notes are listed at the end of the content in a section
+  generated from the references.
 
 The note text is stored on the reference itself, so the notes save, reload and export with the
   content. Numbers follow document order: adding a note earlier in the text renumbers the later
