@@ -23231,12 +23231,10 @@
       ed.registerModal('footnote', function (dlg) {
         var kit = AuroraDocs.dialog;
         var field = document.createElement('textarea');
-        field.className = 'aurora-footnote-field';
         field.rows = 3;
         field.maxLength = cfg.maxLength;
         dlg.body.appendChild(kit.field(t('footnoteAsk'), field));
         var error = document.createElement('p');
-        error.className = 'aurora-footnote-error';
         error.setAttribute('role', 'alert');
         error.hidden = true;
         dlg.body.appendChild(error);

@@ -52,13 +52,13 @@ or in the CHANGELOG is stale. Minified, before compression:
 | --- | --- |
 | `dist/auroradocs.min.js` | 343.9 KB (97.3 KB gzip, 80.4 KB brotli) |
 | `dist/auroradocs.lite.min.js` | 326.4 KB (92.7 KB gzip, 76.8 KB brotli) |
-| `dist/auroradocs.full.min.js` | 878.5 KB (254.7 KB gzip, 202.7 KB brotli) |
+| `dist/auroradocs.full.min.js` | 878.5 KB (254.7 KB gzip, 202.6 KB brotli) |
 | `dist/auroradocs.min.css` | 118.5 KB (19.1 KB gzip, 16.3 KB brotli) |
 | `dist/auroradocs.js` | 654.5 KB (175.4 KB gzip, 141.9 KB brotli) |
 | `dist/auroradocs.esm.js` | 654.5 KB (175.4 KB gzip, 141.8 KB brotli) |
 | `dist/auroradocs.lite.js` | 620.9 KB (167.6 KB gzip, 135.5 KB brotli) |
-| `dist/auroradocs.full.js` | 1696.5 KB (440.5 KB gzip, 338.5 KB brotli) |
-| all 68 plugin files | 1021.5 KB (526.7 KB minified) |
+| `dist/auroradocs.full.js` | 1696.4 KB (440.5 KB gzip, 338.5 KB brotli) |
+| all 68 plugin files | 1021.4 KB (526.6 KB minified) |
 
 **Lower-effort encodings.** Quality 11 is the like-for-like baseline; a host that does not spend
 maximum effort serves more. `gzip -6` and brotli quality 9 are what those users download:
@@ -95,7 +95,7 @@ the same file.
 | `dist/auroradocs.lite.min.js` | raw | 329.1 KB | 1.5 KB | 1.2 KB | 2026-12-18 |
 | `dist/auroradocs.lite.min.js` | brotli9 | 84.3 KB | 0.75 KB | 0.9 KB | 2026-12-18 |
 | `dist/auroradocs.full.min.js` | gzip | 257.4 KB | 2 KB | 0.7 KB | 2026-12-18 |
-| `dist/auroradocs.full.min.js` | brotli | 205.5 KB | 2 KB | 0.8 KB | 2026-12-18 |
+| `dist/auroradocs.full.min.js` | brotli | 205.5 KB | 2 KB | 0.9 KB | 2026-12-18 |
 | `dist/auroradocs.full.min.js` | raw | 882.9 KB | 4 KB | 0.4 KB | 2026-12-18 |
 | `dist/auroradocs.full.min.js` | brotli9 | 221.8 KB | 2 KB | 0.9 KB | 2026-12-18 |
 | `dist/auroradocs.min.css` | gzip | 19.9 KB | 0.5 KB | 0.3 KB | 2026-12-19 |
@@ -116,7 +116,7 @@ the same file.
 | `dist/auroradocs.lite.js` | brotli9 | 149.9 KB | 1 KB | 1.0 KB | 2026-12-18 |
 | `dist/auroradocs.full.js` | gzip | 443.1 KB | 2 KB | 0.6 KB | 2026-12-18 |
 | `dist/auroradocs.full.js` | brotli | 341.2 KB | 2 KB | 0.7 KB | 2026-12-18 |
-| `dist/auroradocs.full.js` | raw | 1700.6 KB | 4 KB | 0.1 KB | 2026-12-19 |
+| `dist/auroradocs.full.js` | raw | 1700.6 KB | 4 KB | 0.2 KB | 2026-12-19 |
 | `dist/auroradocs.full.js` | brotli9 | 376.0 KB | 2 KB | 0.6 KB | 2026-12-18 |
 | `playground.html` | gzip | 205.8 KB | 2 KB | 0.6 KB | 2026-12-18 |
 | `playground.html` | brotli | 175.9 KB | 2 KB | 0.7 KB | 2026-12-18 |
@@ -1085,7 +1085,7 @@ does the set over 527 KB minified or 168.5 KB brotli.
 | `docx/aurora-docx.js` | 55.9 KB | 34.6 KB | 10.9 KB | 9.7 KB |
 | `ebook-export/aurora-ebook-export.js` | 38.5 KB | 22.8 KB | 7.3 KB | 6.5 KB |
 | `example/aurora-example-full.js` | 7.8 KB | 3.7 KB | 1.6 KB | 1.4 KB |
-| `footnotes/aurora-footnotes.js` | 6.5 KB | 3.2 KB | 1.3 KB | 1.1 KB |
+| `footnotes/aurora-footnotes.js` | 6.4 KB | 3.1 KB | 1.3 KB | 1.1 KB |
 | `forms-runtime/aurora-forms-runtime.js` | 19.1 KB | 10.3 KB | 3.7 KB | 3.3 KB |
 | `forms/aurora-forms.js` | 78.5 KB | 45.7 KB | 13.6 KB | 12.0 KB |
 | `gallery/aurora-gallery.js` | 11.4 KB | 6.0 KB | 2.3 KB | 2.0 KB |
@@ -1155,7 +1155,6 @@ version and commit that produced it, and the tarball it packed.
 
 | Date | Version | Node | Core brotli | Lite brotli | Full brotli | CSS brotli | Playground brotli | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-18 | 1.0.0 | 22.23.5 | 77.3 KB | 73.6 KB | 198.9 KB | 16.2 KB | 169.8 KB | — |
 | 2026-12-18 | 1.0.0 | 22.23.5 | 77.3 KB | 73.6 KB | 198.6 KB | 16.2 KB | 169.8 KB | — |
 | 2026-12-18 | 1.0.0 | 22.23.5 | 77.6 KB | 74.0 KB | 199.1 KB | 16.2 KB | 170.2 KB | — |
 | 2026-12-18 | 1.0.0 | 22.23.5 | 80.4 KB | 76.7 KB | 202.5 KB | 16.2 KB | 172.9 KB | — |
@@ -1163,6 +1162,7 @@ version and commit that produced it, and the tarball it packed.
 | 2026-12-19 | 1.0.0 | 22.23.5 | 80.4 KB | 76.8 KB | 202.6 KB | 16.2 KB | 173.0 KB | — |
 | 2026-12-19 | 1.0.0 | 22.23.5 | 80.4 KB | 76.8 KB | 202.7 KB | 16.2 KB | 173.2 KB | — |
 | 2026-12-19 | 1.0.0 | 22.23.5 | 80.4 KB | 76.8 KB | 202.7 KB | 16.3 KB | 173.2 KB | — |
+| 2026-12-19 | 1.0.0 | 22.23.5 | 80.4 KB | 76.8 KB | 202.6 KB | 16.3 KB | 173.2 KB | — |
 
 `npm run sizes:check` also compares `size-baseline.json`, a committed snapshot of these numbers
 taken in the recorded environment (Node 22.23.5, zlib 1.3.1-e00f703, linux-x64, esbuild 0.25.0 --minify), so a different zlib build
