@@ -302,6 +302,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         }
         var first = current.firstPage || {};
         var even = current.evenPage || {};
+        var existingFirst = first;
+        var existingEven = even;
         var headerLeft = extraField('printHeaderLeft', slotPart(current.header, 'left'));
         var headerRight = extraField('printHeaderRight', slotPart(current.header, 'right'));
         var footerLeft = extraField('printFooterLeft', slotPart(current.footer, 'left'));
@@ -325,9 +327,20 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           var l = left.value.trim(), c = center.value.trim(), r = right.value.trim();
           return l || r ? { left: l, center: c, right: r } : c;
         }
+        // The dialog edits the centre text of the override slots; keep the side slots and any
+        // override fields it does not show, so opening and saving never drops them.
+        function keepSides(existing, center) {
+          center = String(center == null ? '' : center).trim();
+          if (existing && typeof existing === 'object') {
+            var next = { left: existing.left || '', center: center, right: existing.right || '' };
+            return next.left || next.center || next.right ? next : '';
+          }
+          return center;
+        }
         kit.foot(api, t('printSave'), function () {
           api.close();
-          var fh = firstHeader.value.trim(), ff = firstFooter.value.trim();
+          var fh = keepSides(existingFirst.header, firstHeader.value);
+          var ff = keepSides(existingFirst.footer, firstFooter.value);
           var firstPage = null;
           if (fh || ff || !firstPageNumbers.input.checked) {
             firstPage = {};
@@ -335,12 +348,14 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             if (ff) firstPage.footer = ff;
             if (!firstPageNumbers.input.checked) firstPage.pageNumbers = false;
           }
-          var eh = evenHeader.value.trim(), ef = evenFooter.value.trim();
+          var eh = keepSides(existingEven.header, evenHeader.value);
+          var ef = keepSides(existingEven.footer, evenFooter.value);
           var evenPage = null;
-          if (eh || ef) {
+          if (eh || ef || existingEven.pageNumbers !== undefined) {
             evenPage = {};
             if (eh) evenPage.header = eh;
             if (ef) evenPage.footer = ef;
+            if (existingEven.pageNumbers !== undefined) evenPage.pageNumbers = existingEven.pageNumbers;
           }
           set({
             pageSize: pageSelect.value,

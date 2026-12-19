@@ -791,12 +791,14 @@
 
   /**
    * Lays the print document into page boxes with the header, footer and "Page N of M" on each
-   * page. Chrome ignores @page margin boxes, so this is what shows page numbers there. The function
-   * is serialised into the print window, which has no editor scripts. It builds fresh nodes from a
+   * page. The editor calls it with the preview or print window, so the print document has no inline
+   * script and works under the documented Content Security Policy. It builds fresh nodes from a
    * saved copy of the content on each pass, so it runs at once, again on load and before print.
    */
-  function printPaginate(cfg) {
-    if (!cfg) return;
+  function printPaginate(win, cfg) {
+    if (!cfg || !win || !win.document) return;
+    var document = win.document;
+    var window = win;
     // The CSS named page sizes.
     var SIZES = {
       a3: ['297mm', '420mm'], a4: ['210mm', '297mm'], a5: ['148mm', '210mm'],
@@ -823,7 +825,8 @@
     var evenCfg = cfg.evenPage && typeof cfg.evenPage === 'object' ? cfg.evenPage : null;
     var graphemeSegmenter = null;
     try {
-      if (typeof Intl !== 'undefined' && Intl.Segmenter) graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+      var Segmenter = win.Intl && win.Intl.Segmenter;
+      if (Segmenter) graphemeSegmenter = new Segmenter(undefined, { granularity: 'grapheme' });
     } catch (e) { graphemeSegmenter = null; }
 
     var content = document.getElementById('print-content');
@@ -843,7 +846,8 @@
       + pair[0] + ';height:' + pair[1] + ';padding:' + cfg.margin;
     document.body.appendChild(probe);
     var box = probe.getBoundingClientRect();
-    var probeStyle = getComputedStyle(probe);
+    var probeStyle = window.getComputedStyle(probe);
+    var pageW = box.width;
     var innerH = box.height - (parseFloat(probeStyle.paddingTop) || 0)
       - (parseFloat(probeStyle.paddingBottom) || 0);
     probe.parentNode.removeChild(probe);
@@ -852,6 +856,15 @@
     var pages = [];
     var current = null;
     var bodyH = 0;
+
+    // The screen preview scales every page to the window width; print keeps the real paper size.
+    function fitPage() {
+      if (!pageW) return;
+      var avail = Math.max(1, (win.innerWidth || pageW) - 24);
+      var scale = Math.min(1, avail / pageW);
+      var root = document.documentElement;
+      if (root && root.style) root.style.setProperty('--print-fit', String(Math.round(scale * 1000) / 1000));
+    }
 
     function fillSlots(el, spec) {
       el.textContent = '';
@@ -1070,7 +1083,7 @@
       return ends.length ? ends : textBoundaries(text);
     }
     function locate(el, offset) {
-      var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false);
+      var walker = document.createTreeWalker(el, (window.NodeFilter && window.NodeFilter.SHOW_TEXT) || 4, null, false);
       var pos = 0, node, last = null;
       while ((node = walker.nextNode())) {
         var len = node.nodeValue.length;
@@ -1503,12 +1516,17 @@
         else pages[i].number.textContent = '';
         pages[i].el.setAttribute('aria-label', 'Page ' + (i + 1) + ' of ' + pages.length);
       }
+      fitPage();
       lastKey = key;
     }
     render(true);
     window.addEventListener('load', function () { render(true); });
     window.addEventListener('beforeprint', function () { render(false); });
+    window.addEventListener('resize', fitPage);
   }
+
+  // The editor calls the paginator on its own print window; tests use the same function.
+  AuroraDocs._printPaginate = printPaginate;
 
   /** The paged document shared by print and print preview. */
   P._printDocument = function (preview) {
@@ -1529,31 +1547,12 @@
       if (!spec.left && !spec.right) return spec.center;
       return spec;
     }
-    function specText(spec) {
-      var parts = [];
-      if (spec.left) parts.push(spec.left);
-      if (spec.center) parts.push(spec.center);
-      if (spec.right) parts.push(spec.right);
-      return parts.join(' ');
-    }
     function slotsHtml(spec) {
       if (!spec) return '';
       if (!spec.left && !spec.right) return escapeText(spec.center || '');
       return '<span class="print-slot print-slot-left">' + escapeText(spec.left) + '</span>'
         + '<span class="print-slot print-slot-center">' + escapeText(spec.center) + '</span>'
         + '<span class="print-slot print-slot-right">' + escapeText(spec.right) + '</span>';
-    }
-    function pageCounterContent(format) {
-      var parts = String(format).split(/(\{page\}|\{pages\}|\{total\})/);
-      var out = '';
-      for (var i = 0; i < parts.length; i++) {
-        var part = parts[i];
-        if (!part) continue;
-        if (part === '{page}') out += ' counter(page) ';
-        else if (part === '{pages}' || part === '{total}') out += ' counter(pages) ';
-        else out += '"' + part.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
-      }
-      return out.trim();
     }
     function buildOverride(raw) {
       if (!raw || typeof raw !== 'object') return null;
@@ -1578,13 +1577,7 @@
     var footerSpec = expandSpec(cfg.footer);
     var firstData = buildOverride(cfg.firstPage);
     var evenData = buildOverride(cfg.evenPage);
-    var topPlain = specText(headerSpec);
-    var numContent = pageCounterContent(cfg.pageNumberFormat);
-    // Margin boxes carry the print CSS path; the inline paginator draws the same slots per page.
-    var marginBoxes = '@page{' + (cfg.pageNumbers && numContent ? '@bottom-center{content:' + numContent + ';font:10px system-ui,sans-serif;color:#555}' : '') +
-      (topPlain ? '@top-center{content:"' + topPlain.replace(/"/g, '\\"') + '";font:10px system-ui,sans-serif;color:#555}' : '') + '}';
-    if (cfg.firstPage && cfg.firstPage.pageNumbers === false) marginBoxes += '@page:first{@bottom-center{content:none}}';
-    var css = '@page{size:' + cfg.pageSize + ';margin:' + cfg.margin + '}' + marginBoxes +
+    var css = '@page{size:' + cfg.pageSize + ';margin:' + cfg.margin + '}' +
       'body{font:16px/1.5 system-ui,sans-serif;margin:0;color:#000;overflow-wrap:anywhere;word-break:break-word}' +
       'table{border-collapse:collapse}td,th{border:1px solid #888;padding:4px}th{text-align:start}' +
       'img{max-width:100%}hr{border:0;border-top:1px solid #888}hr.page-break{border:0;break-after:page;page-break-after:always;height:0;margin:0}' +
@@ -1606,13 +1599,13 @@
       '.print-page-body{overflow:hidden}' +
       '.print-page .running{display:block;position:static;left:auto;right:auto}' +
       '.print-page .running:empty{display:none}' +
-      '.print-page .running.has-slots{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:baseline}' +
+      '.print-page .running.has-slots{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:baseline;direction:ltr}' +
       '.print-slot-left{grid-column:1;text-align:start}.print-slot-center{grid-column:2;text-align:center}.print-slot-right{grid-column:3;text-align:end}' +
       '.print-page-footer{display:flex;align-items:baseline;gap:12px;color:#555;font:10px system-ui,sans-serif}' +
       '.print-page-footer .running-bottom{flex:1 1 auto}' +
       '.print-page-number{flex:none;white-space:nowrap;text-align:end}' +
       '.print-page-number:empty{display:none}' +
-      '@media screen{.print-pages{padding:16px 0;background:#e5e7eb}.print-page{margin:0 auto 16px;box-shadow:0 1px 4px rgba(0,0,0,.2)}}' +
+      '@media screen{.print-pages{padding:16px 0;background:#e5e7eb;zoom:var(--print-fit,1)}.print-page{margin:0 auto 16px;box-shadow:0 1px 4px rgba(0,0,0,.2)}}' +
       '.preview-bar{display:flex;gap:8px;align-items:center;padding:10px 16px;background:#f3f4f6;border-bottom:1px solid #ccc;font:13px system-ui,sans-serif}' +
       '.preview-bar button{padding:6px 14px;border:1px solid #888;border-radius:5px;background:#fff;cursor:pointer}' +
       // The saved markup can carry the plugin blocks; the print window has no editor stylesheet.
@@ -1630,29 +1623,49 @@
       '.ad-gallery-item figcaption,.ad-gallery>.ad-gallery-caption{margin-top:4px;font-size:.875em;color:#555;text-align:start}' +
       'figure,.ad-gallery,.ad-tabs{break-inside:avoid}' +
       '@media print{.preview-bar{display:none}body{margin:0}.running{display:block}}';
-    var bar = preview ? '<div class="preview-bar"><strong>' + escapeText(this.t('printPreview')) + '</strong><button type="button" onclick="window.print()">' + escapeText(this.t('printNow')) + '</button></div>' : '';
+    var bar = preview ? '<div class="preview-bar"><strong>' + escapeText(this.t('printPreview')) + '</strong><button type="button" id="print-preview-button">' + escapeText(this.t('printNow')) + '</button></div>' : '';
     var running = '<div class="running running-top" aria-hidden="true">' + slotsHtml(headerSpec) + '</div>' +
       '<div class="running running-bottom" aria-hidden="true">' + slotsHtml(footerSpec) + '</div>';
-    var pager = '';
     var needPager = cfg.pageNumbers || specHasText(headerSpec) || specHasText(footerSpec)
       || !!(cfg.firstPage && (cfg.firstPage.header !== undefined || cfg.firstPage.footer !== undefined || cfg.firstPage.pageNumbers === true))
       || !!(cfg.evenPage && (cfg.evenPage.header !== undefined || cfg.evenPage.footer !== undefined
         || cfg.evenPage.pageNumbers === true));
-    if (needPager) {
-      var data = JSON.stringify({
-        pageSize: cfg.pageSize, margin: cfg.margin, header: compactSpec(headerSpec), footer: compactSpec(footerSpec),
-        pageNumbers: cfg.pageNumbers, pageNumberFormat: cfg.pageNumberFormat, pageNumberStart: cfg.pageNumberStart,
-        firstPage: firstData, evenPage: evenData
-      }).replace(/<\//g, '<\\/');
-      pager = '<script>(' + printPaginate.toString().replace(/<\//g, '<\\/') + ')(' + data + ');</' + 'script>';
-    }
+    this._printPagerData = needPager ? {
+      pageSize: cfg.pageSize, margin: cfg.margin, header: compactSpec(headerSpec), footer: compactSpec(footerSpec),
+      pageNumbers: cfg.pageNumbers, pageNumberFormat: cfg.pageNumberFormat, pageNumberStart: cfg.pageNumberStart,
+      firstPage: firstData, evenPage: evenData
+    } : null;
     var lang = escapeText(this.options.lang || 'en');
+    var dir = '';
+    try {
+      var editableDir = this.editable && this.editable.getAttribute ? this.editable.getAttribute('dir') : '';
+      if (editableDir === 'rtl' || editableDir === 'auto') dir = editableDir;
+      else if (!editableDir && this.editable && window.getComputedStyle(this.editable).direction === 'rtl') dir = 'rtl';
+    } catch (e) { dir = ''; }
     var meta = '<meta name="generator" content="AuroraDocs">'
       + (cfg.author ? '<meta name="author" content="' + escapeText(cfg.author) + '">' : '');
     // Relative pictures and links in the saved document resolve against the editor's page.
     var base = '';
     try { base = '<base href="' + escapeText(location.href.replace(/[?#].*$/, '')) + '">'; } catch (e) { base = ''; }
-    return '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8">' + base + meta + '<title>' + title + '</title><style>' + css + '</style></head><body>' + bar + running + '<div id="print-content">' + html + '</div>' + pager + '</body></html>';
+    return '<!doctype html><html lang="' + lang + '"' + (dir ? ' dir="' + dir + '"' : '')
+      + '><head><meta charset="utf-8">' + base + meta + '<title>' + title + '</title><style>' + css
+      + '</style></head><body>' + bar + running + '<div id="print-content">' + html + '</div></body></html>';
+  };
+
+  /** Runs the print paginator and preview Print button on a window the editor opened. */
+  P._applyPrintPager = function (w) {
+    if (!w || !w.document) return false;
+    var d = w.document;
+    if (typeof d.getElementById === 'function') {
+      var button = d.getElementById('print-preview-button');
+      if (button && !button._auroraPrintBound) {
+        button._auroraPrintBound = true;
+        button.addEventListener('click', function () { if (typeof w.print === 'function') w.print(); });
+      }
+    }
+    if (!this._printPagerData || !d.body || typeof d.getElementById !== 'function') return false;
+    printPaginate(w, this._printPagerData);
+    return true;
   };
 
   /** Prints only the editor content in a clean window. options.preview opens the preview instead. */
@@ -1663,7 +1676,33 @@
     if (!w) { this.notify(this.t('printBlocked') || 'Pop-up blocked', 'error'); return; }
     var doc = w.document;
     doc.open(); doc.write(AuroraDocs.html(this._printDocument(false))); doc.close();
-    w.focus(); w.print();
+    this._applyPrintPager(w);
+    // Wait for the page and its pictures before printing, so the page breaks are final.
+    var printed = false;
+    var finish = function () {
+      if (printed) return;
+      printed = true;
+      if (typeof w.focus === 'function') w.focus();
+      if (typeof w.print === 'function') w.print();
+    };
+    var d = w.document || {};
+    var pendingImages = function () {
+      var imgs = d.images;
+      if (!imgs || !imgs.length) return false;
+      for (var i = 0; i < imgs.length; i++) if (imgs[i] && !imgs[i].complete) return true;
+      return false;
+    };
+    if (!w.addEventListener || (d.readyState === 'complete' && !pendingImages())) { finish(); return; }
+    var started = Date.now();
+    var waiting = false;
+    var check = function () {
+      if (waiting) return;
+      if (d.readyState === 'complete' && !pendingImages()) { waiting = true; finish(); return; }
+      if (Date.now() - started > 1500) { waiting = true; finish(); return; }
+      setTimeout(check, 30);
+    };
+    w.addEventListener('load', check);
+    check();
   };
 
   /** A page-aware preview in a clean window; the Print button there opens the browser dialog. */
@@ -1673,7 +1712,8 @@
     if (!w) { this.notify(this.t('printBlocked') || 'Pop-up blocked', 'error'); return null; }
     var doc = w.document;
     doc.open(); doc.write(AuroraDocs.html(this._printDocument(true))); doc.close();
-    w.focus();
+    this._applyPrintPager(w);
+    if (typeof w.focus === 'function') w.focus();
     return w;
   };
 

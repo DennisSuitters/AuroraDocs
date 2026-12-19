@@ -1728,7 +1728,8 @@ await docx.exportFile('letter', { gate: 'block' }); // rejects if an image has n
 
 `editor.printPreview()` opens the same paged document in a clean window with a **Print** button;
   `editor.print({ preview: true })` does the same. Both hide the preview bar when the browser
-  prints.
+  prints. The document has no inline script or event handler, so it runs under the Content
+  Security Policy in the guide.
 
 Page setup comes from the `print` option; `title` names the document in headers and PDF bookmarks:
 
@@ -1752,7 +1753,7 @@ AuroraDocs.create('#editor', {
 | `header` | `null` | Running header text or `{ left, center, right }`. `{title}`, `{date}`, `{url}` and `{author}` are replaced. |
 | `footer` | `null` | Running footer text or `{ left, center, right }`, same tokens. |
 | `pageNumbers` | `false` | Prints page numbers on every page. |
-| `pageNumberFormat` | `'Page {page} of {pages}'` | Page number template with `{page}`, `{pages}` and `{total}`. |
+| `pageNumberFormat` | `'Page {page} of {pages}'` | Page number template with `{page}`, `{pages}` and `{total}`; `{pages}` and `{total}` both show the last page number, including `pageNumberStart`. |
 | `pageNumberStart` | `1` | Number printed on the first page. |
 | `firstPage` | `null` | Overrides for page 1: `{ header, footer, pageNumbers }`. |
 | `evenPage` | `null` | Overrides for even pages: `{ header, footer, pageNumbers }`. |

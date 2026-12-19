@@ -3,14 +3,10 @@
 // It covers the paths most likely to differ between engines: Range/Selection editing,
 // inline formatting, the native <dialog> engine, table insertion, the sanitiser, the five new
 // authoring dialogs and the printed document with tabs, a gallery, lists and anchors.
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
 import { chromium, firefox, webkit } from 'playwright-core';
 
 const BASE = process.env.AD_BASE || 'http://127.0.0.1:8765';
 const ENGINE = process.env.AD_BROWSER || 'chromium';
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const engines = { chromium, firefox, webkit };
 
 let ok = 0, total = 0;
@@ -34,8 +30,8 @@ try {
   throw err;
 }
 
-const pageFile = path.join(ROOT, '_cross-browser-test.html');
-fs.writeFileSync(pageFile, '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>cross-browser</title>'
+const pageUrl = BASE + '/_cross-browser-test.html';
+const pageHtml = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>cross-browser</title>'
   + '<link rel="stylesheet" href="/dist/auroradocs.min.css">'
   + '<link rel="stylesheet" href="/plugins/tabs/aurora-tabs.css">'
   + '<link rel="stylesheet" href="/plugins/gallery/aurora-gallery.css"></head>'
@@ -50,17 +46,17 @@ fs.writeFileSync(pageFile, '<!doctype html><html lang="en"><head><meta charset="
   + '<script src="/plugins/gallery/aurora-gallery.min.js"></script>'
   + '<script src="/plugins/anchors/aurora-anchors.min.js"></script>'
   + '<script src="/plugins/print-layout/aurora-print-layout.min.js"></script>'
-  + '</body></html>');
+  + '</body></html>';
 
 const p = await browser.newPage({ viewport: { width: 1000, height: 700 } });
 const errs = [];
 p.on('pageerror', e => errs.push(e.message));
-try {
-  await p.goto(BASE + '/_cross-browser-test.html', { waitUntil: 'load' });
-  check('the minified core loads', await p.evaluate(() => typeof AuroraDocs === 'function'));
-  check('the built-in word count is in the core', await p.evaluate(() => typeof AuroraDocs.prototype.wordCount === 'function'));
+await p.route(pageUrl, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: pageHtml }));
+await p.goto(pageUrl, { waitUntil: 'load' });
+check('the minified core loads', await p.evaluate(() => typeof AuroraDocs === 'function'));
+check('the built-in word count is in the core', await p.evaluate(() => typeof AuroraDocs.prototype.wordCount === 'function'));
 
-  await p.evaluate(async () => {
+await p.evaluate(async () => {
     window.ed = await AuroraDocs.create('#host', {
       plugins: ['track-changes'], initialContent: '<p>Start</p>',
       iconPath: '/icons/', langPath: '/lang/', save: { url: null }, fileManager: { url: null }
@@ -520,11 +516,13 @@ try {
     };
     ed.getPlugin('print-layout').preview();
     window.open = origOpen;
-    return captured;
+    return { html: captured, pager: ed._printPagerData, src: AuroraDocs._printPaginate.toString() };
   });
   const pp = await browser.newPage({ viewport: { width: 1000, height: 800 } });
-  await pp.setContent(printDoc, { waitUntil: 'load' });
+  await pp.setContent(printDoc.html, { waitUntil: 'load' });
   await pp.emulateMedia({ media: 'print' });
+  await pp.addScriptTag({ content: '(' + printDoc.src + ')(window, ' + JSON.stringify(printDoc.pager) + ');' });
+  await pp.evaluate(() => window.dispatchEvent(new Event('load')));
   await pp.waitForTimeout(120);
   const crossPrint = await pp.evaluate(() => {
     const visible = (el) => {
@@ -566,7 +564,7 @@ try {
   });
   await pp.close();
   check('printed output shows the running header/footer, selected tab, gallery and lists',
-    /@page\{size:A4;margin:15mm 15mm 15mm 15mm\}/.test(printDoc)
+    /@page\{size:A4;margin:15mm 15mm 15mm 15mm\}/.test(printDoc.html)
       && crossPrint.top === 'block' && crossPrint.topText === 'Top Cross browser tools'
       && crossPrint.bottom === 'block' && crossPrint.bottomText === 'Bottom'
       && crossPrint.pageNumbers.length >= 1 && crossPrint.pageNumbers.every((text, i) =>
@@ -579,12 +577,9 @@ try {
       && crossPrint.grid === 'grid' && crossPrint.imgLoaded && crossPrint.imgVisible
       && crossPrint.captionVisible && crossPrint.indexVisible && crossPrint.figuresVisible
       && crossPrint.anchorVisible && crossPrint.tabsVisible,
-    JSON.stringify({ print: crossPrint, head: printDoc.slice(0, 160) }));
+    JSON.stringify({ print: crossPrint, head: printDoc.html.slice(0, 160) }));
 
-  check('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
-} finally {
-  try { fs.unlinkSync(pageFile); } catch (e) {}
-}
+check('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
 
 console.log(ok + '/' + total + ' ' + ENGINE + ' checks pass');
 await browser.close();

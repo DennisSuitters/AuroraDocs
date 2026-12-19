@@ -5,11 +5,9 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { execFileSync } from 'child_process';
-import { fileURLToPath } from 'url';
 import { chromium } from 'playwright-core';
 
 const BASE = process.env.AD_BASE || 'http://127.0.0.1:8765';
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let ok = 0, total = 0;
 const check = (name, pass, detail) => {
   total++; if (pass) ok++;
@@ -18,11 +16,10 @@ const check = (name, pass, detail) => {
 
 const core = ['auroradocs.js', 'aurora-format.js', 'aurora-sanitize.js', 'aurora-tables.js',
   'aurora-col-resize.js', 'aurora-ui.js', 'aurora-modals.js', 'aurora-commands.js', 'aurora-extras.js'];
-const tallSvgFile = path.join(ROOT, '_print-tall-test.svg');
-fs.writeFileSync(tallSvgFile, '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="4000" viewBox="0 0 200 4000">'
-  + '<rect width="200" height="4000" fill="#0aa"/></svg>');
-const pageFile = path.join(ROOT, '_print-layout-pdf-test.html');
-fs.writeFileSync(pageFile, '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+const tallSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="4000" viewBox="0 0 200 4000">'
+  + '<rect width="200" height="4000" fill="#0aa"/></svg>';
+const pageUrl = BASE + '/_print-layout-pdf-test.html';
+const pageHtml = '<!doctype html><html lang="en"><head><meta charset="utf-8">'
   + '<title>Print layout PDF</title><link rel="stylesheet" href="/css/auroradocs.css"></head><body>'
   + '<div id="host"></div>'
   + core.map((f) => '<script src="/js/' + f + '"></script>').join('')
@@ -30,7 +27,7 @@ fs.writeFileSync(pageFile, '<!doctype html><html lang="en"><head><meta charset="
   + '<script>window.ready = AuroraDocs.create("#host", {'
   + ' id: "print-pdf", iconPath: "/icons/", langPath: "/lang/", title: "Quarterly review",'
   + ' plugins: ["print-layout"], initialContent: "<p>Start.</p>"'
-  + '}).then(function (ed) { window.ed = ed; return true; });</script></body></html>');
+  + '}).then(function (ed) { window.ed = ed; return true; });</script></body></html>';
 
 const b = await chromium.launch({
   executablePath: process.env.CHROME || '/usr/bin/chromium', args: ['--no-sandbox']
@@ -40,7 +37,10 @@ const errs = [];
 try {
   const p = await b.newPage({ viewport: { width: 1000, height: 800 } });
   p.on('pageerror', (e) => errs.push(e.message));
-  await p.goto(BASE + '/_print-layout-pdf-test.html', { waitUntil: 'load' });
+  await p.route(pageUrl, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: pageHtml }));
+  await p.route(BASE + '/_print-tall-test.svg', (route) =>
+    route.fulfill({ status: 200, contentType: 'image/svg+xml', body: tallSvg }));
+  await p.goto(pageUrl, { waitUntil: 'load' });
   await p.waitForFunction(() => window.ready, null, { timeout: 15000 });
   await p.evaluate(() => window.ready);
 
@@ -94,15 +94,20 @@ try {
     };
     const preview = api.preview();
     window.open = origOpen;
-    return { captured, hasWindow: !!preview, saved };
+    return { captured, hasWindow: !!preview, saved, pager: ed._printPagerData,
+      pagerSrc: AuroraDocs._printPaginate.toString() };
   });
 
   const doc = out.captured;
+  const pagerSrc = out.pagerSrc;
+  const runPager = (win, pager) => '(' + pagerSrc + ')(window, ' + JSON.stringify(pager) + ');';
   check('print-layout set applies page size, margins and page numbers to the preview document',
     out.hasWindow && out.saved.pageSize === 'A4'
       && /@page\{size:A4;margin:20mm 15mm 20mm 15mm\}/.test(doc)
-      && /@page\{@bottom-center\{content:"Page " counter\(page\) " of " counter\(pages\)/.test(doc),
-    JSON.stringify({ saved: out.saved, head: doc.slice(0, 300) }));
+      && !/<script/i.test(doc) && !/onclick=/i.test(doc)
+      && out.pager && out.pager.pageNumbers === true
+      && out.pager.header === 'Acme — Quarterly review' && out.pager.footer === 'Confidential',
+    JSON.stringify({ saved: out.saved, pager: out.pager, head: doc.slice(0, 300) }));
   check('the preview document carries the base URL, running header and footer',
     /<base href="http:\/\/127\.0\.0\.1:\d+\/_print-layout-pdf-test\.html">/.test(doc)
       && /class="running running-top"[^>]*>Acme — Quarterly review</.test(doc)
@@ -112,6 +117,8 @@ try {
   // Render the captured preview document under print media in the browser.
   await p.setContent(doc, { waitUntil: 'load' });
   await p.emulateMedia({ media: 'print' });
+  await p.addScriptTag({ content: runPager(p, out.pager) });
+  await p.evaluate(() => window.dispatchEvent(new Event('load')));
   await p.waitForTimeout(120);
   const printed = await p.evaluate(() => {
     const top = document.querySelector('.running-top');
@@ -198,11 +205,20 @@ try {
     s.includes('Page ' + (i + 1) + ' of ' + pages));
   check('every printed page shows its page number in Chrome', numbered,
     sheets.map((s, i) => (i + 1) + ': ' + s.slice(-80).replace(/\n/g, ' | ')).join(' // '));
+  const occurrences = (s, needle) => s.split(needle).length - 1;
+  check('each printed page carries the header, footer and page number once',
+    sheets.length >= 2 && sheets.every((s, i) => occurrences(s, 'Acme — Quarterly review') === 1
+      && occurrences(s, 'Confidential') === 1
+      && occurrences(s, 'Page ' + (i + 1) + ' of ' + pages) === 1),
+    sheets.map((s, i) => (i + 1) + ': header=' + occurrences(s, 'Acme — Quarterly review')
+      + ' footer=' + occurrences(s, 'Confidential')
+      + ' number=' + occurrences(s, 'Page ' + (i + 1) + ' of ' + pages)).join(' // '));
+  const kept = { tab: /Visible tab text/.test(text), gallery: /Gallery picture caption/.test(text),
+    overall: /Overall gallery caption/.test(text), index: /Index/.test(text),
+    figure: /Figure 1 — Teal shape/.test(text), page2: /Second page paragraph/.test(text) };
   check('the PDF keeps the selected tab, gallery, index and figure content',
-    /Visible tab text/.test(text) && /Gallery picture caption/.test(text)
-      && /Overall gallery caption/.test(text) && /Index/.test(text)
-      && /Figure 1 — Teal shape/.test(text) && /Second page paragraph/.test(text),
-    text.slice(0, 400));
+    kept.tab && kept.gallery && kept.overall && kept.index && kept.figure && kept.page2,
+    JSON.stringify(kept) + ' ' + text.slice(0, 400));
   check('the PDF leaves out the hidden tab panel', !/Hidden tab text/.test(text),
     text.match(/.{0,40}Hidden tab text.{0,40}/) || '');
 
@@ -274,6 +290,10 @@ try {
         + tableRows.map((row) => '<tr><td>' + row.code + '</td><td>' + row.value + '</td></tr>').join('')
         + '</tbody></table><p><a href="#tbl-id">Jump</a></p>',
       config: baseConfig },
+    { name: 'rtl', dir: 'rtl', body: '<p>Direction one</p><hr class="page-break"><p>Direction two</p>',
+      config: Object.assign({}, baseConfig, {
+        header: { left: 'L', center: 'C', right: 'R' }, footer: 'F', pageNumbers: true, title: false
+      }) },
     { name: 'no-pager', body: '<p>Plain print</p>',
       config: Object.assign({}, baseConfig, { pageNumbers: false, header: '', footer: '', pageSize: 'auto' }) },
     { name: 'auto-paper', body: '<p>Auto paper check</p>',
@@ -292,6 +312,12 @@ try {
         firstPage: { header: 'First header', footer: 'First footer', pageNumbers: false },
         evenPage: { header: 'Even header' },
         pageNumberFormat: 'Sheet {page} / {pages}', pageNumberStart: 4, author: 'Ada Lovelace'
+      }) },
+    { name: 'tokens', body: '<p>Token one</p><hr class="page-break"><p>Token two</p>',
+      config: Object.assign({}, baseConfig, {
+        header: '{author} — {date} — {url}', footer: 'By {author}',
+        pageNumbers: true, pageNumberFormat: '{page} of {total} ({pages})',
+        pageNumberStart: 1, firstPage: null, evenPage: null, author: 'Ada Lovelace', title: false
       }) }
   ];
   await p.emulateMedia({ media: 'screen' });
@@ -303,6 +329,7 @@ try {
     const api = ed.getPlugin('print-layout');
     const out = {};
     items.forEach((item) => {
+      ed.editable.setAttribute('dir', item.dir || 'ltr');
       ed.setHTML(item.body);
       api.set(item.config);
       let captured = '';
@@ -315,14 +342,27 @@ try {
       };
       api.preview();
       window.open = origOpen;
-      out[item.name] = captured;
+      out[item.name] = { html: captured, pager: ed._printPagerData };
     });
     return out;
   }, cases);
 
-  const show = async (html) => {
-    await p.setContent(html, { waitUntil: 'load' });
+  // Engines that support @page margin boxes would draw them beside the paginator's DOM
+  // headers and page numbers, so the print document must carry no margin-box rules.
+  const hasMarginBoxes = (html) =>
+    /@(?:top|bottom)-(?:left|center|right)\s*\{|@(?:left|right)-(?:top|middle|bottom)\s*\{|counter\s*\(\s*pages?\s*\)/.test(html);
+  const marginBoxDocs = [['initial', doc]].concat(Object.entries(docs).map(([name, item]) => [name, item.html]))
+    .filter((entry) => hasMarginBoxes(entry[1])).map((entry) => entry[0]);
+  check('print documents have no @page margin boxes that could repeat headers or page numbers',
+    marginBoxDocs.length === 0, marginBoxDocs.join(', '));
+
+  const show = async (item) => {
+    await p.setContent(item.html, { waitUntil: 'load' });
     await p.emulateMedia({ media: 'print' });
+    if (item.pager) {
+      await p.addScriptTag({ content: runPager(p, item.pager) });
+      await p.evaluate(() => window.dispatchEvent(new Event('load')));
+    }
     await p.waitForTimeout(120);
     await p.waitForFunction(() => [...document.images].every((img) => img.complete), null, { timeout: 5000 }).catch(() => {});
     return p.evaluate(() => {
@@ -393,7 +433,13 @@ try {
           bottomCenter: slot(el.querySelector('.running-bottom'), 'print-slot-center'),
           bottomRight: slot(el.querySelector('.running-bottom'), 'print-slot-right')
         })),
-        pageRule: (document.getElementById('print-page-rule') || {}).textContent || ''
+        pageRule: (document.getElementById('print-page-rule') || {}).textContent || '',
+        direction: getComputedStyle(bodies[0] || pages[0] || document.body).direction,
+        headerOrder: pages[0] ? [...pages[0].querySelectorAll('.running-top .print-slot')].map((el) => ({
+          cls: el.classList.contains('print-slot-left') ? 'left'
+            : el.classList.contains('print-slot-center') ? 'center' : 'right',
+          x: Math.round(el.getBoundingClientRect().left)
+        })) : []
       };
     });
   };
@@ -600,11 +646,11 @@ try {
       && ids.overflow.every((n) => n <= 1),
     JSON.stringify({ pages: ids.pageCount, ids: ids.ids.slice(0, 12), unique: uniqueIds.size }));
 
+  const noPager = docs['no-pager'];
   check('a print document with no page numbers, header or footer uses the plain @page path',
-    !/<script>/.test(docs['no-pager'])
-      && /@page\{size:auto;margin:15mm 15mm 15mm 15mm\}/.test(docs['no-pager'])
-      && !/counter\(page\)/.test(docs['no-pager']),
-    docs['no-pager'].slice(0, 500));
+    noPager.pager === null && !/<script/i.test(noPager.html)
+      && /@page\{size:auto;margin:15mm 15mm 15mm 15mm\}/.test(noPager.html),
+    noPager.html.slice(0, 500));
 
   const autoPaper = await show(docs['auto-paper']);
   const autoPaperPdf = await printPdf();
@@ -620,7 +666,8 @@ try {
   const headerNoNumbers = await show(docs['header-no-numbers']);
   const headerNoNumbersPdf = await printPdf();
   check('a header and footer create page boxes even when page numbers are off',
-    docs['header-no-numbers'].includes('printPaginate')
+    docs['header-no-numbers'].pager && docs['header-no-numbers'].pager.pageNumbers === false
+      && docs['header-no-numbers'].pager.header === 'Head only'
       && headerNoNumbers.pageCount >= 2 && headerNoNumbers.overflow.every((n) => n <= 1)
       && headerNoNumbers.pageNumbers.every((text) => text === '')
       && headerNoNumbers.pageInfo.every((p) => p.top === 'Head only' && p.bottom === 'Foot only')
@@ -655,6 +702,33 @@ try {
     JSON.stringify({ pages: large.pageCount, ms: largeMs, skip: largeSkip,
       overflow: large.overflow.slice(0, 6) }));
 
+  const rtl = await show(docs.rtl);
+  const rtlPdf = await printPdf();
+  check('a right-to-left document keeps its direction, physical header slots and page numbers',
+    /<html lang="en" dir="rtl">/.test(docs.rtl.html) && rtl.direction === 'rtl'
+      && rtl.pageCount === 2 && rtl.overflow.every((n) => n <= 1)
+      && rtl.headerOrder.map((slot) => slot.cls).join(',') === 'left,center,right'
+      && rtl.headerOrder[0].x < rtl.headerOrder[1].x && rtl.headerOrder[1].x < rtl.headerOrder[2].x
+      && rtl.pageInfo.every((p) => p.topLeft === 'L' && p.topCenter === 'C' && p.topRight === 'R')
+      && rtl.pageNumbers.join(',') === 'Page 1 of 2,Page 2 of 2' && rtlPdf.pages === 2,
+    JSON.stringify({ dir: /<html[^>]*>/.exec(docs.rtl.html), direction: rtl.direction,
+      order: rtl.headerOrder, numbers: rtl.pageNumbers, info: rtl.pageInfo,
+      pdfPages: rtlPdf.pages }));
+
+  const tokens = await show(docs.tokens);
+  const tokensPdf = await printPdf();
+  const tokenTop = tokens.pageInfo[0] ? tokens.pageInfo[0].top : '';
+  const expectedUrl = BASE + '/_print-layout-pdf-test.html';
+  check('header and footer tokens replace author, date, URL and page count placeholders',
+    tokens.pageCount === 2 && tokens.overflow.every((n) => n <= 1)
+      && tokenTop.indexOf('Ada Lovelace — ') === 0
+      && tokenTop.slice(-expectedUrl.length - 3) === ' — ' + expectedUrl
+      && tokens.pageInfo.every((p) => p.bottom === 'By Ada Lovelace')
+      && tokens.pageNumbers.join(',') === '1 of 2 (2),2 of 2 (2)'
+      && tokensPdf.pages === tokens.pageCount,
+    JSON.stringify({ top: tokenTop, bottoms: tokens.pageInfo.map((p) => p.bottom),
+      numbers: tokens.pageNumbers, pdfPages: tokensPdf.pages }));
+
   const slots = await show(docs.slots);
   const slotsPdf = await printPdf();
   const slotsTotal = slots.pageCount + 3;
@@ -669,13 +743,14 @@ try {
       && slots.pageInfo[2].bottomLeft === 'FL'
       && slots.pageInfo[2].bottomCenter === 'FC' && slots.pageInfo[2].bottomRight === 'FR'
       && slots.pageNumbers[2] === 'Sheet 6 / ' + slotsTotal
-      && /<meta name="author" content="Ada Lovelace">/.test(docs.slots)
-      && /<meta name="generator" content="AuroraDocs">/.test(docs.slots)
-      && /<title>Quarterly review<\/title>/.test(docs.slots)
-      && /<html lang="en">/.test(docs.slots)
+      && /<meta name="author" content="Ada Lovelace">/.test(docs.slots.html)
+      && /<meta name="generator" content="AuroraDocs">/.test(docs.slots.html)
+      && /<title>Quarterly review<\/title>/.test(docs.slots.html)
+      && /<html lang="en">/.test(docs.slots.html)
       && slots.pageInfo.every((p) => /^Page \d+ of \d+$/.test(p.label))
-      && /bookmark-level:1/.test(docs.slots)
-      && /@bottom-center\{content:"Sheet " counter\(page\) " \/ " counter\(pages\)/.test(docs.slots)
+      && /bookmark-level:1/.test(docs.slots.html)
+      && docs.slots.pager && docs.slots.pager.pageNumberFormat === 'Sheet {page} / {pages}'
+      && docs.slots.pager.pageNumberStart === 4
       && slotsPdf.pages === slots.pageCount
       && slotsPdf.text.includes('Sheet 5 / ' + slotsTotal)
       && /Title:\s+Quarterly review/.test(slotsPdf.info || ''),
@@ -683,11 +758,29 @@ try {
       numbers: slots.pageNumbers, info: slots.pageInfo.slice(0, 3),
       pdfTitle: /Title:\s*(.+)/.exec(slotsPdf.info || ''), overflow: slots.overflow }));
 
+  // The screen preview scales the pages to a narrow window; print keeps the paper size.
+  const narrowCtx = await b.newContext({ viewport: { width: 480, height: 700 } });
+  const narrow = await narrowCtx.newPage();
+  narrow.on('pageerror', (e) => errs.push(e.message));
+  await narrow.setContent(doc, { waitUntil: 'load' });
+  await narrow.addScriptTag({ content: runPager(narrow, out.pager) });
+  await narrow.evaluate(() => window.dispatchEvent(new Event('load')));
+  await narrow.waitForFunction(() => document.querySelectorAll('.print-page').length >= 2, null, { timeout: 8000 });
+  const fit = await narrow.evaluate(() => {
+    const page = document.querySelector('.print-page').getBoundingClientRect();
+    return { pageWidth: page.width, left: page.left, right: page.right,
+      innerWidth: window.innerWidth, scrollWidth: document.documentElement.scrollWidth };
+  });
+  await narrowCtx.close();
+  check('the screen preview scales pages to fit a narrow window',
+    fit.pageWidth > 100 && fit.pageWidth <= fit.innerWidth - 20
+      && fit.left >= 0 && fit.right <= fit.innerWidth + 1
+      && fit.scrollWidth <= fit.innerWidth + 1,
+    JSON.stringify(fit));
+
   check('no page errors', errs.length === 0, errs.join(' | '));
 } finally {
   await b.close();
-  try { fs.unlinkSync(pageFile); } catch (e) { /* already gone */ }
-  try { fs.unlinkSync(tallSvgFile); } catch (e) { /* already gone */ }
   try { fs.unlinkSync(pdfPath); } catch (e) { /* already gone */ }
 }
 

@@ -9,8 +9,8 @@ not a guarantee, and there is no formal certification of any browser version.
 | Engine | How it is exercised | What that covers |
 | --- | --- | --- |
 | Chromium | Every pull request, and the local suite through `CHROME` | The editor, dialogs, tables, sanitiser and the documentation pages. Chrome and Chromium are the same engine; the build of Chromium used locally is whatever `CHROME` points at. |
-| Firefox | Playwright's Firefox on merges to the default branch, on a pull request labelled `cross-browser`, and weekly in the `cross-engine` workflow (`test/cross-browser.mjs`, `scripts/browsers.mjs`) | 27 checks: selection and range editing, inline formatting, undo, tables, the dialog path, the sanitiser, tracked changes, image slots, the menu bar and side rail, drafts, the ribbon, code view, find and replace, and menu keyboard navigation, plus the print preview page boxes, repeated headers and page numbers in `test/print-preview-firefox.mjs`. |
-| WebKit | Playwright's WebKit on the same runs | The same 27 checks. It approximates Safari, but it is not Safari on macOS or iOS. |
+| Firefox | Playwright's Firefox on merges to the default branch, on a pull request labelled `cross-browser`, and weekly in the `cross-engine` workflow (`test/cross-browser.mjs`, `scripts/browsers.mjs`) | 27 checks: selection and range editing, inline formatting, undo, tables, the dialog path, the sanitiser, tracked changes, image slots, the menu bar and side rail, drafts, the ribbon, code view, find and replace, and menu keyboard navigation, plus the print preview checks in `test/print-preview.mjs`. |
+| WebKit | Playwright's WebKit on the same runs | The same 27 checks and print preview checks. It approximates Safari, but it is not Safari on macOS or iOS. |
 | Edge | Not run separately | Edge uses the Chromium engine, so the Chromium result is the closest evidence, but no Edge-specific run is recorded. |
 | Mobile browsers | No physical device run | Chromium and WebKit viewport tests approximate phones; physical iOS Safari and Android Chrome are listed as a gap in [accessibility testing](A11Y-TESTING.md). |
 
@@ -106,8 +106,8 @@ The editor runs under a policy whose `script-src` is `'self'`; the
 [security notes](../SECURITY-NOTES.md) and the
 [CSP section of the guide](../README.md#content-security-policy) list the directives. Two
 additions depend on what your pages contain: keep `style-src` (or `style-src-attr`) able to allow
-`'unsafe-inline'` when saved content carries `style="…"` attributes, and allow `img-src data:` while
-dropped or pasted images are still data URLs. Embeds need `frame-src` for their host.
+`'unsafe-inline'` when saved content carries `style="…"` attributes or you use print preview,
+and allow `img-src data:` while dropped or pasted images are still data URLs. Embeds need `frame-src` for their host.
 
 ## What is not supported
 
