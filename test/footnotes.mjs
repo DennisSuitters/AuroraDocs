@@ -128,6 +128,7 @@ const modal = await p.evaluate(() => {
     labelFor: label && area ? label.getAttribute('for') === area.id : false,
     textarea: !!area,
     hint: hint ? hint.textContent.trim() : '',
+    hintLeft: hint && area ? Math.round(hint.getBoundingClientRect().left - area.getBoundingClientRect().left) : null,
     describedBy: area && hint ? area.getAttribute('aria-describedby') === hint.id : false,
     buttons
   };
@@ -135,7 +136,7 @@ const modal = await p.evaluate(() => {
 note('the Footnote command opens an editor dialog with a labelled text area and hint',
   modal.title === 'Footnote' && modal.label === 'Footnote text' && modal.labelFor
     && modal.textarea && modal.buttons.join('|') === 'Cancel|Insert footnote'
-    && modal.hint === '500 characters left · Ctrl/Cmd+Enter' && modal.describedBy,
+    && modal.hint === '500 characters left · Ctrl/Cmd+Enter' && modal.hintLeft === 0 && modal.describedBy,
   JSON.stringify(modal));
 await p.click('dialog[open] .aurora-dialog-foot .aurora-primary');
 await p.waitForSelector('dialog[open] .aurora-dialog-body [role="alert"]:not([hidden])');

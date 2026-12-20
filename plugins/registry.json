@@ -802,13 +802,13 @@
       "contentFiles": [],
       "source": {
         "name": "footnotes/aurora-footnotes.js",
-        "bytes": 12170,
-        "sha256": "34fd1ab37d7d44f5abc3444e0af0052c08d3316c4bca5c74c7d2f402cd251021"
+        "bytes": 12187,
+        "sha256": "436d64c37196b88b690feddc274424e9f10610681811ce9f63dc851b76a1db9a"
       },
       "min": {
         "name": "footnotes/aurora-footnotes.min.js",
-        "bytes": 6155,
-        "sha256": "98fc1a6d6fdda85b18d1fdd3c2bad1a3e4f03f837e016f480b923ddfd549a5ae"
+        "bytes": 6153,
+        "sha256": "eb23606da67f82bb4cc25cce839e3113dcbdbda04d52221d15aeb3c683f4a497"
       }
     },
     {
