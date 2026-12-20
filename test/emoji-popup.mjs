@@ -11,6 +11,10 @@ const openEmoji = () => p.evaluate(() => {
   e._saveSelectionForUI();
   e.runCommand('emoji');
 });
+const closeEmoji = async () => {
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(() => !document.querySelector('.aurora-popover'), null, { timeout: 3000 });
+};
 
 await p.evaluate(() => {
   localStorage.removeItem('auroradocs.recent-chars');
@@ -146,8 +150,34 @@ note('the recently used group appears first on the next open',
     && recent.firstChar === '🎉' && recent.firstLabel === 'Party popper' && recent.firstTabStop === 0,
   JSON.stringify(recent));
 
-await p.keyboard.press('Escape');
-await p.waitForFunction(() => !document.querySelector('.aurora-popover'), null, { timeout: 3000 });
+await closeEmoji();
+
+async function narrowPick(width) {
+  await p.setViewportSize({ width, height: 640 });
+  await openEmoji();
+  await p.waitForSelector('.aurora-popover .aurora-chars');
+  return p.evaluate(() => {
+    const pop = document.querySelector('.aurora-popover');
+    const r = pop.getBoundingClientRect();
+    const wrap = pop.querySelector('.aurora-chars').getBoundingClientRect();
+    const input = pop.querySelector('.aurora-chars-search').getBoundingClientRect();
+    const grid = pop.querySelector('.aurora-chars-grid');
+    return {
+      left: r.left, right: r.right, vw: innerWidth,
+      wrapW: wrap.width, inputW: input.width,
+      cols: getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length,
+      overflow: pop.scrollWidth - pop.clientWidth
+    };
+  });
+}
+const narrow300 = await narrowPick(300);
+await closeEmoji();
+const narrow240 = await narrowPick(240);
+await closeEmoji();
+const fits = (r) => r.left >= 0 && r.right <= r.vw && r.overflow === 0 && Math.abs(r.wrapW - r.inputW) < 1;
+note('the picker fits narrow screens with a full-width grid',
+  fits(narrow300) && narrow300.cols === 8 && fits(narrow240) && narrow240.cols === 5,
+  JSON.stringify({ narrow300, narrow240 }));
 note('no page errors', errs.length === 0, errs.join(' | '));
 console.log(ok ? 'PASS emoji popup' : 'FAIL emoji popup');
 await b.close(); process.exit(ok ? 0 : 1);

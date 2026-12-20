@@ -15273,8 +15273,8 @@
           ]
         },
         "maxFiles": 3,
-        "wireKB": 19.5,
-        "$comment": "The compressed page and its request overhead stay under 19.5 KB; the builder page grew to 19.1 KB with the seven new plugins in its groups."
+        "wireKB": 19.7,
+        "$comment": "The compressed page and its request overhead stay under 19.7 KB; the builder page grew slightly with the footnote dialog and emoji picker styles."
       },
       "features.html": {
         "htmlKB": {
