@@ -9,6 +9,7 @@ return array(
         "br",
         "span",
         "div",
+        "section",
         "strong",
         "b",
         "em",
@@ -73,6 +74,7 @@ return array(
             "title",
             "dir",
             "lang",
+            "aria-label",
             "aria-describedby",
         ),
         "a" => array(

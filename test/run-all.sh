@@ -205,6 +205,7 @@ skip() { echo "skip $1" >> "$RESULTS"; echo "SKIP  $1 ($2)"; }
 # Each line: name, then the command. Keep this list in step with the test files.
 run seo-marks            node seo-marks.mjs
 run savehtml             node savehtml2.mjs
+run empty-save           node empty-save.mjs
 run busy-overlay         node busyshot.mjs
 run font-popover         node fontpop.mjs
 run toc-popover          node toconly.mjs

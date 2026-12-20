@@ -68,7 +68,8 @@
         if (!f.defs.hasOwnProperty(label)) return whole;
         if (!f.nums.hasOwnProperty(label)) { f.order.push(label); f.nums[label] = f.order.length; }
         var n = f.nums[label];
-        return keep('<sup class="fnref"><a href="#fn-' + n + '" id="fnref-' + n + '">' + n + '</a></sup>');
+        return keep('<sup class="footnote-ref"><a href="#fn-' + n + '" id="fnref-' + n + '" data-note="' +
+          escapeHtml(f.defs[label]) + '">' + n + '</a></sup>');
       });
     }
 
@@ -293,25 +294,34 @@
   /** Markdown -> HTML string. Options: allowHtml (default false). */
   function toHtml(md, opts) {
     var lines = String(md || '').replace(/\r\n?/g, '\n').split('\n');
-    // Footnote definitions: "[^label]: text" lines. Their text is kept for the notes list; the lines are removed.
+    // Footnote definitions: "[^label]: text" lines. Indented lines continue the note, so a
+    // multi-line note survives export and import. Their text is kept for the notes list; the
+    // definition lines are removed from the body.
     var footnotes = { defs: {}, nums: {}, order: [] };
     var kept = [];
+    var defLabel = null;
     lines.forEach(function (ln) {
       var d = /^\[\^([^\]\s]+)\]:\s*(.*)$/.exec(ln);
-      if (d) footnotes.defs[d[1]] = d[2];
-      else kept.push(ln);
+      if (d) { defLabel = d[1]; footnotes.defs[defLabel] = d[2]; return; }
+      if (defLabel && /^(?: {4}|\t)/.test(ln)) {
+        footnotes.defs[defLabel] += '\n' + ln.replace(/^(?: {4}|\t)/, '');
+        return;
+      }
+      defLabel = null;
+      kept.push(ln);
     });
     var o = Object.assign({ allowHtml: false }, opts || {});
     o.footnotes = footnotes;
     var body = parseBlocks(kept, o).join('');
     if (!footnotes.order.length) return body;
-    // Only definitions that are referenced appear, in the order of first reference.
+    // The same markup as the footnotes plugin, so an imported note is a real note: the text
+    // lives in data-note and the plugin renumbers the list in place.
     var notes = footnotes.order.map(function (label, idx) {
       var n = idx + 1;
       return '<li id="fn-' + n + '">' + inline(footnotes.defs[label], Object.assign({}, o, { footnotes: null })) +
-        ' <a href="#fnref-' + n + '" class="fnback">&#8617;</a></li>';
+        ' <a href="#fnref-' + n + '" aria-label="Back to text">&#8617;</a></li>';
     }).join('');
-    return body + '<section class="footnotes"><hr><ol>' + notes + '</ol></section>';
+    return body + '<section class="footnotes"><h2>Notes</h2><ol>' + notes + '</ol></section>';
   }
 
   // ----- HTML -> Markdown -----
@@ -373,9 +383,18 @@
     return '\n\n' + lines.join('\n') + '\n\n';
   }
 
+  var mdNotes = null;
+
   function inlineMd(node) {
     if (node.nodeType === 3) return escapeMd(node.textContent.replace(/\u200B/g, ''));
     if (node.nodeType !== 1) return '';
+    if (node.nodeName === 'SUP' && node.classList && node.classList.contains('footnote-ref')) {
+      var fref = node.querySelector('a[data-note]');
+      var ftext = fref ? (fref.getAttribute('data-note') || '') : node.textContent;
+      if (!mdNotes) return '';
+      mdNotes.push(ftext);
+      return '[^' + mdNotes.length + ']';
+    }
     var kids = function () { return Array.prototype.map.call(node.childNodes, inlineMd).join(''); };
     switch (node.nodeName) {
       case 'STRONG': case 'B': return '**' + kids() + '**';
@@ -395,6 +414,8 @@
     if (node.nodeType === 3) return escapeMd(node.textContent.replace(/\u200B/g, ''));
     if (node.nodeType !== 1) return '';
     var tag = node.nodeName;
+    // The generated notes list is rebuilt from the references, so it is not written as body text.
+    if ((tag === 'SECTION' || tag === 'DIV') && node.classList && node.classList.contains('footnotes')) return '';
     var kids = function () { return Array.prototype.map.call(node.childNodes, function (c) { return blockOrInline(c, depth); }).join(''); };
     switch (tag) {
       case 'H1': case 'H2': case 'H3': case 'H4': case 'H5': case 'H6':
@@ -411,8 +432,7 @@
       // together would turn the caption into part of the image line on re-import.
       case 'FIGURE':
         var fig = '';
-        Array.prototype.forEach.call(node.childNodes, function (c) {
-          if (c.nodeType !== 1) return;
+        Array.prototype.forEach.call(node.children, function (c) {
           if (c.nodeName === 'FIGCAPTION') fig += '\n\n*' + inlineMd(c).trim() + '*';
           else fig += '\n\n' + inlineMd(c);
         });
@@ -424,7 +444,21 @@
 
   /** HTML -> Markdown string. Pass the editable root. */
   function toMarkdown(root) {
-    var out = Array.prototype.map.call(root.childNodes, function (c) { return blockOrInline(c, 0); }).join('');
+    var notes = [];
+    mdNotes = notes;
+    var out = '';
+    try {
+      out = Array.prototype.map.call(root.childNodes, function (c) { return blockOrInline(c, 0); }).join('');
+    } finally {
+      mdNotes = null;
+    }
+    if (notes.length) {
+      var defs = notes.map(function (text, idx) {
+        var lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+        return '[^' + (idx + 1) + ']: ' + lines[0] + lines.slice(1).map(function (line) { return '\n    ' + line; }).join('');
+      }).join('\n\n');
+      out = out.replace(/\s+$/, '') + '\n\n' + defs + '\n';
+    }
     return out.replace(/\n{3,}/g, '\n\n').trim() + '\n';
   }
 

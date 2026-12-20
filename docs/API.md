@@ -151,7 +151,7 @@ These are the methods on an editor instance, grouped by what they act on:
 
 | Method | Returns | Description |
 | --- | --- | --- |
-| `getHTML(pretty?)` | string | The document in the editor's `markup` profile: sanitised rich HTML by default, text in `<p>` elements for `'plain'`, and inline-styled client-safe markup for `'email'`. `pretty` adds line breaks. |
+| `getHTML(pretty?)` | string | The document in the editor's `markup` profile: sanitised rich HTML by default, text in `<p>` elements for `'plain'`, and inline-styled client-safe markup for `'email'`. `pretty` adds line breaks. Content with no visible text and no image or embedded content returns `''`. |
 | `setHTML(html, options?)` |  | Replaces the content. The HTML is sanitised first and written in the current profile; content that profile would drop emits `markuploss` and shows a warning. `{ quiet: true }` skips the warning for an internal restore. |
 | `getText()` | string | The plain text. |
 | `linkTypes()` | string[] | The link types the current profile can carry, including a `markupLinkTypes` override. |

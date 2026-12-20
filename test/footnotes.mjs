@@ -90,6 +90,10 @@ await p.evaluate((h) => window.auroraEditors.top.setHTML(h), saved);
 await p.waitForTimeout(200);
 const back = await p.evaluate(() => window.auroraEditors.top.getPlugin('footnotes').notes().map(n => n.text).join('|'));
 note('footnotes survive a reload from saved HTML', back === 'Earlier note|Source A|Source B', back);
+const sanitized = await p.evaluate((h) => window.auroraEditors.top.sanitize(h), saved);
+note('the sanitizer keeps the notes section and footnote labels',
+  /<section class="footnotes"/.test(sanitized) && /aria-label="Footnote 1"/.test(sanitized)
+    && /data-note="Earlier note"/.test(sanitized), sanitized.slice(0, 240));
 
 // Empty note text is refused, not inserted.
 const before = await p.evaluate(() => window.auroraEditors.top.getPlugin('footnotes').notes().length);
@@ -204,7 +208,7 @@ const editModal = await p.evaluate(() => {
 });
 note('the Footnote command edits an existing note in the same dialog',
   editModal.title === 'Edit footnote 1' && editModal.value === 'Modal note'
-    && editModal.buttons.join('|') === 'Cancel|Delete footnote|Save footnote',
+    && editModal.buttons.join('|') === 'Cancel|Previous|Next|Delete footnote|Save footnote',
   JSON.stringify(editModal));
 await p.fill('dialog[open] .aurora-dialog-body textarea', 'Edited note');
 await p.click('dialog[open] .aurora-dialog-foot .aurora-primary');
@@ -308,6 +312,56 @@ await p.waitForFunction(() => {
   const e = window.auroraEditors.top;
   return !document.querySelector('dialog[open]') && e.getPlugin('footnotes').notes()[1].text === 'API two edited';
 }, null, { timeout: 3000 });
+
+// Previous and Next move between notes in the same dialog, and an unchanged save adds no undo step.
+const noopBefore = await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  e.getPlugin('footnotes').edit(1);
+  return e._history.length;
+});
+await p.waitForSelector('dialog[open]');
+await p.click('dialog[open] .aurora-dialog-foot .aurora-primary');
+await p.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 3000 });
+const noopAfter = await p.evaluate(() => window.auroraEditors.top._history.length);
+note('saving a note without changes adds no undo step', noopAfter === noopBefore, noopBefore + '->' + noopAfter);
+await p.evaluate(() => window.auroraEditors.top.getPlugin('footnotes').edit(1));
+await p.waitForSelector('dialog[open]');
+const navStart = await p.evaluate(() => {
+  const d = document.querySelector('dialog[open]');
+  const btns = [...d.querySelectorAll('.aurora-dialog-foot button')];
+  const by = (txt) => btns.find((b) => b.textContent.trim() === txt);
+  return {
+    title: d.querySelector('.aurora-dialog-head h3').textContent.trim(),
+    prevDisabled: by('Previous').disabled, nextDisabled: by('Next').disabled
+  };
+});
+await p.click('dialog[open] .aurora-dialog-foot button:has-text("Next")');
+const navNext = await p.evaluate(() => {
+  const d = document.querySelector('dialog[open]');
+  const btns = [...d.querySelectorAll('.aurora-dialog-foot button')];
+  const by = (txt) => btns.find((b) => b.textContent.trim() === txt);
+  return {
+    title: d.querySelector('.aurora-dialog-head h3').textContent.trim(),
+    value: d.querySelector('.aurora-dialog-body textarea').value,
+    prevDisabled: by('Previous').disabled, nextDisabled: by('Next').disabled
+  };
+});
+await p.click('dialog[open] .aurora-dialog-foot button:has-text("Previous")');
+const navBack = await p.evaluate(() => {
+  const d = document.querySelector('dialog[open]');
+  return {
+    title: d.querySelector('.aurora-dialog-head h3').textContent.trim(),
+    value: d.querySelector('.aurora-dialog-body textarea').value
+  };
+});
+note('Previous and Next move between notes without closing the dialog',
+  navStart.title === 'Edit footnote 1' && navStart.prevDisabled && !navStart.nextDisabled
+    && navNext.title === 'Edit footnote 2' && navNext.value === 'API two edited'
+    && !navNext.prevDisabled && navNext.nextDisabled
+    && navBack.title === 'Edit footnote 1' && navBack.value === 'API one',
+  JSON.stringify({ navStart, navNext, navBack }));
+await p.click('dialog[open] .aurora-dialog-foot .aurora-secondary');
+await p.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 3000 });
 
 const removeReturned = await p.evaluate(() => window.auroraEditors.top.getPlugin('footnotes').remove(1));
 const apiAfter = await p.evaluate(() => {
@@ -448,6 +502,32 @@ note('submitting an over-long note shows an error and keeps the dialog open',
 await p.click('dialog[open] .aurora-dialog-foot .aurora-secondary');
 await p.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 3000 });
 
+// Emoji count as one character in the limit and in the dialog hint.
+await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  e.setHTML('<p>Emoji paragraph.</p>');
+  e.focus();
+  const t = e.editable.querySelector('p').firstChild;
+  const r = document.createRange(); r.setStart(t, t.length); r.collapse(true); e._setSelectionRange(r);
+});
+const emojiLimit = await p.evaluate(() => {
+  const api = window.auroraEditors.top.getPlugin('footnotes');
+  const before = api.notes().length;
+  const tooMany = api.insert('😀'.repeat(501));
+  const ok = api.insert('😀'.repeat(500));
+  const savedNote = api.notes()[0] ? api.notes()[0].text : '';
+  window.auroraEditors.top.openModal('footnote', { title: 'footnoteInsert', initialText: '😀' });
+  return {
+    before, tooMany, ok, codeUnits: savedNote.length, emoji: Array.from(savedNote).length,
+    hint: document.querySelector('dialog[open] .aurora-field-hint').textContent.trim()
+  };
+});
+note('an emoji counts as one character in the limit and the hint',
+  emojiLimit.tooMany === false && emojiLimit.ok === true && emojiLimit.codeUnits === 1000 && emojiLimit.emoji === 500
+    && emojiLimit.hint === '499 characters left · Ctrl/Cmd+Enter', JSON.stringify(emojiLimit));
+await p.click('dialog[open] .aurora-dialog-foot .aurora-secondary');
+await p.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 3000 });
+
 // The generated list stays where it is when the text changes, and a rebuilt list keeps its place.
 await p.evaluate(() => {
   const e = window.auroraEditors.top;
@@ -516,6 +596,35 @@ const clickEdit = await p.evaluate(() => {
 });
 note('clicking a generated note opens it in the edit dialog',
   clickEdit.title === 'Edit footnote 1' && clickEdit.value === 'Click note', JSON.stringify(clickEdit));
+await p.click('dialog[open] .aurora-dialog-foot .aurora-secondary');
+await p.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 3000 });
+const kbOpen = await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  const li = e.editable.querySelector('section.footnotes li');
+  li.focus();
+  const focused = document.activeElement === li;
+  li.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  return { focused, tabIndex: li.tabIndex };
+});
+await p.waitForSelector('dialog[open]');
+const kbDialog = await p.evaluate(() => {
+  const d = document.querySelector('dialog[open]');
+  return { title: d.querySelector('.aurora-dialog-head h3').textContent.trim(), value: d.querySelector('.aurora-dialog-body textarea').value };
+});
+note('a generated note can be opened from the keyboard with Enter',
+  kbOpen.focused && kbOpen.tabIndex === 0 && kbDialog.title === 'Edit footnote 1' && kbDialog.value === 'Click note',
+  JSON.stringify({ kbOpen, kbDialog }));
+await p.click('dialog[open] .aurora-dialog-foot .aurora-secondary');
+await p.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 3000 });
+const kbSpace = await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  const li = e.editable.querySelector('section.footnotes li');
+  li.focus();
+  li.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+});
+await p.waitForSelector('dialog[open]');
+const kbSpaceOpen = await p.evaluate(() => !!document.querySelector('dialog[open]'));
+note('Space also opens a focused note', kbSpace === undefined && kbSpaceOpen, String(kbSpaceOpen));
 await p.click('dialog[open] .aurora-dialog-foot .aurora-secondary');
 await p.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 3000 });
 await p.click('section.footnotes li a');

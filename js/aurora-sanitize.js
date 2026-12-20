@@ -17,6 +17,7 @@
       "br",
       "span",
       "div",
+      "section",
       "strong",
       "b",
       "em",
@@ -81,6 +82,7 @@
         "title",
         "dir",
         "lang",
+        "aria-label",
         "aria-describedby"
       ],
       "a": [

@@ -73,7 +73,7 @@ print output itself should check the generated `@page` rule before overriding it
 The DOCX plugin now keeps more of a document instead of flattening it:
 
 - Headers and footers import as `.docx-header` / `.docx-footer` blocks and export again.
-- Footnotes and endnotes import as `sup.footnote-ref` plus a notes `div`; comments import as
+- Footnotes and endnotes import as `sup.footnote-ref` plus a notes `section.footnotes`; comments import as
   `span.docx-comment` with the comment text in `title`.
 - `ins` and `del` export as tracked changes when tracked changes are on.
 - List numbering keeps `type` and `start`.

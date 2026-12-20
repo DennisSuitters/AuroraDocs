@@ -91,6 +91,11 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           .trim();
       }
 
+      /** Counts Unicode code points, so a surrogate-pair emoji counts as one. */
+      function charCount(text) {
+        return text.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, '_').length;
+      }
+
       function inNotes(node) {
         var el = node && node.nodeType === 3 ? node.parentNode : node;
         return !!(el && el.closest && el.closest('section.footnotes'));
@@ -140,6 +145,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           var n = i + 1;
           var li = document.createElement('li');
           li.id = 'fn-' + n;
+          li.tabIndex = 0;
+          li.title = t('footnoteEditTitleNum', { n: n });
           li.textContent = (a.getAttribute('data-note') || '') + ' ';
           var back = document.createElement('a');
           back.href = '#fnref-' + n;
@@ -168,7 +175,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         if (!canEdit()) return false;
         var note = clean(text);
         if (!note) { ed.notify(t('footnoteEmpty'), 'error'); return false; }
-        if (note.length > cfg.maxLength) {
+        if (charCount(note) > cfg.maxLength) {
           ed.notify(t('footnoteTooLong', { max: cfg.maxLength }), 'error');
           return false;
         }
@@ -322,6 +329,18 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           var ref = refForLi(li);
           if (ref) openFootnote(ref);
         });
+        ed.editable.addEventListener('keydown', function openNoteFromKeyboard(event) {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          if (!canEdit()) return;
+          var target = event.target;
+          if (!target || !target.closest || target.closest('a')) return;
+          var li = target.closest('section.footnotes li');
+          if (!li) return;
+          var ref = refForLi(li);
+          if (!ref) return;
+          event.preventDefault();
+          openFootnote(ref);
+        });
       }
 
       // The note is entered in a dialog, not window.prompt, so it matches the editor's look
@@ -329,6 +348,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       ed.registerModal('footnote', function (dlg) {
         var kit = AuroraDocs.dialog;
         var target = dlg.opts && dlg.opts.target;
+        var titleEl = dlg.dialog.querySelector('.aurora-dialog-head h3');
         var field = document.createElement('textarea');
         field.id = ed.ns + '-footnote-text';
         field.rows = 3;
@@ -347,7 +367,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         wrap.appendChild(error);
         field.setAttribute('aria-describedby', hint.id);
         function updateCount() {
-          var len = clean(field.value).length;
+          var len = charCount(clean(field.value));
           var left = cfg.maxLength - len;
           hint.textContent = left < 0
             ? t('footnoteOver', { n: -left })
@@ -369,13 +389,14 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         function submit() {
           var text = clean(field.value);
           if (!text) { showError(t('footnoteEmpty')); return; }
-          if (text.length > cfg.maxLength) {
+          if (charCount(text) > cfg.maxLength) {
             showError(t('footnoteTooLong', { max: cfg.maxLength }));
             return;
           }
           if (target) {
             if (!ed.editable.contains(target)) { showError(t('footnoteMissing')); return; }
             if (!canEdit()) { showError(t('footnoteMissing')); return; }
+            if (text === (target.getAttribute('data-note') || '')) { dlg.close(); return; }
             if (ed._pushHistory) ed._pushHistory();
             target.setAttribute('data-note', text);
             renumber();
@@ -403,13 +424,39 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         });
         var primary = kit.foot(dlg, target ? t('footnoteSave') : t('footnoteAdd'), submit);
         if (target) {
+          var prev = kit.button('secondary', t('prev'));
+          var next = kit.button('secondary', t('next'));
           var del = kit.button('secondary', t('footnoteDelete'));
+          function syncNav() {
+            var list = refs();
+            var idx = list.indexOf(target);
+            prev.disabled = idx <= 0;
+            next.disabled = idx < 0 || idx >= list.length - 1;
+          }
+          function navTo(step) {
+            var list = refs();
+            var idx = list.indexOf(target);
+            var to = idx >= 0 ? list[idx + step] : null;
+            if (!to) return;
+            target = to;
+            if (titleEl) titleEl.textContent = t('footnoteEditTitleNum', { n: idx + step + 1 });
+            field.value = target.getAttribute('data-note') || '';
+            clearError();
+            updateCount();
+            syncNav();
+            field.focus();
+          }
+          prev.addEventListener('click', function () { navTo(-1); });
+          next.addEventListener('click', function () { navTo(1); });
           del.addEventListener('click', function () {
             if (removeRef(target)) {
               dlg.close();
               ed.notify(t('footnoteDeleted'), 'info');
             } else showError(t('footnoteMissing'));
           });
+          syncNav();
+          dlg.foot.insertBefore(prev, primary);
+          dlg.foot.insertBefore(next, primary);
           dlg.foot.insertBefore(del, primary);
         }
       });
