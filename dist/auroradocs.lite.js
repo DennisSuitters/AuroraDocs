@@ -220,6 +220,13 @@
     emojiSearchPlaceholder: 'Type to search…',
     emojiRecent: 'Recently used',
     emojiNoResults: 'No matches',
+    emojiTone: 'Skin tone',
+    emojiToneDefault: 'Default',
+    emojiToneLight: 'Light',
+    emojiToneMediumLight: 'Medium-light',
+    emojiToneMedium: 'Medium',
+    emojiToneMediumDark: 'Medium-dark',
+    emojiToneDark: 'Dark',
     justifyAlign: 'Justify',
     printBlocked: 'Pop-up blocked. Allow pop-ups to print.',
     autosaveFailed: 'Autosave failed',
@@ -6387,12 +6394,11 @@
     if (at && at.nodeName === 'IMG') found.image = true;
     while (n && n !== this.editable) {
       if (n.nodeName === 'IMG') found.image = true;
-      else if (n.nodeName === 'A') found.link = true;
       else if (n.nodeName === 'TABLE') found.table = true;
       n = n.parentNode;
     }
     if (found.image) return 'image';
-    if (found.link) return 'link';
+    if (this._linkAtCaret && this._linkAtCaret()) return 'link';
     if (found.table) return 'table';
     return null;
   };
@@ -8362,6 +8368,8 @@
     pop.classList.add(this._panelTheme());
     pop.style.position = 'fixed';
     document.body.appendChild(pop);
+    // A panel can measure its own sticky header once it is in the page.
+    if (content && typeof content._auroraOpened === 'function') content._auroraOpened(pop);
     this._positionPopover(pop, anchor);
     anchor.setAttribute('aria-expanded', 'true');
     var self = this;
@@ -8374,7 +8382,11 @@
     this._popoverOutside = out;
     // The panel is outside the editor, so the editor's Escape handler does not see keys pressed in it.
     this._popoverKey = function (e) {
-      if (e.key === 'Escape') { self._closePopover(); anchor.focus && anchor.focus(); return; }
+      if (e.key === 'Escape') {
+        // Escape in a search field with text clears the query first; the picker handles that.
+        if (e.target && e.target.matches && e.target.matches('.aurora-chars-search') && e.target.value) return;
+        self._closePopover(); anchor.focus && anchor.focus(); return;
+      }
       // The character picker has a search field and arrow-key grid navigation of its own.
       // Tab closes it instead of leaving it open while focus moves elsewhere on the page.
       if (e.target && e.target.closest && e.target.closest('.aurora-chars')) {
@@ -8400,7 +8412,24 @@
         if (content) self._openPopover_(next, content, cmd);
       }
     };
+    // Keep the panel with its button while the page or a container scrolls, and close it
+    // when the button leaves the viewport.
+    var raf = 0;
+    this._popoverScrollRaf = 0;
+    this._popoverScroll = function (e) {
+      if (raf || (e.target && pop.contains(e.target))) return;
+      raf = requestAnimationFrame(function () {
+        raf = 0; self._popoverScrollRaf = 0;
+        if (!self._openPopover || self._openPopover.el !== pop) return;
+        var ar = anchor.getBoundingClientRect();
+        if (ar.bottom < 0 || ar.top > window.innerHeight) { self._closePopover(); return; }
+        self._positionPopover(pop, anchor);
+      });
+      self._popoverScrollRaf = raf;
+    };
+    window.addEventListener('scroll', this._popoverScroll, true);
     setTimeout(function () {
+      if (!self._openPopover || self._openPopover.el !== pop) return;
       document.addEventListener('mousedown', out, true);
       document.addEventListener('keydown', self._popoverKey, true);
     }, 0);
@@ -8419,6 +8448,8 @@
   P._positionPopover = function (pop, anchor) {
     var GAP = 4, MARGIN = 8;
     var vw = window.innerWidth, vh = window.innerHeight;
+    // A new position recomputes the cap: the room on the chosen side may have changed.
+    pop.style.maxHeight = '';
     // Every toolbar dropdown opens from its own button: directly below it, or above it on a bottom
     // toolbar. Measuring the whole bar instead put panels far from their buttons (see the placement check).
     var ar = anchor.getBoundingClientRect();
@@ -8477,7 +8508,11 @@
     if (typeof o.onClose === 'function') o.onClose();
     if (this._popoverOutside) document.removeEventListener('mousedown', this._popoverOutside, true);
     if (this._popoverKey) document.removeEventListener('keydown', this._popoverKey, true);
+    if (this._popoverScroll) window.removeEventListener('scroll', this._popoverScroll, true);
+    if (this._popoverScrollRaf) cancelAnimationFrame(this._popoverScrollRaf);
     this._popoverKey = null;
+    this._popoverScroll = null;
+    this._popoverScrollRaf = 0;
     if (o.el.parentNode) o.el.parentNode.removeChild(o.el);
   };
 
@@ -8744,10 +8779,9 @@
       else next = i < 0 ? btns.length - 1 : (i - 1 + btns.length) % btns.length;
       btns[next].focus();
     };
-    setTimeout(function () {
-      document.addEventListener('mousedown', self._menuOutside, true);
-      document.addEventListener('keydown', self._menuKey, true);
-    }, 0);
+    // Listen at once, so Escape and a click outside work even before the next task runs.
+    document.addEventListener('mousedown', self._menuOutside, true);
+    document.addEventListener('keydown', self._menuKey, true);
     var firstBtn = menu.querySelector('button:not([disabled])');
     if (firstBtn) firstBtn.focus();
     return menu;
@@ -8764,6 +8798,9 @@
     var self = this;
     var target = e.target;
     var items = [];
+    // Footnote references and the generated notes list are owned by the footnotes plugin,
+    // not the link tools, even though they contain <a> elements.
+    var footnoteArea = !!(target.closest && target.closest('sup.footnote-ref, section.footnotes'));
     var media = target.closest ? target.closest('img,video,audio,a,td,th') : null;
     if (media && !this.editable.contains(media)) media = null;
     this._ctxTarget = media;
@@ -8774,6 +8811,7 @@
       this._savedRange = r;
     }
     var tag = media ? media.nodeName : null;
+    var fnLink = tag === 'A' && footnoteArea;
     var removeMedia = { label: this.t('removeMedia'), run: function () {
       // An image goes through the shared removal path: its frame, its caption and the caret.
       if (tag === 'IMG' && self._removeImage(media)) return;
@@ -8784,7 +8822,7 @@
       items.push({ title: 'imageTools' });
       items.push({ label: this.t('editImage'), run: function () { this.openModal('image', { target: media }); } });
       items.push(removeMedia, { node: this._imageAltRow(media) });
-    } else if (tag === 'A') {
+    } else if (tag === 'A' && !fnLink) {
       items.push({ title: 'linkTools' });
       items.push({ label: this.t('editLink') || this.t('link'), shortcut: this._cmdShortcut('link'), run: function () { this.openModal('link', { target: media }); } });
       items.push({ label: this.t('openLink'), run: function () { window.open(media.getAttribute('href'), '_blank', 'noopener'); } });
@@ -8801,7 +8839,7 @@
     }
     // Text formatting group: only for clicks on text. An image, video, audio or link
     // menu shows just its own items, so font and colour controls are left out.
-    var onMedia = tag === 'IMG' || tag === 'VIDEO' || tag === 'AUDIO' || tag === 'A';
+    var onMedia = tag === 'IMG' || tag === 'VIDEO' || tag === 'AUDIO' || (tag === 'A' && !fnLink) || footnoteArea;
     var isTableCell = tag === 'TD' || tag === 'TH';
     if (!onMedia && !isTableCell) {
       items.push({ sep: true });
@@ -8817,6 +8855,8 @@
         if (extra && extra.length) { items.push({ sep: true }); items = items.concat(extra); }
       } catch (err) { console.error('AuroraDocs context hook failed:', err); }
     });
+    if (!items.length) return;
+    e.preventDefault();
     this.openContextMenu(e.clientX, e.clientY, items);
   };
 
@@ -9520,7 +9560,7 @@
     dlg.style.setProperty('--aurora-dlg-duration', Math.max(0, +dcfg.duration || 180) + 'ms');
     var titleId = self.ns + '-modal-' + (++seq) + '-title';
     var head = make('div', { class: 'aurora-dialog-head' });
-    var title = make('h3', { id: titleId, text: self.t(opts.title || type + 'Title') });
+    var title = make('h3', { id: titleId, text: self.t(opts.title || type + 'Title', opts.titleVars) });
     var close = make('button', { type: 'button', class: 'aurora-close', 'aria-label': self.t('close'), text: '×' });
     head.appendChild(title);
     head.appendChild(close);
@@ -10723,7 +10763,8 @@
     if (!r) return null;
     var n = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentNode;
     while (n && n !== this.editable) {
-      if (n.nodeName === 'A') return n;
+      // Footnote references and their back-links are not links to edit: the footnotes plugin owns them.
+      if (n.nodeName === 'A' && !(n.closest && n.closest('sup.footnote-ref, section.footnotes'))) return n;
       n = n.parentNode;
     }
     return null;
@@ -10759,19 +10800,212 @@
     fullscreen: true, print: true, readOnly: true, emoji: true, commandPalette: true, unlink: true
   };
 
-  // [character, English name, German name]
+  // [character, English name, German name, search keywords]
   var EMOJI = [
-    ['😀', 'Grinning face', 'Grinsendes Gesicht'], ['😂', 'Face with tears of joy', 'Gesicht mit Freudentränen'],
-    ['😍', 'Smiling face with heart-eyes', 'Lächelndes Gesicht mit Herzaugen'], ['🤔', 'Thinking face', 'Nachdenkendes Gesicht'],
-    ['👍', 'Thumbs up', 'Daumen hoch'], ['👏', 'Clapping hands', 'Klatschende Hände'],
-    ['🎉', 'Party popper', 'Partyknaller'], ['🔥', 'Fire', 'Feuer'],
-    ['✅', 'Check mark button', 'Häkchen'], ['❌', 'Cross mark', 'Kreuz'],
-    ['⚠️', 'Warning', 'Warnung'], ['ℹ️', 'Information', 'Information'],
-    ['💡', 'Light bulb', 'Glühbirne'], ['📌', 'Pushpin', 'Reißzwecke'],
-    ['📎', 'Paperclip', 'Büroklammer'], ['🔗', 'Link', 'Verknüpfung'],
-    ['📷', 'Camera', 'Kamera'], ['📝', 'Memo', 'Notiz'],
-    ['⭐', 'Star', 'Stern'], ['❤️', 'Red heart', 'Rotes Herz']
+    ['😀', 'Grinning face', 'Grinsendes Gesicht', 'happy smile laugh grin'],
+    ['😂', 'Face with tears of joy', 'Gesicht mit Freudentränen', 'laugh tears funny lol joy'],
+    ['😍', 'Smiling face with heart-eyes', 'Lächelndes Gesicht mit Herzaugen', 'love heart eyes adore'],
+    ['🤔', 'Thinking face', 'Nachdenkendes Gesicht', 'think consider hmm wonder'],
+    ['👍', 'Thumbs up', 'Daumen hoch', 'good ok like yes approve'],
+    ['👏', 'Clapping hands', 'Klatschende Hände', 'applause clap bravo praise'],
+    ['🎉', 'Party popper', 'Partyknaller', 'party celebrate confetti tada'],
+    ['🔥', 'Fire', 'Feuer', 'hot flame trend'],
+    ['✅', 'Check mark button', 'Häkchen', 'done check tick yes complete'],
+    ['❌', 'Cross mark', 'Kreuz', 'no wrong cross delete error'],
+    ['⚠️', 'Warning', 'Warnung', 'alert caution danger warning'],
+    ['ℹ️', 'Information', 'Information', 'info about help'],
+    ['💡', 'Light bulb', 'Glühbirne', 'idea light bulb tip bright'],
+    ['📌', 'Pushpin', 'Reißzwecke', 'pin mark keep'],
+    ['📎', 'Paperclip', 'Büroklammer', 'attach clip'],
+    ['🔗', 'Link', 'Verknüpfung', 'url chain connect'],
+    ['📷', 'Camera', 'Kamera', 'photo picture shoot'],
+    ['📝', 'Memo', 'Notiz', 'note write edit'],
+    ['⭐', 'Star', 'Stern', 'favorite rate shine'],
+    ['❤️', 'Red heart', 'Rotes Herz', 'love heart red like'],
+    ['😊', 'Smiling face with smiling eyes', 'Lächelndes Gesicht mit lachenden Augen', 'happy smile glad'],
+    ['😁', 'Beaming face with smiling eyes', 'Strahlendes Gesicht mit lachenden Augen', 'grin happy smile'],
+    ['😉', 'Winking face', 'Zwinkerndes Gesicht', 'wink joke flirt'],
+    ['😎', 'Smiling face with sunglasses', 'Lächelndes Gesicht mit Sonnenbrille', 'cool chill'],
+    ['🥳', 'Partying face', 'Partygesicht', 'celebrate party'],
+    ['😢', 'Crying face', 'Weinendes Gesicht', 'sad tear cry'],
+    ['😭', 'Loudly crying face', 'Laut weinendes Gesicht', 'sob cry sad'],
+    ['😡', 'Pouting face', 'Verärgertes Gesicht', 'angry mad rage'],
+    ['😱', 'Face screaming in fear', 'Angstschreiendes Gesicht', 'shock scream fear'],
+    ['😴', 'Sleeping face', 'Schlafendes Gesicht', 'sleep tired'],
+    ['🙃', 'Upside-down face', 'Umgedrehtes Gesicht', 'silly ironic'],
+    ['🤗', 'Smiling face with open hands', 'Lächelndes Gesicht mit offenen Händen', 'hug welcome'],
+    ['🤝', 'Handshake', 'Handschlag', 'deal agreement partner'],
+    ['🙏', 'Folded hands', 'Gefaltete Hände', 'please thanks pray'],
+    ['👋', 'Waving hand', 'Winkende Hand', 'hello hi bye wave'],
+    ['👌', 'OK hand', 'OK-Zeichen', 'ok good perfect yes'],
+    ['✌️', 'Victory hand', 'Victory-Zeichen', 'peace win'],
+    ['🤞', 'Crossed fingers', 'Gekreuzte Finger', 'luck hope'],
+    ['💪', 'Flexed biceps', 'Angespannte Arme', 'strong muscle power'],
+    ['🙌', 'Raising hands', 'Erhobene Hände', 'hooray celebrate'],
+    ['👀', 'Eyes', 'Augen', 'look see watch'],
+    ['🧠', 'Brain', 'Gehirn', 'think smart idea'],
+    ['💔', 'Broken heart', 'Gebrochenes Herz', 'sad love breakup'],
+    ['💯', 'Hundred points', 'Hundert Punkte', 'perfect score hundred'],
+    ['👎', 'Thumbs down', 'Daumen runter', 'bad no dislike'],
+    ['👊', 'Oncoming fist', 'Faust', 'punch fist'],
+    ['✊', 'Raised fist', 'Erhobene Faust', 'fist power'],
+    ['🤛', 'Left-facing fist', 'Nach links gerichtete Faust', 'fist'],
+    ['🤜', 'Right-facing fist', 'Nach rechts gerichtete Faust', 'fist'],
+    ['👐', 'Open hands', 'Offene Hände', 'open hug'],
+    ['🤲', 'Palms up together', 'Handflächen nach oben', 'pray offer'],
+    ['☝️', 'Index pointing up', 'Nach oben zeigender Finger', 'one point'],
+    ['👉', 'Backhand index pointing right', 'Nach rechts zeigender Finger', 'right point'],
+    ['👈', 'Backhand index pointing left', 'Nach links zeigender Finger', 'left point'],
+    ['👆', 'Backhand index pointing up', 'Nach oben zeigender Finger', 'up point'],
+    ['👇', 'Backhand index pointing down', 'Nach unten zeigender Finger', 'down point'],
+    ['🖐️', 'Hand with fingers splayed', 'Hand mit gespreizten Fingern', 'stop hand'],
+    ['✋', 'Raised hand', 'Erhobene Hand', 'stop high five'],
+    ['🖖', 'Vulcan salute', 'Vulkanischer Gruß', 'spock'],
+    ['🤚', 'Raised back of hand', 'Erhobene Handrückseite', 'hand'],
+    ['🤟', 'Love-you gesture', 'Ich-liebe-dich-Geste', 'love'],
+    ['🤘', 'Sign of the horns', 'Teufelsgeste', 'rock'],
+    ['🤙', 'Call me hand', 'Anruf-Geste', 'call shaka'],
+    ['🧡', 'Orange heart', 'Oranges Herz', 'love'],
+    ['💛', 'Yellow heart', 'Gelbes Herz', 'love'],
+    ['💚', 'Green heart', 'Grünes Herz', 'love'],
+    ['💙', 'Blue heart', 'Blaues Herz', 'love'],
+    ['💜', 'Purple heart', 'Lila Herz', 'love'],
+    ['🖤', 'Black heart', 'Schwarzes Herz', 'love'],
+    ['🤍', 'White heart', 'Weißes Herz', 'love'],
+    ['🐶', 'Dog face', 'Hundegesicht', 'dog pet puppy'],
+    ['🐱', 'Cat face', 'Katzengesicht', 'cat pet kitty'],
+    ['🐭', 'Mouse face', 'Mäusegesicht', 'mouse'],
+    ['🦊', 'Fox', 'Fuchs', 'clever'],
+    ['🐻', 'Bear', 'Bär', 'bear'],
+    ['🐼', 'Panda', 'Panda', 'bear'],
+    ['🐨', 'Koala', 'Koala', 'koala'],
+    ['🐷', 'Pig face', 'Schweinegesicht', 'pig'],
+    ['🐸', 'Frog', 'Frosch', 'frog'],
+    ['🐵', 'Monkey face', 'Affengesicht', 'monkey'],
+    ['🦁', 'Lion', 'Löwe', 'lion'],
+    ['🐝', 'Honeybee', 'Honigbiene', 'bee'],
+    ['🦋', 'Butterfly', 'Schmetterling', 'butterfly'],
+    ['🐢', 'Turtle', 'Schildkröte', 'slow'],
+    ['🐬', 'Dolphin', 'Delfin', 'dolphin'],
+    ['🐳', 'Spouting whale', 'Spritzender Wal', 'whale'],
+    ['🌸', 'Cherry blossom', 'Kirschblüte', 'flower spring'],
+    ['🌻', 'Sunflower', 'Sonnenblume', 'flower sun'],
+    ['🌹', 'Rose', 'Rose', 'flower love'],
+    ['🌱', 'Seedling', 'Sämling', 'plant grow new'],
+    ['🌳', 'Deciduous tree', 'Laubbaum', 'tree nature'],
+    ['🍀', 'Four leaf clover', 'Glücksklee', 'luck clover'],
+    ['🍎', 'Red apple', 'Roter Apfel', 'apple fruit'],
+    ['🍕', 'Pizza', 'Pizza', 'food'],
+    ['🎂', 'Birthday cake', 'Geburtstagstorte', 'cake birthday'],
+    ['☕', 'Hot beverage', 'Heißes Getränk', 'coffee tea hot'],
+    ['🍺', 'Beer mug', 'Bierkrug', 'beer drink'],
+    ['🍻', 'Clinking beer mugs', 'Anstoßende Bierkrüge', 'cheers beer'],
+    ['🚀', 'Rocket', 'Rakete', 'launch space fast'],
+    ['✈️', 'Airplane', 'Flugzeug', 'fly travel plane'],
+    ['🚗', 'Automobile', 'Auto', 'car drive'],
+    ['🚲', 'Bicycle', 'Fahrrad', 'bike cycle'],
+    ['🏠', 'House', 'Haus', 'home building'],
+    ['🏢', 'Office building', 'Bürogebäude', 'office work building'],
+    ['🗺️', 'World map', 'Weltkarte', 'map world travel'],
+    ['🧭', 'Compass', 'Kompass', 'direction navigate'],
+    ['🌍', 'Globe showing Europe-Africa', 'Globus Europa-Afrika', 'world earth globe'],
+    ['☀️', 'Sun', 'Sonne', 'sunny day bright'],
+    ['🌙', 'Crescent moon', 'Mondsichel', 'moon night'],
+    ['🌟', 'Glowing star', 'Leuchtender Stern', 'shine sparkle'],
+    ['✨', 'Sparkles', 'Funkeln', 'magic shine new'],
+    ['⚡', 'High voltage', 'Hochspannung', 'lightning zap power'],
+    ['🌈', 'Rainbow', 'Regenbogen', 'colors pride'],
+    ['🌊', 'Water wave', 'Welle', 'sea ocean'],
+    ['❄️', 'Snowflake', 'Schneeflocke', 'snow cold winter'],
+    ['☁️', 'Cloud', 'Wolke', 'cloudy weather'],
+    ['🌧️', 'Cloud with rain', 'Regenwolke', 'rain weather'],
+    ['🎯', 'Bullseye', 'Zielscheibe', 'target goal aim'],
+    ['🏆', 'Trophy', 'Pokal', 'win prize award'],
+    ['🏅', 'Sports medal', 'Sportmedaille', 'medal win award'],
+    ['⚽', 'Soccer ball', 'Fußball', 'football sport ball'],
+    ['🏀', 'Basketball', 'Basketball', 'sport ball'],
+    ['🎾', 'Tennis', 'Tennis', 'sport ball'],
+    ['🎮', 'Video game', 'Videospiel', 'game play controller'],
+    ['🎵', 'Musical note', 'Musiknote', 'music sound'],
+    ['🎶', 'Musical notes', 'Musiknoten', 'music song'],
+    ['🎨', 'Artist palette', 'Farbpalette', 'art paint design'],
+    ['📚', 'Books', 'Bücher', 'read study library'],
+    ['📖', 'Open book', 'Aufgeschlagenes Buch', 'read study'],
+    ['✏️', 'Pencil', 'Bleistift', 'write edit draw'],
+    ['🖊️', 'Pen', 'Stift', 'write ink'],
+    ['📅', 'Calendar', 'Kalender', 'date schedule'],
+    ['📈', 'Chart increasing', 'Aufsteigendes Diagramm', 'growth up graph'],
+    ['📉', 'Chart decreasing', 'Absteigendes Diagramm', 'loss down graph'],
+    ['📊', 'Bar chart', 'Balkendiagramm', 'stats graph'],
+    ['💰', 'Money bag', 'Geldsack', 'money cash rich'],
+    ['💳', 'Credit card', 'Kreditkarte', 'pay card money'],
+    ['🛒', 'Shopping cart', 'Einkaufswagen', 'buy shop'],
+    ['🔒', 'Locked', 'Verriegelt', 'lock secure private'],
+    ['🔓', 'Unlocked', 'Entriegelt', 'open unlock'],
+    ['🔑', 'Key', 'Schlüssel', 'password access'],
+    ['🔔', 'Bell', 'Glocke', 'notify alert'],
+    ['📣', 'Megaphone', 'Megafon', 'announce shout'],
+    ['📢', 'Loudspeaker', 'Lautsprecher', 'announce loud'],
+    ['✉️', 'Envelope', 'Briefumschlag', 'mail email letter'],
+    ['📩', 'Incoming envelope', 'Eingehender Briefumschlag', 'mail receive'],
+    ['📞', 'Telephone receiver', 'Telefonhörer', 'call phone'],
+    ['📱', 'Mobile phone', 'Mobiltelefon', 'smartphone'],
+    ['💻', 'Laptop', 'Laptop', 'computer work'],
+    ['🖥️', 'Desktop computer', 'Desktop-Computer', 'monitor'],
+    ['🖨️', 'Printer', 'Drucker', 'print'],
+    ['💾', 'Floppy disk', 'Diskette', 'save disk'],
+    ['📁', 'File folder', 'Ordner', 'folder file'],
+    ['📂', 'Open file folder', 'Geöffneter Ordner', 'folder open file'],
+    ['📄', 'Page facing up', 'Dokumentseite', 'document page file'],
+    ['📋', 'Clipboard', 'Klemmbrett', 'list'],
+    ['🗑️', 'Wastebasket', 'Papierkorb', 'delete trash bin'],
+    ['⏰', 'Alarm clock', 'Wecker', 'alarm time clock'],
+    ['⏱️', 'Stopwatch', 'Stoppuhr', 'timer'],
+    ['⏳', 'Hourglass not done', 'Sanduhr', 'wait time'],
+    ['🔍', 'Magnifying glass tilted left', 'Lupe nach links', 'search find zoom'],
+    ['🔎', 'Magnifying glass tilted right', 'Lupe nach rechts', 'search find zoom'],
+    ['🛠️', 'Hammer and wrench', 'Hammer und Schraubenschlüssel', 'tools settings fix'],
+    ['⚙️', 'Gear', 'Zahnrad', 'settings options'],
+    ['🧩', 'Puzzle piece', 'Puzzleteil', 'puzzle solve'],
+    ['💬', 'Speech balloon', 'Sprechblase', 'chat comment'],
+    ['💭', 'Thought balloon', 'Gedankenblase', 'think thought idea'],
+    ['✔️', 'Check mark', 'Haken', 'check done tick yes'],
+    ['❗', 'Exclamation mark', 'Ausrufezeichen', 'alert important'],
+    ['❓', 'Question mark', 'Fragezeichen', 'ask question help'],
+    ['‼️', 'Double exclamation mark', 'Doppeltes Ausrufezeichen', 'urgent alert'],
+    ['➕', 'Plus', 'Plus', 'add'],
+    ['➖', 'Minus', 'Minus', 'subtract'],
+    ['✖️', 'Multiply', 'Mal', 'times multiply'],
+    ['➗', 'Divide', 'Geteilt', 'divide'],
+    ['🔄', 'Refresh button', 'Aktualisieren', 'reload repeat refresh'],
+    ['🔁', 'Repeat button', 'Wiederholen', 'loop repeat'],
+    ['▶️', 'Play button', 'Wiedergabe', 'play start'],
+    ['⏸️', 'Pause button', 'Pause', 'stop'],
+    ['⏹️', 'Stop button', 'Stopp', 'stop'],
+    ['⏭️', 'Next track button', 'Nächster Titel', 'next skip'],
+    ['🔴', 'Red circle', 'Roter Kreis', 'red dot'],
+    ['🟢', 'Green circle', 'Grüner Kreis', 'green dot'],
+    ['🔵', 'Blue circle', 'Blauer Kreis', 'blue dot'],
+    ['⚫', 'Black circle', 'Schwarzer Kreis', 'black dot'],
+    ['⚪', 'White circle', 'Weißer Kreis', 'white dot']
   ];
+  // Characters that take a skin-tone modifier.
+  var TONES = [
+    { mod: '', key: 'emojiToneDefault', color: 'linear-gradient(135deg, #f4d7b8 50%, #5c3a21 50%)' },
+    { mod: '🏻', key: 'emojiToneLight', color: '#f7d7b5' },
+    { mod: '🏼', key: 'emojiToneMediumLight', color: '#e8b98a' },
+    { mod: '🏽', key: 'emojiToneMedium', color: '#d29b68' },
+    { mod: '🏾', key: 'emojiToneMediumDark', color: '#b07a4a' },
+    { mod: '🏿', key: 'emojiToneDark', color: '#5c3a21' }
+  ];
+  var TONE_CAPABLE = {};
+  ('👍 👏 👋 ✌️ 🤞 🙏 🤝 💪 🙌 👌 👎 👊 ✊ 🤛 🤜 👐 🤲 ☝️ 👉 👈 👆 👇 🖐️ ✋ 🖖 🤚 🤟 🤘 🤙')
+    .split(' ').forEach(function (ch) { TONE_CAPABLE[ch] = true; });
+  function toneChar(ch, tone) {
+    if (!tone || !TONE_CAPABLE[ch]) return ch;
+    // Emoji modifier sequences do not carry a variation selector after the tone.
+    return ch.replace(/\uFE0F$/, '') + tone;
+  }
   var SPECIAL = [
     ['—', 'Em dash', 'Gedankenstrich'], ['–', 'En dash', 'Halbgeviertstrich'],
     ['…', 'Ellipsis', 'Auslassungspunkte'], ['©', 'Copyright sign', 'Urheberrechtszeichen'],
@@ -12750,20 +12984,64 @@
     var self = this;
     var lang = this.options.lang;
     var wrap = make('div', { class: 'aurora-chars' });
+    var head = make('div', { class: 'aurora-chars-head' });
+    wrap.appendChild(head);
     var search = make('input', {
       type: 'search', class: 'aurora-chars-search',
       placeholder: this.t('emojiSearchPlaceholder'), 'aria-label': this.t('emojiSearch')
     });
-    wrap.appendChild(search);
+    head.appendChild(search);
+    var tone = null;
     function items(rows) {
       return rows.map(function (row) {
-        return { ch: row[0], name: lang === 'de' ? row[2] : row[1] };
+        return { ch: row[0], name: lang === 'de' ? row[2] : row[1], keywords: row[3] || '' };
       });
     }
     var emojiItems = items(EMOJI);
     var specialItems = items(SPECIAL);
     var byChar = {};
     emojiItems.concat(specialItems).forEach(function (item) { byChar[item.ch] = item; });
+    function recentItem(ch) {
+      if (byChar[ch]) return byChar[ch];
+      for (var base in byChar) {
+        if (!Object.prototype.hasOwnProperty.call(byChar, base) || !TONE_CAPABLE[base]) continue;
+        for (var ti = 1; ti < TONES.length; ti++) {
+          if (toneChar(base, TONES[ti].mod) === ch) {
+            return { ch: ch, name: byChar[base].name, keywords: byChar[base].keywords, toneBase: base };
+          }
+        }
+      }
+      return null;
+    }
+    function charFor(item) {
+      // A recent toned character keeps its saved tone until a tone button is used.
+      if (item.toneBase) return tone === null ? item.ch : toneChar(item.toneBase, tone);
+      return toneChar(item.ch, tone);
+    }
+    var allEntries = [];
+    var toneButtons = [];
+    var toneRow = make('div', { class: 'aurora-chars-tone', role: 'group', 'aria-label': this.t('emojiTone') });
+    toneRow.appendChild(make('span', { class: 'aurora-chars-tone-label', text: this.t('emojiTone') }));
+    TONES.forEach(function (entry, i) {
+      var btn = make('button', {
+        type: 'button', 'aria-label': self.t('emojiTone') + ': ' + self.t(entry.key),
+        title: self.t(entry.key), 'aria-pressed': i === 0 ? 'true' : 'false'
+      });
+      btn.style.setProperty('--tone', entry.color);
+      btn.addEventListener('click', function () {
+        tone = entry.mod;
+        toneButtons.forEach(function (b, j) { b.setAttribute('aria-pressed', j === i ? 'true' : 'false'); });
+        allEntries.forEach(function (en) { en.button.textContent = charFor(en.item); });
+        search.focus();
+      });
+      toneRow.appendChild(btn);
+      toneButtons.push(btn);
+    });
+    head.appendChild(toneRow);
+    function syncHead() {
+      wrap.style.setProperty('--aurora-chars-head-h', Math.ceil(head.getBoundingClientRect().height) + 'px');
+    }
+    wrap._auroraOpened = syncHead;
     var groups = [];
     function addGroup(list, label, isRecent) {
       var section = make('div', { class: 'aurora-chars-group' });
@@ -12772,19 +13050,22 @@
       var entries = [];
       list.forEach(function (item) {
         var button = make('button', {
-          type: 'button', class: 'aurora-char', text: item.ch,
+          type: 'button', class: 'aurora-char', text: charFor(item),
           'aria-label': item.name, title: item.name
         });
         button.tabIndex = -1;
         button.addEventListener('click', function () {
-          remember(item.ch);
-          self._closePopover(); self._restoreRange(); self.insertText(item.ch);
+          var ch = charFor(item);
+          remember(ch);
+          self._closePopover(); self._restoreRange(); self.insertText(ch);
         });
         grid.appendChild(button);
-        entries.push({
-          button: button,
-          hay: (item.ch + ' ' + item.name + ' ' + label).toLowerCase()
-        });
+        var entry = {
+          button: button, item: item,
+          hay: (item.ch + ' ' + item.name + ' ' + (item.keywords || '') + ' ' + label).toLowerCase()
+        };
+        entries.push(entry);
+        allEntries.push(entry);
       });
       section.appendChild(grid);
       wrap.appendChild(section);
@@ -12804,7 +13085,7 @@
         window.localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 8)));
       } catch (err) { /* storage can be disabled */ }
     }
-    var recent = recentChars().map(function (ch) { return byChar[ch]; }).filter(Boolean);
+    var recent = recentChars().map(recentItem).filter(Boolean);
     if (recent.length) addGroup(recent, this.t('emojiRecent'), true);
     addGroup(emojiItems, this.t('emoji'), false);
     addGroup(specialItems, this.t('specialChars'), false);
@@ -12863,9 +13144,24 @@
     search.addEventListener('input', filter);
     wrap.addEventListener('keydown', function (event) {
       if (event.target === search) {
+        if (event.key === 'Escape' && search.value) {
+          event.preventDefault();
+          search.value = '';
+          filter();
+          return;
+        }
         if (event.key === 'ArrowDown') {
           var first = firstButton();
           if (first) { event.preventDefault(); first.focus(); }
+        } else if (event.key === 'ArrowUp') {
+          var listsUp = visibleGroups();
+          var lastGroup = listsUp.length ? listsUp[listsUp.length - 1] : null;
+          if (lastGroup && lastGroup.buttons.length) {
+            event.preventDefault();
+            var lastBtn = lastGroup.buttons[lastGroup.buttons.length - 1];
+            setTabStop(lastGroup, lastBtn);
+            lastBtn.focus();
+          }
         }
         return;
       }
@@ -12898,7 +13194,11 @@
           targetGroup = above;
           var rowStart = Math.floor((above.buttons.length - 1) / above.cols) * above.cols;
           next = Math.min(rowStart + (index % cols), above.buttons.length - 1);
-        } else next = -1;
+        } else {
+          event.preventDefault();
+          search.focus();
+          return;
+        }
       } else if (event.key === 'Home') next = 0;
       else if (event.key === 'End') next = buttons.length - 1;
       else return;

@@ -135,12 +135,11 @@
     if (at && at.nodeName === 'IMG') found.image = true;
     while (n && n !== this.editable) {
       if (n.nodeName === 'IMG') found.image = true;
-      else if (n.nodeName === 'A') found.link = true;
       else if (n.nodeName === 'TABLE') found.table = true;
       n = n.parentNode;
     }
     if (found.image) return 'image';
-    if (found.link) return 'link';
+    if (this._linkAtCaret && this._linkAtCaret()) return 'link';
     if (found.table) return 'table';
     return null;
   };
@@ -2110,6 +2109,8 @@
     pop.classList.add(this._panelTheme());
     pop.style.position = 'fixed';
     document.body.appendChild(pop);
+    // A panel can measure its own sticky header once it is in the page.
+    if (content && typeof content._auroraOpened === 'function') content._auroraOpened(pop);
     this._positionPopover(pop, anchor);
     anchor.setAttribute('aria-expanded', 'true');
     var self = this;
@@ -2122,7 +2123,11 @@
     this._popoverOutside = out;
     // The panel is outside the editor, so the editor's Escape handler does not see keys pressed in it.
     this._popoverKey = function (e) {
-      if (e.key === 'Escape') { self._closePopover(); anchor.focus && anchor.focus(); return; }
+      if (e.key === 'Escape') {
+        // Escape in a search field with text clears the query first; the picker handles that.
+        if (e.target && e.target.matches && e.target.matches('.aurora-chars-search') && e.target.value) return;
+        self._closePopover(); anchor.focus && anchor.focus(); return;
+      }
       // The character picker has a search field and arrow-key grid navigation of its own.
       // Tab closes it instead of leaving it open while focus moves elsewhere on the page.
       if (e.target && e.target.closest && e.target.closest('.aurora-chars')) {
@@ -2148,7 +2153,24 @@
         if (content) self._openPopover_(next, content, cmd);
       }
     };
+    // Keep the panel with its button while the page or a container scrolls, and close it
+    // when the button leaves the viewport.
+    var raf = 0;
+    this._popoverScrollRaf = 0;
+    this._popoverScroll = function (e) {
+      if (raf || (e.target && pop.contains(e.target))) return;
+      raf = requestAnimationFrame(function () {
+        raf = 0; self._popoverScrollRaf = 0;
+        if (!self._openPopover || self._openPopover.el !== pop) return;
+        var ar = anchor.getBoundingClientRect();
+        if (ar.bottom < 0 || ar.top > window.innerHeight) { self._closePopover(); return; }
+        self._positionPopover(pop, anchor);
+      });
+      self._popoverScrollRaf = raf;
+    };
+    window.addEventListener('scroll', this._popoverScroll, true);
     setTimeout(function () {
+      if (!self._openPopover || self._openPopover.el !== pop) return;
       document.addEventListener('mousedown', out, true);
       document.addEventListener('keydown', self._popoverKey, true);
     }, 0);
@@ -2167,6 +2189,8 @@
   P._positionPopover = function (pop, anchor) {
     var GAP = 4, MARGIN = 8;
     var vw = window.innerWidth, vh = window.innerHeight;
+    // A new position recomputes the cap: the room on the chosen side may have changed.
+    pop.style.maxHeight = '';
     // Every toolbar dropdown opens from its own button: directly below it, or above it on a bottom
     // toolbar. Measuring the whole bar instead put panels far from their buttons (see the placement check).
     var ar = anchor.getBoundingClientRect();
@@ -2225,7 +2249,11 @@
     if (typeof o.onClose === 'function') o.onClose();
     if (this._popoverOutside) document.removeEventListener('mousedown', this._popoverOutside, true);
     if (this._popoverKey) document.removeEventListener('keydown', this._popoverKey, true);
+    if (this._popoverScroll) window.removeEventListener('scroll', this._popoverScroll, true);
+    if (this._popoverScrollRaf) cancelAnimationFrame(this._popoverScrollRaf);
     this._popoverKey = null;
+    this._popoverScroll = null;
+    this._popoverScrollRaf = 0;
     if (o.el.parentNode) o.el.parentNode.removeChild(o.el);
   };
 
@@ -2492,10 +2520,9 @@
       else next = i < 0 ? btns.length - 1 : (i - 1 + btns.length) % btns.length;
       btns[next].focus();
     };
-    setTimeout(function () {
-      document.addEventListener('mousedown', self._menuOutside, true);
-      document.addEventListener('keydown', self._menuKey, true);
-    }, 0);
+    // Listen at once, so Escape and a click outside work even before the next task runs.
+    document.addEventListener('mousedown', self._menuOutside, true);
+    document.addEventListener('keydown', self._menuKey, true);
     var firstBtn = menu.querySelector('button:not([disabled])');
     if (firstBtn) firstBtn.focus();
     return menu;
@@ -2512,6 +2539,9 @@
     var self = this;
     var target = e.target;
     var items = [];
+    // Footnote references and the generated notes list are owned by the footnotes plugin,
+    // not the link tools, even though they contain <a> elements.
+    var footnoteArea = !!(target.closest && target.closest('sup.footnote-ref, section.footnotes'));
     var media = target.closest ? target.closest('img,video,audio,a,td,th') : null;
     if (media && !this.editable.contains(media)) media = null;
     this._ctxTarget = media;
@@ -2522,6 +2552,7 @@
       this._savedRange = r;
     }
     var tag = media ? media.nodeName : null;
+    var fnLink = tag === 'A' && footnoteArea;
     var removeMedia = { label: this.t('removeMedia'), run: function () {
       // An image goes through the shared removal path: its frame, its caption and the caret.
       if (tag === 'IMG' && self._removeImage(media)) return;
@@ -2532,7 +2563,7 @@
       items.push({ title: 'imageTools' });
       items.push({ label: this.t('editImage'), run: function () { this.openModal('image', { target: media }); } });
       items.push(removeMedia, { node: this._imageAltRow(media) });
-    } else if (tag === 'A') {
+    } else if (tag === 'A' && !fnLink) {
       items.push({ title: 'linkTools' });
       items.push({ label: this.t('editLink') || this.t('link'), shortcut: this._cmdShortcut('link'), run: function () { this.openModal('link', { target: media }); } });
       items.push({ label: this.t('openLink'), run: function () { window.open(media.getAttribute('href'), '_blank', 'noopener'); } });
@@ -2549,7 +2580,7 @@
     }
     // Text formatting group: only for clicks on text. An image, video, audio or link
     // menu shows just its own items, so font and colour controls are left out.
-    var onMedia = tag === 'IMG' || tag === 'VIDEO' || tag === 'AUDIO' || tag === 'A';
+    var onMedia = tag === 'IMG' || tag === 'VIDEO' || tag === 'AUDIO' || (tag === 'A' && !fnLink) || footnoteArea;
     var isTableCell = tag === 'TD' || tag === 'TH';
     if (!onMedia && !isTableCell) {
       items.push({ sep: true });
@@ -2565,6 +2596,8 @@
         if (extra && extra.length) { items.push({ sep: true }); items = items.concat(extra); }
       } catch (err) { console.error('AuroraDocs context hook failed:', err); }
     });
+    if (!items.length) return;
+    e.preventDefault();
     this.openContextMenu(e.clientX, e.clientY, items);
   };
 

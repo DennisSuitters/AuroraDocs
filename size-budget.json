@@ -4,7 +4,7 @@
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 101.5,
+        "ceiling": 106,
         "floor": 1.5,
         "history": [
           {
@@ -275,11 +275,17 @@
             "ceiling": 101.5,
             "measured": 99.03,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 106,
+            "measured": 104.44,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       },
       "brotli": {
-        "ceiling": 83,
+        "ceiling": 86.6,
         "floor": 0.2,
         "history": [
           {
@@ -532,11 +538,17 @@
             "ceiling": 83,
             "measured": 81.77,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 86.6,
+            "measured": 86.26,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       },
       "raw": {
-        "ceiling": 351.5,
+        "ceiling": 363.5,
         "floor": 2,
         "history": [
           {
@@ -939,11 +951,17 @@
             "ceiling": 351.5,
             "measured": 348.53,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 363.5,
+            "measured": 361.42,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 90.3,
+        "ceiling": 94.5,
         "floor": 1,
         "history": [
           {
@@ -1190,6 +1208,12 @@
             "ceiling": 90.3,
             "measured": 88.27,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 94.5,
+            "measured": 93.4,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       }
@@ -1197,7 +1221,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 96.4,
+        "ceiling": 100.9,
         "floor": 1,
         "history": [
           {
@@ -1456,11 +1480,17 @@
             "ceiling": 96.4,
             "measured": 94.37,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 100.9,
+            "measured": 99.82,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       },
       "brotli": {
-        "ceiling": 79.6,
+        "ceiling": 83.2,
         "floor": 0.5,
         "history": [
           {
@@ -1683,11 +1713,17 @@
             "ceiling": 79.6,
             "measured": 78.11,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 83.2,
+            "measured": 82.57,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       },
       "raw": {
-        "ceiling": 333.5,
+        "ceiling": 345.5,
         "floor": 1.5,
         "history": [
           {
@@ -2084,11 +2120,17 @@
             "ceiling": 333.5,
             "measured": 331.02,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 345.5,
+            "measured": 343.91,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 85.9,
+        "ceiling": 90.25,
         "floor": 0.75,
         "history": [
           {
@@ -2311,6 +2353,12 @@
             "ceiling": 85.9,
             "measured": 84.18,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 90.25,
+            "measured": 89.36,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       }
@@ -2318,7 +2366,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 260.1,
+        "ceiling": 265.6,
         "floor": 2,
         "history": [
           {
@@ -2703,11 +2751,17 @@
             "ceiling": 260.1,
             "measured": 257.14,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 265.6,
+            "measured": 263.53,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       },
       "brotli": {
-        "ceiling": 207.1,
+        "ceiling": 211.5,
         "floor": 2,
         "history": [
           {
@@ -3062,11 +3116,17 @@
             "ceiling": 207.1,
             "measured": 204.14,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 211.5,
+            "measured": 209.38,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       },
       "raw": {
-        "ceiling": 891.3,
+        "ceiling": 906.3,
         "floor": 4,
         "history": [
           {
@@ -3613,11 +3673,17 @@
             "ceiling": 891.3,
             "measured": 886.27,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 906.3,
+            "measured": 902.17,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 223.7,
+        "ceiling": 228.8,
         "floor": 2,
         "history": [
           {
@@ -3960,6 +4026,12 @@
             "ceiling": 223.7,
             "measured": 220.73,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 228.8,
+            "measured": 226.7,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       }
@@ -3967,7 +4039,7 @@
     "dist/auroradocs.min.css": {
       "maxBrotliRatio": 0.22,
       "gzip": {
-        "ceiling": 19.9,
+        "ceiling": 20,
         "floor": 0.5,
         "history": [
           {
@@ -4064,6 +4136,12 @@
             "ceiling": 19.9,
             "measured": 19.12,
             "reason": "the emoji picker uses the popover item styling"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 20,
+            "measured": 19.45,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       },
@@ -4157,7 +4235,7 @@
         ]
       },
       "raw": {
-        "ceiling": 121.2,
+        "ceiling": 122.4,
         "floor": 1,
         "history": [
           {
@@ -4368,6 +4446,12 @@
             "ceiling": 121.2,
             "measured": 120.1,
             "reason": "sticky emoji search field and group labels"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 122.4,
+            "measured": 121.27,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       },
@@ -4458,7 +4542,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 179.6,
+        "ceiling": 185,
         "floor": 1,
         "history": [
           {
@@ -4795,11 +4879,17 @@
             "ceiling": 179.6,
             "measured": 177.64,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 185,
+            "measured": 183.92,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       },
       "brotli": {
-        "ceiling": 145.5,
+        "ceiling": 149.9,
         "floor": 1,
         "history": [
           {
@@ -5112,11 +5202,17 @@
             "ceiling": 145.5,
             "measured": 143.54,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 149.9,
+            "measured": 148.77,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       },
       "raw": {
-        "ceiling": 665.1,
+        "ceiling": 681.9,
         "floor": 2,
         "history": [
           {
@@ -5633,11 +5729,17 @@
             "ceiling": 665.1,
             "measured": 663.04,
             "reason": "emoji keyboard group navigation and Tab close"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 681.9,
+            "measured": 679.78,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 158.8,
+        "ceiling": 163.9,
         "floor": 1,
         "history": [
           {
@@ -5968,6 +6070,12 @@
             "ceiling": 158.8,
             "measured": 156.78,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 163.9,
+            "measured": 162.78,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       }
@@ -5975,7 +6083,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 179.6,
+        "ceiling": 185,
         "floor": 1,
         "history": [
           {
@@ -6306,11 +6414,17 @@
             "ceiling": 179.6,
             "measured": 177.63,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 185,
+            "measured": 183.91,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       },
       "brotli": {
-        "ceiling": 145.6,
+        "ceiling": 149.8,
         "floor": 1,
         "history": [
           {
@@ -6629,11 +6743,17 @@
             "ceiling": 145.6,
             "measured": 143.65,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 149.8,
+            "measured": 148.73,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       },
       "raw": {
-        "ceiling": 665,
+        "ceiling": 681.8,
         "floor": 2,
         "history": [
           {
@@ -7168,11 +7288,17 @@
             "ceiling": 665,
             "measured": 662.99,
             "reason": "emoji keyboard group navigation and Tab close"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 681.8,
+            "measured": 679.73,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 158.8,
+        "ceiling": 163.9,
         "floor": 1,
         "history": [
           {
@@ -7503,6 +7629,12 @@
             "ceiling": 158.8,
             "measured": 156.78,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 163.9,
+            "measured": 162.78,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       }
@@ -7510,7 +7642,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 171.8,
+        "ceiling": 177.2,
         "floor": 1,
         "history": [
           {
@@ -7847,11 +7979,17 @@
             "ceiling": 171.8,
             "measured": 169.83,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 177.2,
+            "measured": 176.12,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       },
       "brotli": {
-        "ceiling": 139.3,
+        "ceiling": 143.7,
         "floor": 1,
         "history": [
           {
@@ -8176,11 +8314,17 @@
             "ceiling": 139.3,
             "measured": 137.27,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 143.7,
+            "measured": 142.57,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       },
       "raw": {
-        "ceiling": 631.5,
+        "ceiling": 648.3,
         "floor": 2,
         "history": [
           {
@@ -8721,11 +8865,17 @@
             "ceiling": 631.5,
             "measured": 629.44,
             "reason": "emoji keyboard group navigation and Tab close"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 648.3,
+            "measured": 646.18,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 151.9,
+        "ceiling": 157,
         "floor": 1,
         "history": [
           {
@@ -9068,6 +9218,12 @@
             "ceiling": 151.9,
             "measured": 149.93,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 157,
+            "measured": 155.91,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       }
@@ -9075,7 +9231,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 447.2,
+        "ceiling": 454.1,
         "floor": 2,
         "history": [
           {
@@ -9568,11 +9724,17 @@
             "ceiling": 447.2,
             "measured": 444.18,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 454.1,
+            "measured": 452.05,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       },
       "brotli": {
-        "ceiling": 343.5,
+        "ceiling": 349,
         "floor": 2,
         "history": [
           {
@@ -10065,11 +10227,23 @@
             "ceiling": 343.5,
             "measured": 340.46,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 348.8,
+            "measured": 346.71,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 349,
+            "measured": 346.87,
+            "reason": "the emoji picker scroll guard and footnote caret check add a few bytes; raised to the measured size plus its floor"
           }
         ]
       },
       "raw": {
-        "ceiling": 1715.2,
+        "ceiling": 1738.1,
         "floor": 4,
         "history": [
           {
@@ -10772,11 +10946,17 @@
             "ceiling": 1715.2,
             "measured": 1711.07,
             "reason": "selected text prefills the footnote dialog and is replaced"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 1738.1,
+            "measured": 1734.02,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 378.8,
+        "ceiling": 384.7,
         "floor": 2,
         "history": [
           {
@@ -11251,6 +11431,12 @@
             "ceiling": 378.8,
             "measured": 375.83,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 384.7,
+            "measured": 382.63,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       }
@@ -11259,7 +11445,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 209,
+        "ceiling": 214.6,
         "floor": 2,
         "history": [
           {
@@ -11572,11 +11758,17 @@
             "ceiling": 209,
             "measured": 205.97,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 214.6,
+            "measured": 212.54,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       },
       "brotli": {
-        "ceiling": 178.6,
+        "ceiling": 183.3,
         "floor": 2,
         "history": [
           {
@@ -11871,6 +12063,12 @@
             "ceiling": 178.6,
             "measured": 175.59,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 183.3,
+            "measured": 181.17,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       }
@@ -11883,7 +12081,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 120.7,
+        "ceiling": 125.5,
         "floor": 1.5,
         "history": [
           {
@@ -12172,11 +12370,17 @@
             "ceiling": 120.7,
             "measured": 118.22,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 125.5,
+            "measured": 123.89,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       },
       "brotli": {
-        "ceiling": 100.6,
+        "ceiling": 104.5,
         "floor": 1.5,
         "history": [
           {
@@ -12441,12 +12645,18 @@
             "ceiling": 100.6,
             "measured": 98.11,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 104.5,
+            "measured": 102.86,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       },
       "maxFiles": 2,
       "wire": {
-        "ceiling": 119.9,
+        "ceiling": 124.7,
         "floor": 0.1,
         "history": [
           {
@@ -12604,6 +12814,12 @@
             "ceiling": 119.9,
             "measured": 118.8,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 124.7,
+            "measured": 124.47,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       }
@@ -12621,7 +12837,7 @@
         "plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
-        "ceiling": 160.2,
+        "ceiling": 165,
         "floor": 2,
         "history": [
           {
@@ -12940,11 +13156,17 @@
             "ceiling": 160.2,
             "measured": 157.18,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 165,
+            "measured": 162.85,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       },
       "brotli": {
-        "ceiling": 135.8,
+        "ceiling": 139.6,
         "floor": 2,
         "history": [
           {
@@ -13233,12 +13455,18 @@
             "ceiling": 135.8,
             "measured": 132.76,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 139.6,
+            "measured": 137.51,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       },
       "maxFiles": 10,
       "wire": {
-        "ceiling": 160.9,
+        "ceiling": 165.7,
         "floor": 0.1,
         "history": [
           {
@@ -13432,6 +13660,12 @@
             "ceiling": 160.9,
             "measured": 159.82,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 165.7,
+            "measured": 165.49,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       }
@@ -13441,11 +13675,11 @@
     "maxMB": 4,
     "maxFiles": 330,
     "pluginPages": {
-      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, 143 KB for the toast follow-up batch, and 144 KB for the next toast follow-ups: editor controls, callbacks, order, card variables, touch actions, line breaks and the ESM Toastr entry, 147 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 148 KB for the built AuroraToasts files, to 149 KB for the seven new authoring plugins and their dialog and content styles, and to 151 KB for the print document paginator that shows page numbers in Chrome, and to 152 KB for splitting tall list items and table rows inside their list and table wrappers. It is 157 KB with the footnote editing and searchable named emoji picker.",
+      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, 143 KB for the toast follow-up batch, and 144 KB for the next toast follow-ups: editor controls, callbacks, order, card variables, touch actions, line breaks and the ESM Toastr entry, 147 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 148 KB for the built AuroraToasts files, to 149 KB for the seven new authoring plugins and their dialog and content styles, and to 151 KB for the print document paginator that shows page numbers in Chrome, and to 152 KB for splitting tall list items and table rows inside their list and table wrappers. It is 157 KB with the footnote editing and searchable named emoji picker, and 162.5 KB for the larger emoji list and tone controls.",
       "maxPageKB": 12.3,
       "maxTotalKB": 770,
       "maxFiles": 6,
-      "wireKB": 157
+      "wireKB": 162.5
     },
     "pages": {
       "docs.html": {
@@ -13953,7 +14187,7 @@
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 223.5,
+          "ceiling": 226.3,
           "floor": 0.5,
           "history": [
             {
@@ -14501,13 +14735,25 @@
               "ceiling": 223.5,
               "measured": 222.05,
               "reason": "the footnote editing and searchable named emoji picker"
+            },
+            {
+              "date": "2026-12-20",
+              "ceiling": 226.1,
+              "measured": 225.47,
+              "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
+            },
+            {
+              "date": "2026-12-20",
+              "ceiling": 226.3,
+              "measured": 225.71,
+              "reason": "the size history row for the footnote and emoji follow-ups adds a line to files.html; raised to the measured size plus its floor"
             }
           ]
         }
       },
       "theming.html": {
         "htmlKB": {
-          "ceiling": 33.9,
+          "ceiling": 34.1,
           "floor": 0.3,
           "history": [
             {
@@ -14593,6 +14839,12 @@
               "ceiling": 33.9,
               "measured": 33.35,
               "reason": "toast review: themed cards and the standalone project build path documented on the theming page"
+            },
+            {
+              "date": "2026-12-20",
+              "ceiling": 34.1,
+              "measured": 33.73,
+              "reason": "the emoji picker sticky-header property row in the theming table"
             }
           ]
         }
@@ -15309,8 +15561,8 @@
           ]
         },
         "maxFiles": 3,
-        "wireKB": 19.7,
-        "$comment": "The compressed page and its request overhead stay under 19.7 KB; the builder page grew slightly with the footnote dialog and emoji picker styles."
+        "wireKB": 20.2,
+        "$comment": "The compressed page and its request overhead stay under 20.2 KB; the builder page grew slightly with the footnote dialog and emoji picker styles, then with the larger emoji list and tone controls."
       },
       "features.html": {
         "htmlKB": {
@@ -16752,7 +17004,7 @@
       },
       "plugin-reference.html": {
         "htmlKB": {
-          "ceiling": 173.2,
+          "ceiling": 173.6,
           "floor": 0.5,
           "history": [
             {
@@ -16982,13 +17234,19 @@
               "ceiling": 173.2,
               "measured": 171.69,
               "reason": "print paginator layout follow-up features and documentation"
+            },
+            {
+              "date": "2026-12-20",
+              "ceiling": 173.6,
+              "measured": 172.98,
+              "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
             }
           ]
         }
       }
     },
-    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule. The ceiling rose to 273 KB for the phone fullscreen strip, its exit button and the touch selection bar. The ceiling is 274.5 KB with the toast notifications in the core. The ceiling is 275 KB after the toast review. The ceiling is 276.5 KB after the toast corner follow-ups: four corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup. The ceiling rose to 277.5 KB for the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, and to 279 KB for the print document paginator that shows page numbers in Chrome, and to 280 KB for splitting tall list items and table rows inside their list and table wrappers. The ceiling is 288 KB for the footnote editing and searchable named emoji picker.",
-    "exampleMaxKB": 288,
+    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule. The ceiling rose to 273 KB for the phone fullscreen strip, its exit button and the touch selection bar. The ceiling is 274.5 KB with the toast notifications in the core. The ceiling is 275 KB after the toast review. The ceiling is 276.5 KB after the toast corner follow-ups: four corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup. The ceiling rose to 277.5 KB for the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, and to 279 KB for the print document paginator that shows page numbers in Chrome, and to 280 KB for splitting tall list items and table rows inside their list and table wrappers. The ceiling is 288 KB for the footnote editing and searchable named emoji picker, and 294.5 KB for the larger emoji list with skin tones and keywords.",
+    "exampleMaxKB": 294.5,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,
@@ -16997,9 +17255,9 @@
   },
   "assets": {
     "lang": {
-      "maxKB": 55,
+      "maxKB": 56,
       "maxFileKB": 18,
-      "$comment": "The language files carry the toast helper labels. The total cap moved from 54 KB to 55 KB and the per-file cap from 17 KB to 18 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch."
+      "$comment": "The language files carry the toast helper labels. The total cap moved from 54 KB to 55 KB and the per-file cap from 17 KB to 18 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch. The total cap moved to 56 KB for the skin-tone labels."
     },
     "vendor": {
       "maxKB": 900,
@@ -17591,7 +17849,7 @@
     },
     "docs/PLUGIN-REFERENCE.md": {
       "raw": {
-        "ceiling": 130.5,
+        "ceiling": 130.8,
         "floor": 1.5,
         "history": [
           {
@@ -17791,24 +18049,30 @@
             "ceiling": 130.5,
             "measured": 127.99,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 130.8,
+            "measured": 129.2,
+            "reason": "expanded emoji picker with skin tones and keywords and the footnote follow-ups"
           }
         ]
       }
     }
   },
   "plugins": {
-    "$comment": "The forms plugin carries a builder, an element editor, validation, conditional fields and draft storage, at 44.3 KB minified. The totals include the standalone forms-runtime module that published pages use without the editor. The total moved to 268 KB minified and 85.5 KB brotli for the picker and first export, then to 280 KB and 88.5 KB for the export rewrite for the template picker's search, thumbnail preview, alt wiring, localised labels and the email export with its copy dialog, and to 288 KB and 91 KB for the export's brand palette, layout chooser, multipart `.eml`, image-blocked preview and CSV download, to 360 KB and 116 KB for the eight CMS follow-up plugins, to 366 KB and 117 KB for their revision data, review lock, redirect rules, index link check, term list, compare and server search, and to 367 KB for the picker row guard, the tag and term limits and the notice that carries no token. The checklist plugin takes the set to 370 KB and 118 KB brotli, and the publish queue's wrapped rows and themed Due mark to 371 KB. The queue's refresh, group headings, page links, relative times, filter, copy button, skip notes and notice safeguards take it to 379 KB and 120 KB brotli, and its settled lists, confirmed notice and badge work to 381 KB and 121 KB, and the host loop, details, clock, focus and cap checks to 387 KB and 123 KB, and to 466 KB and 148 KB brotli for the twelve authoring plugins: version compare, cross-references, citations, merge fields, EPUB and ODT export, callouts, collapsible sections, charts, glossary, code highlighting, document properties and style check. The authoring follow-ups take the set to 470 KB minified and 151 KB brotli for CSV charts, imported citations, the merged check report, first-use glossary terms and export metadata, and to 475 KB and 153 KB for the lorem ipsum plugin, the style check plural strings and the table evidence in the accessibility report. The authoring follow-ups take it to 492 KB minified and 158 KB brotli: citation locators and `et al.`, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel and the folded email note. The footnote editing and searchable named emoji picker take the set to 531 KB minified and 170 KB brotli.",
+    "$comment": "The forms plugin carries a builder, an element editor, validation, conditional fields and draft storage, at 44.3 KB minified. The totals include the standalone forms-runtime module that published pages use without the editor. The total moved to 268 KB minified and 85.5 KB brotli for the picker and first export, then to 280 KB and 88.5 KB for the export rewrite for the template picker's search, thumbnail preview, alt wiring, localised labels and the email export with its copy dialog, and to 288 KB and 91 KB for the export's brand palette, layout chooser, multipart `.eml`, image-blocked preview and CSV download, to 360 KB and 116 KB for the eight CMS follow-up plugins, to 366 KB and 117 KB for their revision data, review lock, redirect rules, index link check, term list, compare and server search, and to 367 KB for the picker row guard, the tag and term limits and the notice that carries no token. The checklist plugin takes the set to 370 KB and 118 KB brotli, and the publish queue's wrapped rows and themed Due mark to 371 KB. The queue's refresh, group headings, page links, relative times, filter, copy button, skip notes and notice safeguards take it to 379 KB and 120 KB brotli, and its settled lists, confirmed notice and badge work to 381 KB and 121 KB, and the host loop, details, clock, focus and cap checks to 387 KB and 123 KB, and to 466 KB and 148 KB brotli for the twelve authoring plugins: version compare, cross-references, citations, merge fields, EPUB and ODT export, callouts, collapsible sections, charts, glossary, code highlighting, document properties and style check. The authoring follow-ups take the set to 470 KB minified and 151 KB brotli for CSV charts, imported citations, the merged check report, first-use glossary terms and export metadata, and to 475 KB and 153 KB for the lorem ipsum plugin, the style check plural strings and the table evidence in the accessibility report. The authoring follow-ups take it to 492 KB minified and 158 KB brotli: citation locators and `et al.`, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel and the folded email note. The footnote editing and searchable named emoji picker take the set to 531 KB minified and 170 KB brotli. The footnote follow-ups take the set to 534 KB minified and 171 KB brotli.",
     "maxEachKB": 47,
     "growthKB": 2,
     "maxEachBrotliKB": 12.5,
-    "totalMinifiedKB": 531,
-    "totalBrotliKB": 170
+    "totalMinifiedKB": 534,
+    "totalBrotliKB": 171
   },
   "pack": {
-    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups, and to 445 files for the lorem ipsum plugin, its icon and its page. It moved to 11.8 MB for the toast live region, its check and the theme tokens, to 11.9 MB when the toast project moved to vendors/aurora-toasts (its script, stylesheet, types, module entry, manifest and README are shipped with the package), and to 455 files for the authoring follow-ups: citation locators, a chart that can be edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel, the folded email note, the example page with every dialog and the two checks for a narrow screen and a phone. It moved to 12.1 MB for the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified standalone files, to 12.2 MB for the Toasts 1.2.0 integration, to 12.4 MB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 12.5 MB and 480 files for the seven new authoring plugins and their documentation, and to 12.6 MB for the print document paginator that shows page numbers in Chrome.",
+    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups, and to 445 files for the lorem ipsum plugin, its icon and its page. It moved to 11.8 MB for the toast live region, its check and the theme tokens, to 11.9 MB when the toast project moved to vendors/aurora-toasts (its script, stylesheet, types, module entry, manifest and README are shipped with the package), and to 455 files for the authoring follow-ups: citation locators, a chart that can be edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel, the folded email note, the example page with every dialog and the two checks for a narrow screen and a phone. It moved to 12.1 MB for the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified standalone files, to 12.2 MB for the Toasts 1.2.0 integration, to 12.4 MB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 12.5 MB and 480 files for the seven new authoring plugins and their documentation, and to 12.6 MB for the print document paginator that shows page numbers in Chrome. It moved to 13.2 MB for the expanded emoji picker with skin tones and keywords and for the footnote follow-ups.",
     "maxPackedRatio": 0.3,
     "maxRatioSlack": 0.03,
-    "maxUnpackedMB": 13,
+    "maxUnpackedMB": 13.2,
     "maxMapKB": 2850,
     "maxFiles": 480
   },

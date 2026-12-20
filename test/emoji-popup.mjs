@@ -63,9 +63,9 @@ note('the emoji picker is a labelled group with two named groups and one tab sto
   openInfo.role === 'group' && openInfo.label === 'Emoji'
     && openInfo.searchFocused && openInfo.searchType === 'search'
     && openInfo.groups.length === 2
-    && openInfo.groups[0].label === 'Emoji' && openInfo.groups[0].count === 20 && openInfo.groups[0].tabStops === 1
+    && openInfo.groups[0].label === 'Emoji' && openInfo.groups[0].count === 186 && openInfo.groups[0].tabStops === 1
     && openInfo.groups[1].label === 'Special characters' && openInfo.groups[1].count === 31 && openInfo.groups[1].tabStops === 1
-    && openInfo.buttons === 51,
+    && openInfo.buttons === 217,
   JSON.stringify(openInfo));
 note('each character has a descriptive name and tooltip',
   openInfo.firstLabel === 'Grinning face' && openInfo.firstTitle === 'Grinning face',
@@ -107,9 +107,22 @@ const restored = await p.evaluate(() => {
     emptyHidden: pop.querySelector('.aurora-chars-empty').hidden
   };
 });
-note('clearing the search restores all characters', restored.groups === 2 && restored.buttons === 51 && restored.emptyHidden, JSON.stringify(restored));
+note('clearing the search restores all characters', restored.groups === 2 && restored.buttons === 217 && restored.emptyHidden, JSON.stringify(restored));
+
+await p.fill('.aurora-popover .aurora-chars-search', 'happy');
+const synced = await p.evaluate(() => {
+  const pop = document.querySelector('.aurora-popover');
+  return [...pop.querySelectorAll('.aurora-char')].filter((b) => !b.hidden).map((b) => b.getAttribute('aria-label'));
+});
+note('search matches extra keywords such as "happy"',
+  synced.includes('Grinning face') && synced.includes('Smiling face with smiling eyes'), synced.join(' | '));
+await p.fill('.aurora-popover .aurora-chars-search', '');
 
 const activeLabel = () => p.evaluate(() => document.activeElement && document.activeElement.getAttribute('aria-label'));
+await p.keyboard.press('ArrowDown');
+await p.keyboard.press('ArrowUp');
+const backToSearch = await p.evaluate(() => !!document.activeElement && document.activeElement.classList.contains('aurora-chars-search'));
+note('ArrowUp from the first row returns focus to the search field', backToSearch, String(backToSearch));
 await p.keyboard.press('ArrowDown');
 const firstLabel = await activeLabel();
 await p.keyboard.press('ArrowRight');
@@ -133,8 +146,8 @@ const tabState = await p.evaluate(() => ({
 }));
 note('arrow keys move through the grid and across groups',
   firstLabel === 'Grinning face' && rightLabel === 'Face with tears of joy' && downLabel === 'Cross mark'
-    && homeLabel === 'Grinning face' && endLabel === 'Red heart'
-    && nextGroupLabel === 'Copyright sign' && prevGroupLabel === 'Red heart',
+    && homeLabel === 'Grinning face' && endLabel === 'White circle'
+    && nextGroupLabel === 'En dash' && prevGroupLabel === 'White circle',
   [firstLabel, rightLabel, downLabel, homeLabel, endLabel, nextGroupLabel, prevGroupLabel].join(' | '));
 note('Tab closes the picker and returns focus to its button',
   !tabState.open && tabState.focusButton, JSON.stringify(tabState));
@@ -191,6 +204,25 @@ await p.keyboard.press('Tab');
 const searchTabClosed = await p.evaluate(() => !document.querySelector('.aurora-popover'));
 note('Tab closes the picker from the search field', searchTabClosed, String(searchTabClosed));
 
+await openEmoji();
+await p.waitForSelector('.aurora-popover .aurora-chars');
+await p.fill('.aurora-popover .aurora-chars-search', 'party');
+await p.keyboard.press('Escape');
+const escCleared = await p.evaluate(() => {
+  const pop = document.querySelector('.aurora-popover');
+  return {
+    open: !!pop,
+    value: pop ? pop.querySelector('.aurora-chars-search').value : null,
+    visible: pop ? [...pop.querySelectorAll('.aurora-char')].filter((b) => !b.hidden).length : 0
+  };
+});
+note('Escape in a non-empty search clears it and keeps the picker open',
+  escCleared.open && escCleared.value === '' && escCleared.visible === 218, JSON.stringify(escCleared));
+await p.keyboard.press('Escape');
+await p.waitForFunction(() => !document.querySelector('.aurora-popover'), null, { timeout: 3000 });
+const escClosed = await p.evaluate(() => !document.querySelector('.aurora-popover'));
+note('Escape on an empty search closes the picker', escClosed, String(escClosed));
+
 await setViewport(1280, 360);
 await openEmoji();
 await p.waitForSelector('.aurora-popover .aurora-chars');
@@ -205,14 +237,16 @@ const sticky = await p.evaluate(() => {
     return { top: Math.round(r.top - p.top), bottom: Math.round(r.bottom - p.top) };
   };
   const overflow = pop.scrollHeight - pop.clientHeight;
+  const head = rect(pop.querySelector('.aurora-chars-head'));
   pop.scrollTop = labelFor('Emoji').offsetTop + 40;
-  const insideEmoji = { search: rect(search), label: rect(labelFor('Emoji')), scrollTop: pop.scrollTop };
+  const insideEmoji = { search: rect(search), head: rect(pop.querySelector('.aurora-chars-head')), label: rect(labelFor('Emoji')), scrollTop: pop.scrollTop };
   pop.scrollTop = pop.scrollHeight;
-  const insideSpecial = { search: rect(search), label: rect(labels[labels.length - 1]), scrollTop: pop.scrollTop };
-  return { overflow, height: pop.clientHeight, insideEmoji, insideSpecial };
+  const insideSpecial = { search: rect(search), head: rect(pop.querySelector('.aurora-chars-head')), label: rect(labels[labels.length - 1]), scrollTop: pop.scrollTop };
+  return { overflow, height: pop.clientHeight, head: head.height, insideEmoji, insideSpecial };
 });
-const stickyShown = (part, h) => part.search.top >= 0 && part.label.top >= part.search.bottom
-  && part.label.top - part.search.bottom <= 2 && part.label.bottom <= h;
+const stickyShown = (part, h) => part.search.top >= 0 && part.head.top >= 0
+  && part.label.top >= part.head.bottom - 1 && part.label.top - part.head.bottom <= 2
+  && part.label.bottom <= h;
 note('the search field and group labels stay visible while the picker scrolls',
   sticky.overflow > 0 && sticky.insideEmoji.scrollTop > 0 && sticky.insideSpecial.scrollTop > sticky.insideEmoji.scrollTop
     && stickyShown(sticky.insideEmoji, sticky.height) && stickyShown(sticky.insideSpecial, sticky.height),
@@ -245,6 +279,165 @@ const fits = (r) => r.left >= 0 && r.right <= r.vw && r.overflow === 0 && Math.a
 note('the picker fits narrow screens with a full-width grid',
   fits(narrow300) && narrow300.cols === 8 && fits(narrow240) && narrow240.cols === 5,
   JSON.stringify({ narrow300, narrow240 }));
+
+// The panel follows its button inside a scrolling container and closes when the button leaves the view.
+await setViewport(1280, 800);
+await closeEmoji();
+await p.evaluate(() => {
+  const box = document.createElement('div');
+  box.id = 'scroll-test';
+  box.style.cssText = 'position:fixed;top:0;left:0;width:220px;height:300px;overflow:auto;z-index:99999;background:#fff;';
+  const inner = document.createElement('div');
+  inner.style.cssText = 'position:relative;height:900px;';
+  const btn = document.createElement('button');
+  btn.id = 'scroll-anchor';
+  btn.textContent = 'anchor';
+  btn.style.cssText = 'position:absolute;top:120px;left:10px;';
+  inner.appendChild(btn);
+  box.appendChild(inner);
+  document.body.appendChild(box);
+  const e = window.auroraEditors.top;
+  const content = e._charPopover();
+  e._openPopover_(btn, content, { label: 'emoji', panelRole: 'group' });
+});
+await p.waitForSelector('.aurora-popover .aurora-chars');
+const gapNow = () => p.evaluate(() => {
+  const pop = document.querySelector('.aurora-popover');
+  const btn = document.getElementById('scroll-anchor');
+  if (!pop || !btn) return null;
+  return Math.round(pop.getBoundingClientRect().top - btn.getBoundingClientRect().bottom);
+});
+const gapBefore = await gapNow();
+await p.evaluate(() => { document.getElementById('scroll-test').scrollTop = 40; });
+await p.waitForTimeout(120);
+const gapAfter = await gapNow();
+note('the picker follows its button when a container scrolls',
+  gapBefore === 4 && gapAfter === 4, JSON.stringify({ gapBefore, gapAfter }));
+await p.evaluate(() => { document.getElementById('scroll-test').scrollTop = 200; });
+await p.waitForTimeout(120);
+const scrolledAway = await p.evaluate(() => !document.querySelector('.aurora-popover'));
+note('the picker closes when its button scrolls out of view', scrolledAway, String(scrolledAway));
+await p.evaluate(() => { const box = document.getElementById('scroll-test'); if (box) box.remove(); });
+
+// Skin tones: one labelled group of six choices; tone-capable emoji change, other characters stay.
+await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  e.setHTML('<p>Start.</p>');
+  e.focus();
+  const t = e.editable.querySelector('p').firstChild;
+  const r = document.createRange();
+  r.setStart(t, t.length);
+  r.collapse(true);
+  e._setSelectionRange(r);
+});
+await openEmoji();
+await p.waitForSelector('.aurora-popover .aurora-chars');
+const toneInfo = await p.evaluate(() => {
+  const pop = document.querySelector('.aurora-popover');
+  const buttons = [...pop.querySelectorAll('.aurora-chars-tone button')];
+  return {
+    labels: buttons.map((b) => b.getAttribute('aria-label')),
+    pressed: buttons.map((b) => b.getAttribute('aria-pressed')),
+    group: pop.querySelector('.aurora-chars-tone').getAttribute('aria-label'),
+    thumbs: pop.querySelector('.aurora-char[aria-label="Thumbs up"]').textContent,
+    party: pop.querySelector('.aurora-char[aria-label="Party popper"]').textContent
+  };
+});
+note('the picker offers six skin tones as a labelled group',
+  toneInfo.labels.length === 6 && toneInfo.group === 'Skin tone'
+    && toneInfo.labels[0] === 'Skin tone: Default' && toneInfo.labels[3] === 'Skin tone: Medium'
+    && toneInfo.pressed[0] === 'true' && toneInfo.thumbs === '👍' && toneInfo.party === '🎉',
+  JSON.stringify(toneInfo));
+await p.click('.aurora-popover .aurora-chars-tone button[aria-label="Skin tone: Medium"]');
+const toned = await p.evaluate(() => {
+  const pop = document.querySelector('.aurora-popover');
+  const buttons = [...pop.querySelectorAll('.aurora-chars-tone button')];
+  return {
+    searchFocused: document.activeElement === pop.querySelector('.aurora-chars-search'),
+    pressed: buttons.map((b) => b.getAttribute('aria-pressed')),
+    thumbs: pop.querySelector('.aurora-char[aria-label="Thumbs up"]').textContent,
+    party: pop.querySelector('.aurora-char[aria-label="Party popper"]').textContent
+  };
+});
+note('choosing a skin tone updates tone-capable emoji and keeps focus in the search field',
+  toned.searchFocused && toned.pressed[3] === 'true' && toned.pressed[0] === 'false'
+    && toned.thumbs === '👍🏽' && toned.party === '🎉',
+  JSON.stringify(toned));
+await p.fill('.aurora-popover .aurora-chars-search', 'thumbs up');
+await p.click('.aurora-popover .aurora-char[aria-label="Thumbs up"]');
+await p.waitForFunction(() => !document.querySelector('.aurora-popover'), null, { timeout: 3000 });
+const tonedInserted = await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  return { text: e.editable.querySelector('p').textContent, recent: localStorage.getItem('auroradocs.recent-chars') };
+});
+note('the toned character is inserted and remembered',
+  tonedInserted.text === 'Start.👍🏽' && JSON.parse(tonedInserted.recent)[0] === '👍🏽', JSON.stringify(tonedInserted));
+await openEmoji();
+await p.waitForSelector('.aurora-popover .aurora-chars');
+const tonedRecent = await p.evaluate(() => {
+  const first = document.querySelector('.aurora-popover .aurora-char');
+  return { text: first.textContent, label: first.getAttribute('aria-label') };
+});
+note('a recently used toned character shows in the recent group',
+  tonedRecent.text === '👍🏽' && tonedRecent.label === 'Thumbs up', JSON.stringify(tonedRecent));
+await p.click('.aurora-popover .aurora-chars-tone button[aria-label="Skin tone: Default"]');
+const resetTone = await p.evaluate(() => {
+  const pop = document.querySelector('.aurora-popover');
+  return {
+    recent: pop.querySelector('.aurora-char').textContent,
+    thumbs: pop.querySelector('.aurora-char[aria-label="Thumbs up"]').textContent
+  };
+});
+note('choosing Default resets a recently used toned character to its base',
+  resetTone.recent === '👍' && resetTone.thumbs === '👍', JSON.stringify(resetTone));
+await p.click('.aurora-popover .aurora-chars-tone button[aria-label="Skin tone: Light"]');
+const vs16Tone = await p.evaluate(() => document.querySelector('.aurora-popover .aurora-char[aria-label="Victory hand"]').textContent);
+note('a tone on a character with a variation selector adds no extra selector',
+  vs16Tone === '✌🏻' && !vs16Tone.endsWith('\uFE0F'), JSON.stringify(vs16Tone));
+await closeEmoji();
+
+// A touch screen gets 16px search text (no input zoom), six columns and 44px targets.
+const touchCtx = await b.newContext({ viewport: { width: 360, height: 640 }, hasTouch: true });
+const tp = await touchCtx.newPage();
+const touchErrs = []; tp.on('pageerror', (e) => touchErrs.push(e.message));
+await tp.goto(`${BASE}/index.html`, { waitUntil: 'load' });
+await tp.waitForFunction(() => window.auroraEditors && window.auroraEditors.top, null, { timeout: 10000 });
+await tp.evaluate(() => {
+  const e = window.auroraEditors.top;
+  e.setHTML('<p>Touch.</p>');
+  e.focus();
+  const t = e.editable.querySelector('p').firstChild;
+  const r = document.createRange();
+  r.setStart(t, t.length);
+  r.collapse(true);
+  e._setSelectionRange(r);
+  e._saveSelectionForUI();
+  e.runCommand('emoji');
+});
+await tp.waitForSelector('.aurora-popover .aurora-chars');
+const touch = await tp.evaluate(() => {
+  const pop = document.querySelector('.aurora-popover');
+  const input = pop.querySelector('.aurora-chars-search');
+  const chars = [...pop.querySelectorAll('.aurora-char')].slice(0, 3);
+  const grid = pop.querySelector('.aurora-chars-grid');
+  const rects = chars.map((b) => b.getBoundingClientRect());
+  const pr = pop.getBoundingClientRect();
+  return {
+    coarse: matchMedia('(pointer: coarse)').matches,
+    fontSize: getComputedStyle(input).fontSize,
+    cols: getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length,
+    minW: Math.min(...rects.map((r) => r.width)),
+    minH: Math.min(...rects.map((r) => r.height)),
+    fits: pr.left >= 0 && pr.right <= innerWidth && pop.scrollWidth <= pop.clientWidth
+  };
+});
+note('on a touch screen the picker uses 16px search text, 44px targets and six columns',
+  touch.coarse && touch.fontSize === '16px' && touch.cols === 6
+    && touch.minW >= 44 && touch.minH >= 44 && touch.fits,
+  JSON.stringify(touch));
+note('no page errors on touch', touchErrs.length === 0, touchErrs.join(' | '));
+await touchCtx.close();
+
 note('no page errors', errs.length === 0, errs.join(' | '));
 console.log(ok ? 'PASS emoji popup' : 'FAIL emoji popup');
 await b.close(); process.exit(ok ? 0 : 1);
