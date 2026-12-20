@@ -16,7 +16,7 @@
 import { linkTypesFor, typeOfHref, SAFE_HREF } from '../scripts/link-policy.mjs';
 
 export const ALLOWED_TAGS = [
-  'p', 'br', 'span', 'div', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del', 'ins', 'sub', 'sup',
+  'p', 'br', 'span', 'div', 'section', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del', 'ins', 'sub', 'sup',
   'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'code', 'hr', 'ul', 'ol', 'li',
   'a', 'img', 'picture', 'figure', 'figcaption', 'video', 'audio', 'source', 'table', 'caption', 'thead',
   'tbody', 'tfoot', 'tr', 'td', 'th', 'colgroup', 'col',
@@ -25,7 +25,7 @@ export const ALLOWED_TAGS = [
 ];
 
 export const ALLOWED_ATTRS = {
-  '*': ['class', 'style', 'id', 'title', 'dir', 'lang', 'aria-describedby'],
+  '*': ['class', 'style', 'id', 'title', 'dir', 'lang', 'aria-label', 'aria-describedby'],
   a: ['href', 'target', 'rel'],
   img: ['src', 'srcset', 'sizes', 'alt', 'width', 'height', 'loading', 'decoding', 'data-decorative', 'data-aurora-slot', 'data-aurora-no-resize', 'data-rotate'],
   video: ['src', 'poster', 'controls', 'autoplay', 'loop', 'muted', 'preload', 'width', 'height', 'playsinline'],

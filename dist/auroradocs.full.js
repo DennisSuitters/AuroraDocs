@@ -219,6 +219,7 @@
     emojiSearch: 'Search emoji and symbols',
     emojiSearchPlaceholder: 'Type to search…',
     emojiRecent: 'Recently used',
+    emojiClear: 'Clear',
     emojiNoResults: 'No matches',
     emojiTone: 'Skin tone',
     emojiToneDefault: 'Default',
@@ -2190,6 +2191,16 @@
 
   /* ---------- content ---------- */
 
+  /** True when saved markup has visible text or content such as an image. */
+  function markupHasContent(html) {
+    if (!html) return false;
+    var tpl = document.createElement('template');
+    AuroraDocs.setHTML(tpl, html);
+    var root = tpl.content;
+    if (root.querySelector('img,picture,video,audio,iframe,hr,canvas,form,input,select,textarea,button')) return true;
+    return root.textContent.replace(/[\s\u200B-\u200D\uFEFF]+/g, '').length > 0;
+  }
+
   AuroraDocs.prototype._setEditableHTML = function (html) {
     var clean = this._markupOut(html || '');
     AuroraDocs.setHTML(this.editable, clean);
@@ -2199,10 +2210,16 @@
 
   /** Returns sanitised HTML. Pass pretty=true to indent it for code view. */
   AuroraDocs.prototype.getHTML = function (pretty) {
-    if (this.mode === 'code') return this._markupOut(this._sourceGet());
-    // Column-resize handles are editor chrome: strip them from a copy before saving.
-    // The caret anchor that live inline conversion leaves after a converted element is editor chrome too.
-    var html = this._markupOut(this._contentHTML().replace(/\u200B/g, ''));
+    var html;
+    if (this.mode === 'code') html = this._markupOut(this._sourceGet());
+    else {
+      // Column-resize handles are editor chrome: strip them from a copy before saving.
+      // The caret anchor that live inline conversion leaves after a converted element is editor chrome too.
+      html = this._markupOut(this._contentHTML().replace(/\u200B/g, ''));
+    }
+    // Empty wrappers such as <p><br></p> are not content: save them as an empty string.
+    // Images and other embedded content are kept even when they carry no text.
+    if (!markupHasContent(html)) html = '';
     if (pretty) html = html.replace(/></g, '>\n<');
     return html;
   };
@@ -4071,6 +4088,7 @@
       "br",
       "span",
       "div",
+      "section",
       "strong",
       "b",
       "em",
@@ -4135,6 +4153,7 @@
         "title",
         "dir",
         "lang",
+        "aria-label",
         "aria-describedby"
       ],
       "a": [
@@ -11613,6 +11632,12 @@
     ['💔', 'Broken heart', 'Gebrochenes Herz', 'sad love breakup'],
     ['💯', 'Hundred points', 'Hundert Punkte', 'perfect score hundred'],
     ['👎', 'Thumbs down', 'Daumen runter', 'bad no dislike'],
+    ['🫶', 'Heart hands', 'Herzhände', 'love heart hands'],
+    ['🫰', 'Hand with index finger and thumb crossed', 'Hand mit gekreuztem Zeigefinger und Daumen', 'finger heart money'],
+    ['🫱', 'Rightwards hand', 'Nach rechts weisende Hand', 'hand right offer'],
+    ['🫲', 'Leftwards hand', 'Nach links weisende Hand', 'hand left'],
+    ['🫳', 'Palm down hand', 'Handfläche nach unten', 'hand down drop'],
+    ['🫴', 'Palm up hand', 'Handfläche nach oben', 'hand up lift offer'],
     ['👊', 'Oncoming fist', 'Faust', 'punch fist'],
     ['✊', 'Raised fist', 'Erhobene Faust', 'fist power'],
     ['🤛', 'Left-facing fist', 'Nach links gerichtete Faust', 'fist'],
@@ -11765,7 +11790,7 @@
     { mod: '🏿', key: 'emojiToneDark', color: '#5c3a21' }
   ];
   var TONE_CAPABLE = {};
-  ('👍 👏 👋 ✌️ 🤞 🙏 🤝 💪 🙌 👌 👎 👊 ✊ 🤛 🤜 👐 🤲 ☝️ 👉 👈 👆 👇 🖐️ ✋ 🖖 🤚 🤟 🤘 🤙')
+  ('👍 👏 👋 ✌️ 🤞 🙏 🤝 💪 🙌 👌 👎 🫶 🫰 🫱 🫲 🫳 🫴 👊 ✊ 🤛 🤜 👐 🤲 ☝️ 👉 👈 👆 👇 🖐️ ✋ 🖖 🤚 🤟 🤘 🤙')
     .split(' ').forEach(function (ch) { TONE_CAPABLE[ch] = true; });
   function toneChar(ch, tone) {
     if (!tone || !TONE_CAPABLE[ch]) return ch;
@@ -13364,7 +13389,9 @@
       // PDF bookmarks, so a printed PDF keeps a navigable outline (Chrome and Firefox read these).
       'h1{bookmark-level:1}h2{bookmark-level:2}h3{bookmark-level:3}h4{bookmark-level:4}h5{bookmark-level:5}h6{bookmark-level:6}' +
       'tr,img{break-inside:avoid}thead{display:table-header-group}' +
-      '.footnotes{break-inside:avoid;border-top:1px solid #888;margin-top:1.5em;font-size:.9em}' +
+      '.footnotes{break-inside:auto;border-top:1px solid #888;margin-top:1.5em;font-size:.9em}' +
+      '.footnotes li{break-inside:avoid;white-space:pre-line}' +
+      '.footnotes li a[href^="#fnref-"]{display:none}' +
       '.footnote-ref a{text-decoration:none;color:inherit}' +
       '.docx-header,.docx-footer{border:1px solid #bbb;padding:.5em;margin:.5em 0;font-size:.9em}' +
       '.docx-comment{background:#fff3b0}.docx-del{text-decoration:line-through;color:#b00}.docx-ins{text-decoration:underline}' +
@@ -13757,7 +13784,18 @@
       placeholder: this.t('emojiSearchPlaceholder'), 'aria-label': this.t('emojiSearch')
     });
     head.appendChild(search);
+    var TONE_KEY = 'auroradocs.emoji-tone';
+    var storedTone = null;
+    try { storedTone = window.localStorage.getItem(TONE_KEY); } catch (err) { /* storage can be disabled */ }
     var tone = null;
+    if (storedTone !== null) {
+      TONES.forEach(function (entry) { if (entry.mod === storedTone) tone = storedTone; });
+    }
+    function toneIndex() {
+      var want = tone === null ? '' : tone;
+      for (var i = 0; i < TONES.length; i++) if (TONES[i].mod === want) return i;
+      return 0;
+    }
     function items(rows) {
       return rows.map(function (row) {
         return { ch: row[0], name: lang === 'de' ? row[2] : row[1], keywords: row[3] || '' };
@@ -13791,11 +13829,12 @@
     TONES.forEach(function (entry, i) {
       var btn = make('button', {
         type: 'button', 'aria-label': self.t('emojiTone') + ': ' + self.t(entry.key),
-        title: self.t(entry.key), 'aria-pressed': i === 0 ? 'true' : 'false'
+        title: self.t(entry.key), 'aria-pressed': i === toneIndex() ? 'true' : 'false'
       });
       btn.style.setProperty('--tone', entry.color);
       btn.addEventListener('click', function () {
         tone = entry.mod;
+        try { window.localStorage.setItem(TONE_KEY, tone); } catch (err) { /* storage can be disabled */ }
         toneButtons.forEach(function (b, j) { b.setAttribute('aria-pressed', j === i ? 'true' : 'false'); });
         allEntries.forEach(function (en) { en.button.textContent = charFor(en.item); });
         search.focus();
@@ -13809,10 +13848,18 @@
     }
     wrap._auroraOpened = syncHead;
     var groups = [];
-    function addGroup(list, label, isRecent) {
+    var recentGroup = null;
+    function addGroup(list, labelText, isRecent) {
       var section = make('div', { class: 'aurora-chars-group' });
-      section.appendChild(make('div', { class: 'aurora-chars-label', text: label }));
-      var grid = make('div', { class: 'aurora-chars-grid', role: 'group', 'aria-label': label });
+      var labelEl = make('div', { class: 'aurora-chars-label' + (isRecent ? ' aurora-chars-label-row' : ''), text: isRecent ? '' : labelText });
+      if (isRecent) {
+        labelEl.appendChild(make('span', { text: labelText }));
+        var clearBtn = make('button', { type: 'button', class: 'aurora-chars-clear', text: self.t('emojiClear') });
+        clearBtn.addEventListener('click', clearRecents);
+        labelEl.appendChild(clearBtn);
+      }
+      section.appendChild(labelEl);
+      var grid = make('div', { class: 'aurora-chars-grid', role: 'group', 'aria-label': labelText });
       var entries = [];
       list.forEach(function (item) {
         var button = make('button', {
@@ -13828,14 +13875,31 @@
         grid.appendChild(button);
         var entry = {
           button: button, item: item,
-          hay: (item.ch + ' ' + item.name + ' ' + (item.keywords || '') + ' ' + label).toLowerCase()
+          hay: (item.ch + ' ' + item.name + ' ' + (item.keywords || '') + ' ' + labelText).toLowerCase()
         };
         entries.push(entry);
         allEntries.push(entry);
       });
       section.appendChild(grid);
       wrap.appendChild(section);
-      groups.push({ section: section, grid: grid, entries: entries, isRecent: !!isRecent });
+      var group = { section: section, grid: grid, entries: entries, isRecent: !!isRecent };
+      groups.push(group);
+      return group;
+    }
+    function clearRecents() {
+      try { window.localStorage.removeItem(RECENT_KEY); } catch (err) { /* storage can be disabled */ }
+      if (recentGroup) {
+        var gi = groups.indexOf(recentGroup);
+        if (gi >= 0) groups.splice(gi, 1);
+        recentGroup.entries.forEach(function (entry) {
+          var ai = allEntries.indexOf(entry);
+          if (ai >= 0) allEntries.splice(ai, 1);
+        });
+        if (recentGroup.section.parentNode) recentGroup.section.parentNode.removeChild(recentGroup.section);
+        recentGroup = null;
+      }
+      filter();
+      search.focus();
     }
     var RECENT_KEY = 'auroradocs.recent-chars';
     function recentChars() {
@@ -13852,7 +13916,7 @@
       } catch (err) { /* storage can be disabled */ }
     }
     var recent = recentChars().map(recentItem).filter(Boolean);
-    if (recent.length) addGroup(recent, this.t('emojiRecent'), true);
+    if (recent.length) recentGroup = addGroup(recent, this.t('emojiRecent'), true);
     addGroup(emojiItems, this.t('emoji'), false);
     addGroup(specialItems, this.t('specialChars'), false);
     var empty = make('p', { class: 'aurora-chars-empty', role: 'status', text: this.t('emojiNoResults') });
@@ -13910,6 +13974,11 @@
     search.addEventListener('input', filter);
     wrap.addEventListener('keydown', function (event) {
       if (event.target === search) {
+        if (event.key === 'Enter') {
+          var pick = firstButton();
+          if (pick) { event.preventDefault(); pick.click(); }
+          return;
+        }
         if (event.key === 'Escape' && search.value) {
           event.preventDefault();
           search.value = '';
@@ -14281,7 +14350,8 @@
         if (!f.defs.hasOwnProperty(label)) return whole;
         if (!f.nums.hasOwnProperty(label)) { f.order.push(label); f.nums[label] = f.order.length; }
         var n = f.nums[label];
-        return keep('<sup class="fnref"><a href="#fn-' + n + '" id="fnref-' + n + '">' + n + '</a></sup>');
+        return keep('<sup class="footnote-ref"><a href="#fn-' + n + '" id="fnref-' + n + '" data-note="' +
+          escapeHtml(f.defs[label]) + '">' + n + '</a></sup>');
       });
     }
 
@@ -14506,25 +14576,34 @@
   /** Markdown -> HTML string. Options: allowHtml (default false). */
   function toHtml(md, opts) {
     var lines = String(md || '').replace(/\r\n?/g, '\n').split('\n');
-    // Footnote definitions: "[^label]: text" lines. Their text is kept for the notes list; the lines are removed.
+    // Footnote definitions: "[^label]: text" lines. Indented lines continue the note, so a
+    // multi-line note survives export and import. Their text is kept for the notes list; the
+    // definition lines are removed from the body.
     var footnotes = { defs: {}, nums: {}, order: [] };
     var kept = [];
+    var defLabel = null;
     lines.forEach(function (ln) {
       var d = /^\[\^([^\]\s]+)\]:\s*(.*)$/.exec(ln);
-      if (d) footnotes.defs[d[1]] = d[2];
-      else kept.push(ln);
+      if (d) { defLabel = d[1]; footnotes.defs[defLabel] = d[2]; return; }
+      if (defLabel && /^(?: {4}|\t)/.test(ln)) {
+        footnotes.defs[defLabel] += '\n' + ln.replace(/^(?: {4}|\t)/, '');
+        return;
+      }
+      defLabel = null;
+      kept.push(ln);
     });
     var o = Object.assign({ allowHtml: false }, opts || {});
     o.footnotes = footnotes;
     var body = parseBlocks(kept, o).join('');
     if (!footnotes.order.length) return body;
-    // Only definitions that are referenced appear, in the order of first reference.
+    // The same markup as the footnotes plugin, so an imported note is a real note: the text
+    // lives in data-note and the plugin renumbers the list in place.
     var notes = footnotes.order.map(function (label, idx) {
       var n = idx + 1;
       return '<li id="fn-' + n + '">' + inline(footnotes.defs[label], Object.assign({}, o, { footnotes: null })) +
-        ' <a href="#fnref-' + n + '" class="fnback">&#8617;</a></li>';
+        ' <a href="#fnref-' + n + '" aria-label="Back to text">&#8617;</a></li>';
     }).join('');
-    return body + '<section class="footnotes"><hr><ol>' + notes + '</ol></section>';
+    return body + '<section class="footnotes"><h2>Notes</h2><ol>' + notes + '</ol></section>';
   }
 
   // ----- HTML -> Markdown -----
@@ -14586,9 +14665,18 @@
     return '\n\n' + lines.join('\n') + '\n\n';
   }
 
+  var mdNotes = null;
+
   function inlineMd(node) {
     if (node.nodeType === 3) return escapeMd(node.textContent.replace(/\u200B/g, ''));
     if (node.nodeType !== 1) return '';
+    if (node.nodeName === 'SUP' && node.classList && node.classList.contains('footnote-ref')) {
+      var fref = node.querySelector('a[data-note]');
+      var ftext = fref ? (fref.getAttribute('data-note') || '') : node.textContent;
+      if (!mdNotes) return '';
+      mdNotes.push(ftext);
+      return '[^' + mdNotes.length + ']';
+    }
     var kids = function () { return Array.prototype.map.call(node.childNodes, inlineMd).join(''); };
     switch (node.nodeName) {
       case 'STRONG': case 'B': return '**' + kids() + '**';
@@ -14608,6 +14696,8 @@
     if (node.nodeType === 3) return escapeMd(node.textContent.replace(/\u200B/g, ''));
     if (node.nodeType !== 1) return '';
     var tag = node.nodeName;
+    // The generated notes list is rebuilt from the references, so it is not written as body text.
+    if ((tag === 'SECTION' || tag === 'DIV') && node.classList && node.classList.contains('footnotes')) return '';
     var kids = function () { return Array.prototype.map.call(node.childNodes, function (c) { return blockOrInline(c, depth); }).join(''); };
     switch (tag) {
       case 'H1': case 'H2': case 'H3': case 'H4': case 'H5': case 'H6':
@@ -14624,8 +14714,7 @@
       // together would turn the caption into part of the image line on re-import.
       case 'FIGURE':
         var fig = '';
-        Array.prototype.forEach.call(node.childNodes, function (c) {
-          if (c.nodeType !== 1) return;
+        Array.prototype.forEach.call(node.children, function (c) {
           if (c.nodeName === 'FIGCAPTION') fig += '\n\n*' + inlineMd(c).trim() + '*';
           else fig += '\n\n' + inlineMd(c);
         });
@@ -14637,7 +14726,21 @@
 
   /** HTML -> Markdown string. Pass the editable root. */
   function toMarkdown(root) {
-    var out = Array.prototype.map.call(root.childNodes, function (c) { return blockOrInline(c, 0); }).join('');
+    var notes = [];
+    mdNotes = notes;
+    var out = '';
+    try {
+      out = Array.prototype.map.call(root.childNodes, function (c) { return blockOrInline(c, 0); }).join('');
+    } finally {
+      mdNotes = null;
+    }
+    if (notes.length) {
+      var defs = notes.map(function (text, idx) {
+        var lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+        return '[^' + (idx + 1) + ']: ' + lines[0] + lines.slice(1).map(function (line) { return '\n    ' + line; }).join('');
+      }).join('\n\n');
+      out = out.replace(/\s+$/, '') + '\n\n' + defs + '\n';
+    }
     return out.replace(/\n{3,}/g, '\n\n').trim() + '\n';
   }
 
@@ -20895,11 +20998,11 @@
       var foots = pagePartHtml(ctx, 'footer');
       var html = parts.html + blocksHtml(elements, ctx) + foots.html;
       if (ctx.noteOrder.length) {
-        // A div, not a section: the sanitiser keeps div and drops section, and the notes must
-        // survive setHTML() for the round trip to work.
-        html += '<div class="footnotes"><h2>' + escapeHtml('Notes') + '</h2><ol>' + ctx.noteOrder.map(function (note) {
+        // The same section the footnotes plugin writes, so the plugin renumbers it in place and
+        // the sanitiser keeps it for server render and saved HTML.
+        html += '<section class="footnotes"><h2>' + escapeHtml('Notes') + '</h2><ol>' + ctx.noteOrder.map(function (note) {
           return '<li id="fn-' + note.n + '">' + escapeHtml(note.text) + '</li>';
-        }).join('') + '</ol></div>';
+        }).join('') + '</ol></section>';
       }
       if (files['word/endnotes.xml'] && !report.dropped.length) report.dropped.push('endnotes');
       return { html: html, report: report };
@@ -23702,6 +23805,11 @@
           .trim();
       }
 
+      /** Counts Unicode code points, so a surrogate-pair emoji counts as one. */
+      function charCount(text) {
+        return text.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, '_').length;
+      }
+
       function inNotes(node) {
         var el = node && node.nodeType === 3 ? node.parentNode : node;
         return !!(el && el.closest && el.closest('section.footnotes'));
@@ -23751,6 +23859,8 @@
           var n = i + 1;
           var li = document.createElement('li');
           li.id = 'fn-' + n;
+          li.tabIndex = 0;
+          li.title = t('footnoteEditTitleNum', { n: n });
           li.textContent = (a.getAttribute('data-note') || '') + ' ';
           var back = document.createElement('a');
           back.href = '#fnref-' + n;
@@ -23779,7 +23889,7 @@
         if (!canEdit()) return false;
         var note = clean(text);
         if (!note) { ed.notify(t('footnoteEmpty'), 'error'); return false; }
-        if (note.length > cfg.maxLength) {
+        if (charCount(note) > cfg.maxLength) {
           ed.notify(t('footnoteTooLong', { max: cfg.maxLength }), 'error');
           return false;
         }
@@ -23933,6 +24043,18 @@
           var ref = refForLi(li);
           if (ref) openFootnote(ref);
         });
+        ed.editable.addEventListener('keydown', function openNoteFromKeyboard(event) {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          if (!canEdit()) return;
+          var target = event.target;
+          if (!target || !target.closest || target.closest('a')) return;
+          var li = target.closest('section.footnotes li');
+          if (!li) return;
+          var ref = refForLi(li);
+          if (!ref) return;
+          event.preventDefault();
+          openFootnote(ref);
+        });
       }
 
       // The note is entered in a dialog, not window.prompt, so it matches the editor's look
@@ -23940,6 +24062,7 @@
       ed.registerModal('footnote', function (dlg) {
         var kit = AuroraDocs.dialog;
         var target = dlg.opts && dlg.opts.target;
+        var titleEl = dlg.dialog.querySelector('.aurora-dialog-head h3');
         var field = document.createElement('textarea');
         field.id = ed.ns + '-footnote-text';
         field.rows = 3;
@@ -23958,7 +24081,7 @@
         wrap.appendChild(error);
         field.setAttribute('aria-describedby', hint.id);
         function updateCount() {
-          var len = clean(field.value).length;
+          var len = charCount(clean(field.value));
           var left = cfg.maxLength - len;
           hint.textContent = left < 0
             ? t('footnoteOver', { n: -left })
@@ -23980,13 +24103,14 @@
         function submit() {
           var text = clean(field.value);
           if (!text) { showError(t('footnoteEmpty')); return; }
-          if (text.length > cfg.maxLength) {
+          if (charCount(text) > cfg.maxLength) {
             showError(t('footnoteTooLong', { max: cfg.maxLength }));
             return;
           }
           if (target) {
             if (!ed.editable.contains(target)) { showError(t('footnoteMissing')); return; }
             if (!canEdit()) { showError(t('footnoteMissing')); return; }
+            if (text === (target.getAttribute('data-note') || '')) { dlg.close(); return; }
             if (ed._pushHistory) ed._pushHistory();
             target.setAttribute('data-note', text);
             renumber();
@@ -24014,13 +24138,39 @@
         });
         var primary = kit.foot(dlg, target ? t('footnoteSave') : t('footnoteAdd'), submit);
         if (target) {
+          var prev = kit.button('secondary', t('prev'));
+          var next = kit.button('secondary', t('next'));
           var del = kit.button('secondary', t('footnoteDelete'));
+          function syncNav() {
+            var list = refs();
+            var idx = list.indexOf(target);
+            prev.disabled = idx <= 0;
+            next.disabled = idx < 0 || idx >= list.length - 1;
+          }
+          function navTo(step) {
+            var list = refs();
+            var idx = list.indexOf(target);
+            var to = idx >= 0 ? list[idx + step] : null;
+            if (!to) return;
+            target = to;
+            if (titleEl) titleEl.textContent = t('footnoteEditTitleNum', { n: idx + step + 1 });
+            field.value = target.getAttribute('data-note') || '';
+            clearError();
+            updateCount();
+            syncNav();
+            field.focus();
+          }
+          prev.addEventListener('click', function () { navTo(-1); });
+          next.addEventListener('click', function () { navTo(1); });
           del.addEventListener('click', function () {
             if (removeRef(target)) {
               dlg.close();
               ed.notify(t('footnoteDeleted'), 'info');
             } else showError(t('footnoteMissing'));
           });
+          syncNav();
+          dlg.foot.insertBefore(prev, primary);
+          dlg.foot.insertBefore(next, primary);
           dlg.foot.insertBefore(del, primary);
         }
       });

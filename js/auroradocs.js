@@ -210,6 +210,7 @@
     emojiSearch: 'Search emoji and symbols',
     emojiSearchPlaceholder: 'Type to search…',
     emojiRecent: 'Recently used',
+    emojiClear: 'Clear',
     emojiNoResults: 'No matches',
     emojiTone: 'Skin tone',
     emojiToneDefault: 'Default',
@@ -2181,6 +2182,16 @@
 
   /* ---------- content ---------- */
 
+  /** True when saved markup has visible text or content such as an image. */
+  function markupHasContent(html) {
+    if (!html) return false;
+    var tpl = document.createElement('template');
+    AuroraDocs.setHTML(tpl, html);
+    var root = tpl.content;
+    if (root.querySelector('img,picture,video,audio,iframe,hr,canvas,form,input,select,textarea,button')) return true;
+    return root.textContent.replace(/[\s\u200B-\u200D\uFEFF]+/g, '').length > 0;
+  }
+
   AuroraDocs.prototype._setEditableHTML = function (html) {
     var clean = this._markupOut(html || '');
     AuroraDocs.setHTML(this.editable, clean);
@@ -2190,10 +2201,16 @@
 
   /** Returns sanitised HTML. Pass pretty=true to indent it for code view. */
   AuroraDocs.prototype.getHTML = function (pretty) {
-    if (this.mode === 'code') return this._markupOut(this._sourceGet());
-    // Column-resize handles are editor chrome: strip them from a copy before saving.
-    // The caret anchor that live inline conversion leaves after a converted element is editor chrome too.
-    var html = this._markupOut(this._contentHTML().replace(/\u200B/g, ''));
+    var html;
+    if (this.mode === 'code') html = this._markupOut(this._sourceGet());
+    else {
+      // Column-resize handles are editor chrome: strip them from a copy before saving.
+      // The caret anchor that live inline conversion leaves after a converted element is editor chrome too.
+      html = this._markupOut(this._contentHTML().replace(/\u200B/g, ''));
+    }
+    // Empty wrappers such as <p><br></p> are not content: save them as an empty string.
+    // Images and other embedded content are kept even when they carry no text.
+    if (!markupHasContent(html)) html = '';
     if (pretty) html = html.replace(/></g, '>\n<');
     return html;
   };

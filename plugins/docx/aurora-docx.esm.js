@@ -559,11 +559,11 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       var foots = pagePartHtml(ctx, 'footer');
       var html = parts.html + blocksHtml(elements, ctx) + foots.html;
       if (ctx.noteOrder.length) {
-        // A div, not a section: the sanitiser keeps div and drops section, and the notes must
-        // survive setHTML() for the round trip to work.
-        html += '<div class="footnotes"><h2>' + escapeHtml('Notes') + '</h2><ol>' + ctx.noteOrder.map(function (note) {
+        // The same section the footnotes plugin writes, so the plugin renumbers it in place and
+        // the sanitiser keeps it for server render and saved HTML.
+        html += '<section class="footnotes"><h2>' + escapeHtml('Notes') + '</h2><ol>' + ctx.noteOrder.map(function (note) {
           return '<li id="fn-' + note.n + '">' + escapeHtml(note.text) + '</li>';
-        }).join('') + '</ol></div>';
+        }).join('') + '</ol></section>';
       }
       if (files['word/endnotes.xml'] && !report.dropped.length) report.dropped.push('endnotes');
       return { html: html, report: report };

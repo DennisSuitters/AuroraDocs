@@ -59,6 +59,12 @@
     ['💔', 'Broken heart', 'Gebrochenes Herz', 'sad love breakup'],
     ['💯', 'Hundred points', 'Hundert Punkte', 'perfect score hundred'],
     ['👎', 'Thumbs down', 'Daumen runter', 'bad no dislike'],
+    ['🫶', 'Heart hands', 'Herzhände', 'love heart hands'],
+    ['🫰', 'Hand with index finger and thumb crossed', 'Hand mit gekreuztem Zeigefinger und Daumen', 'finger heart money'],
+    ['🫱', 'Rightwards hand', 'Nach rechts weisende Hand', 'hand right offer'],
+    ['🫲', 'Leftwards hand', 'Nach links weisende Hand', 'hand left'],
+    ['🫳', 'Palm down hand', 'Handfläche nach unten', 'hand down drop'],
+    ['🫴', 'Palm up hand', 'Handfläche nach oben', 'hand up lift offer'],
     ['👊', 'Oncoming fist', 'Faust', 'punch fist'],
     ['✊', 'Raised fist', 'Erhobene Faust', 'fist power'],
     ['🤛', 'Left-facing fist', 'Nach links gerichtete Faust', 'fist'],
@@ -211,7 +217,7 @@
     { mod: '🏿', key: 'emojiToneDark', color: '#5c3a21' }
   ];
   var TONE_CAPABLE = {};
-  ('👍 👏 👋 ✌️ 🤞 🙏 🤝 💪 🙌 👌 👎 👊 ✊ 🤛 🤜 👐 🤲 ☝️ 👉 👈 👆 👇 🖐️ ✋ 🖖 🤚 🤟 🤘 🤙')
+  ('👍 👏 👋 ✌️ 🤞 🙏 🤝 💪 🙌 👌 👎 🫶 🫰 🫱 🫲 🫳 🫴 👊 ✊ 🤛 🤜 👐 🤲 ☝️ 👉 👈 👆 👇 🖐️ ✋ 🖖 🤚 🤟 🤘 🤙')
     .split(' ').forEach(function (ch) { TONE_CAPABLE[ch] = true; });
   function toneChar(ch, tone) {
     if (!tone || !TONE_CAPABLE[ch]) return ch;
@@ -1810,7 +1816,9 @@
       // PDF bookmarks, so a printed PDF keeps a navigable outline (Chrome and Firefox read these).
       'h1{bookmark-level:1}h2{bookmark-level:2}h3{bookmark-level:3}h4{bookmark-level:4}h5{bookmark-level:5}h6{bookmark-level:6}' +
       'tr,img{break-inside:avoid}thead{display:table-header-group}' +
-      '.footnotes{break-inside:avoid;border-top:1px solid #888;margin-top:1.5em;font-size:.9em}' +
+      '.footnotes{break-inside:auto;border-top:1px solid #888;margin-top:1.5em;font-size:.9em}' +
+      '.footnotes li{break-inside:avoid;white-space:pre-line}' +
+      '.footnotes li a[href^="#fnref-"]{display:none}' +
       '.footnote-ref a{text-decoration:none;color:inherit}' +
       '.docx-header,.docx-footer{border:1px solid #bbb;padding:.5em;margin:.5em 0;font-size:.9em}' +
       '.docx-comment{background:#fff3b0}.docx-del{text-decoration:line-through;color:#b00}.docx-ins{text-decoration:underline}' +
@@ -2203,7 +2211,18 @@
       placeholder: this.t('emojiSearchPlaceholder'), 'aria-label': this.t('emojiSearch')
     });
     head.appendChild(search);
+    var TONE_KEY = 'auroradocs.emoji-tone';
+    var storedTone = null;
+    try { storedTone = window.localStorage.getItem(TONE_KEY); } catch (err) { /* storage can be disabled */ }
     var tone = null;
+    if (storedTone !== null) {
+      TONES.forEach(function (entry) { if (entry.mod === storedTone) tone = storedTone; });
+    }
+    function toneIndex() {
+      var want = tone === null ? '' : tone;
+      for (var i = 0; i < TONES.length; i++) if (TONES[i].mod === want) return i;
+      return 0;
+    }
     function items(rows) {
       return rows.map(function (row) {
         return { ch: row[0], name: lang === 'de' ? row[2] : row[1], keywords: row[3] || '' };
@@ -2237,11 +2256,12 @@
     TONES.forEach(function (entry, i) {
       var btn = make('button', {
         type: 'button', 'aria-label': self.t('emojiTone') + ': ' + self.t(entry.key),
-        title: self.t(entry.key), 'aria-pressed': i === 0 ? 'true' : 'false'
+        title: self.t(entry.key), 'aria-pressed': i === toneIndex() ? 'true' : 'false'
       });
       btn.style.setProperty('--tone', entry.color);
       btn.addEventListener('click', function () {
         tone = entry.mod;
+        try { window.localStorage.setItem(TONE_KEY, tone); } catch (err) { /* storage can be disabled */ }
         toneButtons.forEach(function (b, j) { b.setAttribute('aria-pressed', j === i ? 'true' : 'false'); });
         allEntries.forEach(function (en) { en.button.textContent = charFor(en.item); });
         search.focus();
@@ -2255,10 +2275,18 @@
     }
     wrap._auroraOpened = syncHead;
     var groups = [];
-    function addGroup(list, label, isRecent) {
+    var recentGroup = null;
+    function addGroup(list, labelText, isRecent) {
       var section = make('div', { class: 'aurora-chars-group' });
-      section.appendChild(make('div', { class: 'aurora-chars-label', text: label }));
-      var grid = make('div', { class: 'aurora-chars-grid', role: 'group', 'aria-label': label });
+      var labelEl = make('div', { class: 'aurora-chars-label' + (isRecent ? ' aurora-chars-label-row' : ''), text: isRecent ? '' : labelText });
+      if (isRecent) {
+        labelEl.appendChild(make('span', { text: labelText }));
+        var clearBtn = make('button', { type: 'button', class: 'aurora-chars-clear', text: self.t('emojiClear') });
+        clearBtn.addEventListener('click', clearRecents);
+        labelEl.appendChild(clearBtn);
+      }
+      section.appendChild(labelEl);
+      var grid = make('div', { class: 'aurora-chars-grid', role: 'group', 'aria-label': labelText });
       var entries = [];
       list.forEach(function (item) {
         var button = make('button', {
@@ -2274,14 +2302,31 @@
         grid.appendChild(button);
         var entry = {
           button: button, item: item,
-          hay: (item.ch + ' ' + item.name + ' ' + (item.keywords || '') + ' ' + label).toLowerCase()
+          hay: (item.ch + ' ' + item.name + ' ' + (item.keywords || '') + ' ' + labelText).toLowerCase()
         };
         entries.push(entry);
         allEntries.push(entry);
       });
       section.appendChild(grid);
       wrap.appendChild(section);
-      groups.push({ section: section, grid: grid, entries: entries, isRecent: !!isRecent });
+      var group = { section: section, grid: grid, entries: entries, isRecent: !!isRecent };
+      groups.push(group);
+      return group;
+    }
+    function clearRecents() {
+      try { window.localStorage.removeItem(RECENT_KEY); } catch (err) { /* storage can be disabled */ }
+      if (recentGroup) {
+        var gi = groups.indexOf(recentGroup);
+        if (gi >= 0) groups.splice(gi, 1);
+        recentGroup.entries.forEach(function (entry) {
+          var ai = allEntries.indexOf(entry);
+          if (ai >= 0) allEntries.splice(ai, 1);
+        });
+        if (recentGroup.section.parentNode) recentGroup.section.parentNode.removeChild(recentGroup.section);
+        recentGroup = null;
+      }
+      filter();
+      search.focus();
     }
     var RECENT_KEY = 'auroradocs.recent-chars';
     function recentChars() {
@@ -2298,7 +2343,7 @@
       } catch (err) { /* storage can be disabled */ }
     }
     var recent = recentChars().map(recentItem).filter(Boolean);
-    if (recent.length) addGroup(recent, this.t('emojiRecent'), true);
+    if (recent.length) recentGroup = addGroup(recent, this.t('emojiRecent'), true);
     addGroup(emojiItems, this.t('emoji'), false);
     addGroup(specialItems, this.t('specialChars'), false);
     var empty = make('p', { class: 'aurora-chars-empty', role: 'status', text: this.t('emojiNoResults') });
@@ -2356,6 +2401,11 @@
     search.addEventListener('input', filter);
     wrap.addEventListener('keydown', function (event) {
       if (event.target === search) {
+        if (event.key === 'Enter') {
+          var pick = firstButton();
+          if (pick) { event.preventDefault(); pick.click(); }
+          return;
+        }
         if (event.key === 'Escape' && search.value) {
           event.preventDefault();
           search.value = '';

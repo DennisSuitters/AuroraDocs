@@ -83,6 +83,10 @@ try {
   check('the document language reaches the printed page', /<html lang="en">/.test(doc), doc.slice(0, 120));
   check('a page break becomes a print break', /hr\.page-break\{border:0;break-after:page/.test(doc), doc.slice(0, 500));
   check('the page-break command inserts an editable break', out.breaks === 1 && /page-break/.test(out.html), JSON.stringify({ breaks: out.breaks, html: out.html }));
+  check('footnote notes print with their line breaks, no back arrows and may split between items',
+    /\.footnotes\{[^}]*break-inside:auto/.test(doc)
+      && /\.footnotes li\{[^}]*break-inside:avoid;white-space:pre-line\}/.test(doc)
+      && /\.footnotes li a\[href\^="#fnref-"\]\{display:none\}/.test(doc), doc.slice(0, 800));
 
   const blocked = await p.evaluate(() => {
     const ed = window.ed;

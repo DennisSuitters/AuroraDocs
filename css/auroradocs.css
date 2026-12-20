@@ -739,6 +739,7 @@
 .aurora-popover .aurora-palette-custom button { font: inherit; padding: 2px 8px; }
 /* Footnotes: the generated notes list keeps line breaks, and its note items open for editing. */
 .aurora-editable section.footnotes li { white-space: pre-line; cursor: pointer; }
+.aurora-editable section.footnotes li:focus-visible { outline: 2px solid var(--aurora-accent); outline-offset: 1px; }
 .aurora-editable section.footnotes li a { cursor: pointer; }
 
 /* The emoji and symbol picker uses the same flat, rounded item look as the menus. The search field
@@ -764,6 +765,13 @@
 .aurora-popover .aurora-chars-tone button[aria-pressed="true"] { outline: 2px solid var(--aurora-accent); outline-offset: 1px; }
 .aurora-popover .aurora-chars-tone button:focus-visible { outline: 2px solid var(--aurora-accent); outline-offset: 1px; }
 .aurora-popover .aurora-chars-label { position: sticky; top: var(--aurora-chars-head-h, 28px); z-index: 1; margin: 0; padding-bottom: 3px; font-size: 11px; font-weight: 600; color: var(--aurora-muted); background: var(--aurora-bg); }
+.aurora-popover .aurora-chars-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.aurora-popover .aurora-chars-clear {
+  padding: 0 2px; border: 0; border-radius: 3px; background: transparent; color: var(--aurora-accent);
+  font: inherit; font-size: 11px; font-weight: 500; text-decoration: underline; cursor: pointer;
+}
+.aurora-popover .aurora-chars-clear:focus-visible { outline: 2px solid var(--aurora-accent); outline-offset: 1px; }
+.aurora-popover .aurora-char[hidden] { display: none; }
 .aurora-popover .aurora-chars-grid { display: grid; grid-template-columns: repeat(8, 30px); gap: 2px; }
 .aurora-popover .aurora-chars-group + .aurora-chars-group { padding-top: 4px; border-top: 1px solid var(--aurora-border); }
 .aurora-popover .aurora-char {

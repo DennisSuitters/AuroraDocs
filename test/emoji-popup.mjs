@@ -28,6 +28,7 @@ const setViewport = async (width, height) => {
 
 await p.evaluate(() => {
   localStorage.removeItem('auroradocs.recent-chars');
+  localStorage.removeItem('auroradocs.emoji-tone');
   const e = window.auroraEditors.top;
   e.setHTML('<p>Start.</p>');
   const t = e.editable.querySelector('p').firstChild;
@@ -63,9 +64,9 @@ note('the emoji picker is a labelled group with two named groups and one tab sto
   openInfo.role === 'group' && openInfo.label === 'Emoji'
     && openInfo.searchFocused && openInfo.searchType === 'search'
     && openInfo.groups.length === 2
-    && openInfo.groups[0].label === 'Emoji' && openInfo.groups[0].count === 186 && openInfo.groups[0].tabStops === 1
+    && openInfo.groups[0].label === 'Emoji' && openInfo.groups[0].count === 192 && openInfo.groups[0].tabStops === 1
     && openInfo.groups[1].label === 'Special characters' && openInfo.groups[1].count === 31 && openInfo.groups[1].tabStops === 1
-    && openInfo.buttons === 217,
+    && openInfo.buttons === 223,
   JSON.stringify(openInfo));
 note('each character has a descriptive name and tooltip',
   openInfo.firstLabel === 'Grinning face' && openInfo.firstTitle === 'Grinning face',
@@ -85,6 +86,19 @@ note('search filters both groups by character name and hides empty groups',
     && filtered.visible.join('|') === 'Left arrow|Right arrow|Up arrow|Down arrow'
     && filtered.emptyHidden,
   JSON.stringify(filtered));
+const hiddenVisual = await p.evaluate(() => {
+  const pop = document.querySelector('.aurora-popover');
+  const buttons = [...pop.querySelectorAll('.aurora-char')];
+  const hidden = buttons.filter((b) => b.hidden);
+  return {
+    hiddenCount: hidden.length,
+    hiddenShown: hidden.filter((b) => getComputedStyle(b).display !== 'none').length,
+    visibleCount: buttons.filter((b) => getComputedStyle(b).display !== 'none').length
+  };
+});
+note('search hides non-matching buttons in a group that still has matches',
+  hiddenVisual.visibleCount === 4 && hiddenVisual.hiddenCount === 219 && hiddenVisual.hiddenShown === 0,
+  JSON.stringify(hiddenVisual));
 
 await p.fill('.aurora-popover .aurora-chars-search', 'zzzz');
 const noMatch = await p.evaluate(() => {
@@ -107,7 +121,7 @@ const restored = await p.evaluate(() => {
     emptyHidden: pop.querySelector('.aurora-chars-empty').hidden
   };
 });
-note('clearing the search restores all characters', restored.groups === 2 && restored.buttons === 217 && restored.emptyHidden, JSON.stringify(restored));
+note('clearing the search restores all characters', restored.groups === 2 && restored.buttons === 223 && restored.emptyHidden, JSON.stringify(restored));
 
 await p.fill('.aurora-popover .aurora-chars-search', 'happy');
 const synced = await p.evaluate(() => {
@@ -147,7 +161,7 @@ const tabState = await p.evaluate(() => ({
 note('arrow keys move through the grid and across groups',
   firstLabel === 'Grinning face' && rightLabel === 'Face with tears of joy' && downLabel === 'Cross mark'
     && homeLabel === 'Grinning face' && endLabel === 'White circle'
-    && nextGroupLabel === 'En dash' && prevGroupLabel === 'White circle',
+    && nextGroupLabel === 'Pound sign' && prevGroupLabel === 'White circle',
   [firstLabel, rightLabel, downLabel, homeLabel, endLabel, nextGroupLabel, prevGroupLabel].join(' | '));
 note('Tab closes the picker and returns focus to its button',
   !tabState.open && tabState.focusButton, JSON.stringify(tabState));
@@ -167,6 +181,26 @@ const inserted = await p.evaluate(() => {
 note('choosing a search result inserts it at the caret and returns focus to the editor',
   inserted.text === 'Start.🎉' && inserted.editorFocused && inserted.recent === '["🎉"]',
   JSON.stringify(inserted));
+
+// Enter in the search field picks the first visible match.
+await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  e.setHTML('<p>Enter.</p>');
+  e.focus();
+  const t = e.editable.querySelector('p').firstChild;
+  const r = document.createRange(); r.setStart(t, t.length); r.collapse(true); e._setSelectionRange(r);
+});
+await openEmoji();
+await p.waitForSelector('.aurora-popover .aurora-chars');
+await p.fill('.aurora-popover .aurora-chars-search', 'party');
+await p.keyboard.press('Enter');
+await p.waitForFunction(() => !document.querySelector('.aurora-popover'), null, { timeout: 3000 });
+const entered = await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  return { text: e.editable.querySelector('p').textContent, recent: localStorage.getItem('auroradocs.recent-chars') };
+});
+note('Enter in the search field inserts the first match',
+  entered.text === 'Enter.🎉' && entered.recent === '["🎉"]', JSON.stringify(entered));
 
 await openEmoji();
 await p.waitForSelector('.aurora-popover .aurora-chars');
@@ -217,7 +251,7 @@ const escCleared = await p.evaluate(() => {
   };
 });
 note('Escape in a non-empty search clears it and keeps the picker open',
-  escCleared.open && escCleared.value === '' && escCleared.visible === 218, JSON.stringify(escCleared));
+  escCleared.open && escCleared.value === '' && escCleared.visible === 224, JSON.stringify(escCleared));
 await p.keyboard.press('Escape');
 await p.waitForFunction(() => !document.querySelector('.aurora-popover'), null, { timeout: 3000 });
 const escClosed = await p.evaluate(() => !document.querySelector('.aurora-popover'));
@@ -340,7 +374,10 @@ const toneInfo = await p.evaluate(() => {
     pressed: buttons.map((b) => b.getAttribute('aria-pressed')),
     group: pop.querySelector('.aurora-chars-tone').getAttribute('aria-label'),
     thumbs: pop.querySelector('.aurora-char[aria-label="Thumbs up"]').textContent,
-    party: pop.querySelector('.aurora-char[aria-label="Party popper"]').textContent
+    party: pop.querySelector('.aurora-char[aria-label="Party popper"]').textContent,
+    heart: pop.querySelector('.aurora-char[aria-label="Heart hands"]').textContent,
+    newerHands: ['Heart hands', 'Hand with index finger and thumb crossed', 'Rightwards hand',
+      'Leftwards hand', 'Palm down hand', 'Palm up hand'].filter((name) => pop.querySelector('.aurora-char[aria-label="' + name + '"]')).length
   };
 });
 note('the picker offers six skin tones as a labelled group',
@@ -348,6 +385,8 @@ note('the picker offers six skin tones as a labelled group',
     && toneInfo.labels[0] === 'Skin tone: Default' && toneInfo.labels[3] === 'Skin tone: Medium'
     && toneInfo.pressed[0] === 'true' && toneInfo.thumbs === '👍' && toneInfo.party === '🎉',
   JSON.stringify(toneInfo));
+note('newer tone-capable hand emoji are in the picker', toneInfo.heart === '🫶' && toneInfo.newerHands === 6,
+  JSON.stringify({ heart: toneInfo.heart, newerHands: toneInfo.newerHands }));
 await p.click('.aurora-popover .aurora-chars-tone button[aria-label="Skin tone: Medium"]');
 const toned = await p.evaluate(() => {
   const pop = document.querySelector('.aurora-popover');
@@ -356,12 +395,13 @@ const toned = await p.evaluate(() => {
     searchFocused: document.activeElement === pop.querySelector('.aurora-chars-search'),
     pressed: buttons.map((b) => b.getAttribute('aria-pressed')),
     thumbs: pop.querySelector('.aurora-char[aria-label="Thumbs up"]').textContent,
-    party: pop.querySelector('.aurora-char[aria-label="Party popper"]').textContent
+    party: pop.querySelector('.aurora-char[aria-label="Party popper"]').textContent,
+    heart: pop.querySelector('.aurora-char[aria-label="Heart hands"]').textContent
   };
 });
 note('choosing a skin tone updates tone-capable emoji and keeps focus in the search field',
   toned.searchFocused && toned.pressed[3] === 'true' && toned.pressed[0] === 'false'
-    && toned.thumbs === '👍🏽' && toned.party === '🎉',
+    && toned.thumbs === '👍🏽' && toned.party === '🎉' && toned.heart === '🫶🏽',
   JSON.stringify(toned));
 await p.fill('.aurora-popover .aurora-chars-search', 'thumbs up');
 await p.click('.aurora-popover .aurora-char[aria-label="Thumbs up"]');
@@ -394,6 +434,50 @@ await p.click('.aurora-popover .aurora-chars-tone button[aria-label="Skin tone: 
 const vs16Tone = await p.evaluate(() => document.querySelector('.aurora-popover .aurora-char[aria-label="Victory hand"]').textContent);
 note('a tone on a character with a variation selector adds no extra selector',
   vs16Tone === '✌🏻' && !vs16Tone.endsWith('\uFE0F'), JSON.stringify(vs16Tone));
+await closeEmoji();
+await openEmoji();
+await p.waitForSelector('.aurora-popover .aurora-chars');
+const remembered = await p.evaluate(() => {
+  const pop = document.querySelector('.aurora-popover');
+  const buttons = [...pop.querySelectorAll('.aurora-chars-tone button')];
+  const marks = [...pop.querySelectorAll('.aurora-char[aria-label="Thumbs up"]')];
+  return {
+    pressed: buttons.map((b) => b.getAttribute('aria-pressed')),
+    recentFirst: marks[0].textContent,
+    thumbs: marks[marks.length - 1].textContent
+  };
+});
+note('the chosen skin tone is remembered on the next open',
+  remembered.pressed[1] === 'true' && remembered.recentFirst === '👍🏻' && remembered.thumbs === '👍🏻',
+  JSON.stringify(remembered));
+await p.click('.aurora-popover .aurora-chars-tone button[aria-label="Skin tone: Default"]');
+await closeEmoji();
+await openEmoji();
+await p.waitForSelector('.aurora-popover .aurora-chars');
+const rememberedDefault = await p.evaluate(() => {
+  const pop = document.querySelector('.aurora-popover');
+  const marks = [...pop.querySelectorAll('.aurora-char[aria-label="Thumbs up"]')];
+  return {
+    pressed: [...pop.querySelectorAll('.aurora-chars-tone button')].map((b) => b.getAttribute('aria-pressed')),
+    thumbs: marks[marks.length - 1].textContent
+  };
+});
+note('Default is remembered too', rememberedDefault.pressed[0] === 'true' && rememberedDefault.thumbs === '👍', JSON.stringify(rememberedDefault));
+const cleared = await p.evaluate(() => {
+  const pop = document.querySelector('.aurora-popover');
+  const btn = pop.querySelector('.aurora-chars-clear');
+  const had = !!btn;
+  if (btn) btn.click();
+  return {
+    had,
+    groups: [...pop.querySelectorAll('.aurora-chars-grid')].map((g) => g.getAttribute('aria-label')),
+    stored: localStorage.getItem('auroradocs.recent-chars'),
+    searchFocused: document.activeElement === pop.querySelector('.aurora-chars-search')
+  };
+});
+note('Clear removes the recent group and the saved list',
+  cleared.had && !cleared.groups.includes('Recently used') && cleared.stored === null && cleared.searchFocused,
+  JSON.stringify(cleared));
 await closeEmoji();
 
 // A touch screen gets 16px search text (no input zoom), six columns and 44px targets.

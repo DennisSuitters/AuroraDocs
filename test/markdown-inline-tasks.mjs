@@ -74,16 +74,39 @@ await p.waitForTimeout(150);
 check(await p.evaluate(() => document.querySelector('.aurora-editable li.task-item').classList.contains('task-done')), 'clicking the box ticks the task');
 check((await saved()).includes('task-done'), 'the ticked state is kept in saved HTML');
 
-// 5. Footnotes.
+// 5. Footnotes. The markup matches the footnotes plugin, so import keeps real notes.
 const fn = await conv('Alpha[^first] and beta[^second].\n\n[^first]: Note one.\n[^second]: Note *two*.');
-check(fn.includes('<sup class="fnref"><a href="#fn-1" id="fnref-1">1</a></sup>'), 'first reference is numbered 1');
-check(fn.includes('<sup class="fnref"><a href="#fn-2" id="fnref-2">2</a></sup>'), 'second reference is numbered 2');
+check(fn.includes('<sup class="footnote-ref"><a href="#fn-1" id="fnref-1" data-note="Note one.">1</a></sup>'), 'first reference is numbered 1 and carries its note text');
+check(fn.includes('<sup class="footnote-ref"><a href="#fn-2" id="fnref-2" data-note="Note *two*.">2</a></sup>'), 'second reference is numbered 2 and carries its note text');
 check(fn.includes('<li id="fn-2">Note <em>two</em>.'), 'notes list keeps the note text, with emphasis');
-check(fn.includes('class="fnback"'), 'each note has a back-link');
+check(fn.includes('href="#fnref-2" aria-label="Back to text"'), 'each note has a labelled back-link');
 const numberedByUse = await conv('Later[^b] then earlier[^a].\n\n[^a]: A\n[^b]: B');
 check(numberedByUse.indexOf('id="fn-1">B') > -1 && numberedByUse.indexOf('id="fn-2">A') > -1, 'notes are numbered by first use, not definition order');
 check(!(await conv('Text only.\n\n[^orphan]: never referenced')).includes('footnotes'), 'an unreferenced definition adds no notes list');
 check((await conv('Missing[^nope] here.')).includes('Missing[^nope] here.'), 'a reference with no definition stays as text');
+const multiDef = await conv('One[^a].\n\n[^a]: Line one\n    Line two');
+check(multiDef.includes('data-note="Line one\nLine two"'), 'an indented continuation line stays in the note text');
+// Import and export with the footnotes plugin loaded: the notes stay real notes and come back as Markdown.
+await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  e.setHTML(e.getPlugin('markdown').fromMarkdown('Alpha[^first] and beta[^second].\n\n[^first]: First note.\n[^second]: Line one\n    Line two'));
+});
+await p.waitForTimeout(150);
+const imported = await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  return {
+    notes: e.getPlugin('footnotes').notes(),
+    sections: e.editable.querySelectorAll('section.footnotes').length,
+    items: e.editable.querySelectorAll('section.footnotes li').length
+  };
+});
+check(imported.notes.length === 2 && imported.notes[0].text === 'First note.' && imported.notes[1].text === 'Line one\nLine two'
+  && imported.sections === 1 && imported.items === 2,
+  'imported Markdown footnotes become plugin footnotes with one notes list');
+const mdOut = await p.evaluate(() => window.auroraEditors.top.getPlugin('markdown').toMarkdown());
+check(/Alpha\[\^1\] and beta\[\^2\]/.test(mdOut) && /\[\^1\]: First note\./.test(mdOut)
+  && /\[\^2\]: Line one\n    Line two/.test(mdOut) && !/Notes/.test(mdOut),
+  'exporting gives back footnote references and definitions without the notes list text');
 
 // Whole-line constructs convert on Enter; prose that only contains them does not.
 for (const [label, text, expect] of [
