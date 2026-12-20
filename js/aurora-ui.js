@@ -2123,6 +2123,8 @@
     // The panel is outside the editor, so the editor's Escape handler does not see keys pressed in it.
     this._popoverKey = function (e) {
       if (e.key === 'Escape') { self._closePopover(); anchor.focus && anchor.focus(); return; }
+      // The character picker has a search field and arrow-key grid navigation of its own.
+      if (e.target && e.target.closest && e.target.closest('.aurora-chars')) return;
       // In a text menu bar, Left and Right move to the neighbouring menu from inside an open menu too.
       if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && anchor.classList.contains('aurora-menubtn') && self.options.toolbarStyle === 'text') {
         var menus = Array.prototype.slice.call(self.toolbar.querySelectorAll('.aurora-menubtn'));

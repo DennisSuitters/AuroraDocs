@@ -216,6 +216,10 @@
     unavailableLinks: 'Not available in this document',
     specialChars: 'Special characters',
     emoji: 'Emoji',
+    emojiSearch: 'Search emoji and symbols',
+    emojiSearchPlaceholder: 'Type to search…',
+    emojiRecent: 'Recently used',
+    emojiNoResults: 'No matches',
     justifyAlign: 'Justify',
     printBlocked: 'Pop-up blocked. Allow pop-ups to print.',
     autosaveFailed: 'Autosave failed',
@@ -9137,6 +9141,8 @@
     // The panel is outside the editor, so the editor's Escape handler does not see keys pressed in it.
     this._popoverKey = function (e) {
       if (e.key === 'Escape') { self._closePopover(); anchor.focus && anchor.focus(); return; }
+      // The character picker has a search field and arrow-key grid navigation of its own.
+      if (e.target && e.target.closest && e.target.closest('.aurora-chars')) return;
       // In a text menu bar, Left and Right move to the neighbouring menu from inside an open menu too.
       if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && anchor.classList.contains('aurora-menubtn') && self.options.toolbarStyle === 'text') {
         var menus = Array.prototype.slice.call(self.toolbar.querySelectorAll('.aurora-menubtn'));
@@ -11510,8 +11516,37 @@
     fullscreen: true, print: true, readOnly: true, emoji: true, commandPalette: true, unlink: true
   };
 
-  var EMOJI = ['😀', '😂', '😍', '🤔', '👍', '👏', '🎉', '🔥', '✅', '❌', '⚠️', 'ℹ️', '💡', '📌', '📎', '🔗', '📷', '📝', '⭐', '❤️'];
-  var SPECIAL = ['—', '–', '…', '©', '®', '™', '€', '£', '¥', '§', '¶', '•', '←', '→', '↑', '↓', '≈', '≠', '≤', '≥', '±', '×', '÷', '°', '½', '¼', '¾', '“', '”', '‘', '’'];
+  // [character, English name, German name]
+  var EMOJI = [
+    ['😀', 'Grinning face', 'Grinsendes Gesicht'], ['😂', 'Face with tears of joy', 'Gesicht mit Freudentränen'],
+    ['😍', 'Smiling face with heart-eyes', 'Lächelndes Gesicht mit Herzaugen'], ['🤔', 'Thinking face', 'Nachdenkendes Gesicht'],
+    ['👍', 'Thumbs up', 'Daumen hoch'], ['👏', 'Clapping hands', 'Klatschende Hände'],
+    ['🎉', 'Party popper', 'Partyknaller'], ['🔥', 'Fire', 'Feuer'],
+    ['✅', 'Check mark button', 'Häkchen'], ['❌', 'Cross mark', 'Kreuz'],
+    ['⚠️', 'Warning', 'Warnung'], ['ℹ️', 'Information', 'Information'],
+    ['💡', 'Light bulb', 'Glühbirne'], ['📌', 'Pushpin', 'Reißzwecke'],
+    ['📎', 'Paperclip', 'Büroklammer'], ['🔗', 'Link', 'Verknüpfung'],
+    ['📷', 'Camera', 'Kamera'], ['📝', 'Memo', 'Notiz'],
+    ['⭐', 'Star', 'Stern'], ['❤️', 'Red heart', 'Rotes Herz']
+  ];
+  var SPECIAL = [
+    ['—', 'Em dash', 'Gedankenstrich'], ['–', 'En dash', 'Halbgeviertstrich'],
+    ['…', 'Ellipsis', 'Auslassungspunkte'], ['©', 'Copyright sign', 'Urheberrechtszeichen'],
+    ['®', 'Registered sign', 'Eingetragenes Warenzeichen'], ['™', 'Trademark sign', 'Warenzeichen'],
+    ['€', 'Euro sign', 'Euro-Zeichen'], ['£', 'Pound sign', 'Pfundzeichen'],
+    ['¥', 'Yen sign', 'Yen-Zeichen'], ['§', 'Section sign', 'Paragraphenzeichen'],
+    ['¶', 'Pilcrow sign', 'Absatzzeichen'], ['•', 'Bullet', 'Aufzählungszeichen'],
+    ['←', 'Left arrow', 'Pfeil nach links'], ['→', 'Right arrow', 'Pfeil nach rechts'],
+    ['↑', 'Up arrow', 'Pfeil nach oben'], ['↓', 'Down arrow', 'Pfeil nach unten'],
+    ['≈', 'Almost equal to', 'Ungefähr gleich'], ['≠', 'Not equal to', 'Ungleich'],
+    ['≤', 'Less than or equal to', 'Kleiner oder gleich'], ['≥', 'Greater than or equal to', 'Größer oder gleich'],
+    ['±', 'Plus-minus sign', 'Plus-minus-Zeichen'], ['×', 'Multiplication sign', 'Malzeichen'],
+    ['÷', 'Division sign', 'Divisionszeichen'], ['°', 'Degree sign', 'Gradzeichen'],
+    ['½', 'One half', 'Ein Halb'], ['¼', 'One quarter', 'Ein Viertel'],
+    ['¾', 'Three quarters', 'Drei Viertel'], ['“', 'Left double quotation mark', 'Anführungszeichen unten'],
+    ['”', 'Right double quotation mark', 'Anführungszeichen oben'], ['‘', 'Left single quotation mark', 'Einfaches Anführungszeichen unten'],
+    ['’', 'Right single quotation mark', 'Einfaches Anführungszeichen oben']
+  ];
 
   /* ---------- commands (added to the core command registry) ---------- */
 
@@ -11572,7 +11607,7 @@
         run: function (ed) { ed.setReadOnly(!ed.isReadOnly()); },
         active: function (ed) { return ed.isReadOnly(); } },
       { name: 'emoji', group: 'insert', type: 'popover', label: 'emoji', handlesCode: false,
-        defaultToolbar: false,
+        defaultToolbar: false, panelRole: 'group',
         popover: function (ed) { return ed._charPopover(); } }
     ];
     extra.forEach(function (c) {
@@ -13470,18 +13505,136 @@
 
   P._charPopover = function () {
     var self = this;
+    var lang = this.options.lang;
     var wrap = make('div', { class: 'aurora-chars' });
-    function grid(items, label) {
-      var g = make('div', { class: 'aurora-chars-grid', role: 'group', 'aria-label': label });
-      items.forEach(function (ch) {
-        g.appendChild(make('button', { type: 'button', class: 'aurora-char', text: ch, 'aria-label': ch, '@click': function () {
-          self._closePopover(); self._restoreRange(); self.insertText(ch);
-        } }));
+    var search = make('input', {
+      type: 'search', class: 'aurora-chars-search',
+      placeholder: this.t('emojiSearchPlaceholder'), 'aria-label': this.t('emojiSearch')
+    });
+    wrap.appendChild(search);
+    function items(rows) {
+      return rows.map(function (row) {
+        return { ch: row[0], name: lang === 'de' ? row[2] : row[1] };
       });
-      return g;
     }
-    wrap.appendChild(grid(EMOJI, this.t('emoji') || 'Emoji'));
-    wrap.appendChild(grid(SPECIAL, this.t('specialChars') || 'Special characters'));
+    var emojiItems = items(EMOJI);
+    var specialItems = items(SPECIAL);
+    var byChar = {};
+    emojiItems.concat(specialItems).forEach(function (item) { byChar[item.ch] = item; });
+    var groups = [];
+    function addGroup(list, label, isRecent) {
+      var section = make('div', { class: 'aurora-chars-group' });
+      section.appendChild(make('div', { class: 'aurora-chars-label', text: label }));
+      var grid = make('div', { class: 'aurora-chars-grid', role: 'group', 'aria-label': label });
+      var entries = [];
+      list.forEach(function (item) {
+        var button = make('button', {
+          type: 'button', class: 'aurora-char', text: item.ch,
+          'aria-label': item.name, title: item.name
+        });
+        button.tabIndex = -1;
+        button.addEventListener('click', function () {
+          remember(item.ch);
+          self._closePopover(); self._restoreRange(); self.insertText(item.ch);
+        });
+        grid.appendChild(button);
+        entries.push({
+          button: button,
+          hay: (item.ch + ' ' + item.name + ' ' + label).toLowerCase()
+        });
+      });
+      section.appendChild(grid);
+      wrap.appendChild(section);
+      groups.push({ section: section, entries: entries, isRecent: !!isRecent });
+    }
+    var RECENT_KEY = 'auroradocs.recent-chars';
+    function recentChars() {
+      try {
+        var saved = JSON.parse(window.localStorage.getItem(RECENT_KEY) || '[]');
+        return Array.isArray(saved) ? saved.slice(0, 8) : [];
+      } catch (err) { return []; }
+    }
+    function remember(ch) {
+      try {
+        var list = recentChars().filter(function (item) { return item !== ch; });
+        list.unshift(ch);
+        window.localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 8)));
+      } catch (err) { /* storage can be disabled */ }
+    }
+    var recent = recentChars().map(function (ch) { return byChar[ch]; }).filter(Boolean);
+    if (recent.length) addGroup(recent, this.t('emojiRecent'), true);
+    addGroup(emojiItems, this.t('emoji'), false);
+    addGroup(specialItems, this.t('specialChars'), false);
+    var empty = make('p', { class: 'aurora-chars-empty', role: 'status', text: this.t('emojiNoResults') });
+    empty.hidden = true;
+    wrap.appendChild(empty);
+    function updateTabs(group) {
+      var first = null;
+      group.entries.forEach(function (entry) {
+        entry.button.tabIndex = -1;
+        if (!first && !group.section.hidden && !entry.button.hidden) first = entry.button;
+      });
+      if (first) first.tabIndex = 0;
+    }
+    function filter() {
+      var q = search.value.trim().toLowerCase();
+      var shown = 0;
+      groups.forEach(function (group) {
+        var visible = 0;
+        group.entries.forEach(function (entry) {
+          var match = group.isRecent ? !q : (!q || entry.hay.indexOf(q) >= 0);
+          entry.button.hidden = !match;
+          if (match) visible++;
+        });
+        group.section.hidden = group.isRecent ? (!!q || !group.entries.length) : !visible;
+        if (!group.isRecent) shown += visible;
+        updateTabs(group);
+      });
+      empty.hidden = shown > 0;
+    }
+    function firstButton() {
+      for (var i = 0; i < groups.length; i++) {
+        if (groups[i].section.hidden) continue;
+        for (var j = 0; j < groups[i].entries.length; j++) {
+          if (!groups[i].entries[j].button.hidden) return groups[i].entries[j].button;
+        }
+      }
+      return null;
+    }
+    search.addEventListener('input', filter);
+    wrap.addEventListener('keydown', function (event) {
+      if (event.target === search) {
+        if (event.key === 'ArrowDown') {
+          var first = firstButton();
+          if (first) { event.preventDefault(); first.focus(); }
+        }
+        return;
+      }
+      var button = event.target && event.target.closest ? event.target.closest('.aurora-char') : null;
+      if (!button) return;
+      var grid = button.parentNode;
+      var buttons = Array.prototype.slice.call(grid.querySelectorAll('.aurora-char')).filter(function (b) { return !b.hidden; });
+      var index = buttons.indexOf(button);
+      if (index < 0) return;
+      var cols = 8;
+      try {
+        var tracks = (window.getComputedStyle(grid).gridTemplateColumns || '').trim().split(/\s+/).filter(Boolean);
+        if (tracks.length) cols = tracks.length;
+      } catch (err) { /* default to the wide grid */ }
+      var next = -1;
+      if (event.key === 'ArrowRight') next = (index + 1) % buttons.length;
+      else if (event.key === 'ArrowLeft') next = (index - 1 + buttons.length) % buttons.length;
+      else if (event.key === 'ArrowDown') next = Math.min(buttons.length - 1, index + cols);
+      else if (event.key === 'ArrowUp') next = Math.max(0, index - cols);
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = buttons.length - 1;
+      else return;
+      event.preventDefault();
+      if (next === index) return;
+      buttons.forEach(function (b, i) { b.tabIndex = i === next ? 0 : -1; });
+      buttons[next].focus();
+    });
+    filter();
     return wrap;
   };
 
@@ -23135,14 +23288,32 @@
  * Public API (editor.getPlugin('footnotes')):
  *   notes()                 returns [{ n, text }] in document order
  *   insert(text)            adds a footnote with the given text at the caret
+ *   edit(n)                 opens the dialog for note n (1-based)
+ *   remove(n)               removes note n and renumbers the rest
  *   renumber()              rebuilds numbering and the notes section
  */
 (function (AuroraDocs) {
   'use strict';
 
   var strings = {
-    en: { footnoteInsert: 'Footnote', footnoteAsk: 'Footnote text', footnoteAdd: 'Insert footnote', footnoteHeading: 'Notes', footnoteBack: 'Back to text', footnoteEmpty: 'Type the note text first' },
-    de: { footnoteInsert: 'Fußnote', footnoteAsk: 'Fußnotentext', footnoteAdd: 'Fußnote einfügen', footnoteHeading: 'Anmerkungen', footnoteBack: 'Zurück zum Text', footnoteEmpty: 'Bitte zuerst den Fußnotentext eingeben' }
+    en: {
+      footnoteInsert: 'Footnote', footnoteEditTitle: 'Edit footnote', footnoteAsk: 'Footnote text',
+      footnoteAdd: 'Insert footnote', footnoteSave: 'Save footnote', footnoteDelete: 'Delete footnote',
+      footnoteHeading: 'Notes', footnoteBack: 'Back to text', footnoteRef: 'Footnote {n}',
+      footnoteEmpty: 'Type the note text first',
+      footnoteCaret: 'Place the caret in the document first',
+      footnoteMissing: 'This footnote is no longer in the document',
+      footnoteCount: '{n} characters left · Ctrl/Cmd+Enter'
+    },
+    de: {
+      footnoteInsert: 'Fußnote', footnoteEditTitle: 'Fußnote bearbeiten', footnoteAsk: 'Fußnotentext',
+      footnoteAdd: 'Fußnote einfügen', footnoteSave: 'Fußnote speichern', footnoteDelete: 'Fußnote löschen',
+      footnoteHeading: 'Anmerkungen', footnoteBack: 'Zurück zum Text', footnoteRef: 'Fußnote {n}',
+      footnoteEmpty: 'Bitte zuerst den Fußnotentext eingeben',
+      footnoteCaret: 'Setzen Sie die Schreibmarke zuerst in das Dokument',
+      footnoteMissing: 'Diese Fußnote ist nicht mehr im Dokument',
+      footnoteCount: '{n} Zeichen übrig · Strg/Befehl+Enter'
+    }
   };
 
   AuroraDocs.registerPlugin({
@@ -23151,8 +23322,7 @@
     strings: strings,
     init: function (ed, opts) {
       var cfg = Object.assign({ heading: null, maxLength: 500 }, opts || {});
-      var t = function (k) { return ed.t(k); };
-      var heading = cfg.heading || t('footnoteHeading');
+      var t = function (k, vars) { return ed.t(k, vars); };
 
       /** Every footnote reference in the editable, in document order. */
       function refs() {
@@ -23165,6 +23335,10 @@
         });
       }
 
+      function clean(text) {
+        return String(text || '').replace(/\s+/g, ' ').trim().slice(0, cfg.maxLength);
+      }
+
       /** Rebuilds the numbering and the notes section from the references. */
       function renumber() {
         var list = refs();
@@ -23173,15 +23347,19 @@
           a.textContent = String(n);
           a.id = 'fnref-' + n;
           a.setAttribute('href', '#fn-' + n);
-          a.setAttribute('aria-label', 'Footnote ' + n);
+          a.setAttribute('aria-label', t('footnoteRef', { n: n }));
         });
-        var old = ed.editable.querySelector('section.footnotes');
-        if (old) old.parentNode.removeChild(old);
+        // Remove every old list, including a stale one pasted or loaded from a saved document.
+        Array.prototype.slice.call(ed.editable.querySelectorAll('section.footnotes')).forEach(function (old) {
+          if (old.parentNode) old.parentNode.removeChild(old);
+        });
         if (!list.length) return;
         var section = document.createElement('section');
         section.className = 'footnotes';
+        // The generated list is output, not editable text: typing in it would be lost on the next rebuild.
+        section.setAttribute('contenteditable', 'false');
         var h = document.createElement('h2');
-        h.textContent = heading;
+        h.textContent = cfg.heading || t('footnoteHeading');
         var ol = document.createElement('ol');
         list.forEach(function (a, i) {
           var n = i + 1;
@@ -23202,18 +23380,20 @@
 
       /** Inserts a reference at the caret. The text is trimmed and length-limited. */
       function insert(text) {
-        var note = String(text || '').replace(/\s+/g, ' ').trim().slice(0, cfg.maxLength);
+        var note = clean(text);
         if (!note) { ed.notify(t('footnoteEmpty'), 'error'); return false; }
-        ed._restoreRange();
+        if (ed._restoreRange) ed._restoreRange();
+        var r = ed._currentRange ? ed._currentRange() : null;
+        if (!r || !ed.editable.contains(r.startContainer) || !ed.editable.contains(r.endContainer)) {
+          ed.notify(t('footnoteCaret'), 'error');
+          return false;
+        }
+        if (ed._pushHistory) ed._pushHistory();
         var sup = document.createElement('sup');
         sup.className = 'footnote-ref';
         var a = document.createElement('a');
         a.setAttribute('data-note', note);
-        a.textContent = '0';
-        a.id = 'fnref-new-' + Date.now();
         sup.appendChild(a);
-        var r = ed._currentRange();
-        if (!r) return false;
         r.collapse(false);
         r.insertNode(sup);
         // Put the caret after the reference, not inside it.
@@ -23226,33 +23406,115 @@
         return true;
       }
 
+      function removeRef(a) {
+        var sup = a && a.parentNode;
+        if (!sup || sup.nodeName !== 'SUP' || !/(^|\s)footnote-ref(\s|$)/.test(String(sup.className || ''))
+          || !ed.editable.contains(sup)) return false;
+        if (ed._pushHistory) ed._pushHistory();
+        var parent = sup.parentNode;
+        var next = sup.nextSibling;
+        parent.removeChild(sup);
+        var after = document.createRange();
+        if (next) after.setStart(next, 0);
+        else after.setStart(parent, parent.childNodes.length);
+        after.collapse(true);
+        ed._setSelectionRange(after);
+        renumber();
+        ed.afterEdit();
+        return true;
+      }
+
+      /** The footnote anchor at a DOM node, or null when the node is not inside one. */
+      function refFrom(node) {
+        var el = node && node.nodeType === 3 ? node.parentNode : node;
+        if (!el || el.nodeType !== 1 || !el.closest) return null;
+        var sup = el.closest('sup.footnote-ref');
+        var a = el.closest('a') || (sup && sup.querySelector('a'));
+        if (!sup || !a || a.parentNode !== sup) return null;
+        return ed.editable.contains(a) ? a : null;
+      }
+
+      function currentRef() {
+        var sel = window.getSelection ? window.getSelection() : null;
+        if (!sel || !sel.rangeCount) return null;
+        var r = sel.getRangeAt(0);
+        return ed.editable.contains(r.commonAncestorContainer) ? refFrom(r.startContainer) : null;
+      }
+
+      function byIndex(n) {
+        if (typeof n !== 'number' || n < 1 || Math.floor(n) !== n) return null;
+        return refs()[n - 1] || null;
+      }
+
+      function openFootnote(target) {
+        ed.openModal('footnote', {
+          title: target ? 'footnoteEditTitle' : 'footnoteInsert',
+          target: target || null
+        });
+      }
+
       // The note is entered in a dialog, not window.prompt, so it matches the editor's look
       // and does not block the page.
       ed.registerModal('footnote', function (dlg) {
         var kit = AuroraDocs.dialog;
+        var target = dlg.opts && dlg.opts.target;
         var field = document.createElement('textarea');
+        field.id = ed.ns + '-footnote-text';
         field.rows = 3;
         field.maxLength = cfg.maxLength;
+        field.value = target ? (target.getAttribute('data-note') || '') : '';
         dlg.body.appendChild(kit.field(t('footnoteAsk'), field));
+        var hint = document.createElement('p');
+        hint.id = ed.ns + '-footnote-hint';
+        hint.className = 'aurora-field-hint';
+        dlg.body.appendChild(hint);
         var error = document.createElement('p');
+        error.id = ed.ns + '-footnote-error';
+        error.className = 'aurora-field-error';
         error.setAttribute('role', 'alert');
         error.hidden = true;
         dlg.body.appendChild(error);
+        field.setAttribute('aria-describedby', hint.id);
+        function updateCount() {
+          hint.textContent = t('footnoteCount', { n: Math.max(0, cfg.maxLength - field.value.length) });
+        }
+        function showError(message) {
+          error.textContent = message;
+          error.hidden = false;
+          field.setAttribute('aria-invalid', 'true');
+          field.setAttribute('aria-errormessage', error.id);
+          field.focus();
+        }
+        function clearError() {
+          error.hidden = true;
+          field.removeAttribute('aria-invalid');
+          field.removeAttribute('aria-errormessage');
+        }
+        updateCount();
         function submit() {
-          var text = field.value.trim();
-          if (!text) {
-            error.textContent = t('footnoteEmpty');
-            error.hidden = false;
-            field.setAttribute('aria-invalid', 'true');
-            field.focus();
+          var text = clean(field.value);
+          if (!text) { showError(t('footnoteEmpty')); return; }
+          if (target) {
+            if (!ed.editable.contains(target)) { showError(t('footnoteMissing')); return; }
+            if (ed._pushHistory) ed._pushHistory();
+            target.setAttribute('data-note', text);
+            renumber();
+            ed.afterEdit();
+            dlg.close();
+            return;
+          }
+          // Keep the dialog and its text when the caret is not in the document.
+          var range = ed._currentRange ? ed._currentRange() : null;
+          if (!range) {
+            showError(t('footnoteCaret'));
             return;
           }
           dlg.close();
           insert(text);
         }
         field.addEventListener('input', function () {
-          error.hidden = true;
-          field.removeAttribute('aria-invalid');
+          clearError();
+          updateCount();
         });
         field.addEventListener('keydown', function (event) {
           if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
@@ -23260,16 +23522,32 @@
             submit();
           }
         });
-        kit.foot(dlg, t('footnoteAdd'), submit);
-        setTimeout(function () { field.focus(); }, 0);
+        var primary = kit.foot(dlg, target ? t('footnoteSave') : t('footnoteAdd'), submit);
+        if (target) {
+          var del = kit.button('secondary', t('footnoteDelete'));
+          del.addEventListener('click', function () {
+            if (removeRef(target)) dlg.close();
+            else showError(t('footnoteMissing'));
+          });
+          dlg.foot.insertBefore(del, primary);
+        }
       });
 
       ed.addCommand({
         name: 'footnote', group: 'insert', type: 'button', label: 'footnoteInsert', icon: 'footnote',
         run: function () {
           ed._saveSelectionForUI && ed._saveSelectionForUI();
-          ed.openModal('footnote', { title: 'footnoteInsert' });
+          openFootnote(currentRef());
         }
+      });
+
+      ed.addContextMenuHook(function (target) {
+        var a = refFrom(target);
+        if (!a) return [];
+        return [
+          { label: t('footnoteEditTitle'), run: function () { openFootnote(a); } },
+          { label: t('footnoteDelete'), run: function () { removeRef(a); } }
+        ];
       });
 
       // Keep numbering right after any edit, including edits made elsewhere in the text.
@@ -23279,10 +23557,20 @@
         pending = true;
         setTimeout(function () { pending = false; renumber(); }, 0);
       });
+      ed.on('ready', renumber);
 
       return {
         notes: notes,
         insert: insert,
+        edit: function (n) {
+          var a = byIndex(n);
+          if (!a) return false;
+          openFootnote(a);
+          return true;
+        },
+        remove: function (n) {
+          return removeRef(byIndex(n));
+        },
         renumber: renumber
       };
     }
