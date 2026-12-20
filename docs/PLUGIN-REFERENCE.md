@@ -1235,16 +1235,21 @@ Only `http(s)` and site-relative addresses are accepted from the index. Entries 
 ### Footnotes plugin
 
 The `footnotes` plugin adds a **Footnote** button. It opens a dialog for the note text and inserts
-  a numbered reference at the caret. The notes are listed at the end of the content in a section
-  generated from the references.
+  a numbered reference at the caret. With the caret in a reference, the button edits that note
+  instead, and the reference context menu offers **Edit footnote** and **Delete footnote**. The
+  notes are listed at the end of the content in a generated section that cannot be edited.
+
+The dialog shows how many characters remain and accepts Ctrl/Cmd+Enter to save. It keeps its text
+  when no caret is available, and an empty note is refused. Inserting, editing and deleting a note
+  are each one undo step.
 
 The note text is stored on the reference itself, so the notes save, reload and export with the
   content. Numbers follow document order: adding a note earlier in the text renumbers the later
   ones. Each note has a link back to its reference.
 
 The saved markup uses standard elements (`sup`, `a`, `ol`, `li`) and the classes `footnote-ref` and
-  `footnotes`. Methods: `notes()` (returns `[{ n, text }]`), `insert(text)`, `renumber()`. Empty
-  notes are refused.
+  `footnotes`. Methods: `notes()` (returns `[{ n, text }]`), `insert(text)`, `edit(n)`, `remove(n)`
+  and `renumber()`.
 
 ### Equations plugin
 

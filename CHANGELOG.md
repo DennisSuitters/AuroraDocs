@@ -1747,8 +1747,8 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `index.d.ts` declares the options, every documented method, the built-in events and the plugin
   API. `package.json` gains `types`, an `exports` map, `unpkg`/`jsdelivr`, `homepage` and `author`;
   `test/types.mjs` compiles a usage fixture with `tsc --strict`.
-- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (92.7 KB
-  gzip against 97.3 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (254.7 KB
+- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (94.4 KB
+  gzip against 99.0 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (257.1 KB
   gzip). Both ship readable twins and source maps, and `build-min.mjs --check` covers all 39
   outputs. `test/build-variants.mjs` loads each bundle alone.
 - `AuroraDocs.loadPlugins(names, opts)` reads `plugins/manifest.json`, resolves `requires` and

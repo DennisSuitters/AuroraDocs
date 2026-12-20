@@ -257,7 +257,8 @@ run seo-example          node seo-example.mjs
 run all-examples         node all-examples.mjs
 run link-suggest         node link-suggest.mjs
 run alt-prompt           node alt-prompt.mjs
-run footnotes            node footnotes.mjs
+run footnotes           node footnotes.mjs
+run emoji-popup         node emoji-popup.mjs
 run sanitiser            node san-check.mjs
 run sanitizer-parity     node sanitizer-parity.mjs
 run profile-parity       node profile-parity.mjs

@@ -216,6 +216,10 @@
     unavailableLinks: 'Not available in this document',
     specialChars: 'Special characters',
     emoji: 'Emoji',
+    emojiSearch: 'Search emoji and symbols',
+    emojiSearchPlaceholder: 'Type to search…',
+    emojiRecent: 'Recently used',
+    emojiNoResults: 'No matches',
     justifyAlign: 'Justify',
     printBlocked: 'Pop-up blocked. Allow pop-ups to print.',
     autosaveFailed: 'Autosave failed',
@@ -9137,6 +9141,8 @@
     // The panel is outside the editor, so the editor's Escape handler does not see keys pressed in it.
     this._popoverKey = function (e) {
       if (e.key === 'Escape') { self._closePopover(); anchor.focus && anchor.focus(); return; }
+      // The character picker has a search field and arrow-key grid navigation of its own.
+      if (e.target && e.target.closest && e.target.closest('.aurora-chars')) return;
       // In a text menu bar, Left and Right move to the neighbouring menu from inside an open menu too.
       if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && anchor.classList.contains('aurora-menubtn') && self.options.toolbarStyle === 'text') {
         var menus = Array.prototype.slice.call(self.toolbar.querySelectorAll('.aurora-menubtn'));
@@ -11510,8 +11516,37 @@
     fullscreen: true, print: true, readOnly: true, emoji: true, commandPalette: true, unlink: true
   };
 
-  var EMOJI = ['😀', '😂', '😍', '🤔', '👍', '👏', '🎉', '🔥', '✅', '❌', '⚠️', 'ℹ️', '💡', '📌', '📎', '🔗', '📷', '📝', '⭐', '❤️'];
-  var SPECIAL = ['—', '–', '…', '©', '®', '™', '€', '£', '¥', '§', '¶', '•', '←', '→', '↑', '↓', '≈', '≠', '≤', '≥', '±', '×', '÷', '°', '½', '¼', '¾', '“', '”', '‘', '’'];
+  // [character, English name, German name]
+  var EMOJI = [
+    ['😀', 'Grinning face', 'Grinsendes Gesicht'], ['😂', 'Face with tears of joy', 'Gesicht mit Freudentränen'],
+    ['😍', 'Smiling face with heart-eyes', 'Lächelndes Gesicht mit Herzaugen'], ['🤔', 'Thinking face', 'Nachdenkendes Gesicht'],
+    ['👍', 'Thumbs up', 'Daumen hoch'], ['👏', 'Clapping hands', 'Klatschende Hände'],
+    ['🎉', 'Party popper', 'Partyknaller'], ['🔥', 'Fire', 'Feuer'],
+    ['✅', 'Check mark button', 'Häkchen'], ['❌', 'Cross mark', 'Kreuz'],
+    ['⚠️', 'Warning', 'Warnung'], ['ℹ️', 'Information', 'Information'],
+    ['💡', 'Light bulb', 'Glühbirne'], ['📌', 'Pushpin', 'Reißzwecke'],
+    ['📎', 'Paperclip', 'Büroklammer'], ['🔗', 'Link', 'Verknüpfung'],
+    ['📷', 'Camera', 'Kamera'], ['📝', 'Memo', 'Notiz'],
+    ['⭐', 'Star', 'Stern'], ['❤️', 'Red heart', 'Rotes Herz']
+  ];
+  var SPECIAL = [
+    ['—', 'Em dash', 'Gedankenstrich'], ['–', 'En dash', 'Halbgeviertstrich'],
+    ['…', 'Ellipsis', 'Auslassungspunkte'], ['©', 'Copyright sign', 'Urheberrechtszeichen'],
+    ['®', 'Registered sign', 'Eingetragenes Warenzeichen'], ['™', 'Trademark sign', 'Warenzeichen'],
+    ['€', 'Euro sign', 'Euro-Zeichen'], ['£', 'Pound sign', 'Pfundzeichen'],
+    ['¥', 'Yen sign', 'Yen-Zeichen'], ['§', 'Section sign', 'Paragraphenzeichen'],
+    ['¶', 'Pilcrow sign', 'Absatzzeichen'], ['•', 'Bullet', 'Aufzählungszeichen'],
+    ['←', 'Left arrow', 'Pfeil nach links'], ['→', 'Right arrow', 'Pfeil nach rechts'],
+    ['↑', 'Up arrow', 'Pfeil nach oben'], ['↓', 'Down arrow', 'Pfeil nach unten'],
+    ['≈', 'Almost equal to', 'Ungefähr gleich'], ['≠', 'Not equal to', 'Ungleich'],
+    ['≤', 'Less than or equal to', 'Kleiner oder gleich'], ['≥', 'Greater than or equal to', 'Größer oder gleich'],
+    ['±', 'Plus-minus sign', 'Plus-minus-Zeichen'], ['×', 'Multiplication sign', 'Malzeichen'],
+    ['÷', 'Division sign', 'Divisionszeichen'], ['°', 'Degree sign', 'Gradzeichen'],
+    ['½', 'One half', 'Ein Halb'], ['¼', 'One quarter', 'Ein Viertel'],
+    ['¾', 'Three quarters', 'Drei Viertel'], ['“', 'Left double quotation mark', 'Anführungszeichen unten'],
+    ['”', 'Right double quotation mark', 'Anführungszeichen oben'], ['‘', 'Left single quotation mark', 'Einfaches Anführungszeichen unten'],
+    ['’', 'Right single quotation mark', 'Einfaches Anführungszeichen oben']
+  ];
 
   /* ---------- commands (added to the core command registry) ---------- */
 
@@ -11572,7 +11607,7 @@
         run: function (ed) { ed.setReadOnly(!ed.isReadOnly()); },
         active: function (ed) { return ed.isReadOnly(); } },
       { name: 'emoji', group: 'insert', type: 'popover', label: 'emoji', handlesCode: false,
-        defaultToolbar: false,
+        defaultToolbar: false, panelRole: 'group',
         popover: function (ed) { return ed._charPopover(); } }
     ];
     extra.forEach(function (c) {
@@ -13470,18 +13505,136 @@
 
   P._charPopover = function () {
     var self = this;
+    var lang = this.options.lang;
     var wrap = make('div', { class: 'aurora-chars' });
-    function grid(items, label) {
-      var g = make('div', { class: 'aurora-chars-grid', role: 'group', 'aria-label': label });
-      items.forEach(function (ch) {
-        g.appendChild(make('button', { type: 'button', class: 'aurora-char', text: ch, 'aria-label': ch, '@click': function () {
-          self._closePopover(); self._restoreRange(); self.insertText(ch);
-        } }));
+    var search = make('input', {
+      type: 'search', class: 'aurora-chars-search',
+      placeholder: this.t('emojiSearchPlaceholder'), 'aria-label': this.t('emojiSearch')
+    });
+    wrap.appendChild(search);
+    function items(rows) {
+      return rows.map(function (row) {
+        return { ch: row[0], name: lang === 'de' ? row[2] : row[1] };
       });
-      return g;
     }
-    wrap.appendChild(grid(EMOJI, this.t('emoji') || 'Emoji'));
-    wrap.appendChild(grid(SPECIAL, this.t('specialChars') || 'Special characters'));
+    var emojiItems = items(EMOJI);
+    var specialItems = items(SPECIAL);
+    var byChar = {};
+    emojiItems.concat(specialItems).forEach(function (item) { byChar[item.ch] = item; });
+    var groups = [];
+    function addGroup(list, label, isRecent) {
+      var section = make('div', { class: 'aurora-chars-group' });
+      section.appendChild(make('div', { class: 'aurora-chars-label', text: label }));
+      var grid = make('div', { class: 'aurora-chars-grid', role: 'group', 'aria-label': label });
+      var entries = [];
+      list.forEach(function (item) {
+        var button = make('button', {
+          type: 'button', class: 'aurora-char', text: item.ch,
+          'aria-label': item.name, title: item.name
+        });
+        button.tabIndex = -1;
+        button.addEventListener('click', function () {
+          remember(item.ch);
+          self._closePopover(); self._restoreRange(); self.insertText(item.ch);
+        });
+        grid.appendChild(button);
+        entries.push({
+          button: button,
+          hay: (item.ch + ' ' + item.name + ' ' + label).toLowerCase()
+        });
+      });
+      section.appendChild(grid);
+      wrap.appendChild(section);
+      groups.push({ section: section, entries: entries, isRecent: !!isRecent });
+    }
+    var RECENT_KEY = 'auroradocs.recent-chars';
+    function recentChars() {
+      try {
+        var saved = JSON.parse(window.localStorage.getItem(RECENT_KEY) || '[]');
+        return Array.isArray(saved) ? saved.slice(0, 8) : [];
+      } catch (err) { return []; }
+    }
+    function remember(ch) {
+      try {
+        var list = recentChars().filter(function (item) { return item !== ch; });
+        list.unshift(ch);
+        window.localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 8)));
+      } catch (err) { /* storage can be disabled */ }
+    }
+    var recent = recentChars().map(function (ch) { return byChar[ch]; }).filter(Boolean);
+    if (recent.length) addGroup(recent, this.t('emojiRecent'), true);
+    addGroup(emojiItems, this.t('emoji'), false);
+    addGroup(specialItems, this.t('specialChars'), false);
+    var empty = make('p', { class: 'aurora-chars-empty', role: 'status', text: this.t('emojiNoResults') });
+    empty.hidden = true;
+    wrap.appendChild(empty);
+    function updateTabs(group) {
+      var first = null;
+      group.entries.forEach(function (entry) {
+        entry.button.tabIndex = -1;
+        if (!first && !group.section.hidden && !entry.button.hidden) first = entry.button;
+      });
+      if (first) first.tabIndex = 0;
+    }
+    function filter() {
+      var q = search.value.trim().toLowerCase();
+      var shown = 0;
+      groups.forEach(function (group) {
+        var visible = 0;
+        group.entries.forEach(function (entry) {
+          var match = group.isRecent ? !q : (!q || entry.hay.indexOf(q) >= 0);
+          entry.button.hidden = !match;
+          if (match) visible++;
+        });
+        group.section.hidden = group.isRecent ? (!!q || !group.entries.length) : !visible;
+        if (!group.isRecent) shown += visible;
+        updateTabs(group);
+      });
+      empty.hidden = shown > 0;
+    }
+    function firstButton() {
+      for (var i = 0; i < groups.length; i++) {
+        if (groups[i].section.hidden) continue;
+        for (var j = 0; j < groups[i].entries.length; j++) {
+          if (!groups[i].entries[j].button.hidden) return groups[i].entries[j].button;
+        }
+      }
+      return null;
+    }
+    search.addEventListener('input', filter);
+    wrap.addEventListener('keydown', function (event) {
+      if (event.target === search) {
+        if (event.key === 'ArrowDown') {
+          var first = firstButton();
+          if (first) { event.preventDefault(); first.focus(); }
+        }
+        return;
+      }
+      var button = event.target && event.target.closest ? event.target.closest('.aurora-char') : null;
+      if (!button) return;
+      var grid = button.parentNode;
+      var buttons = Array.prototype.slice.call(grid.querySelectorAll('.aurora-char')).filter(function (b) { return !b.hidden; });
+      var index = buttons.indexOf(button);
+      if (index < 0) return;
+      var cols = 8;
+      try {
+        var tracks = (window.getComputedStyle(grid).gridTemplateColumns || '').trim().split(/\s+/).filter(Boolean);
+        if (tracks.length) cols = tracks.length;
+      } catch (err) { /* default to the wide grid */ }
+      var next = -1;
+      if (event.key === 'ArrowRight') next = (index + 1) % buttons.length;
+      else if (event.key === 'ArrowLeft') next = (index - 1 + buttons.length) % buttons.length;
+      else if (event.key === 'ArrowDown') next = Math.min(buttons.length - 1, index + cols);
+      else if (event.key === 'ArrowUp') next = Math.max(0, index - cols);
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = buttons.length - 1;
+      else return;
+      event.preventDefault();
+      if (next === index) return;
+      buttons.forEach(function (b, i) { b.tabIndex = i === next ? 0 : -1; });
+      buttons[next].focus();
+    });
+    filter();
     return wrap;
   };
 

@@ -4,7 +4,7 @@
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 99.8,
+        "ceiling": 101.5,
         "floor": 1.5,
         "history": [
           {
@@ -269,11 +269,17 @@
             "ceiling": 99.8,
             "measured": 97.28,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 101.5,
+            "measured": 99.03,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
       "brotli": {
-        "ceiling": 81.6,
+        "ceiling": 83,
         "floor": 0.2,
         "history": [
           {
@@ -520,11 +526,17 @@
             "ceiling": 81.6,
             "measured": 80.38,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 83,
+            "measured": 81.77,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
       "raw": {
-        "ceiling": 347.2,
+        "ceiling": 351.5,
         "floor": 2,
         "history": [
           {
@@ -921,11 +933,17 @@
             "ceiling": 347.2,
             "measured": 344.15,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 351.5,
+            "measured": 348.53,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 88.7,
+        "ceiling": 90.3,
         "floor": 1,
         "history": [
           {
@@ -1166,6 +1184,12 @@
             "ceiling": 88.7,
             "measured": 86.69,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 90.3,
+            "measured": 88.27,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       }
@@ -1173,7 +1197,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 94.7,
+        "ceiling": 96.4,
         "floor": 1,
         "history": [
           {
@@ -1426,11 +1450,17 @@
             "ceiling": 94.7,
             "measured": 92.65,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 96.4,
+            "measured": 94.37,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
       "brotli": {
-        "ceiling": 78.2,
+        "ceiling": 79.6,
         "floor": 0.5,
         "history": [
           {
@@ -1647,11 +1677,17 @@
             "ceiling": 78.2,
             "measured": 76.74,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 79.6,
+            "measured": 78.11,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
       "raw": {
-        "ceiling": 329.1,
+        "ceiling": 333.5,
         "floor": 1.5,
         "history": [
           {
@@ -2042,11 +2078,17 @@
             "ceiling": 329.1,
             "measured": 326.64,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 333.5,
+            "measured": 331.02,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 84.3,
+        "ceiling": 85.9,
         "floor": 0.75,
         "history": [
           {
@@ -2263,6 +2305,12 @@
             "ceiling": 84.3,
             "measured": 82.63,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 85.9,
+            "measured": 84.18,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       }
@@ -2270,7 +2318,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 257.4,
+        "ceiling": 260.1,
         "floor": 2,
         "history": [
           {
@@ -2649,11 +2697,17 @@
             "ceiling": 257.4,
             "measured": 254.45,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 260.1,
+            "measured": 257.14,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
       "brotli": {
-        "ceiling": 205.5,
+        "ceiling": 207.1,
         "floor": 2,
         "history": [
           {
@@ -3002,11 +3056,17 @@
             "ceiling": 205.5,
             "measured": 202.51,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 207.1,
+            "measured": 204.14,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
       "raw": {
-        "ceiling": 882.9,
+        "ceiling": 891.3,
         "floor": 4,
         "history": [
           {
@@ -3547,11 +3607,17 @@
             "ceiling": 882.9,
             "measured": 877.93,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 891.3,
+            "measured": 886.27,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 221.8,
+        "ceiling": 223.7,
         "floor": 2,
         "history": [
           {
@@ -3888,6 +3954,12 @@
             "ceiling": 221.8,
             "measured": 218.81,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 223.7,
+            "measured": 220.73,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       }
@@ -3996,7 +4068,7 @@
         ]
       },
       "brotli": {
-        "ceiling": 16.8,
+        "ceiling": 17.8,
         "floor": 0.5,
         "history": [
           {
@@ -4075,11 +4147,17 @@
             "ceiling": 16.8,
             "measured": 16.11,
             "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 17.8,
+            "measured": 16.34,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
       "raw": {
-        "ceiling": 119.6,
+        "ceiling": 121.1,
         "floor": 1,
         "history": [
           {
@@ -4278,6 +4356,12 @@
             "ceiling": 119.6,
             "measured": 117.7,
             "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 121.1,
+            "measured": 119.14,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
@@ -4368,7 +4452,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 177.4,
+        "ceiling": 179.6,
         "floor": 1,
         "history": [
           {
@@ -4699,11 +4783,17 @@
             "ceiling": 177.4,
             "measured": 175.39,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 179.6,
+            "measured": 177.64,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
       "brotli": {
-        "ceiling": 143.7,
+        "ceiling": 145.5,
         "floor": 1,
         "history": [
           {
@@ -5010,11 +5100,17 @@
             "ceiling": 143.7,
             "measured": 141.74,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 145.5,
+            "measured": 143.54,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
       "raw": {
-        "ceiling": 657.6,
+        "ceiling": 664.7,
         "floor": 2,
         "history": [
           {
@@ -5513,11 +5609,17 @@
             "ceiling": 657.6,
             "measured": 654.56,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 664.7,
+            "measured": 661.74,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 156.7,
+        "ceiling": 158.8,
         "floor": 1,
         "history": [
           {
@@ -5842,6 +5944,12 @@
             "ceiling": 156.7,
             "measured": 154.73,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 158.8,
+            "measured": 156.78,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       }
@@ -5849,7 +5957,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 177.4,
+        "ceiling": 179.6,
         "floor": 1,
         "history": [
           {
@@ -6174,11 +6282,17 @@
             "ceiling": 177.4,
             "measured": 175.38,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 179.6,
+            "measured": 177.63,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
       "brotli": {
-        "ceiling": 143.7,
+        "ceiling": 145.6,
         "floor": 1,
         "history": [
           {
@@ -6491,11 +6605,17 @@
             "ceiling": 143.7,
             "measured": 141.74,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 145.6,
+            "measured": 143.65,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
       "raw": {
-        "ceiling": 657.5,
+        "ceiling": 664.7,
         "floor": 2,
         "history": [
           {
@@ -7018,11 +7138,17 @@
             "ceiling": 657.5,
             "measured": 654.51,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 664.7,
+            "measured": 661.68,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 156.7,
+        "ceiling": 158.8,
         "floor": 1,
         "history": [
           {
@@ -7347,6 +7473,12 @@
             "ceiling": 156.7,
             "measured": 154.74,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 158.8,
+            "measured": 156.78,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       }
@@ -7354,7 +7486,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 169.6,
+        "ceiling": 171.8,
         "floor": 1,
         "history": [
           {
@@ -7685,11 +7817,17 @@
             "ceiling": 169.6,
             "measured": 167.58,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 171.8,
+            "measured": 169.83,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
       "brotli": {
-        "ceiling": 137.6,
+        "ceiling": 139.3,
         "floor": 1,
         "history": [
           {
@@ -8008,11 +8146,17 @@
             "ceiling": 137.6,
             "measured": 135.58,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 139.3,
+            "measured": 137.27,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
       "raw": {
-        "ceiling": 624,
+        "ceiling": 631.1,
         "floor": 2,
         "history": [
           {
@@ -8541,11 +8685,17 @@
             "ceiling": 624,
             "measured": 620.97,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 631.1,
+            "measured": 628.14,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 149.9,
+        "ceiling": 151.9,
         "floor": 1,
         "history": [
           {
@@ -8882,6 +9032,12 @@
             "ceiling": 149.9,
             "measured": 147.85,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 151.9,
+            "measured": 149.93,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       }
@@ -8889,7 +9045,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 443.1,
+        "ceiling": 447.2,
         "floor": 2,
         "history": [
           {
@@ -9376,11 +9532,17 @@
             "ceiling": 443.1,
             "measured": 440.07,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 447.2,
+            "measured": 444.18,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
       "brotli": {
-        "ceiling": 341.2,
+        "ceiling": 343.5,
         "floor": 2,
         "history": [
           {
@@ -9867,11 +10029,17 @@
             "ceiling": 341.2,
             "measured": 338.24,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 343.5,
+            "measured": 340.46,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
       "raw": {
-        "ceiling": 1700.6,
+        "ceiling": 1714.5,
         "floor": 4,
         "history": [
           {
@@ -10562,11 +10730,17 @@
             "ceiling": 1700.6,
             "measured": 1696.54,
             "reason": "the footnotes command opens a dialog instead of a browser prompt"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 1714.5,
+            "measured": 1709.51,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 376,
+        "ceiling": 378.8,
         "floor": 2,
         "history": [
           {
@@ -11035,6 +11209,12 @@
             "ceiling": 376,
             "measured": 373.03,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 378.8,
+            "measured": 375.83,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       }
@@ -11043,7 +11223,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 205.8,
+        "ceiling": 209,
         "floor": 2,
         "history": [
           {
@@ -11350,11 +11530,17 @@
             "ceiling": 205.8,
             "measured": 202.8,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 209,
+            "measured": 205.97,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
       "brotli": {
-        "ceiling": 175.9,
+        "ceiling": 178.6,
         "floor": 2,
         "history": [
           {
@@ -11643,6 +11829,12 @@
             "ceiling": 175.9,
             "measured": 172.91,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 178.6,
+            "measured": 175.59,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       }
@@ -11655,7 +11847,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 118.8,
+        "ceiling": 120.7,
         "floor": 1.5,
         "history": [
           {
@@ -11938,11 +12130,17 @@
             "ceiling": 118.8,
             "measured": 116.32,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 120.7,
+            "measured": 118.22,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
       "brotli": {
-        "ceiling": 98.6,
+        "ceiling": 100.6,
         "floor": 1.5,
         "history": [
           {
@@ -12201,12 +12399,18 @@
             "ceiling": 98.6,
             "measured": 96.6,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 100.6,
+            "measured": 98.11,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
       "maxFiles": 2,
       "wire": {
-        "ceiling": 118,
+        "ceiling": 119.9,
         "floor": 0.1,
         "history": [
           {
@@ -12358,6 +12562,12 @@
             "ceiling": 118,
             "measured": 116.91,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 119.9,
+            "measured": 118.8,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       }
@@ -12375,7 +12585,7 @@
         "plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
-        "ceiling": 158.3,
+        "ceiling": 160.2,
         "floor": 2,
         "history": [
           {
@@ -12688,11 +12898,17 @@
             "ceiling": 158.3,
             "measured": 155.29,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 160.2,
+            "measured": 157.18,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
       "brotli": {
-        "ceiling": 134.3,
+        "ceiling": 135.8,
         "floor": 2,
         "history": [
           {
@@ -12975,12 +13191,18 @@
             "ceiling": 134.3,
             "measured": 131.25,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 135.8,
+            "measured": 132.76,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       },
       "maxFiles": 10,
       "wire": {
-        "ceiling": 159,
+        "ceiling": 160.9,
         "floor": 0.1,
         "history": [
           {
@@ -13168,6 +13390,12 @@
             "ceiling": 159,
             "measured": 157.93,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 160.9,
+            "measured": 159.82,
+            "reason": "the footnote editing and searchable named emoji picker"
           }
         ]
       }
@@ -13177,11 +13405,11 @@
     "maxMB": 4,
     "maxFiles": 330,
     "pluginPages": {
-      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, 143 KB for the toast follow-up batch, and 144 KB for the next toast follow-ups: editor controls, callbacks, order, card variables, touch actions, line breaks and the ESM Toastr entry, 147 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 148 KB for the built AuroraToasts files, to 149 KB for the seven new authoring plugins and their dialog and content styles, and to 151 KB for the print document paginator that shows page numbers in Chrome, and to 152 KB for splitting tall list items and table rows inside their list and table wrappers.",
+      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, 143 KB for the toast follow-up batch, and 144 KB for the next toast follow-ups: editor controls, callbacks, order, card variables, touch actions, line breaks and the ESM Toastr entry, 147 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 148 KB for the built AuroraToasts files, to 149 KB for the seven new authoring plugins and their dialog and content styles, and to 151 KB for the print document paginator that shows page numbers in Chrome, and to 152 KB for splitting tall list items and table rows inside their list and table wrappers. It is 157 KB with the footnote editing and searchable named emoji picker.",
       "maxPageKB": 12.3,
       "maxTotalKB": 770,
       "maxFiles": 6,
-      "wireKB": 155
+      "wireKB": 157
     },
     "pages": {
       "docs.html": {
@@ -13689,7 +13917,7 @@
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 220.3,
+          "ceiling": 223.5,
           "floor": 0.5,
           "history": [
             {
@@ -14231,6 +14459,12 @@
               "ceiling": 220.3,
               "measured": 218.85,
               "reason": "print paginator layout follow-up features and documentation"
+            },
+            {
+              "date": "2026-12-20",
+              "ceiling": 223.5,
+              "measured": 222.05,
+              "reason": "the footnote editing and searchable named emoji picker"
             }
           ]
         }
@@ -15044,7 +15278,7 @@
       },
       "features.html": {
         "htmlKB": {
-          "ceiling": 18,
+          "ceiling": 19,
           "floor": 0.5,
           "history": [
             {
@@ -15088,6 +15322,12 @@
               "ceiling": 18,
               "measured": 17.5,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-20",
+              "ceiling": 19,
+              "measured": 17.54,
+              "reason": "the footnote editing and searchable named emoji picker"
             }
           ]
         }
@@ -16711,8 +16951,8 @@
         }
       }
     },
-    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule. The ceiling rose to 273 KB for the phone fullscreen strip, its exit button and the touch selection bar. The ceiling is 274.5 KB with the toast notifications in the core. The ceiling is 275 KB after the toast review. The ceiling is 276.5 KB after the toast corner follow-ups: four corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup. The ceiling rose to 277.5 KB for the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, and to 279 KB for the print document paginator that shows page numbers in Chrome, and to 280 KB for splitting tall list items and table rows inside their list and table wrappers.",
-    "exampleMaxKB": 284,
+    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule. The ceiling rose to 273 KB for the phone fullscreen strip, its exit button and the touch selection bar. The ceiling is 274.5 KB with the toast notifications in the core. The ceiling is 275 KB after the toast review. The ceiling is 276.5 KB after the toast corner follow-ups: four corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup. The ceiling rose to 277.5 KB for the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, and to 279 KB for the print document paginator that shows page numbers in Chrome, and to 280 KB for splitting tall list items and table rows inside their list and table wrappers. The ceiling is 288 KB for the footnote editing and searchable named emoji picker.",
+    "exampleMaxKB": 288,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,
@@ -17521,12 +17761,12 @@
     }
   },
   "plugins": {
-    "$comment": "The forms plugin carries a builder, an element editor, validation, conditional fields and draft storage, at 44.3 KB minified. The totals include the standalone forms-runtime module that published pages use without the editor. The total moved to 268 KB minified and 85.5 KB brotli for the picker and first export, then to 280 KB and 88.5 KB for the export rewrite for the template picker's search, thumbnail preview, alt wiring, localised labels and the email export with its copy dialog, and to 288 KB and 91 KB for the export's brand palette, layout chooser, multipart `.eml`, image-blocked preview and CSV download, to 360 KB and 116 KB for the eight CMS follow-up plugins, to 366 KB and 117 KB for their revision data, review lock, redirect rules, index link check, term list, compare and server search, and to 367 KB for the picker row guard, the tag and term limits and the notice that carries no token. The checklist plugin takes the set to 370 KB and 118 KB brotli, and the publish queue's wrapped rows and themed Due mark to 371 KB. The queue's refresh, group headings, page links, relative times, filter, copy button, skip notes and notice safeguards take it to 379 KB and 120 KB brotli, and its settled lists, confirmed notice and badge work to 381 KB and 121 KB, and the host loop, details, clock, focus and cap checks to 387 KB and 123 KB, and to 466 KB and 148 KB brotli for the twelve authoring plugins: version compare, cross-references, citations, merge fields, EPUB and ODT export, callouts, collapsible sections, charts, glossary, code highlighting, document properties and style check. The authoring follow-ups take the set to 470 KB minified and 151 KB brotli for CSV charts, imported citations, the merged check report, first-use glossary terms and export metadata, and to 475 KB and 153 KB for the lorem ipsum plugin, the style check plural strings and the table evidence in the accessibility report. The authoring follow-ups take it to 492 KB minified and 158 KB brotli: citation locators and `et al.`, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel and the folded email note.",
+    "$comment": "The forms plugin carries a builder, an element editor, validation, conditional fields and draft storage, at 44.3 KB minified. The totals include the standalone forms-runtime module that published pages use without the editor. The total moved to 268 KB minified and 85.5 KB brotli for the picker and first export, then to 280 KB and 88.5 KB for the export rewrite for the template picker's search, thumbnail preview, alt wiring, localised labels and the email export with its copy dialog, and to 288 KB and 91 KB for the export's brand palette, layout chooser, multipart `.eml`, image-blocked preview and CSV download, to 360 KB and 116 KB for the eight CMS follow-up plugins, to 366 KB and 117 KB for their revision data, review lock, redirect rules, index link check, term list, compare and server search, and to 367 KB for the picker row guard, the tag and term limits and the notice that carries no token. The checklist plugin takes the set to 370 KB and 118 KB brotli, and the publish queue's wrapped rows and themed Due mark to 371 KB. The queue's refresh, group headings, page links, relative times, filter, copy button, skip notes and notice safeguards take it to 379 KB and 120 KB brotli, and its settled lists, confirmed notice and badge work to 381 KB and 121 KB, and the host loop, details, clock, focus and cap checks to 387 KB and 123 KB, and to 466 KB and 148 KB brotli for the twelve authoring plugins: version compare, cross-references, citations, merge fields, EPUB and ODT export, callouts, collapsible sections, charts, glossary, code highlighting, document properties and style check. The authoring follow-ups take the set to 470 KB minified and 151 KB brotli for CSV charts, imported citations, the merged check report, first-use glossary terms and export metadata, and to 475 KB and 153 KB for the lorem ipsum plugin, the style check plural strings and the table evidence in the accessibility report. The authoring follow-ups take it to 492 KB minified and 158 KB brotli: citation locators and `et al.`, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel and the folded email note. The footnote editing and searchable named emoji picker take the set to 531 KB minified and 170 KB brotli.",
     "maxEachKB": 47,
     "growthKB": 2,
     "maxEachBrotliKB": 12.5,
-    "totalMinifiedKB": 527,
-    "totalBrotliKB": 168.5
+    "totalMinifiedKB": 531,
+    "totalBrotliKB": 170
   },
   "pack": {
     "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups, and to 445 files for the lorem ipsum plugin, its icon and its page. It moved to 11.8 MB for the toast live region, its check and the theme tokens, to 11.9 MB when the toast project moved to vendors/aurora-toasts (its script, stylesheet, types, module entry, manifest and README are shipped with the package), and to 455 files for the authoring follow-ups: citation locators, a chart that can be edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel, the folded email note, the example page with every dialog and the two checks for a narrow screen and a phone. It moved to 12.1 MB for the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified standalone files, to 12.2 MB for the Toasts 1.2.0 integration, to 12.4 MB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 12.5 MB and 480 files for the seven new authoring plugins and their documentation, and to 12.6 MB for the print document paginator that shows page numbers in Chrome.",
