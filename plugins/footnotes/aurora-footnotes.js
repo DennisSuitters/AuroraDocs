@@ -119,7 +119,7 @@
         var a = document.createElement('a');
         a.setAttribute('data-note', note);
         sup.appendChild(a);
-        r.collapse(false);
+        if (!r.collapsed) r.deleteContents();
         r.insertNode(sup);
         // Put the caret after the reference, not inside it.
         var after = document.createRange();
@@ -166,15 +166,25 @@
         return ed.editable.contains(r.commonAncestorContainer) ? refFrom(r.startContainer) : null;
       }
 
+      /** Cleaned text of the current selection inside the document, or an empty string. */
+      function selectedText() {
+        var sel = window.getSelection ? window.getSelection() : null;
+        if (!sel || !sel.rangeCount || sel.isCollapsed) return '';
+        var r = sel.getRangeAt(0);
+        if (!ed.editable.contains(r.startContainer) || !ed.editable.contains(r.endContainer)) return '';
+        return clean(r.toString());
+      }
+
       function byIndex(n) {
         if (typeof n !== 'number' || n < 1 || Math.floor(n) !== n) return null;
         return refs()[n - 1] || null;
       }
 
-      function openFootnote(target) {
+      function openFootnote(target, initialText) {
         ed.openModal('footnote', {
           title: target ? 'footnoteEditTitle' : 'footnoteInsert',
-          target: target || null
+          target: target || null,
+          initialText: target ? '' : (initialText || '')
         });
       }
 
@@ -187,7 +197,7 @@
         field.id = ed.ns + '-footnote-text';
         field.rows = 3;
         field.maxLength = cfg.maxLength;
-        field.value = target ? (target.getAttribute('data-note') || '') : '';
+        field.value = target ? (target.getAttribute('data-note') || '') : clean(dlg.opts && dlg.opts.initialText);
         var wrap = kit.field(t('footnoteAsk'), field);
         dlg.body.appendChild(wrap);
         var hint = document.createElement('p');
@@ -263,7 +273,8 @@
         name: 'footnote', group: 'insert', type: 'button', label: 'footnoteInsert', icon: 'footnote',
         run: function () {
           ed._saveSelectionForUI && ed._saveSelectionForUI();
-          openFootnote(currentRef());
+          var target = currentRef();
+          openFootnote(target, target ? '' : selectedText());
         }
       });
 

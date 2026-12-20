@@ -323,6 +323,58 @@ note('remove(1) removes the first note, returns true and renumbers the rest',
     && apiAfter.refs.length === 1 && apiAfter.refs[0].n === '1' && apiAfter.refs[0].label === 'Footnote 1'
     && apiAfter.list.join('|') === 'API two edited',
   JSON.stringify(apiAfter));
+// Selected text becomes the note, and the reference replaces the selection.
+await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  e.setHTML('<p>Keep selected words here.</p>');
+  e.focus();
+  const t = e.editable.querySelector('p').firstChild;
+  const r = document.createRange();
+  r.setStart(t, 5);
+  r.setEnd(t, 13);
+  e._setSelectionRange(r);
+});
+await p.evaluate(() => window.auroraEditors.top.runCommand('footnote'));
+await p.waitForSelector('dialog[open]');
+const selectedModal = await p.evaluate(() => {
+  const d = document.querySelector('dialog[open]');
+  return {
+    value: d.querySelector('.aurora-dialog-body textarea').value,
+    hint: d.querySelector('.aurora-dialog-body .aurora-field-hint').textContent.trim()
+  };
+});
+note('selected text prefills the Footnote dialog',
+  selectedModal.value === 'selected' && selectedModal.hint === '492 characters left · Ctrl/Cmd+Enter',
+  JSON.stringify(selectedModal));
+await p.click('dialog[open] .aurora-dialog-foot .aurora-primary');
+await p.waitForFunction(() => {
+  const e = window.auroraEditors.top;
+  return !document.querySelector('dialog[open]') && e.getPlugin('footnotes').notes().length === 1;
+}, null, { timeout: 3000 });
+const selectedResult = await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  return {
+    note: e.getPlugin('footnotes').notes()[0].text,
+    paragraph: e.editable.querySelector('p').textContent.trim(),
+    refs: e.editable.querySelectorAll('sup.footnote-ref').length
+  };
+});
+note('submitting replaces the selected text with the footnote reference',
+  selectedResult.note === 'selected' && selectedResult.paragraph === 'Keep 1 words here.' && selectedResult.refs === 1,
+  JSON.stringify(selectedResult));
+await p.evaluate(() => window.auroraEditors.top.undo());
+await p.waitForTimeout(80);
+const selectedUndone = await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  return {
+    paragraph: e.editable.querySelector('p').textContent.trim(),
+    refs: e.editable.querySelectorAll('sup.footnote-ref').length,
+    section: !!e.editable.querySelector('section.footnotes')
+  };
+});
+note('undo restores the selected text and removes the reference',
+  selectedUndone.paragraph === 'Keep selected words here.' && selectedUndone.refs === 0 && !selectedUndone.section,
+  JSON.stringify(selectedUndone));
 note('no page errors', errs.length === 0, errs.join(' | '));
 console.log(ok ? 'PASS footnotes' : 'FAIL footnotes');
 await b.close(); process.exit(ok ? 0 : 1);
