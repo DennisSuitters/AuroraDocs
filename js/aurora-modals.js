@@ -59,7 +59,7 @@
     dlg.style.setProperty('--aurora-dlg-duration', Math.max(0, +dcfg.duration || 180) + 'ms');
     var titleId = self.ns + '-modal-' + (++seq) + '-title';
     var head = make('div', { class: 'aurora-dialog-head' });
-    var title = make('h3', { id: titleId, text: self.t(opts.title || type + 'Title') });
+    var title = make('h3', { id: titleId, text: self.t(opts.title || type + 'Title', opts.titleVars) });
     var close = make('button', { type: 'button', class: 'aurora-close', 'aria-label': self.t('close'), text: '×' });
     head.appendChild(title);
     head.appendChild(close);

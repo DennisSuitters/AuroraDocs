@@ -147,6 +147,7 @@ with the timer and hides under reduced motion.
 | `--aurora-primary` | Completed-task checkbox in the document body | *fallback* `#4f46e5` |
 | `--aurora-save-primary` | Save button background while there are unsaved changes | *fallback* `#2563eb` |
 | `--aurora-save-primary-hover` | Hover background of that Save button | *fallback* `#1d4ed8` |
+| `--aurora-chars-head-h` | Height of the sticky search and tone header in the emoji picker; the editor sets it so group labels stick below the header | *fallback* `28px` |
 
 `--aurora-block-color` is set on each block element while outlines are on
 (`[data-aurora-type="p"]`, headings, lists, tables and the rest), so setting it on the root or through

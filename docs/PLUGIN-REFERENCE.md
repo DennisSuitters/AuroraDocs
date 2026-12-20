@@ -1240,12 +1240,18 @@ The `footnotes` plugin adds a **Footnote** button. It opens a dialog for the not
   notes are listed at the end of the content in a generated section that cannot be edited.
 
 The dialog shows how many characters remain and accepts Ctrl/Cmd+Enter to save. It keeps its text
-  when no caret is available, and an empty note is refused. Inserting, editing and deleting a note
-  are each one undo step.
+  when no caret is available, and an empty note is refused. A note longer than the limit shows an
+  error instead of being cut, and the dialog title names the note number when you edit it. Line
+  breaks in the note are kept. Inserting, editing and deleting a note are each one undo step, and a
+  delete shows a notice that names Ctrl/Cmd+Z. In read-only or locked mode the dialog does not open
+  and the API refuses changes.
 
 The note text is stored on the reference itself, so the notes save, reload and export with the
   content. Numbers follow document order: adding a note earlier in the text renumbers the later
-  ones. Each note has a link back to its reference.
+  ones. Each note has a link back to its reference. Click a note in the generated list to edit it,
+  click its back arrow to return to the reference, and Ctrl/Cmd+click a reference to jump to its
+  note. The generated list stays in place when the text changes, and it rebuilds only when the
+  references or notes change. Footnote references are not offered in the Link dialog or link menu.
 
 The saved markup uses standard elements (`sup`, `a`, `ol`, `li`) and the classes `footnote-ref` and
   `footnotes`. Methods: `notes()` (returns `[{ n, text }]`), `insert(text)`, `edit(n)`, `remove(n)`

@@ -34,7 +34,7 @@ unless it names a plugin; plugin files are optional and listed at the end.
 - Image slots that make regions of an image or template clickable.
 - Video and audio embeds, including YouTube rules in the sanitiser.
 - OpenStreetMap location embeds through the map plugin.
-- Searchable emoji and symbol picker with named and recent items, mentions (`@` suggestions) and slash commands.
+- Searchable emoji and symbol picker with named, keyword-searchable, recent and skin-tone items, mentions (`@` suggestions) and slash commands.
 - Reusable blocks and snippets, including locked and inline blocks and CMS-style tags.
 - Templates with thumbnails, `{{placeholder}}` fields, date pickers and image slots.
 - Footnotes and math formulas.

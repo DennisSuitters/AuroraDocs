@@ -147,7 +147,8 @@
     if (!r) return null;
     var n = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentNode;
     while (n && n !== this.editable) {
-      if (n.nodeName === 'A') return n;
+      // Footnote references and their back-links are not links to edit: the footnotes plugin owns them.
+      if (n.nodeName === 'A' && !(n.closest && n.closest('sup.footnote-ref, section.footnotes'))) return n;
       n = n.parentNode;
     }
     return null;

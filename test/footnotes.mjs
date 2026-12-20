@@ -203,7 +203,7 @@ const editModal = await p.evaluate(() => {
   };
 });
 note('the Footnote command edits an existing note in the same dialog',
-  editModal.title === 'Edit footnote' && editModal.value === 'Modal note'
+  editModal.title === 'Edit footnote 1' && editModal.value === 'Modal note'
     && editModal.buttons.join('|') === 'Cancel|Delete footnote|Save footnote',
   JSON.stringify(editModal));
 await p.fill('dialog[open] .aurora-dialog-body textarea', 'Edited note');
@@ -301,7 +301,7 @@ const apiModal = await p.evaluate(() => {
   return { title: d.querySelector('.aurora-dialog-head h3').textContent.trim(), value: d.querySelector('.aurora-dialog-body textarea').value };
 });
 note('edit(2) opens the dialog for the second note and returns true',
-  editReturned === true && apiModal.title === 'Edit footnote' && apiModal.value === 'API two', JSON.stringify(apiModal));
+  editReturned === true && apiModal.title === 'Edit footnote 2' && apiModal.value === 'API two', JSON.stringify(apiModal));
 await p.fill('dialog[open] .aurora-dialog-body textarea', 'API two edited');
 await p.click('dialog[open] .aurora-dialog-foot .aurora-primary');
 await p.waitForFunction(() => {
@@ -375,6 +375,256 @@ const selectedUndone = await p.evaluate(() => {
 note('undo restores the selected text and removes the reference',
   selectedUndone.paragraph === 'Keep selected words here.' && selectedUndone.refs === 0 && !selectedUndone.section,
   JSON.stringify(selectedUndone));
+
+// Multi-line notes keep their line breaks in the data and in the generated list.
+await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  e.setHTML('<p>Lines paragraph.</p>');
+  e.focus();
+  const t = e.editable.querySelector('p').firstChild;
+  const r = document.createRange(); r.setStart(t, t.length); r.collapse(true); e._setSelectionRange(r);
+});
+const linesAdded = await p.evaluate(() => window.auroraEditors.top.getPlugin('footnotes').insert('Line one\nLine two'));
+const lines = await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  const li = e.editable.querySelector('section.footnotes li');
+  return {
+    note: e.getPlugin('footnotes').notes()[0].text,
+    liText: li.firstChild.textContent,
+    whiteSpace: getComputedStyle(li).whiteSpace,
+    html: e.getHTML()
+  };
+});
+note('a note keeps its line breaks and the list shows them',
+  linesAdded && lines.note === 'Line one\nLine two' && lines.liText === 'Line one\nLine two '
+    && lines.whiteSpace === 'pre-line', JSON.stringify({ note: lines.note, liText: lines.liText, whiteSpace: lines.whiteSpace }));
+await p.evaluate((h) => window.auroraEditors.top.setHTML(h), lines.html);
+await p.waitForTimeout(150);
+const linesReload = await p.evaluate(() => window.auroraEditors.top.getPlugin('footnotes').notes()[0].text);
+note('line breaks in a note survive save and reload', linesReload === 'Line one\nLine two', JSON.stringify(linesReload));
+
+// A note that is too long is refused by the API, and the dialog shows the error instead of cutting it.
+await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  e.setHTML('<p>Long paragraph.</p>');
+  e.focus();
+  const t = e.editable.querySelector('p').firstChild;
+  const r = document.createRange(); r.setStart(t, t.length); r.collapse(true); e._setSelectionRange(r);
+});
+const tooLong = await p.evaluate(() => {
+  const api = window.auroraEditors.top.getPlugin('footnotes');
+  const before = api.notes().length;
+  const added = api.insert('x'.repeat(501));
+  return { added, before, after: api.notes().length };
+});
+note('the API refuses a note longer than the limit',
+  tooLong.added === false && tooLong.after === tooLong.before, JSON.stringify(tooLong));
+await p.evaluate(() => window.auroraEditors.top.openModal('footnote', { title: 'footnoteInsert', initialText: 'x'.repeat(501) }));
+await p.waitForSelector('dialog[open]');
+const overModal = await p.evaluate(() => {
+  const d = document.querySelector('dialog[open]');
+  const area = d.querySelector('.aurora-dialog-body textarea');
+  return {
+    hint: d.querySelector('.aurora-field-hint').textContent.trim(),
+    maxLength: area.getAttribute('maxlength'),
+    valueLength: area.value.length
+  };
+});
+note('the dialog keeps over-long text and shows how many characters are over the limit',
+  overModal.hint === '1 characters over the limit · Ctrl/Cmd+Enter' && overModal.maxLength === null
+    && overModal.valueLength === 501, JSON.stringify(overModal));
+await p.click('dialog[open] .aurora-dialog-foot .aurora-primary');
+await p.waitForSelector('dialog[open] .aurora-dialog-body [role="alert"]:not([hidden])');
+const overError = await p.evaluate(() => {
+  const d = document.querySelector('dialog[open]');
+  return {
+    error: d.querySelector('[role="alert"]').textContent.trim(),
+    valueLength: d.querySelector('textarea').value.length
+  };
+});
+note('submitting an over-long note shows an error and keeps the dialog open',
+  overError.error === 'The note is too long (maximum 500 characters)' && overError.valueLength === 501,
+  JSON.stringify(overError));
+await p.click('dialog[open] .aurora-dialog-foot .aurora-secondary');
+await p.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 3000 });
+
+// The generated list stays where it is when the text changes, and a rebuilt list keeps its place.
+await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  e.setHTML('<p>Stable paragraph.</p>');
+  e.focus();
+  const t = e.editable.querySelector('p').firstChild;
+  const r = document.createRange(); r.setStart(t, t.length); r.collapse(true); e._setSelectionRange(r);
+  e.getPlugin('footnotes').insert('Stable note');
+  const after = document.createElement('p');
+  after.id = 'after-notes';
+  after.textContent = 'Text after notes.';
+  e.editable.appendChild(after);
+  window.__section = e.editable.querySelector('section.footnotes');
+});
+await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  const t = e.editable.querySelector('p').firstChild;
+  const r = document.createRange(); r.setStart(t, t.length); r.collapse(true); e._setSelectionRange(r);
+});
+await p.keyboard.type('!');
+await p.waitForTimeout(120);
+const stable = await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  const sec = e.editable.querySelector('section.footnotes');
+  const after = document.getElementById('after-notes');
+  return {
+    same: sec === window.__section,
+    before: !!(sec && after && (sec.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING))
+  };
+});
+note('typing does not rebuild or move the notes list', stable.same && stable.before, JSON.stringify(stable));
+await p.evaluate(() => window.auroraEditors.top.getPlugin('footnotes').insert('Second note'));
+await p.waitForTimeout(80);
+const rebuilt = await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  const sec = e.editable.querySelector('section.footnotes');
+  const after = document.getElementById('after-notes');
+  return {
+    changed: sec !== window.__section,
+    count: sec ? sec.querySelectorAll('li').length : 0,
+    before: !!(sec && after && (sec.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING))
+  };
+});
+note('a rebuilt notes list stays before text that follows it',
+  rebuilt.changed && rebuilt.count === 2 && rebuilt.before, JSON.stringify(rebuilt));
+
+// Clicking a note opens it; its back arrow returns to the reference; Ctrl/Cmd+click goes the other way.
+await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  e.setHTML('<p>Click paragraph.</p>');
+  e.focus();
+  const t = e.editable.querySelector('p').firstChild;
+  const r = document.createRange(); r.setStart(t, t.length); r.collapse(true); e._setSelectionRange(r);
+  e.getPlugin('footnotes').insert('Click note');
+});
+await p.waitForTimeout(80);
+const noteBox = await p.locator('section.footnotes li').boundingBox();
+await p.mouse.click(noteBox.x + 6, noteBox.y + noteBox.height / 2);
+await p.waitForSelector('dialog[open]');
+const clickEdit = await p.evaluate(() => {
+  const d = document.querySelector('dialog[open]');
+  return {
+    title: d.querySelector('.aurora-dialog-head h3').textContent.trim(),
+    value: d.querySelector('.aurora-dialog-body textarea').value
+  };
+});
+note('clicking a generated note opens it in the edit dialog',
+  clickEdit.title === 'Edit footnote 1' && clickEdit.value === 'Click note', JSON.stringify(clickEdit));
+await p.click('dialog[open] .aurora-dialog-foot .aurora-secondary');
+await p.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 3000 });
+await p.click('section.footnotes li a');
+await p.waitForTimeout(80);
+const backState = await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  const sel = window.getSelection();
+  const r = sel.rangeCount ? sel.getRangeAt(0) : null;
+  const prev = r && r.startContainer.nodeType === 1 && r.startOffset > 0 ? r.startContainer.childNodes[r.startOffset - 1] : null;
+  return {
+    focus: document.activeElement === e.editable,
+    collapsed: !!(r && r.collapsed),
+    afterRef: !!(prev && prev.nodeName === 'SUP' && /footnote-ref/.test(prev.className)),
+    hash: location.hash
+  };
+});
+note('the back arrow places the caret after the reference and does not change the URL',
+  backState.focus && backState.collapsed && backState.afterRef && backState.hash === '',
+  JSON.stringify(backState));
+const ctrlJump = await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  const a = e.editable.querySelector('sup.footnote-ref > a');
+  const li = e.editable.querySelector('section.footnotes li');
+  const old = Element.prototype.scrollIntoView;
+  window.__scrolledTo = null;
+  Element.prototype.scrollIntoView = function () { window.__scrolledTo = this; };
+  const ev = new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true });
+  a.dispatchEvent(ev);
+  Element.prototype.scrollIntoView = old;
+  return {
+    target: window.__scrolledTo === li,
+    id: window.__scrolledTo ? window.__scrolledTo.id : null,
+    prevented: ev.defaultPrevented
+  };
+});
+note('Ctrl/Cmd+click on a reference scrolls to its note',
+  ctrlJump.target && ctrlJump.id === 'fn-1' && ctrlJump.prevented, JSON.stringify(ctrlJump));
+
+// Right-clicking a reference offers footnote actions only: link tools stay out of the way.
+const refBox2 = await p.locator('.aurora-editable sup.footnote-ref > a').boundingBox();
+await p.mouse.click(refBox2.x + refBox2.width / 2, refBox2.y + refBox2.height / 2, { button: 'right' });
+await p.waitForSelector('.aurora-contextmenu');
+const refMenu = await p.evaluate(() => [...document.querySelectorAll('.aurora-contextmenu button')].map((b) => b.textContent.trim()));
+note('the reference menu has footnote actions and no link tools',
+  refMenu.includes('Edit footnote') && refMenu.includes('Delete footnote')
+    && !refMenu.includes('Edit link') && !refMenu.includes('Open link') && !refMenu.includes('Remove link'),
+  JSON.stringify(refMenu));
+await p.keyboard.press('Escape');
+await p.waitForFunction(() => !document.querySelector('.aurora-contextmenu'), null, { timeout: 3000 });
+const linkAtRef = await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  e.focus();
+  const a = e.editable.querySelector('sup.footnote-ref > a');
+  const r = document.createRange(); r.selectNodeContents(a); r.collapse(true); e._setSelectionRange(r);
+  return { linkAtCaret: e._linkAtCaret() };
+});
+note('the Link command ignores a footnote reference', linkAtRef.linkAtCaret === null, JSON.stringify(linkAtRef));
+const linkAtBack = await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  const a = e.editable.querySelector('section.footnotes li a');
+  const r = document.createRange();
+  r.setStart(a.firstChild, 0);
+  r.collapse(true);
+  e._setSelectionRange(r);
+  return e._linkAtCaret();
+});
+note('the Link command ignores a note back-link', linkAtBack === null, JSON.stringify(linkAtBack));
+// A caret inside the generated notes list cannot take a new footnote.
+const notesCaret = await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  const li = e.editable.querySelector('section.footnotes li');
+  const r = document.createRange();
+  r.setStart(li.firstChild, 0);
+  r.collapse(true);
+  e._setSelectionRange(r);
+  const api = e.getPlugin('footnotes');
+  const before = api.notes().length;
+  const added = api.insert('Inside notes');
+  return { added, before, after: api.notes().length };
+});
+note('the API refuses a caret inside the generated notes list',
+  notesCaret.added === false && notesCaret.after === notesCaret.before, JSON.stringify(notesCaret));
+
+// In read-only mode the footnotes plugin cannot edit and its context entries do not appear.
+await p.evaluate(() => window.auroraEditors.top.setReadOnly(true));
+const roRefBox = await p.locator('.aurora-editable sup.footnote-ref > a').boundingBox();
+await p.mouse.click(roRefBox.x + roRefBox.width / 2, roRefBox.y + roRefBox.height / 2, { button: 'right' });
+await p.waitForTimeout(150);
+const ro = await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  const api = e.getPlugin('footnotes');
+  const menu = document.querySelector('.aurora-contextmenu');
+  const buttons = menu ? [...menu.querySelectorAll('button')].map((b) => b.textContent.trim()) : [];
+  const before = api.notes().length;
+  const results = { insert: api.insert('Blocked note'), remove: api.remove(1), edit: api.edit(1) };
+  return {
+    buttons,
+    openMenu: !!menu,
+    results,
+    before,
+    after: api.notes().length,
+    dialog: !!document.querySelector('dialog[open]')
+  };
+});
+note('read-only mode hides footnote actions and refuses API changes',
+  ro.buttons.length === 0 && !ro.openMenu && ro.results.insert === false && ro.results.remove === false
+    && ro.results.edit === false && ro.after === ro.before && !ro.dialog,
+  JSON.stringify(ro));
+await p.evaluate(() => window.auroraEditors.top.setReadOnly(false));
 note('no page errors', errs.length === 0, errs.join(' | '));
 console.log(ok ? 'PASS footnotes' : 'FAIL footnotes');
 await b.close(); process.exit(ok ? 0 : 1);
