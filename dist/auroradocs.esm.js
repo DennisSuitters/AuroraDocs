@@ -9142,7 +9142,16 @@
     this._popoverKey = function (e) {
       if (e.key === 'Escape') { self._closePopover(); anchor.focus && anchor.focus(); return; }
       // The character picker has a search field and arrow-key grid navigation of its own.
-      if (e.target && e.target.closest && e.target.closest('.aurora-chars')) return;
+      // Tab closes it instead of leaving it open while focus moves elsewhere on the page.
+      if (e.target && e.target.closest && e.target.closest('.aurora-chars')) {
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          e.stopPropagation();
+          self._closePopover();
+          anchor.focus && anchor.focus();
+        }
+        return;
+      }
       // In a text menu bar, Left and Right move to the neighbouring menu from inside an open menu too.
       if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && anchor.classList.contains('aurora-menubtn') && self.options.toolbarStyle === 'text') {
         var menus = Array.prototype.slice.call(self.toolbar.querySelectorAll('.aurora-menubtn'));
@@ -13545,7 +13554,7 @@
       });
       section.appendChild(grid);
       wrap.appendChild(section);
-      groups.push({ section: section, entries: entries, isRecent: !!isRecent });
+      groups.push({ section: section, grid: grid, entries: entries, isRecent: !!isRecent });
     }
     var RECENT_KEY = 'auroradocs.recent-chars';
     function recentChars() {
@@ -13592,14 +13601,30 @@
       });
       empty.hidden = shown > 0;
     }
+    function visibleGroups() {
+      var list = [];
+      groups.forEach(function (group) {
+        if (group.section.hidden) return;
+        var buttons = [];
+        group.entries.forEach(function (entry) {
+          if (!entry.button.hidden) buttons.push(entry.button);
+        });
+        if (!buttons.length) return;
+        var cols = 8;
+        try {
+          var tracks = (window.getComputedStyle(group.grid).gridTemplateColumns || '').trim().split(/\s+/).filter(Boolean);
+          if (tracks.length) cols = tracks.length;
+        } catch (err) { /* default to the wide grid */ }
+        list.push({ buttons: buttons, cols: cols });
+      });
+      return list;
+    }
     function firstButton() {
-      for (var i = 0; i < groups.length; i++) {
-        if (groups[i].section.hidden) continue;
-        for (var j = 0; j < groups[i].entries.length; j++) {
-          if (!groups[i].entries[j].button.hidden) return groups[i].entries[j].button;
-        }
-      }
-      return null;
+      var list = visibleGroups();
+      return list.length ? list[0].buttons[0] : null;
+    }
+    function setTabStop(list, button) {
+      list.buttons.forEach(function (b) { b.tabIndex = b === button ? 0 : -1; });
     }
     search.addEventListener('input', filter);
     wrap.addEventListener('keydown', function (event) {
@@ -13612,27 +13637,44 @@
       }
       var button = event.target && event.target.closest ? event.target.closest('.aurora-char') : null;
       if (!button) return;
-      var grid = button.parentNode;
-      var buttons = Array.prototype.slice.call(grid.querySelectorAll('.aurora-char')).filter(function (b) { return !b.hidden; });
-      var index = buttons.indexOf(button);
-      if (index < 0) return;
-      var cols = 8;
-      try {
-        var tracks = (window.getComputedStyle(grid).gridTemplateColumns || '').trim().split(/\s+/).filter(Boolean);
-        if (tracks.length) cols = tracks.length;
-      } catch (err) { /* default to the wide grid */ }
-      var next = -1;
+      var lists = visibleGroups();
+      var gi = -1, index = -1;
+      for (var g = 0; g < lists.length; g++) {
+        var at = lists[g].buttons.indexOf(button);
+        if (at >= 0) { gi = g; index = at; break; }
+      }
+      if (gi < 0) return;
+      var current = lists[gi];
+      var buttons = current.buttons;
+      var cols = current.cols;
+      var targetGroup = current;
+      var next = index;
       if (event.key === 'ArrowRight') next = (index + 1) % buttons.length;
       else if (event.key === 'ArrowLeft') next = (index - 1 + buttons.length) % buttons.length;
-      else if (event.key === 'ArrowDown') next = Math.min(buttons.length - 1, index + cols);
-      else if (event.key === 'ArrowUp') next = Math.max(0, index - cols);
-      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'ArrowDown') {
+        if (index + cols < buttons.length) next = index + cols;
+        else if (lists[gi + 1]) {
+          targetGroup = lists[gi + 1];
+          next = Math.min(index % cols, targetGroup.buttons.length - 1);
+        } else next = -1;
+      } else if (event.key === 'ArrowUp') {
+        if (index - cols >= 0) next = index - cols;
+        else if (lists[gi - 1]) {
+          var above = lists[gi - 1];
+          targetGroup = above;
+          var rowStart = Math.floor((above.buttons.length - 1) / above.cols) * above.cols;
+          next = Math.min(rowStart + (index % cols), above.buttons.length - 1);
+        } else next = -1;
+      } else if (event.key === 'Home') next = 0;
       else if (event.key === 'End') next = buttons.length - 1;
       else return;
       event.preventDefault();
-      if (next === index) return;
-      buttons.forEach(function (b, i) { b.tabIndex = i === next ? 0 : -1; });
-      buttons[next].focus();
+      if (next < 0) return;
+      var target = targetGroup.buttons[next];
+      if (target === button) return;
+      if (targetGroup !== current) setTabStop(current, buttons[0]);
+      setTabStop(targetGroup, target);
+      target.focus();
     });
     filter();
     return wrap;

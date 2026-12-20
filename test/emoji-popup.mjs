@@ -15,6 +15,16 @@ const closeEmoji = async () => {
   await p.keyboard.press('Escape');
   await p.waitForFunction(() => !document.querySelector('.aurora-popover'), null, { timeout: 3000 });
 };
+// A resize closes an open popover, so wait for its handler before opening one at the new size.
+const setViewport = async (width, height) => {
+  const resized = p.evaluate(() => new Promise((resolve) => {
+    const done = () => requestAnimationFrame(() => requestAnimationFrame(resolve));
+    window.addEventListener('resize', done, { once: true });
+    setTimeout(resolve, 300);
+  }));
+  await p.setViewportSize({ width, height });
+  await resized;
+};
 
 await p.evaluate(() => {
   localStorage.removeItem('auroradocs.recent-chars');
@@ -110,13 +120,26 @@ await p.keyboard.press('Home');
 const homeLabel = await activeLabel();
 await p.keyboard.press('End');
 const endLabel = await activeLabel();
+await p.keyboard.press('ArrowDown');
+const nextGroupLabel = await activeLabel();
+await p.keyboard.press('ArrowUp');
+const prevGroupLabel = await activeLabel();
+await p.keyboard.press('ArrowDown');
 await p.keyboard.press('Tab');
-const tabLabel = await activeLabel();
-note('arrow keys move through the grid with one roving tab stop per group',
+const tabState = await p.evaluate(() => ({
+  open: !!document.querySelector('.aurora-popover'),
+  focusButton: !!document.activeElement && document.activeElement.tagName === 'BUTTON'
+    && document.activeElement.getAttribute('aria-expanded') === 'false'
+}));
+note('arrow keys move through the grid and across groups',
   firstLabel === 'Grinning face' && rightLabel === 'Face with tears of joy' && downLabel === 'Cross mark'
-    && homeLabel === 'Grinning face' && endLabel === 'Red heart' && tabLabel === 'Em dash',
-  [firstLabel, rightLabel, downLabel, homeLabel, endLabel, tabLabel].join(' | '));
-
+    && homeLabel === 'Grinning face' && endLabel === 'Red heart'
+    && nextGroupLabel === 'Copyright sign' && prevGroupLabel === 'Red heart',
+  [firstLabel, rightLabel, downLabel, homeLabel, endLabel, nextGroupLabel, prevGroupLabel].join(' | '));
+note('Tab closes the picker and returns focus to its button',
+  !tabState.open && tabState.focusButton, JSON.stringify(tabState));
+await openEmoji();
+await p.waitForSelector('.aurora-popover .aurora-chars');
 await p.fill('.aurora-popover .aurora-chars-search', 'party');
 await p.click('.aurora-popover .aurora-char[aria-label="Party popper"]');
 await p.waitForFunction(() => !document.querySelector('.aurora-popover'), null, { timeout: 3000 });
@@ -150,10 +173,54 @@ note('the recently used group appears first on the next open',
     && recent.firstChar === '🎉' && recent.firstLabel === 'Party popper' && recent.firstTabStop === 0,
   JSON.stringify(recent));
 
+await p.keyboard.press('ArrowDown');
+const recentFirst = await activeLabel();
+await p.keyboard.press('ArrowDown');
+const emojiFirst = await activeLabel();
+await p.keyboard.press('ArrowUp');
+const recentBack = await activeLabel();
+await p.keyboard.press('ArrowDown');
+await p.keyboard.press('Tab');
+const recentTabClosed = await p.evaluate(() => !document.querySelector('.aurora-popover'));
+note('arrow keys cross the recently used, emoji and symbol groups',
+  recentFirst === 'Party popper' && emojiFirst === 'Grinning face' && recentBack === 'Party popper' && recentTabClosed,
+  [recentFirst, emojiFirst, recentBack, recentTabClosed].join(' | '));
+await openEmoji();
+await p.waitForSelector('.aurora-popover .aurora-chars');
+await p.keyboard.press('Tab');
+const searchTabClosed = await p.evaluate(() => !document.querySelector('.aurora-popover'));
+note('Tab closes the picker from the search field', searchTabClosed, String(searchTabClosed));
+
+await setViewport(1280, 360);
+await openEmoji();
+await p.waitForSelector('.aurora-popover .aurora-chars');
+const sticky = await p.evaluate(() => {
+  const pop = document.querySelector('.aurora-popover');
+  const search = pop.querySelector('.aurora-chars-search');
+  const labels = [...pop.querySelectorAll('.aurora-chars-label')];
+  const labelFor = (name) => labels.find((l) => l.textContent.trim() === name);
+  const rect = (el) => {
+    const r = el.getBoundingClientRect();
+    const p = pop.getBoundingClientRect();
+    return { top: Math.round(r.top - p.top), bottom: Math.round(r.bottom - p.top) };
+  };
+  const overflow = pop.scrollHeight - pop.clientHeight;
+  pop.scrollTop = labelFor('Emoji').offsetTop + 40;
+  const insideEmoji = { search: rect(search), label: rect(labelFor('Emoji')), scrollTop: pop.scrollTop };
+  pop.scrollTop = pop.scrollHeight;
+  const insideSpecial = { search: rect(search), label: rect(labels[labels.length - 1]), scrollTop: pop.scrollTop };
+  return { overflow, height: pop.clientHeight, insideEmoji, insideSpecial };
+});
+const stickyShown = (part, h) => part.search.top >= 0 && part.label.top >= part.search.bottom
+  && part.label.top - part.search.bottom <= 2 && part.label.bottom <= h;
+note('the search field and group labels stay visible while the picker scrolls',
+  sticky.overflow > 0 && sticky.insideEmoji.scrollTop > 0 && sticky.insideSpecial.scrollTop > sticky.insideEmoji.scrollTop
+    && stickyShown(sticky.insideEmoji, sticky.height) && stickyShown(sticky.insideSpecial, sticky.height),
+  JSON.stringify(sticky));
 await closeEmoji();
 
 async function narrowPick(width) {
-  await p.setViewportSize({ width, height: 640 });
+  await setViewport(width, 640);
   await openEmoji();
   await p.waitForSelector('.aurora-popover .aurora-chars');
   return p.evaluate(() => {

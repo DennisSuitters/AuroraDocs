@@ -737,15 +737,16 @@
 .aurora-swatch { width: 22px; height: 22px; border: 1px solid rgba(0,0,0,.2); border-radius: 3px; cursor: pointer; padding: 0; }
 .aurora-palette-custom { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; padding-top: 4px; }
 .aurora-popover .aurora-palette-custom button { font: inherit; padding: 2px 8px; }
-/* The emoji and symbol picker uses the same flat, rounded item look as the menus. */
-.aurora-popover .aurora-chars { display: grid; gap: 6px; width: 254px; max-width: calc(100vw - 26px); }
+/* The emoji and symbol picker uses the same flat, rounded item look as the menus. The search field
+   and each group label stick to the top of the scrolling popover; the label top matches the 28px search height. */
+.aurora-popover .aurora-chars { display: flex; flex-direction: column; gap: 6px; width: 254px; max-width: calc(100vw - 26px); }
 .aurora-popover .aurora-chars-search {
-  box-sizing: border-box; width: 100%; min-width: 0; padding: 5px 7px; font: inherit; font-size: 13px;
+  position: sticky; top: 0; z-index: 2; box-sizing: border-box; width: 100%; min-width: 0; height: 28px; padding: 5px 7px; font: inherit; font-size: 13px;
   color: var(--aurora-fg); background: var(--aurora-bg); border: 1px solid var(--aurora-border); border-radius: 4px;
 }
 .aurora-popover .aurora-chars-search::placeholder { color: var(--aurora-muted); opacity: 1; }
 .aurora-popover .aurora-chars-search:focus { outline: 2px solid var(--aurora-accent); outline-offset: 1px; }
-.aurora-popover .aurora-chars-label { margin: 0 0 3px; font-size: 11px; font-weight: 600; color: var(--aurora-muted); }
+.aurora-popover .aurora-chars-label { position: sticky; top: 28px; z-index: 1; margin: 0; padding-bottom: 3px; font-size: 11px; font-weight: 600; color: var(--aurora-muted); background: var(--aurora-bg); }
 .aurora-popover .aurora-chars-grid { display: grid; grid-template-columns: repeat(8, 30px); gap: 2px; }
 .aurora-popover .aurora-chars-group + .aurora-chars-group { padding-top: 4px; border-top: 1px solid var(--aurora-border); }
 .aurora-popover .aurora-char {

@@ -4157,7 +4157,7 @@
         ]
       },
       "raw": {
-        "ceiling": 121.1,
+        "ceiling": 121.2,
         "floor": 1,
         "history": [
           {
@@ -4362,6 +4362,12 @@
             "ceiling": 121.1,
             "measured": 119.14,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 121.2,
+            "measured": 120.1,
+            "reason": "sticky emoji search field and group labels"
           }
         ]
       },
@@ -5110,7 +5116,7 @@
         ]
       },
       "raw": {
-        "ceiling": 664.7,
+        "ceiling": 665.1,
         "floor": 2,
         "history": [
           {
@@ -5615,6 +5621,18 @@
             "ceiling": 664.7,
             "measured": 661.74,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 665,
+            "measured": 663.04,
+            "reason": "emoji keyboard group navigation and Tab close"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 665.1,
+            "measured": 663.04,
+            "reason": "emoji keyboard group navigation and Tab close"
           }
         ]
       },
@@ -6615,7 +6633,7 @@
         ]
       },
       "raw": {
-        "ceiling": 664.7,
+        "ceiling": 665,
         "floor": 2,
         "history": [
           {
@@ -7144,6 +7162,12 @@
             "ceiling": 664.7,
             "measured": 661.68,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 665,
+            "measured": 662.99,
+            "reason": "emoji keyboard group navigation and Tab close"
           }
         ]
       },
@@ -8156,7 +8180,7 @@
         ]
       },
       "raw": {
-        "ceiling": 631.1,
+        "ceiling": 631.5,
         "floor": 2,
         "history": [
           {
@@ -8691,6 +8715,12 @@
             "ceiling": 631.1,
             "measured": 628.14,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 631.5,
+            "measured": 629.44,
+            "reason": "emoji keyboard group navigation and Tab close"
           }
         ]
       },
@@ -10039,7 +10069,7 @@
         ]
       },
       "raw": {
-        "ceiling": 1714.5,
+        "ceiling": 1715.2,
         "floor": 4,
         "history": [
           {
@@ -10736,6 +10766,12 @@
             "ceiling": 1714.5,
             "measured": 1709.51,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-20",
+            "ceiling": 1715.2,
+            "measured": 1711.07,
+            "reason": "selected text prefills the footnote dialog and is replaced"
           }
         ]
       },
