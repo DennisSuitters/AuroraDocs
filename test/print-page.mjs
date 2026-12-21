@@ -86,7 +86,7 @@ try {
   check('footnote notes print with their line breaks, no back arrows and may split between items',
     /\.footnotes\{[^}]*break-inside:auto/.test(doc)
       && /\.footnotes li\{[^}]*break-inside:avoid;white-space:pre-line\}/.test(doc)
-      && /\.footnotes li a\[href\^="#fnref-"\]\{display:none\}/.test(doc), doc.slice(0, 800));
+      && /\.footnotes li a\[href\*="fnref-"\]\{display:none\}/.test(doc), doc.slice(0, 800));
 
   const blocked = await p.evaluate(() => {
     const ed = window.ed;

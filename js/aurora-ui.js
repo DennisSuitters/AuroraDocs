@@ -2128,10 +2128,20 @@
         if (e.target && e.target.matches && e.target.matches('.aurora-chars-search') && e.target.value) return;
         self._closePopover(); anchor.focus && anchor.focus(); return;
       }
-      // The character picker has a search field and arrow-key grid navigation of its own.
-      // Tab closes it instead of leaving it open while focus moves elsewhere on the page.
+      // The character picker has its own arrow-key grid navigation. Tab moves through its
+      // controls (search, tones, clear, grid) and closes it at the last one, so it never
+      // leaves the panel open while focus moves elsewhere on the page.
       if (e.target && e.target.closest && e.target.closest('.aurora-chars')) {
         if (e.key === 'Tab') {
+          var panel = e.target.closest('.aurora-popover');
+          var stops = panel ? Array.prototype.filter.call(panel.querySelectorAll('button,input,[tabindex]'), function (el) {
+            if (el.disabled || el.hidden || el.tabIndex < 0) return false;
+            if (el.closest('[hidden]')) return false;
+            var rect = el.getBoundingClientRect();
+            return rect.width > 0 || rect.height > 0;
+          }) : [];
+          var atEdge = stops.length && (e.shiftKey ? e.target === stops[0] : e.target === stops[stops.length - 1]);
+          if (!atEdge) return;
           e.preventDefault();
           e.stopPropagation();
           self._closePopover();

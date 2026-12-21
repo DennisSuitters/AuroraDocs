@@ -457,6 +457,8 @@ export interface AuroraDocsOptions extends AuroraCallbacks {
   ribbon?: boolean | AuroraRibbonOptions;
   /** Remember the active ribbon tab, minimized state, pinned toolbar, theme and toolbar layout per editor id. */
   persistUI?: boolean;
+  /** Emoji tone and recent storage key prefix. */
+  charStoragePrefix?: string;
   /** On phones, auto moves the toolbar below the text. Defaults to 'top'. */
   mobileToolbar?: 'top' | 'bottom' | 'auto';
   /** Show the floating Format action above touch selections. Defaults to true on coarse pointers. */
