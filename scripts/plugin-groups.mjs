@@ -14,7 +14,8 @@ export const GROUPS = [
     name: 'Structure and review',
     about: 'Navigate, outline and annotate the document.',
     plugins: ['toc', 'outline', 'blocks', 'comments', 'track-changes', 'revisions',
-      'version-compare', 'cross-references', 'citations', 'document-index', 'table-of-figures'],
+      'version-compare', 'cross-references', 'citations', 'document-index', 'table-of-figures',
+      'table-of-authorities'],
   },
   {
     name: 'Links and quality',
@@ -28,7 +29,8 @@ export const GROUPS = [
     plugins: ['office-paste', 'spreadsheet-paste', 'class-menu', 'cell-style', 'direction',
       'google-fonts', 'code-lang', 'footnotes', 'math', 'mention', 'markdown', 'docx', 'checklist',
       'merge-fields', 'callouts', 'collapsible', 'chart', 'glossary', 'lorem-ipsum',
-      'code-highlight', 'document-properties', 'special-chars', 'tabs', 'anchors'],
+      'code-highlight', 'document-properties', 'special-chars', 'tabs', 'anchors',
+      'watermark', 'qr-code', 'timeline', 'reading-time', 'text-to-speech', 'sign-off'],
   },
   {
     name: 'Publishing and collaboration',

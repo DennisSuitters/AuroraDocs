@@ -242,7 +242,9 @@
     {
       "name": "link-check",
       "file": "link-check/aurora-link-check.js",
-      "requires": ["content-index"],
+      "requires": [
+        "content-index"
+      ],
       "description": "Check links for broken targets and unsafe schemes.",
       "api": "link-checker-plugin"
     },
@@ -492,7 +494,9 @@
     {
       "name": "gallery",
       "file": "gallery/aurora-gallery.js",
-      "requires": ["content-index"],
+      "requires": [
+        "content-index"
+      ],
       "description": "Pick several media entries and insert them as a captioned gallery.",
       "api": "gallery-plugin"
     },
@@ -509,6 +513,55 @@
       "requires": [],
       "description": "Set page size, margins, headers, footers and page numbers for printing.",
       "api": "print-layout-plugin"
+    },
+    {
+      "name": "watermark",
+      "file": "watermark/aurora-watermark.js",
+      "requires": [],
+      "description": "Add a text watermark such as DRAFT over the editor and the saved document.",
+      "api": "watermark-plugin"
+    },
+    {
+      "name": "qr-code",
+      "file": "qr-code/aurora-qr-code.js",
+      "requires": [],
+      "description": "Make a QR code picture from a link or short text, with no network.",
+      "api": "qr-code-plugin"
+    },
+    {
+      "name": "timeline",
+      "file": "timeline/aurora-timeline.js",
+      "requires": [],
+      "description": "Insert a vertical timeline from dated events.",
+      "api": "timeline-plugin"
+    },
+    {
+      "name": "reading-time",
+      "file": "reading-time/aurora-reading-time.js",
+      "requires": [],
+      "description": "Show an estimated reading time and word count under the editor.",
+      "api": "reading-time-plugin"
+    },
+    {
+      "name": "text-to-speech",
+      "file": "text-to-speech/aurora-text-to-speech.js",
+      "requires": [],
+      "description": "Read the selection or the whole document aloud with the browser speech engine.",
+      "api": "text-to-speech-plugin"
+    },
+    {
+      "name": "sign-off",
+      "file": "sign-off/aurora-sign-off.js",
+      "requires": [],
+      "description": "Insert a signature block with a name, role, date and optional note.",
+      "api": "sign-off-plugin"
+    },
+    {
+      "name": "table-of-authorities",
+      "file": "table-of-authorities/aurora-table-of-authorities.js",
+      "requires": [],
+      "description": "Build a sorted linked table of authorities from citations and marked terms.",
+      "api": "table-of-authorities-plugin"
     }
   ]
 }

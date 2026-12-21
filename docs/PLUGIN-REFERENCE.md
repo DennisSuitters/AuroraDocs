@@ -102,6 +102,13 @@ The Blocks picker is the `snippets` plugin, not the `blocks` plugin: its source 
 | `gallery` | `plugins/gallery/aurora-gallery.js` | `content-index` | `dialogs` |
 | `anchors` | `plugins/anchors/aurora-anchors.js` | — | `dialogs` |
 | `print-layout` | `plugins/print-layout/aurora-print-layout.js` | — | `dialogs` |
+| `watermark` | `plugins/watermark/aurora-watermark.js` | — | — |
+| `qr-code` | `plugins/qr-code/aurora-qr-code.js` | — | — |
+| `timeline` | `plugins/timeline/aurora-timeline.js` | — | — |
+| `reading-time` | `plugins/reading-time/aurora-reading-time.js` | — | — |
+| `text-to-speech` | `plugins/text-to-speech/aurora-text-to-speech.js` | — | — |
+| `sign-off` | `plugins/sign-off/aurora-sign-off.js` | — | — |
+| `table-of-authorities` | `plugins/table-of-authorities/aurora-table-of-authorities.js` | — | — |
 
 The `example` plugin shows the plugin API; `plugins/_template/plugin.js` is the starting skeleton
   described below. Every plugin also has a generated page with a live editor in the catalog
@@ -2204,3 +2211,71 @@ Each finding also has an **Ignore** button. An ignored wording leaves the report
   document changed so the host saves them; it emits `print-layout:change` with `{ config }`.
   `getPlugin('print-layout')` exposes `options()`, `set(values)`, `preview()` and `print()`.
   `preview()` and `print()` apply the current settings before they call the core commands.
+
+## Watermark plugin
+
+`plugins/watermark/aurora-watermark.js` adds **Watermark**, which places a text mark such as DRAFT
+  over the editor and the saved document. The mark is one element at the top of the document, with
+  `contenteditable="false"` and `aria-hidden="true"`; load `plugins/watermark/aurora-watermark.css`
+  where a saved page is shown outside the editor. Options under `pluginOptions.watermark`: `text`
+  (empty by default, so loading the plugin adds no mark), `color` (`#111111`), `size` (72) and
+  `angle` (-30). `getPlugin('watermark')` exposes `set(text, opts)`, `get()` and `clear()`; `set`
+  with an empty text removes the mark, and the state is stored in editor data under `watermark`.
+
+## QR code plugin
+
+`plugins/qr-code/aurora-qr-code.js` adds **QR code**, which turns a link or short text into a QR
+  picture inserted at the caret. The encoder is built in: byte mode, error correction level L and
+  versions 1 to 12, up to 367 bytes of UTF-8 text. The picture is a `data:image/svg+xml;base64`
+  URL, so it needs no network and survives sanitising. The plugin has no options under
+  `pluginOptions`. `getPlugin('qr-code')` exposes `matrix(text)`, `svg(text, opts)`,
+  `dataUrl(text)`, `insert(text, opts)` and `maxBytes`. `insert` accepts `{ caption, size }` and
+  returns the inserted figure or `null` when the text is empty or too long.
+
+## Timeline plugin
+
+`plugins/timeline/aurora-timeline.js` adds **Timeline**, which inserts a vertical list of dated
+  events. The dialog takes one event per line as `Date | Title | Description`, and the description
+  is optional. The saved block uses `ad-timeline`, `ad-timeline-item`, `ad-timeline-date` and
+  `ad-timeline-event-title` with inline sanitised styles. The plugin has no options under
+  `pluginOptions`. `getPlugin('timeline')` exposes `parse(text)` and `insert(events, opts)`;
+  `events` is an array of `{ date, title, body }` objects or strings in the line format, and `opts`
+  accepts `{ heading }`. Up to 50 events are kept.
+
+## Reading time plugin
+
+`plugins/reading-time/aurora-reading-time.js` adds **Reading time**, which shows a badge under the
+  editor with the estimated minutes and word count. The badge is editor chrome and is never saved
+  into the document; the command toggles it. Word counting handles Latin words and CJK characters.
+  Option under `pluginOptions['reading-time']`: `wordsPerMinute` (200). `getPlugin('reading-time')`
+  exposes `stats()`, `show()`, `hide()`, `toggle()`, `visible()` and `refresh()`. `stats()` returns
+  `{ words, characters, minutes, seconds }` for the current document.
+
+## Text to speech plugin
+
+`plugins/text-to-speech/aurora-text-to-speech.js` adds **Read aloud**, which opens a small control
+  panel under the editor with Play, Pause/Resume, Stop and a speed selector. Speech uses the browser
+  Web Speech API; the selection inside the editor is read when there is one, otherwise the whole
+  document. The panel is editor chrome and is never saved. Option under
+  `pluginOptions['text-to-speech']`: `rate` (1, from 0.5 to 2). `getPlugin('text-to-speech')`
+  exposes `open()`, `close()`, `speak(text?)`, `pause()`, `resume()`, `stop()`, `supported()`,
+  `voices()`, `rate()`, `setRate(value)` and `state()`.
+
+## Sign-off plugin
+
+`plugins/sign-off/aurora-sign-off.js` adds **Sign-off**, which inserts a signature block at the
+  caret with a signature line, name, role, date and optional note. The name is required. The block
+  uses `ad-signoff` and inline sanitised styles, so it holds its shape in saved HTML and email
+  output. The plugin has no options under `pluginOptions`. `getPlugin('sign-off')` exposes
+  `insert({ name, role, date, note })`, which returns the inserted element or `null` when the name
+  is empty.
+
+## Table of authorities plugin
+
+`plugins/table-of-authorities/aurora-table-of-authorities.js` adds **Table of authorities**, which
+  collects authorities from marked `span.ad-authority` terms and citations stored on
+  `sup.ad-cite > a[title]`, then builds a sorted linked list at the end of the document. The dialog marks every whole-word use of a term or builds the list. Option under
+  `pluginOptions['table-of-authorities']`: `heading` (default: the localized **Table of
+  Authorities**). `getPlugin('table-of-authorities')` exposes `entries()`, `markAll(term)`,
+  `build()` and `stale()`. Rebuilding replaces the previous list, and `stale()` is true when the
+  document no longer matches the built list.

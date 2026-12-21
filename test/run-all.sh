@@ -443,6 +443,7 @@ run i18n-coverage        node i18n-coverage.mjs
 run plugins-markup       node plugins-markup.mjs
 run plugin-contract      node plugin-contract.mjs
 run plugin-tools         node plugin-tools.mjs
+run new-plugins          node new-plugins.mjs
 run_slow docx-corpus     node docx-corpus.mjs
 run_slow perf-large      node perf-large.mjs
 run mobile               node mobile.mjs

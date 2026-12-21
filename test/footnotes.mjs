@@ -735,17 +735,19 @@ await p.click('section.footnotes li a');
 await p.waitForTimeout(80);
 const backState = await p.evaluate(() => {
   const e = window.auroraEditors.top;
+  const a = e.editable.querySelector('sup.footnote-ref > a');
   const sel = window.getSelection();
   const r = sel.rangeCount ? sel.getRangeAt(0) : null;
   const prev = r && r.startContainer.nodeType === 1 && r.startOffset > 0 ? r.startContainer.childNodes[r.startOffset - 1] : null;
   return {
-    focus: document.activeElement === e.editable,
+    focus: document.activeElement === a,
+    editable: document.activeElement === e.editable,
     collapsed: !!(r && r.collapsed),
     afterRef: !!(prev && prev.nodeName === 'SUP' && /footnote-ref/.test(prev.className)),
     hash: location.hash
   };
 });
-note('the back arrow places the caret after the reference and does not change the URL',
+note('the back arrow focuses the reference and does not change the URL',
   backState.focus && backState.collapsed && backState.afterRef && backState.hash === '',
   JSON.stringify(backState));
 const ctrlJump = await p.evaluate(() => {
@@ -761,11 +763,12 @@ const ctrlJump = await p.evaluate(() => {
   return {
     target: window.__scrolledTo === li,
     id: window.__scrolledTo ? window.__scrolledTo.id : null,
-    prevented: ev.defaultPrevented
+    prevented: ev.defaultPrevented,
+    focused: document.activeElement === li
   };
 });
-note('Ctrl/Cmd+click on a reference scrolls to its note',
-  ctrlJump.target && ctrlJump.id === ns + '-fn-1' && ctrlJump.prevented, JSON.stringify(ctrlJump));
+note('Ctrl/Cmd+click on a reference scrolls to and focuses its note',
+  ctrlJump.target && ctrlJump.id === ns + '-fn-1' && ctrlJump.prevented && ctrlJump.focused, JSON.stringify(ctrlJump));
 
 // Right-clicking a reference offers footnote actions only: link tools stay out of the way.
 const refBox2 = await p.locator('.aurora-editable sup.footnote-ref > a').boundingBox();
@@ -850,6 +853,100 @@ note('two editors on one page get different footnote ids and matching links',
     && twoEditors.refIds1[0] === twoEditors.ns1 + '-fnref-1' && twoEditors.refIds2[0] === twoEditors.ns2 + '-fnref-1'
     && twoEditors.hrefs1[0] === '#' + twoEditors.ids1[0] && twoEditors.hrefs2[0] === '#' + twoEditors.ids2[0],
   JSON.stringify(twoEditors));
+
+// Restored drafts show a hint and a Discard action; duplicate notes keep separate drafts.
+await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  e.setHTML('<p>Draft document.</p>');
+  e.focus();
+  const t = e.editable.querySelector('p').firstChild;
+  const r = document.createRange(); r.setStart(t, t.length); r.collapse(true); e._setSelectionRange(r);
+  const api = e.getPlugin('footnotes');
+  api.insert('Same note');
+  api.insert('Same note');
+  api.edit(1);
+});
+await p.waitForSelector('dialog[open]');
+const restoredHint = await p.evaluate(() => {
+  const d = document.querySelector('dialog[open]');
+  const area = d.querySelector('.aurora-dialog-body textarea');
+  return { value: area.value, described: (area.getAttribute('aria-describedby') || '').split(/\s+/) };
+});
+await p.fill('dialog[open] .aurora-dialog-body textarea', 'First draft');
+await p.click('dialog[open] .aurora-dialog-foot .aurora-secondary');
+await p.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 3000 });
+await p.evaluate(() => window.auroraEditors.top.getPlugin('footnotes').edit(2));
+await p.waitForSelector('dialog[open]');
+await p.fill('dialog[open] .aurora-dialog-body textarea', 'Second draft');
+await p.click('dialog[open] .aurora-dialog-foot .aurora-secondary');
+await p.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 3000 });
+await p.evaluate(() => window.auroraEditors.top.getPlugin('footnotes').edit(2));
+await p.waitForSelector('dialog[open]');
+const draftUi = await p.evaluate(() => {
+  const d = document.querySelector('dialog[open]');
+  const area = d.querySelector('.aurora-dialog-body textarea');
+  const row = d.querySelector('.aurora-footnote-draft');
+  const btn = row ? row.querySelector('button') : null;
+  return {
+    value: area.value,
+    hidden: row ? row.hidden : null,
+    text: row ? row.textContent.trim() : '',
+    button: btn ? btn.textContent.trim() : '',
+    described: (area.getAttribute('aria-describedby') || '').split(/\s+/),
+    rowId: row ? row.id : ''
+  };
+});
+note('a restored draft shows its hint and a Discard action',
+  restoredHint.value === 'Same note' && restoredHint.described.length === 1
+    && draftUi.value === 'Second draft' && draftUi.hidden === false
+    && draftUi.text.includes('Draft restored') && draftUi.button === 'Discard'
+    && draftUi.described.includes(draftUi.rowId),
+  JSON.stringify({ restoredHint, draftUi }));
+await p.click('dialog[open] .aurora-footnote-draft button');
+const discarded = await p.evaluate(() => {
+  const d = document.querySelector('dialog[open]');
+  const area = d.querySelector('.aurora-dialog-body textarea');
+  const row = d.querySelector('.aurora-footnote-draft');
+  return {
+    open: !!d,
+    value: area.value,
+    hidden: row.hidden,
+    described: (area.getAttribute('aria-describedby') || '').split(/\s+/).length,
+    focused: document.activeElement === area
+  };
+});
+note('Discard removes the draft and restores the saved text',
+  discarded.open && discarded.value === 'Same note' && discarded.hidden && discarded.described === 1 && discarded.focused,
+  JSON.stringify(discarded));
+await p.keyboard.press('Escape');
+await p.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 3000 });
+await p.evaluate(() => window.auroraEditors.top.getPlugin('footnotes').edit(1));
+await p.waitForSelector('dialog[open]');
+const firstDraft = await p.evaluate(() => document.querySelector('dialog[open] .aurora-dialog-body textarea').value);
+note('editing one duplicate note leaves the other draft alone',
+  firstDraft === 'First draft', firstDraft);
+await p.keyboard.press('Escape');
+await p.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 3000 });
+await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  e.setHTML('<p>Replacement document.</p>');
+  e.focus();
+  const t = e.editable.querySelector('p').firstChild;
+  const r = document.createRange(); r.setStart(t, t.length); r.collapse(true); e._setSelectionRange(r);
+  const api = e.getPlugin('footnotes');
+  api.insert('Same note');
+  api.edit(1);
+});
+await p.waitForSelector('dialog[open]');
+const replacedDraft = await p.evaluate(() => {
+  const d = document.querySelector('dialog[open]');
+  const area = d.querySelector('.aurora-dialog-body textarea');
+  const row = d.querySelector('.aurora-footnote-draft');
+  return { value: area.value, hidden: row.hidden };
+});
+note('replacing the document clears footnote drafts', replacedDraft.value === 'Same note' && replacedDraft.hidden, JSON.stringify(replacedDraft));
+await p.keyboard.press('Escape');
+await p.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 3000 });
 
 // In read-only mode the footnotes plugin cannot edit and its context entries do not appear.
 await p.evaluate(() => window.auroraEditors.top.setReadOnly(true));

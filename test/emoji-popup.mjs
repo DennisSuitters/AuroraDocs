@@ -141,8 +141,8 @@ const multiWord = await p.evaluate(() => {
     count: pop.querySelector('.aurora-chars-count').textContent.trim()
   };
 });
-note('search matches words in any order and reports the count',
-  multiWord.visible[0] === 'Thumbs up' && /^\d+ matches$/.test(multiWord.count),
+note('search matches words in any order and reports the singular count',
+  multiWord.visible[0] === 'Thumbs up' && multiWord.count === '1 match',
   JSON.stringify(multiWord));
 await p.fill('.aurora-popover .aurora-chars-search', 'star');
 const ranked = await p.evaluate(() => [...document.querySelectorAll('.aurora-popover .aurora-char')]
@@ -268,19 +268,23 @@ note('Shift+Tab from the search field closes the picker and returns focus to its
   !shiftTabClosed.open && shiftTabClosed.focusButton, JSON.stringify(shiftTabClosed));
 await openEmoji();
 await p.waitForSelector('.aurora-popover .aurora-chars');
+const catStops = [];
+for (let i = 0; i < 7; i++) {
+  await p.keyboard.press('Tab');
+  catStops.push(await p.evaluate(() => (document.activeElement ? document.activeElement.textContent.trim() : '')));
+}
 const tabStops = [];
-await p.keyboard.press('Tab');
-tabStops.push(await activeLabel());
-for (let i = 0; i < 5; i++) { await p.keyboard.press('Tab'); tabStops.push(await activeLabel()); }
+for (let i = 0; i < 6; i++) { await p.keyboard.press('Tab'); tabStops.push(await activeLabel()); }
 await p.keyboard.press('Tab');
 const clearFocus = await p.evaluate(() => ({
   text: document.activeElement ? document.activeElement.textContent.trim() : '',
   cls: document.activeElement ? document.activeElement.className : ''
 }));
-note('Tab reaches every skin-tone button and the Clear button',
-  tabStops[0] === 'Skin tone: Default' && tabStops[5] === 'Skin tone: Dark'
+note('Tab reaches every category chip, skin-tone button and the Clear button',
+  catStops.join('|') === 'All|Faces|Hands|Nature|Food|Objects|Symbols'
+    && tabStops[0] === 'Skin tone: Default' && tabStops[5] === 'Skin tone: Dark'
     && clearFocus.text === 'Clear' && /aurora-chars-clear/.test(clearFocus.cls),
-  JSON.stringify({ tabStops, clearFocus }));
+  JSON.stringify({ catStops, tabStops, clearFocus }));
 await closeEmoji();
 
 await openEmoji();
@@ -433,8 +437,76 @@ const germanSearch = await p.evaluate(() => {
 });
 note('German keywords find emoji and newer emoji are present',
   germanSearch.matches.includes('Grinsendes Gesicht') && germanSearch.newer.length === 3, JSON.stringify(germanSearch));
+await p.fill('.aurora-popover .aurora-chars-search', 'lachelndes');
+const accentSearch = await p.evaluate(() => [...document.querySelectorAll('.aurora-popover .aurora-char')]
+  .filter((b) => !b.hidden).map((b) => b.getAttribute('aria-label')));
+await p.fill('.aurora-popover .aurora-chars-search', 'lache\u0308lndes');
+const decomposedSearch = await p.evaluate(() => [...document.querySelectorAll('.aurora-popover .aurora-char')]
+  .filter((b) => !b.hidden).map((b) => b.getAttribute('aria-label')));
+note('emoji search ignores accents in composed and decomposed input',
+  accentSearch.includes('Lächelndes Gesicht mit Herzaugen') && decomposedSearch.includes('Lächelndes Gesicht mit Herzaugen'),
+  JSON.stringify({ accentSearch: accentSearch.slice(0, 3), decomposedSearch: decomposedSearch.slice(0, 3) }));
 await p.fill('.aurora-popover .aurora-chars-search', '');
 await p.evaluate(() => { window.auroraEditors.top.options.lang = 'en'; });
+await closeEmoji();
+
+// Shortcodes and category filters narrow the emoji list.
+await openEmoji();
+await p.waitForSelector('.aurora-popover .aurora-chars');
+await p.fill('.aurora-popover .aurora-chars-search', ':thumbs_up:');
+const shortcode = await p.evaluate(() => {
+  const pop = document.querySelector('.aurora-popover');
+  return {
+    visible: [...pop.querySelectorAll('.aurora-char')].filter((b) => !b.hidden).map((b) => b.getAttribute('aria-label')),
+    count: pop.querySelector('.aurora-chars-count').textContent.trim()
+  };
+});
+note('emoji search accepts shortcodes such as :thumbs_up:',
+  shortcode.visible[0] === 'Thumbs up' && /^\d+ match(?:es)?$/.test(shortcode.count),
+  JSON.stringify(shortcode));
+await p.fill('.aurora-popover .aurora-chars-search', ':smile:');
+const smileCode = await p.evaluate(() => [...document.querySelectorAll('.aurora-popover .aurora-char')]
+  .filter((b) => !b.hidden).map((b) => b.getAttribute('aria-label')));
+note('emoji shortcodes with words rank matching names and keywords',
+  smileCode.includes('Grinning face') && smileCode.includes('Smiling face with smiling eyes'),
+  smileCode.slice(0, 5).join(' | '));
+await p.fill('.aurora-popover .aurora-chars-search', '');
+const category = await p.evaluate(() => {
+  const pop = document.querySelector('.aurora-popover');
+  const buttons = [...pop.querySelectorAll('.aurora-chars-cat')];
+  const faces = buttons.find((b) => b.textContent.trim() === 'Faces');
+  faces.click();
+  return {
+    labels: buttons.map((b) => b.textContent.trim()),
+    pressed: buttons.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent.trim()),
+    group: pop.querySelector('.aurora-chars-cats').getAttribute('aria-label'),
+    visible: [...pop.querySelectorAll('.aurora-char')].filter((b) => !b.hidden).map((b) => b.getAttribute('aria-label')),
+    specialHidden: [...pop.querySelectorAll('.aurora-chars-group')].some((g) => g.hidden && g.textContent.includes('Special characters')),
+    count: pop.querySelector('.aurora-chars-count').textContent.trim(),
+    searchFocused: document.activeElement === pop.querySelector('.aurora-chars-search')
+  };
+});
+note('category filters show one emoji group and update the match count',
+  category.labels.join('|') === 'All|Faces|Hands|Nature|Food|Objects|Symbols'
+    && category.pressed.join('|') === 'Faces' && category.group === 'Categories'
+    && category.visible.includes('Grinning face') && !category.visible.includes('Thumbs up')
+    && category.specialHidden && /^\d+ match(?:es)?$/.test(category.count) && category.searchFocused,
+  JSON.stringify(category));
+const catReset = await p.evaluate(() => {
+  const pop = document.querySelector('.aurora-popover');
+  const special = [...pop.querySelectorAll('.aurora-char')].filter((b) => !b.hidden)
+    .filter((b) => b.getAttribute('aria-label') === 'En dash').length;
+  pop.querySelector('.aurora-chars-cat[data-cat="all"]').click();
+  return {
+    buttons: [...pop.querySelectorAll('.aurora-char')].filter((b) => !b.hidden).length,
+    special: special,
+    count: pop.querySelector('.aurora-chars-count').textContent.trim(),
+    allPressed: pop.querySelector('.aurora-chars-cat[data-cat="all"]').getAttribute('aria-pressed')
+  };
+});
+note('All restores every emoji and symbol',
+  catReset.buttons === 250 && catReset.special === 0 && catReset.count === '' && catReset.allPressed === 'true',
+  JSON.stringify(catReset));
 await closeEmoji();
 
 // Skin tones: one labelled group of six choices; tone-capable emoji change, other characters stay.
@@ -582,7 +654,7 @@ const undone = await p.evaluate(() => {
 });
 note('Undo clear restores the recent group and keeps the active search count',
   undone.groups.includes('Recently used') && undone.stored !== null && undone.undoHidden
-    && undone.searchFocused && undone.count === searchCount && /^\d+ matches$/.test(undone.count),
+    && undone.searchFocused && undone.count === searchCount && /^\d+ match(?:es)?$/.test(undone.count),
   JSON.stringify({ searchCount, undone }));
 await p.fill('.aurora-popover .aurora-chars-search', '');
 await p.evaluate(() => {
@@ -593,15 +665,57 @@ const recentBefore = await p.evaluate(() => JSON.parse(localStorage.getItem('aur
 await p.keyboard.press('Delete');
 const oneRemoved = await p.evaluate(() => {
   const pop = document.querySelector('.aurora-popover');
+  const undo = pop.querySelector('.aurora-chars-undo');
   return {
     stored: JSON.parse(localStorage.getItem('auroradocs.recent-chars') || '[]'),
-    recentCount: pop.querySelectorAll('.aurora-char-recent').length
+    recentCount: pop.querySelectorAll('.aurora-char-recent').length,
+    focusedRecent: !!(document.activeElement && document.activeElement.classList.contains('aurora-char-recent')),
+    focusedLabel: document.activeElement ? document.activeElement.getAttribute('aria-label') : '',
+    status: pop.querySelector('.aurora-chars-status').textContent,
+    undoVisible: undo ? !undo.hidden : false
   };
 });
-note('Delete removes one recent item and saves the shorter list',
+note('Delete removes one recent item, keeps focus on the next item and announces it',
   recentBefore.length === 2 && oneRemoved.stored.length === 1 && oneRemoved.recentCount === 1
-    && oneRemoved.stored[0] === recentBefore[0],
+    && oneRemoved.stored[0] === recentBefore[0] && oneRemoved.focusedRecent
+    && oneRemoved.focusedLabel === 'Thumbs up' && /removed/.test(oneRemoved.status) && oneRemoved.undoVisible,
   JSON.stringify({ recentBefore, oneRemoved }));
+const removeUndone = await p.evaluate(() => {
+  const pop = document.querySelector('.aurora-popover');
+  pop.querySelector('.aurora-chars-undo').click();
+  return {
+    stored: JSON.parse(localStorage.getItem('auroradocs.recent-chars') || '[]'),
+    recent: [...pop.querySelectorAll('.aurora-char-recent')].map((b) => b.getAttribute('aria-label')),
+    undoHidden: pop.querySelector('.aurora-chars-undo').hidden,
+    searchFocused: document.activeElement === pop.querySelector('.aurora-chars-search')
+  };
+});
+note('Undo restores a removed recent item at its old position',
+  removeUndone.stored.join('|') === recentBefore.join('|')
+    && removeUndone.recent.join('|') === 'Thumbs up|Party popper' && removeUndone.undoHidden && removeUndone.searchFocused,
+  JSON.stringify({ recentBefore, removeUndone }));
+const touchRemove = await p.evaluate(() => {
+  const pop = document.querySelector('.aurora-popover');
+  const toggle = pop.querySelector('.aurora-chars-remove');
+  toggle.click();
+  const pressed = toggle.getAttribute('aria-pressed');
+  const first = pop.querySelector('.aurora-char-recent');
+  const label = first.getAttribute('aria-label');
+  first.click();
+  return {
+    pressed,
+    label,
+    stored: JSON.parse(localStorage.getItem('auroradocs.recent-chars') || '[]'),
+    recent: [...pop.querySelectorAll('.aurora-char-recent')].map((b) => b.getAttribute('aria-label')),
+    stillMode: toggle.getAttribute('aria-pressed'),
+    focusedRecent: !!(document.activeElement && document.activeElement.classList.contains('aurora-char-recent'))
+  };
+});
+note('the Remove toggle lets a touch user remove one recent item and keeps focus',
+  touchRemove.pressed === 'true' && touchRemove.label === 'Thumbs up'
+    && touchRemove.stored.join('|') === '🎉' && touchRemove.recent.join('|') === 'Party popper'
+    && touchRemove.stillMode === 'true' && touchRemove.focusedRecent,
+  JSON.stringify(touchRemove));
 await closeEmoji();
 
 // A host can keep the tone and recent list under its own storage prefix.
@@ -639,6 +753,44 @@ await p.evaluate(() => {
   localStorage.removeItem('test-prefix.emoji-tone');
   localStorage.removeItem('test-prefix.recent-chars');
   window.auroraEditors.top.options.charStoragePrefix = 'auroradocs';
+});
+
+// An empty or false prefix keeps the tone and recent list in memory and writes no storage keys.
+await p.evaluate(() => {
+  localStorage.removeItem('auroradocs.emoji-tone');
+  localStorage.removeItem('auroradocs.recent-chars');
+  const e = window.auroraEditors.top;
+  e.options.charStoragePrefix = '';
+  e._charRecent = [];
+  e._charTone = undefined;
+});
+await openEmoji();
+await p.waitForSelector('.aurora-popover .aurora-chars');
+await p.click('.aurora-popover .aurora-chars-tone button[aria-label="Skin tone: Light"]');
+await p.fill('.aurora-popover .aurora-chars-search', 'party');
+await p.click('.aurora-popover .aurora-char:not(.aurora-char-recent)[aria-label="Party popper"]');
+await p.waitForFunction(() => !document.querySelector('.aurora-popover'), null, { timeout: 3000 });
+const noStore = await p.evaluate(() => ({
+  tone: localStorage.getItem('auroradocs.emoji-tone'),
+  recent: localStorage.getItem('auroradocs.recent-chars')
+}));
+await openEmoji();
+await p.waitForSelector('.aurora-popover .aurora-chars');
+const memoryOnly = await p.evaluate(() => {
+  const pop = document.querySelector('.aurora-popover');
+  return {
+    tone: pop.querySelector('.aurora-chars-tone button[aria-label="Skin tone: Light"]').getAttribute('aria-pressed'),
+    recent: pop.querySelector('.aurora-char-recent') ? pop.querySelector('.aurora-char-recent').getAttribute('aria-label') : ''
+  };
+});
+note('an empty storage prefix writes no keys and keeps tone and recent items in memory',
+  noStore.tone === null && noStore.recent === null && memoryOnly.tone === 'true' && memoryOnly.recent === 'Party popper',
+  JSON.stringify({ noStore, memoryOnly }));
+await closeEmoji();
+await p.evaluate(() => {
+  window.auroraEditors.top.options.charStoragePrefix = 'auroradocs';
+  window.auroraEditors.top._charRecent = [];
+  window.auroraEditors.top._charTone = undefined;
 });
 
 // A touch screen gets 16px search text (no input zoom), six columns and 44px targets.

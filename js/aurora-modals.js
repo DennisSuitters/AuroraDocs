@@ -345,6 +345,20 @@
   function button(kind, text) {
     return make('button', { type: 'button', class: kind === 'primary' ? 'aurora-primary' : 'aurora-secondary', text: text });
   }
+  function clean(value, limit) {
+    var out = String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+    return limit ? out.slice(0, limit) : out;
+  }
+  function hint(text) {
+    return make('p', { class: 'aurora-field-hint', text: text == null ? '' : text });
+  }
+  function focus(control, select) {
+    setTimeout(function () {
+      if (!control) return;
+      control.focus();
+      if (select && control.select) control.select();
+    }, 0);
+  }
 
   /**
    * The plugin kit. A plugin dialog needs the same few pieces as a built-in one, and copying them
@@ -359,6 +373,9 @@
    *   AuroraDocs.dialog.select(options, attrs, v)  a select from [value, text] pairs, set to v
    *   AuroraDocs.dialog.button(kind, text)         a primary or secondary button
    *   AuroraDocs.dialog.foot(api, text, run)       the cancel button and the primary button
+   *   AuroraDocs.dialog.clean(value, limit?)       collapsed, trimmed text, optionally cut short
+   *   AuroraDocs.dialog.hint(text)                 a field hint paragraph
+   *   AuroraDocs.dialog.focus(control, select?)    focuses a control after the dialog opens
    */
   AuroraDocs.dialog = {
     escape: escape,
@@ -368,7 +385,10 @@
     option: option,
     select: select,
     button: button,
-    foot: footButtons
+    foot: footButtons,
+    clean: clean,
+    hint: hint,
+    focus: focus
   };
 
   /* ---------- image modal (figure + figcaption) ---------- */
