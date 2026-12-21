@@ -68,9 +68,11 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       var lastTexts = [];
       var lastHeading = null;
       var prefix = ed.ns;
-      // Unsaved edits are keyed by the note's saved text and duplicate count, so a DOM rebuild or
-      // history restore keeps them with the right note.
+      // Unsaved edits are keyed by a stable per-reference id. The id follows an anchor while it
+      // stays in the DOM and returns across history snapshots by position or saved text.
       var drafts = {};
+      var lastNotes = [];
+      var idSeq = 0;
       var segmenter = null;
       try {
         if (window.Intl && window.Intl.Segmenter) segmenter = new window.Intl.Segmenter(undefined, { granularity: 'grapheme' });
@@ -111,14 +113,47 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         return text.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, '_').length;
       }
 
+      /** Gives every reference a stable id and carries ids across history rebuilds. */
+      function syncIds(list) {
+        var old = lastNotes || [];
+        var used = {};
+        list.forEach(function (a) {
+          var carried = a._fnDraftId || a.getAttribute('data-aurora-fn-id');
+          if (carried && !used[carried]) { a._fnDraftId = carried; used[carried] = true; }
+        });
+        if (old.length === list.length) {
+          list.forEach(function (a, i) {
+            if (!a._fnDraftId && old[i] && !used[old[i].id]) {
+              a._fnDraftId = old[i].id;
+              used[old[i].id] = true;
+            }
+          });
+        }
+        list.forEach(function (a) {
+          if (!a._fnDraftId) {
+            var text = a.getAttribute('data-note') || '';
+            for (var i = 0; i < old.length; i++) {
+              if (!used[old[i].id] && old[i].text === text) {
+                a._fnDraftId = old[i].id;
+                used[old[i].id] = true;
+                break;
+              }
+            }
+          }
+          if (!a._fnDraftId) a._fnDraftId = 'fn' + (++idSeq);
+          // Runtime-only marker: the sanitiser strips it from saved HTML, while history snapshots
+          // keep it, so undo restores each draft to its exact note even among duplicate texts.
+          a.setAttribute('data-aurora-fn-id', a._fnDraftId);
+        });
+        lastNotes = list.map(function (a) {
+          return { text: a.getAttribute('data-note') || '', id: a._fnDraftId };
+        });
+      }
       function noteKey(a) {
         var list = refs();
-        var idx = list.indexOf(a);
-        if (idx < 0) return null;
-        var text = a.getAttribute('data-note') || '';
-        var seen = 0;
-        for (var i = 0; i < idx; i++) if ((list[i].getAttribute('data-note') || '') === text) seen++;
-        return seen + '\u0000' + text;
+        if (list.indexOf(a) < 0) return null;
+        syncIds(list);
+        return a._fnDraftId;
       }
       function draftFor(key) {
         return key !== null && Object.prototype.hasOwnProperty.call(drafts, key) ? drafts[key] : undefined;
@@ -138,6 +173,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       /** Rebuilds the numbering and the notes section from the references. */
       function renumber() {
         var list = refs();
+        syncIds(list);
         var heading = cfg.heading || t('footnoteHeading');
         var texts = list.map(function (a) { return a.getAttribute('data-note') || ''; });
         var sections = Array.prototype.slice.call(ed.editable.querySelectorAll('section.footnotes'));
@@ -154,6 +190,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           var n = i + 1;
           a.textContent = String(n);
           a.id = prefix + '-fnref-' + n;
+          a.tabIndex = -1;
           a.setAttribute('href', '#' + prefix + '-fn-' + n);
           a.setAttribute('aria-label', t('footnoteRef', { n: n }));
         });
@@ -296,17 +333,19 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         return idx < 0 ? null : (refs()[idx] || null);
       }
 
-      /** Puts the caret after a reference and scrolls it into view. */
+      /** Puts the caret after a reference, focuses the reference and scrolls it into view. */
       function jumpToRef(a) {
         if (!a) return;
         var sup = a.parentNode;
-        if (ed.editable.focus) {
-          try { ed.editable.focus({ preventScroll: true }); } catch (err) { ed.editable.focus(); }
-        }
         var after = document.createRange();
         after.setStartAfter(sup);
         after.collapse(true);
         if (ed._setSelectionRange) ed._setSelectionRange(after);
+        if (a.focus) {
+          try { a.focus({ preventScroll: true }); } catch (err) { a.focus(); }
+        } else if (ed.editable.focus) {
+          ed.editable.focus();
+        }
         if (a.scrollIntoView) a.scrollIntoView({ block: 'nearest' });
         else if (sup && sup.scrollIntoView) sup.scrollIntoView({ block: 'nearest' });
       }
@@ -351,7 +390,12 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
               var sec = ed.editable.querySelector('section.footnotes');
               var ol = sec && sec.querySelector('ol');
               var item = idx >= 0 && ol ? ol.children[idx] : null;
-              if (item && item.scrollIntoView) item.scrollIntoView({ block: 'nearest' });
+              if (item) {
+                if (item.focus) {
+                  try { item.focus({ preventScroll: true }); } catch (err) { item.focus(); }
+                }
+                if (item.scrollIntoView) item.scrollIntoView({ block: 'nearest' });
+              }
             }
             return;
           }
@@ -393,6 +437,27 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         field.value = target ? (draft !== undefined ? draft : savedText) : clean(dlg.opts && dlg.opts.initialText);
         var wrap = kit.field(t('footnoteAsk'), field);
         dlg.body.appendChild(wrap);
+        var draftRow = document.createElement('div');
+        draftRow.id = ed.ns + '-footnote-draft';
+        draftRow.className = 'aurora-footnote-draft';
+        draftRow.hidden = true;
+        var draftMsg = document.createElement('span');
+        draftMsg.textContent = t('draftRestored');
+        var discardBtn = kit.button('secondary', t('draftDiscard'));
+        discardBtn.className += ' aurora-footnote-discard';
+        discardBtn.addEventListener('click', function () {
+          if (!target) return;
+          dropDraft(targetKey);
+          field.value = savedText;
+          clearError();
+          updateCount();
+          syncDraft();
+          live.textContent = t('draftDiscarded');
+          field.focus();
+        });
+        draftRow.appendChild(draftMsg);
+        draftRow.appendChild(discardBtn);
+        dlg.body.appendChild(draftRow);
         var live = document.createElement('p');
         live.className = 'aurora-sr-only';
         live.setAttribute('role', 'status');
@@ -408,7 +473,16 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         error.hidden = true;
         error.setAttribute('role', 'alert');
         wrap.appendChild(error);
-        field.setAttribute('aria-describedby', hint.id);
+        function syncDescribed() {
+          var ids = [hint.id];
+          if (!draftRow.hidden) ids.push(draftRow.id);
+          if (!error.hidden) ids.push(error.id);
+          field.setAttribute('aria-describedby', ids.join(' '));
+        }
+        function syncDraft() {
+          draftRow.hidden = !(target && draftFor(targetKey) !== undefined);
+          syncDescribed();
+        }
         function updateCount() {
           var len = charCount(clean(field.value));
           var left = cfg.maxLength - len;
@@ -421,16 +495,18 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           error.hidden = false;
           field.setAttribute('aria-invalid', 'true');
           field.setAttribute('aria-errormessage', error.id);
-          field.setAttribute('aria-describedby', hint.id + ' ' + error.id);
+          syncDescribed();
           field.focus();
         }
         function clearError() {
           error.hidden = true;
           field.removeAttribute('aria-invalid');
           field.removeAttribute('aria-errormessage');
-          field.setAttribute('aria-describedby', hint.id);
+          syncDescribed();
         }
         updateCount();
+        syncDraft();
+        if (target && draft !== undefined) live.textContent = t('draftRestored');
         function submit() {
           var text = clean(field.value);
           if (!text) { showError(t('footnoteEmpty')); return; }
@@ -461,7 +537,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         field.addEventListener('input', function () {
           clearError();
           updateCount();
-          if (target) saveDraft(targetKey, field.value, savedText);
+          if (target) { saveDraft(targetKey, field.value, savedText); syncDraft(); }
         });
         field.addEventListener('keydown', function (event) {
           if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
@@ -495,6 +571,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             field.value = nextDraft !== undefined ? nextDraft : savedText;
             clearError();
             updateCount();
+            syncDraft();
             syncNav();
             live.textContent = title;
             field.focus();
@@ -545,6 +622,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
       // Keep numbering right after any edit, including edits made elsewhere in the text.
       var pending = false;
+      ed.on('contentload', function () { drafts = {}; lastNotes = []; });
       ed.on('change', function () {
         if (pending) return;
         pending = true;

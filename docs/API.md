@@ -438,6 +438,7 @@ Subscribe with `editor.on(name, fn)` and remove with `editor.off(name, fn)`. Lis
 | --- | --- | --- |
 | `ready` | editor | The editor has been built. |
 | `change` | `{ html }` | The content changes. |
+| `contentload` | `{ html }` | `setHTML()` replaces the document content. History undo and redo do not fire it. |
 | `state` | `{ dirty }` | The dirty state changes. |
 | `save` | `{ html, response? }` | A save succeeds. Fired from `save()`, after the POST or the immediate resolve. |
 | `saveconflict` | `{ status, etag, html, response? }` | A save lost its `If-Match` precondition (`412`). |

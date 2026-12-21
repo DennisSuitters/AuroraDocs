@@ -802,13 +802,13 @@
       "contentFiles": [],
       "source": {
         "name": "footnotes/aurora-footnotes.js",
-        "bytes": 23906,
-        "sha256": "70a7e5ba7ede51910193828c1fb1c8cd50495be5372be0352653f32ccd0aac34"
+        "bytes": 26937,
+        "sha256": "49005a6eef5dfdb4aa12e1a84a18f74d33ebf54d42e680fd32b382a8e53bec6e"
       },
       "min": {
         "name": "footnotes/aurora-footnotes.min.js",
-        "bytes": 11481,
-        "sha256": "49b2a09670160bbb5a041ad3c6c3fef1c3408b553390efbbf1ed3b42ea06069b"
+        "bytes": 12693,
+        "sha256": "a0092e4dfa3898b838fc534a6fb1834ba153f9bc59dc816420f9b9b195a6f798"
       }
     },
     {
@@ -1555,6 +1555,139 @@
         "name": "print-layout/aurora-print-layout.min.js",
         "bytes": 8925,
         "sha256": "10e91fa9867dd9db08e6b6660acff742a6632dc5830bd598a8fa207ebd7409c5"
+      }
+    },
+    {
+      "name": "watermark",
+      "kind": "plugin",
+      "description": "Add a text watermark such as DRAFT over the editor and the saved document.",
+      "api": "watermark-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "watermark/aurora-watermark.js",
+        "bytes": 7701,
+        "sha256": "061bf6031d3ef69d0cd8749b2434cb546b1b4ac1770b1337dba7b2a6445c9483"
+      },
+      "min": {
+        "name": "watermark/aurora-watermark.min.js",
+        "bytes": 4135,
+        "sha256": "ffde6c8383a25c2ad55a4f6c9b5157f7376087403dc40263e9dd56031d494a5f"
+      }
+    },
+    {
+      "name": "qr-code",
+      "kind": "plugin",
+      "description": "Make a QR code picture from a link or short text, with no network.",
+      "api": "qr-code-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "qr-code/aurora-qr-code.js",
+        "bytes": 15047,
+        "sha256": "c1dbfec4990ce512df2ae9a5fcc4aabbde8bd33223d58e3f4de0b58eaec420f9"
+      },
+      "min": {
+        "name": "qr-code/aurora-qr-code.min.js",
+        "bytes": 7407,
+        "sha256": "d7fbd7c6a1d1c9017a5704ead10a47edc091fab29190a44f90f34837377d7669"
+      }
+    },
+    {
+      "name": "timeline",
+      "kind": "plugin",
+      "description": "Insert a vertical timeline from dated events.",
+      "api": "timeline-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "timeline/aurora-timeline.js",
+        "bytes": 7319,
+        "sha256": "d44f5c3dcd061552175256f26aa6355abb34bc1b6e754330192f368372cb51ff"
+      },
+      "min": {
+        "name": "timeline/aurora-timeline.min.js",
+        "bytes": 4113,
+        "sha256": "75952705ccf76c2b713fd86aa9b0556edc8f599c8ddfd27bdd9dcfe2219f8cb3"
+      }
+    },
+    {
+      "name": "reading-time",
+      "kind": "plugin",
+      "description": "Show an estimated reading time and word count under the editor.",
+      "api": "reading-time-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "reading-time/aurora-reading-time.js",
+        "bytes": 5143,
+        "sha256": "9fbde04181b1b46ad8abda6014e64b3f471011359e152c3c74d6bceff1f6e51a"
+      },
+      "min": {
+        "name": "reading-time/aurora-reading-time.min.js",
+        "bytes": 2654,
+        "sha256": "3814728c8593bb0675705df6efe4ae006fbc1c191d19b1ce692b0c2076d00c37"
+      }
+    },
+    {
+      "name": "text-to-speech",
+      "kind": "plugin",
+      "description": "Read the selection or the whole document aloud with the browser speech engine.",
+      "api": "text-to-speech-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "text-to-speech/aurora-text-to-speech.js",
+        "bytes": 9143,
+        "sha256": "2c723eb7661190596f3aabbe981a43454ca4cd1252526e43109b270ef9927742"
+      },
+      "min": {
+        "name": "text-to-speech/aurora-text-to-speech.min.js",
+        "bytes": 4484,
+        "sha256": "218103893b29787fe1fe24aaa5c28038d13757f722737a8a8b9f655f3826520a"
+      }
+    },
+    {
+      "name": "sign-off",
+      "kind": "plugin",
+      "description": "Insert a signature block with a name, role, date and optional note.",
+      "api": "sign-off-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "sign-off/aurora-sign-off.js",
+        "bytes": 5426,
+        "sha256": "98144b993b81a7d9733dc315c51bf0083f06bf65e84b07f5e22f2bf2764ac150"
+      },
+      "min": {
+        "name": "sign-off/aurora-sign-off.min.js",
+        "bytes": 3084,
+        "sha256": "5a99f66fbf6e3e96d0f49c7cc81258e33a79aa4f2ed9e0db37544c68ca50330a"
+      }
+    },
+    {
+      "name": "table-of-authorities",
+      "kind": "plugin",
+      "description": "Build a sorted linked table of authorities from citations and marked terms.",
+      "api": "table-of-authorities-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "table-of-authorities/aurora-table-of-authorities.js",
+        "bytes": 13881,
+        "sha256": "f36954cec521a1fc6316d2bbe17bc65d8364418f5acaef97a419fbe8bffd9f22"
+      },
+      "min": {
+        "name": "table-of-authorities/aurora-table-of-authorities.min.js",
+        "bytes": 7295,
+        "sha256": "c16cc6a9e1964e1e499fc69dc8bfe33e6d5f0196252f3212b6b4283c137f8515"
       }
     }
   ]

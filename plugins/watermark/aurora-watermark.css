@@ -1,0 +1,10 @@
+/* Watermark for a published page. The editor carries the same rules scoped to .aurora-editable
+   in dist/auroradocs.css; load this file where saved HTML is shown outside the editor. */
+.ad-watermark {
+  position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center;
+  overflow: hidden; pointer-events: none; user-select: none; opacity: .14;
+}
+.ad-watermark-text {
+  display: block; font-family: sans-serif; font-weight: 700; line-height: 1.1;
+  letter-spacing: .04em; white-space: nowrap; color: inherit;
+}

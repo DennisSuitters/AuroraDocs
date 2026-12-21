@@ -103,7 +103,8 @@ const publishedCopy = (css) => readRules(styleRules(css), (selectors) => selecto
 // rules in the core stylesheet belong to each one.
 const CONTENT_STYLESHEETS = [
   'plugins/tabs/aurora-tabs.css',
-  'plugins/gallery/aurora-gallery.css'
+  'plugins/gallery/aurora-gallery.css',
+  'plugins/watermark/aurora-watermark.css'
 ];
 const plugins = CONTENT_STYLESHEETS.map((file) => {
   const published = publishedCopy(fs.readFileSync(path.join(ROOT, file), 'utf8'));

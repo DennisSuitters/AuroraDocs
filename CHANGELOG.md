@@ -8,6 +8,7 @@ First complete version. A plain JavaScript WYSIWYG editor with no `document.exec
 isolated instances, and a plugin API. Built up in these areas:
 
 ### Editing
+- Seven writing and reading plugins join the set: **watermark** for an overlay mark saved with the document, **qr-code** for an offline QR picture, **timeline** for dated events, **reading-time** for a live badge under the editor, **text-to-speech** for read-aloud controls, **sign-off** for a signature block, and **table-of-authorities** for a sorted linked list of marked authorities and citations. Each ships English and German strings, docs, a live demo, types and generated package entries; the full bundle carries them.
 - The five new authoring dialogs and their plugin output are checked at desktop width, in right-to-left pages, in the dark and high-contrast themes, at 360 px, in print and with the keyboard, with axe scans. The seven new plugins are also checked through the browser, Node and PHP cleaners, the email export, the EPUB and ODT archives, a real Chromium print PDF, and Firefox and WebKit. The invalid `:::highlight(aurora-search-1)` selector is fixed, the print preview carries the page base URL and tab and gallery styles, the print output lays the document out into pages so Chrome shows `Page N of M` on every page (with `pageSize: 'auto'` pages using A4 because browsers do not expose their default paper size), Firefox and WebKit checks verify the print preview page boxes, repeated headers, page numbers and automatic pagination, the preview has no inline script and runs under the documented Content Security Policy, the print dialog keeps first-page and even-page overrides it does not show, and the ebook export fetches relative pictures in folders.
 - Seven authoring plugins join the set: **special-chars** for a searchable symbol picker, **tabs** for script-free tabbed panels, **document-index** for a linked back-of-book index, **table-of-figures** for a linked list of figures and tables, **gallery** for multi-image captions, **anchors** for jump targets and links, and **print-layout** for page size, margins, headers, footers and page numbers. Each ships English and German strings, docs, a live demo and generated package entries; the full bundle carries them.
 - The toast split is checked end to end: `AURORA_TOASTS` works for the core build, CSS copy, type check, static export and both dev servers, and an invalid path fails clearly. `AuroraToasts` has its own git repository, CI, package check and LICENSE; the published unminified stylesheet imports a local toast copy; and `npm run toasts:export` prepares the `/AuroraToasts/` mount for static hosts.
@@ -1747,8 +1748,8 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `index.d.ts` declares the options, every documented method, the built-in events and the plugin
   API. `package.json` gains `types`, an `exports` map, `unpkg`/`jsdelivr`, `homepage` and `author`;
   `test/types.mjs` compiles a usage fixture with `tsc --strict`.
-- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (104.2 KB
-  gzip against 108.8 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (268.9 KB
+- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (105.3 KB
+  gzip against 109.9 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (280.4 KB
   gzip). Both ship readable twins and source maps, and `build-min.mjs --check` covers all 39
   outputs. `test/build-variants.mjs` loads each bundle alone.
 - `AuroraDocs.loadPlugins(names, opts)` reads `plugins/manifest.json`, resolves `requires` and

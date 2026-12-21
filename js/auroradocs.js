@@ -212,6 +212,10 @@
     emojiRecent: 'Recently used',
     emojiClear: 'Clear',
     emojiNoResults: 'No matches',
+    matchOne: '{n} match',
+    emojiAll: 'All', emojiFaces: 'Faces', emojiHands: 'Hands', emojiNature: 'Nature',
+    emojiFood: 'Food', emojiObjects: 'Objects', emojiSymbols: 'Symbols',
+    emojiCategories: 'Categories', emojiRemoved: '{name} removed', emojiCleared: 'Recent characters cleared',
     emojiTone: 'Skin tone',
     emojiToneDefault: 'Default',
     emojiToneLight: 'Light',
@@ -267,7 +271,7 @@
     selectionToolbar: true,     // a small floating format bar above a text selection, on a touch or a fine pointer
     contextualTools: true,      // a small table/link bar above the caret while it is inside one
     persistUI: false,           // remember the active ribbon tab, minimized state, pinned toolbar and toolbar layout per editor id
-    charStoragePrefix: 'auroradocs', // prefix for the emoji skin-tone and recent-character storage keys
+    charStoragePrefix: 'auroradocs', // prefix for the emoji skin-tone and recent-character storage keys; '' or false keeps them in memory only
     mobileToolbar: 'top',       // 'top' | 'bottom' | 'auto': on phones, auto moves the toolbar below the text
     touchSelection: true,       // on a coarse pointer, a floating Format action above a selection opens the context menu as a bottom sheet
     toasts: false,              // true, or { position: 'bottom-right', max: 4, timeOut: 4000 }: notify() messages appear as corner toasts (the Toastr style) instead of the status bar
@@ -2224,6 +2228,7 @@
     // Keep the picture count in step with replaced content, so the next edit still sweeps frames.
     this._imgCount = this.editable.querySelectorAll('img').length;
     this.afterEdit();
+    this.emit('contentload', { html: html });
     return this;
   };
 

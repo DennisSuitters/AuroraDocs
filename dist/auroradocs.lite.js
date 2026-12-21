@@ -221,6 +221,10 @@
     emojiRecent: 'Recently used',
     emojiClear: 'Clear',
     emojiNoResults: 'No matches',
+    matchOne: '{n} match',
+    emojiAll: 'All', emojiFaces: 'Faces', emojiHands: 'Hands', emojiNature: 'Nature',
+    emojiFood: 'Food', emojiObjects: 'Objects', emojiSymbols: 'Symbols',
+    emojiCategories: 'Categories', emojiRemoved: '{name} removed', emojiCleared: 'Recent characters cleared',
     emojiTone: 'Skin tone',
     emojiToneDefault: 'Default',
     emojiToneLight: 'Light',
@@ -276,7 +280,7 @@
     selectionToolbar: true,     // a small floating format bar above a text selection, on a touch or a fine pointer
     contextualTools: true,      // a small table/link bar above the caret while it is inside one
     persistUI: false,           // remember the active ribbon tab, minimized state, pinned toolbar and toolbar layout per editor id
-    charStoragePrefix: 'auroradocs', // prefix for the emoji skin-tone and recent-character storage keys
+    charStoragePrefix: 'auroradocs', // prefix for the emoji skin-tone and recent-character storage keys; '' or false keeps them in memory only
     mobileToolbar: 'top',       // 'top' | 'bottom' | 'auto': on phones, auto moves the toolbar below the text
     touchSelection: true,       // on a coarse pointer, a floating Format action above a selection opens the context menu as a bottom sheet
     toasts: false,              // true, or { position: 'bottom-right', max: 4, timeOut: 4000 }: notify() messages appear as corner toasts (the Toastr style) instead of the status bar
@@ -2233,6 +2237,7 @@
     // Keep the picture count in step with replaced content, so the next edit still sweeps frames.
     this._imgCount = this.editable.querySelectorAll('img').length;
     this.afterEdit();
+    this.emit('contentload', { html: html });
     return this;
   };
 
@@ -9876,6 +9881,20 @@
   function button(kind, text) {
     return make('button', { type: 'button', class: kind === 'primary' ? 'aurora-primary' : 'aurora-secondary', text: text });
   }
+  function clean(value, limit) {
+    var out = String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+    return limit ? out.slice(0, limit) : out;
+  }
+  function hint(text) {
+    return make('p', { class: 'aurora-field-hint', text: text == null ? '' : text });
+  }
+  function focus(control, select) {
+    setTimeout(function () {
+      if (!control) return;
+      control.focus();
+      if (select && control.select) control.select();
+    }, 0);
+  }
 
   /**
    * The plugin kit. A plugin dialog needs the same few pieces as a built-in one, and copying them
@@ -9890,6 +9909,9 @@
    *   AuroraDocs.dialog.select(options, attrs, v)  a select from [value, text] pairs, set to v
    *   AuroraDocs.dialog.button(kind, text)         a primary or secondary button
    *   AuroraDocs.dialog.foot(api, text, run)       the cancel button and the primary button
+   *   AuroraDocs.dialog.clean(value, limit?)       collapsed, trimmed text, optionally cut short
+   *   AuroraDocs.dialog.hint(text)                 a field hint paragraph
+   *   AuroraDocs.dialog.focus(control, select?)    focuses a control after the dialog opens
    */
   AuroraDocs.dialog = {
     escape: escape,
@@ -9899,7 +9921,10 @@
     option: option,
     select: select,
     button: button,
-    foot: footButtons
+    foot: footButtons,
+    clean: clean,
+    hint: hint,
+    focus: focus
   };
 
   /* ---------- image modal (figure + figcaption) ---------- */
@@ -13108,11 +13133,43 @@
 
   /* ---------- special characters and emoji ---------- */
 
+  /** Lower-case, accent-folded text for emoji search (composed and decomposed accents agree). */
+  function foldEmoji(value) {
+    var s = String(value == null ? '' : value).toLowerCase();
+    try { if (s.normalize) s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (err) { /* old engine */ }
+    return s;
+  }
+
+  /** Turns a shortcode such as :thumbs_up: into search words ("thumbs up"). */
+  function foldEmojiQuery(value) {
+    var s = foldEmoji(String(value == null ? '' : value).trim());
+    if (s.charAt(0) === ':') s = s.replace(/^:+|:+$/g, '');
+    return s.replace(/_+/g, ' ');
+  }
+
+  /** The picker category for an EMOJI row; objects also cover travel, places and activities. */
+  function emojiCat(i) {
+    if (i <= 3 || (i >= 20 && i <= 31) || (i >= 192 && i <= 199)) return 'faces';
+    if (i === 4 || i === 5 || (i >= 32 && i <= 41) || (i >= 44 && i <= 68) || (i >= 200 && i <= 202)) return 'hands';
+    if (i === 7 || (i >= 76 && i <= 97) || (i >= 113 && i <= 122) || (i >= 203 && i <= 208)) return 'nature';
+    if ((i >= 98 && i <= 103) || (i >= 209 && i <= 213)) return 'food';
+    if ((i >= 173 && i <= 191) || (i >= 69 && i <= 75) || [8, 9, 10, 11, 18, 19, 42, 43].indexOf(i) >= 0) return 'symbols';
+    return 'objects';
+  }
+
   P._charPopover = function () {
     var self = this;
     var lang = this.options.lang;
     // A host can give each editor its own tone and recent list by setting a prefix.
-    var prefix = this.options.charStoragePrefix || 'auroradocs';
+    // An empty string, null or false turns local storage off and keeps the lists in memory.
+    var prefixOpt = this.options.charStoragePrefix;
+    if (prefixOpt === undefined) prefixOpt = 'auroradocs';
+    var prefix = prefixOpt ? String(prefixOpt) : '';
+    var store = null;
+    if (prefix) {
+      try { store = window.localStorage || null; } catch (err) { store = null; }
+    }
+    var memoryRecent = this._charRecent || (this._charRecent = []);
     var wrap = make('div', { class: 'aurora-chars' });
     var head = make('div', { class: 'aurora-chars-head' });
     wrap.appendChild(head);
@@ -13124,7 +13181,11 @@
     var TONE_KEY = prefix + '.emoji-tone';
     var RECENT_KEY = prefix + '.recent-chars';
     var storedTone = null;
-    try { storedTone = window.localStorage.getItem(TONE_KEY); } catch (err) { /* storage can be disabled */ }
+    if (store) {
+      try { storedTone = store.getItem(TONE_KEY); } catch (err) { /* storage can be disabled */ }
+    } else if (this._charTone !== undefined) {
+      storedTone = this._charTone;
+    }
     var tone = null;
     if (storedTone !== null) {
       TONES.forEach(function (entry) { if (entry.mod === storedTone) tone = storedTone; });
@@ -13134,14 +13195,20 @@
       for (var i = 0; i < TONES.length; i++) if (TONES[i].mod === want) return i;
       return 0;
     }
-    function items(rows) {
-      return rows.map(function (row) {
+    function items(rows, special) {
+      return rows.map(function (row, idx) {
         var extra = lang === 'de' && DE_KEYWORDS[row[0]] ? ' ' + DE_KEYWORDS[row[0]] : '';
-        return { ch: row[0], name: lang === 'de' ? row[2] : row[1], keywords: (row[3] || '') + extra };
+        var name = lang === 'de' ? row[2] : row[1];
+        var item = {
+          ch: row[0], name: name, keywords: (row[3] || '') + extra,
+          cat: special ? 'special' : emojiCat(idx)
+        };
+        item.shortcode = foldEmoji(name).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+        return item;
       });
     }
-    var emojiItems = items(EMOJI);
-    var specialItems = items(SPECIAL);
+    var emojiItems = items(EMOJI, false);
+    var specialItems = items(SPECIAL, true);
     var byChar = {};
     emojiItems.concat(specialItems).forEach(function (item) { byChar[item.ch] = item; });
     function recentItem(ch) {
@@ -13173,7 +13240,8 @@
       btn.style.setProperty('--tone', entry.color);
       btn.addEventListener('click', function () {
         tone = entry.mod;
-        try { window.localStorage.setItem(TONE_KEY, tone); } catch (err) { /* storage can be disabled */ }
+        self._charTone = tone;
+        if (store) { try { store.setItem(TONE_KEY, tone); } catch (err) { /* storage can be disabled */ } }
         toneButtons.forEach(function (b, j) { b.setAttribute('aria-pressed', j === i ? 'true' : 'false'); });
         allEntries.forEach(function (en) { en.button.textContent = charFor(en.item); });
         search.focus();
@@ -13181,29 +13249,66 @@
       toneRow.appendChild(btn);
       toneButtons.push(btn);
     });
+    var activeCat = 'all';
+    var catRow = make('div', { class: 'aurora-chars-cats', role: 'group', 'aria-label': this.t('emojiCategories') });
+    var catButtons = [];
+    [['all', 'emojiAll'], ['faces', 'emojiFaces'], ['hands', 'emojiHands'], ['nature', 'emojiNature'],
+      ['food', 'emojiFood'], ['objects', 'emojiObjects'], ['symbols', 'emojiSymbols']].forEach(function (def) {
+      var btn = make('button', {
+        type: 'button', class: 'aurora-chars-cat', text: self.t(def[1]), 'data-cat': def[0],
+        'aria-pressed': def[0] === 'all' ? 'true' : 'false'
+      });
+      btn.addEventListener('click', function () {
+        activeCat = def[0];
+        catButtons.forEach(function (b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+        if (search.value) search.value = '';
+        filter();
+        search.focus();
+      });
+      catRow.appendChild(btn);
+      catButtons.push(btn);
+    });
+    head.appendChild(catRow);
     head.appendChild(toneRow);
     var metaRow = make('div', { class: 'aurora-chars-meta', hidden: true });
     var countEl = make('span', { class: 'aurora-chars-count', 'aria-live': 'polite', 'aria-atomic': 'true' });
     var undoClear = make('button', { type: 'button', class: 'aurora-chars-undo', hidden: true, text: self.t('undo') });
-    undoClear.addEventListener('click', restoreRecents);
+    undoClear.addEventListener('click', undoRecents);
     metaRow.appendChild(countEl);
     metaRow.appendChild(undoClear);
     head.appendChild(metaRow);
+    var statusEl = make('span', { class: 'aurora-sr-only aurora-chars-status', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' });
+    head.appendChild(statusEl);
+    function announce(message) { statusEl.textContent = message; }
     function syncHead() {
       wrap.style.setProperty('--aurora-chars-head-h', Math.ceil(head.getBoundingClientRect().height) + 'px');
     }
     wrap._auroraOpened = syncHead;
     var groups = [];
     var recentGroup = null;
-    var clearedChars = null;
+    var undoState = null;
+    var removeMode = false;
+    function syncUndo() { undoClear.hidden = !undoState; }
     function addGroup(list, labelText, isRecent) {
       var section = make('div', { class: 'aurora-chars-group' });
       var labelEl = make('div', { class: 'aurora-chars-label' + (isRecent ? ' aurora-chars-label-row' : ''), text: isRecent ? '' : labelText });
       if (isRecent) {
         labelEl.appendChild(make('span', { text: labelText }));
+        var actions = make('span', { class: 'aurora-chars-actions' });
         var clearBtn = make('button', { type: 'button', class: 'aurora-chars-clear', text: self.t('emojiClear') });
         clearBtn.addEventListener('click', clearRecents);
-        labelEl.appendChild(clearBtn);
+        var removeBtn = make('button', {
+          type: 'button', class: 'aurora-chars-remove', text: self.t('remove'),
+          'aria-label': self.t('remove'), 'aria-pressed': 'false'
+        });
+        removeBtn.addEventListener('click', function () {
+          removeMode = !removeMode;
+          removeBtn.setAttribute('aria-pressed', removeMode ? 'true' : 'false');
+          section.classList.toggle('aurora-chars-removing', removeMode);
+        });
+        actions.appendChild(clearBtn);
+        actions.appendChild(removeBtn);
+        labelEl.appendChild(actions);
       }
       section.appendChild(labelEl);
       var grid = make('div', { class: 'aurora-chars-grid', role: 'group', 'aria-label': labelText });
@@ -13215,6 +13320,7 @@
         });
         button.tabIndex = -1;
         button.addEventListener('click', function () {
+          if (isRecent && removeMode) { removeRecent(item.ch); return; }
           var ch = charFor(item);
           remember(ch);
           self._closePopover(); self._restoreRange(); self.insertText(ch);
@@ -13226,9 +13332,11 @@
           });
         }
         grid.appendChild(button);
+        var shortcode = item.shortcode || '';
+        var hay = foldEmoji(item.ch + ' ' + item.name + ' ' + (item.keywords || '') + ' ' + shortcode + ' ' + shortcode.replace(/_/g, ' ') + ' ' + labelText);
         var entry = {
           button: button, item: item, isRecentEntry: !!isRecent, order: entries.length,
-          hay: (item.ch + ' ' + item.name + ' ' + (item.keywords || '') + ' ' + labelText).toLowerCase()
+          hay: hay, foldName: foldEmoji(item.name)
         };
         entries.push(entry);
         allEntries.push(entry);
@@ -13254,57 +13362,90 @@
       if (gi >= 0) groups.splice(gi, 1);
       if (recentGroup.section.parentNode) recentGroup.section.parentNode.removeChild(recentGroup.section);
       recentGroup = null;
+      removeMode = false;
     }
     function writeRecents(chars) {
+      var list = chars.slice(0, 8);
+      memoryRecent = list.slice();
+      self._charRecent = memoryRecent;
+      if (!store) return;
       try {
-        if (chars.length) window.localStorage.setItem(RECENT_KEY, JSON.stringify(chars.slice(0, 8)));
-        else window.localStorage.removeItem(RECENT_KEY);
+        if (list.length) store.setItem(RECENT_KEY, JSON.stringify(list));
+        else store.removeItem(RECENT_KEY);
       } catch (err) { /* storage can be disabled */ }
     }
     function clearRecents() {
-      clearedChars = recentChars();
+      var list = recentChars();
+      if (!list.length) return;
+      undoState = { type: 'clear', list: list.slice() };
+      syncUndo();
+      removeMode = false;
       writeRecents([]);
       removeRecentEntries();
-      undoClear.hidden = !(clearedChars && clearedChars.length);
       filter();
+      announce(self.t('emojiCleared'));
       search.focus();
     }
-    function restoreRecents() {
-      if (!clearedChars || !clearedChars.length) return;
-      var list = clearedChars.slice();
-      clearedChars = null;
-      writeRecents(list);
-      undoClear.hidden = true;
-      var group = addGroup(list.map(recentItem).filter(Boolean), self.t('emojiRecent'), true);
+    function rebuildRecent(list) {
+      if (recentGroup) {
+        var oi = groups.indexOf(recentGroup);
+        if (oi >= 0) groups.splice(oi, 1);
+        if (recentGroup.section.parentNode) recentGroup.section.parentNode.removeChild(recentGroup.section);
+        recentGroup = null;
+      }
+      if (!list.length) return;
+      var group = addGroup(list, self.t('emojiRecent'), true);
       wrap.insertBefore(group.section, head.nextSibling);
-      groups.splice(groups.indexOf(group), 1);
+      var gi = groups.indexOf(group);
+      if (gi >= 0) groups.splice(gi, 1);
       groups.unshift(group);
       recentGroup = group;
+    }
+    function undoRecents() {
+      if (!undoState) return;
+      var state = undoState;
+      undoState = null;
+      syncUndo();
+      writeRecents(state.list.slice());
+      rebuildRecent(state.list.map(recentItem).filter(Boolean));
       filter();
       search.focus();
     }
     function removeRecent(ch) {
-      writeRecents(recentChars().filter(function (item) { return item !== ch; }));
+      var before = recentChars();
+      var idx = before.indexOf(ch);
+      if (idx < 0) return;
+      var entry = recentGroup && recentGroup.entries.filter(function (e) { return e.item.ch === ch; })[0];
+      var name = entry ? entry.item.name : ch;
+      undoState = { type: 'remove', list: before.slice(), index: idx };
+      syncUndo();
+      writeRecents(before.filter(function (item) { return item !== ch; }));
       removeRecentEntries(ch);
-      clearedChars = null;
-      undoClear.hidden = true;
       filter();
-      search.focus();
+      announce(self.t('emojiRemoved', { name: name }));
+      var remaining = recentGroup ? recentGroup.entries : [];
+      if (remaining.length && !remaining[0].button.hidden) {
+        var target = remaining[Math.min(idx, remaining.length - 1)];
+        target.button.tabIndex = 0;
+        target.button.focus();
+      } else if (!remaining.length) {
+        search.focus();
+      }
     }
     function recentChars() {
+      if (!store) return memoryRecent.slice(0, 8);
       try {
-        var saved = JSON.parse(window.localStorage.getItem(RECENT_KEY) || '[]');
+        var saved = JSON.parse(store.getItem(RECENT_KEY) || '[]');
         return Array.isArray(saved) ? saved.slice(0, 8) : [];
       } catch (err) { return []; }
     }
     function remember(ch) {
-      try {
-        var list = recentChars().filter(function (item) { return item !== ch; });
-        list.unshift(ch);
-        window.localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 8)));
-      } catch (err) { /* storage can be disabled */ }
-      clearedChars = null;
-      undoClear.hidden = true;
+      var list = recentChars().filter(function (item) { return item !== ch; });
+      list.unshift(ch);
+      writeRecents(list);
+      undoState = null;
+      syncUndo();
+      removeMode = false;
     }
     var recent = recentChars().map(recentItem).filter(Boolean);
     if (recent.length) recentGroup = addGroup(recent, this.t('emojiRecent'), true);
@@ -13324,10 +13465,10 @@
     function scoreEntry(entry, q, tokens) {
       var hay = entry.hay;
       for (var i = 0; i < tokens.length; i++) if (hay.indexOf(tokens[i]) < 0) return -1;
-      var name = entry.item.name.toLowerCase();
+      var name = entry.foldName;
       if (name === q) return 0;
       if (name.indexOf(q) === 0) return 1;
-      var words = name.split(/[^a-z0-9\u00c0-\u024f]+/);
+      var words = name.split(/[^a-z0-9]+/);
       var wordPrefix = tokens.every(function (t) {
         return words.some(function (w) { return w && w.indexOf(t) === 0; });
       });
@@ -13345,13 +13486,15 @@
       syncHead();
     }
     function filter() {
-      var q = search.value.trim().toLowerCase();
+      var q = foldEmojiQuery(search.value);
       var tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+      var searching = tokens.length > 0;
+      var catOnly = !searching && activeCat !== 'all';
+      var filtering = searching || catOnly;
       var shown = 0;
       groups.forEach(function (group) {
         var visible = 0;
-        var searching = !group.isRecent && tokens.length > 0;
-        if (!group.isRecent && !tokens.length && group.sorted) {
+        if (!group.isRecent && !searching && group.sorted) {
           group.entries.length = 0;
           group.base.forEach(function (entry) {
             group.entries.push(entry);
@@ -13360,8 +13503,13 @@
           group.sorted = false;
         }
         var rows = group.entries.map(function (entry) {
-          var score = group.isRecent ? -1 : (tokens.length ? scoreEntry(entry, q, tokens) : 0);
-          return { entry: entry, score: score, orig: entry.order, match: group.isRecent ? !tokens.length : score >= 0 };
+          var score = 0;
+          var match = false;
+          if (group.isRecent) match = !filtering;
+          else if (searching) { score = scoreEntry(entry, q, tokens); match = score >= 0; }
+          else if (catOnly) match = entry.item.cat === activeCat;
+          else match = true;
+          return { entry: entry, score: score, orig: entry.order, match: match };
         });
         if (searching) {
           rows.sort(function (a, b) {
@@ -13379,12 +13527,12 @@
           if (row.match) visible++;
         });
         if (searching) group.sorted = true;
-        group.section.hidden = group.isRecent ? (!!tokens.length || !group.entries.length) : !visible;
+        group.section.hidden = group.isRecent ? (filtering || !group.entries.length) : !visible;
         if (!group.isRecent) shown += visible;
         updateTabs(group);
       });
       empty.hidden = shown > 0;
-      countEl.textContent = tokens.length ? self.t('matches', { n: shown }) : '';
+      countEl.textContent = filtering ? self.t(shown === 1 ? 'matchOne' : 'matches', { n: shown }) : '';
       setMeta();
     }
     function visibleGroups() {
@@ -13412,7 +13560,13 @@
     function setTabStop(list, button) {
       list.buttons.forEach(function (b) { b.tabIndex = b === button ? 0 : -1; });
     }
-    search.addEventListener('input', filter);
+    search.addEventListener('input', function () {
+      if (activeCat !== 'all' && search.value.trim()) {
+        activeCat = 'all';
+        catButtons.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-cat') === 'all' ? 'true' : 'false'); });
+      }
+      filter();
+    });
     wrap.addEventListener('keydown', function (event) {
       if (event.target === search) {
         if (event.key === 'Enter') {
@@ -13443,11 +13597,10 @@
       }
       var button = event.target && event.target.closest ? event.target.closest('.aurora-char') : null;
       if (!button) return;
-      // Typing on a character jumps back to the search field, so the query never gets lost.
-      if (event.key && event.key.length === 1 && event.key !== ' ' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.isComposing) {
+      if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey && event.key !== ' ') {
         event.preventDefault();
-        search.focus();
         search.value += event.key;
+        search.focus();
         filter();
         return;
       }

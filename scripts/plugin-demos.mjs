@@ -369,6 +369,43 @@ export const DEMOS = {
       'and title. The settings apply to the print and print preview commands.</p>',
     interact: 'printLayout',
   },
+  watermark: {
+    html: '<h2>Watermark</h2><p>Add a mark such as DRAFT or CONFIDENTIAL over the page. It stays in ' +
+      'the saved document and repeats when the page is printed.</p>',
+    interact: 'watermark',
+  },
+  'qr-code': {
+    html: '<h2>QR code</h2><p>Open the QR code dialog and enter a link or short text. The code is ' +
+      'made in the browser as a saved picture, with no network request.</p>',
+    interact: 'qrCode',
+  },
+  timeline: {
+    html: '<h2>Timeline</h2><p>Open the timeline dialog and add dated events, one per line as ' +
+      'Date | Title | Description. The timeline is saved with inline styles.</p>',
+    interact: 'timeline',
+  },
+  'reading-time': {
+    html: '<h2>Reading time</h2><p>This paragraph has enough words to show the reading-time badge. ' +
+      'Use the Reading time button to show or hide the estimate under the editor.</p>',
+    interact: 'readingTime',
+  },
+  'text-to-speech': {
+    html: '<h2>Read aloud</h2><p>Use the Read aloud button to open the speech controls. Play reads the ' +
+      'selected text or the whole document with the browser speech engine.</p>',
+    interact: 'readAloud',
+  },
+  'sign-off': {
+    html: '<h2>Sign-off</h2><p>Open the Sign-off dialog to add a signature line, name, role, date and ' +
+      'optional note at the caret.</p>',
+    interact: 'signOff',
+  },
+  'table-of-authorities': {
+    html: '<h2>Table of authorities</h2><p>Mark an authority or add a citation, then build a sorted ' +
+      'linked table at the end of the document.</p>' +
+      '<p><span class="ad-authority">Miranda v. Arizona, 384 U.S. 436 (1966)</span> is one ' +
+      'example authority.</p>',
+    interact: 'tableOfAuthorities',
+  },
 };
 
 /**

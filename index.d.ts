@@ -457,8 +457,8 @@ export interface AuroraDocsOptions extends AuroraCallbacks {
   ribbon?: boolean | AuroraRibbonOptions;
   /** Remember the active ribbon tab, minimized state, pinned toolbar, theme and toolbar layout per editor id. */
   persistUI?: boolean;
-  /** Emoji tone and recent storage key prefix. */
-  charStoragePrefix?: string;
+  /** Emoji tone and recent storage key prefix. An empty string, `false` or `null` keeps them in memory only. */
+  charStoragePrefix?: string | false | null;
   /** On phones, auto moves the toolbar below the text. Defaults to 'top'. */
   mobileToolbar?: 'top' | 'bottom' | 'auto';
   /** Show the floating Format action above touch selections. Defaults to true on coarse pointers. */
@@ -719,6 +719,7 @@ export interface AuroraUser {
 export interface AuroraEventMap {
   ready: AuroraDocs;
   change: { html: string };
+  contentload: { html: string };
   state: { dirty: boolean };
   save: { html: string; response?: any };
   saveconflict: AuroraSaveConflict;
@@ -1302,6 +1303,114 @@ export interface AuroraPrintLayoutPluginApi {
   print(): void;
 }
 
+
+export interface AuroraWatermarkOptions {
+  text?: string;
+  color?: string;
+  size?: number;
+  angle?: number;
+}
+
+export interface AuroraWatermarkState {
+  text: string;
+  color: string;
+  size: number;
+  angle: number;
+}
+
+export interface AuroraWatermarkPluginApi {
+  set(text: string, options?: Partial<AuroraWatermarkState>): AuroraWatermarkState | null;
+  get(): AuroraWatermarkState | null;
+  clear(): AuroraWatermarkState | null;
+}
+
+export interface AuroraQrCodeOptions {
+  caption?: string;
+  size?: number;
+}
+
+export interface AuroraQrCodePluginApi {
+  matrix(text: string): boolean[][];
+  svg(text: string, options?: { margin?: number }): string;
+  dataUrl(text: string): string;
+  insert(text: string, options?: AuroraQrCodeOptions): HTMLElement | null;
+  readonly maxBytes: number;
+}
+
+export interface AuroraTimelineEvent {
+  date?: string;
+  title?: string;
+  body?: string;
+}
+
+export interface AuroraTimelineOptions {
+  heading?: string;
+}
+
+export interface AuroraTimelinePluginApi {
+  parse(text: string): AuroraTimelineEvent[];
+  insert(events: Array<AuroraTimelineEvent | string> | string, options?: AuroraTimelineOptions): HTMLElement | null;
+}
+
+export interface AuroraReadingTimeStats {
+  words: number;
+  characters: number;
+  minutes: number;
+  seconds: number;
+}
+
+export interface AuroraReadingTimePluginApi {
+  stats(): AuroraReadingTimeStats;
+  show(): AuroraReadingTimePluginApi;
+  hide(): AuroraReadingTimePluginApi;
+  toggle(): boolean;
+  visible(): boolean;
+  refresh(): void;
+}
+
+export interface AuroraTextToSpeechVoice {
+  name: string;
+  lang: string;
+}
+
+export interface AuroraTextToSpeechPluginApi {
+  open(): boolean;
+  close(): boolean;
+  speak(text?: string): boolean;
+  pause(): boolean;
+  resume(): boolean;
+  stop(): boolean;
+  supported(): boolean;
+  voices(): AuroraTextToSpeechVoice[];
+  rate(): number;
+  setRate(value: number): number;
+  state(): 'idle' | 'speaking' | 'paused';
+}
+
+export interface AuroraSignOffFields {
+  name: string;
+  role?: string;
+  date?: string;
+  note?: string;
+}
+
+export interface AuroraSignOffPluginApi {
+  insert(fields: AuroraSignOffFields): HTMLElement | null;
+}
+
+export interface AuroraAuthorityEntry {
+  authority: string;
+  count: number;
+  ids: string[];
+}
+
+export interface AuroraTableOfAuthoritiesPluginApi {
+  entries(): AuroraAuthorityEntry[];
+  markAll(term: string): number;
+  build(): boolean;
+  stale(): boolean;
+}
+
 export interface AuroraEditor {
   readonly options: AuroraDocsOptions;
   readonly root: HTMLElement;
@@ -1563,6 +1672,13 @@ export interface AuroraEditor {
   getPlugin(name: 'gallery'): AuroraGalleryPluginApi;
   getPlugin(name: 'anchors'): AuroraAnchorsPluginApi;
   getPlugin(name: 'print-layout'): AuroraPrintLayoutPluginApi;
+  getPlugin(name: 'watermark'): AuroraWatermarkPluginApi;
+  getPlugin(name: 'qr-code'): AuroraQrCodePluginApi;
+  getPlugin(name: 'timeline'): AuroraTimelinePluginApi;
+  getPlugin(name: 'reading-time'): AuroraReadingTimePluginApi;
+  getPlugin(name: 'text-to-speech'): AuroraTextToSpeechPluginApi;
+  getPlugin(name: 'sign-off'): AuroraSignOffPluginApi;
+  getPlugin(name: 'table-of-authorities'): AuroraTableOfAuthoritiesPluginApi;
   /** Any other plugin: the object its init() returned. */
   getPlugin(name: string): any;
   /** Loads plugin scripts on demand and initialises them on this editor. */
@@ -1678,7 +1794,8 @@ export interface AuroraDocsStatic {
   /**
    * The helpers a plugin dialog shares, so a plugin does not copy the field markup or the escaping:
    * `escape` (also `'`), `field` (a labelled field), `input`, `checkbox`, `option`, `select`,
-   * `button` and `foot` (the cancel and primary buttons).
+   * `button`, `foot` (the cancel and primary buttons), `clean` (collapsed and trimmed text),
+   * `hint` (a field hint paragraph) and `focus` (focus a control after the dialog opens).
    */
   dialog: {
     escape(value: any): string;
@@ -1689,6 +1806,9 @@ export interface AuroraDocsStatic {
     select(options: Array<[string, string]>, attrs?: Record<string, any>, value?: string): HTMLSelectElement;
     button(kind: 'primary' | 'secondary', text: string): HTMLButtonElement;
     foot(api: any, text: string, run: () => void): HTMLButtonElement;
+    clean(value: any, limit?: number): string;
+    hint(text: string): HTMLElement;
+    focus(control: HTMLElement | null, select?: boolean): void;
   };
   isBlockTag(node: Node | string): boolean;
   unwrap(node: Node): void;
