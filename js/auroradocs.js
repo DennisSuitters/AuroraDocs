@@ -267,6 +267,7 @@
     selectionToolbar: true,     // a small floating format bar above a text selection, on a touch or a fine pointer
     contextualTools: true,      // a small table/link bar above the caret while it is inside one
     persistUI: false,           // remember the active ribbon tab, minimized state, pinned toolbar and toolbar layout per editor id
+    charStoragePrefix: 'auroradocs', // prefix for the emoji skin-tone and recent-character storage keys
     mobileToolbar: 'top',       // 'top' | 'bottom' | 'auto': on phones, auto moves the toolbar below the text
     touchSelection: true,       // on a coarse pointer, a floating Format action above a selection opens the context menu as a bottom sheet
     toasts: false,              // true, or { position: 'bottom-right', max: 4, timeOut: 4000 }: notify() messages appear as corner toasts (the Toastr style) instead of the status bar

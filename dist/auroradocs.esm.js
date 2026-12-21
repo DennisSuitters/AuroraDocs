@@ -276,6 +276,7 @@
     selectionToolbar: true,     // a small floating format bar above a text selection, on a touch or a fine pointer
     contextualTools: true,      // a small table/link bar above the caret while it is inside one
     persistUI: false,           // remember the active ribbon tab, minimized state, pinned toolbar and toolbar layout per editor id
+    charStoragePrefix: 'auroradocs', // prefix for the emoji skin-tone and recent-character storage keys
     mobileToolbar: 'top',       // 'top' | 'bottom' | 'auto': on phones, auto moves the toolbar below the text
     touchSelection: true,       // on a coarse pointer, a floating Format action above a selection opens the context menu as a bottom sheet
     toasts: false,              // true, or { position: 'bottom-right', max: 4, timeOut: 4000 }: notify() messages appear as corner toasts (the Toastr style) instead of the status bar
@@ -9172,10 +9173,20 @@
         if (e.target && e.target.matches && e.target.matches('.aurora-chars-search') && e.target.value) return;
         self._closePopover(); anchor.focus && anchor.focus(); return;
       }
-      // The character picker has a search field and arrow-key grid navigation of its own.
-      // Tab closes it instead of leaving it open while focus moves elsewhere on the page.
+      // The character picker has its own arrow-key grid navigation. Tab moves through its
+      // controls (search, tones, clear, grid) and closes it at the last one, so it never
+      // leaves the panel open while focus moves elsewhere on the page.
       if (e.target && e.target.closest && e.target.closest('.aurora-chars')) {
         if (e.key === 'Tab') {
+          var panel = e.target.closest('.aurora-popover');
+          var stops = panel ? Array.prototype.filter.call(panel.querySelectorAll('button,input,[tabindex]'), function (el) {
+            if (el.disabled || el.hidden || el.tabIndex < 0) return false;
+            if (el.closest('[hidden]')) return false;
+            var rect = el.getBoundingClientRect();
+            return rect.width > 0 || rect.height > 0;
+          }) : [];
+          var atEdge = stops.length && (e.shiftKey ? e.target === stops[0] : e.target === stops[stops.length - 1]);
+          if (!atEdge) return;
           e.preventDefault();
           e.stopPropagation();
           self._closePopover();
@@ -11778,8 +11789,98 @@
     ['🟢', 'Green circle', 'Grüner Kreis', 'green dot'],
     ['🔵', 'Blue circle', 'Blauer Kreis', 'blue dot'],
     ['⚫', 'Black circle', 'Schwarzer Kreis', 'black dot'],
-    ['⚪', 'White circle', 'Weißer Kreis', 'white dot']
+    ['⚪', 'White circle', 'Weißer Kreis', 'white dot'],
+    ['🫠', 'Melting face', 'Schmelzendes Gesicht', 'melt hot embarrassed'],
+    ['🫡', 'Saluting face', 'Salutierendes Gesicht', 'salute respect yes'],
+    ['🫢', 'Face with open eyes and hand over mouth', 'Gesicht mit offenen Augen und Hand über dem Mund', 'surprise shock gasp'],
+    ['🫣', 'Face with peeking eye', 'Gesicht mit spähendem Auge', 'peek shy scared'],
+    ['🫤', 'Face with diagonal mouth', 'Gesicht mit schrägem Mund', 'unsure confused skeptical'],
+    ['🫥', 'Dotted line face', 'Gesicht mit gestrichelter Linie', 'invisible hidden quiet'],
+    ['🥹', 'Face holding back tears', 'Gesicht mit zurückgehaltenen Tränen', 'touched grateful proud'],
+    ['🫨', 'Shaking face', 'Zitterndes Gesicht', 'shock vibrate earthquake'],
+    ['🫷', 'Leftwards pushing hand', 'Nach links drückende Hand', 'push stop left'],
+    ['🫸', 'Rightwards pushing hand', 'Nach rechts drückende Hand', 'push stop right'],
+    ['🫵', 'Index pointing at viewer', 'Auf den Betrachter zeigender Finger', 'you point accuse'],
+    ['🪿', 'Goose', 'Gans', 'bird honk'],
+    ['🫎', 'Moose', 'Elch', 'animal antlers'],
+    ['🪸', 'Coral', 'Koralle', 'reef sea ocean'],
+    ['🪼', 'Jellyfish', 'Qualle', 'sea ocean sting'],
+    ['🪷', 'Lotus', 'Lotosblume', 'flower calm yoga'],
+    ['🪴', 'Potted plant', 'Topfpflanze', 'plant home green'],
+    ['🫐', 'Blueberries', 'Blaubeeren', 'berry fruit'],
+    ['🫑', 'Bell pepper', 'Paprika', 'pepper vegetable'],
+    ['🫘', 'Beans', 'Bohnen', 'bean food'],
+    ['🫚', 'Ginger', 'Ingwer', 'spice root'],
+    ['🫛', 'Pea pod', 'Erbsenschote', 'pea vegetable'],
+    ['🪩', 'Mirror ball', 'Discokugel', 'disco party dance'],
+    ['🪄', 'Magic wand', 'Zauberstab', 'magic spell wizard'],
+    ['🫙', 'Jar', 'Einmachglas', 'container storage'],
+    ['🪟', 'Window', 'Fenster', 'glass view']
   ];
+  // German search words that the German name does not already contain, keyed by character.
+  var DE_KEYWORDS = {
+    '😀': 'glücklich fröhlich lachen freude', '😂': 'lachen weinen witzig spaß',
+    '😍': 'liebe verliebt schwärmen', '🤔': 'überlegen zweifeln grübeln',
+    '👍': 'gut einverstanden zustimmen super', '👏': 'applaus beifall klatschen',
+    '🎉': 'feiern party konfetti gratulation', '🔥': 'heiß flamme angesagt',
+    '✅': 'fertig erledigt richtig', '❌': 'falsch nein fehler löschen',
+    '⚠️': 'warnung achtung gefahr', '💡': 'idee tipp einfall',
+    '📌': 'merken anheften', '📎': 'anhang befestigen', '📷': 'foto bild',
+    '📝': 'schreiben bearbeiten', '⭐': 'favorit bewerten', '❤️': 'liebe',
+    '😊': 'glücklich lächeln zufrieden', '😁': 'grinsen freude strahlen',
+    '😉': 'zwinkern scherz', '😎': 'cool lässig', '🥳': 'feiern gratulation',
+    '😢': 'traurig weinen', '😭': 'traurig schluchzen weinen', '😡': 'wütend sauer ärger',
+    '😱': 'schock angst erschrecken', '😴': 'müde schlafen', '🙃': 'ironisch albern',
+    '🤗': 'umarmung willkommen umarmen', '🤝': 'vereinbarung handel abmachung',
+    '🙏': 'bitte danke beten', '👋': 'hallo tschüss winken', '👌': 'perfekt einverstanden gut',
+    '✌️': 'frieden sieg', '🤞': 'glück hoffnung', '💪': 'stark kraft muskel',
+    '🙌': 'jubel feiern hurra', '👀': 'schauen sehen beobachten', '🧠': 'denken klug verstand',
+    '💔': 'trennung traurig liebeskummer', '💯': 'perfekt hundert', '👎': 'schlecht nein ablehnen',
+    '🫶': 'liebe', '👊': 'schlag faust', '✊': 'faust kraft', '☝️': 'eins zeigen hinweis',
+    '👉': 'rechts zeigen hinweis', '👈': 'links zeigen hinweis', '👆': 'oben zeigen',
+    '👇': 'unten zeigen', '✋': 'halt stopp', '🖖': 'gruß spock',
+    '🐶': 'hund haustier', '🐱': 'katze haustier', '🐻': 'bär tier', '🐼': 'panda bär',
+    '🐸': 'frosch tier', '🦁': 'löwe tier', '🐝': 'biene insekt', '🦋': 'schmetterling insekt',
+    '🐢': 'schildkröte langsam', '🐬': 'delfin meer', '🌸': 'blüte frühling blume',
+    '🌻': 'blume sonne', '🌹': 'blume liebe', '🌱': 'pflanze wachsen neu', '🌳': 'baum natur',
+    '🍀': 'glück klee', '🍎': 'apfel obst', '🍕': 'essen', '🎂': 'kuchen geburtstag',
+    '☕': 'kaffee tee heiß', '🍺': 'bier trinken', '🍻': 'prost bier anstoßen',
+    '🚀': 'start rakete weltraum schnell', '✈️': 'flugzeug reise fliegen', '🚗': 'auto fahren',
+    '🚲': 'fahrrad rad', '🏠': 'zuhause haus wohnen', '🏢': 'büro arbeit firma',
+    '🗺️': 'karte reise welt', '🌍': 'welt erde', '☀️': 'sonne sonnig', '🌙': 'mond nacht',
+    '🌟': 'glanz funkeln', '✨': 'zauber glanz neu funkelnd', '⚡': 'blitz strom energie',
+    '🌈': 'farben', '🌊': 'meer welle wasser', '❄️': 'schnee kalt winter',
+    '☁️': 'wolke wetter', '🌧️': 'regen wetter', '🎯': 'ziel treffer',
+    '🏆': 'sieg gewinn', '🏅': 'medaille sieg auszeichnung', '⚽': 'fußball sport',
+    '🏀': 'basketball sport', '🎾': 'tennis sport', '🎮': 'spiel spielen konsole',
+    '🎵': 'musik ton', '🎶': 'musik lied', '🎨': 'kunst malen farben',
+    '📚': 'lesen bücher lernen', '📖': 'lesen buch lernen', '✏️': 'schreiben zeichnen stift',
+    '🖊️': 'schreiben stift', '📅': 'datum termin', '📈': 'wachstum steigen diagramm',
+    '📉': 'verlust sinken diagramm', '📊': 'statistik diagramm', '💰': 'geld reich kasse',
+    '💳': 'bezahlen karte geld', '🛒': 'kaufen einkaufen', '🔒': 'sperren sicher privat',
+    '🔓': 'öffnen entsperren', '🔑': 'schlüssel passwort zugang', '🔔': 'benachrichtigung glocke',
+    '📣': 'ansage rufen', '📢': 'ansage laut', '✉️': 'brief email post',
+    '📞': 'anruf telefon', '📱': 'handy smartphone', '💻': 'computer arbeiten',
+    '💾': 'speichern diskette', '📁': 'ordner datei', '📄': 'dokument datei seite',
+    '🗑️': 'löschen müll', '⏰': 'wecker uhr zeit', '⏱️': 'stoppuhr zeit', '⏳': 'warten zeit',
+    '🔍': 'suchen finden', '🔎': 'suchen finden', '⚙️': 'einstellungen optionen',
+    '🧩': 'puzzle lösen', '💬': 'chat kommentar', '💭': 'gedanke idee',
+    '✔️': 'erledigt richtig', '❗': 'wichtig achtung', '❓': 'frage fragen',
+    '➕': 'hinzufügen plus', '➖': 'abziehen minus', '🔄': 'aktualisieren wiederholen',
+    '🔁': 'wiederholen schleife', '▶️': 'start abspielen', '⏸️': 'pause anhalten',
+    '⏹️': 'stopp anhalten', '🔴': 'rot punkt', '🟢': 'grün punkt', '🔵': 'blau punkt',
+    '⚫': 'schwarz punkt', '⚪': 'weiß punkt',
+    '🫠': 'schmelzen heiß peinlich', '🫡': 'respekt ja', '🫢': 'überrascht schock',
+    '🫣': 'spähen schüchtern angst', '🫤': 'unsicher verwirrt zweifel',
+    '🫥': 'unsichtbar versteckt still', '🥹': 'gerührt dankbar stolz',
+    '🫨': 'schock zittern erdbeben', '🫷': 'drücken stopp links',
+    '🫸': 'drücken stopp rechts', '🫵': 'du zeigen anklagen',
+    '🪿': 'vogel', '🫎': 'tier geweih', '🪸': 'riff meer',
+    '🪼': 'meer quallen', '🪷': 'blume ruhe yoga', '🪴': 'pflanze zuhause grün',
+    '🫐': 'beere obst', '🫑': 'gemüse', '🫘': 'bohne essen',
+    '🫚': 'gewürz wurzel', '🫛': 'erbse gemüse', '🪩': 'disco feiern tanzen',
+    '🪄': 'magie zauber', '🫙': 'glas behälter', '🪟': 'glas sicht'
+  };
   // Characters that take a skin-tone modifier.
   var TONES = [
     { mod: '', key: 'emojiToneDefault', color: 'linear-gradient(135deg, #f4d7b8 50%, #5c3a21 50%)' },
@@ -11790,7 +11891,7 @@
     { mod: '🏿', key: 'emojiToneDark', color: '#5c3a21' }
   ];
   var TONE_CAPABLE = {};
-  ('👍 👏 👋 ✌️ 🤞 🙏 🤝 💪 🙌 👌 👎 🫶 🫰 🫱 🫲 🫳 🫴 👊 ✊ 🤛 🤜 👐 🤲 ☝️ 👉 👈 👆 👇 🖐️ ✋ 🖖 🤚 🤟 🤘 🤙')
+      ('👍 👏 👋 ✌️ 🤞 🙏 🤝 💪 🙌 👌 👎 🫶 🫰 🫱 🫲 🫳 🫴 👊 ✊ 🤛 🤜 👐 🤲 ☝️ 👉 👈 👆 👇 🖐️ ✋ 🖖 🤚 🤟 🤘 🤙 🫷 🫸 🫵')
     .split(' ').forEach(function (ch) { TONE_CAPABLE[ch] = true; });
   function toneChar(ch, tone) {
     if (!tone || !TONE_CAPABLE[ch]) return ch;
@@ -13391,7 +13492,7 @@
       'tr,img{break-inside:avoid}thead{display:table-header-group}' +
       '.footnotes{break-inside:auto;border-top:1px solid #888;margin-top:1.5em;font-size:.9em}' +
       '.footnotes li{break-inside:avoid;white-space:pre-line}' +
-      '.footnotes li a[href^="#fnref-"]{display:none}' +
+      '.footnotes li a[href*="fnref-"]{display:none}' +
       '.footnote-ref a{text-decoration:none;color:inherit}' +
       '.docx-header,.docx-footer{border:1px solid #bbb;padding:.5em;margin:.5em 0;font-size:.9em}' +
       '.docx-comment{background:#fff3b0}.docx-del{text-decoration:line-through;color:#b00}.docx-ins{text-decoration:underline}' +
@@ -13424,7 +13525,7 @@
       '.ad-gallery-item{margin:0}' +
       '.ad-gallery-item img{display:block;max-width:100%;height:auto}' +
       '.ad-gallery-item figcaption,.ad-gallery>.ad-gallery-caption{margin-top:4px;font-size:.875em;color:#555;text-align:start}' +
-      'figure,.ad-gallery,.ad-tabs{break-inside:avoid}' +
+      'figure{margin:0}figure,.ad-gallery,.ad-tabs{break-inside:avoid}' +
       '@media print{.preview-bar{display:none}body{margin:0}.running{display:block}}';
     var bar = preview ? '<div class="preview-bar"><strong>' + escapeText(this.t('printPreview')) + '</strong><button type="button" id="print-preview-button">' + escapeText(this.t('printNow')) + '</button></div>' : '';
     var running = '<div class="running running-top" aria-hidden="true">' + slotsHtml(headerSpec) + '</div>' +
@@ -13776,6 +13877,8 @@
   P._charPopover = function () {
     var self = this;
     var lang = this.options.lang;
+    // A host can give each editor its own tone and recent list by setting a prefix.
+    var prefix = this.options.charStoragePrefix || 'auroradocs';
     var wrap = make('div', { class: 'aurora-chars' });
     var head = make('div', { class: 'aurora-chars-head' });
     wrap.appendChild(head);
@@ -13784,7 +13887,8 @@
       placeholder: this.t('emojiSearchPlaceholder'), 'aria-label': this.t('emojiSearch')
     });
     head.appendChild(search);
-    var TONE_KEY = 'auroradocs.emoji-tone';
+    var TONE_KEY = prefix + '.emoji-tone';
+    var RECENT_KEY = prefix + '.recent-chars';
     var storedTone = null;
     try { storedTone = window.localStorage.getItem(TONE_KEY); } catch (err) { /* storage can be disabled */ }
     var tone = null;
@@ -13798,7 +13902,8 @@
     }
     function items(rows) {
       return rows.map(function (row) {
-        return { ch: row[0], name: lang === 'de' ? row[2] : row[1], keywords: row[3] || '' };
+        var extra = lang === 'de' && DE_KEYWORDS[row[0]] ? ' ' + DE_KEYWORDS[row[0]] : '';
+        return { ch: row[0], name: lang === 'de' ? row[2] : row[1], keywords: (row[3] || '') + extra };
       });
     }
     var emojiItems = items(EMOJI);
@@ -13843,12 +13948,20 @@
       toneButtons.push(btn);
     });
     head.appendChild(toneRow);
+    var metaRow = make('div', { class: 'aurora-chars-meta', hidden: true });
+    var countEl = make('span', { class: 'aurora-chars-count', 'aria-live': 'polite', 'aria-atomic': 'true' });
+    var undoClear = make('button', { type: 'button', class: 'aurora-chars-undo', hidden: true, text: self.t('undo') });
+    undoClear.addEventListener('click', restoreRecents);
+    metaRow.appendChild(countEl);
+    metaRow.appendChild(undoClear);
+    head.appendChild(metaRow);
     function syncHead() {
       wrap.style.setProperty('--aurora-chars-head-h', Math.ceil(head.getBoundingClientRect().height) + 'px');
     }
     wrap._auroraOpened = syncHead;
     var groups = [];
     var recentGroup = null;
+    var clearedChars = null;
     function addGroup(list, labelText, isRecent) {
       var section = make('div', { class: 'aurora-chars-group' });
       var labelEl = make('div', { class: 'aurora-chars-label' + (isRecent ? ' aurora-chars-label-row' : ''), text: isRecent ? '' : labelText });
@@ -13863,7 +13976,7 @@
       var entries = [];
       list.forEach(function (item) {
         var button = make('button', {
-          type: 'button', class: 'aurora-char', text: charFor(item),
+          type: 'button', class: 'aurora-char' + (isRecent ? ' aurora-char-recent' : ''), text: charFor(item),
           'aria-label': item.name, title: item.name
         });
         button.tabIndex = -1;
@@ -13872,9 +13985,15 @@
           remember(ch);
           self._closePopover(); self._restoreRange(); self.insertText(ch);
         });
+        if (isRecent) {
+          button.addEventListener('contextmenu', function (event) {
+            event.preventDefault();
+            removeRecent(item.ch);
+          });
+        }
         grid.appendChild(button);
         var entry = {
-          button: button, item: item,
+          button: button, item: item, isRecentEntry: !!isRecent, order: entries.length,
           hay: (item.ch + ' ' + item.name + ' ' + (item.keywords || '') + ' ' + labelText).toLowerCase()
         };
         entries.push(entry);
@@ -13882,26 +14001,62 @@
       });
       section.appendChild(grid);
       wrap.appendChild(section);
-      var group = { section: section, grid: grid, entries: entries, isRecent: !!isRecent };
+      var group = { section: section, grid: grid, entries: entries, base: entries.slice(), isRecent: !!isRecent, sorted: false };
       groups.push(group);
       return group;
     }
+    function removeRecentEntries(ch) {
+      if (!recentGroup) return;
+      recentGroup.entries.slice().forEach(function (entry) {
+        if (ch !== undefined && entry.item.ch !== ch) return;
+        var ei = recentGroup.entries.indexOf(entry);
+        if (ei >= 0) recentGroup.entries.splice(ei, 1);
+        var ai = allEntries.indexOf(entry);
+        if (ai >= 0) allEntries.splice(ai, 1);
+        if (entry.button.parentNode) entry.button.parentNode.removeChild(entry.button);
+      });
+      if (recentGroup.entries.length) return;
+      var gi = groups.indexOf(recentGroup);
+      if (gi >= 0) groups.splice(gi, 1);
+      if (recentGroup.section.parentNode) recentGroup.section.parentNode.removeChild(recentGroup.section);
+      recentGroup = null;
+    }
+    function writeRecents(chars) {
+      try {
+        if (chars.length) window.localStorage.setItem(RECENT_KEY, JSON.stringify(chars.slice(0, 8)));
+        else window.localStorage.removeItem(RECENT_KEY);
+      } catch (err) { /* storage can be disabled */ }
+    }
     function clearRecents() {
-      try { window.localStorage.removeItem(RECENT_KEY); } catch (err) { /* storage can be disabled */ }
-      if (recentGroup) {
-        var gi = groups.indexOf(recentGroup);
-        if (gi >= 0) groups.splice(gi, 1);
-        recentGroup.entries.forEach(function (entry) {
-          var ai = allEntries.indexOf(entry);
-          if (ai >= 0) allEntries.splice(ai, 1);
-        });
-        if (recentGroup.section.parentNode) recentGroup.section.parentNode.removeChild(recentGroup.section);
-        recentGroup = null;
-      }
+      clearedChars = recentChars();
+      writeRecents([]);
+      removeRecentEntries();
+      undoClear.hidden = !(clearedChars && clearedChars.length);
       filter();
       search.focus();
     }
-    var RECENT_KEY = 'auroradocs.recent-chars';
+    function restoreRecents() {
+      if (!clearedChars || !clearedChars.length) return;
+      var list = clearedChars.slice();
+      clearedChars = null;
+      writeRecents(list);
+      undoClear.hidden = true;
+      var group = addGroup(list.map(recentItem).filter(Boolean), self.t('emojiRecent'), true);
+      wrap.insertBefore(group.section, head.nextSibling);
+      groups.splice(groups.indexOf(group), 1);
+      groups.unshift(group);
+      recentGroup = group;
+      filter();
+      search.focus();
+    }
+    function removeRecent(ch) {
+      writeRecents(recentChars().filter(function (item) { return item !== ch; }));
+      removeRecentEntries(ch);
+      clearedChars = null;
+      undoClear.hidden = true;
+      filter();
+      search.focus();
+    }
     function recentChars() {
       try {
         var saved = JSON.parse(window.localStorage.getItem(RECENT_KEY) || '[]');
@@ -13914,6 +14069,8 @@
         list.unshift(ch);
         window.localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 8)));
       } catch (err) { /* storage can be disabled */ }
+      clearedChars = null;
+      undoClear.hidden = true;
     }
     var recent = recentChars().map(recentItem).filter(Boolean);
     if (recent.length) recentGroup = addGroup(recent, this.t('emojiRecent'), true);
@@ -13930,21 +14087,71 @@
       });
       if (first) first.tabIndex = 0;
     }
+    function scoreEntry(entry, q, tokens) {
+      var hay = entry.hay;
+      for (var i = 0; i < tokens.length; i++) if (hay.indexOf(tokens[i]) < 0) return -1;
+      var name = entry.item.name.toLowerCase();
+      if (name === q) return 0;
+      if (name.indexOf(q) === 0) return 1;
+      var words = name.split(/[^a-z0-9\u00c0-\u024f]+/);
+      var wordPrefix = tokens.every(function (t) {
+        return words.some(function (w) { return w && w.indexOf(t) === 0; });
+      });
+      if (wordPrefix) return 2;
+      var inName = true;
+      for (var k = 0; k < tokens.length; k++) if (name.indexOf(tokens[k]) < 0) { inName = false; break; }
+      if (inName) return 3;
+      if (name.indexOf(tokens[0]) >= 0) return 4;
+      return 5;
+    }
+    function setMeta() {
+      var show = !!(countEl.textContent || !undoClear.hidden);
+      if (metaRow.hidden === !show) return;
+      metaRow.hidden = !show;
+      syncHead();
+    }
     function filter() {
       var q = search.value.trim().toLowerCase();
+      var tokens = q ? q.split(/\s+/).filter(Boolean) : [];
       var shown = 0;
       groups.forEach(function (group) {
         var visible = 0;
-        group.entries.forEach(function (entry) {
-          var match = group.isRecent ? !q : (!q || entry.hay.indexOf(q) >= 0);
-          entry.button.hidden = !match;
-          if (match) visible++;
+        var searching = !group.isRecent && tokens.length > 0;
+        if (!group.isRecent && !tokens.length && group.sorted) {
+          group.entries.length = 0;
+          group.base.forEach(function (entry) {
+            group.entries.push(entry);
+            if (entry.button.parentNode === group.grid) group.grid.appendChild(entry.button);
+          });
+          group.sorted = false;
+        }
+        var rows = group.entries.map(function (entry) {
+          var score = group.isRecent ? -1 : (tokens.length ? scoreEntry(entry, q, tokens) : 0);
+          return { entry: entry, score: score, orig: entry.order, match: group.isRecent ? !tokens.length : score >= 0 };
         });
-        group.section.hidden = group.isRecent ? (!!q || !group.entries.length) : !visible;
+        if (searching) {
+          rows.sort(function (a, b) {
+            if (a.match !== b.match) return a.match ? -1 : 1;
+            return a.score - b.score || a.orig - b.orig;
+          });
+          group.entries.length = 0;
+        }
+        rows.forEach(function (row) {
+          if (searching) {
+            group.entries.push(row.entry);
+            if (row.entry.button.parentNode === group.grid) group.grid.appendChild(row.entry.button);
+          }
+          row.entry.button.hidden = !row.match;
+          if (row.match) visible++;
+        });
+        if (searching) group.sorted = true;
+        group.section.hidden = group.isRecent ? (!!tokens.length || !group.entries.length) : !visible;
         if (!group.isRecent) shown += visible;
         updateTabs(group);
       });
       empty.hidden = shown > 0;
+      countEl.textContent = tokens.length ? self.t('matches', { n: shown }) : '';
+      setMeta();
     }
     function visibleGroups() {
       var list = [];
@@ -14002,6 +14209,23 @@
       }
       var button = event.target && event.target.closest ? event.target.closest('.aurora-char') : null;
       if (!button) return;
+      // Typing on a character jumps back to the search field, so the query never gets lost.
+      if (event.key && event.key.length === 1 && event.key !== ' ' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.isComposing) {
+        event.preventDefault();
+        search.focus();
+        search.value += event.key;
+        filter();
+        return;
+      }
+      if (event.key === 'Delete') {
+        var deleting = null;
+        allEntries.forEach(function (en) { if (!deleting && en.button === button && en.isRecentEntry) deleting = en; });
+        if (deleting) {
+          event.preventDefault();
+          removeRecent(deleting.item.ch);
+          return;
+        }
+      }
       var lists = visibleGroups();
       var gi = -1, index = -1;
       for (var g = 0; g < lists.length; g++) {

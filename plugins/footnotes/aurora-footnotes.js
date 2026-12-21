@@ -2,9 +2,10 @@
  * the reference itself, so the notes stay with the text when it is saved, reloaded or
  * exported. Numbers follow document order, so adding or moving a note renumbers the rest.
  *
- * Saved markup (only standard, sanitised elements and attributes):
- *   in the text:   <sup class="footnote-ref"><a href="#fn-1" id="fnref-1" data-note="...">1</a></sup>
- *   at the end:    <section class="footnotes"><ol><li id="fn-1">...text <a href="#fnref-1">↩</a></li></ol></section>
+ * Saved markup (only standard, sanitised elements and attributes). The ids carry the editor
+ * namespace, so two editors on one page never share a target:
+ *   in the text:   <sup class="footnote-ref"><a href="#{ns}-fn-1" id="{ns}-fnref-1" data-note="...">1</a></sup>
+ *   at the end:    <section class="footnotes"><ol><li id="{ns}-fn-1">...text <a href="#{ns}-fnref-1">↩</a></li></ol></section>
  *
  * Options:
  *   heading: 'Notes'        the heading above the notes
@@ -60,6 +61,14 @@
       var lastRefs = [];
       var lastTexts = [];
       var lastHeading = null;
+      var prefix = ed.ns;
+      // Unsaved edits are keyed by the note's saved text and duplicate count, so a DOM rebuild or
+      // history restore keeps them with the right note.
+      var drafts = {};
+      var segmenter = null;
+      try {
+        if (window.Intl && window.Intl.Segmenter) segmenter = new window.Intl.Segmenter(undefined, { granularity: 'grapheme' });
+      } catch (err) { segmenter = null; }
 
       /** False while the editor is read-only or locked, where notes must not change. */
       function canEdit() { return !ed._readOnly && !ed._locked; }
@@ -85,10 +94,35 @@
           .trim();
       }
 
-      /** Counts Unicode code points, so a surrogate-pair emoji counts as one. */
+      /** Counts user-perceived characters (graphemes), so a toned or joined emoji counts as one. */
       function charCount(text) {
+        if (segmenter && typeof Symbol !== 'undefined' && Symbol.iterator) {
+          var n = 0;
+          var it = segmenter.segment(text)[Symbol.iterator]();
+          while (!it.next().done) n++;
+          return n;
+        }
         return text.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, '_').length;
       }
+
+      function noteKey(a) {
+        var list = refs();
+        var idx = list.indexOf(a);
+        if (idx < 0) return null;
+        var text = a.getAttribute('data-note') || '';
+        var seen = 0;
+        for (var i = 0; i < idx; i++) if ((list[i].getAttribute('data-note') || '') === text) seen++;
+        return seen + '\u0000' + text;
+      }
+      function draftFor(key) {
+        return key !== null && Object.prototype.hasOwnProperty.call(drafts, key) ? drafts[key] : undefined;
+      }
+      function saveDraft(key, value, saved) {
+        if (key === null) return;
+        if (value === saved) delete drafts[key];
+        else drafts[key] = value;
+      }
+      function dropDraft(key) { if (key !== null) delete drafts[key]; }
 
       function inNotes(node) {
         var el = node && node.nodeType === 3 ? node.parentNode : node;
@@ -113,8 +147,8 @@
         list.forEach(function (a, i) {
           var n = i + 1;
           a.textContent = String(n);
-          a.id = 'fnref-' + n;
-          a.setAttribute('href', '#fn-' + n);
+          a.id = prefix + '-fnref-' + n;
+          a.setAttribute('href', '#' + prefix + '-fn-' + n);
           a.setAttribute('aria-label', t('footnoteRef', { n: n }));
         });
         lastRefs = list.slice();
@@ -138,12 +172,12 @@
         list.forEach(function (a, i) {
           var n = i + 1;
           var li = document.createElement('li');
-          li.id = 'fn-' + n;
+          li.id = prefix + '-fn-' + n;
           li.tabIndex = 0;
           li.title = t('footnoteEditTitleNum', { n: n });
           li.textContent = (a.getAttribute('data-note') || '') + ' ';
           var back = document.createElement('a');
-          back.href = '#fnref-' + n;
+          back.href = '#' + prefix + '-fnref-' + n;
           back.textContent = '↩';
           back.setAttribute('aria-label', t('footnoteBack'));
           li.appendChild(back);
@@ -202,6 +236,7 @@
         if (!sup || sup.nodeName !== 'SUP' || !/(^|\s)footnote-ref(\s|$)/.test(String(sup.className || ''))
           || !ed.editable.contains(sup)) return false;
         if (ed._pushHistory) ed._pushHistory();
+        dropDraft(noteKey(a));
         var parent = sup.parentNode;
         var next = sup.nextSibling;
         parent.removeChild(sup);
@@ -292,7 +327,7 @@
         ed.editable.addEventListener('click', function (event) {
           var target = event.target;
           if (!target || !target.closest) return;
-          var back = target.closest('section.footnotes a[href^="#fnref-"]');
+          var back = target.closest('section.footnotes li a[href]');
           if (back) {
             event.preventDefault();
             var id = String(back.getAttribute('href') || '').slice(1);
@@ -342,13 +377,21 @@
       ed.registerModal('footnote', function (dlg) {
         var kit = AuroraDocs.dialog;
         var target = dlg.opts && dlg.opts.target;
+        var targetKey = target ? noteKey(target) : null;
+        var savedText = target ? (target.getAttribute('data-note') || '') : '';
         var titleEl = dlg.dialog.querySelector('.aurora-dialog-head h3');
         var field = document.createElement('textarea');
         field.id = ed.ns + '-footnote-text';
         field.rows = 3;
-        field.value = target ? (target.getAttribute('data-note') || '') : clean(dlg.opts && dlg.opts.initialText);
+        var draft = draftFor(targetKey);
+        field.value = target ? (draft !== undefined ? draft : savedText) : clean(dlg.opts && dlg.opts.initialText);
         var wrap = kit.field(t('footnoteAsk'), field);
         dlg.body.appendChild(wrap);
+        var live = document.createElement('p');
+        live.className = 'aurora-sr-only';
+        live.setAttribute('role', 'status');
+        live.setAttribute('aria-live', 'polite');
+        dlg.body.appendChild(live);
         var hint = document.createElement('p');
         hint.id = ed.ns + '-footnote-hint';
         hint.className = 'aurora-field-hint';
@@ -356,8 +399,8 @@
         var error = document.createElement('p');
         error.id = ed.ns + '-footnote-error';
         error.className = 'aurora-field-error';
-        error.setAttribute('role', 'alert');
         error.hidden = true;
+        error.setAttribute('role', 'alert');
         wrap.appendChild(error);
         field.setAttribute('aria-describedby', hint.id);
         function updateCount() {
@@ -372,12 +415,14 @@
           error.hidden = false;
           field.setAttribute('aria-invalid', 'true');
           field.setAttribute('aria-errormessage', error.id);
+          field.setAttribute('aria-describedby', hint.id + ' ' + error.id);
           field.focus();
         }
         function clearError() {
           error.hidden = true;
           field.removeAttribute('aria-invalid');
           field.removeAttribute('aria-errormessage');
+          field.setAttribute('aria-describedby', hint.id);
         }
         updateCount();
         function submit() {
@@ -390,9 +435,10 @@
           if (target) {
             if (!ed.editable.contains(target)) { showError(t('footnoteMissing')); return; }
             if (!canEdit()) { showError(t('footnoteMissing')); return; }
-            if (text === (target.getAttribute('data-note') || '')) { dlg.close(); return; }
+            if (text === savedText) { dropDraft(targetKey); dlg.close(); return; }
             if (ed._pushHistory) ed._pushHistory();
             target.setAttribute('data-note', text);
+            dropDraft(targetKey);
             renumber();
             ed.afterEdit();
             dlg.close();
@@ -409,6 +455,7 @@
         field.addEventListener('input', function () {
           clearError();
           updateCount();
+          if (target) saveDraft(targetKey, field.value, savedText);
         });
         field.addEventListener('keydown', function (event) {
           if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
@@ -432,12 +479,18 @@
             var idx = list.indexOf(target);
             var to = idx >= 0 ? list[idx + step] : null;
             if (!to) return;
+            saveDraft(targetKey, field.value, savedText);
             target = to;
-            if (titleEl) titleEl.textContent = t('footnoteEditTitleNum', { n: idx + step + 1 });
-            field.value = target.getAttribute('data-note') || '';
+            targetKey = noteKey(target);
+            savedText = target.getAttribute('data-note') || '';
+            var title = t('footnoteEditTitleNum', { n: idx + step + 1 });
+            if (titleEl) titleEl.textContent = title;
+            var nextDraft = draftFor(targetKey);
+            field.value = nextDraft !== undefined ? nextDraft : savedText;
             clearError();
             updateCount();
             syncNav();
+            live.textContent = title;
             field.focus();
           }
           prev.addEventListener('click', function () { navTo(-1); });

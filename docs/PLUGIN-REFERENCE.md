@@ -1239,10 +1239,13 @@ The `footnotes` plugin adds a **Footnote** button. It opens a dialog for the not
   instead, and the reference context menu offers **Edit footnote** and **Delete footnote**. The
   notes are listed at the end of the content in a generated section that cannot be edited.
 
-The dialog shows how many characters remain and accepts Ctrl/Cmd+Enter to save. Emoji count as one
-  character. It keeps its text when no caret is available, and an empty note is refused. A note
+The dialog shows how many characters remain and accepts Ctrl/Cmd+Enter to save. A character is one
+  user-perceived character (a Unicode grapheme), so a toned emoji or a joined emoji sequence counts
+  as one. It keeps its text when no caret is available, and an empty note is refused. A note
   longer than the limit shows an error instead of being cut, and the dialog title names the note
-  number when you edit it. Previous and Next move through the notes without closing the dialog.
+  number when you edit it. Previous and Next move through the notes without closing the dialog,
+  announce the note number, and keep unsaved text for each note across Previous, Next, Cancel and
+  Escape. The error message is linked to the text area with `aria-describedby`.
   Line breaks in the note are kept. Inserting, editing and deleting a note are each one undo step,
   and saving an unchanged note adds no undo step. A delete shows a notice that names Ctrl/Cmd+Z.
   In read-only or locked mode the dialog does not open and the API refuses changes.
@@ -1257,8 +1260,10 @@ The note text is stored on the reference itself, so the notes save, reload and e
   Markdown import and export and DOCX import use the same footnote markup.
 
 The saved markup uses standard elements (`sup`, `a`, `section`, `h2`, `ol`, `li`) and the classes
-  `footnote-ref` and `footnotes`. Methods: `notes()` (returns `[{ n, text }]`), `insert(text)`, `edit(n)`, `remove(n)`
-  and `renumber()`.
+  `footnote-ref` and `footnotes`. Footnote ids carry the editor namespace (`{ns}-fn-1` and
+  `{ns}-fnref-1`), so two editors on one page never share a target. Markdown and DOCX round trips
+  number notes by document order and keep the text in `data-note`. Methods: `notes()` (returns
+  `[{ n, text }]`), `insert(text)`, `edit(n)`, `remove(n)` and `renumber()`.
 
 ### Equations plugin
 
