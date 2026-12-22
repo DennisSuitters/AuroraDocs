@@ -4,7 +4,7 @@
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 112.2,
+        "ceiling": 112.4,
         "floor": 1.5,
         "history": [
           {
@@ -305,6 +305,12 @@
             "ceiling": 112.2,
             "measured": 110.19,
             "reason": "the seven writing plugin follow-ups grew the bundled release artifacts"
+          },
+          {
+            "date": "2026-12-22",
+            "ceiling": 112.4,
+            "measured": 110.84,
+            "reason": "shared text, walker and dialog helpers moved into the core"
           }
         ]
       },
@@ -590,7 +596,7 @@
         ]
       },
       "raw": {
-        "ceiling": 379,
+        "ceiling": 380.5,
         "floor": 2,
         "history": [
           {
@@ -1029,11 +1035,17 @@
             "ceiling": 379,
             "measured": 376.5,
             "reason": "the seven writing plugin follow-ups grew the bundled release artifacts"
+          },
+          {
+            "date": "2026-12-22",
+            "ceiling": 380.5,
+            "measured": 378.41,
+            "reason": "shared text, walker and dialog helpers moved into the core"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 100.3,
+        "ceiling": 100.5,
         "floor": 1,
         "history": [
           {
@@ -1310,6 +1322,12 @@
             "ceiling": 100.3,
             "measured": 98.81,
             "reason": "the seven writing plugin follow-ups grew the bundled release artifacts"
+          },
+          {
+            "date": "2026-12-22",
+            "ceiling": 100.5,
+            "measured": 99.37,
+            "reason": "shared text, walker and dialog helpers moved into the core"
           }
         ]
       }
@@ -1317,7 +1335,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 107.1,
+        "ceiling": 107.3,
         "floor": 1,
         "history": [
           {
@@ -1606,11 +1624,17 @@
             "ceiling": 107.1,
             "measured": 105.56,
             "reason": "the seven writing plugin follow-ups grew the bundled release artifacts"
+          },
+          {
+            "date": "2026-12-22",
+            "ceiling": 107.3,
+            "measured": 106.22,
+            "reason": "shared text, walker and dialog helpers moved into the core"
           }
         ]
       },
       "brotli": {
-        "ceiling": 88.4,
+        "ceiling": 88.6,
         "floor": 0.5,
         "history": [
           {
@@ -1857,11 +1881,17 @@
             "ceiling": 88.4,
             "measured": 87.37,
             "reason": "the seven writing plugin follow-ups grew the bundled release artifacts"
+          },
+          {
+            "date": "2026-12-22",
+            "ceiling": 88.6,
+            "measured": 87.96,
+            "reason": "shared text, walker and dialog helpers moved into the core"
           }
         ]
       },
       "raw": {
-        "ceiling": 361,
+        "ceiling": 362.5,
         "floor": 1.5,
         "history": [
           {
@@ -2294,11 +2324,17 @@
             "ceiling": 361,
             "measured": 358.99,
             "reason": "the seven writing plugin follow-ups grew the bundled release artifacts"
+          },
+          {
+            "date": "2026-12-22",
+            "ceiling": 362.5,
+            "measured": 360.9,
+            "reason": "shared text, walker and dialog helpers moved into the core"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 96,
+        "ceiling": 96.2,
         "floor": 0.75,
         "history": [
           {
@@ -2545,6 +2581,12 @@
             "ceiling": 96,
             "measured": 94.5,
             "reason": "the shared dialog helpers and simpler plugin code for the seven new plugins (watermark, QR code, timeline, reading time, text to speech, sign-off and table of authorities)"
+          },
+          {
+            "date": "2026-12-22",
+            "ceiling": 96.2,
+            "measured": 95.41,
+            "reason": "shared text, walker and dialog helpers moved into the core"
           }
         ]
       }
@@ -3372,7 +3414,7 @@
         ]
       },
       "raw": {
-        "ceiling": 981.3,
+        "ceiling": 982,
         "floor": 4,
         "history": [
           {
@@ -3961,6 +4003,12 @@
             "ceiling": 981.3,
             "measured": 976.78,
             "reason": "the seven writing plugin follow-ups grew the bundled release artifacts"
+          },
+          {
+            "date": "2026-12-22",
+            "ceiling": 982,
+            "measured": 977.38,
+            "reason": "remaining writing plugin edge-case fixes for TTS, sign-off, watermark, timeline and authorities"
           }
         ]
       },
@@ -4884,7 +4932,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 192.5,
+        "ceiling": 193.6,
         "floor": 1,
         "history": [
           {
@@ -5251,11 +5299,17 @@
             "ceiling": 192.5,
             "measured": 190.92,
             "reason": "the shared dialog helpers and simpler plugin code for the seven new plugins (watermark, QR code, timeline, reading time, text to speech, sign-off and table of authorities)"
+          },
+          {
+            "date": "2026-12-22",
+            "ceiling": 193.6,
+            "measured": 192.47,
+            "reason": "shared text, walker and dialog helpers moved into the core"
           }
         ]
       },
       "brotli": {
-        "ceiling": 156.3,
+        "ceiling": 156.9,
         "floor": 1,
         "history": [
           {
@@ -5598,11 +5652,17 @@
             "ceiling": 156.3,
             "measured": 154.8,
             "reason": "the seven writing plugin follow-ups grew the bundled release artifacts"
+          },
+          {
+            "date": "2026-12-22",
+            "ceiling": 156.9,
+            "measured": 155.75,
+            "reason": "shared text, walker and dialog helpers moved into the core"
           }
         ]
       },
       "raw": {
-        "ceiling": 706.4,
+        "ceiling": 710.5,
         "floor": 2,
         "history": [
           {
@@ -6155,11 +6215,17 @@
             "ceiling": 706.4,
             "measured": 703.91,
             "reason": "the seven writing plugin follow-ups grew the bundled release artifacts"
+          },
+          {
+            "date": "2026-12-22",
+            "ceiling": 710.5,
+            "measured": 708.43,
+            "reason": "shared text, walker and dialog helpers moved into the core"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 171,
+        "ceiling": 171.7,
         "floor": 1,
         "history": [
           {
@@ -6520,6 +6586,12 @@
             "ceiling": 171,
             "measured": 169.54,
             "reason": "the seven writing plugin follow-ups grew the bundled release artifacts"
+          },
+          {
+            "date": "2026-12-22",
+            "ceiling": 171.7,
+            "measured": 170.61,
+            "reason": "shared text, walker and dialog helpers moved into the core"
           }
         ]
       }
@@ -6527,7 +6599,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 192.5,
+        "ceiling": 193.6,
         "floor": 1,
         "history": [
           {
@@ -6888,11 +6960,17 @@
             "ceiling": 192.5,
             "measured": 190.91,
             "reason": "the shared dialog helpers and simpler plugin code for the seven new plugins (watermark, QR code, timeline, reading time, text to speech, sign-off and table of authorities)"
+          },
+          {
+            "date": "2026-12-22",
+            "ceiling": 193.6,
+            "measured": 192.47,
+            "reason": "shared text, walker and dialog helpers moved into the core"
           }
         ]
       },
       "brotli": {
-        "ceiling": 156.5,
+        "ceiling": 156.8,
         "floor": 1,
         "history": [
           {
@@ -7241,11 +7319,17 @@
             "ceiling": 156.5,
             "measured": 154.68,
             "reason": "the shared dialog helpers and simpler plugin code for the seven new plugins (watermark, QR code, timeline, reading time, text to speech, sign-off and table of authorities)"
+          },
+          {
+            "date": "2026-12-22",
+            "ceiling": 156.8,
+            "measured": 155.69,
+            "reason": "shared text, walker and dialog helpers moved into the core"
           }
         ]
       },
       "raw": {
-        "ceiling": 706.4,
+        "ceiling": 710.5,
         "floor": 2,
         "history": [
           {
@@ -7816,11 +7900,17 @@
             "ceiling": 706.4,
             "measured": 703.86,
             "reason": "the seven writing plugin follow-ups grew the bundled release artifacts"
+          },
+          {
+            "date": "2026-12-22",
+            "ceiling": 710.5,
+            "measured": 708.38,
+            "reason": "shared text, walker and dialog helpers moved into the core"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 171,
+        "ceiling": 171.7,
         "floor": 1,
         "history": [
           {
@@ -8181,6 +8271,12 @@
             "ceiling": 171,
             "measured": 169.54,
             "reason": "the seven writing plugin follow-ups grew the bundled release artifacts"
+          },
+          {
+            "date": "2026-12-22",
+            "ceiling": 171.7,
+            "measured": 170.6,
+            "reason": "shared text, walker and dialog helpers moved into the core"
           }
         ]
       }
@@ -8188,7 +8284,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 184.9,
+        "ceiling": 185.7,
         "floor": 1,
         "history": [
           {
@@ -8555,11 +8651,17 @@
             "ceiling": 184.9,
             "measured": 183.37,
             "reason": "the seven writing plugin follow-ups grew the bundled release artifacts"
+          },
+          {
+            "date": "2026-12-22",
+            "ceiling": 185.7,
+            "measured": 184.63,
+            "reason": "shared text, walker and dialog helpers moved into the core"
           }
         ]
       },
       "brotli": {
-        "ceiling": 150,
+        "ceiling": 150.6,
         "floor": 1,
         "history": [
           {
@@ -8914,11 +9016,17 @@
             "ceiling": 150,
             "measured": 148.31,
             "reason": "the shared dialog helpers and simpler plugin code for the seven new plugins (watermark, QR code, timeline, reading time, text to speech, sign-off and table of authorities)"
+          },
+          {
+            "date": "2026-12-22",
+            "ceiling": 150.6,
+            "measured": 149.51,
+            "reason": "shared text, walker and dialog helpers moved into the core"
           }
         ]
       },
       "raw": {
-        "ceiling": 672.8,
+        "ceiling": 676.9,
         "floor": 2,
         "history": [
           {
@@ -9495,11 +9603,17 @@
             "ceiling": 672.8,
             "measured": 670.31,
             "reason": "the seven writing plugin follow-ups grew the bundled release artifacts"
+          },
+          {
+            "date": "2026-12-22",
+            "ceiling": 676.9,
+            "measured": 674.83,
+            "reason": "shared text, walker and dialog helpers moved into the core"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 164,
+        "ceiling": 164.8,
         "floor": 1,
         "history": [
           {
@@ -9872,6 +9986,12 @@
             "ceiling": 164,
             "measured": 162.41,
             "reason": "the shared dialog helpers and simpler plugin code for the seven new plugins (watermark, QR code, timeline, reading time, text to speech, sign-off and table of authorities)"
+          },
+          {
+            "date": "2026-12-22",
+            "ceiling": 164.8,
+            "measured": 163.73,
+            "reason": "shared text, walker and dialog helpers moved into the core"
           }
         ]
       }
@@ -9879,7 +9999,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 491.3,
+        "ceiling": 491.5,
         "floor": 2,
         "history": [
           {
@@ -10414,11 +10534,17 @@
             "ceiling": 491.3,
             "measured": 488.78,
             "reason": "the seven writing plugin follow-ups grew the bundled release artifacts"
+          },
+          {
+            "date": "2026-12-22",
+            "ceiling": 491.5,
+            "measured": 489.42,
+            "reason": "shared text, walker and dialog helpers moved into the core"
           }
         ]
       },
       "brotli": {
-        "ceiling": 376.5,
+        "ceiling": 376.9,
         "floor": 2,
         "history": [
           {
@@ -10953,11 +11079,17 @@
             "ceiling": 376.5,
             "measured": 373.98,
             "reason": "the seven writing plugin follow-ups grew the bundled release artifacts"
+          },
+          {
+            "date": "2026-12-22",
+            "ceiling": 376.9,
+            "measured": 374.74,
+            "reason": "shared text, walker and dialog helpers moved into the core"
           }
         ]
       },
       "raw": {
-        "ceiling": 1885,
+        "ceiling": 1886,
         "floor": 4,
         "history": [
           {
@@ -11708,11 +11840,17 @@
             "ceiling": 1885,
             "measured": 1880.54,
             "reason": "the seven writing plugin follow-ups grew the bundled release artifacts"
+          },
+          {
+            "date": "2026-12-22",
+            "ceiling": 1886,
+            "measured": 1881.33,
+            "reason": "correctness fixes for writing plugin edit targets, insert returns and watermark attributes"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 415.4,
+        "ceiling": 415.9,
         "floor": 2,
         "history": [
           {
@@ -12223,6 +12361,12 @@
             "ceiling": 415.4,
             "measured": 412.85,
             "reason": "the seven writing plugin follow-ups grew the bundled release artifacts"
+          },
+          {
+            "date": "2026-12-22",
+            "ceiling": 415.9,
+            "measured": 413.77,
+            "reason": "shared text, walker and dialog helpers moved into the core"
           }
         ]
       }
@@ -15177,7 +15321,7 @@
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 241.8,
+          "ceiling": 243,
           "floor": 0.5,
           "history": [
             {
@@ -15773,6 +15917,12 @@
               "ceiling": 241.8,
               "measured": 240.36,
               "reason": "the seven plugin follow-up files grew the file listing page"
+            },
+            {
+              "date": "2026-12-22",
+              "ceiling": 243,
+              "measured": 242.37,
+              "reason": "the shared helper refactor added a size history row to the file table"
             }
           ]
         }
@@ -18319,8 +18469,8 @@
         }
       }
     },
-    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule. The ceiling rose to 273 KB for the phone fullscreen strip, its exit button and the touch selection bar. The ceiling is 274.5 KB with the toast notifications in the core. The ceiling is 275 KB after the toast review. The ceiling is 276.5 KB after the toast corner follow-ups: four corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup. The ceiling rose to 277.5 KB for the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, and to 279 KB for the print document paginator that shows page numbers in Chrome, and to 280 KB for splitting tall list items and table rows inside their list and table wrappers. The ceiling is 288 KB for the footnote editing and searchable named emoji picker, and 294.5 KB for the larger emoji list with skin tones and keywords. The ceiling rose to 303 KB for emoji category filters, shortcode search and the footnote draft and focus follow-ups.",
-    "exampleMaxKB": 303,
+    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule. The ceiling rose to 273 KB for the phone fullscreen strip, its exit button and the touch selection bar. The ceiling is 274.5 KB with the toast notifications in the core. The ceiling is 275 KB after the toast review. The ceiling is 276.5 KB after the toast corner follow-ups: four corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup. The ceiling rose to 277.5 KB for the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, and to 279 KB for the print document paginator that shows page numbers in Chrome, and to 280 KB for splitting tall list items and table rows inside their list and table wrappers. The ceiling is 288 KB for the footnote editing and searchable named emoji picker, and 294.5 KB for the larger emoji list with skin tones and keywords. The ceiling rose to 303 KB for emoji category filters, shortcode search and the footnote draft and focus follow-ups. The ceiling rose to 304 KB after the shared text and dialog helpers moved into the core.",
+    "exampleMaxKB": 304,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,

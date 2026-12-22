@@ -1,12 +1,14 @@
-// The tabs and gallery content rules ship twice: in `css/auroradocs.css` scoped to
+// The tabs, gallery and watermark content rules ship twice: in `css/auroradocs.css` scoped to
 // `.aurora-editable` for the editor, and in the plugin stylesheets for published pages outside the
 // editor. This check compares the two copies rule by rule, ignoring the editor scope and the
 // fallback values the published copy carries for pages that do not define the editor variables.
+// Watermark is generated from its plugin stylesheet into the core and the print styles.
 // It reads files and runs no browser.
 //
 //   node test/plugin-css.mjs
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { styleRules, splitSelectors, skipString } from '../scripts/css-rules.mjs';
 
@@ -153,6 +155,15 @@ const noFallback = publishedCopy('.ad-gallery { color: var(--aurora-muted); }');
 check('the comparison accepts a fallback in the published copy and flags a missing one',
   compareRules(withFallback.rules, editorVar).length === 0 && noFallback.problems.length === 1,
   JSON.stringify({ withFallback: withFallback.problems, noFallback: noFallback.problems }));
+
+let generated = true, generatedNote = '';
+try {
+  execFileSync(process.execPath, [path.join(ROOT, 'build-watermark-css.mjs'), '--check'], { stdio: 'pipe' });
+} catch (e) {
+  generated = false;
+  generatedNote = String(e.stderr || e.stdout || '').trim().split('\n')[0];
+}
+check('the watermark editor and print styles match the plugin stylesheet', generated, generatedNote);
 
 console.log(ok + '/' + total + ' plugin CSS drift checks pass');
 process.exit(ok === total ? 0 : 1);

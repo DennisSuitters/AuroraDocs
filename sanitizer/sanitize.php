@@ -192,6 +192,14 @@ function aurora_sanitize_attributes(DOMElement $el, string $tag, array $policy):
             $el->removeAttribute($rawName);
             continue;
         }
+        if ($name === 'contenteditable' && strtolower(trim($value)) !== 'false') {
+            $el->removeAttribute($rawName);
+            continue;
+        }
+        if ($name === 'aria-hidden' && !in_array(strtolower(trim($value)), ['true', 'false'], true)) {
+            $el->removeAttribute($rawName);
+            continue;
+        }
         if (!aurora_sanitize_form_attribute($el, $tag, $name, $value)) {
             $el->removeAttribute($rawName);
             continue;

@@ -73,7 +73,9 @@
       "dir",
       "lang",
       "aria-label",
-      "aria-describedby"
+      "aria-describedby",
+      "aria-hidden",
+      "contenteditable"
     ],
     "a": [
       "href",

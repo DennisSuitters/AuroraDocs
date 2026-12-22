@@ -27,7 +27,6 @@
   'use strict';
 
   var MAX_CHUNK = 180;
-  var BLOCK = /^(ADDRESS|ARTICLE|ASIDE|BLOCKQUOTE|DD|DIV|DL|DT|FIGCAPTION|FIGURE|FOOTER|H[1-6]|HEADER|HR|LI|MAIN|NAV|OL|P|PRE|SECTION|TABLE|TBODY|TD|TFOOT|TH|THEAD|TR|UL)$/;
   var SKIP = '.ad-watermark,script,style,textarea,button,[data-aurora-ui]';
   var HIGHLIGHT_NAME = 'ad-tts-current';
   // The browser speech engine is shared by every editor on the page. The active owner is the one
@@ -77,50 +76,38 @@
     return Math.round(Math.max(0.5, Math.min(2, n)) * 100) / 100;
   }
 
-  function splitText(input) {
-    var text = String(input == null ? '' : input).replace(/\r\n?/g, '\n');
-    var chunks = [];
-    var start = 0;
-    while (start < text.length) {
-      while (start < text.length && text.charAt(start) === '\n') start++;
-      if (start >= text.length) break;
-      var end = text.indexOf('\n', start);
-      if (end < 0) end = text.length;
-      var pStart = start;
-      var pEnd = end;
-      while (pStart < pEnd && /\s/.test(text.charAt(pStart))) pStart++;
-      while (pEnd > pStart && /\s/.test(text.charAt(pEnd - 1))) pEnd--;
-      while (pStart < pEnd) {
-        while (pStart < pEnd && /\s/.test(text.charAt(pStart))) pStart++;
-        if (pStart >= pEnd) break;
-        if (pEnd - pStart <= MAX_CHUNK) {
-          var whole = text.slice(pStart, pEnd).trim();
-          if (whole) chunks.push(whole);
-          break;
-        }
-        var windowEnd = pStart + MAX_CHUNK;
-        var windowText = text.slice(pStart, windowEnd);
-        var rx = /[.!?]["'”’)\]]*\s+|[。！？]\s*/g;
-        var match;
-        var lastMatch = null;
-        while ((match = rx.exec(windowText))) lastMatch = match;
-        var cut = -1;
-        if (lastMatch) {
-          var sentenceCut = pStart + lastMatch.index + lastMatch[0].length;
-          if (sentenceCut > pStart + Math.floor(MAX_CHUNK * 0.25)) cut = sentenceCut;
-        }
-        if (cut < 0) {
-          for (var i = windowEnd - 1; i > pStart; i--) {
-            if (/\s/.test(text.charAt(i))) { cut = i + 1; break; }
-          }
-        }
-        if (cut <= pStart) cut = windowEnd;
-        var chunk = text.slice(pStart, cut).trim();
-        if (chunk) chunks.push(chunk);
-        pStart = cut;
+  function splitLong(sentence, chunks) {
+    var rest = sentence;
+    while (rest.length > MAX_CHUNK) {
+      var cut = -1;
+      for (var i = MAX_CHUNK; i > 0; i--) {
+        if (/\s/.test(rest.charAt(i))) { cut = i; break; }
       }
-      start = end + 1;
+      if (cut <= 0) cut = MAX_CHUNK;
+      var piece = rest.slice(0, cut).trim();
+      if (piece) chunks.push(piece);
+      rest = rest.slice(cut).trim();
     }
+    if (rest) chunks.push(rest);
+  }
+
+  function splitText(input) {
+    var chunks = [];
+    AuroraDocs.dialog.lines(input).forEach(function (paragraph) {
+      var value = AuroraDocs.dialog.trim(paragraph);
+      if (!value) return;
+      var rx = /[.!?]+["'”’)\]]*(?=\s|$)|[。！？]+/g;
+      var start = 0;
+      var match;
+      while ((match = rx.exec(value))) {
+        var end = match.index + match[0].length;
+        var sentence = value.slice(start, end).trim();
+        if (sentence) splitLong(sentence, chunks);
+        start = end;
+      }
+      var tail = value.slice(start).trim();
+      if (tail) splitLong(tail, chunks);
+    });
     return chunks;
   }
 
@@ -151,34 +138,20 @@
         map.push(null);
       }
     }
-    function walk(node) {
-      if (node.nodeType === 3) {
+    AuroraDocs.walkText(root, {
+      range: range,
+      skip: function (node) { return !!(node.matches && node.matches(SKIP)); },
+      br: emitNewline,
+      block: emitNewline,
+      text: function (node, start, end) {
         var value = node.nodeValue || '';
-        var start = 0;
-        var end = value.length;
-        if (range) {
-          if (typeof range.intersectsNode === 'function' && !range.intersectsNode(node)) return;
-          if (node === range.startContainer) start = range.startOffset;
-          if (node === range.endContainer) end = range.endOffset;
-          if (end <= start) return;
-        }
         for (var i = start; i < end; i++) {
           var ch = value.charAt(i);
           if (/\s/.test(ch)) emit(' ', { node: node, offset: i });
           else emit(ch, { node: node, offset: i });
         }
-        return;
       }
-      if (node.nodeType !== 1) return;
-      var tag = node.nodeName.toUpperCase();
-      if (node !== root && node.matches && node.matches(SKIP)) return;
-      if (tag === 'BR') { emitNewline(); return; }
-      var block = node !== root && BLOCK.test(tag);
-      if (block) emitNewline();
-      for (var child = node.firstChild; child; child = child.nextSibling) walk(child);
-      if (block) emitNewline();
-    }
-    walk(root);
+    });
     var from = 0;
     var to = chars.length;
     while (from < to && /\s/.test(chars[from])) from++;
@@ -217,7 +190,7 @@
     strings: strings,
 
     init: function (ed, options) {
-      var cfg = Object.assign({ rate: 1 }, options || {});
+      var cfg = options && typeof options === 'object' ? options : {};
       var t = ed.t.bind(ed);
       var speed = clampRate(cfg.rate, 1);
       var panel = null;
@@ -327,7 +300,7 @@
           for (var i = 0; i < list.length; i++) {
             if (list[i].name === wanted || list[i].voiceURI === wanted) { found = list[i]; break; }
           }
-          selectedVoiceName = found ? found.name : wanted;
+          if (found) selectedVoiceName = found.name;
         }
         if (voiceSelect) fillVoiceSelect();
         return selectedVoiceName;
@@ -363,17 +336,17 @@
 
       function selectionSource() {
         var sel = winSelection();
-        if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+        if (!sel || sel.isCollapsed) return null;
+        if (!sel.rangeCount) return null;
         var range = sel.getRangeAt(0);
         if (range.commonAncestorContainer !== ed.editable
           && !ed.editable.contains(range.commonAncestorContainer)) return null;
-        var collected = collectSource(ed.editable, range);
-        return collected.text ? collected : null;
+        return collectSource(ed.editable, range);
       }
 
       function documentSource() {
         var collected = collectSource(ed.editable, null);
-        if (!collected.text) {
+        if (!collected.text && ed.mode === 'code') {
           var fallback = AuroraDocs.dialog.clean(ed.getText());
           if (fallback) return { text: fallback, map: [] };
         }

@@ -2291,8 +2291,9 @@ Each finding also has an **Ignore** button. An ignored wording leaves the report
 `plugins/sign-off/aurora-sign-off.js` adds **Sign-off**, which inserts a signature block at the
   caret with a signature line, name, role, date and optional note. The name is required. The block
   uses `ad-signoff` and inline sanitised styles, so it holds its shape in saved HTML and email
-  output. The date is a `time.ad-signoff-date` element; an ISO `YYYY-MM-DD` date is shown in the
-  editor language and kept in `datetime`, while free text stays as written without `datetime`. The
+  output. An ISO `YYYY-MM-DD` date is a `time.ad-signoff-date` element shown in the editor
+  language with `datetime`; free text is a plain `span.ad-signoff-date` that stays as written
+  without `datetime`. The
   dialog starts with today's date. A double-click, the Sign-off command at the caret or
   `edit(target?)` opens an existing block for in-place editing in one undo step. The plugin has no
   options under `pluginOptions`. `getPlugin('sign-off')` exposes `insert({ name, role, date, note })`

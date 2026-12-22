@@ -122,33 +122,17 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       /** The table around the caret, or null. */
       function tableAtCaret(editor) {
         var r = editor._currentRange();
-        if (!r) return null;
-        var node = r.startContainer;
-        if (node && node.nodeType === 3) node = node.parentNode;
-        var table = node && node.closest ? node.closest('table') : null;
-        return table && editor.editable.contains(table) ? table : null;
+        return r ? AuroraDocs.dialog.at(editor.editable, 'table', r.startContainer) : null;
       }
 
       /** The chart picture at or around `node`, or null. */
       function chartAt(node) {
-        if (!node) return null;
-        if (node.nodeType === 3) node = node.parentNode;
-        var img = node && node.closest ? node.closest('img.ad-chart-img') : null;
-        return img && ed.editable.contains(img) ? img : null;
+        return AuroraDocs.dialog.at(ed.editable, 'img.ad-chart-img', node);
       }
 
       /** The chart picture at the caret or inside the selection, or null. */
       function chartAtCaret() {
-        var r = ed._currentRange();
-        if (!r) return null;
-        var found = chartAt(r.startContainer) || chartAt(r.endContainer);
-        if (found) return found;
-        if (r.collapsed) return null;
-        var common = r.commonAncestorContainer;
-        if (common && common.nodeType === 3) common = common.parentNode;
-        var inside = common && common.nodeType === 1 && common.querySelector
-          ? common.querySelector('img.ad-chart-img') : null;
-        return inside && ed.editable.contains(inside) ? inside : null;
+        return AuroraDocs.dialog.atCaret(ed, 'img.ad-chart-img');
       }
 
       /** The saved type, title, rows and alt text of a chart picture, or null when it is not ours. */
@@ -161,7 +145,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         parsed.rows.forEach(function (row) {
           if (!row) return;
           var value = number(row.value);
-          var label = String(row.label == null ? '' : row.label).trim();
+          var label = AuroraDocs.dialog.trim(row.label);
           if (!label || isNaN(value)) return;
           rows.push({ label: label, value: value });
         });
@@ -621,7 +605,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         insert: function () { ed.openModal('chart', { title: 'chartInsert', table: tableAtCaret(ed) }); },
         edit: function (img) {
           var target = img || chartAtCaret();
-          if (!target) { ed.notify(t('chartNoChart'), 'error'); return false; }
+          if (!target) return AuroraDocs.dialog.fail(ed, t('chartNoChart'));
           ed.openModal('chart', { title: 'chartEdit', image: target });
           return true;
         }

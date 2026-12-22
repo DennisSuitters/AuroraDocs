@@ -148,10 +148,10 @@ instead of the `js/aurora-*.js` list above, then add the plugins you use. See [B
 
 Two more bundles cover the common cases:
 
-- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (976.8 KB, 287.8 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
+- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (975.8 KB, 288.0 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
   [builder.html](builder.html) shows the real size of each plugin and copies the script tags for
   just the set you choose.
-- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (359.0 KB, 105.6 KB gzip, against 110.2 KB for the full core). Tables already in the content still load, sanitise
+- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (361.0 KB, 106.2 KB gzip, against 110.9 KB for the full core). Tables already in the content still load, sanitise
   and save; the table button and dialog are simply absent.
 
 ### Loading plugins without script tags
@@ -270,11 +270,12 @@ Each plugin also has a page with a live editor in the catalog (`plugins.html`), 
 the folders, the manifest and packaging. `js/aurora-demo.js` is the demo page's own setup, not part
 of the editor, and is not bundled either.
 
-The build has three steps, all run by `npm run build`:
+The build steps (`npm run build` runs the first four):
 
 | Step | What it does |
 | --- | --- |
 | `node build-sanitize.js` | Writes the sanitiser policy from `sanitizer/rules.json` into `js/aurora-sanitize.js` and `sanitizer/rules.php`. `--check` verifies they are current. |
+| `node build-watermark-css.mjs` | Writes the watermark rules from `plugins/watermark/aurora-watermark.css` into `css/auroradocs.css` (scoped to `.aurora-editable`) and `js/aurora-extras.js` (print preview and print window). `--check` verifies they are current. |
 | `node build-core.js` | Concatenates the core files into `dist/auroradocs.js`, with the built toast script from `../AuroraToasts/dist/`. It fails if a file in `js/` is neither bundled nor listed as excluded. |
 | `node build-min.mjs` | Minifies into `auroradocs.min.js` and `auroradocs.min.css` (both with source maps), and removes superseded build files. It also writes a minified twin beside every plugin (`plugins/x/aurora-x.js` → `plugins/x/aurora-x.min.js`). `--check` compares without writing (CI runs it). |
 | `node scripts/size-report.mjs` | Not part of `npm run build`: measures every published file and plugin against the budgets and rewrites the documented sizes (`--write`); `--check` is part of `npm run check`. See [Size budgets](docs/DEVELOPING.md#size-budgets). |

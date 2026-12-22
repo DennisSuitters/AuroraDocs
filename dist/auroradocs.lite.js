@@ -4161,7 +4161,9 @@
         "dir",
         "lang",
         "aria-label",
-        "aria-describedby"
+        "aria-describedby",
+        "aria-hidden",
+        "contenteditable"
       ],
       "a": [
         "href",
@@ -4558,6 +4560,14 @@
       }
       // The conditional selector decides behaviour later, so pin it to a field name and value.
       if (an === 'data-ad-show-if' && !safeShowIf(attr.value)) {
+        el.removeAttribute(attr.name);
+        return;
+      }
+      if (an === 'contenteditable' && String(attr.value).toLowerCase() !== 'false') {
+        el.removeAttribute(attr.name);
+        return;
+      }
+      if (an === 'aria-hidden' && !/^(true|false)$/i.test(String(attr.value).trim())) {
         el.removeAttribute(attr.name);
         return;
       }
@@ -5217,6 +5227,49 @@
       node2 = node2.parentNode;
     }
     return { text: rgbToHex(cs.color) || '#000000', background: bg };
+  };
+
+  var WALK_BLOCKS = /^(ADDRESS|ARTICLE|ASIDE|BLOCKQUOTE|DD|DIV|DL|DT|FIGCAPTION|FIGURE|FOOTER|H[1-6]|HEADER|HR|LI|MAIN|NAV|OL|P|PRE|SECTION|TABLE|TBODY|TD|TFOOT|TH|THEAD|TR|UL)$/;
+
+  /**
+   * Walks a subtree for text. Options:
+   *   range            only read text inside this DOM Range
+   *   skip(el)         true to skip the element and its children
+   *   stop(el)         true to stop the whole walk at this element
+   *   text(node, a, b) a text node and the slice to read
+   *   br(el)           a BR element
+   *   block(el, edge)  a block element, 'start' before its children and 'end' after them
+   */
+  AuroraDocs.walkText = function (root, opts) {
+    opts = opts || {};
+    var range = opts.range || null;
+    var stopped = false;
+    function walk(node) {
+      if (!node || stopped) return;
+      if (node.nodeType === 3) {
+        var start = 0;
+        var end = node.nodeValue ? node.nodeValue.length : 0;
+        if (range) {
+          if (typeof range.intersectsNode === 'function' && !range.intersectsNode(node)) return;
+          if (node === range.startContainer) start = range.startOffset;
+          if (node === range.endContainer) end = range.endOffset;
+          if (end <= start) return;
+        }
+        if (opts.text) opts.text(node, start, end);
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      if (node !== root && opts.skip && opts.skip(node)) return;
+      var tag = node.nodeName.toUpperCase();
+      if (tag === 'BR') { if (opts.br) opts.br(node); return; }
+      if (opts.stop && opts.stop(node)) { stopped = true; return; }
+      var block = node !== root && WALK_BLOCKS.test(tag);
+      if (block && opts.block) opts.block(node, 'start');
+      for (var child = node.firstChild; child; child = child.nextSibling) walk(child);
+      if (block && opts.block && !stopped) opts.block(node, 'end');
+    }
+    walk(root);
+    return !stopped;
   };
 
   AuroraDocs.textNodesInRange = textNodesInRange;
@@ -9901,6 +9954,41 @@
       if (select && control.select) control.select();
     }, 0);
   }
+  function text(value) { return value == null ? '' : String(value); }
+  function trim(value) { return text(value).trim(); }
+  function lines(value) { return text(value).replace(/\r\n?/g, '\n').split('\n'); }
+  function at(editable, selector, node) {
+    var el = node && node.nodeType === 3 ? node.parentNode : node;
+    if (!el || !el.closest) return null;
+    var found = el.closest(selector);
+    return found && editable && editable.contains(found) ? found : null;
+  }
+  function atCaret(editor, selector) {
+    var range = editor && editor._currentRange ? editor._currentRange() : null;
+    if (!range) return null;
+    var found = at(editor.editable, selector, range.startContainer) || at(editor.editable, selector, range.endContainer);
+    if (found) return found;
+    if (range.collapsed) return null;
+    var common = range.commonAncestorContainer;
+    if (common && common.nodeType === 3) common = common.parentNode;
+    var inside = common && common.nodeType === 1 && common.querySelector ? common.querySelector(selector) : null;
+    return inside && editor.editable.contains(inside) ? inside : null;
+  }
+  function dblclick(editor, selector, onPick) {
+    function handler(event) {
+      var target = at(editor.editable, selector, event.target);
+      if (!target) return;
+      event.preventDefault();
+      onPick(target);
+    }
+    function remove() { editor.editable.removeEventListener('dblclick', handler); }
+    editor.editable.addEventListener('dblclick', handler);
+    editor.on('destroy', remove);
+  }
+  function fail(editor, message) {
+    editor.notify(message, 'error');
+    return false;
+  }
 
   /**
    * The plugin kit. A plugin dialog needs the same few pieces as a built-in one, and copying them
@@ -9916,6 +10004,13 @@
    *   AuroraDocs.dialog.button(kind, text)         a primary or secondary button
    *   AuroraDocs.dialog.foot(api, text, run)       the cancel button and the primary button
    *   AuroraDocs.dialog.clean(value, limit?)       collapsed, trimmed text, optionally cut short
+   *   AuroraDocs.dialog.text(value)                value as a string, empty for null or undefined
+   *   AuroraDocs.dialog.trim(value)                trimmed text
+   *   AuroraDocs.dialog.lines(value)               normalized lines; CRLF and CR become LF
+   *   AuroraDocs.dialog.at(editable, sel, node)    closest matching element inside editable
+   *   AuroraDocs.dialog.atCaret(editor, sel)       matching element at the caret or in the selection
+   *   AuroraDocs.dialog.dblclick(editor, sel, fn)  opens fn(target) on a double-click of sel
+   *   AuroraDocs.dialog.fail(editor, message)      shows an error notice and returns false
    *   AuroraDocs.dialog.hint(text)                 a field hint paragraph
    *   AuroraDocs.dialog.focus(control, select?)    focuses a control after the dialog opens
    */
@@ -9929,6 +10024,13 @@
     button: button,
     foot: footButtons,
     clean: clean,
+    text: text,
+    trim: trim,
+    lines: lines,
+    at: at,
+    atCaret: atCaret,
+    dblclick: dblclick,
+    fail: fail,
     hint: hint,
     focus: focus
   };
@@ -12744,6 +12846,7 @@
     var footerSpec = expandSpec(cfg.footer);
     var firstData = buildOverride(cfg.firstPage);
     var evenData = buildOverride(cfg.evenPage);
+    var wmCss = ".ad-watermark{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;overflow:hidden;pointer-events:none;user-select:none;opacity:.14;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ad-watermark-text{display:block;font-family:sans-serif;font-weight:700;line-height:1.1;letter-spacing:.04em;white-space:nowrap;color:inherit}.ad-watermark-logo{display:block;width:auto;height:auto;max-width:min(40vw,320px);max-height:40vh;object-fit:contain}.ad-watermark-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));width:100%;height:100%;align-items:center;justify-items:center;gap:16px 24px}.ad-watermark-cell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;max-width:100%;min-width:0}@media print{.ad-watermark.ad-watermark{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ad-watermark .ad-watermark-grid{break-inside:avoid}}";
     var css = '@page{size:' + cfg.pageSize + ';margin:' + cfg.margin + '}' +
       'body{font:16px/1.5 system-ui,sans-serif;margin:0;color:#000;overflow-wrap:anywhere;word-break:break-word}' +
       'table{border-collapse:collapse}td,th{border:1px solid #888;padding:4px}th{text-align:start}' +
@@ -12790,13 +12893,9 @@
       '.ad-gallery-item{margin:0}' +
       '.ad-gallery-item img{display:block;max-width:100%;height:auto}' +
       '.ad-gallery-item figcaption,.ad-gallery>.ad-gallery-caption{margin-top:4px;font-size:.875em;color:#555;text-align:start}' +
-      '.ad-watermark{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;overflow:hidden;pointer-events:none;user-select:none;opacity:.14;color:#111111;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
-      '.ad-watermark-text{display:block;font-family:sans-serif;font-weight:700;line-height:1.1;letter-spacing:.04em;white-space:nowrap;color:inherit}' +
-      '.ad-watermark-logo{display:block;width:auto;height:auto;max-width:min(40vw,320px);max-height:40vh;object-fit:contain}' +
-      '.ad-watermark-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));width:100%;height:100%;align-items:center;justify-items:center;gap:16px 24px}' +
-      '.ad-watermark-cell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;max-width:100%;min-width:0}' +
       'figure{margin:0}figure,.ad-gallery,.ad-tabs{break-inside:avoid}' +
-      '@media print{.preview-bar{display:none}body{margin:0}.running{display:block}.ad-watermark{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}}';
+      '@media print{.preview-bar{display:none}body{margin:0}.running{display:block}}' +
+      wmCss;
     var bar = preview ? '<div class="preview-bar"><strong>' + escapeText(this.t('printPreview')) + '</strong><button type="button" id="print-preview-button">' + escapeText(this.t('printNow')) + '</button></div>' : '';
     var running = '<div class="running running-top" aria-hidden="true">' + slotsHtml(headerSpec) + '</div>' +
       '<div class="running running-bottom" aria-hidden="true">' + slotsHtml(footerSpec) + '</div>';

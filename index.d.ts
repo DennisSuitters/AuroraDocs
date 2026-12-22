@@ -1085,11 +1085,6 @@ export interface AuroraSlugHistoryEntry {
   at: string;
 }
 
-export interface AuroraSlugHistoryState {
-  current: string;
-  entries: AuroraSlugHistoryEntry[];
-}
-
 export interface AuroraSlugHistoryPluginApi {
   current(): string;
   history(): AuroraSlugHistoryEntry[];
@@ -1307,13 +1302,6 @@ export interface AuroraPrintLayoutPluginApi {
   print(): void;
 }
 
-
-export interface AuroraWatermarkOptions {
-  text?: string;
-  color?: string;
-  size?: number;
-  angle?: number;
-}
 
 export interface AuroraWatermarkState {
   text: string;
@@ -1870,33 +1858,6 @@ export interface AuroraDocs extends AuroraEditor {}
 
 export declare const AuroraDocs: AuroraDocsStatic;
 export default AuroraDocs;
-
-/**
- * One entry in plugins/manifest.json: the file the plugin build, the docs and the package exports
- * are generated from. Paths are relative to plugins/.
- */
-export interface AuroraPluginManifestEntry {
-  name: string;
-  /** Source path, for example "search/aurora-search.js". */
-  file: string;
-  /** Names that must load earlier; empty when the plugin needs only the core. */
-  requires?: string[];
-  /** The global a base module defines. */
-  global?: string;
-  description: string;
-  /** Heading id in docs/API.md, so the plugin page can link its section. */
-  api: string;
-  /** A folder under plugins/ holding an index.json the plugin fetches. */
-  content?: string;
-  /** A sentence for the plugin page when the name alone misleads. */
-  note?: string;
-}
-
-/** plugins/manifest.json: base modules and optional plugins, in load order. */
-export interface AuroraPluginManifest {
-  modules: AuroraPluginManifestEntry[];
-  plugins: AuroraPluginManifestEntry[];
-}
 
 declare global {
   interface Window {

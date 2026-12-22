@@ -25,7 +25,7 @@ export const ALLOWED_TAGS = [
 ];
 
 export const ALLOWED_ATTRS = {
-  '*': ['class', 'style', 'id', 'title', 'dir', 'lang', 'aria-label', 'aria-describedby'],
+  '*': ['class', 'style', 'id', 'title', 'dir', 'lang', 'aria-label', 'aria-describedby', 'aria-hidden', 'contenteditable'],
   a: ['href', 'target', 'rel'],
   img: ['src', 'srcset', 'sizes', 'alt', 'width', 'height', 'loading', 'decoding', 'data-decorative', 'data-aurora-slot', 'data-aurora-no-resize', 'data-rotate'],
   video: ['src', 'poster', 'controls', 'autoplay', 'loop', 'muted', 'preload', 'width', 'height', 'playsinline'],
@@ -165,6 +165,14 @@ function cleanAttrs(tag, rawAttrs, issues, opts = {}) {
     if (!allowed.includes(an) && !DATA_ATTR.test(an)) continue;
     if (an === 'data-ad-show-if' && !safeShowIf(value)) {
       issues.push({ level: 'warning', message: 'dropped invalid ' + an });
+      continue;
+    }
+    if (an === 'contenteditable' && String(value).toLowerCase() !== 'false') {
+      issues.push({ level: 'warning', message: 'dropped unsafe ' + an });
+      continue;
+    }
+    if (an === 'aria-hidden' && !/^(true|false)$/i.test(String(value).trim())) {
+      issues.push({ level: 'warning', message: 'dropped unsafe ' + an });
       continue;
     }
     if (an === 'style') {

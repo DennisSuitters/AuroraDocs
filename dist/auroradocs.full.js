@@ -4161,7 +4161,9 @@
         "dir",
         "lang",
         "aria-label",
-        "aria-describedby"
+        "aria-describedby",
+        "aria-hidden",
+        "contenteditable"
       ],
       "a": [
         "href",
@@ -4558,6 +4560,14 @@
       }
       // The conditional selector decides behaviour later, so pin it to a field name and value.
       if (an === 'data-ad-show-if' && !safeShowIf(attr.value)) {
+        el.removeAttribute(attr.name);
+        return;
+      }
+      if (an === 'contenteditable' && String(attr.value).toLowerCase() !== 'false') {
+        el.removeAttribute(attr.name);
+        return;
+      }
+      if (an === 'aria-hidden' && !/^(true|false)$/i.test(String(attr.value).trim())) {
         el.removeAttribute(attr.name);
         return;
       }
@@ -5217,6 +5227,49 @@
       node2 = node2.parentNode;
     }
     return { text: rgbToHex(cs.color) || '#000000', background: bg };
+  };
+
+  var WALK_BLOCKS = /^(ADDRESS|ARTICLE|ASIDE|BLOCKQUOTE|DD|DIV|DL|DT|FIGCAPTION|FIGURE|FOOTER|H[1-6]|HEADER|HR|LI|MAIN|NAV|OL|P|PRE|SECTION|TABLE|TBODY|TD|TFOOT|TH|THEAD|TR|UL)$/;
+
+  /**
+   * Walks a subtree for text. Options:
+   *   range            only read text inside this DOM Range
+   *   skip(el)         true to skip the element and its children
+   *   stop(el)         true to stop the whole walk at this element
+   *   text(node, a, b) a text node and the slice to read
+   *   br(el)           a BR element
+   *   block(el, edge)  a block element, 'start' before its children and 'end' after them
+   */
+  AuroraDocs.walkText = function (root, opts) {
+    opts = opts || {};
+    var range = opts.range || null;
+    var stopped = false;
+    function walk(node) {
+      if (!node || stopped) return;
+      if (node.nodeType === 3) {
+        var start = 0;
+        var end = node.nodeValue ? node.nodeValue.length : 0;
+        if (range) {
+          if (typeof range.intersectsNode === 'function' && !range.intersectsNode(node)) return;
+          if (node === range.startContainer) start = range.startOffset;
+          if (node === range.endContainer) end = range.endOffset;
+          if (end <= start) return;
+        }
+        if (opts.text) opts.text(node, start, end);
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      if (node !== root && opts.skip && opts.skip(node)) return;
+      var tag = node.nodeName.toUpperCase();
+      if (tag === 'BR') { if (opts.br) opts.br(node); return; }
+      if (opts.stop && opts.stop(node)) { stopped = true; return; }
+      var block = node !== root && WALK_BLOCKS.test(tag);
+      if (block && opts.block) opts.block(node, 'start');
+      for (var child = node.firstChild; child; child = child.nextSibling) walk(child);
+      if (block && opts.block && !stopped) opts.block(node, 'end');
+    }
+    walk(root);
+    return !stopped;
   };
 
   AuroraDocs.textNodesInRange = textNodesInRange;
@@ -10667,6 +10720,41 @@
       if (select && control.select) control.select();
     }, 0);
   }
+  function text(value) { return value == null ? '' : String(value); }
+  function trim(value) { return text(value).trim(); }
+  function lines(value) { return text(value).replace(/\r\n?/g, '\n').split('\n'); }
+  function at(editable, selector, node) {
+    var el = node && node.nodeType === 3 ? node.parentNode : node;
+    if (!el || !el.closest) return null;
+    var found = el.closest(selector);
+    return found && editable && editable.contains(found) ? found : null;
+  }
+  function atCaret(editor, selector) {
+    var range = editor && editor._currentRange ? editor._currentRange() : null;
+    if (!range) return null;
+    var found = at(editor.editable, selector, range.startContainer) || at(editor.editable, selector, range.endContainer);
+    if (found) return found;
+    if (range.collapsed) return null;
+    var common = range.commonAncestorContainer;
+    if (common && common.nodeType === 3) common = common.parentNode;
+    var inside = common && common.nodeType === 1 && common.querySelector ? common.querySelector(selector) : null;
+    return inside && editor.editable.contains(inside) ? inside : null;
+  }
+  function dblclick(editor, selector, onPick) {
+    function handler(event) {
+      var target = at(editor.editable, selector, event.target);
+      if (!target) return;
+      event.preventDefault();
+      onPick(target);
+    }
+    function remove() { editor.editable.removeEventListener('dblclick', handler); }
+    editor.editable.addEventListener('dblclick', handler);
+    editor.on('destroy', remove);
+  }
+  function fail(editor, message) {
+    editor.notify(message, 'error');
+    return false;
+  }
 
   /**
    * The plugin kit. A plugin dialog needs the same few pieces as a built-in one, and copying them
@@ -10682,6 +10770,13 @@
    *   AuroraDocs.dialog.button(kind, text)         a primary or secondary button
    *   AuroraDocs.dialog.foot(api, text, run)       the cancel button and the primary button
    *   AuroraDocs.dialog.clean(value, limit?)       collapsed, trimmed text, optionally cut short
+   *   AuroraDocs.dialog.text(value)                value as a string, empty for null or undefined
+   *   AuroraDocs.dialog.trim(value)                trimmed text
+   *   AuroraDocs.dialog.lines(value)               normalized lines; CRLF and CR become LF
+   *   AuroraDocs.dialog.at(editable, sel, node)    closest matching element inside editable
+   *   AuroraDocs.dialog.atCaret(editor, sel)       matching element at the caret or in the selection
+   *   AuroraDocs.dialog.dblclick(editor, sel, fn)  opens fn(target) on a double-click of sel
+   *   AuroraDocs.dialog.fail(editor, message)      shows an error notice and returns false
    *   AuroraDocs.dialog.hint(text)                 a field hint paragraph
    *   AuroraDocs.dialog.focus(control, select?)    focuses a control after the dialog opens
    */
@@ -10695,6 +10790,13 @@
     button: button,
     foot: footButtons,
     clean: clean,
+    text: text,
+    trim: trim,
+    lines: lines,
+    at: at,
+    atCaret: atCaret,
+    dblclick: dblclick,
+    fail: fail,
     hint: hint,
     focus: focus
   };
@@ -13510,6 +13612,7 @@
     var footerSpec = expandSpec(cfg.footer);
     var firstData = buildOverride(cfg.firstPage);
     var evenData = buildOverride(cfg.evenPage);
+    var wmCss = ".ad-watermark{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;overflow:hidden;pointer-events:none;user-select:none;opacity:.14;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ad-watermark-text{display:block;font-family:sans-serif;font-weight:700;line-height:1.1;letter-spacing:.04em;white-space:nowrap;color:inherit}.ad-watermark-logo{display:block;width:auto;height:auto;max-width:min(40vw,320px);max-height:40vh;object-fit:contain}.ad-watermark-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));width:100%;height:100%;align-items:center;justify-items:center;gap:16px 24px}.ad-watermark-cell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;max-width:100%;min-width:0}@media print{.ad-watermark.ad-watermark{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ad-watermark .ad-watermark-grid{break-inside:avoid}}";
     var css = '@page{size:' + cfg.pageSize + ';margin:' + cfg.margin + '}' +
       'body{font:16px/1.5 system-ui,sans-serif;margin:0;color:#000;overflow-wrap:anywhere;word-break:break-word}' +
       'table{border-collapse:collapse}td,th{border:1px solid #888;padding:4px}th{text-align:start}' +
@@ -13556,13 +13659,9 @@
       '.ad-gallery-item{margin:0}' +
       '.ad-gallery-item img{display:block;max-width:100%;height:auto}' +
       '.ad-gallery-item figcaption,.ad-gallery>.ad-gallery-caption{margin-top:4px;font-size:.875em;color:#555;text-align:start}' +
-      '.ad-watermark{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;overflow:hidden;pointer-events:none;user-select:none;opacity:.14;color:#111111;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
-      '.ad-watermark-text{display:block;font-family:sans-serif;font-weight:700;line-height:1.1;letter-spacing:.04em;white-space:nowrap;color:inherit}' +
-      '.ad-watermark-logo{display:block;width:auto;height:auto;max-width:min(40vw,320px);max-height:40vh;object-fit:contain}' +
-      '.ad-watermark-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));width:100%;height:100%;align-items:center;justify-items:center;gap:16px 24px}' +
-      '.ad-watermark-cell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;max-width:100%;min-width:0}' +
       'figure{margin:0}figure,.ad-gallery,.ad-tabs{break-inside:avoid}' +
-      '@media print{.preview-bar{display:none}body{margin:0}.running{display:block}.ad-watermark{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}}';
+      '@media print{.preview-bar{display:none}body{margin:0}.running{display:block}}' +
+      wmCss;
     var bar = preview ? '<div class="preview-bar"><strong>' + escapeText(this.t('printPreview')) + '</strong><button type="button" id="print-preview-button">' + escapeText(this.t('printNow')) + '</button></div>' : '';
     var running = '<div class="running running-top" aria-hidden="true">' + slotsHtml(headerSpec) + '</div>' +
       '<div class="running running-bottom" aria-hidden="true">' + slotsHtml(footerSpec) + '</div>';
@@ -34579,33 +34678,17 @@
       /** The table around the caret, or null. */
       function tableAtCaret(editor) {
         var r = editor._currentRange();
-        if (!r) return null;
-        var node = r.startContainer;
-        if (node && node.nodeType === 3) node = node.parentNode;
-        var table = node && node.closest ? node.closest('table') : null;
-        return table && editor.editable.contains(table) ? table : null;
+        return r ? AuroraDocs.dialog.at(editor.editable, 'table', r.startContainer) : null;
       }
 
       /** The chart picture at or around `node`, or null. */
       function chartAt(node) {
-        if (!node) return null;
-        if (node.nodeType === 3) node = node.parentNode;
-        var img = node && node.closest ? node.closest('img.ad-chart-img') : null;
-        return img && ed.editable.contains(img) ? img : null;
+        return AuroraDocs.dialog.at(ed.editable, 'img.ad-chart-img', node);
       }
 
       /** The chart picture at the caret or inside the selection, or null. */
       function chartAtCaret() {
-        var r = ed._currentRange();
-        if (!r) return null;
-        var found = chartAt(r.startContainer) || chartAt(r.endContainer);
-        if (found) return found;
-        if (r.collapsed) return null;
-        var common = r.commonAncestorContainer;
-        if (common && common.nodeType === 3) common = common.parentNode;
-        var inside = common && common.nodeType === 1 && common.querySelector
-          ? common.querySelector('img.ad-chart-img') : null;
-        return inside && ed.editable.contains(inside) ? inside : null;
+        return AuroraDocs.dialog.atCaret(ed, 'img.ad-chart-img');
       }
 
       /** The saved type, title, rows and alt text of a chart picture, or null when it is not ours. */
@@ -34618,7 +34701,7 @@
         parsed.rows.forEach(function (row) {
           if (!row) return;
           var value = number(row.value);
-          var label = String(row.label == null ? '' : row.label).trim();
+          var label = AuroraDocs.dialog.trim(row.label);
           if (!label || isNaN(value)) return;
           rows.push({ label: label, value: value });
         });
@@ -35078,7 +35161,7 @@
         insert: function () { ed.openModal('chart', { title: 'chartInsert', table: tableAtCaret(ed) }); },
         edit: function (img) {
           var target = img || chartAtCaret();
-          if (!target) { ed.notify(t('chartNoChart'), 'error'); return false; }
+          if (!target) return AuroraDocs.dialog.fail(ed, t('chartNoChart'));
           ed.openModal('chart', { title: 'chartEdit', image: target });
           return true;
         }
@@ -38693,7 +38776,9 @@
 (function (AuroraDocs) {
   'use strict';
 
-  var MAX_IMAGE_LENGTH = 2 * 1024 * 1024;
+  var MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+  // A 2 MB file becomes about 2.67 MB as a base64 data URL, so the stored string has its own limit.
+  var MAX_IMAGE_LENGTH = Math.ceil(MAX_IMAGE_BYTES * 4 / 3) + 1024;
   var IMAGE_DATA = /^data:image\/(png|jpe?g|gif|webp|svg\+xml);/i;
   var IMAGE_URL = /^(https?:\/\/|\/|\.\/|\.\.\/)/i;
 
@@ -38756,6 +38841,14 @@
     return v;
   }
 
+  function normaliseColor(value) {
+    var raw = String(value == null ? '#111111' : value).trim().slice(0, 40) || '#111111';
+    if (typeof document === 'undefined') return raw;
+    var probe = document.createElement('span');
+    probe.style.color = raw;
+    return probe.style.color || raw;
+  }
+
   AuroraDocs.registerPlugin({
     name: 'watermark',
     displayName: 'Watermark',
@@ -38775,7 +38868,7 @@
         if (!value && !image) return null;
         return {
           text: value,
-          color: String(o.color == null ? '#111111' : o.color).trim().slice(0, 40) || '#111111',
+          color: normaliseColor(o.color),
           size: Math.round(clamp(o.size == null ? 72 : o.size, 16, 240, 72)),
           angle: Math.round(clamp(o.angle == null ? -30 : o.angle, -90, 90, -30)),
           opacity: Math.round(clamp(o.opacity == null ? 0.14 : o.opacity, 0.03, 0.8, 0.14) * 100) / 100,
@@ -38798,17 +38891,12 @@
 
       function addParts(parent, state) {
         if (state.image) {
-          var img = document.createElement('img');
-          img.className = 'ad-watermark-logo';
-          img.setAttribute('src', state.image);
-          img.setAttribute('alt', '');
-          img.setAttribute('aria-hidden', 'true');
-          parent.appendChild(img);
+          parent.appendChild(AuroraDocs.make('img', {
+            class: 'ad-watermark-logo', src: state.image, alt: '', 'aria-hidden': 'true'
+          }));
         }
         if (state.text) {
-          var span = document.createElement('span');
-          span.className = 'ad-watermark-text';
-          span.textContent = state.text;
+          var span = AuroraDocs.make('span', { class: 'ad-watermark-text', text: state.text });
           span.style.fontSize = state.size + 'px';
           span.style.transform = 'rotate(' + state.angle + 'deg)';
           parent.appendChild(span);
@@ -38816,18 +38904,17 @@
       }
 
       function build(state) {
-        var box = document.createElement('div');
-        box.className = 'ad-watermark' + (state.repeat ? ' ad-watermark-repeat' : '');
-        box.setAttribute('contenteditable', 'false');
-        box.setAttribute('aria-hidden', 'true');
+        var box = AuroraDocs.make('div', {
+          class: 'ad-watermark' + (state.repeat ? ' ad-watermark-repeat' : ''),
+          contenteditable: 'false',
+          'aria-hidden': 'true'
+        });
         box.style.color = state.color;
         box.style.opacity = String(state.opacity);
         if (state.repeat) {
-          var grid = document.createElement('div');
-          grid.className = 'ad-watermark-grid';
+          var grid = AuroraDocs.make('div', { class: 'ad-watermark-grid' });
           for (var i = 0; i < 9; i++) {
-            var cell = document.createElement('span');
-            cell.className = 'ad-watermark-cell';
+            var cell = AuroraDocs.make('span', { class: 'ad-watermark-cell' });
             addParts(cell, state);
             grid.appendChild(cell);
           }
@@ -38848,7 +38935,7 @@
         var opacity = parseFloat(el.style.opacity);
         return {
           text: span ? String(span.textContent || '').trim() : '',
-          color: el.style.color || '#111111',
+          color: normaliseColor(el.style.color || '#111111'),
           size: isFinite(size) ? size : 72,
           angle: match ? Number(match[1]) : -30,
           opacity: isFinite(opacity) ? opacity : 0.14,
@@ -38904,6 +38991,7 @@
       if (initial && typeof initial === 'object' && (initial.text || initial.image)) {
         var stored = normalise(initial.text, initial);
         if (stored && !mark()) ed.editable.insertBefore(build(stored), ed.editable.firstChild);
+        if (stored && !sameState(stored, initial)) ed.setData('watermark', stored);
       } else if ((cfg.text || cfg.image) && !mark()) {
         var seeded = normalise(cfg.text, cfg);
         if (seeded && !ed.getData('watermark')) {
@@ -38922,7 +39010,7 @@
       ed.registerModal('watermark', function (api) {
         var kit = AuroraDocs.dialog;
         var state = current() || normalise(cfg.text, cfg) || {
-          text: '', color: cfg.color, size: cfg.size, angle: cfg.angle,
+          text: '', color: normaliseColor(cfg.color), size: cfg.size, angle: cfg.angle,
           opacity: cfg.opacity, repeat: cfg.repeat, image: normaliseImage(cfg.image)
         };
         var text = kit.input('text', state.text || '', { 'aria-label': t('watermarkText'), placeholder: t('watermarkDefault') });
@@ -38969,14 +39057,20 @@
         fileInput.addEventListener('change', function () {
           var file = fileInput.files && fileInput.files[0];
           if (!file) return;
-          if (file.size > MAX_IMAGE_LENGTH) {
+          if (file.size > MAX_IMAGE_BYTES) {
             fileInput.value = '';
             ed.notify(t('watermarkImageTooBig'), 'error');
             return;
           }
           var reader = new FileReader();
           reader.onload = function () {
-            var next = normaliseImage(reader.result);
+            var result = String(reader.result || '');
+            if (result.length > MAX_IMAGE_LENGTH) {
+              fileInput.value = '';
+              ed.notify(t('watermarkImageTooBig'), 'error');
+              return;
+            }
+            var next = normaliseImage(result);
             if (!next) {
               ed.notify(t('watermarkImageBad'), 'error');
               return;
@@ -39058,6 +39152,7 @@
 (function (AuroraDocs) {
   'use strict';
 
+  var D = AuroraDocs.dialog;
   var MAX_BYTES = 367;
   var BLOCKS = {
     1: {
@@ -39652,7 +39747,7 @@
         img.setAttribute('loading', 'lazy');
         img.setAttribute('decoding', 'async');
         figure.appendChild(img);
-        var caption = opts.caption === undefined ? '' : String(opts.caption).trim().slice(0, 200);
+        var caption = D.trim(opts.caption).slice(0, 200);
         if (caption) {
           var cap = document.createElement('figcaption');
           cap.textContent = caption;
@@ -39662,7 +39757,7 @@
       }
 
       function insert(text, options) {
-        var value = String(text == null ? '' : text).trim();
+        var value = D.trim(text);
         if (!value) return null;
         var opts = options && typeof options === 'object' ? options : {};
         var level = normaliseLevel(opts.level);
@@ -39672,17 +39767,13 @@
         if (bytes.length > maxLengthFor(level, nonAscii)) return null;
         var figure = buildFigure(value, opts);
         if (ed._restoreRange) ed._restoreRange();
-        ed.insertHTML(figure.outerHTML);
+        ed.insertNode(figure);
         ed.notify(t('qrInserted'), 'ok', 1500);
         return figure;
       }
 
       function findFigure(node) {
-        var el = node;
-        if (el && el.nodeType !== 1) el = el.parentElement;
-        if (!el || !el.closest) return null;
-        var fig = el.closest('.ad-qr');
-        return fig && ed.editable.contains(fig) ? fig : null;
+        return D.at(ed.editable, '.ad-qr', node);
       }
 
       function figureAtCaret() {
@@ -39707,14 +39798,15 @@
         var cap = fig.querySelector('figcaption');
         var width = img ? parseInt(img.getAttribute('width'), 10) : 220;
         return {
-          text: String(text == null ? '' : text),
+          text: D.text(text),
           level: normaliseLevel(level),
-          caption: cap ? String(cap.textContent || '') : '',
+          caption: cap ? D.text(cap.textContent) : '',
           size: isFinite(width) && width > 0 ? width : 220
         };
       }
 
       function replaceFigure(oldFigure, figure) {
+        if (!oldFigure || findFigure(oldFigure) !== oldFigure || !ed.editable.contains(oldFigure)) return null;
         if (ed._pushHistory) ed._pushHistory();
         oldFigure.parentNode.replaceChild(figure, oldFigure);
         ed.afterEdit();
@@ -39733,9 +39825,8 @@
       }
 
       ed.registerModal('qr-code', function (api, opts) {
-        var kit = AuroraDocs.dialog;
-        var oldFigure = opts && opts.figure && opts.figure.parentNode && ed.editable.contains(opts.figure)
-          ? opts.figure : null;
+        var kit = D;
+        var oldFigure = opts && opts.figure ? findFigure(opts.figure) : null;
         var initial = oldFigure ? readFigure(oldFigure) : null;
         var selected = window.getSelection && window.getSelection();
         var picked = !initial && selected && !selected.isCollapsed && ed.editable.contains(selected.anchorNode)
@@ -39780,22 +39871,13 @@
           var figure = buildFigure(value, {
             caption: caption.value, size: Number(size.value), level: chosen
           });
-          if (oldFigure) replaceFigure(oldFigure, figure);
-          else insert(value, { caption: caption.value, size: Number(size.value), level: chosen });
+          var replaced = oldFigure ? replaceFigure(oldFigure, figure) : null;
+          if (!replaced) insert(value, { caption: caption.value, size: Number(size.value), level: chosen });
         });
         kit.focus(data);
       });
 
-      function onDoubleClick(event) {
-        var fig = findFigure(event.target);
-        if (!fig) return;
-        event.preventDefault();
-        edit(fig);
-      }
-      ed.editable.addEventListener('dblclick', onDoubleClick);
-      ed.on('destroy', function () {
-        ed.editable.removeEventListener('dblclick', onDoubleClick);
-      });
+      D.dblclick(ed, '.ad-qr', edit);
 
       ed.addCommand({
         name: 'qrCode', group: 'insert', type: 'button', label: 'qrCode', icon: 'link',
@@ -39849,6 +39931,7 @@
   'use strict';
 
   var MAX_EVENTS = 50;
+  var D = AuroraDocs.dialog;
 
   var strings = {
     en: {
@@ -39890,17 +39973,25 @@
   };
 
   function parseLine(line) {
-    var parts = String(line == null ? '' : line).split('|').map(function (p) {
-      return AuroraDocs.dialog.clean(p, 300) || '';
+    var parts = D.text(line).split('|').map(function (p) {
+      return D.clean(p, 300) || '';
     });
-    if (!parts.join('').trim()) return null;
+    if (!D.trim(parts.join(''))) return null;
     return { date: parts[0] || '', title: parts[1] || '', body: parts.slice(2).join(' | ') };
   }
 
   function parse(text) {
     var out = [];
-    String(text == null ? '' : text).replace(/\r/g, '').split('\n').forEach(function (line) {
+    D.lines(text).forEach(function (line) {
       if (out.length >= MAX_EVENTS) return;
+      if (/^\s*\|/.test(line)) {
+        if (!out.length) return;
+        var extra = D.clean(line.replace(/^\s*\|[ \t]?/, ''), 300) || '';
+        if (!extra) return;
+        var last = out[out.length - 1];
+        last.body = last.body ? last.body + '\n' + extra : extra;
+        return;
+      }
       var item = parseLine(line);
       if (item) out.push(item);
     });
@@ -39908,25 +39999,33 @@
   }
 
   function normalise(events) {
-    var list = Array.isArray(events) ? events.slice() : String(events == null ? '' : events).replace(/\r/g, '').split('\n');
+    var list = Array.isArray(events) ? events.slice() : D.lines(events);
     var out = [];
     list.forEach(function (item) {
       if (out.length >= MAX_EVENTS) return;
       var row = typeof item === 'string' ? parseLine(item) : item && typeof item === 'object'
-        ? { date: AuroraDocs.dialog.clean(item.date, 80), title: AuroraDocs.dialog.clean(item.title, 200), body: String(item.body == null ? '' : item.body).trim().slice(0, 2000) }
+        ? { date: D.clean(item.date, 80), title: D.clean(item.title, 200), body: D.trim(item.body).slice(0, 2000) }
         : null;
       if (row && (row.date || row.title || row.body)) out.push(row);
     });
     return out;
   }
 
+  function validDate(year, month, day) {
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+    var time = Date.UTC(year, month - 1, day);
+    var date = new Date(time);
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+    return time;
+  }
+
   function dateRank(value) {
-    var text = String(value == null ? '' : value).trim();
+    var text = D.trim(value);
     if (!text) return null;
     var iso = /^(\d{4})(?:-(\d{1,2})(?:-(\d{1,2}))?)?/.exec(text);
-    if (iso) return Date.UTC(Number(iso[1]), iso[2] ? Number(iso[2]) - 1 : 0, iso[3] ? Number(iso[3]) : 1);
+    if (iso) return validDate(Number(iso[1]), iso[2] ? Number(iso[2]) : 1, iso[3] ? Number(iso[3]) : 1);
     var de = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(text);
-    if (de) return Date.UTC(Number(de[3]), Number(de[2]) - 1, Number(de[1]));
+    if (de) return validDate(Number(de[3]), Number(de[2]), Number(de[1]));
     var parsed = Date.parse(text);
     return isNaN(parsed) ? null : parsed;
   }
@@ -39935,11 +40034,9 @@
     return events.map(function (item, index) {
       return { item: item, index: index, rank: dateRank(item.date) };
     }).sort(function (a, b) {
-      if (a.rank === null && b.rank === null) return a.index - b.index;
-      if (a.rank === null) return 1;
+      if (a.rank === null) return b.rank === null ? a.index - b.index : 1;
       if (b.rank === null) return -1;
-      if (a.rank !== b.rank) return a.rank - b.rank;
-      return a.index - b.index;
+      return (a.rank - b.rank) || (a.index - b.index);
     }).map(function (entry) { return entry.item; });
   }
 
@@ -39952,12 +40049,20 @@
   }
 
   function eventsText(list) {
-    return list.map(function (event) {
+    var lines = [];
+    list.forEach(function (event) {
       var parts = [event.date || '', event.title || ''];
-      var body = String(event.body || '').replace(/\s*\n\s*/g, ' ').trim();
-      if (body) parts.push(body);
-      return parts.join(' | ').replace(/\s+\|\s*$/, '');
-    }).join('\n');
+      var bodyLines = D.lines(event.body)
+        .map(function (line) { return D.trim(line); })
+        .filter(function (line) { return !!line; });
+      if (!bodyLines.length) {
+        lines.push(parts.join(' | ').replace(/\s+\|\s*$/, ''));
+        return;
+      }
+      lines.push(parts.join(' | ') + ' | ' + bodyLines[0]);
+      for (var i = 1; i < bodyLines.length; i++) lines.push('| ' + bodyLines[i]);
+    });
+    return lines.join('\n');
   }
 
   AuroraDocs.registerPlugin({
@@ -39967,13 +40072,14 @@
 
     init: function (ed) {
       var t = ed.t.bind(ed);
+      var kit = D;
 
       function build(events, options) {
         var opts = options && typeof options === 'object' ? options : {};
         var box = document.createElement('ol');
         box.classList.add('ad-timeline');
         box.setAttribute('style', 'list-style:none;margin:16px 0;padding:8px;border:1px solid #d0d5dd;background-color:#fff;');
-        var heading = AuroraDocs.dialog.clean(opts.heading, 120);
+        var heading = D.clean(opts.heading, 120);
         if (heading) {
           var headItem = document.createElement('li');
           headItem.className = 'ad-timeline-heading';
@@ -39998,9 +40104,9 @@
             item.appendChild(textParagraph('ad-timeline-event-title',
               'margin:0 0 3px;font-weight:700;', event.title));
           }
-          String(event.body || '').replace(/\r/g, '').split('\n').forEach(function (line) {
-            if (!line.trim()) return;
-            item.appendChild(textParagraph('', 'margin:0 0 3px;', line.trim()));
+          D.lines(event.body).forEach(function (line) {
+            var value = D.trim(line);
+            if (value) item.appendChild(textParagraph('', 'margin:0 0 3px;', value));
           });
           box.appendChild(item);
         }
@@ -40017,68 +40123,53 @@
         if (opts.sort) list = sortByDate(list);
         var box = build(list, opts);
         if (ed._restoreRange) ed._restoreRange();
-        ed.insertHTML(box.outerHTML);
+        ed.insertNode(box);
         ed.notify(t('timelineInserted'), 'ok', 1500);
         return box;
       }
 
       function dataOf(box) {
-        if (!box || !box.classList || !box.classList.contains('ad-timeline')) return null;
+        if (!box || !box.matches || !box.matches('.ad-timeline')) return null;
         var headingEl = box.querySelector('.ad-timeline-title');
         var list = [];
-        Array.prototype.forEach.call(box.querySelectorAll('.ad-timeline-item'), function (item) {
+        var items = box.querySelectorAll('.ad-timeline-item');
+        Array.prototype.forEach.call(items, function (item) {
           var dateEl = item.querySelector('.ad-timeline-date');
           var titleEl = item.querySelector('.ad-timeline-event-title');
           var lines = [];
           for (var child = item.firstChild; child; child = child.nextSibling) {
-            if (child.nodeType !== 1 || child === dateEl || child === titleEl) continue;
-            var value = String(child.textContent || '').trim();
-            if (value) lines.push(value);
+            if (child === dateEl || child === titleEl) continue;
+            if (child.nodeType !== 1 && child.nodeType !== 3) continue;
+            D.lines(child.textContent).forEach(function (line) {
+              var value = D.trim(line);
+              if (value) lines.push(value);
+            });
           }
           list.push({
-            date: dateEl ? String(dateEl.textContent || '').trim() : '',
-            title: titleEl ? String(titleEl.textContent || '').trim() : '',
+            date: dateEl ? D.trim(dateEl.textContent) : '',
+            title: titleEl ? D.trim(titleEl.textContent) : '',
             body: lines.join('\n')
           });
         });
         return {
-          heading: headingEl ? String(headingEl.textContent || '').trim() : '',
+          heading: headingEl ? D.trim(headingEl.textContent) : '',
           events: list
         };
       }
 
       function timelineAt(node) {
-        if (!node) return null;
-        if (node.nodeType === 3) node = node.parentNode;
-        var box = node && node.closest ? node.closest('.ad-timeline') : null;
-        return box && ed.editable.contains(box) ? box : null;
+        return D.at(ed.editable, '.ad-timeline', node);
       }
 
       function timelineAtCaret(editor) {
-        var target = editor || ed;
-        var range = target._currentRange ? target._currentRange() : null;
-        if (!range) return null;
-        var found = timelineAt(range.startContainer) || timelineAt(range.endContainer);
-        if (found) return found;
-        if (range.collapsed) return null;
-        var common = range.commonAncestorContainer;
-        if (common && common.nodeType === 3) common = common.parentNode;
-        var inside = common && common.nodeType === 1 && common.querySelector
-          ? common.querySelector('.ad-timeline') : null;
-        return inside && ed.editable.contains(inside) ? inside : null;
+        return D.atCaret(editor || ed, '.ad-timeline');
       }
 
       function replace(target, list, options) {
+        if (!target || !target.parentNode || timelineAt(target) !== target) return insert(list, options);
         var box = build(list, options);
         if (ed._pushHistory) ed._pushHistory();
-        if (target && target.parentNode && ed.editable.contains(target)) {
-          target.parentNode.replaceChild(box, target);
-        } else {
-          if (ed._restoreRange) ed._restoreRange();
-          ed.insertHTML(box.outerHTML);
-          ed.notify(t('timelineInserted'), 'ok', 1500);
-          return box;
-        }
+        target.parentNode.replaceChild(box, target);
         ed.afterEdit();
         ed.notify(t('timelineUpdated'), 'ok', 1500);
         return box;
@@ -40090,18 +40181,14 @@
       }
 
       function edit(target) {
-        var box = target || timelineAtCaret(ed);
-        if (!box || !ed.editable.contains(box)) {
-          ed.notify(t('timelineNotFound'), 'error');
-          return false;
-        }
+        var box = target ? timelineAt(target) : timelineAtCaret(ed);
+        if (!box || !ed.editable.contains(box)) return D.fail(ed, t('timelineNotFound'));
         openDialog(box);
         return true;
       }
 
       ed.registerModal('timeline', function (api, opts) {
-        var kit = AuroraDocs.dialog;
-        var target = opts && opts.target && ed.editable.contains(opts.target) ? opts.target : null;
+        var target = opts && opts.target ? timelineAt(opts.target) : null;
         var initial = target ? dataOf(target) : null;
         var heading = kit.input('text', initial ? initial.heading : undefined, { 'aria-label': t('timelineHeading') });
         var events = document.createElement('textarea');
@@ -40123,22 +40210,13 @@
           var options = { heading: heading.value, sort: sortBox.input.checked };
           if (options.sort) list = sortByDate(list);
           api.close();
-          if (target && ed.editable.contains(target)) replace(target, list, options);
+          if (target && timelineAt(target) === target) replace(target, list, options);
           else insert(list, options);
         });
         kit.focus(events);
       });
 
-      function onDblClick(event) {
-        var box = timelineAt(event.target);
-        if (!box) return;
-        event.preventDefault();
-        openDialog(box);
-      }
-      ed.editable.addEventListener('dblclick', onDblClick);
-      ed.on('destroy', function () {
-        ed.editable.removeEventListener('dblclick', onDblClick);
-      });
+      D.dblclick(ed, '.ad-timeline', openDialog);
 
       ed.addCommand({
         name: 'timeline', group: 'insert', type: 'button', label: 'timeline', icon: 'toc',
@@ -40175,7 +40253,6 @@
   'use strict';
 
   var CJK = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]/g;
-  var BLOCKS = /^(ADDRESS|ARTICLE|ASIDE|BLOCKQUOTE|DD|DIV|DL|DT|FIGCAPTION|FIGURE|FOOTER|H[1-6]|HEADER|HR|LI|MAIN|NAV|OL|P|PRE|SECTION|TABLE|TBODY|TD|TFOOT|TH|THEAD|TR|UL)$/;
 
   var strings = {
     en: {
@@ -40193,7 +40270,7 @@
   };
 
   function countWords(text) {
-    var value = String(text || '').trim();
+    var value = AuroraDocs.dialog.trim(text);
     if (!value) return 0;
     var cjk = (value.match(CJK) || []).length;
     var rest = value.replace(CJK, ' ');
@@ -40225,43 +40302,27 @@
       var timer = null;
 
       function matchesStop(el) {
-        if (!stopAt || !el || el.nodeType !== 1) return false;
+        if (!stopAt || !(el && el.nodeType === 1)) return false;
         try { return !!el.matches && el.matches(stopAt); } catch (e) { return false; }
       }
 
       function skippedNode(el) {
-        if (!el || el.nodeType !== 1) return false;
+        if (!(el && el.nodeType === 1)) return false;
         var name = el.nodeName;
         if (name === 'SCRIPT' || name === 'STYLE') return true;
         if (el.classList && el.classList.contains('ad-watermark')) return true;
         try { return !!(el.matches && el.matches('[data-aurora-ui]')); } catch (e) { return false; }
       }
 
-      function walk(node, out) {
-        if (!node) return true;
-        if (node.nodeType === 3) {
-          out.push(node.nodeValue || '');
-          return true;
-        }
-        if (node.nodeType !== 1) return true;
-        if (skippedNode(node)) return true;
-        if (node.nodeName === 'BR') {
-          out.push('\n');
-          return true;
-        }
-        if (matchesStop(node)) return false;
-        var child = node.firstChild;
-        while (child) {
-          if (!walk(child, out)) return false;
-          child = child.nextSibling;
-        }
-        if (BLOCKS.test(node.nodeName)) out.push(' ');
-        return true;
-      }
-
       function text() {
         var parts = [];
-        walk(ed.editable, parts);
+        AuroraDocs.walkText(ed.editable, {
+          skip: skippedNode,
+          stop: matchesStop,
+          text: function (node, start, end) { parts.push((node.nodeValue || '').slice(start, end)); },
+          br: function () { parts.push('\n'); },
+          block: function (node, edge) { if (edge === 'end') parts.push(' '); }
+        });
         return parts.join('');
       }
 
@@ -40304,10 +40365,8 @@
 
       function show() {
         if (!badge) {
-          badge = document.createElement('div');
-          badge.className = 'ad-reading-time';
+          badge = AuroraDocs.make('div', { class: 'ad-reading-time', role: 'status' });
           badge.setAttribute('style', 'padding:6px 12px;font-size:12px;color:#555555;text-align:right;border:1px solid #e3e6ea;background-color:#ffffff;');
-          badge.setAttribute('role', 'status');
           refresh();
           ed.root.appendChild(badge);
         }
@@ -40389,7 +40448,6 @@
   'use strict';
 
   var MAX_CHUNK = 180;
-  var BLOCK = /^(ADDRESS|ARTICLE|ASIDE|BLOCKQUOTE|DD|DIV|DL|DT|FIGCAPTION|FIGURE|FOOTER|H[1-6]|HEADER|HR|LI|MAIN|NAV|OL|P|PRE|SECTION|TABLE|TBODY|TD|TFOOT|TH|THEAD|TR|UL)$/;
   var SKIP = '.ad-watermark,script,style,textarea,button,[data-aurora-ui]';
   var HIGHLIGHT_NAME = 'ad-tts-current';
   // The browser speech engine is shared by every editor on the page. The active owner is the one
@@ -40439,50 +40497,38 @@
     return Math.round(Math.max(0.5, Math.min(2, n)) * 100) / 100;
   }
 
-  function splitText(input) {
-    var text = String(input == null ? '' : input).replace(/\r\n?/g, '\n');
-    var chunks = [];
-    var start = 0;
-    while (start < text.length) {
-      while (start < text.length && text.charAt(start) === '\n') start++;
-      if (start >= text.length) break;
-      var end = text.indexOf('\n', start);
-      if (end < 0) end = text.length;
-      var pStart = start;
-      var pEnd = end;
-      while (pStart < pEnd && /\s/.test(text.charAt(pStart))) pStart++;
-      while (pEnd > pStart && /\s/.test(text.charAt(pEnd - 1))) pEnd--;
-      while (pStart < pEnd) {
-        while (pStart < pEnd && /\s/.test(text.charAt(pStart))) pStart++;
-        if (pStart >= pEnd) break;
-        if (pEnd - pStart <= MAX_CHUNK) {
-          var whole = text.slice(pStart, pEnd).trim();
-          if (whole) chunks.push(whole);
-          break;
-        }
-        var windowEnd = pStart + MAX_CHUNK;
-        var windowText = text.slice(pStart, windowEnd);
-        var rx = /[.!?]["'”’)\]]*\s+|[。！？]\s*/g;
-        var match;
-        var lastMatch = null;
-        while ((match = rx.exec(windowText))) lastMatch = match;
-        var cut = -1;
-        if (lastMatch) {
-          var sentenceCut = pStart + lastMatch.index + lastMatch[0].length;
-          if (sentenceCut > pStart + Math.floor(MAX_CHUNK * 0.25)) cut = sentenceCut;
-        }
-        if (cut < 0) {
-          for (var i = windowEnd - 1; i > pStart; i--) {
-            if (/\s/.test(text.charAt(i))) { cut = i + 1; break; }
-          }
-        }
-        if (cut <= pStart) cut = windowEnd;
-        var chunk = text.slice(pStart, cut).trim();
-        if (chunk) chunks.push(chunk);
-        pStart = cut;
+  function splitLong(sentence, chunks) {
+    var rest = sentence;
+    while (rest.length > MAX_CHUNK) {
+      var cut = -1;
+      for (var i = MAX_CHUNK; i > 0; i--) {
+        if (/\s/.test(rest.charAt(i))) { cut = i; break; }
       }
-      start = end + 1;
+      if (cut <= 0) cut = MAX_CHUNK;
+      var piece = rest.slice(0, cut).trim();
+      if (piece) chunks.push(piece);
+      rest = rest.slice(cut).trim();
     }
+    if (rest) chunks.push(rest);
+  }
+
+  function splitText(input) {
+    var chunks = [];
+    AuroraDocs.dialog.lines(input).forEach(function (paragraph) {
+      var value = AuroraDocs.dialog.trim(paragraph);
+      if (!value) return;
+      var rx = /[.!?]+["'”’)\]]*(?=\s|$)|[。！？]+/g;
+      var start = 0;
+      var match;
+      while ((match = rx.exec(value))) {
+        var end = match.index + match[0].length;
+        var sentence = value.slice(start, end).trim();
+        if (sentence) splitLong(sentence, chunks);
+        start = end;
+      }
+      var tail = value.slice(start).trim();
+      if (tail) splitLong(tail, chunks);
+    });
     return chunks;
   }
 
@@ -40513,34 +40559,20 @@
         map.push(null);
       }
     }
-    function walk(node) {
-      if (node.nodeType === 3) {
+    AuroraDocs.walkText(root, {
+      range: range,
+      skip: function (node) { return !!(node.matches && node.matches(SKIP)); },
+      br: emitNewline,
+      block: emitNewline,
+      text: function (node, start, end) {
         var value = node.nodeValue || '';
-        var start = 0;
-        var end = value.length;
-        if (range) {
-          if (typeof range.intersectsNode === 'function' && !range.intersectsNode(node)) return;
-          if (node === range.startContainer) start = range.startOffset;
-          if (node === range.endContainer) end = range.endOffset;
-          if (end <= start) return;
-        }
         for (var i = start; i < end; i++) {
           var ch = value.charAt(i);
           if (/\s/.test(ch)) emit(' ', { node: node, offset: i });
           else emit(ch, { node: node, offset: i });
         }
-        return;
       }
-      if (node.nodeType !== 1) return;
-      var tag = node.nodeName.toUpperCase();
-      if (node !== root && node.matches && node.matches(SKIP)) return;
-      if (tag === 'BR') { emitNewline(); return; }
-      var block = node !== root && BLOCK.test(tag);
-      if (block) emitNewline();
-      for (var child = node.firstChild; child; child = child.nextSibling) walk(child);
-      if (block) emitNewline();
-    }
-    walk(root);
+    });
     var from = 0;
     var to = chars.length;
     while (from < to && /\s/.test(chars[from])) from++;
@@ -40579,7 +40611,7 @@
     strings: strings,
 
     init: function (ed, options) {
-      var cfg = Object.assign({ rate: 1 }, options || {});
+      var cfg = options && typeof options === 'object' ? options : {};
       var t = ed.t.bind(ed);
       var speed = clampRate(cfg.rate, 1);
       var panel = null;
@@ -40689,7 +40721,7 @@
           for (var i = 0; i < list.length; i++) {
             if (list[i].name === wanted || list[i].voiceURI === wanted) { found = list[i]; break; }
           }
-          selectedVoiceName = found ? found.name : wanted;
+          if (found) selectedVoiceName = found.name;
         }
         if (voiceSelect) fillVoiceSelect();
         return selectedVoiceName;
@@ -40725,17 +40757,17 @@
 
       function selectionSource() {
         var sel = winSelection();
-        if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+        if (!sel || sel.isCollapsed) return null;
+        if (!sel.rangeCount) return null;
         var range = sel.getRangeAt(0);
         if (range.commonAncestorContainer !== ed.editable
           && !ed.editable.contains(range.commonAncestorContainer)) return null;
-        var collected = collectSource(ed.editable, range);
-        return collected.text ? collected : null;
+        return collectSource(ed.editable, range);
       }
 
       function documentSource() {
         var collected = collectSource(ed.editable, null);
-        if (!collected.text) {
+        if (!collected.text && ed.mode === 'code') {
           var fallback = AuroraDocs.dialog.clean(ed.getText());
           if (fallback) return { text: fallback, map: [] };
         }
@@ -41104,8 +41136,8 @@
  *     <p class="ad-signoff-note" style="…">Signed for the release.</p>
  *   </div>
  *
- * An ISO date YYYY-MM-DD is shown in the editor language and kept in datetime. Free text stays
- * as written and carries no datetime.
+ * An ISO date YYYY-MM-DD is shown in the editor language in a time element and kept in datetime.
+ * Free text stays as written in a plain span and carries no datetime.
  *
  * Options: none.
  *
@@ -41116,6 +41148,8 @@
  */
 (function (AuroraDocs) {
   'use strict';
+
+  var D = AuroraDocs.dialog;
 
   var strings = {
     en: {
@@ -41163,14 +41197,15 @@
   }
 
   function isoParts(value) {
-    var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value == null ? '' : value).trim());
-    if (!match) return null;
-    var year = Number(match[1]);
-    var month = Number(match[2]);
-    var day = Number(match[3]);
+    var text = D.trim(value);
+    if (text.length !== 10 || text.charAt(4) !== '-' || text.charAt(7) !== '-') return null;
+    if (!/^\d{8}$/.test(text.replace(/-/g, ''))) return null;
+    var year = Number(text.slice(0, 4));
+    var month = Number(text.slice(5, 7));
+    var day = Number(text.slice(8));
     var date = new Date(Date.UTC(year, month - 1, day));
     if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
-    return { iso: match[0], date: date };
+    return { iso: text, date: date };
   }
 
   function localeFor(lang) {
@@ -41206,22 +41241,22 @@
 
     init: function (ed) {
       var t = ed.t.bind(ed);
-      var clean = AuroraDocs.dialog.clean;
+      var clean = D.clean;
 
       function dateElement(value) {
         var raw = clean(value, 80);
         if (!raw) return null;
-        var time = document.createElement('time');
-        time.className = 'ad-signoff-date';
-        time.setAttribute('style', 'margin:0;color:#555555;font-size:13px;display:block;');
         var display = formatDate(raw, ed.options.lang);
+        var date = document.createElement(display ? 'time' : 'span');
+        date.className = 'ad-signoff-date';
+        date.setAttribute('style', 'margin:0;color:#555555;font-size:13px;display:block;');
         if (display) {
-          time.setAttribute('datetime', raw);
-          time.textContent = display;
+          date.setAttribute('datetime', raw);
+          date.textContent = display;
         } else {
-          time.textContent = raw;
+          date.textContent = raw;
         }
-        return time;
+        return date;
       }
 
       function createBox(fields) {
@@ -41252,44 +41287,31 @@
           return null;
         }
         if (ed._restoreRange) ed._restoreRange();
-        ed.insertHTML(box.outerHTML);
+        ed.insertNode(box);
         ed.notify(t('signOffInserted'), 'ok', 1500);
         return box;
       }
 
       function dataOf(box) {
-        if (!box || !box.classList || !box.classList.contains('ad-signoff')) return null;
+        if (!box || !box.matches || !box.matches('.ad-signoff')) return null;
         var nameEl = box.querySelector('.ad-signoff-name');
         var roleEl = box.querySelector('.ad-signoff-role');
         var dateEl = box.querySelector('.ad-signoff-date');
         var noteEl = box.querySelector('.ad-signoff-note');
         return {
-          name: nameEl ? String(nameEl.textContent || '').trim() : '',
-          role: roleEl ? String(roleEl.textContent || '').trim() : '',
-          date: dateEl ? String(dateEl.getAttribute('datetime') || dateEl.textContent || '').trim() : '',
-          note: noteEl ? String(noteEl.textContent || '').trim() : ''
+          name: nameEl ? D.trim(nameEl.textContent) : '',
+          role: roleEl ? D.trim(roleEl.textContent) : '',
+          date: dateEl ? D.trim(dateEl.getAttribute('datetime') || dateEl.textContent) : '',
+          note: noteEl ? D.trim(noteEl.textContent) : ''
         };
       }
 
       function signOffAt(node) {
-        if (!node) return null;
-        if (node.nodeType === 3) node = node.parentNode;
-        var box = node && node.closest ? node.closest('.ad-signoff') : null;
-        return box && ed.editable.contains(box) ? box : null;
+        return D.at(ed.editable, '.ad-signoff', node);
       }
 
       function signOffAtCaret(editor) {
-        var target = editor || ed;
-        var range = target._currentRange ? target._currentRange() : null;
-        if (!range) return null;
-        var found = signOffAt(range.startContainer) || signOffAt(range.endContainer);
-        if (found) return found;
-        if (range.collapsed) return null;
-        var common = range.commonAncestorContainer;
-        if (common && common.nodeType === 3) common = common.parentNode;
-        var inside = common && common.nodeType === 1 && common.querySelector
-          ? common.querySelector('.ad-signoff') : null;
-        return inside && ed.editable.contains(inside) ? inside : null;
+        return D.atCaret(editor || ed, '.ad-signoff');
       }
 
       function openDialog(target) {
@@ -41298,11 +41320,8 @@
       }
 
       function edit(target) {
-        var box = target || signOffAtCaret(ed);
-        if (!box || !ed.editable.contains(box)) {
-          ed.notify(t('signOffNotFound'), 'error');
-          return false;
-        }
+        var box = target ? signOffAt(target) : signOffAtCaret(ed);
+        if (!box || !ed.editable.contains(box)) return D.fail(ed, t('signOffNotFound'));
         openDialog(box);
         return true;
       }
@@ -41313,23 +41332,17 @@
           ed.notify(t('signOffAsk'), 'error');
           return null;
         }
+        if (!target || !target.parentNode || signOffAt(target) !== target) return insert(fields);
         if (ed._pushHistory) ed._pushHistory();
-        if (target && target.parentNode && ed.editable.contains(target)) {
-          target.parentNode.replaceChild(box, target);
-        } else {
-          if (ed._restoreRange) ed._restoreRange();
-          ed.insertHTML(box.outerHTML);
-          ed.notify(t('signOffInserted'), 'ok', 1500);
-          return box;
-        }
+        target.parentNode.replaceChild(box, target);
         ed.afterEdit();
         ed.notify(t('signOffUpdated'), 'ok', 1500);
         return box;
       }
 
       ed.registerModal('sign-off', function (api, opts) {
-        var kit = AuroraDocs.dialog;
-        var target = opts && opts.target && ed.editable.contains(opts.target) ? opts.target : null;
+        var kit = D;
+        var target = opts && opts.target ? signOffAt(opts.target) : null;
         var initial = target ? dataOf(target) : null;
         var name = kit.input('text', initial ? initial.name : undefined, { 'aria-label': t('signOffName') });
         var role = kit.input('text', initial ? initial.role : undefined, { 'aria-label': t('signOffRole') });
@@ -41347,22 +41360,13 @@
           if (!name.value.trim()) { ed.notify(t('signOffAsk'), 'error'); name.focus(); return; }
           var fields = { name: name.value, role: role.value, date: date.value, note: note.value };
           api.close();
-          if (target && ed.editable.contains(target)) replace(target, fields);
+          if (target && signOffAt(target) === target) replace(target, fields);
           else insert(fields);
         });
         kit.focus(name);
       });
 
-      function onDblClick(event) {
-        var box = signOffAt(event.target);
-        if (!box) return;
-        event.preventDefault();
-        openDialog(box);
-      }
-      ed.editable.addEventListener('dblclick', onDblClick);
-      ed.on('destroy', function () {
-        ed.editable.removeEventListener('dblclick', onDblClick);
-      });
+      D.dblclick(ed, '.ad-signoff', openDialog);
 
       ed.addCommand({
         name: 'signOff', group: 'insert', type: 'button', label: 'signOff', icon: 'document-properties',
@@ -41407,6 +41411,7 @@
 (function (AuroraDocs) {
   'use strict';
 
+  var D = AuroraDocs.dialog;
   var LIST = '.ad-authorities';
   var SOURCE = '.ad-authority, sup.ad-cite > a';
 
@@ -41467,7 +41472,7 @@
     init: function (ed, options) {
       var cfg = Object.assign({ heading: null }, options || {});
       var t = ed.t.bind(ed);
-      var clean = AuroraDocs.dialog.clean;
+      var clean = D.clean;
       var headingText = cfg.heading || t('toaHeading');
 
       function usedIds() {
@@ -41487,7 +41492,7 @@
       function sourceElements() {
         var out = [];
         Array.prototype.forEach.call(ed.editable.querySelectorAll(SOURCE), function (el) {
-          if (el.closest && el.closest(LIST + ', .ad-refs')) return;
+          if (el.closest && el.closest(LIST + ', .ad-refs, .ad-watermark')) return;
           out.push(el);
         });
         return out;
@@ -41535,7 +41540,7 @@
       function skipNode(textNode) {
         var el = textNode.parentNode;
         if (!el || el.nodeType !== 1) return true;
-        return !!(el.closest && el.closest('h1,h2,h3,h4,h5,h6,.ad-authorities,.ad-refs,.ad-authority,sup.ad-cite,code,pre,script,style,textarea,button'));
+        return !!(el.closest && el.closest('h1,h2,h3,h4,h5,h6,.ad-authorities,.ad-refs,.ad-watermark,.ad-authority,sup.ad-cite,code,pre,script,style,textarea,button'));
       }
 
       function markAll(term) {
@@ -41684,7 +41689,7 @@
       }
 
       ed.registerModal('table-of-authorities', function (api) {
-        var kit = AuroraDocs.dialog;
+        var kit = D;
         var selected = window.getSelection && window.getSelection();
         var picked = selected && !selected.isCollapsed && ed.editable.contains(selected.anchorNode)
           ? clean(selected.toString()) : '';
@@ -41693,11 +41698,8 @@
         api.body.appendChild(kit.field(t('toaTerm'), term));
         api.body.appendChild(hint);
 
-        var listHeading = document.createElement('h4');
-        listHeading.textContent = t('toaList');
-        api.body.appendChild(listHeading);
-        var listBox = document.createElement('div');
-        listBox.setAttribute('role', 'status');
+        api.body.appendChild(AuroraDocs.make('h4', { text: t('toaList') }));
+        var listBox = AuroraDocs.make('div', { role: 'status' });
         api.body.appendChild(listBox);
 
         var staleBox = kit.hint(t('toaStale'));

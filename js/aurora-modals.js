@@ -359,6 +359,41 @@
       if (select && control.select) control.select();
     }, 0);
   }
+  function text(value) { return value == null ? '' : String(value); }
+  function trim(value) { return text(value).trim(); }
+  function lines(value) { return text(value).replace(/\r\n?/g, '\n').split('\n'); }
+  function at(editable, selector, node) {
+    var el = node && node.nodeType === 3 ? node.parentNode : node;
+    if (!el || !el.closest) return null;
+    var found = el.closest(selector);
+    return found && editable && editable.contains(found) ? found : null;
+  }
+  function atCaret(editor, selector) {
+    var range = editor && editor._currentRange ? editor._currentRange() : null;
+    if (!range) return null;
+    var found = at(editor.editable, selector, range.startContainer) || at(editor.editable, selector, range.endContainer);
+    if (found) return found;
+    if (range.collapsed) return null;
+    var common = range.commonAncestorContainer;
+    if (common && common.nodeType === 3) common = common.parentNode;
+    var inside = common && common.nodeType === 1 && common.querySelector ? common.querySelector(selector) : null;
+    return inside && editor.editable.contains(inside) ? inside : null;
+  }
+  function dblclick(editor, selector, onPick) {
+    function handler(event) {
+      var target = at(editor.editable, selector, event.target);
+      if (!target) return;
+      event.preventDefault();
+      onPick(target);
+    }
+    function remove() { editor.editable.removeEventListener('dblclick', handler); }
+    editor.editable.addEventListener('dblclick', handler);
+    editor.on('destroy', remove);
+  }
+  function fail(editor, message) {
+    editor.notify(message, 'error');
+    return false;
+  }
 
   /**
    * The plugin kit. A plugin dialog needs the same few pieces as a built-in one, and copying them
@@ -374,6 +409,13 @@
    *   AuroraDocs.dialog.button(kind, text)         a primary or secondary button
    *   AuroraDocs.dialog.foot(api, text, run)       the cancel button and the primary button
    *   AuroraDocs.dialog.clean(value, limit?)       collapsed, trimmed text, optionally cut short
+   *   AuroraDocs.dialog.text(value)                value as a string, empty for null or undefined
+   *   AuroraDocs.dialog.trim(value)                trimmed text
+   *   AuroraDocs.dialog.lines(value)               normalized lines; CRLF and CR become LF
+   *   AuroraDocs.dialog.at(editable, sel, node)    closest matching element inside editable
+   *   AuroraDocs.dialog.atCaret(editor, sel)       matching element at the caret or in the selection
+   *   AuroraDocs.dialog.dblclick(editor, sel, fn)  opens fn(target) on a double-click of sel
+   *   AuroraDocs.dialog.fail(editor, message)      shows an error notice and returns false
    *   AuroraDocs.dialog.hint(text)                 a field hint paragraph
    *   AuroraDocs.dialog.focus(control, select?)    focuses a control after the dialog opens
    */
@@ -387,6 +429,13 @@
     button: button,
     foot: footButtons,
     clean: clean,
+    text: text,
+    trim: trim,
+    lines: lines,
+    at: at,
+    atCaret: atCaret,
+    dblclick: dblclick,
+    fail: fail,
     hint: hint,
     focus: focus
   };

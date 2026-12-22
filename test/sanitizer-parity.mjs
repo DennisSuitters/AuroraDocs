@@ -133,6 +133,13 @@ const cases = [
     why: 'class prefixes and form field names are constrained; ids are kept as written'
   },
   {
+    name: 'watermark attributes survive with safe values only',
+    html: '<div class="ad-watermark" contenteditable="false" aria-hidden="true">A</div>'
+      + '<div contenteditable="true" aria-hidden="maybe">B</div>',
+    must: (d) => d.watermark === true && d.watermarkBad === false,
+    why: 'the watermark keeps contenteditable="false" and aria-hidden="true"; unsafe values are removed'
+  },
+  {
     name: 'unquoted, spaced and missing attribute values are handled',
     html: '<form action=/send onsubmit=alert(1)><input name=ok value="a b" type=text required>'
       + '<select name=s><option selected>A</select><textarea name=t>X</textarea>'
@@ -183,6 +190,8 @@ function decisions(html) {
     showIfInvalid: show.some((v) => !showIfValid(v)),
     privacy: /data-ad-privacy\s*=/i.test(html),
     aria: /aria-describedby\s*=/i.test(html),
+    watermark: /contenteditable="false"/i.test(html) && /aria-hidden="true"/i.test(html),
+    watermarkBad: /contenteditable="true"/i.test(html) || /aria-hidden="maybe"/i.test(html),
     forms: (html.match(/<form\b/gi) || []).length,
     classes: [...new Set(classes)].sort(),
     names: [...new Set(attrValues(html, 'name'))].sort(),
@@ -191,7 +200,7 @@ function decisions(html) {
 }
 
 const PARITY = ['tags', 'password', 'file', 'handlers', 'javascript', 'showIfValid',
-  'showIfInvalid', 'privacy', 'aria', 'forms', 'classes', 'names', 'fors'];
+  'showIfInvalid', 'privacy', 'aria', 'watermark', 'watermarkBad', 'forms', 'classes', 'names', 'fors'];
 
 function diff(a, b, label, other) {
   const lines = [];

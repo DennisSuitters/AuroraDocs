@@ -33,7 +33,9 @@
 (function (AuroraDocs) {
   'use strict';
 
-  var MAX_IMAGE_LENGTH = 2 * 1024 * 1024;
+  var MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+  // A 2 MB file becomes about 2.67 MB as a base64 data URL, so the stored string has its own limit.
+  var MAX_IMAGE_LENGTH = Math.ceil(MAX_IMAGE_BYTES * 4 / 3) + 1024;
   var IMAGE_DATA = /^data:image\/(png|jpe?g|gif|webp|svg\+xml);/i;
   var IMAGE_URL = /^(https?:\/\/|\/|\.\/|\.\.\/)/i;
 
@@ -96,6 +98,14 @@
     return v;
   }
 
+  function normaliseColor(value) {
+    var raw = String(value == null ? '#111111' : value).trim().slice(0, 40) || '#111111';
+    if (typeof document === 'undefined') return raw;
+    var probe = document.createElement('span');
+    probe.style.color = raw;
+    return probe.style.color || raw;
+  }
+
   AuroraDocs.registerPlugin({
     name: 'watermark',
     displayName: 'Watermark',
@@ -115,7 +125,7 @@
         if (!value && !image) return null;
         return {
           text: value,
-          color: String(o.color == null ? '#111111' : o.color).trim().slice(0, 40) || '#111111',
+          color: normaliseColor(o.color),
           size: Math.round(clamp(o.size == null ? 72 : o.size, 16, 240, 72)),
           angle: Math.round(clamp(o.angle == null ? -30 : o.angle, -90, 90, -30)),
           opacity: Math.round(clamp(o.opacity == null ? 0.14 : o.opacity, 0.03, 0.8, 0.14) * 100) / 100,
@@ -138,17 +148,12 @@
 
       function addParts(parent, state) {
         if (state.image) {
-          var img = document.createElement('img');
-          img.className = 'ad-watermark-logo';
-          img.setAttribute('src', state.image);
-          img.setAttribute('alt', '');
-          img.setAttribute('aria-hidden', 'true');
-          parent.appendChild(img);
+          parent.appendChild(AuroraDocs.make('img', {
+            class: 'ad-watermark-logo', src: state.image, alt: '', 'aria-hidden': 'true'
+          }));
         }
         if (state.text) {
-          var span = document.createElement('span');
-          span.className = 'ad-watermark-text';
-          span.textContent = state.text;
+          var span = AuroraDocs.make('span', { class: 'ad-watermark-text', text: state.text });
           span.style.fontSize = state.size + 'px';
           span.style.transform = 'rotate(' + state.angle + 'deg)';
           parent.appendChild(span);
@@ -156,18 +161,17 @@
       }
 
       function build(state) {
-        var box = document.createElement('div');
-        box.className = 'ad-watermark' + (state.repeat ? ' ad-watermark-repeat' : '');
-        box.setAttribute('contenteditable', 'false');
-        box.setAttribute('aria-hidden', 'true');
+        var box = AuroraDocs.make('div', {
+          class: 'ad-watermark' + (state.repeat ? ' ad-watermark-repeat' : ''),
+          contenteditable: 'false',
+          'aria-hidden': 'true'
+        });
         box.style.color = state.color;
         box.style.opacity = String(state.opacity);
         if (state.repeat) {
-          var grid = document.createElement('div');
-          grid.className = 'ad-watermark-grid';
+          var grid = AuroraDocs.make('div', { class: 'ad-watermark-grid' });
           for (var i = 0; i < 9; i++) {
-            var cell = document.createElement('span');
-            cell.className = 'ad-watermark-cell';
+            var cell = AuroraDocs.make('span', { class: 'ad-watermark-cell' });
             addParts(cell, state);
             grid.appendChild(cell);
           }
@@ -188,7 +192,7 @@
         var opacity = parseFloat(el.style.opacity);
         return {
           text: span ? String(span.textContent || '').trim() : '',
-          color: el.style.color || '#111111',
+          color: normaliseColor(el.style.color || '#111111'),
           size: isFinite(size) ? size : 72,
           angle: match ? Number(match[1]) : -30,
           opacity: isFinite(opacity) ? opacity : 0.14,
@@ -244,6 +248,7 @@
       if (initial && typeof initial === 'object' && (initial.text || initial.image)) {
         var stored = normalise(initial.text, initial);
         if (stored && !mark()) ed.editable.insertBefore(build(stored), ed.editable.firstChild);
+        if (stored && !sameState(stored, initial)) ed.setData('watermark', stored);
       } else if ((cfg.text || cfg.image) && !mark()) {
         var seeded = normalise(cfg.text, cfg);
         if (seeded && !ed.getData('watermark')) {
@@ -262,7 +267,7 @@
       ed.registerModal('watermark', function (api) {
         var kit = AuroraDocs.dialog;
         var state = current() || normalise(cfg.text, cfg) || {
-          text: '', color: cfg.color, size: cfg.size, angle: cfg.angle,
+          text: '', color: normaliseColor(cfg.color), size: cfg.size, angle: cfg.angle,
           opacity: cfg.opacity, repeat: cfg.repeat, image: normaliseImage(cfg.image)
         };
         var text = kit.input('text', state.text || '', { 'aria-label': t('watermarkText'), placeholder: t('watermarkDefault') });
@@ -309,14 +314,20 @@
         fileInput.addEventListener('change', function () {
           var file = fileInput.files && fileInput.files[0];
           if (!file) return;
-          if (file.size > MAX_IMAGE_LENGTH) {
+          if (file.size > MAX_IMAGE_BYTES) {
             fileInput.value = '';
             ed.notify(t('watermarkImageTooBig'), 'error');
             return;
           }
           var reader = new FileReader();
           reader.onload = function () {
-            var next = normaliseImage(reader.result);
+            var result = String(reader.result || '');
+            if (result.length > MAX_IMAGE_LENGTH) {
+              fileInput.value = '';
+              ed.notify(t('watermarkImageTooBig'), 'error');
+              return;
+            }
+            var next = normaliseImage(result);
             if (!next) {
               ed.notify(t('watermarkImageBad'), 'error');
               return;
