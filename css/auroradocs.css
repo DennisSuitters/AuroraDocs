@@ -128,7 +128,7 @@
 .aurora-menubtn:hover, .aurora-menubtn[aria-expanded="true"] { background: var(--aurora-btn-hover); }
 .aurora-menubtn:focus-visible { outline: 2px solid var(--aurora-accent); outline-offset: 1px; }
 .aurora-menubtn .aurora-icon { width: var(--aurora-icon-size); height: var(--aurora-icon-size); display: inline-block; flex: 0 0 auto; }
-.aurora-menubtn .aurora-icon svg { width: 100%; height: 100%; fill: currentColor; stroke: currentColor; }
+.aurora-menubtn .aurora-icon svg { width: 100%; height: 100%; }
 .aurora-menubar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; width: 100%; min-width: 0; border-bottom: 1px solid var(--aurora-border); padding: 0 0 4px; margin-bottom: 4px; }
 .aurora-menubtn { min-width: 0; }
 .aurora-menu-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -456,7 +456,7 @@
 .aurora-btn[aria-pressed="true"] { background: var(--aurora-btn-active); border-color: var(--aurora-border); }
 .aurora-btn[disabled] { opacity: .45; cursor: not-allowed; }
 .aurora-btn .aurora-icon { width: var(--aurora-icon-size); height: var(--aurora-icon-size); display: inline-block; }
-.aurora-btn .aurora-icon svg { width: 100%; height: 100%; fill: currentColor; stroke: currentColor; }
+.aurora-btn .aurora-icon svg { width: 100%; height: 100%; }
 .aurora-btn-text { white-space: nowrap; }
 /* A control drawn before its icon arrives reserves the icon's box, so the bar keeps its layout (and
    its ribbon fold) when the artwork lands. The text label stays in the DOM for assistive technology
