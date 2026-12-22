@@ -16,7 +16,8 @@ try {
   const p = await b.newPage({ viewport: { width: 360, height: 640 } });
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message));
-  const NEW_DIALOGS = ['specialChars', 'documentIndex', 'gallery', 'anchors', 'printLayout'];
+  const NEW_DIALOGS = ['specialChars', 'documentIndex', 'gallery', 'anchors', 'printLayout',
+    'watermark', 'qrCode', 'timeline', 'signOff', 'tableOfAuthorities'];
 
   for (const lang of ['en', 'de']) {
     await p.goto(BASE + '/examples/dialogs.html?lang=' + lang, { waitUntil: 'load' });
@@ -24,7 +25,7 @@ try {
       null, { timeout: 15000 });
     const buttons = await p.$$eval('#dialogs [data-cmd]', (els) => els.map((el) => el.getAttribute('data-cmd')));
     check(lang + ': the page offers the whole authoring dialog set',
-      buttons.length >= 19 && NEW_DIALOGS.every((name) => buttons.includes(name)), buttons.join(','));
+      buttons.length >= 24 && NEW_DIALOGS.every((name) => buttons.includes(name)), buttons.join(','));
 
     for (const cmd of buttons) {
       const result = await p.evaluate(async (name) => {

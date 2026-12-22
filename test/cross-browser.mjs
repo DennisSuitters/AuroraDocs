@@ -1,8 +1,8 @@
 // Cross-browser smoke test. AD_BROWSER picks the engine: chromium (default), firefox or
 // webkit. CI runs one engine per job; locally, a missing browser skips instead of failing.
 // It covers the paths most likely to differ between engines: Range/Selection editing,
-// inline formatting, the native <dialog> engine, table insertion, the sanitiser, the five new
-// authoring dialogs and the printed document with tabs, a gallery, lists and anchors.
+// inline formatting, the native <dialog> engine, table insertion, the sanitiser, authoring dialogs
+// and the printed document with tabs, a gallery, lists, anchors and a watermark.
 import { chromium, firefox, webkit } from 'playwright-core';
 
 const BASE = process.env.AD_BASE || 'http://127.0.0.1:8765';
@@ -34,7 +34,8 @@ const pageUrl = BASE + '/_cross-browser-test.html';
 const pageHtml = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>cross-browser</title>'
   + '<link rel="stylesheet" href="/dist/auroradocs.min.css">'
   + '<link rel="stylesheet" href="/plugins/tabs/aurora-tabs.css">'
-  + '<link rel="stylesheet" href="/plugins/gallery/aurora-gallery.css"></head>'
+  + '<link rel="stylesheet" href="/plugins/gallery/aurora-gallery.css">'
+  + '<link rel="stylesheet" href="/plugins/watermark/aurora-watermark.css"></head>'
   + '<body><div id="host"><p>Start</p></div>'
   + '<script src="/dist/auroradocs.min.js"></script>'
   + '<script src="/plugins/track-changes/aurora-track-changes.min.js"></script>'
@@ -46,6 +47,13 @@ const pageHtml = '<!doctype html><html lang="en"><head><meta charset="utf-8"><ti
   + '<script src="/plugins/gallery/aurora-gallery.min.js"></script>'
   + '<script src="/plugins/anchors/aurora-anchors.min.js"></script>'
   + '<script src="/plugins/print-layout/aurora-print-layout.min.js"></script>'
+  + '<script src="/plugins/watermark/aurora-watermark.min.js"></script>'
+  + '<script src="/plugins/qr-code/aurora-qr-code.min.js"></script>'
+  + '<script src="/plugins/timeline/aurora-timeline.min.js"></script>'
+  + '<script src="/plugins/reading-time/aurora-reading-time.min.js"></script>'
+  + '<script src="/plugins/text-to-speech/aurora-text-to-speech.min.js"></script>'
+  + '<script src="/plugins/sign-off/aurora-sign-off.min.js"></script>'
+  + '<script src="/plugins/table-of-authorities/aurora-table-of-authorities.min.js"></script>'
   + '</body></html>';
 
 const p = await browser.newPage({ viewport: { width: 1000, height: 700 } });
@@ -385,11 +393,13 @@ await p.evaluate(async () => {
     document.body.appendChild(host);
     const ed = await AuroraDocs.create('#xb-new-tools', {
       id: 'xb-new-tools', iconPath: '/icons/', langPath: '/lang/', title: 'Cross browser tools',
-      plugins: ['special-chars', 'tabs', 'document-index', 'table-of-figures', 'gallery', 'anchors', 'print-layout'],
+      plugins: ['special-chars', 'tabs', 'document-index', 'table-of-figures', 'gallery', 'anchors', 'print-layout',
+        'watermark', 'qr-code', 'timeline', 'reading-time', 'text-to-speech', 'sign-off', 'table-of-authorities'],
       pluginOptions: { gallery: { index: 'plugins/media-library/content/index.json', items: [
         { id: 'teal', name: 'Teal', src: 'shape-teal.svg', alt: 'Teal alt', caption: 'Teal caption', width: 320, height: 200 }
       ] } },
-      initialContent: '<h2 id="intro">Intro</h2><p id="end">Start term. </p>'
+      initialContent: '<h2 id="intro">Intro</h2><p id="end">Start term. '
+        + '<span class="ad-authority">Miranda v. Arizona</span> </p>'
         + '<figure id="logo-figure"><img src="/favicon.svg" alt="Logo alt"><figcaption>Logo caption</figcaption></figure>'
         + '<table><caption>Revenue table</caption><tbody><tr><td>Q1</td><td>120</td></tr></tbody></table>'
     });
@@ -417,22 +427,46 @@ await p.evaluate(async () => {
     ed.getPlugin('document-index').markAll('term');
     ed.getPlugin('document-index').build();
     ed.getPlugin('table-of-figures').build();
+    atEnd();
+    ed.getPlugin('timeline').insert([
+      { date: '2025', title: 'After', body: 'Second event.' },
+      { date: '2024', title: 'Before', body: 'First event.' }
+    ], { heading: 'Roadmap', sort: true });
+    atEnd();
+    ed.getPlugin('sign-off').insert({ name: 'Ada Lovelace', role: 'Engineer', date: '2026-12-21' });
+    atEnd();
+    ed.getPlugin('qr-code').insert('https://example.com/cross', { caption: 'Cross QR', size: 160, level: 'M' });
+    ed.getPlugin('table-of-authorities').build();
+    ed.getPlugin('watermark').set('DRAFT', { opacity: 0.3, repeat: true });
+    ed.getPlugin('reading-time').show();
+    ed.getPlugin('text-to-speech').open();
     await new Promise((r) => setTimeout(r, 80));
-    return ed.getHTML();
+    return { html: ed.getHTML(), clean: AuroraDocs.sanitize(ed.getHTML()) };
   });
-  check('the new authoring plugins insert their blocks on this engine',
-    /class="ad-tabs"/.test(newSaved) && /Visible tab body/.test(newSaved)
-      && /class="ad-gallery"/.test(newSaved) && /alt="Teal alt"/.test(newSaved)
-      && /class="ad-document-index"/.test(newSaved) && /class="ad-figures-list"/.test(newSaved)
-      && /class="ad-anchor"/.test(newSaved) && /Jump to intro/.test(newSaved) && /€/.test(newSaved),
-    newSaved.slice(0, 500));
+  check('the authoring plugins insert their blocks on this engine',
+    /class="ad-tabs"/.test(newSaved.html) && /Visible tab body/.test(newSaved.html)
+      && /class="ad-gallery"/.test(newSaved.html) && /alt="Teal alt"/.test(newSaved.html)
+      && /class="ad-document-index"/.test(newSaved.html) && /class="ad-figures-list"/.test(newSaved.html)
+      && /class="ad-anchor"/.test(newSaved.html) && /Jump to intro/.test(newSaved.html) && /€/.test(newSaved.html)
+      && /class="ad-watermark ad-watermark-repeat"/.test(newSaved.html)
+      && /class="ad-qr"/.test(newSaved.html) && /data-ad-qr="https:\/\/example\.com\/cross"/.test(newSaved.clean)
+      && /<ol[^>]*class="ad-timeline"/.test(newSaved.clean) && /class="ad-signoff"/.test(newSaved.clean)
+      && /<time[^>]*datetime="2026-12-21"/.test(newSaved.clean)
+      && /class="ad-authorities"/.test(newSaved.clean) && /Miranda v\. Arizona/.test(newSaved.clean)
+      && !/ad-reading-time/.test(newSaved.html) && !/ad-tts-panel/.test(newSaved.html),
+    newSaved.html.slice(0, 600));
 
   const modalSpecs = [
     ['special-chars', 'specialCharsTitle'],
     ['document-index', 'documentIndexTitle'],
     ['gallery', 'galleryTitle'],
     ['anchors', 'anchorsTitle'],
-    ['print-layout', 'printLayoutTitle']
+    ['print-layout', 'printLayoutTitle'],
+    ['watermark', 'watermarkTitle'],
+    ['qr-code', 'qrTitle'],
+    ['timeline', 'timelineTitle'],
+    ['sign-off', 'signOffTitle'],
+    ['table-of-authorities', 'toaTitle']
   ];
   const dialogFails = [];
   for (const width of [360, 1200]) {
@@ -493,7 +527,7 @@ await p.evaluate(async () => {
     }
   }
   await p.evaluate(() => window.edNew.closeModals());
-  check('the five new dialogs open and fit at 360 px and desktop width', dialogFails.length === 0,
+  check('the ten authoring dialogs open and fit at 360 px and desktop width', dialogFails.length === 0,
     JSON.stringify(dialogFails).slice(0, 1000));
 
   const printDoc = await p.evaluate(() => {
@@ -559,7 +593,9 @@ await p.evaluate(async () => {
       indexVisible: visible(document.querySelector('.ad-document-index a')),
       figuresVisible: visible(document.querySelector('.ad-figures-list a')),
       anchorVisible: visible(document.querySelector('#end a')),
-      tabsVisible: visible(document.querySelector('.ad-tabs'))
+      tabsVisible: visible(document.querySelector('.ad-tabs')),
+      watermark: !!document.querySelector('.ad-watermark'),
+      watermarkVisible: visible(document.querySelector('.ad-watermark'))
     };
   });
   await pp.close();
@@ -576,7 +612,8 @@ await p.evaluate(async () => {
       && crossPrint.panels.length === 2 && crossPrint.panels[0] === 'block' && crossPrint.panels[1] === 'none'
       && crossPrint.grid === 'grid' && crossPrint.imgLoaded && crossPrint.imgVisible
       && crossPrint.captionVisible && crossPrint.indexVisible && crossPrint.figuresVisible
-      && crossPrint.anchorVisible && crossPrint.tabsVisible,
+      && crossPrint.anchorVisible && crossPrint.tabsVisible
+      && crossPrint.watermark && crossPrint.watermarkVisible,
     JSON.stringify({ print: crossPrint, head: printDoc.html.slice(0, 160) }));
 
 check('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));

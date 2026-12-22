@@ -72,7 +72,8 @@
       "button",
       "datalist",
       "details",
-      "summary"
+      "summary",
+      "time"
     ],
     "attrs": {
       "*": [
@@ -236,6 +237,9 @@
       ],
       "datalist": [
         "id"
+      ],
+      "time": [
+        "datetime"
       ]
     },
     "styles": [
@@ -270,7 +274,9 @@
       "break-inside",
       "page-break-before",
       "page-break-after",
-      "page-break-inside"
+      "page-break-inside",
+      "list-style",
+      "opacity"
     ],
     "urlAttrs": [
       "href",
@@ -284,7 +290,7 @@
       "img": "^(https?:|mailto:|tel:|sms:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|svg\\+xml|bmp)|video/|audio/))"
     },
     "dropWithContent": "^(script|style|iframe|object|embed|noscript|template|frame|frameset|applet|svg|math|link|meta|base)$",
-    "dataAttrPattern": "^data-(mention|mention-id|figure-caption|note|page-break|ad-show-if|ad-(?:name|subject|preheader|lang))$",
+    "dataAttrPattern": "^data-(mention|mention-id|figure-caption|note|page-break|ad-show-if|ad-(?:name|subject|preheader|lang|qr(?:-level)?))$",
     "classPattern": "^[\\w-]{1,64}$",
     "classPrefixDeny": "aurora-",
     "styleValueDeny": "url\\s*\\(|expression\\s*\\(|javascript:|@import|\\\\",

@@ -2112,14 +2112,40 @@ code { overflow-wrap: anywhere; }
 }
 .aurora-editable .ad-gallery > .ad-gallery-caption { margin-top: 8px; }
 
+/* Text-to-speech highlight in the editor (CSS Custom Highlight API). */
+::highlight(ad-tts-current) { background-color: #fff3a3; color: #111111; }
+
 /* Watermark content. Published pages load plugins/watermark/aurora-watermark.css. */
 .aurora-editable .ad-watermark {
-  position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center;
-  overflow: hidden; pointer-events: none; user-select: none; opacity: .14;
+  position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 10px; overflow: hidden;
+  pointer-events: none; user-select: none; opacity: .14;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
 }
 .aurora-editable .ad-watermark-text {
   display: block; font-family: sans-serif; font-weight: 700; line-height: 1.1;
   letter-spacing: .04em; white-space: nowrap; color: inherit;
+}
+.aurora-editable .ad-watermark-logo {
+  display: block; width: auto; height: auto; max-width: min(40vw, 320px); max-height: 40vh;
+  object-fit: contain;
+}
+.aurora-editable .ad-watermark-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr)); width: 100%; height: 100%;
+  align-items: center; justify-items: center; gap: 16px 24px;
+}
+.aurora-editable .ad-watermark-cell {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; max-width: 100%; min-width: 0;
+}
+@media print {
+  .aurora-editable .ad-watermark.ad-watermark {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .aurora-editable .ad-watermark .ad-watermark-grid { break-inside: avoid; }
 }
 
 /* Plugin dialogs: anchor rows and gallery picker. */

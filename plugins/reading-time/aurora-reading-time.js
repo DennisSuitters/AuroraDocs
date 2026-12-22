@@ -3,6 +3,7 @@
  *
  * Options:
  *   wordsPerMinute: 200   reading speed used for the estimate
+ *   stopAt: null          CSS selector; counting stops after the first matching element
  *
  * Public API (editor.getPlugin('reading-time')):
  *   stats()         { words, characters, minutes, seconds } for the current document
@@ -22,12 +23,14 @@
     en: {
       readingTime: 'Reading time',
       readingEmpty: 'Reading time: no text yet',
-      readingSummary: 'Reading time: {minutes} min · {words} words'
+      readingSummary: 'Reading time: {minutes} min · {words} words',
+      readingSummaryOne: 'Reading time: {minutes} min · {words} word'
     },
     de: {
       readingTime: 'Lesezeit',
       readingEmpty: 'Lesezeit: noch kein Text',
-      readingSummary: 'Lesezeit: {minutes} Min. · {words} Wörter'
+      readingSummary: 'Lesezeit: {minutes} Min. · {words} Wörter',
+      readingSummaryOne: 'Lesezeit: {minutes} Min. · {words} Wort'
     }
   };
 
@@ -57,22 +60,51 @@
     init: function (ed, options) {
       var wpm = Number(options && options.wordsPerMinute != null ? options.wordsPerMinute : 200);
       if (!Number.isFinite(wpm) || wpm <= 0) wpm = 200;
+      var stopAt = options && typeof options.stopAt === 'string' ? options.stopAt.trim() : '';
       var t = ed.t.bind(ed);
       var badge = null;
       var listening = false;
+      var timer = null;
+
+      function matchesStop(el) {
+        if (!stopAt || !el || el.nodeType !== 1) return false;
+        try { return !!el.matches && el.matches(stopAt); } catch (e) { return false; }
+      }
+
+      function skippedNode(el) {
+        if (!el || el.nodeType !== 1) return false;
+        var name = el.nodeName;
+        if (name === 'SCRIPT' || name === 'STYLE') return true;
+        if (el.classList && el.classList.contains('ad-watermark')) return true;
+        try { return !!(el.matches && el.matches('[data-aurora-ui]')); } catch (e) { return false; }
+      }
+
+      function walk(node, out) {
+        if (!node) return true;
+        if (node.nodeType === 3) {
+          out.push(node.nodeValue || '');
+          return true;
+        }
+        if (node.nodeType !== 1) return true;
+        if (skippedNode(node)) return true;
+        if (node.nodeName === 'BR') {
+          out.push('\n');
+          return true;
+        }
+        if (matchesStop(node)) return false;
+        var child = node.firstChild;
+        while (child) {
+          if (!walk(child, out)) return false;
+          child = child.nextSibling;
+        }
+        if (BLOCKS.test(node.nodeName)) out.push(' ');
+        return true;
+      }
 
       function text() {
-        var copy = ed.editable.cloneNode(true);
-        Array.prototype.forEach.call(copy.querySelectorAll('.ad-watermark,script,style,[data-aurora-ui]'), function (el) {
-          el.remove();
-        });
-        Array.prototype.forEach.call(copy.querySelectorAll('br'), function (br) {
-          br.parentNode.replaceChild(document.createTextNode('\n'), br);
-        });
-        Array.prototype.forEach.call(copy.querySelectorAll('*'), function (el) {
-          if (BLOCKS.test(el.nodeName)) el.appendChild(document.createTextNode(' '));
-        });
-        return copy.textContent || '';
+        var parts = [];
+        walk(ed.editable, parts);
+        return parts.join('');
       }
 
       function stats() {
@@ -83,15 +115,32 @@
         return { words: words, characters: raw.replace(/\s/g, '').length, minutes: minutes, seconds: seconds };
       }
 
+      function clearTimer() {
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+      }
+
       function refresh() {
+        clearTimer();
         if (!badge) return;
         var value = stats();
         badge.textContent = value.words
-          ? t('readingSummary', { minutes: value.minutes, words: value.words })
+          ? t(value.words === 1 ? 'readingSummaryOne' : 'readingSummary',
+            { minutes: value.minutes, words: value.words })
           : t('readingEmpty');
       }
 
       function onChange() {
+        if (!badge || timer) return;
+        timer = setTimeout(function () {
+          timer = null;
+          if (badge) refresh();
+        }, 150);
+      }
+
+      function onLoad() {
         if (badge) refresh();
       }
 
@@ -107,18 +156,19 @@
         if (!listening) {
           listening = true;
           ed.on('change', onChange);
-          ed.on('contentload', onChange);
+          ed.on('contentload', onLoad);
         }
         return api;
       }
 
       function hide() {
+        clearTimer();
         if (badge) badge.remove();
         badge = null;
         if (listening) {
           listening = false;
           ed.off('change', onChange);
-          ed.off('contentload', onChange);
+          ed.off('contentload', onLoad);
         }
         return api;
       }

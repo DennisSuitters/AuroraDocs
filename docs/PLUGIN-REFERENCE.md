@@ -2214,68 +2214,98 @@ Each finding also has an **Ignore** button. An ignored wording leaves the report
 
 ## Watermark plugin
 
-`plugins/watermark/aurora-watermark.js` adds **Watermark**, which places a text mark such as DRAFT
-  over the editor and the saved document. The mark is one element at the top of the document, with
-  `contenteditable="false"` and `aria-hidden="true"`; load `plugins/watermark/aurora-watermark.css`
-  where a saved page is shown outside the editor. Options under `pluginOptions.watermark`: `text`
-  (empty by default, so loading the plugin adds no mark), `color` (`#111111`), `size` (72) and
-  `angle` (-30). `getPlugin('watermark')` exposes `set(text, opts)`, `get()` and `clear()`; `set`
-  with an empty text removes the mark, and the state is stored in editor data under `watermark`.
+`plugins/watermark/aurora-watermark.js` adds **Watermark**, which places a text, logo or combined
+  mark such as DRAFT over the editor and the saved document. The mark is one element at the top of
+  the document, with `contenteditable="false"` and `aria-hidden="true"`; load
+  `plugins/watermark/aurora-watermark.css` where a saved page is shown outside the editor. Options
+  under `pluginOptions.watermark`: `text` (empty by default, so loading the plugin adds no mark),
+  `color` (`#111111`), `size` (72), `angle` (-30), `opacity` (0.14, from 0.03 to 0.8), `repeat`
+  (`false`, a 3x3 grid) and `image` (`null`, a logo URL or `data:image` URL). Text may be empty when
+  a logo is set. Inline opacity is kept by the sanitiser, and the published stylesheet and the
+  print preview repeat the fixed mark on printed pages. `getPlugin('watermark')` exposes
+  `set(text, opts)`, `get()` and `clear()`; `set` with an empty text and no image removes the mark,
+  and the state is stored in editor data under `watermark`. The data stays in step after undo,
+  redo, `setHTML()` and other content changes. The dialog also has an opacity field, a repeat
+  checkbox and a logo file picker.
 
 ## QR code plugin
 
 `plugins/qr-code/aurora-qr-code.js` adds **QR code**, which turns a link or short text into a QR
-  picture inserted at the caret. The encoder is built in: byte mode, error correction level L and
-  versions 1 to 12, up to 367 bytes of UTF-8 text. The picture is a `data:image/svg+xml;base64`
-  URL, so it needs no network and survives sanitising. The plugin has no options under
-  `pluginOptions`. `getPlugin('qr-code')` exposes `matrix(text)`, `svg(text, opts)`,
-  `dataUrl(text)`, `insert(text, opts)` and `maxBytes`. `insert` accepts `{ caption, size }` and
-  returns the inserted figure or `null` when the text is empty or too long.
+  picture inserted at the caret. The encoder is built in: byte mode, error correction levels L,
+  M, Q and H, versions 1 to 12, and the best of the eight masks picked by the standard penalty
+  rules. Non-ASCII text is marked as UTF-8 with ECI. Level L holds up to 367 bytes of ASCII text
+  (366 bytes when the UTF-8 ECI marker is needed). The picture is a `data:image/svg+xml;base64`
+  URL with compact horizontal-run paths, so it needs no network and survives sanitising. The saved
+  source and level live in `data-ad-qr` and `data-ad-qr-level` so the code can be edited in place
+  with a double-click, the QR command at the caret or `edit(target?)`. The plugin has no options
+  under `pluginOptions`. `getPlugin('qr-code')` exposes `matrix(text, opts)`, `svg(text, opts)`,
+  `dataUrl(text, opts)`, `insert(text, opts)`, `edit(target?)`, `maxBytes` and `maxBytesFor(level)`.
+  `opts` accepts `{ level }` for the encoder functions and `{ caption, size, level }` for `insert`;
+  `svg` also accepts `margin`. `insert` returns the inserted figure or `null` when the text is
+  empty or too long. The dialog has an error-correction selector.
 
 ## Timeline plugin
 
-`plugins/timeline/aurora-timeline.js` adds **Timeline**, which inserts a vertical list of dated
-  events. The dialog takes one event per line as `Date | Title | Description`, and the description
-  is optional. The saved block uses `ad-timeline`, `ad-timeline-item`, `ad-timeline-date` and
-  `ad-timeline-event-title` with inline sanitised styles. The plugin has no options under
-  `pluginOptions`. `getPlugin('timeline')` exposes `parse(text)` and `insert(events, opts)`;
-  `events` is an array of `{ date, title, body }` objects or strings in the line format, and `opts`
-  accepts `{ heading }`. Up to 50 events are kept.
+`plugins/timeline/aurora-timeline.js` adds **Timeline**, which inserts a vertical ordered list of
+  dated events. The dialog takes one event per line as `Date | Title | Description`, and the
+  description is optional. The saved block uses `ol.ad-timeline`, `ad-timeline-heading`,
+  `ad-timeline-item`, `ad-timeline-date` and `ad-timeline-event-title` with inline sanitised styles
+  and no list markers. The plugin has no options under `pluginOptions`. `getPlugin('timeline')`
+  exposes `parse(text)`, `insert(events, opts)` and `edit(target?)`; `events` is an array of
+  `{ date, title, body }` objects or strings in the line format, and `opts` accepts
+  `{ heading, sort }`. With `sort: true`, or the dialog's **Sort by date** checkbox, events sort
+  ascending by date and blank dates stay last. A double-click, the Timeline command at the caret
+  or `edit()` opens an existing timeline for in-place editing in one undo step. Up to 50 events
+  are kept.
 
 ## Reading time plugin
 
 `plugins/reading-time/aurora-reading-time.js` adds **Reading time**, which shows a badge under the
   editor with the estimated minutes and word count. The badge is editor chrome and is never saved
-  into the document; the command toggles it. Word counting handles Latin words and CJK characters.
-  Option under `pluginOptions['reading-time']`: `wordsPerMinute` (200). `getPlugin('reading-time')`
-  exposes `stats()`, `show()`, `hide()`, `toggle()`, `visible()` and `refresh()`. `stats()` returns
-  `{ words, characters, minutes, seconds }` for the current document.
+  into the document; the command toggles it. Word counting handles Latin words and CJK characters,
+  reads the document directly without cloning it, debounces badge updates during typing by 150 ms
+  and updates immediately on `refresh()` and content load. Singular and plural word counts are
+  localised. Options under `pluginOptions['reading-time']`: `wordsPerMinute` (200) and `stopAt`
+  (a CSS selector; counting stops before the first matching element and ignores it and later
+  content). `getPlugin('reading-time')` exposes `stats()`, `show()`, `hide()`, `toggle()`,
+  `visible()` and `refresh()`. `stats()` returns `{ words, characters, minutes, seconds }` for the
+  current document.
 
 ## Text to speech plugin
 
 `plugins/text-to-speech/aurora-text-to-speech.js` adds **Read aloud**, which opens a small control
-  panel under the editor with Play, Pause/Resume, Stop and a speed selector. Speech uses the browser
-  Web Speech API; the selection inside the editor is read when there is one, otherwise the whole
-  document. The panel is editor chrome and is never saved. Option under
-  `pluginOptions['text-to-speech']`: `rate` (1, from 0.5 to 2). `getPlugin('text-to-speech')`
-  exposes `open()`, `close()`, `speak(text?)`, `pause()`, `resume()`, `stop()`, `supported()`,
-  `voices()`, `rate()`, `setRate(value)` and `state()`.
+  panel under the editor with Play, Pause/Resume, Stop, a speed selector and a voice selector.
+  Speech uses the browser Web Speech API; the selection inside the editor is read when there is
+  one, otherwise the whole document. Long text is split into sentence-sized chunks and read in
+  order. The panel shows the current sentence and the editor highlights it with the CSS Custom
+  Highlight API where supported. Voices refresh when the browser reports `voiceschanged`, and the
+  selected voice can be set through the dialog or API. When another editor on the same page starts
+  speaking, the previous editor stops cleanly and shows the idle state. The panel is editor chrome
+  and is never saved. Option under `pluginOptions['text-to-speech']`: `rate` (1, from 0.5 to 2).
+  `getPlugin('text-to-speech')` exposes `open()`, `close()`, `speak(text?)`, `pause()`, `resume()`,
+  `stop()`, `supported()`, `voices()`, `chunks(text)`, `current()`, `voice()`, `setVoice(name)`,
+  `rate()`, `setRate(value)` and `state()`.
 
 ## Sign-off plugin
 
 `plugins/sign-off/aurora-sign-off.js` adds **Sign-off**, which inserts a signature block at the
   caret with a signature line, name, role, date and optional note. The name is required. The block
   uses `ad-signoff` and inline sanitised styles, so it holds its shape in saved HTML and email
-  output. The plugin has no options under `pluginOptions`. `getPlugin('sign-off')` exposes
-  `insert({ name, role, date, note })`, which returns the inserted element or `null` when the name
-  is empty.
+  output. The date is a `time.ad-signoff-date` element; an ISO `YYYY-MM-DD` date is shown in the
+  editor language and kept in `datetime`, while free text stays as written without `datetime`. The
+  dialog starts with today's date. A double-click, the Sign-off command at the caret or
+  `edit(target?)` opens an existing block for in-place editing in one undo step. The plugin has no
+  options under `pluginOptions`. `getPlugin('sign-off')` exposes `insert({ name, role, date, note })`
+  and `edit(target?)`; `insert` returns the inserted element or `null` when the name is empty.
 
 ## Table of authorities plugin
 
 `plugins/table-of-authorities/aurora-table-of-authorities.js` adds **Table of authorities**, which
   collects authorities from marked `span.ad-authority` terms and citations stored on
-  `sup.ad-cite > a[title]`, then builds a sorted linked list at the end of the document. The dialog marks every whole-word use of a term or builds the list. Option under
-  `pluginOptions['table-of-authorities']`: `heading` (default: the localized **Table of
-  Authorities**). `getPlugin('table-of-authorities')` exposes `entries()`, `markAll(term)`,
-  `build()` and `stale()`. Rebuilding replaces the previous list, and `stale()` is true when the
-  document no longer matches the built list.
+  `sup.ad-cite > a[title]`, then builds a sorted linked list at the end of the document. The dialog
+  marks every whole-word use of a term or builds the list. When a built list no longer matches the
+  document, the dialog shows a visible stale warning and a **Rebuild table** button that updates the
+  list in place. Option under `pluginOptions['table-of-authorities']`: `heading` (default: the
+  localized **Table of Authorities**). `getPlugin('table-of-authorities')` exposes `entries()`,
+  `markAll(term)`, `build()` and `stale()`. Rebuilding replaces the previous list, and `stale()`
+  is true when the document no longer matches the built list.

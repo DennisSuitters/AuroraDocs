@@ -21,7 +21,7 @@ export const ALLOWED_TAGS = [
   'a', 'img', 'picture', 'figure', 'figcaption', 'video', 'audio', 'source', 'table', 'caption', 'thead',
   'tbody', 'tfoot', 'tr', 'td', 'th', 'colgroup', 'col',
   'form', 'fieldset', 'legend', 'label', 'input', 'select', 'option', 'optgroup', 'textarea', 'button', 'datalist',
-  'details', 'summary'
+  'details', 'summary', 'time'
 ];
 
 export const ALLOWED_ATTRS = {
@@ -47,7 +47,8 @@ export const ALLOWED_ATTRS = {
   optgroup: ['label', 'disabled'],
   textarea: ['name', 'rows', 'cols', 'placeholder', 'required', 'disabled', 'readonly', 'minlength', 'maxlength', 'autocomplete', 'wrap'],
   button: ['type', 'name', 'value', 'disabled', 'formmethod', 'formtarget', 'formenctype', 'formnovalidate'],
-  datalist: ['id']
+  datalist: ['id'],
+  time: ['datetime']
 };
 
 export const ALLOWED_STYLES = [
@@ -55,7 +56,8 @@ export const ALLOWED_STYLES = [
   'text-decoration', 'text-align', 'text-decoration-line', 'width', 'height', 'max-width',
   'margin', 'margin-left', 'margin-right', 'margin-top', 'margin-bottom', 'padding',
   'padding-left', 'border', 'vertical-align', 'display', 'float', 'transform', 'left', 'top',
-  'break-before', 'break-after', 'break-inside', 'page-break-before', 'page-break-after', 'page-break-inside'
+  'break-before', 'break-after', 'break-inside', 'page-break-before', 'page-break-after', 'page-break-inside',
+  'list-style', 'opacity'
 ];
 
 const VOID = new Set(['br', 'hr', 'img', 'col', 'source', 'input']);
@@ -63,7 +65,7 @@ const DROP_WITH_CONTENT = new Set(['script', 'style', 'iframe', 'object', 'embed
   'frame', 'frameset', 'applet', 'svg', 'math', 'link', 'meta', 'base']);
 const URL_ATTRS = new Set(['href', 'src', 'poster', 'action']);
 const STYLE_SET = new Set(ALLOWED_STYLES);
-const DATA_ATTR = /^data-(mention|mention-id|figure-caption|note|page-break|ad-show-if|ad-(?:name|subject|preheader|lang))$/;
+const DATA_ATTR = /^data-(mention|mention-id|figure-caption|note|page-break|ad-show-if|ad-(?:name|subject|preheader|lang|qr(?:-level)?))$/;
 const CLASS_PATTERN = /^[\w-]{1,64}$/;
 const STYLE_VALUE_DENY = /url\s*\(|expression\s*\(|javascript:|@import|\\/i;
 const TRANSFORM_OK = /^rotate\(\s*-?\d{1,3}(\.\d+)?deg\s*\)$/;

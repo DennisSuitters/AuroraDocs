@@ -65,6 +65,7 @@ return array(
         "datalist",
         "details",
         "summary",
+        "time",
     ),
     "attrs" => array(
         "*" => array(
@@ -229,6 +230,9 @@ return array(
         "datalist" => array(
             "id",
         ),
+        "time" => array(
+            "datetime",
+        ),
     ),
     "styles" => array(
         "color",
@@ -263,6 +267,8 @@ return array(
         "page-break-before",
         "page-break-after",
         "page-break-inside",
+        "list-style",
+        "opacity",
     ),
     "urlAttrs" => array(
         "href",
@@ -276,7 +282,7 @@ return array(
         "img" => "^(https?:|mailto:|tel:|sms:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|svg\\+xml|bmp)|video/|audio/))",
     ),
     "dropWithContent" => "^(script|style|iframe|object|embed|noscript|template|frame|frameset|applet|svg|math|link|meta|base)$",
-    "dataAttrPattern" => "^data-(mention|mention-id|figure-caption|note|page-break|ad-show-if|ad-(?:name|subject|preheader|lang))$",
+    "dataAttrPattern" => "^data-(mention|mention-id|figure-caption|note|page-break|ad-show-if|ad-(?:name|subject|preheader|lang|qr(?:-level)?))$",
     "classPattern" => "^[\\w-]{1,64}$",
     "classPrefixDeny" => "aurora-",
     "styleValueDeny" => "url\\s*\\(|expression\\s*\\(|javascript:|@import|\\\\",

@@ -1,6 +1,7 @@
-// Save, clean and export round trips for the seven new authoring plugins. The same document goes
+// Save, clean and export round trips for the fourteen new authoring plugins. The same document goes
 // through the browser, Node and PHP cleaners, the email export and the EPUB/ODT archives, and every
-// reader must still find the tabs, gallery, index, figure list, anchors and special character.
+// reader must still find the tabs, gallery, index, figure list, anchors, special character, watermark,
+// QR code, timeline, reading badge exclusion, sign-off and table of authorities.
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -91,7 +92,14 @@ const plugins = [
   'table-of-figures/aurora-table-of-figures.js',
   'gallery/aurora-gallery.js',
   'anchors/aurora-anchors.js',
-  'print-layout/aurora-print-layout.js'
+  'print-layout/aurora-print-layout.js',
+  'watermark/aurora-watermark.js',
+  'qr-code/aurora-qr-code.js',
+  'timeline/aurora-timeline.js',
+  'reading-time/aurora-reading-time.js',
+  'text-to-speech/aurora-text-to-speech.js',
+  'sign-off/aurora-sign-off.js',
+  'table-of-authorities/aurora-table-of-authorities.js'
 ];
 const pageFile = path.join(ROOT, '_plugin-roundtrip-test.html');
 fs.writeFileSync(pageFile, '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Round trip</title>'
@@ -100,7 +108,7 @@ fs.writeFileSync(pageFile, '<!doctype html><html lang="en"><head><meta charset="
   + plugins.map((f) => '<script src="/plugins/' + f + '"></script>').join('')
   + '<script>window.ready = AuroraDocs.create("#host", {'
   + ' id: "roundtrip", iconPath: "/icons/", langPath: "/lang/", title: "Round trip",'
-  + ' plugins: ["templates", "ebook-export", "special-chars", "tabs", "document-index", "table-of-figures", "gallery", "anchors", "print-layout"],'
+  + ' plugins: ["templates", "ebook-export", "special-chars", "tabs", "document-index", "table-of-figures", "gallery", "anchors", "print-layout", "watermark", "qr-code", "timeline", "reading-time", "text-to-speech", "sign-off", "table-of-authorities"],'
   + ' pluginOptions: { gallery: { items: ['
   + '   { id: "teal", name: "Teal shapes", src: "shape-teal.svg", alt: "Teal alt", caption: "Teal caption", width: 320, height: 200 },'
   + '   { id: "orange", name: "Orange rings", src: "shape-orange.svg", alt: "Orange alt", caption: "Orange caption", width: 320, height: 200 }'
@@ -122,7 +130,8 @@ try {
   const built = await p.evaluate(async () => {
     const ed = window.ed;
     ed.setHTML('<h2 id="intro">Round trip document</h2>'
-      + '<p id="end">Start text with a term and a marker at the end. </p>'
+      + '<p id="end">Start text with a term and a marker at the end. '
+      + '<span class="ad-authority" id="ad-miranda">Miranda v. Arizona</span> </p>'
       + '<figure id="logo-figure"><img src="/favicon.svg" alt="Logo alt"><figcaption>Logo caption</figcaption></figure>'
       + '<table><caption>Revenue table</caption><tbody><tr><td>Q1</td><td>120</td></tr></tbody></table>');
     const atEnd = () => {
@@ -147,6 +156,23 @@ try {
     ed.getPlugin('document-index').markAll('term');
     ed.getPlugin('document-index').build();
     ed.getPlugin('table-of-figures').build();
+    atEnd();
+    ed.getPlugin('timeline').insert([
+      { date: '2025', title: 'After', body: 'Second event body.' },
+      { date: '2024', title: 'Before', body: 'First event body.' }
+    ], { heading: 'Roadmap', sort: true });
+    atEnd();
+    ed.getPlugin('sign-off').insert({
+      name: 'Ada Lovelace', role: 'Engineer', date: '2026-12-21', note: 'Approved.'
+    });
+    atEnd();
+    ed.getPlugin('qr-code').insert('https://example.com/roundtrip', {
+      caption: 'Round trip QR', size: 160, level: 'M'
+    });
+    ed.getPlugin('table-of-authorities').build();
+    ed.getPlugin('watermark').set('DRAFT', { opacity: 0.33, repeat: true });
+    ed.getPlugin('reading-time').show();
+    ed.getPlugin('text-to-speech').open();
     const printConfig = ed.getPlugin('print-layout').set({
       pageSize: 'A5', margin: '12mm', header: 'Head {title}', footer: 'Foot', pageNumbers: true, title: false
     });
@@ -173,13 +199,18 @@ try {
   });
 
   const saved = built.saved;
-  check('the saved document carries all seven plugin results',
+  check('the saved document carries all fourteen plugin results and no editor chrome',
     /class="ad-tabs"/.test(saved) && /Visible tab body/.test(saved) && /Hidden tab body/.test(saved)
       && /class="ad-gallery"/.test(saved) && /alt="Teal alt"/.test(saved) && /Gallery caption/.test(saved)
       && /class="ad-document-index"/.test(saved) && /class="ad-index-term"/.test(saved)
       && /class="ad-figures-list"/.test(saved) && /href="#intro"/.test(saved)
-      && /class="ad-anchor"/.test(saved) && /Jump to intro/.test(saved) && /€/.test(saved),
-    saved.slice(0, 600));
+      && /class="ad-anchor"/.test(saved) && /Jump to intro/.test(saved) && /€/.test(saved)
+      && /class="ad-watermark ad-watermark-repeat"/.test(saved) && /class="ad-qr"/.test(saved)
+      && /data-ad-qr="https:\/\/example\.com\/roundtrip"/.test(saved) && /data-ad-qr-level="M"/.test(saved)
+      && /<ol[^>]*class="ad-timeline"/.test(saved) && /class="ad-signoff"/.test(saved)
+      && /<time[^>]*datetime="2026-12-21"/.test(saved) && /class="ad-authorities"/.test(saved)
+      && !/ad-reading-time/.test(saved) && !/ad-tts-panel/.test(saved),
+    saved.slice(0, 800));
   check('print layout settings are stored as document data for the host',
     built.storedPrint && built.storedPrint.pageSize === 'A5' && built.storedPrint.header === 'Head {title}'
       && built.storedPrint.footer === 'Foot' && built.printConfig.pageNumbers === true,
@@ -192,6 +223,8 @@ try {
     const text = (el) => (el && el.textContent ? el.textContent : '').trim();
     const targets = qa('.ad-document-index a, .ad-figures-list a').map((a) => a.getAttribute('href'));
     const galleryLink = q('.ad-gallery-item a');
+    const timeline = q('ol.ad-timeline');
+    const qrFigure = q('figure.ad-qr');
     return {
       tabs: !!q('.ad-tabs'),
       radios: qa('.ad-tab input[type="radio"]').length,
@@ -215,7 +248,25 @@ try {
         const id = String(href || '').replace(/^#/, '');
         return !!id && !!d.getElementById(id);
       }),
-      euro: /€/.test(d.body.textContent)
+      euro: /€/.test(d.body.textContent),
+      watermark: !!q('.ad-watermark.ad-watermark-repeat')
+        && /opacity:\s*0\.33/.test((q('.ad-watermark') && q('.ad-watermark').getAttribute('style')) || '')
+        && qa('.ad-watermark-text').length === 9,
+      qr: !!qrFigure && qrFigure.getAttribute('data-ad-qr') === 'https://example.com/roundtrip'
+        && qrFigure.getAttribute('data-ad-qr-level') === 'M'
+        && text(qrFigure.querySelector('figcaption')) === 'Round trip QR'
+        && !!qrFigure.querySelector('img[alt="QR code for https://example.com/roundtrip"]'),
+      timeline: !!timeline && timeline.querySelectorAll('li.ad-timeline-item').length === 2
+        && /list-style:\s*none/.test(timeline.getAttribute('style') || '')
+        && qa('.ad-timeline-date').map(text).join(',') === '2024,2025'
+        && /Before/.test(text(timeline)) && /After/.test(text(timeline)),
+      signoff: text(q('.ad-signoff .ad-signoff-name')) === 'Ada Lovelace'
+        && text(q('.ad-signoff .ad-signoff-role')) === 'Engineer'
+        && text(q('.ad-signoff time.ad-signoff-date')) === '21 December 2026'
+        && q('.ad-signoff time.ad-signoff-date').getAttribute('datetime') === '2026-12-21',
+      toa: !!q('.ad-authorities') && /Table of Authorities/.test(text(q('.ad-authorities')))
+        && /Miranda v\. Arizona/.test(text(q('.ad-authorities'))),
+      noChrome: !q('.ad-reading-time') && !q('.ad-tts-panel')
     };
   }
   const featuresOk = (f) => f.tabs && f.radios === 2
@@ -228,7 +279,8 @@ try {
     && /shape-teal\.svg$/.test(f.galleryHref)
     && f.anchorIds.includes('section-two') && f.anchorLink === 'Jump to intro' && f.intro
     && f.index && f.indexTerms >= 1 && f.indexLinks >= 1
-    && f.figureList && f.figureLinks === 2 && f.linksReachTargets && f.euro;
+    && f.figureList && f.figureLinks === 2 && f.linksReachTargets && f.euro
+    && f.watermark && f.qr && f.timeline && f.signoff && f.toa && f.noChrome;
 
   const phpOut = JSON.parse(execFileSync('php', [path.join(ROOT, 'sanitizer/sanitize.php')], {
     input: JSON.stringify({ cases: [{ html: saved }] }), maxBuffer: 64 * 1024 * 1024
@@ -261,6 +313,13 @@ try {
     /Gallery caption/.test(chapterText) && /Teal caption/.test(chapterText) && /Orange caption/.test(chapterText)
       && chapterImgs.includes('Teal alt') && chapterImgs.includes('Orange alt'),
     JSON.stringify({ alts: chapterImgs, text: chapterText.slice(0, 400) }));
+  check('the EPUB keeps the watermark, QR, timeline, sign-off and authorities text',
+    /DRAFT/.test(chapterText) && /Round trip QR/.test(chapterText)
+      && chapterImgs.includes('QR code for https://example.com/roundtrip')
+      && /Before/.test(chapterText) && /After/.test(chapterText)
+      && /Ada Lovelace/.test(chapterText) && /21 December 2026/.test(chapterText)
+      && /Table of Authorities/.test(chapterText) && /Miranda v\. Arizona/.test(chapterText),
+    JSON.stringify({ chapterText: chapterText.slice(0, 1000), chapterImgs }));
   const chapterLinks = chapter ? [...chapter.querySelectorAll('a')].map((a) => a.getAttribute('href')) : [];
   check('the EPUB keeps the anchor and index links',
     chapterLinks.includes('#intro') && chapterLinks.some((h) => /^#ad-idx-/.test(h || '')),
@@ -278,6 +337,12 @@ try {
       && /Jump to intro/.test(contentText) && /Figure 1/.test(contentText)
       && /Revenue table/.test(contentText) && /€/.test(contentText),
     contentText.slice(0, 500));
+  check('the ODT keeps the watermark, QR, timeline, sign-off and authorities text',
+    /DRAFT/.test(contentText) && /Round trip QR/.test(contentText)
+      && /Before/.test(contentText) && /After/.test(contentText)
+      && /Ada Lovelace/.test(contentText) && /21 December 2026/.test(contentText)
+      && /Table of Authorities/.test(contentText) && /Miranda v\. Arizona/.test(contentText),
+    contentText.slice(0, 1000));
 
   // Email: the message keeps the text, links and captions (the email client strips classes, so the
   // content matters, not the tab controls).
@@ -296,10 +361,18 @@ try {
       && emailLinks.some((h) => /#intro$/.test(h || ''))
       && emailLinks.some((h) => /#ad-idx-/.test(h || '')),
     JSON.stringify({ alts: emailAlts, links: emailLinks.slice(0, 12) }));
+  check('the email export keeps the watermark, QR, timeline, sign-off and authorities text',
+    /DRAFT/.test(emailText) && /Round trip QR/.test(emailText) && /Before/.test(emailText)
+      && /After/.test(emailText) && /Ada Lovelace/.test(emailText)
+      && /21 December 2026/.test(emailText) && /Table of Authorities/.test(emailText)
+      && /Miranda v\. Arizona/.test(emailText) && emailAlts.includes('QR code for https://example.com/roundtrip'),
+    JSON.stringify({ text: emailText.slice(0, 1000), alts: emailAlts }));
   check('the plain-text part keeps the same words',
     /Visible tab body/.test(built.emailText) && /Hidden tab body/.test(built.emailText)
       && /Gallery caption/.test(built.emailText) && /Jump to intro/.test(built.emailText)
-      && /€/.test(built.emailText),
+      && /€/.test(built.emailText) && /DRAFT/.test(built.emailText)
+      && /Round trip QR/.test(built.emailText) && /Ada Lovelace/.test(built.emailText)
+      && /Table of Authorities/.test(built.emailText) && /Miranda v\. Arizona/.test(built.emailText),
     built.emailText.slice(0, 400));
 
   check('no page errors', errs.length === 0, errs.join(' | '));

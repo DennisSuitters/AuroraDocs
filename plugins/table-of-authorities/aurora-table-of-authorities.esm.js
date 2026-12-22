@@ -49,7 +49,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       toaMarked: 'Marked {count} uses',
       toaNone: 'There are no authorities to list.',
       toaBuilt: 'Table of authorities built',
-      toaCount: '({count})'
+      toaCount: '({count})',
+      toaStale: 'The document changed since this table was built. Rebuild it to update the list.',
+      toaRebuild: 'Rebuild table'
     },
     de: {
       tableOfAuthorities: 'Fundstellenverzeichnis',
@@ -65,7 +67,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       toaMarked: '{count} Fundstellen markiert',
       toaNone: 'Es gibt keine Fundstellen zum Auflisten.',
       toaBuilt: 'Fundstellenverzeichnis erstellt',
-      toaCount: '({count})'
+      toaCount: '({count})',
+      toaStale: 'Das Dokument wurde geändert, seit dieses Verzeichnis erstellt wurde. Erstellen Sie es neu, um die Liste zu aktualisieren.',
+      toaRebuild: 'Verzeichnis neu erstellen'
     }
   };
 
@@ -320,6 +324,23 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         listBox.setAttribute('role', 'status');
         api.body.appendChild(listBox);
 
+        var staleBox = kit.hint(t('toaStale'));
+        staleBox.className += ' ad-toa-stale';
+        staleBox.setAttribute('role', 'status');
+        staleBox.style.display = 'none';
+        api.body.appendChild(staleBox);
+
+        var rebuildBtn = kit.button('secondary', t('toaRebuild'));
+        rebuildBtn.style.display = 'none';
+        api.body.appendChild(rebuildBtn);
+
+        function refreshStale() {
+          var show = !!listEl() && stale();
+          staleBox.style.display = show ? '' : 'none';
+          rebuildBtn.style.display = show ? '' : 'none';
+          rebuildBtn.disabled = !show;
+        }
+
         function paint() {
           while (listBox.firstChild) listBox.removeChild(listBox.firstChild);
           var list = entries();
@@ -327,16 +348,17 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             var empty = document.createElement('p');
             empty.textContent = t('toaEmpty');
             listBox.appendChild(empty);
-            return;
+          } else {
+            var ul = document.createElement('ul');
+            ul.setAttribute('style', 'margin:6px 0;padding-left:20px;');
+            list.forEach(function (entry) {
+              var li = document.createElement('li');
+              li.textContent = entry.authority + ' (' + entry.count + ')';
+              ul.appendChild(li);
+            });
+            listBox.appendChild(ul);
           }
-          var ul = document.createElement('ul');
-          ul.setAttribute('style', 'margin:6px 0;padding-left:20px;');
-          list.forEach(function (entry) {
-            var li = document.createElement('li');
-            li.textContent = entry.authority + ' (' + entry.count + ')';
-            ul.appendChild(li);
-          });
-          listBox.appendChild(ul);
+          refreshStale();
         }
         paint();
 
@@ -347,6 +369,11 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           paint();
         });
         api.body.appendChild(markBtn);
+
+        rebuildBtn.addEventListener('click', function () {
+          build();
+          paint();
+        });
 
         kit.foot(api, t('toaBuild'), function () {
           api.close();
