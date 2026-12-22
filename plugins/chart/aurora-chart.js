@@ -1,19 +1,13 @@
-/* Plugin: chart. Draws a bar or line chart from a table, from typed rows or from a pasted CSV
- * file and inserts it as a PNG picture. A picture is used because the sanitiser drops inline SVG, so the chart looks
- * the same in the editor, in a saved page and in an export.
+/* Plugin: chart. Draws a bar or line chart from a table, typed rows or pasted CSV and inserts
+ * it as a PNG picture, because the sanitiser drops inline SVG.
  *
  * Saved markup:
  *   <img class="ad-chart-img" src="data:image/png;base64,..." alt="..." width="640" height="360"
  *        title="{&quot;title&quot;:&quot;Sales&quot;,&quot;type&quot;:&quot;bar&quot;,&quot;rows&quot;:[...]}">
  *
- * The title attribute keeps the data and the type, so a host can read the chart back. The alt
- * text names the type, the title and every value. The dialog can add the numbers as a
- * <table class="ad-chart-data"> in the same block as the picture, so a reader that drops the
- * image still gets the values and one undo removes both.
- *
- * The data box takes a label and a number per line, separated by a tab, a comma or a semicolon,
- * with an optional header row, and the dialog can read a CSV file. The colours are a palette
- * with a colour select, and the alt text can be replaced.
+ * The title attribute keeps the data and the type. The dialog can add the numbers as a
+ * <table class="ad-chart-data"> beside the picture, so a reader that drops the image still
+ * gets the values. The chart button edits the picture at the caret in place.
  *
  * Options:
  *   type: 'bar' | 'line'     default chart type
@@ -22,10 +16,6 @@
  *   maxRows: 20              rows the dialog accepts
  *   colors: []               bar and line colours; the default set keeps 4.5:1 against white
  *   alt: ''                  alt text for every new chart; empty names the values
- *
- * The chart button edits the picture it finds at the caret: the dialog opens with the saved
- * type, title, rows and alt text, and confirming replaces that picture where it stands (its
- * data table too, when it has one), so a correction does not leave a second chart behind.
  *
  * Public API (editor.getPlugin('chart')):
  *   fromTable(table)          rows [{ label, value }] from a table
@@ -39,7 +29,7 @@
   var strings = {
     en: {
       chart: 'Chart', chartType: 'Chart type', chartBar: 'Bar chart', chartLine: 'Line chart',
-      chartData: 'Data', chartDataHint: 'One label and one number per line, for example Q1, 120',
+      chartData: 'Data', chartDataHint: 'One label and one number per line, for example Q1, 120.',
       chartTitle: 'Chart title', chartInsert: 'Insert chart', chartEmpty: 'There is no data to draw.',
       chartBadNumber: 'The value for {label} is not a number.',
       chartNoTable: 'Put the caret in a table, or type the data.', chartReadTable: 'Read the table',
@@ -56,7 +46,7 @@
     de: {
       chart: 'Diagramm', chartType: 'Diagrammtyp', chartBar: 'Balkendiagramm',
       chartLine: 'Liniendiagramm', chartData: 'Daten',
-      chartDataHint: 'Eine Bezeichnung und eine Zahl pro Zeile, zum Beispiel Q1, 120',
+      chartDataHint: 'Eine Bezeichnung und eine Zahl pro Zeile, zum Beispiel Q1, 120.',
       chartTitle: 'Diagrammtitel', chartInsert: 'Diagramm einfügen',
       chartEmpty: 'Es gibt keine Daten zum Zeichnen.',
       chartBadNumber: 'Der Wert für {label} ist keine Zahl.',
@@ -203,28 +193,25 @@
         return best;
       }
 
-      /**
-       * Rows from typed or pasted text: a label and a number per line. A header row is skipped,
-       * and a quoted label keeps its commas. Returns { rows, bad } with the first line that failed.
-       */
+      /** Rows from typed or pasted text: a label and a number per line; a header row is skipped. */
       function fromText(text) {
-        var rows = [], bad = null, delim = null;
+        var rows = [], bad = false, badLabel = '', delim = null;
         var lines = String(text || '').split(/\r?\n/);
         for (var n = 0; n < lines.length; n++) {
           var line = lines[n].trim();
           if (!line) continue;
           if (delim === null) delim = delimiterOf(line);
           var cells = cellsOf(line, delim);
-          if (cells.length < 2) { if (!bad) bad = line; continue; }
           var label = String(cells[0] || '').trim();
+          if (cells.length < 2 || !label) { bad = true; continue; }
           var value = number(cells[1]);
           // The first line may be a header such as "Month,Value".
           if (!rows.length && !bad && isNaN(value)) continue;
-          if (!label || isNaN(value)) { if (!bad) bad = line; continue; }
+          if (isNaN(value)) { if (!bad) { bad = true; badLabel = label; } continue; }
           if (rows.length >= cfg.maxRows) break;
           rows.push({ label: label, value: value });
         }
-        return { rows: rows, bad: bad };
+        return { rows: rows, bad: bad, badLabel: badLabel };
       }
 
       function altText(rows, type, title) {
@@ -476,17 +463,17 @@
 
         var title = kit.input('text', initial ? initial.title : '', { id: id + '-title' });
 
+        var hint = kit.hint(t('chartDataHint') + ' ' + t('chartRows', { max: cfg.maxRows }));
+        hint.id = id + '-hint';
+
         var data = document.createElement('textarea');
         data.id = id + '-data';
         data.rows = 7;
-        data.placeholder = t('chartDataHint');
-        data.setAttribute('aria-describedby', id + '-hint');
-
-        var hint = document.createElement('p');
-        hint.id = id + '-hint';
-        hint.textContent = t('chartRows', { max: cfg.maxRows });
+        data.setAttribute('aria-describedby', hint.id);
 
         var error = document.createElement('p');
+        error.id = id + '-error';
+        error.className = 'aurora-field-error';
         error.setAttribute('role', 'alert');
         error.hidden = true;
 
@@ -498,7 +485,7 @@
             return;
           }
           data.value = rows.map(function (row) { return row.label + ', ' + row.value; }).join('\n');
-          error.hidden = true;
+          clearError();
         }
 
         var read = kit.button('secondary', t('chartReadTable'));
@@ -531,7 +518,7 @@
           var reader = new FileReader();
           reader.onload = function () {
             data.value = String(reader.result || '');
-            error.hidden = true;
+            clearError();
           };
           reader.onerror = function () { fail(t('chartBadFile')); };
           reader.readAsText(file);
@@ -541,15 +528,16 @@
 
         wrap.appendChild(kit.field(t('chartType'), type));
         wrap.appendChild(kit.field(t('chartTitle'), title));
-        wrap.appendChild(kit.field(t('chartData'), data));
-        wrap.appendChild(hint);
+        var dataField = kit.field(t('chartData'), data);
+        dataField.appendChild(hint);
+        dataField.appendChild(error);
+        wrap.appendChild(dataField);
         wrap.appendChild(read);
         wrap.appendChild(readFile);
         wrap.appendChild(fileInput);
         wrap.appendChild(kit.field(t('chartAlt'), alt));
         wrap.appendChild(kit.field(t('chartColor'), colour));
         wrap.appendChild(tableBox.el);
-        wrap.appendChild(error);
         dlg.body.appendChild(wrap);
 
         if (table) fillFromTable(table, true);
@@ -563,11 +551,25 @@
         function fail(message) {
           error.textContent = message;
           error.hidden = false;
+          data.setAttribute('aria-invalid', 'true');
+          data.setAttribute('aria-errormessage', error.id);
+          data.setAttribute('aria-describedby', hint.id + ' ' + error.id);
+        }
+
+        function clearError() {
+          error.hidden = true;
+          data.removeAttribute('aria-invalid');
+          data.removeAttribute('aria-errormessage');
+          data.setAttribute('aria-describedby', hint.id);
         }
 
         kit.foot(dlg, image ? t('chartUpdate') : t('chartInsert'), function () {
           var parsed = fromText(data.value);
-          if (parsed.bad) { fail(t('chartBadNumber', { label: parsed.bad })); data.focus(); return; }
+          if (parsed.bad) {
+            fail(parsed.badLabel ? t('chartBadNumber', { label: parsed.badLabel }) : t('chartDataHint'));
+            data.focus();
+            return;
+          }
           if (!parsed.rows.length) { fail(t('chartEmpty')); data.focus(); return; }
           dlg.close();
           var paint = colour.value === 'palette' ? colors : [colour.value];

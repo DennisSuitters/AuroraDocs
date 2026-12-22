@@ -109,6 +109,82 @@ try {
   check('a semicolon file reads the same way', JSON.stringify(semi) ===
     JSON.stringify([['A', '10'], ['B', '20']]), JSON.stringify(semi));
 
+  // A bare number is not a value by itself: the dialog says what a line needs, and names the
+  // label when a later value is not a number.
+  const messages = await p.evaluate(async () => {
+    const ed = window.ed;
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    ed.setHTML('<p>Chart messages.</p>');
+    [...document.querySelectorAll('[data-cmd="chart"]')].pop().click();
+    await sleep(250);
+    const dlg = document.querySelector('dialog[open]');
+    if (!dlg) return { error: 'no dialog opened' };
+    const data = dlg.querySelector('textarea');
+    const primary = dlg.querySelector('.aurora-primary');
+    const alert = dlg.querySelector('[role="alert"]');
+    const describedBy = data.getAttribute('aria-describedby');
+    const hint = describedBy ? document.getElementById(describedBy) : null;
+    const out = { hint: hint ? hint.textContent : '' };
+    const submit = async (value) => {
+      data.value = value;
+      primary.click();
+      await sleep(150);
+      return { open: !!document.querySelector('dialog[open]'), message: alert ? alert.textContent : '' };
+    };
+    out.single = await submit('120');
+    const ref = document.createElement('p');
+    ref.className = 'aurora-field-error';
+    dlg.querySelector('.aurora-dialog-body').appendChild(ref);
+    const want = getComputedStyle(ref);
+    const got = getComputedStyle(alert);
+    const hr = hint ? hint.getBoundingClientRect() : null;
+    const er = alert ? alert.getBoundingClientRect() : null;
+    out.place = {
+      errorClass: alert ? alert.className : '',
+      styled: got.color === want.color && got.fontSize === want.fontSize,
+      hintLeft: hr ? Math.round(hr.left) : null,
+      errorLeft: er ? Math.round(er.left) : null,
+      hintBottom: hr ? Math.round(hr.bottom) : null,
+      errorTop: er ? Math.round(er.top) : null,
+      afterHint: !!(hint && alert && hint.nextElementSibling === alert),
+      inField: !!(alert && hint && alert.parentNode === hint.parentNode && alert.closest('.aurora-field')),
+      hidden: alert ? alert.hidden : null,
+      ariaInvalid: data.getAttribute('aria-invalid'),
+      ariaError: !!(alert && data.getAttribute('aria-errormessage') === alert.id),
+      described: (data.getAttribute('aria-describedby') || '').split(/\s+/),
+      hintId: hint ? hint.id : '',
+      errorId: alert ? alert.id : ''
+    };
+    ref.remove();
+    out.badNumber = await submit('Q1, 120\nQ2, nope');
+    await submit('Q1, 120');
+    await sleep(400);
+    out.images = ed.editable.querySelectorAll('img.ad-chart-img').length;
+    return out;
+  });
+  check('the chart dialog explains the one-label-one-number-per-line format',
+    /One label and one number per line/.test(messages.hint) && /Q1, 120/.test(messages.hint)
+      && /20 rows/.test(messages.hint), JSON.stringify(messages));
+  check('a bare number asks for a label and number instead of calling it a bad number',
+    messages.single && messages.single.open && /One label and one number per line/.test(messages.single.message)
+      && !/not a number/i.test(messages.single.message), JSON.stringify(messages.single));
+  check('a bad value names the row label',
+    messages.badNumber && messages.badNumber.open && /Q2/.test(messages.badNumber.message)
+      && /not a number/i.test(messages.badNumber.message), JSON.stringify(messages.badNumber));
+  check('the chart error uses the field error style and sits under the hint',
+    messages.place && /(^|\s)aurora-field-error(\s|$)/.test(messages.place.errorClass)
+      && messages.place.styled && !messages.place.hidden && messages.place.afterHint
+      && messages.place.inField && messages.place.errorTop >= messages.place.hintBottom
+      && messages.place.errorLeft === messages.place.hintLeft,
+    JSON.stringify(messages.place));
+  check('the chart error marks the data box invalid for screen readers',
+    messages.place && messages.place.ariaInvalid === 'true' && messages.place.ariaError
+      && messages.place.errorId && messages.place.described.includes(messages.place.hintId)
+      && messages.place.described.includes(messages.place.errorId)
+      && messages.place.described.length === 2,
+    JSON.stringify(messages.place));
+  check('valid rows still insert the chart', messages.images === 1, String(messages.images));
+
   check('no page errors', errs.length === 0, errs.join(' | '));
 } finally {
   await b.close();

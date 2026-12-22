@@ -24,6 +24,17 @@ note('the typed text stays inside the block', afterType.h3 && /edited/.test(afte
 await p.evaluate(() => { const w = window.auroraEditors.top.editable.querySelector('[data-aurora-snippet]'); w.parentNode.removeChild(w); });
 const rest = await p.evaluate(() => window.auroraEditors.top.getHTML());
 note('removing the block leaves the surrounding content', /Before/.test(rest) && !/data-aurora-snippet/.test(rest), rest.slice(0, 120));
+
+// Loading saved markup through setHTML also gives the locked body its editable flag back.
+const loaded = await p.evaluate(() => {
+  const e = window.auroraEditors.top;
+  e.setHTML('<div data-aurora-snippet="card" contenteditable="false"><div class="snippet-body"><h3>Loaded</h3></div></div>');
+  const w = e.editable.querySelector('[data-aurora-snippet="card"]');
+  const body = w && w.querySelector('.snippet-body');
+  return { wrapper: w ? w.getAttribute('contenteditable') : null, body: body ? body.getAttribute('contenteditable') : null };
+});
+note('setHTML restores the editable body of a locked block',
+  loaded.wrapper === 'false' && loaded.body === 'true', JSON.stringify(loaded));
 note('no page errors', errs.length === 0, errs.join(' | '));
 console.log(ok ? 'PASS locked block stays whole' : 'FAIL locked block');
 await b.close(); process.exit(ok ? 0 : 1);

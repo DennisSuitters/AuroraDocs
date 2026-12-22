@@ -128,9 +128,10 @@
       Object.keys(cfg.attrs || {}).forEach(function (tag) {
         addAttrs[tag] = (addAttrs[tag] || []).concat(cfg.attrs[tag]);
       });
-      ed.options.sanitize = Object.assign({}, ed.options.sanitize || {}, {
-        addTags: (ed.options.sanitize && ed.options.sanitize.addTags || []).concat(cmsTags),
-        addAttrs: Object.assign({}, ed.options.sanitize && ed.options.sanitize.addAttrs || {}, addAttrs, { div: ['data-aurora-snippet', 'contenteditable'] })
+      var san = ed.options.sanitize || {};
+      ed.options.sanitize = Object.assign({}, san, {
+        addTags: (san.addTags || []).concat(cmsTags),
+        addAttrs: Object.assign({}, san.addAttrs || {}, addAttrs, { div: ['data-aurora-snippet'] })
       });
 
       // Paths in the index are relative to the index's folder, as the templates plugin does.
@@ -179,7 +180,14 @@
       function lockedMarkup(b, html) {
         var clean = ed.sanitize(html);
         return '<div data-aurora-snippet="' + b.id + '" contenteditable="false">' +
-          '<div class="snippet-body" contenteditable="true">' + clean + '</div></div>';
+          '<div class="snippet-body">' + clean + '</div></div>';
+      }
+
+      /** The sanitiser drops contenteditable="true"; restore it on each locked block's inner body. */
+      function unlockBodies() {
+        ed.editable.querySelectorAll('[data-aurora-snippet]>.snippet-body').forEach(function (body) {
+          if (body.contentEditable !== 'true') body.contentEditable = 'true';
+        });
       }
 
       /** Inserts a block's HTML at the caret the user had before the dialog opened. */
@@ -343,6 +351,9 @@
 
         showPicker();
       });
+
+      ed.on('change', unlockBodies);
+      unlockBodies();
 
       return {
         blocks: function () { return loadBlocks().then(function (l) { return l || []; }); },

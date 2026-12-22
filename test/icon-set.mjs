@@ -129,6 +129,35 @@ try {
   // Every icon file, not only the names the editor lists: the plugin icons now travel in the same
   // sprite, so a blank or duplicated one is as visible as a blank toolbar button.
   const sources = allIcons.map((name) => fs.readFileSync(path.join(ICONS, name + '.svg'), 'utf8'));
+
+  // The toolbar styles the icon box, not its paint: setting fill/stroke on the <svg> root turns
+  // outline icons that carry fill="none" there into solid blobs.
+  const editorCss = fs.readFileSync(path.join(ROOT, 'css', 'auroradocs.css'), 'utf8').replace(/@import[^;]+;/g, '');
+  await p.addStyleTag({ content: editorCss });
+  const paintDrift = await p.evaluate(({ sources: list, names }) => {
+    document.body.style.color = 'rgb(1, 2, 3)';
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const shapes = 'path,circle,rect,line,polyline,polygon,ellipse';
+    const out = [];
+    for (let i = 0; i < list.length; i++) {
+      host.innerHTML = '<div class="plain">' + list[i] + '</div>'
+        + '<div class="aurora-btn"><span class="aurora-icon">' + list[i] + '</span></div>';
+      const plain = Array.from(host.querySelector('.plain svg').querySelectorAll(shapes));
+      const styled = Array.from(host.querySelector('.aurora-btn .aurora-icon svg').querySelectorAll(shapes));
+      for (let k = 0; k < plain.length; k++) {
+        const a = getComputedStyle(plain[k]), b = getComputedStyle(styled[k]);
+        if (a.fill !== b.fill || a.stroke !== b.stroke) {
+          out.push(names[i] + ': ' + a.fill + '/' + a.stroke + ' -> ' + b.fill + '/' + b.stroke);
+          break;
+        }
+      }
+    }
+    return out;
+  }, { sources, names: allIcons });
+  check('toolbar button CSS keeps each icon\'s own fill and stroke',
+    paintDrift.length === 0, paintDrift.slice(0, 8).join(' | '));
+
   const rendered = await p.evaluate(async ({ sources: list, sizes }) => {
     const out = [];
     for (const source of list) {

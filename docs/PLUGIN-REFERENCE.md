@@ -2048,11 +2048,12 @@ Option: `summary` is the summary text when the wrapped blocks do not start with 
 | `colors` | five colours with 4.5:1 contrast | The bars and their labels. |
 | `alt` | `''` | Alt text; empty writes the generated description. |
 
-Command: **Chart**. The data box reads comma, semicolon and tab separated rows, quoted labels and a
-  header row, and a **CSV file** button loads a `.csv` file. The dialog has a colour set and an alt
-  text field. With the caret on a chart picture the same command opens that chart filled from its
-  saved data, and the primary button becomes **Update chart**: the picture, its alt text and its data
-  table are replaced in place, in one undo step. `getPlugin('chart')` exposes `fromTable(table)`,
+Command: **Chart**. Enter one label and one number per line, for example `Q1, 120`; the separator
+  can be a comma, semicolon or tab. The data box also reads a header row and quoted labels, and a
+  **CSV file** button loads a `.csv` file. The dialog has a colour set and an alt text field. With
+  the caret on a chart picture the same command opens that chart filled from its saved data, and the
+  primary button becomes **Update chart**: the picture, its alt text and its data table are replaced
+  in place, in one undo step. `getPlugin('chart')` exposes `fromTable(table)`,
   `draw(rows, type, title)`, `insert()` and `edit(img)`.
 
 ## Glossary plugin
