@@ -44,6 +44,11 @@
     <div><button type="button" data-cmd="gallery">Gallery</button><span>Pick media entries and insert them.</span></div>
     <div><button type="button" data-cmd="anchors">Anchors</button><span>Insert a marker or link to one.</span></div>
     <div><button type="button" data-cmd="printLayout">Print layout</button><span>Page size, margins, header and footer.</span></div>
+    <div><button type="button" data-cmd="watermark">Watermark</button><span>Text, opacity, repeat and logo image.</span></div>
+    <div><button type="button" data-cmd="qrCode">QR code</button><span>Link or short text as a QR picture.</span></div>
+    <div><button type="button" data-cmd="timeline">Timeline</button><span>Dated events as an ordered list.</span></div>
+    <div><button type="button" data-cmd="signOff">Sign-off</button><span>Signature line, name, role and date.</span></div>
+    <div><button type="button" data-cmd="tableOfAuthorities">Table of authorities</button><span>Mark authorities and build the table.</span></div>
   </div>
   <h2>Direct commands</h2>
   <p>These two authoring plugins add commands without a dialog. The buttons insert a sample tab
@@ -89,7 +94,8 @@
   plugins: ['version-compare', 'cross-references', 'citations', 'merge-fields', 'callouts',
     'collapsible', 'chart', 'glossary', 'code-highlight', 'document-properties', 'style-check',
     'ebook-export', 'lorem-ipsum', 'special-chars', 'tabs', 'document-index', 'table-of-figures',
-    'gallery', 'anchors', 'print-layout'],
+    'gallery', 'anchors', 'print-layout', 'watermark', 'qr-code', 'timeline', 'sign-off',
+    'table-of-authorities'],
   pluginOptions: { gallery: { index: '../plugins/media-library/content/index.json' } }
 }).then(function (ed) {
   window.ed = ed;
@@ -133,6 +139,11 @@
 <script src="../plugins/gallery/aurora-gallery.min.js"></script>
 <script src="../plugins/anchors/aurora-anchors.min.js"></script>
 <script src="../plugins/print-layout/aurora-print-layout.min.js"></script>
+<script src="../plugins/watermark/aurora-watermark.min.js"></script>
+<script src="../plugins/qr-code/aurora-qr-code.min.js"></script>
+<script src="../plugins/timeline/aurora-timeline.min.js"></script>
+<script src="../plugins/sign-off/aurora-sign-off.min.js"></script>
+<script src="../plugins/table-of-authorities/aurora-table-of-authorities.min.js"></script>
 <script>
 (function () {
   var params = new URLSearchParams(window.location.search);
@@ -157,7 +168,8 @@
     plugins: ['version-compare', 'cross-references', 'citations', 'merge-fields', 'callouts',
       'collapsible', 'chart', 'glossary', 'code-highlight', 'document-properties', 'style-check',
       'ebook-export', 'lorem-ipsum', 'special-chars', 'tabs', 'document-index', 'table-of-figures',
-      'gallery', 'anchors', 'print-layout'],
+      'gallery', 'anchors', 'print-layout', 'watermark', 'qr-code', 'timeline', 'sign-off',
+      'table-of-authorities'],
     pluginOptions: { gallery: { index: '../plugins/media-library/content/index.json' } }
   }).then(function (ed) {
     window.ed = ed;

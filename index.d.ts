@@ -397,6 +397,10 @@ export interface AuroraPluginOptions {
   'document-index'?: AuroraDocumentIndexPluginOptions;
   'table-of-figures'?: AuroraTableOfFiguresPluginOptions;
   gallery?: AuroraGalleryPluginOptions;
+  watermark?: AuroraWatermarkPluginOptions;
+  'reading-time'?: AuroraReadingTimePluginOptions;
+  'text-to-speech'?: AuroraTextToSpeechPluginOptions;
+  'table-of-authorities'?: AuroraTableOfAuthoritiesPluginOptions;
   'print-layout'?: AuroraPrintLayoutOptions;
   /** Alias of `'print-layout'`; the named option wins when both are set. */
   printLayout?: AuroraPrintLayoutOptions;
@@ -1316,6 +1320,22 @@ export interface AuroraWatermarkState {
   color: string;
   size: number;
   angle: number;
+  /** Whole-mark opacity, 0.03 to 0.8; default 0.14. */
+  opacity: number;
+  /** Repeat the mark in a 3x3 grid across the page. */
+  repeat: boolean;
+  /** Optional logo URL or data:image URL, or null for a text-only mark. */
+  image: string | null;
+}
+
+export interface AuroraWatermarkPluginOptions {
+  text?: string;
+  color?: string;
+  size?: number;
+  angle?: number;
+  opacity?: number;
+  repeat?: boolean;
+  image?: string | null;
 }
 
 export interface AuroraWatermarkPluginApi {
@@ -1324,17 +1344,22 @@ export interface AuroraWatermarkPluginApi {
   clear(): AuroraWatermarkState | null;
 }
 
+export type AuroraQrCodeLevel = 'L' | 'M' | 'Q' | 'H';
+
 export interface AuroraQrCodeOptions {
   caption?: string;
   size?: number;
+  level?: AuroraQrCodeLevel;
 }
 
 export interface AuroraQrCodePluginApi {
-  matrix(text: string): boolean[][];
-  svg(text: string, options?: { margin?: number }): string;
-  dataUrl(text: string): string;
+  matrix(text: string, options?: { level?: AuroraQrCodeLevel }): boolean[][];
+  svg(text: string, options?: { margin?: number; level?: AuroraQrCodeLevel }): string;
+  dataUrl(text: string, options?: { level?: AuroraQrCodeLevel }): string;
   insert(text: string, options?: AuroraQrCodeOptions): HTMLElement | null;
+  edit(target?: Element): boolean;
   readonly maxBytes: number;
+  maxBytesFor(level?: AuroraQrCodeLevel): number;
 }
 
 export interface AuroraTimelineEvent {
@@ -1345,11 +1370,20 @@ export interface AuroraTimelineEvent {
 
 export interface AuroraTimelineOptions {
   heading?: string;
+  /** Sort events ascending by date; blank dates stay last. */
+  sort?: boolean;
 }
 
 export interface AuroraTimelinePluginApi {
   parse(text: string): AuroraTimelineEvent[];
   insert(events: Array<AuroraTimelineEvent | string> | string, options?: AuroraTimelineOptions): HTMLElement | null;
+  edit(target?: Element): boolean;
+}
+
+export interface AuroraReadingTimePluginOptions {
+  wordsPerMinute?: number;
+  /** CSS selector where counting stops; content at and after the first match is ignored. */
+  stopAt?: string | null;
 }
 
 export interface AuroraReadingTimeStats {
@@ -1382,9 +1416,18 @@ export interface AuroraTextToSpeechPluginApi {
   stop(): boolean;
   supported(): boolean;
   voices(): AuroraTextToSpeechVoice[];
+  chunks(text: string): string[];
+  current(): string;
+  voice(): string | null;
+  setVoice(name: string | null): string | null;
   rate(): number;
   setRate(value: number): number;
   state(): 'idle' | 'speaking' | 'paused';
+}
+
+export interface AuroraTextToSpeechPluginOptions {
+  /** Speaking rate, 0.5 to 2; default 1. */
+  rate?: number;
 }
 
 export interface AuroraSignOffFields {
@@ -1396,12 +1439,17 @@ export interface AuroraSignOffFields {
 
 export interface AuroraSignOffPluginApi {
   insert(fields: AuroraSignOffFields): HTMLElement | null;
+  edit(target?: Element): boolean;
 }
 
 export interface AuroraAuthorityEntry {
   authority: string;
   count: number;
   ids: string[];
+}
+
+export interface AuroraTableOfAuthoritiesPluginOptions {
+  heading?: string | null;
 }
 
 export interface AuroraTableOfAuthoritiesPluginApi {

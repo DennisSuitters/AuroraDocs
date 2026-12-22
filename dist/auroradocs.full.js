@@ -4149,7 +4149,8 @@
       "button",
       "datalist",
       "details",
-      "summary"
+      "summary",
+      "time"
     ],
     "attrs": {
       "*": [
@@ -4313,6 +4314,9 @@
       ],
       "datalist": [
         "id"
+      ],
+      "time": [
+        "datetime"
       ]
     },
     "styles": [
@@ -4347,7 +4351,9 @@
       "break-inside",
       "page-break-before",
       "page-break-after",
-      "page-break-inside"
+      "page-break-inside",
+      "list-style",
+      "opacity"
     ],
     "urlAttrs": [
       "href",
@@ -4361,7 +4367,7 @@
       "img": "^(https?:|mailto:|tel:|sms:|#|/|\\.|data:(image/(png|jpe?g|gif|webp|svg\\+xml|bmp)|video/|audio/))"
     },
     "dropWithContent": "^(script|style|iframe|object|embed|noscript|template|frame|frameset|applet|svg|math|link|meta|base)$",
-    "dataAttrPattern": "^data-(mention|mention-id|figure-caption|note|page-break|ad-show-if|ad-(?:name|subject|preheader|lang))$",
+    "dataAttrPattern": "^data-(mention|mention-id|figure-caption|note|page-break|ad-show-if|ad-(?:name|subject|preheader|lang|qr(?:-level)?))$",
     "classPattern": "^[\\w-]{1,64}$",
     "classPrefixDeny": "aurora-",
     "styleValueDeny": "url\\s*\\(|expression\\s*\\(|javascript:|@import|\\\\",
@@ -13550,8 +13556,13 @@
       '.ad-gallery-item{margin:0}' +
       '.ad-gallery-item img{display:block;max-width:100%;height:auto}' +
       '.ad-gallery-item figcaption,.ad-gallery>.ad-gallery-caption{margin-top:4px;font-size:.875em;color:#555;text-align:start}' +
+      '.ad-watermark{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;overflow:hidden;pointer-events:none;user-select:none;opacity:.14;color:#111111;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+      '.ad-watermark-text{display:block;font-family:sans-serif;font-weight:700;line-height:1.1;letter-spacing:.04em;white-space:nowrap;color:inherit}' +
+      '.ad-watermark-logo{display:block;width:auto;height:auto;max-width:min(40vw,320px);max-height:40vh;object-fit:contain}' +
+      '.ad-watermark-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));width:100%;height:100%;align-items:center;justify-items:center;gap:16px 24px}' +
+      '.ad-watermark-cell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;max-width:100%;min-width:0}' +
       'figure{margin:0}figure,.ad-gallery,.ad-tabs{break-inside:avoid}' +
-      '@media print{.preview-bar{display:none}body{margin:0}.running{display:block}}';
+      '@media print{.preview-bar{display:none}body{margin:0}.running{display:block}.ad-watermark{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}}';
     var bar = preview ? '<div class="preview-bar"><strong>' + escapeText(this.t('printPreview')) + '</strong><button type="button" id="print-preview-button">' + escapeText(this.t('printNow')) + '</button></div>' : '';
     var running = '<div class="running running-top" aria-hidden="true">' + slotsHtml(headerSpec) + '</div>' +
       '<div class="running running-bottom" aria-hidden="true">' + slotsHtml(footerSpec) + '</div>';
@@ -38647,31 +38658,44 @@
 
 
 /* ===== plugins/watermark/aurora-watermark.js ===== */
-/* Plugin: watermark. Adds a text watermark such as DRAFT over the editor and the saved document.
- * The mark is a script-free element at the top of the document; load
+/* Plugin: watermark. Adds a text or logo watermark such as DRAFT over the editor and the saved
+ * document. The mark is a script-free element at the top of the document; load
  * plugins/watermark/aurora-watermark.css where a saved page is shown outside the editor.
  *
  * Saved markup:
- *   <div class="ad-watermark" contenteditable="false" aria-hidden="true" style="color:#111111">
+ *   <div class="ad-watermark" contenteditable="false" aria-hidden="true" style="color:#111111;opacity:0.14">
  *     <span class="ad-watermark-text" style="font-size:72px;transform:rotate(-30deg)">DRAFT</span>
  *   </div>
  *
+ * A repeated watermark adds the class ad-watermark-repeat and a .ad-watermark-grid with tiled
+ * .ad-watermark-cell copies. A logo adds <img class="ad-watermark-logo" src="..." alt="">.
+ *
  * One watermark is kept per document. Setting a new one replaces the old one, and an empty text
- * removes it. The state can be read and restored through editor.getData('watermark').
+ * with no image removes it. The state can be read and restored through editor.getData('watermark')
+ * and stays in step after undo, redo and setHTML().
  *
  * Options:
  *   text: ''             initial text; leave empty so the plugin starts without a mark
  *   color: '#111111'     CSS colour of the text
  *   size: 72             font size in pixels
  *   angle: -30           rotation in degrees (-90 to 90)
+ *   opacity: 0.14        opacity of the whole mark (0.03 to 0.8)
+ *   repeat: false        repeat the mark in a 3x3 grid across the page
+ *   image: null          optional logo URL or data:image URL
  *
  * Public API (editor.getPlugin('watermark')):
- *   set(text, opts?)     adds or replaces the watermark; empty text removes it; returns the state
- *   get()                the current state or null: { text, color, size, angle }
+ *   set(text, opts?)     adds or replaces the watermark; empty text with no image removes it;
+ *                        opts: { color, size, angle, opacity, repeat, image }; returns the state
+ *   get()                the current state or null:
+ *                        { text, color, size, angle, opacity, repeat, image }
  *   clear()              removes the watermark
  */
 (function (AuroraDocs) {
   'use strict';
+
+  var MAX_IMAGE_LENGTH = 2 * 1024 * 1024;
+  var IMAGE_DATA = /^data:image\/(png|jpe?g|gif|webp|svg\+xml);/i;
+  var IMAGE_URL = /^(https?:\/\/|\/|\.\/|\.\.\/)/i;
 
   var strings = {
     en: {
@@ -38682,6 +38706,14 @@
       watermarkColor: 'Colour',
       watermarkSize: 'Font size (px)',
       watermarkAngle: 'Angle (degrees)',
+      watermarkOpacity: 'Opacity',
+      watermarkRepeat: 'Repeat across the page',
+      watermarkImage: 'Logo image (optional)',
+      watermarkImageHint: 'Choose a PNG, JPEG, GIF, WebP or SVG image under 2 MB. The logo repeats with the watermark.',
+      watermarkImageSet: 'Logo image ready',
+      watermarkImageRemove: 'Remove logo',
+      watermarkImageTooBig: 'The image is too large. Choose one under 2 MB.',
+      watermarkImageBad: 'Choose a PNG, JPEG, GIF, WebP or SVG image.',
       watermarkApply: 'Apply watermark',
       watermarkApplied: 'Watermark applied',
       watermarkRemoved: 'Watermark removed',
@@ -38695,6 +38727,14 @@
       watermarkColor: 'Farbe',
       watermarkSize: 'Schriftgröße (px)',
       watermarkAngle: 'Winkel (Grad)',
+      watermarkOpacity: 'Deckkraft',
+      watermarkRepeat: 'Über die Seite wiederholen',
+      watermarkImage: 'Logobild (optional)',
+      watermarkImageHint: 'PNG-, JPEG-, GIF-, WebP- oder SVG-Bild unter 2 MB wählen. Das Logo wird mit dem Wasserzeichen wiederholt.',
+      watermarkImageSet: 'Logobild bereit',
+      watermarkImageRemove: 'Logo entfernen',
+      watermarkImageTooBig: 'Das Bild ist zu groß. Bitte eines unter 2 MB wählen.',
+      watermarkImageBad: 'Bitte ein PNG-, JPEG-, GIF-, WebP- oder SVG-Bild wählen.',
       watermarkApply: 'Wasserzeichen anwenden',
       watermarkApplied: 'Wasserzeichen angewendet',
       watermarkRemoved: 'Wasserzeichen entfernt',
@@ -38708,24 +38748,39 @@
     return Math.max(low, Math.min(high, n));
   }
 
+  function normaliseImage(value) {
+    if (value == null) return null;
+    var v = String(value).trim();
+    if (!v || v.length > MAX_IMAGE_LENGTH) return null;
+    if (!IMAGE_DATA.test(v) && !IMAGE_URL.test(v)) return null;
+    return v;
+  }
+
   AuroraDocs.registerPlugin({
     name: 'watermark',
     displayName: 'Watermark',
     strings: strings,
 
     init: function (ed, options) {
-      var cfg = Object.assign({ text: '', color: '#111111', size: 72, angle: -30 }, options || {});
+      var cfg = Object.assign({
+        text: '', color: '#111111', size: 72, angle: -30,
+        opacity: 0.14, repeat: false, image: null
+      }, options || {});
       var t = ed.t.bind(ed);
 
       function normalise(text, opts) {
         var value = AuroraDocs.dialog.clean(text, 80);
-        if (!value) return null;
         var o = opts && typeof opts === 'object' ? opts : {};
+        var image = normaliseImage(o.image);
+        if (!value && !image) return null;
         return {
           text: value,
           color: String(o.color == null ? '#111111' : o.color).trim().slice(0, 40) || '#111111',
           size: Math.round(clamp(o.size == null ? 72 : o.size, 16, 240, 72)),
-          angle: Math.round(clamp(o.angle == null ? -30 : o.angle, -90, 90, -30))
+          angle: Math.round(clamp(o.angle == null ? -30 : o.angle, -90, 90, -30)),
+          opacity: Math.round(clamp(o.opacity == null ? 0.14 : o.opacity, 0.03, 0.8, 0.14) * 100) / 100,
+          repeat: !!o.repeat,
+          image: image
         };
       }
 
@@ -38741,33 +38796,83 @@
         return removed;
       }
 
+      function addParts(parent, state) {
+        if (state.image) {
+          var img = document.createElement('img');
+          img.className = 'ad-watermark-logo';
+          img.setAttribute('src', state.image);
+          img.setAttribute('alt', '');
+          img.setAttribute('aria-hidden', 'true');
+          parent.appendChild(img);
+        }
+        if (state.text) {
+          var span = document.createElement('span');
+          span.className = 'ad-watermark-text';
+          span.textContent = state.text;
+          span.style.fontSize = state.size + 'px';
+          span.style.transform = 'rotate(' + state.angle + 'deg)';
+          parent.appendChild(span);
+        }
+      }
+
       function build(state) {
         var box = document.createElement('div');
-        box.className = 'ad-watermark';
+        box.className = 'ad-watermark' + (state.repeat ? ' ad-watermark-repeat' : '');
         box.setAttribute('contenteditable', 'false');
         box.setAttribute('aria-hidden', 'true');
         box.style.color = state.color;
-        var span = document.createElement('span');
-        span.className = 'ad-watermark-text';
-        span.textContent = state.text;
-        span.style.fontSize = state.size + 'px';
-        span.style.transform = 'rotate(' + state.angle + 'deg)';
-        box.appendChild(span);
+        box.style.opacity = String(state.opacity);
+        if (state.repeat) {
+          var grid = document.createElement('div');
+          grid.className = 'ad-watermark-grid';
+          for (var i = 0; i < 9; i++) {
+            var cell = document.createElement('span');
+            cell.className = 'ad-watermark-cell';
+            addParts(cell, state);
+            grid.appendChild(cell);
+          }
+          box.appendChild(grid);
+        } else {
+          addParts(box, state);
+        }
         return box;
       }
 
       function current() {
         var el = mark();
         if (!el) return null;
-        var span = el.querySelector('.ad-watermark-text') || el;
-        var size = parseInt(span.style.fontSize, 10);
-        var match = /rotate\((-?\d+(?:\.\d+)?)deg\)/.exec(span.style.transform || '');
+        var span = el.querySelector('.ad-watermark-text');
+        var img = el.querySelector('.ad-watermark-logo');
+        var size = span ? parseInt(span.style.fontSize, 10) : 72;
+        var match = span ? /rotate\((-?\d+(?:\.\d+)?)deg\)/.exec(span.style.transform || '') : null;
+        var opacity = parseFloat(el.style.opacity);
         return {
-          text: String(span.textContent || '').trim(),
+          text: span ? String(span.textContent || '').trim() : '',
           color: el.style.color || '#111111',
           size: isFinite(size) ? size : 72,
-          angle: match ? Number(match[1]) : -30
+          angle: match ? Number(match[1]) : -30,
+          opacity: isFinite(opacity) ? opacity : 0.14,
+          repeat: el.classList.contains('ad-watermark-repeat'),
+          image: img ? normaliseImage(img.getAttribute('src')) : null
         };
+      }
+
+      function sameState(a, b) {
+        if (!a || !b) return !a && !b;
+        return a.text === b.text && a.color === b.color && a.size === b.size
+          && a.angle === b.angle && a.opacity === b.opacity && a.repeat === b.repeat
+          && a.image === b.image;
+      }
+
+      function syncData() {
+        var live = current();
+        var stored = ed.getData('watermark');
+        if (!live) {
+          if (stored != null) ed.setData('watermark', null);
+          return;
+        }
+        var state = normalise(live.text, live);
+        if (state && !sameState(state, stored)) ed.setData('watermark', state);
       }
 
       function set(text, opts) {
@@ -38796,33 +38901,115 @@
       function clear() { return set(''); }
 
       var initial = ed.getData('watermark');
-      if (initial && typeof initial === 'object' && initial.text) {
+      if (initial && typeof initial === 'object' && (initial.text || initial.image)) {
         var stored = normalise(initial.text, initial);
         if (stored && !mark()) ed.editable.insertBefore(build(stored), ed.editable.firstChild);
-      } else if (cfg.text && !mark()) {
+      } else if ((cfg.text || cfg.image) && !mark()) {
         var seeded = normalise(cfg.text, cfg);
         if (seeded && !ed.getData('watermark')) {
           ed.editable.insertBefore(build(seeded), ed.editable.firstChild);
           ed.setData('watermark', seeded);
         }
       }
+      if (mark() && ed.getData('watermark') == null) syncData();
+      ed.on('change', syncData);
+      ed.on('contentload', syncData);
+      ed.on('destroy', function () {
+        ed.off('change', syncData);
+        ed.off('contentload', syncData);
+      });
 
       ed.registerModal('watermark', function (api) {
         var kit = AuroraDocs.dialog;
-        var state = current() || normalise(cfg.text, cfg) || { text: '', color: cfg.color, size: cfg.size, angle: cfg.angle };
-        var text = kit.input('text', state.text, { 'aria-label': t('watermarkText'), placeholder: t('watermarkDefault') });
+        var state = current() || normalise(cfg.text, cfg) || {
+          text: '', color: cfg.color, size: cfg.size, angle: cfg.angle,
+          opacity: cfg.opacity, repeat: cfg.repeat, image: normaliseImage(cfg.image)
+        };
+        var text = kit.input('text', state.text || '', { 'aria-label': t('watermarkText'), placeholder: t('watermarkDefault') });
         var hint = kit.hint(t('watermarkTextHint'));
         var color = kit.input('text', state.color, { 'aria-label': t('watermarkColor') });
         var size = kit.input('number', String(state.size), { min: '16', max: '240', 'aria-label': t('watermarkSize') });
         var angle = kit.input('number', String(state.angle), { min: '-90', max: '90', 'aria-label': t('watermarkAngle') });
+        var opacity = kit.input('number', String(state.opacity), { min: '0.03', max: '0.8', step: '0.01', 'aria-label': t('watermarkOpacity') });
+        var repeat = kit.checkbox(t('watermarkRepeat'), state.repeat);
+
+        var imageData = state.image || '';
+        var fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.accept = 'image/png,image/jpeg,image/gif,image/webp,image/svg+xml';
+        fileInput.setAttribute('aria-label', t('watermarkImage'));
+        fileInput.style.maxWidth = '100%';
+        fileInput.style.display = 'block';
+        var imageNote = kit.hint('');
+        var preview = document.createElement('img');
+        preview.className = 'ad-watermark-preview';
+        preview.alt = '';
+        preview.style.display = 'none';
+        preview.style.maxWidth = '90px';
+        preview.style.maxHeight = '40px';
+        preview.style.marginTop = '6px';
+        var removeImage = kit.button('secondary', t('watermarkImageRemove'));
+        removeImage.style.marginTop = '6px';
+
+        function paintImage() {
+          if (imageData) {
+            imageNote.textContent = t('watermarkImageSet');
+            preview.src = imageData;
+            preview.style.display = 'block';
+            removeImage.hidden = false;
+          } else {
+            imageNote.textContent = t('watermarkImageHint');
+            preview.removeAttribute('src');
+            preview.style.display = 'none';
+            removeImage.hidden = true;
+          }
+        }
+        paintImage();
+
+        fileInput.addEventListener('change', function () {
+          var file = fileInput.files && fileInput.files[0];
+          if (!file) return;
+          if (file.size > MAX_IMAGE_LENGTH) {
+            fileInput.value = '';
+            ed.notify(t('watermarkImageTooBig'), 'error');
+            return;
+          }
+          var reader = new FileReader();
+          reader.onload = function () {
+            var next = normaliseImage(reader.result);
+            if (!next) {
+              ed.notify(t('watermarkImageBad'), 'error');
+              return;
+            }
+            imageData = next;
+            paintImage();
+          };
+          reader.onerror = function () { ed.notify(t('watermarkImageBad'), 'error'); };
+          reader.readAsDataURL(file);
+        });
+        removeImage.addEventListener('click', function () {
+          imageData = '';
+          fileInput.value = '';
+          paintImage();
+        });
+
         api.body.appendChild(kit.field(t('watermarkText'), text));
         api.body.appendChild(hint);
         api.body.appendChild(kit.field(t('watermarkColor'), color));
         api.body.appendChild(kit.field(t('watermarkSize'), size));
         api.body.appendChild(kit.field(t('watermarkAngle'), angle));
+        api.body.appendChild(kit.field(t('watermarkOpacity'), opacity));
+        api.body.appendChild(repeat.el);
+        api.body.appendChild(kit.field(t('watermarkImage'), fileInput));
+        api.body.appendChild(imageNote);
+        api.body.appendChild(preview);
+        api.body.appendChild(removeImage);
         kit.foot(api, t('watermarkApply'), function () {
           api.close();
-          set(text.value, { color: color.value, size: size.value, angle: angle.value });
+          set(text.value, {
+            color: color.value, size: size.value, angle: angle.value,
+            opacity: opacity.value, repeat: repeat.input.checked, image: imageData
+          });
         });
         kit.focus(text, true);
       });
@@ -38844,83 +39031,171 @@
  * The code is made in the browser from a built-in encoder, so no service or network is used.
  *
  * Saved markup:
- *   <figure class="ad-qr" style="text-align:center">
+ *   <figure class="ad-qr" data-ad-qr="https://example.com" data-ad-qr-level="L" style="text-align:center">
  *     <img class="ad-qr-img" src="data:image/svg+xml;base64,…" alt="QR code for https://example.com"
  *          width="220" height="220">
  *     <figcaption>Scan the code</figcaption>
  *   </figure>
  *
  * The picture is a data URL, so it survives saving, sanitising and offline reading. Error
- * correction level L is used and versions 1 to 12 are supported (up to 367 bytes of UTF-8 text).
+ * correction levels L, M, Q and H are supported and versions 1 to 12 are used (up to 367 bytes
+ * of ASCII text at level L, or 366 bytes when the text needs the UTF-8 ECI marker). The best of
+ * the eight QR masks is picked by the standard penalty rules, and the SVG path writes each
+ * horizontal dark run as one subpath.
+ *
+ * The saved source and level are kept in data-ad-qr and data-ad-qr-level, so the QR command
+ * (or a double-click on the picture) edits an existing code in place.
  *
  * Public API (editor.getPlugin('qr-code')):
- *   matrix(text)        the module grid as an array of rows of booleans; throws when text is too long
- *   svg(text, options)  an SVG string; options: { margin: 4 }
- *   dataUrl(text)       the SVG as a data:image/svg+xml;base64 URL
- *   insert(text, opts)  inserts the code at the caret; opts: { caption, size }; returns the figure
+ *   matrix(text, opts?)        the module grid as rows of booleans; opts: { level }; throws when too long
+ *   svg(text, opts?)           an SVG string; opts: { margin: 4, level: 'L' }
+ *   dataUrl(text, opts?)       the SVG as a data:image/svg+xml;base64 URL; opts: { level }
+ *   insert(text, opts?)        inserts the code at the caret; opts: { caption, size, level }; returns figure
+ *   edit(target?)              opens an existing code for editing; target or the code at the caret
+ *   maxBytes                   367 (ASCII bytes at level L)
+ *   maxBytesFor(level)         ASCII byte capacity for level L, M, Q or H
  */
 (function (AuroraDocs) {
   'use strict';
 
   var MAX_BYTES = 367;
   var BLOCKS = {
-    1: [{ c: 1, d: 19, e: 7 }],
-    2: [{ c: 1, d: 34, e: 10 }],
-    3: [{ c: 1, d: 55, e: 15 }],
-    4: [{ c: 1, d: 80, e: 20 }],
-    5: [{ c: 1, d: 108, e: 26 }],
-    6: [{ c: 2, d: 68, e: 18 }],
-    7: [{ c: 2, d: 78, e: 20 }],
-    8: [{ c: 2, d: 97, e: 24 }],
-    9: [{ c: 2, d: 116, e: 30 }],
-    10: [{ c: 2, d: 68, e: 18 }, { c: 2, d: 69, e: 18 }],
-    11: [{ c: 4, d: 81, e: 20 }],
-    12: [{ c: 2, d: 92, e: 24 }, { c: 2, d: 93, e: 24 }]
+    1: {
+      L: [{ c: 1, d: 19, e: 7 }],
+      M: [{ c: 1, d: 16, e: 10 }],
+      Q: [{ c: 1, d: 13, e: 13 }],
+      H: [{ c: 1, d: 9, e: 17 }]
+    },
+    2: {
+      L: [{ c: 1, d: 34, e: 10 }],
+      M: [{ c: 1, d: 28, e: 16 }],
+      Q: [{ c: 1, d: 22, e: 22 }],
+      H: [{ c: 1, d: 16, e: 28 }]
+    },
+    3: {
+      L: [{ c: 1, d: 55, e: 15 }],
+      M: [{ c: 1, d: 44, e: 26 }],
+      Q: [{ c: 2, d: 17, e: 18 }],
+      H: [{ c: 2, d: 13, e: 22 }]
+    },
+    4: {
+      L: [{ c: 1, d: 80, e: 20 }],
+      M: [{ c: 2, d: 32, e: 18 }],
+      Q: [{ c: 2, d: 24, e: 26 }],
+      H: [{ c: 4, d: 9, e: 16 }]
+    },
+    5: {
+      L: [{ c: 1, d: 108, e: 26 }],
+      M: [{ c: 2, d: 43, e: 24 }],
+      Q: [{ c: 2, d: 15, e: 18 }, { c: 2, d: 16, e: 18 }],
+      H: [{ c: 2, d: 11, e: 22 }, { c: 2, d: 12, e: 22 }]
+    },
+    6: {
+      L: [{ c: 2, d: 68, e: 18 }],
+      M: [{ c: 4, d: 27, e: 16 }],
+      Q: [{ c: 4, d: 19, e: 24 }],
+      H: [{ c: 4, d: 15, e: 28 }]
+    },
+    7: {
+      L: [{ c: 2, d: 78, e: 20 }],
+      M: [{ c: 4, d: 31, e: 18 }],
+      Q: [{ c: 2, d: 14, e: 18 }, { c: 4, d: 15, e: 18 }],
+      H: [{ c: 4, d: 13, e: 26 }, { c: 1, d: 14, e: 26 }]
+    },
+    8: {
+      L: [{ c: 2, d: 97, e: 24 }],
+      M: [{ c: 2, d: 38, e: 22 }, { c: 2, d: 39, e: 22 }],
+      Q: [{ c: 4, d: 18, e: 22 }, { c: 2, d: 19, e: 22 }],
+      H: [{ c: 4, d: 14, e: 26 }, { c: 2, d: 15, e: 26 }]
+    },
+    9: {
+      L: [{ c: 2, d: 116, e: 30 }],
+      M: [{ c: 3, d: 36, e: 22 }, { c: 2, d: 37, e: 22 }],
+      Q: [{ c: 4, d: 16, e: 20 }, { c: 4, d: 17, e: 20 }],
+      H: [{ c: 4, d: 12, e: 24 }, { c: 4, d: 13, e: 24 }]
+    },
+    10: {
+      L: [{ c: 2, d: 68, e: 18 }, { c: 2, d: 69, e: 18 }],
+      M: [{ c: 4, d: 43, e: 26 }, { c: 1, d: 44, e: 26 }],
+      Q: [{ c: 6, d: 19, e: 24 }, { c: 2, d: 20, e: 24 }],
+      H: [{ c: 6, d: 15, e: 28 }, { c: 2, d: 16, e: 28 }]
+    },
+    11: {
+      L: [{ c: 4, d: 81, e: 20 }],
+      M: [{ c: 1, d: 50, e: 30 }, { c: 4, d: 51, e: 30 }],
+      Q: [{ c: 4, d: 22, e: 28 }, { c: 4, d: 23, e: 28 }],
+      H: [{ c: 3, d: 12, e: 24 }, { c: 8, d: 13, e: 24 }]
+    },
+    12: {
+      L: [{ c: 2, d: 92, e: 24 }, { c: 2, d: 93, e: 24 }],
+      M: [{ c: 6, d: 36, e: 22 }, { c: 2, d: 37, e: 22 }],
+      Q: [{ c: 4, d: 20, e: 26 }, { c: 6, d: 21, e: 26 }],
+      H: [{ c: 7, d: 14, e: 28 }, { c: 4, d: 15, e: 28 }]
+    }
   };
   var ALIGN = {
     1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30], 6: [6, 34],
     7: [6, 22, 38], 8: [6, 24, 42], 9: [6, 26, 46], 10: [6, 28, 50],
     11: [6, 30, 54], 12: [6, 32, 58]
   };
+  var FORMAT_BITS = { L: 1, M: 0, Q: 3, H: 2 };
 
   var strings = {
     en: {
       qrCode: 'QR code',
       qrTitle: 'Insert QR code',
+      qrTitleEdit: 'Edit QR code',
       qrData: 'Link or text',
-      qrDataHint: 'Up to 367 bytes. A link is the usual choice.',
+      qrDataHint: 'Up to {bytes} bytes. A link is the usual choice.',
+      qrLevel: 'Error correction',
+      qrLevelLow: 'Low',
+      qrLevelMedium: 'Medium',
+      qrLevelQuartile: 'Quartile',
+      qrLevelHigh: 'High',
       qrCaption: 'Caption (optional)',
       qrSize: 'Size',
       qrSizeSmall: 'Small (160 px)',
       qrSizeMedium: 'Medium (220 px)',
       qrSizeLarge: 'Large (320 px)',
       qrInsert: 'Insert QR code',
+      qrUpdate: 'Save changes',
       qrInserted: 'QR code inserted',
+      qrUpdated: 'QR code updated',
       qrEmpty: 'Enter a link or some text first.',
       qrTooLong: 'This text is too long for a QR code.',
+      qrNoQr: 'Put the caret on a QR code.',
       qrAlt: 'QR code for {text}',
       qrDefaultCaption: 'Scan the code'
     },
     de: {
       qrCode: 'QR-Code',
       qrTitle: 'QR-Code einfügen',
+      qrTitleEdit: 'QR-Code bearbeiten',
       qrData: 'Link oder Text',
-      qrDataHint: 'Bis zu 367 Byte. Ein Link ist die übliche Wahl.',
+      qrDataHint: 'Bis zu {bytes} Byte. Ein Link ist die übliche Wahl.',
+      qrLevel: 'Fehlerkorrektur',
+      qrLevelLow: 'Niedrig',
+      qrLevelMedium: 'Mittel',
+      qrLevelQuartile: 'Quartil',
+      qrLevelHigh: 'Hoch',
       qrCaption: 'Beschriftung (optional)',
       qrSize: 'Größe',
       qrSizeSmall: 'Klein (160 px)',
       qrSizeMedium: 'Mittel (220 px)',
       qrSizeLarge: 'Groß (320 px)',
       qrInsert: 'QR-Code einfügen',
+      qrUpdate: 'Änderungen speichern',
       qrInserted: 'QR-Code eingefügt',
+      qrUpdated: 'QR-Code aktualisiert',
       qrEmpty: 'Bitte zuerst einen Link oder Text eingeben.',
       qrTooLong: 'Dieser Text ist zu lang für einen QR-Code.',
+      qrNoQr: 'Setzen Sie den Cursor auf einen QR-Code.',
       qrAlt: 'QR-Code für {text}',
       qrDefaultCaption: 'Code scannen'
     }
   };
 
-  /* ---------- QR encoder (byte mode, error correction L, fixed mask 0) ---------- */
+  /* ---------- QR encoder (byte mode, levels L/M/Q/H, best mask) ---------- */
 
   var EXP = new Array(512);
   var LOG = new Array(256);
@@ -38934,6 +39209,16 @@
     }
     for (var j = 255; j < 512; j++) EXP[j] = EXP[j - 255];
   })();
+
+  function normaliseLevel(level) {
+    var value = String(level == null ? 'L' : level).toUpperCase();
+    return FORMAT_BITS.hasOwnProperty(value) ? value : 'L';
+  }
+
+  function levelFromOptions(options) {
+    if (typeof options === 'string') return normaliseLevel(options);
+    return normaliseLevel(options && options.level);
+  }
 
   function gfMul(a, b) {
     if (!a || !b) return 0;
@@ -38974,16 +39259,26 @@
     return out;
   }
 
-  function dataCodewords(version) {
-    return BLOCKS[version].reduce(function (sum, b) { return sum + b.c * b.d; }, 0);
+  function dataCodewords(version, level) {
+    return BLOCKS[version][level].reduce(function (sum, b) { return sum + b.c * b.d; }, 0);
   }
 
-  function versionFor(length) {
+  function versionFor(length, hasEci, level) {
     for (var v = 1; v <= 12; v++) {
       var countBits = v < 10 ? 8 : 16;
-      if (4 + countBits + length * 8 <= dataCodewords(v) * 8) return v;
+      var needed = (hasEci ? 12 : 0) + 4 + countBits + length * 8;
+      if (needed <= dataCodewords(v, level) * 8) return v;
     }
     return 0;
+  }
+
+  function maxLengthFor(level, nonAscii) {
+    var bits = dataCodewords(12, level) * 8 - (nonAscii ? 12 : 0) - 4 - 16;
+    return Math.floor(bits / 8);
+  }
+
+  function maxBytesFor(level) {
+    return maxLengthFor(normaliseLevel(level), false);
   }
 
   function bitLength(value) {
@@ -39007,15 +39302,19 @@
     return (version << 12) | remainder(version << 12, 0x1f25);
   }
 
-  function makeCodewords(bytes, version) {
+  function makeCodewords(bytes, version, level, hasEci) {
     var bits = [];
     var push = function (value, length) {
       for (var i = length - 1; i >= 0; i--) bits.push((value >>> i) & 1);
     };
+    if (hasEci) {
+      push(7, 4);
+      push(26, 8);
+    }
     push(4, 4);
     push(bytes.length, version < 10 ? 8 : 16);
     bytes.forEach(function (b) { push(b, 8); });
-    var total = dataCodewords(version) * 8;
+    var total = dataCodewords(version, level) * 8;
     var term = Math.min(4, total - bits.length);
     for (var t = 0; t < term; t++) bits.push(0);
     while (bits.length % 8) bits.push(0);
@@ -39027,9 +39326,9 @@
     }
     var pads = [0xec, 0x11];
     var p = 0;
-    while (words.length < dataCodewords(version)) words.push(pads[p++ % 2]);
+    while (words.length < dataCodewords(version, level)) words.push(pads[p++ % 2]);
 
-    var spec = BLOCKS[version];
+    var spec = BLOCKS[version][level];
     var blocks = [];
     var at = 0;
     spec.forEach(function (group) {
@@ -39049,12 +39348,7 @@
     return out;
   }
 
-  function matrix(text) {
-    var value = String(text == null ? '' : text);
-    if (!value) throw new Error('empty QR text');
-    var bytes = utf8(value);
-    var version = versionFor(bytes.length);
-    if (!version) throw new Error('QR text is too long');
+  function rawMatrix(bytes, version, level, hasEci) {
     var size = 21 + 4 * (version - 1);
     var m = [];
     for (var r = 0; r < size; r++) {
@@ -39117,7 +39411,12 @@
       }
     }
 
-    var bits = makeCodewords(bytes, version);
+    // Function modules keep their fixed colour when a data mask is applied.
+    var fixed = m.map(function (line) {
+      return line.map(function (cell) { return cell !== null; });
+    });
+
+    var bits = makeCodewords(bytes, version, level, hasEci);
     var row = size - 1;
     var dir = -1;
     var bitIndex = 7;
@@ -39131,7 +39430,6 @@
           if (m[row][cc] === null) {
             var bit = false;
             if (byteIndex < bits.length) bit = ((bits[byteIndex] >>> bitIndex) & 1) === 1;
-            if ((row + cc) % 2 === 0) bit = !bit;
             m[row][cc] = bit;
             bitIndex--;
             if (bitIndex === -1) {
@@ -39149,8 +39447,40 @@
       }
     }
 
-    // Format information: error correction L is 01, mask pattern is 0.
-    var fbits = formatBits((1 << 3) | 0);
+    if (version >= 7) {
+      var vbits = versionBits(version);
+      for (var bit = 0; bit < 18; bit++) {
+        var on = ((vbits >> bit) & 1) === 1;
+        m[Math.floor(bit / 3)][size - 11 + (bit % 3)] = on;
+        m[size - 11 + (bit % 3)][Math.floor(bit / 3)] = on;
+      }
+    }
+    return { size: size, m: m, fixed: fixed };
+  }
+
+  function maskBit(mask, r, c) {
+    switch (mask) {
+      case 0: return (r + c) % 2 === 0;
+      case 1: return r % 2 === 0;
+      case 2: return c % 3 === 0;
+      case 3: return (r + c) % 3 === 0;
+      case 4: return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+      case 5: return ((r * c) % 2 + (r * c) % 3) === 0;
+      case 6: return (((r * c) % 2 + (r * c) % 3) % 2) === 0;
+      case 7: return (((r + c) % 2 + (r * c) % 3) % 2) === 0;
+      default: return false;
+    }
+  }
+
+  function maskedMatrix(raw, level, mask) {
+    var size = raw.size;
+    var m = raw.m.map(function (line) { return line.slice(); });
+    for (var r = 0; r < size; r++) {
+      for (var c = 0; c < size; c++) {
+        if (!raw.fixed[r][c] && maskBit(mask, r, c)) m[r][c] = !m[r][c];
+      }
+    }
+    var fbits = formatBits((FORMAT_BITS[level] << 3) | mask);
     for (var k = 0; k < 15; k++) {
       var mod = ((fbits >> k) & 1) === 1;
       if (k < 6) m[k][8] = mod;
@@ -39161,29 +39491,127 @@
       else m[8][14 - k] = mod;
     }
     m[size - 8][8] = true;
+    return m.map(function (line) { return line.map(Boolean); });
+  }
 
-    if (version >= 7) {
-      var vbits = versionBits(version);
-      for (var bit = 0; bit < 18; bit++) {
-        var on = ((vbits >> bit) & 1) === 1;
-        m[Math.floor(bit / 3)][size - 11 + (bit % 3)] = on;
-        m[size - 11 + (bit % 3)][Math.floor(bit / 3)] = on;
+  function penalty(m) {
+    var size = m.length;
+    var score = 0;
+    var r, c, run, last, color, dark = 0;
+
+    // Rule 1: runs of five or more same-coloured modules in a row or column.
+    for (r = 0; r < size; r++) {
+      run = 1;
+      last = m[r][0];
+      if (last) dark++;
+      for (c = 1; c < size; c++) {
+        color = m[r][c];
+        if (color) dark++;
+        if (color === last) {
+          run++;
+        } else {
+          if (run >= 5) score += run - 2;
+          last = color;
+          run = 1;
+        }
+      }
+      if (run >= 5) score += run - 2;
+    }
+    for (c = 0; c < size; c++) {
+      run = 1;
+      last = m[0][c];
+      for (r = 1; r < size; r++) {
+        color = m[r][c];
+        if (color === last) {
+          run++;
+        } else {
+          if (run >= 5) score += run - 2;
+          last = color;
+          run = 1;
+        }
+      }
+      if (run >= 5) score += run - 2;
+    }
+
+    // Rule 2: 2 by 2 blocks of the same colour.
+    for (r = 0; r < size - 1; r++) {
+      for (c = 0; c < size - 1; c++) {
+        color = m[r][c];
+        if (color === m[r][c + 1] && color === m[r + 1][c] && color === m[r + 1][c + 1]) score += 3;
       }
     }
-    return m.map(function (line) { return line.map(Boolean); });
+
+    // Rule 3: finder-like 1:1:3:1:1 patterns with four light modules beside them.
+    var p1 = [true, false, true, true, true, false, true, false, false, false, false];
+    var p2 = [false, false, false, false, true, false, true, true, true, false, true];
+    var matches = function (get) {
+      for (var start = 0; start <= size - 11; start++) {
+        var ok1 = true;
+        var ok2 = true;
+        for (var i = 0; i < 11; i++) {
+          var bit = get(start + i);
+          if (bit !== p1[i]) ok1 = false;
+          if (bit !== p2[i]) ok2 = false;
+          if (!ok1 && !ok2) break;
+        }
+        if (ok1) score += 40;
+        if (ok2) score += 40;
+      }
+    };
+    for (r = 0; r < size; r++) {
+      matches(function (col) { return m[r][col]; });
+    }
+    for (c = 0; c < size; c++) {
+      matches(function (row) { return m[row][c]; });
+    }
+
+    // Rule 4: departure from a 50 percent dark balance, in steps of 5 percent.
+    var percent = dark * 100 / (size * size);
+    score += Math.floor(Math.abs(percent - 50) / 5) * 10;
+    return score;
+  }
+
+  function matrix(text, options) {
+    var value = String(text == null ? '' : text);
+    if (!value) throw new Error('empty QR text');
+    var level = levelFromOptions(options);
+    var bytes = utf8(value);
+    var hasEci = false;
+    for (var i = 0; i < bytes.length; i++) {
+      if (bytes[i] > 127) { hasEci = true; break; }
+    }
+    var version = versionFor(bytes.length, hasEci, level);
+    if (!version) throw new Error('QR text is too long');
+    var raw = rawMatrix(bytes, version, level, hasEci);
+    var best = null;
+    var bestScore = Infinity;
+    for (var mask = 0; mask < 8; mask++) {
+      var candidate = maskedMatrix(raw, level, mask);
+      var score = penalty(candidate);
+      if (score < bestScore) {
+        bestScore = score;
+        best = candidate;
+      }
+    }
+    return best;
   }
 
   function svg(text, options) {
     var opts = options && typeof options === 'object' ? options : {};
     var margin = Math.max(0, Math.min(16, Math.floor(Number(opts.margin == null ? 4 : opts.margin))));
     if (!isFinite(margin)) margin = 4;
-    var m = matrix(text);
+    var level = levelFromOptions(opts);
+    var m = matrix(text, { level: level });
     var count = m.length;
     var dim = count + margin * 2;
     var path = '';
     for (var r = 0; r < count; r++) {
-      for (var c = 0; c < count; c++) {
-        if (m[r][c]) path += 'M' + (c + margin) + ' ' + (r + margin) + 'h1v1h-1z';
+      for (var c = 0; c < count;) {
+        if (!m[r][c]) { c++; continue; }
+        var start = c;
+        while (c < count && m[r][c]) c++;
+        var len = c - start;
+        path += 'M' + (start + margin) + ' ' + (r + margin) + 'h' + len + 'v1h-' + len + 'z';
       }
     }
     return '<svg viewBox="0 0 ' + dim + ' ' + dim + '" xmlns="http://www.w3.org/2000/svg"' +
@@ -39191,8 +39619,8 @@
       '" fill="#fff"/><path d="' + path + '" fill="#000"/></svg>';
   }
 
-  function dataUrl(text) {
-    return 'data:image/svg+xml;base64,' + btoa(svg(text));
+  function dataUrl(text, options) {
+    return 'data:image/svg+xml;base64,' + btoa(svg(text, options));
   }
 
   AuroraDocs.registerPlugin({
@@ -39203,15 +39631,15 @@
     init: function (ed) {
       var t = ed.t.bind(ed);
 
-      function insert(text, options) {
-        var value = String(text == null ? '' : text).trim();
-        if (!value) return null;
-        var markup;
-        try { markup = svg(value); } catch (e) { return null; }
+      function buildFigure(value, options) {
         var opts = options && typeof options === 'object' ? options : {};
+        var level = normaliseLevel(opts.level);
+        var markup = svg(value, { level: level });
         var size = Math.max(64, Math.min(640, Math.floor(Number(opts.size)) || 220));
         var figure = document.createElement('figure');
         figure.className = 'ad-qr';
+        figure.setAttribute('data-ad-qr', value);
+        figure.setAttribute('data-ad-qr-level', level);
         figure.style.textAlign = 'center';
         figure.style.margin = '12px 0';
         var img = document.createElement('img');
@@ -39230,44 +39658,162 @@
           cap.textContent = caption;
           figure.appendChild(cap);
         }
+        return figure;
+      }
+
+      function insert(text, options) {
+        var value = String(text == null ? '' : text).trim();
+        if (!value) return null;
+        var opts = options && typeof options === 'object' ? options : {};
+        var level = normaliseLevel(opts.level);
+        var bytes = utf8(value);
+        var nonAscii = false;
+        for (var i = 0; i < bytes.length; i++) if (bytes[i] > 127) { nonAscii = true; break; }
+        if (bytes.length > maxLengthFor(level, nonAscii)) return null;
+        var figure = buildFigure(value, opts);
         if (ed._restoreRange) ed._restoreRange();
         ed.insertHTML(figure.outerHTML);
         ed.notify(t('qrInserted'), 'ok', 1500);
         return figure;
       }
 
-      ed.registerModal('qr-code', function (api) {
+      function findFigure(node) {
+        var el = node;
+        if (el && el.nodeType !== 1) el = el.parentElement;
+        if (!el || !el.closest) return null;
+        var fig = el.closest('.ad-qr');
+        return fig && ed.editable.contains(fig) ? fig : null;
+      }
+
+      function figureAtCaret() {
+        var range = ed._currentRange ? ed._currentRange() : null;
+        if (range && range.startContainer) {
+          var found = findFigure(range.startContainer);
+          if (found) return found;
+        }
+        var sel = window.getSelection && window.getSelection();
+        if (sel && sel.rangeCount && ed.editable.contains(sel.anchorNode)) {
+          return findFigure(sel.anchorNode);
+        }
+        return null;
+      }
+
+      function readFigure(fig) {
+        var img = fig.querySelector('img.ad-qr-img') || fig.querySelector('img');
+        var text = fig.getAttribute('data-ad-qr');
+        if (text == null && img) text = img.getAttribute('data-ad-qr');
+        var level = fig.getAttribute('data-ad-qr-level');
+        if (!level && img) level = img.getAttribute('data-ad-qr-level');
+        var cap = fig.querySelector('figcaption');
+        var width = img ? parseInt(img.getAttribute('width'), 10) : 220;
+        return {
+          text: String(text == null ? '' : text),
+          level: normaliseLevel(level),
+          caption: cap ? String(cap.textContent || '') : '',
+          size: isFinite(width) && width > 0 ? width : 220
+        };
+      }
+
+      function replaceFigure(oldFigure, figure) {
+        if (ed._pushHistory) ed._pushHistory();
+        oldFigure.parentNode.replaceChild(figure, oldFigure);
+        ed.afterEdit();
+        ed.notify(t('qrUpdated'), 'ok', 1500);
+        return figure;
+      }
+
+      function edit(target) {
+        var fig = target ? findFigure(target) : figureAtCaret();
+        if (!fig) {
+          ed.notify(t('qrNoQr'), 'error');
+          return false;
+        }
+        ed.openModal('qr-code', { title: 'qrTitleEdit', figure: fig });
+        return true;
+      }
+
+      ed.registerModal('qr-code', function (api, opts) {
         var kit = AuroraDocs.dialog;
+        var oldFigure = opts && opts.figure && opts.figure.parentNode && ed.editable.contains(opts.figure)
+          ? opts.figure : null;
+        var initial = oldFigure ? readFigure(oldFigure) : null;
         var selected = window.getSelection && window.getSelection();
-        var initial = selected && !selected.isCollapsed && ed.editable.contains(selected.anchorNode)
+        var picked = !initial && selected && !selected.isCollapsed && ed.editable.contains(selected.anchorNode)
           ? selected.toString().trim() : '';
-        var data = kit.input('text', initial, { 'aria-label': t('qrData'), placeholder: 'https://…' });
-        var caption = kit.input('text', null, { 'aria-label': t('qrCaption') });
-        var sizeOptions = [
+        var data = kit.input('text', initial ? initial.text : picked,
+          { 'aria-label': t('qrData'), placeholder: 'https://…' });
+        var caption = kit.input('text', initial ? initial.caption : '', { 'aria-label': t('qrCaption') });
+        var level = kit.select([
+          ['L', t('qrLevelLow')], ['M', t('qrLevelMedium')],
+          ['Q', t('qrLevelQuartile')], ['H', t('qrLevelHigh')]
+        ], { 'aria-label': t('qrLevel') }, initial ? initial.level : 'L');
+        var sizeChoices = [
           [String(160), t('qrSizeSmall')], [String(220), t('qrSizeMedium')], [String(320), t('qrSizeLarge')]
         ];
-        var size = kit.select(sizeOptions, { 'aria-label': t('qrSize') }, '220');
-        var hint = kit.hint(t('qrDataHint'));
+        if (initial && !sizeChoices.some(function (item) { return item[0] === String(initial.size); })) {
+          sizeChoices.push([String(initial.size), initial.size + ' px']);
+        }
+        var size = kit.select(sizeChoices, { 'aria-label': t('qrSize') }, initial ? String(initial.size) : '220');
+        var hint = kit.hint(t('qrDataHint', { bytes: maxBytesFor(initial ? initial.level : 'L') }));
+        function updateHint() {
+          hint.textContent = t('qrDataHint', { bytes: maxBytesFor(level.value) });
+        }
+        level.addEventListener('change', updateHint);
         api.body.appendChild(kit.field(t('qrData'), data));
         api.body.appendChild(hint);
+        api.body.appendChild(kit.field(t('qrLevel'), level));
         api.body.appendChild(kit.field(t('qrCaption'), caption));
         api.body.appendChild(kit.field(t('qrSize'), size));
-        kit.foot(api, t('qrInsert'), function () {
+        kit.foot(api, oldFigure ? t('qrUpdate') : t('qrInsert'), function () {
           var value = data.value.trim();
           if (!value) { ed.notify(t('qrEmpty'), 'error'); data.focus(); return; }
-          if (utf8(value).length > MAX_BYTES) { ed.notify(t('qrTooLong'), 'error'); data.focus(); return; }
+          var bytes = utf8(value);
+          var nonAscii = false;
+          for (var i = 0; i < bytes.length; i++) if (bytes[i] > 127) { nonAscii = true; break; }
+          var chosen = normaliseLevel(level.value);
+          if (bytes.length > maxLengthFor(chosen, nonAscii)) {
+            ed.notify(t('qrTooLong'), 'error');
+            data.focus();
+            return;
+          }
           api.close();
-          insert(value, { caption: caption.value, size: Number(size.value) });
+          var figure = buildFigure(value, {
+            caption: caption.value, size: Number(size.value), level: chosen
+          });
+          if (oldFigure) replaceFigure(oldFigure, figure);
+          else insert(value, { caption: caption.value, size: Number(size.value), level: chosen });
         });
         kit.focus(data);
       });
 
-      ed.addCommand({
-        name: 'qrCode', group: 'insert', type: 'button', label: 'qrCode', icon: 'link',
-        run: function () { ed.openModal('qr-code', { title: 'qrTitle' }); }
+      function onDoubleClick(event) {
+        var fig = findFigure(event.target);
+        if (!fig) return;
+        event.preventDefault();
+        edit(fig);
+      }
+      ed.editable.addEventListener('dblclick', onDoubleClick);
+      ed.on('destroy', function () {
+        ed.editable.removeEventListener('dblclick', onDoubleClick);
       });
 
-      return { matrix: matrix, svg: svg, dataUrl: dataUrl, insert: insert, maxBytes: MAX_BYTES };
+      ed.addCommand({
+        name: 'qrCode', group: 'insert', type: 'button', label: 'qrCode', icon: 'link',
+        run: function () {
+          if (figureAtCaret()) edit();
+          else ed.openModal('qr-code', { title: 'qrTitle' });
+        }
+      });
+
+      return {
+        matrix: matrix,
+        svg: svg,
+        dataUrl: dataUrl,
+        insert: insert,
+        edit: edit,
+        maxBytes: MAX_BYTES,
+        maxBytesFor: maxBytesFor
+      };
     }
   });
 })(window.AuroraDocs);
@@ -39277,24 +39823,27 @@
 /* Plugin: timeline. Inserts a vertical timeline from a list of dated events.
  *
  * Saved markup:
- *   <div class="ad-timeline" style="margin:16px 0;padding:8px;border:1px solid #d0d5dd">
- *     <h3 class="ad-timeline-title">Title</h3>
- *     <div class="ad-timeline-item" style="margin:8px;padding:10px 12px;border:1px solid #e3e6ea">
+ *   <ol class="ad-timeline" style="list-style:none;margin:16px 0;padding:8px;border:1px solid #d0d5dd;background-color:#fff;">
+ *     <li class="ad-timeline-heading" style="list-style:none;margin:0;padding:0;">
+ *       <h3 class="ad-timeline-title" style="…">Title</h3>
+ *     </li>
+ *     <li class="ad-timeline-item" style="list-style:none;display:block;margin:8px;padding:10px 12px;border:1px solid #e3e6ea;background-color:#ffffff;">
  *       <p class="ad-timeline-date" style="…">2024</p>
  *       <p class="ad-timeline-event-title" style="…">Event title</p>
  *       <p style="…">Description</p>
- *     </div>
- *   </div>
+ *     </li>
+ *   </ol>
  *
  * Styles are inline and use only declarations the sanitiser keeps, so the timeline stands alone
- * in saved HTML and in email output.
+ * in saved HTML and in email output. The ordered list gives the events real list structure.
  *
  * Options: none.
  *
  * Public API (editor.getPlugin('timeline')):
  *   parse(text)          "Date | Title | Description" lines as event objects
  *   insert(events, opts?) inserts a timeline; events is an array of { date, title, body } or
- *                        strings in that line format; opts: { heading }; returns the element
+ *                        strings in that line format; opts: { heading, sort }; returns the element
+ *   edit(target?)        opens an existing .ad-timeline in the dialog; the one at the caret by default
  */
 (function (AuroraDocs) {
   'use strict';
@@ -39305,26 +39854,36 @@
     en: {
       timeline: 'Timeline',
       timelineTitle: 'Insert timeline',
+      timelineEdit: 'Edit timeline',
       timelineHeading: 'Timeline title (optional)',
       timelineEvents: 'Events',
       timelineEventsHint: 'One event per line: Date | Title | Description. The description is optional.',
+      timelineSort: 'Sort by date',
       timelineEvent: '2024 | First event | What happened.',
       timelineInsert: 'Insert timeline',
       timelineInserted: 'Timeline inserted',
+      timelineUpdate: 'Save changes',
+      timelineUpdated: 'Timeline updated',
       timelineEmpty: 'Enter at least one event.',
+      timelineNotFound: 'There is no timeline here to edit.',
       timelineSample: '2024 | Milestone | The first release.',
       timelineSampleTwo: '2025 | Next step | The second release.'
     },
     de: {
       timeline: 'Zeitleiste',
       timelineTitle: 'Zeitleiste einfügen',
+      timelineEdit: 'Zeitleiste bearbeiten',
       timelineHeading: 'Titel der Zeitleiste (optional)',
       timelineEvents: 'Ereignisse',
       timelineEventsHint: 'Ein Ereignis pro Zeile: Datum | Titel | Beschreibung. Die Beschreibung ist optional.',
+      timelineSort: 'Nach Datum sortieren',
       timelineEvent: '2024 | Erstes Ereignis | Was passiert ist.',
       timelineInsert: 'Zeitleiste einfügen',
       timelineInserted: 'Zeitleiste eingefügt',
+      timelineUpdate: 'Änderungen speichern',
+      timelineUpdated: 'Zeitleiste aktualisiert',
       timelineEmpty: 'Bitte mindestens ein Ereignis eingeben.',
+      timelineNotFound: 'Hier gibt es keine Zeitleiste zum Bearbeiten.',
       timelineSample: '2024 | Meilenstein | Die erste Version.',
       timelineSampleTwo: '2025 | Nächster Schritt | Die zweite Version.'
     }
@@ -39361,12 +39920,44 @@
     return out;
   }
 
+  function dateRank(value) {
+    var text = String(value == null ? '' : value).trim();
+    if (!text) return null;
+    var iso = /^(\d{4})(?:-(\d{1,2})(?:-(\d{1,2}))?)?/.exec(text);
+    if (iso) return Date.UTC(Number(iso[1]), iso[2] ? Number(iso[2]) - 1 : 0, iso[3] ? Number(iso[3]) : 1);
+    var de = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(text);
+    if (de) return Date.UTC(Number(de[3]), Number(de[2]) - 1, Number(de[1]));
+    var parsed = Date.parse(text);
+    return isNaN(parsed) ? null : parsed;
+  }
+
+  function sortByDate(events) {
+    return events.map(function (item, index) {
+      return { item: item, index: index, rank: dateRank(item.date) };
+    }).sort(function (a, b) {
+      if (a.rank === null && b.rank === null) return a.index - b.index;
+      if (a.rank === null) return 1;
+      if (b.rank === null) return -1;
+      if (a.rank !== b.rank) return a.rank - b.rank;
+      return a.index - b.index;
+    }).map(function (entry) { return entry.item; });
+  }
+
   function textParagraph(className, style, value) {
     var p = document.createElement('p');
     if (className) p.className = className;
     p.setAttribute('style', style);
     p.textContent = value;
     return p;
+  }
+
+  function eventsText(list) {
+    return list.map(function (event) {
+      var parts = [event.date || '', event.title || ''];
+      var body = String(event.body || '').replace(/\s*\n\s*/g, ' ').trim();
+      if (body) parts.push(body);
+      return parts.join(' | ').replace(/\s+\|\s*$/, '');
+    }).join('\n');
   }
 
   AuroraDocs.registerPlugin({
@@ -39379,23 +39970,26 @@
 
       function build(events, options) {
         var opts = options && typeof options === 'object' ? options : {};
-        var         box = document.createElement('div');
+        var box = document.createElement('ol');
         box.classList.add('ad-timeline');
-
-        box.setAttribute('style', 'margin:16px 0;padding:8px;border:1px solid #d0d5dd;background-color:#fff;');
+        box.setAttribute('style', 'list-style:none;margin:16px 0;padding:8px;border:1px solid #d0d5dd;background-color:#fff;');
         var heading = AuroraDocs.dialog.clean(opts.heading, 120);
         if (heading) {
+          var headItem = document.createElement('li');
+          headItem.className = 'ad-timeline-heading';
+          headItem.setAttribute('style', 'list-style:none;margin:0;padding:0;');
           var h = document.createElement('h3');
           h.className = 'ad-timeline-title';
           h.setAttribute('style', 'margin:0 0 8px;padding:0 6px;font-size:18px;');
           h.textContent = heading;
-          box.appendChild(h);
+          headItem.appendChild(h);
+          box.appendChild(headItem);
         }
         for (var i = 0; i < events.length; i++) {
           var event = events[i];
-          var item = document.createElement('div');
+          var item = document.createElement('li');
           item.className = 'ad-timeline-item';
-          item.setAttribute('style', 'margin:8px;padding:10px 12px;border:1px solid #e3e6ea;background-color:#ffffff;');
+          item.setAttribute('style', 'list-style:none;display:block;margin:8px;padding:10px 12px;border:1px solid #e3e6ea;background-color:#ffffff;');
           if (event.date) {
             item.appendChild(textParagraph('ad-timeline-date',
               'margin:0 0 3px;font-size:13px;font-weight:700;color:#4f46e5;', event.date));
@@ -39419,40 +40013,143 @@
           ed.notify(t('timelineEmpty'), 'error');
           return null;
         }
-        var box = build(list, options);
+        var opts = options && typeof options === 'object' ? options : {};
+        if (opts.sort) list = sortByDate(list);
+        var box = build(list, opts);
         if (ed._restoreRange) ed._restoreRange();
         ed.insertHTML(box.outerHTML);
         ed.notify(t('timelineInserted'), 'ok', 1500);
         return box;
       }
 
-      ed.registerModal('timeline', function (api) {
+      function dataOf(box) {
+        if (!box || !box.classList || !box.classList.contains('ad-timeline')) return null;
+        var headingEl = box.querySelector('.ad-timeline-title');
+        var list = [];
+        Array.prototype.forEach.call(box.querySelectorAll('.ad-timeline-item'), function (item) {
+          var dateEl = item.querySelector('.ad-timeline-date');
+          var titleEl = item.querySelector('.ad-timeline-event-title');
+          var lines = [];
+          for (var child = item.firstChild; child; child = child.nextSibling) {
+            if (child.nodeType !== 1 || child === dateEl || child === titleEl) continue;
+            var value = String(child.textContent || '').trim();
+            if (value) lines.push(value);
+          }
+          list.push({
+            date: dateEl ? String(dateEl.textContent || '').trim() : '',
+            title: titleEl ? String(titleEl.textContent || '').trim() : '',
+            body: lines.join('\n')
+          });
+        });
+        return {
+          heading: headingEl ? String(headingEl.textContent || '').trim() : '',
+          events: list
+        };
+      }
+
+      function timelineAt(node) {
+        if (!node) return null;
+        if (node.nodeType === 3) node = node.parentNode;
+        var box = node && node.closest ? node.closest('.ad-timeline') : null;
+        return box && ed.editable.contains(box) ? box : null;
+      }
+
+      function timelineAtCaret(editor) {
+        var target = editor || ed;
+        var range = target._currentRange ? target._currentRange() : null;
+        if (!range) return null;
+        var found = timelineAt(range.startContainer) || timelineAt(range.endContainer);
+        if (found) return found;
+        if (range.collapsed) return null;
+        var common = range.commonAncestorContainer;
+        if (common && common.nodeType === 3) common = common.parentNode;
+        var inside = common && common.nodeType === 1 && common.querySelector
+          ? common.querySelector('.ad-timeline') : null;
+        return inside && ed.editable.contains(inside) ? inside : null;
+      }
+
+      function replace(target, list, options) {
+        var box = build(list, options);
+        if (ed._pushHistory) ed._pushHistory();
+        if (target && target.parentNode && ed.editable.contains(target)) {
+          target.parentNode.replaceChild(box, target);
+        } else {
+          if (ed._restoreRange) ed._restoreRange();
+          ed.insertHTML(box.outerHTML);
+          ed.notify(t('timelineInserted'), 'ok', 1500);
+          return box;
+        }
+        ed.afterEdit();
+        ed.notify(t('timelineUpdated'), 'ok', 1500);
+        return box;
+      }
+
+      function openDialog(target) {
+        if (target) ed.openModal('timeline', { title: 'timelineEdit', target: target });
+        else ed.openModal('timeline', { title: 'timelineTitle' });
+      }
+
+      function edit(target) {
+        var box = target || timelineAtCaret(ed);
+        if (!box || !ed.editable.contains(box)) {
+          ed.notify(t('timelineNotFound'), 'error');
+          return false;
+        }
+        openDialog(box);
+        return true;
+      }
+
+      ed.registerModal('timeline', function (api, opts) {
         var kit = AuroraDocs.dialog;
-        var heading = kit.input('text', undefined, { 'aria-label': t('timelineHeading') });
+        var target = opts && opts.target && ed.editable.contains(opts.target) ? opts.target : null;
+        var initial = target ? dataOf(target) : null;
+        var heading = kit.input('text', initial ? initial.heading : undefined, { 'aria-label': t('timelineHeading') });
         var events = document.createElement('textarea');
         events.setAttribute('rows', '7');
         events.placeholder = t('timelineEvent');
         events.setAttribute('aria-label', t('timelineEvents'));
-        events.value = t('timelineSample') + '\n' + t('timelineSampleTwo');
+        events.value = initial
+          ? eventsText(initial.events)
+          : t('timelineSample') + '\n' + t('timelineSampleTwo');
         var hint = kit.hint(t('timelineEventsHint'));
+        var sortBox = kit.checkbox(t('timelineSort'), false);
         api.body.appendChild(kit.field(t('timelineHeading'), heading));
         api.body.appendChild(kit.field(t('timelineEvents'), events));
         api.body.appendChild(hint);
-        kit.foot(api, t('timelineInsert'), function () {
+        api.body.appendChild(sortBox.el);
+        kit.foot(api, target ? t('timelineUpdate') : t('timelineInsert'), function () {
           var list = parse(events.value);
           if (!list.length) { ed.notify(t('timelineEmpty'), 'error'); events.focus(); return; }
+          var options = { heading: heading.value, sort: sortBox.input.checked };
+          if (options.sort) list = sortByDate(list);
           api.close();
-          insert(list, { heading: heading.value });
+          if (target && ed.editable.contains(target)) replace(target, list, options);
+          else insert(list, options);
         });
         kit.focus(events);
       });
 
-      ed.addCommand({
-        name: 'timeline', group: 'insert', type: 'button', label: 'timeline', icon: 'toc',
-        run: function () { ed.openModal('timeline', { title: 'timelineTitle' }); }
+      function onDblClick(event) {
+        var box = timelineAt(event.target);
+        if (!box) return;
+        event.preventDefault();
+        openDialog(box);
+      }
+      ed.editable.addEventListener('dblclick', onDblClick);
+      ed.on('destroy', function () {
+        ed.editable.removeEventListener('dblclick', onDblClick);
       });
 
-      return { parse: parse, insert: insert };
+      ed.addCommand({
+        name: 'timeline', group: 'insert', type: 'button', label: 'timeline', icon: 'toc',
+        run: function (editor) {
+          var target = timelineAtCaret(editor || ed);
+          if (target) openDialog(target);
+          else openDialog(null);
+        }
+      });
+
+      return { parse: parse, insert: insert, edit: edit };
     }
   });
 })(window.AuroraDocs);
@@ -39464,6 +40161,7 @@
  *
  * Options:
  *   wordsPerMinute: 200   reading speed used for the estimate
+ *   stopAt: null          CSS selector; counting stops after the first matching element
  *
  * Public API (editor.getPlugin('reading-time')):
  *   stats()         { words, characters, minutes, seconds } for the current document
@@ -39483,12 +40181,14 @@
     en: {
       readingTime: 'Reading time',
       readingEmpty: 'Reading time: no text yet',
-      readingSummary: 'Reading time: {minutes} min · {words} words'
+      readingSummary: 'Reading time: {minutes} min · {words} words',
+      readingSummaryOne: 'Reading time: {minutes} min · {words} word'
     },
     de: {
       readingTime: 'Lesezeit',
       readingEmpty: 'Lesezeit: noch kein Text',
-      readingSummary: 'Lesezeit: {minutes} Min. · {words} Wörter'
+      readingSummary: 'Lesezeit: {minutes} Min. · {words} Wörter',
+      readingSummaryOne: 'Lesezeit: {minutes} Min. · {words} Wort'
     }
   };
 
@@ -39518,22 +40218,51 @@
     init: function (ed, options) {
       var wpm = Number(options && options.wordsPerMinute != null ? options.wordsPerMinute : 200);
       if (!Number.isFinite(wpm) || wpm <= 0) wpm = 200;
+      var stopAt = options && typeof options.stopAt === 'string' ? options.stopAt.trim() : '';
       var t = ed.t.bind(ed);
       var badge = null;
       var listening = false;
+      var timer = null;
+
+      function matchesStop(el) {
+        if (!stopAt || !el || el.nodeType !== 1) return false;
+        try { return !!el.matches && el.matches(stopAt); } catch (e) { return false; }
+      }
+
+      function skippedNode(el) {
+        if (!el || el.nodeType !== 1) return false;
+        var name = el.nodeName;
+        if (name === 'SCRIPT' || name === 'STYLE') return true;
+        if (el.classList && el.classList.contains('ad-watermark')) return true;
+        try { return !!(el.matches && el.matches('[data-aurora-ui]')); } catch (e) { return false; }
+      }
+
+      function walk(node, out) {
+        if (!node) return true;
+        if (node.nodeType === 3) {
+          out.push(node.nodeValue || '');
+          return true;
+        }
+        if (node.nodeType !== 1) return true;
+        if (skippedNode(node)) return true;
+        if (node.nodeName === 'BR') {
+          out.push('\n');
+          return true;
+        }
+        if (matchesStop(node)) return false;
+        var child = node.firstChild;
+        while (child) {
+          if (!walk(child, out)) return false;
+          child = child.nextSibling;
+        }
+        if (BLOCKS.test(node.nodeName)) out.push(' ');
+        return true;
+      }
 
       function text() {
-        var copy = ed.editable.cloneNode(true);
-        Array.prototype.forEach.call(copy.querySelectorAll('.ad-watermark,script,style,[data-aurora-ui]'), function (el) {
-          el.remove();
-        });
-        Array.prototype.forEach.call(copy.querySelectorAll('br'), function (br) {
-          br.parentNode.replaceChild(document.createTextNode('\n'), br);
-        });
-        Array.prototype.forEach.call(copy.querySelectorAll('*'), function (el) {
-          if (BLOCKS.test(el.nodeName)) el.appendChild(document.createTextNode(' '));
-        });
-        return copy.textContent || '';
+        var parts = [];
+        walk(ed.editable, parts);
+        return parts.join('');
       }
 
       function stats() {
@@ -39544,15 +40273,32 @@
         return { words: words, characters: raw.replace(/\s/g, '').length, minutes: minutes, seconds: seconds };
       }
 
+      function clearTimer() {
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+      }
+
       function refresh() {
+        clearTimer();
         if (!badge) return;
         var value = stats();
         badge.textContent = value.words
-          ? t('readingSummary', { minutes: value.minutes, words: value.words })
+          ? t(value.words === 1 ? 'readingSummaryOne' : 'readingSummary',
+            { minutes: value.minutes, words: value.words })
           : t('readingEmpty');
       }
 
       function onChange() {
+        if (!badge || timer) return;
+        timer = setTimeout(function () {
+          timer = null;
+          if (badge) refresh();
+        }, 150);
+      }
+
+      function onLoad() {
         if (badge) refresh();
       }
 
@@ -39568,18 +40314,19 @@
         if (!listening) {
           listening = true;
           ed.on('change', onChange);
-          ed.on('contentload', onChange);
+          ed.on('contentload', onLoad);
         }
         return api;
       }
 
       function hide() {
+        clearTimer();
         if (badge) badge.remove();
         badge = null;
         if (listening) {
           listening = false;
           ed.off('change', onChange);
-          ed.off('contentload', onChange);
+          ed.off('contentload', onLoad);
         }
         return api;
       }
@@ -39614,8 +40361,9 @@
 
 /* ===== plugins/text-to-speech/aurora-text-to-speech.js ===== */
 /* Plugin: text to speech. Reads the selection, or the whole document, aloud with the browser's
- * speech engine. A small control panel opens under the editor; it is editor chrome and is never
- * saved into the document.
+ * speech engine. Long text is split into sentence-sized chunks and read in order. The current
+ * sentence is shown in the control panel and highlighted in the editor when the browser supports
+ * the CSS Custom Highlight API. The panel is editor chrome and is never saved into the document.
  *
  * Options:
  *   rate: 1              speaking rate (0.5 to 2)
@@ -39629,12 +40377,24 @@
  *   stop()               stops speech
  *   supported()          true when the browser has the Web Speech API
  *   voices()             [{ name, lang }] for the voices the browser reports
+ *   chunks(text)         the ordered sentence-sized pieces speak() would read
+ *   current()            the current chunk text, or ''
+ *   voice()              the selected voice name, or null for automatic
+ *   setVoice(name)       selects a voice by name or URI, or null for automatic
  *   rate()               the current speaking rate
  *   setRate(value)       changes the rate (0.5 to 2); returns the stored rate
  *   state()              'idle', 'speaking' or 'paused'
  */
 (function (AuroraDocs) {
   'use strict';
+
+  var MAX_CHUNK = 180;
+  var BLOCK = /^(ADDRESS|ARTICLE|ASIDE|BLOCKQUOTE|DD|DIV|DL|DT|FIGCAPTION|FIGURE|FOOTER|H[1-6]|HEADER|HR|LI|MAIN|NAV|OL|P|PRE|SECTION|TABLE|TBODY|TD|TFOOT|TH|THEAD|TR|UL)$/;
+  var SKIP = '.ad-watermark,script,style,textarea,button,[data-aurora-ui]';
+  var HIGHLIGHT_NAME = 'ad-tts-current';
+  // The browser speech engine is shared by every editor on the page. The active owner is the one
+  // instance whose queue controls it; a new speaker resets that owner before taking over.
+  var activeOwner = null;
 
   var strings = {
     en: {
@@ -39645,6 +40405,9 @@
       ttsResume: 'Resume',
       ttsStop: 'Stop',
       ttsRate: 'Speed',
+      ttsVoice: 'Voice',
+      ttsVoiceAuto: 'Automatic',
+      ttsCurrent: 'Now reading',
       ttsEmpty: 'There is no text to read.',
       ttsUnsupported: 'This browser has no speech engine.',
       ttsIdle: 'Ready',
@@ -39659,6 +40422,9 @@
       ttsResume: 'Weiter',
       ttsStop: 'Stopp',
       ttsRate: 'Tempo',
+      ttsVoice: 'Stimme',
+      ttsVoiceAuto: 'Automatisch',
+      ttsCurrent: 'Wird gerade gelesen',
       ttsEmpty: 'Es gibt keinen Text zum Vorlesen.',
       ttsUnsupported: 'Dieser Browser hat keine Sprachausgabe.',
       ttsIdle: 'Bereit',
@@ -39673,6 +40439,140 @@
     return Math.round(Math.max(0.5, Math.min(2, n)) * 100) / 100;
   }
 
+  function splitText(input) {
+    var text = String(input == null ? '' : input).replace(/\r\n?/g, '\n');
+    var chunks = [];
+    var start = 0;
+    while (start < text.length) {
+      while (start < text.length && text.charAt(start) === '\n') start++;
+      if (start >= text.length) break;
+      var end = text.indexOf('\n', start);
+      if (end < 0) end = text.length;
+      var pStart = start;
+      var pEnd = end;
+      while (pStart < pEnd && /\s/.test(text.charAt(pStart))) pStart++;
+      while (pEnd > pStart && /\s/.test(text.charAt(pEnd - 1))) pEnd--;
+      while (pStart < pEnd) {
+        while (pStart < pEnd && /\s/.test(text.charAt(pStart))) pStart++;
+        if (pStart >= pEnd) break;
+        if (pEnd - pStart <= MAX_CHUNK) {
+          var whole = text.slice(pStart, pEnd).trim();
+          if (whole) chunks.push(whole);
+          break;
+        }
+        var windowEnd = pStart + MAX_CHUNK;
+        var windowText = text.slice(pStart, windowEnd);
+        var rx = /[.!?]["'”’)\]]*\s+|[。！？]\s*/g;
+        var match;
+        var lastMatch = null;
+        while ((match = rx.exec(windowText))) lastMatch = match;
+        var cut = -1;
+        if (lastMatch) {
+          var sentenceCut = pStart + lastMatch.index + lastMatch[0].length;
+          if (sentenceCut > pStart + Math.floor(MAX_CHUNK * 0.25)) cut = sentenceCut;
+        }
+        if (cut < 0) {
+          for (var i = windowEnd - 1; i > pStart; i--) {
+            if (/\s/.test(text.charAt(i))) { cut = i + 1; break; }
+          }
+        }
+        if (cut <= pStart) cut = windowEnd;
+        var chunk = text.slice(pStart, cut).trim();
+        if (chunk) chunks.push(chunk);
+        pStart = cut;
+      }
+      start = end + 1;
+    }
+    return chunks;
+  }
+
+  /** Walk the editable (or a selection range) into one normalized text with a source map. */
+  function collectSource(root, range) {
+    var chars = [];
+    var map = [];
+    function lastChar() { return chars.length ? chars[chars.length - 1] : ''; }
+    function emit(ch, entry) {
+      if (ch === '\n') {
+        if (lastChar() === '' || lastChar() === '\n') return;
+        chars.push('\n');
+        map.push(entry || null);
+        return;
+      }
+      if (/\s/.test(ch)) {
+        if (lastChar() === '' || lastChar() === '\n' || lastChar() === ' ') return;
+        chars.push(' ');
+        map.push(entry || null);
+        return;
+      }
+      chars.push(ch);
+      map.push(entry || null);
+    }
+    function emitNewline() {
+      if (lastChar() !== '' && lastChar() !== '\n') {
+        chars.push('\n');
+        map.push(null);
+      }
+    }
+    function walk(node) {
+      if (node.nodeType === 3) {
+        var value = node.nodeValue || '';
+        var start = 0;
+        var end = value.length;
+        if (range) {
+          if (typeof range.intersectsNode === 'function' && !range.intersectsNode(node)) return;
+          if (node === range.startContainer) start = range.startOffset;
+          if (node === range.endContainer) end = range.endOffset;
+          if (end <= start) return;
+        }
+        for (var i = start; i < end; i++) {
+          var ch = value.charAt(i);
+          if (/\s/.test(ch)) emit(' ', { node: node, offset: i });
+          else emit(ch, { node: node, offset: i });
+        }
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      var tag = node.nodeName.toUpperCase();
+      if (node !== root && node.matches && node.matches(SKIP)) return;
+      if (tag === 'BR') { emitNewline(); return; }
+      var block = node !== root && BLOCK.test(tag);
+      if (block) emitNewline();
+      for (var child = node.firstChild; child; child = child.nextSibling) walk(child);
+      if (block) emitNewline();
+    }
+    walk(root);
+    var from = 0;
+    var to = chars.length;
+    while (from < to && /\s/.test(chars[from])) from++;
+    while (to > from && /\s/.test(chars[to - 1])) to--;
+    return { text: chars.slice(from, to).join(''), map: map.slice(from, to) };
+  }
+
+  function locateChunks(text, list) {
+    var out = [];
+    var cursor = 0;
+    for (var i = 0; i < list.length; i++) {
+      var at = text.indexOf(list[i], cursor);
+      if (at < 0) at = text.indexOf(list[i]);
+      if (at < 0) {
+        out.push(null);
+        continue;
+      }
+      out.push({ start: at, end: at + list[i].length });
+      cursor = at + list[i].length;
+    }
+    return out;
+  }
+
+  function clearHighlight() {
+    try {
+      if (typeof window !== 'undefined' && window.CSS && window.CSS.highlights
+        && typeof window.CSS.highlights.delete === 'function') {
+        window.CSS.highlights.delete(HIGHLIGHT_NAME);
+      }
+    } catch (e) { /* highlight support can be absent or partial */ }
+  }
+
   AuroraDocs.registerPlugin({
     name: 'text-to-speech',
     displayName: 'Text to speech',
@@ -39684,10 +40584,21 @@
       var speed = clampRate(cfg.rate, 1);
       var panel = null;
       var statusEl = null;
+      var currentEl = null;
       var pauseBtn = null;
       var rateSelect = null;
+      var voiceSelect = null;
       var stateName = 'idle';
       var utterance = null;
+      var queue = [];
+      var queueIndex = 0;
+      var runId = 0;
+      var activeChunk = '';
+      var source = null;
+      var sourceOffsets = [];
+      var selectedVoiceName = null;
+      var voiceListening = false;
+      var self = {};
 
       function synth() { return typeof window !== 'undefined' ? window.speechSynthesis : null; }
 
@@ -39695,6 +40606,140 @@
         var engine = synth();
         return !!(engine && typeof engine.speak === 'function'
           && typeof window.SpeechSynthesisUtterance !== 'undefined');
+      }
+
+      function editorLang() {
+        return String(ed.options.lang || 'en').toLowerCase();
+      }
+
+      function langTag() {
+        var lang = editorLang();
+        return lang.indexOf('de') === 0 ? 'de-DE' : lang.indexOf('en') === 0 ? 'en-US' : lang;
+      }
+
+      function rawVoices() {
+        var engine = synth();
+        var list = engine && typeof engine.getVoices === 'function' ? engine.getVoices() : [];
+        var out = [];
+        for (var i = 0; i < (list ? list.length : 0); i++) {
+          out.push({ name: list[i].name, lang: list[i].lang, voiceURI: list[i].voiceURI });
+        }
+        return out;
+      }
+
+      function voices() {
+        var list = rawVoices();
+        var out = [];
+        for (var i = 0; i < list.length; i++) out.push({ name: list[i].name, lang: list[i].lang });
+        return out;
+      }
+
+      function sortedVoices() {
+        var list = rawVoices();
+        var lang = editorLang();
+        var wrapped = [];
+        for (var i = 0; i < list.length; i++) {
+          wrapped.push({
+            voice: list[i],
+            index: i,
+            rank: String(list[i].lang || '').toLowerCase().indexOf(lang) === 0 ? 0 : 1
+          });
+        }
+        wrapped.sort(function (a, b) {
+          return a.rank !== b.rank ? a.rank - b.rank : a.index - b.index;
+        });
+        return wrapped.map(function (item) { return item.voice; });
+      }
+
+      function voiceOptionPairs() {
+        var list = sortedVoices();
+        var pairs = [['', t('ttsVoiceAuto')]];
+        var seen = false;
+        for (var i = 0; i < list.length; i++) {
+          pairs.push([list[i].name, list[i].name + (list[i].lang ? ' (' + list[i].lang + ')' : '')]);
+          if (selectedVoiceName && list[i].name === selectedVoiceName) seen = true;
+        }
+        if (selectedVoiceName && !seen) pairs.push([selectedVoiceName, selectedVoiceName]);
+        return pairs;
+      }
+
+      function fillVoiceSelect() {
+        if (!voiceSelect) return;
+        var value = selectedVoiceName || '';
+        while (voiceSelect.firstChild) voiceSelect.removeChild(voiceSelect.firstChild);
+        var pairs = voiceOptionPairs();
+        for (var i = 0; i < pairs.length; i++) {
+          var opt = document.createElement('option');
+          opt.value = pairs[i][0];
+          opt.textContent = pairs[i][1];
+          voiceSelect.appendChild(opt);
+        }
+        voiceSelect.value = value;
+      }
+
+      function voice() { return selectedVoiceName || null; }
+
+      function setVoice(name) {
+        if (name == null || String(name).trim() === '') {
+          selectedVoiceName = null;
+        } else {
+          var wanted = String(name).trim();
+          var list = rawVoices();
+          var found = null;
+          for (var i = 0; i < list.length; i++) {
+            if (list[i].name === wanted || list[i].voiceURI === wanted) { found = list[i]; break; }
+          }
+          selectedVoiceName = found ? found.name : wanted;
+        }
+        if (voiceSelect) fillVoiceSelect();
+        return selectedVoiceName;
+      }
+
+      function applyVoice(target, engine) {
+        var list = engine && typeof engine.getVoices === 'function' ? engine.getVoices() : [];
+        var chosen = null;
+        var i;
+        if (selectedVoiceName && list) {
+          for (i = 0; i < list.length; i++) {
+            if (list[i].name === selectedVoiceName || list[i].voiceURI === selectedVoiceName) {
+              chosen = list[i];
+              break;
+            }
+          }
+        }
+        if (!chosen && list) {
+          var lang = editorLang();
+          for (i = 0; i < list.length; i++) {
+            if (String(list[i].lang || '').toLowerCase().indexOf(lang) === 0) {
+              chosen = list[i];
+              break;
+            }
+          }
+        }
+        if (chosen) target.voice = chosen;
+      }
+
+      function winSelection() {
+        return typeof window.getSelection === 'function' ? window.getSelection() : null;
+      }
+
+      function selectionSource() {
+        var sel = winSelection();
+        if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+        var range = sel.getRangeAt(0);
+        if (range.commonAncestorContainer !== ed.editable
+          && !ed.editable.contains(range.commonAncestorContainer)) return null;
+        var collected = collectSource(ed.editable, range);
+        return collected.text ? collected : null;
+      }
+
+      function documentSource() {
+        var collected = collectSource(ed.editable, null);
+        if (!collected.text) {
+          var fallback = AuroraDocs.dialog.clean(ed.getText());
+          if (fallback) return { text: fallback, map: [] };
+        }
+        return collected;
       }
 
       function setState(next) {
@@ -39708,13 +40753,155 @@
         }
       }
 
+      function setCurrent(text) {
+        activeChunk = text || '';
+        if (currentEl) {
+          if (activeChunk) {
+            currentEl.textContent = t('ttsCurrent') + ': ' + activeChunk;
+            currentEl.hidden = false;
+          } else {
+            currentEl.textContent = '';
+            currentEl.hidden = true;
+          }
+        }
+      }
+
+      function rangeForSpan(span) {
+        if (!span || !source || !source.map || !source.map.length) return null;
+        var first = null;
+        var last = null;
+        for (var i = span.start; i < span.end; i++) {
+          var entry = source.map[i];
+          if (entry && entry.node && entry.node.parentNode) {
+            if (!first) first = entry;
+            last = entry;
+          }
+        }
+        if (!first || !last) return null;
+        try {
+          var firstText = first.node.nodeValue || '';
+          var lastText = last.node.nodeValue || '';
+          var startOffset = Math.min(first.offset, firstText.length);
+          var endOffset = Math.min(last.offset + 1, lastText.length);
+          if (endOffset <= startOffset && first.node === last.node) return null;
+          var range = document.createRange();
+          range.setStart(first.node, startOffset);
+          range.setEnd(last.node, endOffset);
+          return range;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function highlightChunk(run, index) {
+        clearHighlight();
+        if (run !== runId) return;
+        if (typeof window.Highlight === 'undefined' || !window.CSS || !window.CSS.highlights
+          || typeof window.CSS.highlights.set !== 'function') return;
+        var span = sourceOffsets[index];
+        var range = rangeForSpan(span);
+        if (!range) return;
+        try {
+          var highlight = new window.Highlight(range);
+          window.CSS.highlights.set(HIGHLIGHT_NAME, highlight);
+        } catch (e) { /* highlight support can be absent or partial */ }
+      }
+
+      function finish(run) {
+        if (run !== runId) return;
+        utterance = null;
+        queue = [];
+        queueIndex = 0;
+        source = null;
+        sourceOffsets = [];
+        clearHighlight();
+        setCurrent('');
+        setState('idle');
+        if (activeOwner === self) activeOwner = null;
+      }
+
+      function speakNext(run) {
+        if (run !== runId) return;
+        if (queueIndex >= queue.length) { finish(run); return; }
+        var engine = synth();
+        if (!engine) { finish(run); return; }
+        var text = queue[queueIndex];
+        setCurrent(text);
+        highlightChunk(run, queueIndex);
+        var item = new window.SpeechSynthesisUtterance(text);
+        item.rate = speed;
+        item.lang = langTag();
+        applyVoice(item, engine);
+        utterance = item;
+        item.onstart = function () {
+          if (run !== runId || utterance !== item) return;
+          setState('speaking');
+        };
+        item.onend = function () {
+          if (run !== runId || utterance !== item) return;
+          utterance = null;
+          queueIndex++;
+          if (queueIndex >= queue.length) { finish(run); return; }
+          speakNext(run);
+        };
+        item.onerror = function () {
+          if (run !== runId || utterance !== item) return;
+          finish(run);
+        };
+        setState('speaking');
+        try {
+          engine.speak(item);
+        } catch (e) {
+          finish(run);
+        }
+      }
+
+      function resetFromPeer() {
+        runId++;
+        utterance = null;
+        queue = [];
+        queueIndex = 0;
+        source = null;
+        sourceOffsets = [];
+        clearHighlight();
+        setCurrent('');
+        setState('idle');
+      }
+
+      self.resetFromPeer = resetFromPeer;
+
+      function voicesChanged() {
+        fillVoiceSelect();
+      }
+
+      function stopVoiceListener() {
+        if (!voiceListening) return;
+        voiceListening = false;
+        var engine = synth();
+        if (engine && typeof engine.removeEventListener === 'function') {
+          engine.removeEventListener('voiceschanged', voicesChanged);
+        }
+      }
+
+      function startVoiceListener() {
+        if (voiceListening) return;
+        var engine = synth();
+        if (engine && typeof engine.addEventListener === 'function') {
+          voiceListening = true;
+          engine.addEventListener('voiceschanged', voicesChanged);
+        }
+      }
+
       function close() {
         stop();
+        stopVoiceListener();
         if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
         panel = null;
         statusEl = null;
+        currentEl = null;
         pauseBtn = null;
         rateSelect = null;
+        voiceSelect = null;
         return false;
       }
 
@@ -39754,6 +40941,14 @@
         rateSelect.addEventListener('change', function () { setRate(rateSelect.value); });
         label.appendChild(rateSelect);
         row.appendChild(label);
+
+        var voiceLabel = document.createElement('label');
+        voiceLabel.textContent = ' ' + t('ttsVoice') + ' ';
+        voiceSelect = kit.select([['', t('ttsVoiceAuto')]], { 'aria-label': t('ttsVoice') }, '');
+        fillVoiceSelect();
+        voiceSelect.addEventListener('change', function () { setVoice(voiceSelect.value); });
+        voiceLabel.appendChild(voiceSelect);
+        row.appendChild(voiceLabel);
         panel.appendChild(row);
 
         statusEl = document.createElement('span');
@@ -39761,28 +40956,28 @@
         statusEl.setAttribute('role', 'status');
         statusEl.setAttribute('style', 'display:inline-block;margin-left:10px;color:#555555;');
         panel.appendChild(statusEl);
+
+        currentEl = document.createElement('div');
+        currentEl.className = 'ad-tts-current';
+        currentEl.setAttribute('aria-label', t('ttsCurrent'));
+        currentEl.setAttribute('style', 'margin-top:6px;color:#333333;');
+        currentEl.hidden = true;
+        panel.appendChild(currentEl);
+
         ed.root.appendChild(panel);
-        setState('idle');
+        startVoiceListener();
+        setState(stateName);
+        if (activeChunk) {
+          currentEl.textContent = t('ttsCurrent') + ': ' + activeChunk;
+          currentEl.hidden = false;
+        }
         return true;
       }
 
-      function readText() {
-        var sel = window.getSelection && window.getSelection();
-        if (sel && !sel.isCollapsed && ed.editable.contains(sel.anchorNode)) {
-          var picked = String(sel.toString() || '').trim();
-          if (picked) return picked;
-        }
-        return AuroraDocs.dialog.clean(ed.getText());
-      }
-
-      function voices() {
-        var engine = synth();
-        var list = engine && typeof engine.getVoices === 'function' ? engine.getVoices() : [];
-        var out = [];
-        for (var i = 0; i < (list ? list.length : 0); i++) {
-          out.push({ name: list[i].name, lang: list[i].lang });
-        }
-        return out;
+      function readSource() {
+        var picked = selectionSource();
+        if (picked) return picked;
+        return documentSource();
       }
 
       function speak(text) {
@@ -39790,31 +40985,38 @@
           ed.notify(t('ttsUnsupported'), 'error');
           return false;
         }
-        var value = text != null ? String(text).trim() : readText();
-        if (!value) {
+        var explicit = text != null;
+        var value = explicit ? String(text).trim() : '';
+        if (explicit && !value) {
           ed.notify(t('ttsEmpty'), 'error');
           return false;
         }
-        var engine = synth();
-        engine.cancel();
-        var lang = String(ed.options.lang || 'en').toLowerCase();
-        var tag = lang.indexOf('de') === 0 ? 'de-DE' : lang.indexOf('en') === 0 ? 'en-US' : lang;
-        utterance = new window.SpeechSynthesisUtterance(value);
-        utterance.rate = speed;
-        utterance.lang = tag;
-        var all = typeof engine.getVoices === 'function' ? engine.getVoices() : [];
-        for (var i = 0; i < (all ? all.length : 0); i++) {
-          if (String(all[i].lang || '').toLowerCase().indexOf(lang.toLowerCase()) === 0) {
-            utterance.voice = all[i];
-            break;
+        var picked = null;
+        if (!explicit) {
+          picked = readSource();
+          if (!picked || !picked.text.trim()) {
+            ed.notify(t('ttsEmpty'), 'error');
+            return false;
           }
+          value = picked.text;
         }
-        var mine = utterance;
-        utterance.onstart = function () { if (utterance === mine) setState('speaking'); };
-        utterance.onend = function () { if (utterance === mine) { utterance = null; setState('idle'); } };
-        utterance.onerror = function () { if (utterance === mine) { utterance = null; setState('idle'); } };
-        setState('speaking');
-        engine.speak(utterance);
+        var list = splitText(value);
+        if (!list.length) {
+          ed.notify(t('ttsEmpty'), 'error');
+          return false;
+        }
+        if (activeOwner && activeOwner !== self) activeOwner.resetFromPeer();
+        var engine = synth();
+        if (engine && typeof engine.cancel === 'function') engine.cancel();
+        runId++;
+        var myRun = runId;
+        activeOwner = self;
+        queue = list;
+        queueIndex = 0;
+        utterance = null;
+        source = picked ? { text: picked.text, map: picked.map } : null;
+        sourceOffsets = source ? locateChunks(source.text, list) : [];
+        speakNext(myRun);
         return true;
       }
 
@@ -39835,10 +41037,20 @@
       }
 
       function stop() {
-        var engine = synth();
+        var hadSpeech = activeOwner === self || !!utterance || queue.length > 0;
+        if (!hadSpeech) return true;
+        runId++;
         utterance = null;
+        queue = [];
+        queueIndex = 0;
+        source = null;
+        sourceOffsets = [];
+        clearHighlight();
+        setCurrent('');
+        var engine = synth();
         if (engine && typeof engine.cancel === 'function') engine.cancel();
         setState('idle');
+        if (activeOwner === self) activeOwner = null;
         return true;
       }
 
@@ -39865,6 +41077,10 @@
         stop: stop,
         supported: supported,
         voices: voices,
+        chunks: splitText,
+        current: function () { return activeChunk; },
+        voice: voice,
+        setVoice: setVoice,
         rate: function () { return speed; },
         setRate: setRate,
         state: function () { return stateName; }
@@ -39884,15 +41100,19 @@
  *     <div class="ad-signoff-line" style="width:240px;max-width:100%;height:1px;border:1px solid #333333;…"></div>
  *     <p class="ad-signoff-name" style="…">Ada Lovelace</p>
  *     <p class="ad-signoff-role" style="…">Lead engineer</p>
- *     <p class="ad-signoff-date" style="…">21 December 2026</p>
+ *     <time class="ad-signoff-date" datetime="2026-12-21" style="…">21 December 2026</time>
  *     <p class="ad-signoff-note" style="…">Signed for the release.</p>
  *   </div>
+ *
+ * An ISO date YYYY-MM-DD is shown in the editor language and kept in datetime. Free text stays
+ * as written and carries no datetime.
  *
  * Options: none.
  *
  * Public API (editor.getPlugin('sign-off')):
  *   insert(fields)     inserts a block at the caret; fields: { name, role, date, note };
  *                      name is required; returns the element or null
+ *   edit(target?)      opens an existing .ad-signoff in the dialog; the one at the caret by default
  */
 (function (AuroraDocs) {
   'use strict';
@@ -39901,28 +41121,36 @@
     en: {
       signOff: 'Sign-off',
       signOffTitle: 'Insert sign-off block',
+      signOffEditTitle: 'Edit sign-off block',
       signOffName: 'Name',
       signOffRole: 'Role or title',
       signOffDate: 'Date',
       signOffNote: 'Note (optional)',
       signOffHint: 'The name is required. The other fields are optional.',
-      signOffDateHint: 'For example: 21 December 2026',
+      signOffDateHint: 'Use YYYY-MM-DD for a dated block, or type a date as text.',
       signOffInsert: 'Insert sign-off',
       signOffInserted: 'Sign-off block inserted',
-      signOffAsk: 'Enter a name for the sign-off.'
+      signOffUpdate: 'Save changes',
+      signOffUpdated: 'Sign-off block updated',
+      signOffAsk: 'Enter a name for the sign-off.',
+      signOffNotFound: 'There is no sign-off block here to edit.'
     },
     de: {
       signOff: 'Unterschriftsblock',
       signOffTitle: 'Unterschriftsblock einfügen',
+      signOffEditTitle: 'Unterschriftsblock bearbeiten',
       signOffName: 'Name',
       signOffRole: 'Funktion oder Titel',
       signOffDate: 'Datum',
       signOffNote: 'Notiz (optional)',
       signOffHint: 'Der Name ist erforderlich. Die anderen Felder sind optional.',
-      signOffDateHint: 'Zum Beispiel: 21. Dezember 2026',
+      signOffDateHint: 'JJJJ-MM-TT für ein Datum mit Zeitangabe verwenden oder das Datum als Text eingeben.',
       signOffInsert: 'Unterschriftsblock einfügen',
       signOffInserted: 'Unterschriftsblock eingefügt',
-      signOffAsk: 'Bitte einen Namen für den Unterschriftsblock eingeben.'
+      signOffUpdate: 'Änderungen speichern',
+      signOffUpdated: 'Unterschriftsblock aktualisiert',
+      signOffAsk: 'Bitte einen Namen für den Unterschriftsblock eingeben.',
+      signOffNotFound: 'Hier gibt es keinen Unterschriftsblock zum Bearbeiten.'
     }
   };
 
@@ -39934,6 +41162,43 @@
     return p;
   }
 
+  function isoParts(value) {
+    var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value == null ? '' : value).trim());
+    if (!match) return null;
+    var year = Number(match[1]);
+    var month = Number(match[2]);
+    var day = Number(match[3]);
+    var date = new Date(Date.UTC(year, month - 1, day));
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+    return { iso: match[0], date: date };
+  }
+
+  function localeFor(lang) {
+    var value = String(lang || 'en').toLowerCase();
+    if (value.indexOf('en') === 0) return 'en-GB';
+    if (value.indexOf('de') === 0) return 'de-DE';
+    return String(lang || 'en');
+  }
+
+  function formatDate(value, lang) {
+    var parsed = isoParts(value);
+    if (!parsed) return null;
+    try {
+      return new Intl.DateTimeFormat(localeFor(lang), {
+        day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'
+      }).format(parsed.date);
+    } catch (e) {
+      return parsed.iso;
+    }
+  }
+
+  function todayISO() {
+    var now = new Date();
+    var month = now.getMonth() + 1;
+    var day = now.getDate();
+    return now.getFullYear() + '-' + (month < 10 ? '0' : '') + month + '-' + (day < 10 ? '0' : '') + day;
+  }
+
   AuroraDocs.registerPlugin({
     name: 'sign-off',
     displayName: 'Sign-off block',
@@ -39943,13 +41208,26 @@
       var t = ed.t.bind(ed);
       var clean = AuroraDocs.dialog.clean;
 
-      function insert(fields) {
+      function dateElement(value) {
+        var raw = clean(value, 80);
+        if (!raw) return null;
+        var time = document.createElement('time');
+        time.className = 'ad-signoff-date';
+        time.setAttribute('style', 'margin:0;color:#555555;font-size:13px;display:block;');
+        var display = formatDate(raw, ed.options.lang);
+        if (display) {
+          time.setAttribute('datetime', raw);
+          time.textContent = display;
+        } else {
+          time.textContent = raw;
+        }
+        return time;
+      }
+
+      function createBox(fields) {
         var data = fields && typeof fields === 'object' ? fields : {};
         var name = clean(data.name, 120);
-        if (!name) {
-          ed.notify(t('signOffAsk'), 'error');
-          return null;
-        }
+        if (!name) return null;
         var box = document.createElement('div');
         box.classList.add('ad-signoff');
         box.setAttribute('style', 'margin:16px 0;padding:12px 14px;border:1px solid #d0d5dd;background-color:#ffffff;max-width:360px;');
@@ -39960,43 +41238,142 @@
         box.appendChild(paragraph('ad-signoff-name', 'margin:0 0 2px;font-weight:700;font-size:16px;', name));
         var role = clean(data.role, 120);
         if (role) box.appendChild(paragraph('ad-signoff-role', 'margin:0 0 2px;color:#555555;', role));
-        var date = clean(data.date, 80);
-        if (date) box.appendChild(paragraph('ad-signoff-date', 'margin:0;color:#555555;font-size:13px;', date));
+        var date = dateElement(data.date);
+        if (date) box.appendChild(date);
         var note = clean(data.note, 500);
         if (note) box.appendChild(paragraph('ad-signoff-note', 'margin:8px 0 0;font-size:13px;', note));
+        return box;
+      }
+
+      function insert(fields) {
+        var box = createBox(fields);
+        if (!box) {
+          ed.notify(t('signOffAsk'), 'error');
+          return null;
+        }
         if (ed._restoreRange) ed._restoreRange();
         ed.insertHTML(box.outerHTML);
         ed.notify(t('signOffInserted'), 'ok', 1500);
         return box;
       }
 
-      ed.registerModal('sign-off', function (api) {
+      function dataOf(box) {
+        if (!box || !box.classList || !box.classList.contains('ad-signoff')) return null;
+        var nameEl = box.querySelector('.ad-signoff-name');
+        var roleEl = box.querySelector('.ad-signoff-role');
+        var dateEl = box.querySelector('.ad-signoff-date');
+        var noteEl = box.querySelector('.ad-signoff-note');
+        return {
+          name: nameEl ? String(nameEl.textContent || '').trim() : '',
+          role: roleEl ? String(roleEl.textContent || '').trim() : '',
+          date: dateEl ? String(dateEl.getAttribute('datetime') || dateEl.textContent || '').trim() : '',
+          note: noteEl ? String(noteEl.textContent || '').trim() : ''
+        };
+      }
+
+      function signOffAt(node) {
+        if (!node) return null;
+        if (node.nodeType === 3) node = node.parentNode;
+        var box = node && node.closest ? node.closest('.ad-signoff') : null;
+        return box && ed.editable.contains(box) ? box : null;
+      }
+
+      function signOffAtCaret(editor) {
+        var target = editor || ed;
+        var range = target._currentRange ? target._currentRange() : null;
+        if (!range) return null;
+        var found = signOffAt(range.startContainer) || signOffAt(range.endContainer);
+        if (found) return found;
+        if (range.collapsed) return null;
+        var common = range.commonAncestorContainer;
+        if (common && common.nodeType === 3) common = common.parentNode;
+        var inside = common && common.nodeType === 1 && common.querySelector
+          ? common.querySelector('.ad-signoff') : null;
+        return inside && ed.editable.contains(inside) ? inside : null;
+      }
+
+      function openDialog(target) {
+        if (target) ed.openModal('sign-off', { title: 'signOffEditTitle', target: target });
+        else ed.openModal('sign-off', { title: 'signOffTitle' });
+      }
+
+      function edit(target) {
+        var box = target || signOffAtCaret(ed);
+        if (!box || !ed.editable.contains(box)) {
+          ed.notify(t('signOffNotFound'), 'error');
+          return false;
+        }
+        openDialog(box);
+        return true;
+      }
+
+      function replace(target, fields) {
+        var box = createBox(fields);
+        if (!box) {
+          ed.notify(t('signOffAsk'), 'error');
+          return null;
+        }
+        if (ed._pushHistory) ed._pushHistory();
+        if (target && target.parentNode && ed.editable.contains(target)) {
+          target.parentNode.replaceChild(box, target);
+        } else {
+          if (ed._restoreRange) ed._restoreRange();
+          ed.insertHTML(box.outerHTML);
+          ed.notify(t('signOffInserted'), 'ok', 1500);
+          return box;
+        }
+        ed.afterEdit();
+        ed.notify(t('signOffUpdated'), 'ok', 1500);
+        return box;
+      }
+
+      ed.registerModal('sign-off', function (api, opts) {
         var kit = AuroraDocs.dialog;
-        var name = kit.input('text', undefined, { 'aria-label': t('signOffName') });
-        var role = kit.input('text', undefined, { 'aria-label': t('signOffRole') });
-        var date = kit.input('text', undefined, { 'aria-label': t('signOffDate'), placeholder: t('signOffDateHint') });
-        var note = kit.input('text', undefined, { 'aria-label': t('signOffNote') });
+        var target = opts && opts.target && ed.editable.contains(opts.target) ? opts.target : null;
+        var initial = target ? dataOf(target) : null;
+        var name = kit.input('text', initial ? initial.name : undefined, { 'aria-label': t('signOffName') });
+        var role = kit.input('text', initial ? initial.role : undefined, { 'aria-label': t('signOffRole') });
+        var date = kit.input('text', initial ? initial.date : todayISO(), {
+          'aria-label': t('signOffDate'), placeholder: t('signOffDateHint')
+        });
+        var note = kit.input('text', initial ? initial.note : undefined, { 'aria-label': t('signOffNote') });
         var hint = kit.hint(t('signOffHint'));
         api.body.appendChild(kit.field(t('signOffName'), name));
         api.body.appendChild(hint);
         api.body.appendChild(kit.field(t('signOffRole'), role));
         api.body.appendChild(kit.field(t('signOffDate'), date));
         api.body.appendChild(kit.field(t('signOffNote'), note));
-        kit.foot(api, t('signOffInsert'), function () {
+        kit.foot(api, target ? t('signOffUpdate') : t('signOffInsert'), function () {
           if (!name.value.trim()) { ed.notify(t('signOffAsk'), 'error'); name.focus(); return; }
           var fields = { name: name.value, role: role.value, date: date.value, note: note.value };
           api.close();
-          insert(fields);
+          if (target && ed.editable.contains(target)) replace(target, fields);
+          else insert(fields);
         });
         kit.focus(name);
       });
 
-      ed.addCommand({
-        name: 'signOff', group: 'insert', type: 'button', label: 'signOff', icon: 'document-properties',
-        run: function () { ed.openModal('sign-off', { title: 'signOffTitle' }); }
+      function onDblClick(event) {
+        var box = signOffAt(event.target);
+        if (!box) return;
+        event.preventDefault();
+        openDialog(box);
+      }
+      ed.editable.addEventListener('dblclick', onDblClick);
+      ed.on('destroy', function () {
+        ed.editable.removeEventListener('dblclick', onDblClick);
       });
 
-      return { insert: insert };
+      ed.addCommand({
+        name: 'signOff', group: 'insert', type: 'button', label: 'signOff', icon: 'document-properties',
+        run: function (editor) {
+          var target = signOffAtCaret(editor || ed);
+          if (target) openDialog(target);
+          else openDialog(null);
+        }
+      });
+
+      return { insert: insert, edit: edit };
     }
   });
 })(window.AuroraDocs);
@@ -40048,7 +41425,9 @@
       toaMarked: 'Marked {count} uses',
       toaNone: 'There are no authorities to list.',
       toaBuilt: 'Table of authorities built',
-      toaCount: '({count})'
+      toaCount: '({count})',
+      toaStale: 'The document changed since this table was built. Rebuild it to update the list.',
+      toaRebuild: 'Rebuild table'
     },
     de: {
       tableOfAuthorities: 'Fundstellenverzeichnis',
@@ -40064,7 +41443,9 @@
       toaMarked: '{count} Fundstellen markiert',
       toaNone: 'Es gibt keine Fundstellen zum Auflisten.',
       toaBuilt: 'Fundstellenverzeichnis erstellt',
-      toaCount: '({count})'
+      toaCount: '({count})',
+      toaStale: 'Das Dokument wurde geändert, seit dieses Verzeichnis erstellt wurde. Erstellen Sie es neu, um die Liste zu aktualisieren.',
+      toaRebuild: 'Verzeichnis neu erstellen'
     }
   };
 
@@ -40319,6 +41700,23 @@
         listBox.setAttribute('role', 'status');
         api.body.appendChild(listBox);
 
+        var staleBox = kit.hint(t('toaStale'));
+        staleBox.className += ' ad-toa-stale';
+        staleBox.setAttribute('role', 'status');
+        staleBox.style.display = 'none';
+        api.body.appendChild(staleBox);
+
+        var rebuildBtn = kit.button('secondary', t('toaRebuild'));
+        rebuildBtn.style.display = 'none';
+        api.body.appendChild(rebuildBtn);
+
+        function refreshStale() {
+          var show = !!listEl() && stale();
+          staleBox.style.display = show ? '' : 'none';
+          rebuildBtn.style.display = show ? '' : 'none';
+          rebuildBtn.disabled = !show;
+        }
+
         function paint() {
           while (listBox.firstChild) listBox.removeChild(listBox.firstChild);
           var list = entries();
@@ -40326,16 +41724,17 @@
             var empty = document.createElement('p');
             empty.textContent = t('toaEmpty');
             listBox.appendChild(empty);
-            return;
+          } else {
+            var ul = document.createElement('ul');
+            ul.setAttribute('style', 'margin:6px 0;padding-left:20px;');
+            list.forEach(function (entry) {
+              var li = document.createElement('li');
+              li.textContent = entry.authority + ' (' + entry.count + ')';
+              ul.appendChild(li);
+            });
+            listBox.appendChild(ul);
           }
-          var ul = document.createElement('ul');
-          ul.setAttribute('style', 'margin:6px 0;padding-left:20px;');
-          list.forEach(function (entry) {
-            var li = document.createElement('li');
-            li.textContent = entry.authority + ' (' + entry.count + ')';
-            ul.appendChild(li);
-          });
-          listBox.appendChild(ul);
+          refreshStale();
         }
         paint();
 
@@ -40346,6 +41745,11 @@
           paint();
         });
         api.body.appendChild(markBtn);
+
+        rebuildBtn.addEventListener('click', function () {
+          build();
+          paint();
+        });
 
         kit.foot(api, t('toaBuild'), function () {
           api.close();
