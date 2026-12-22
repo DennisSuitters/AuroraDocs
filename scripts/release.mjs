@@ -63,6 +63,7 @@ if (dryRun) {
 if (!skipChecks) {
   console.log('\nchecking the build inputs...');
   execFileSync(process.execPath, [path.join(ROOT, 'build-sanitize.js'), '--check'], { stdio: 'inherit', cwd: ROOT });
+  execFileSync(process.execPath, [path.join(ROOT, 'build-watermark-css.mjs'), '--check'], { stdio: 'inherit', cwd: ROOT });
   execFileSync(process.execPath, [path.join(ROOT, 'build-min.mjs'), '--check'], { stdio: 'inherit', cwd: ROOT });
 }
 

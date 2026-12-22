@@ -84,7 +84,9 @@
         "dir",
         "lang",
         "aria-label",
-        "aria-describedby"
+        "aria-describedby",
+        "aria-hidden",
+        "contenteditable"
       ],
       "a": [
         "href",
@@ -481,6 +483,14 @@
       }
       // The conditional selector decides behaviour later, so pin it to a field name and value.
       if (an === 'data-ad-show-if' && !safeShowIf(attr.value)) {
+        el.removeAttribute(attr.name);
+        return;
+      }
+      if (an === 'contenteditable' && String(attr.value).toLowerCase() !== 'false') {
+        el.removeAttribute(attr.name);
+        return;
+      }
+      if (an === 'aria-hidden' && !/^(true|false)$/i.test(String(attr.value).trim())) {
         el.removeAttribute(attr.name);
         return;
       }

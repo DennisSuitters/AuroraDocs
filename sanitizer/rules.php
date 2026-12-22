@@ -77,6 +77,8 @@ return array(
             "lang",
             "aria-label",
             "aria-describedby",
+            "aria-hidden",
+            "contenteditable",
         ),
         "a" => array(
             "href",

@@ -17,7 +17,6 @@
   'use strict';
 
   var CJK = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]/g;
-  var BLOCKS = /^(ADDRESS|ARTICLE|ASIDE|BLOCKQUOTE|DD|DIV|DL|DT|FIGCAPTION|FIGURE|FOOTER|H[1-6]|HEADER|HR|LI|MAIN|NAV|OL|P|PRE|SECTION|TABLE|TBODY|TD|TFOOT|TH|THEAD|TR|UL)$/;
 
   var strings = {
     en: {
@@ -35,7 +34,7 @@
   };
 
   function countWords(text) {
-    var value = String(text || '').trim();
+    var value = AuroraDocs.dialog.trim(text);
     if (!value) return 0;
     var cjk = (value.match(CJK) || []).length;
     var rest = value.replace(CJK, ' ');
@@ -67,43 +66,27 @@
       var timer = null;
 
       function matchesStop(el) {
-        if (!stopAt || !el || el.nodeType !== 1) return false;
+        if (!stopAt || !(el && el.nodeType === 1)) return false;
         try { return !!el.matches && el.matches(stopAt); } catch (e) { return false; }
       }
 
       function skippedNode(el) {
-        if (!el || el.nodeType !== 1) return false;
+        if (!(el && el.nodeType === 1)) return false;
         var name = el.nodeName;
         if (name === 'SCRIPT' || name === 'STYLE') return true;
         if (el.classList && el.classList.contains('ad-watermark')) return true;
         try { return !!(el.matches && el.matches('[data-aurora-ui]')); } catch (e) { return false; }
       }
 
-      function walk(node, out) {
-        if (!node) return true;
-        if (node.nodeType === 3) {
-          out.push(node.nodeValue || '');
-          return true;
-        }
-        if (node.nodeType !== 1) return true;
-        if (skippedNode(node)) return true;
-        if (node.nodeName === 'BR') {
-          out.push('\n');
-          return true;
-        }
-        if (matchesStop(node)) return false;
-        var child = node.firstChild;
-        while (child) {
-          if (!walk(child, out)) return false;
-          child = child.nextSibling;
-        }
-        if (BLOCKS.test(node.nodeName)) out.push(' ');
-        return true;
-      }
-
       function text() {
         var parts = [];
-        walk(ed.editable, parts);
+        AuroraDocs.walkText(ed.editable, {
+          skip: skippedNode,
+          stop: matchesStop,
+          text: function (node, start, end) { parts.push((node.nodeValue || '').slice(start, end)); },
+          br: function () { parts.push('\n'); },
+          block: function (node, edge) { if (edge === 'end') parts.push(' '); }
+        });
         return parts.join('');
       }
 
@@ -146,10 +129,8 @@
 
       function show() {
         if (!badge) {
-          badge = document.createElement('div');
-          badge.className = 'ad-reading-time';
+          badge = AuroraDocs.make('div', { class: 'ad-reading-time', role: 'status' });
           badge.setAttribute('style', 'padding:6px 12px;font-size:12px;color:#555555;text-align:right;border:1px solid #e3e6ea;background-color:#ffffff;');
-          badge.setAttribute('role', 'status');
           refresh();
           ed.root.appendChild(badge);
         }

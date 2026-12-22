@@ -35,6 +35,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 (function (AuroraDocs) {
   'use strict';
 
+  var D = AuroraDocs.dialog;
   var MAX_BYTES = 367;
   var BLOCKS = {
     1: {
@@ -629,7 +630,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         img.setAttribute('loading', 'lazy');
         img.setAttribute('decoding', 'async');
         figure.appendChild(img);
-        var caption = opts.caption === undefined ? '' : String(opts.caption).trim().slice(0, 200);
+        var caption = D.trim(opts.caption).slice(0, 200);
         if (caption) {
           var cap = document.createElement('figcaption');
           cap.textContent = caption;
@@ -639,7 +640,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       }
 
       function insert(text, options) {
-        var value = String(text == null ? '' : text).trim();
+        var value = D.trim(text);
         if (!value) return null;
         var opts = options && typeof options === 'object' ? options : {};
         var level = normaliseLevel(opts.level);
@@ -649,17 +650,13 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         if (bytes.length > maxLengthFor(level, nonAscii)) return null;
         var figure = buildFigure(value, opts);
         if (ed._restoreRange) ed._restoreRange();
-        ed.insertHTML(figure.outerHTML);
+        ed.insertNode(figure);
         ed.notify(t('qrInserted'), 'ok', 1500);
         return figure;
       }
 
       function findFigure(node) {
-        var el = node;
-        if (el && el.nodeType !== 1) el = el.parentElement;
-        if (!el || !el.closest) return null;
-        var fig = el.closest('.ad-qr');
-        return fig && ed.editable.contains(fig) ? fig : null;
+        return D.at(ed.editable, '.ad-qr', node);
       }
 
       function figureAtCaret() {
@@ -684,14 +681,15 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         var cap = fig.querySelector('figcaption');
         var width = img ? parseInt(img.getAttribute('width'), 10) : 220;
         return {
-          text: String(text == null ? '' : text),
+          text: D.text(text),
           level: normaliseLevel(level),
-          caption: cap ? String(cap.textContent || '') : '',
+          caption: cap ? D.text(cap.textContent) : '',
           size: isFinite(width) && width > 0 ? width : 220
         };
       }
 
       function replaceFigure(oldFigure, figure) {
+        if (!oldFigure || findFigure(oldFigure) !== oldFigure || !ed.editable.contains(oldFigure)) return null;
         if (ed._pushHistory) ed._pushHistory();
         oldFigure.parentNode.replaceChild(figure, oldFigure);
         ed.afterEdit();
@@ -710,9 +708,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       }
 
       ed.registerModal('qr-code', function (api, opts) {
-        var kit = AuroraDocs.dialog;
-        var oldFigure = opts && opts.figure && opts.figure.parentNode && ed.editable.contains(opts.figure)
-          ? opts.figure : null;
+        var kit = D;
+        var oldFigure = opts && opts.figure ? findFigure(opts.figure) : null;
         var initial = oldFigure ? readFigure(oldFigure) : null;
         var selected = window.getSelection && window.getSelection();
         var picked = !initial && selected && !selected.isCollapsed && ed.editable.contains(selected.anchorNode)
@@ -757,22 +754,13 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           var figure = buildFigure(value, {
             caption: caption.value, size: Number(size.value), level: chosen
           });
-          if (oldFigure) replaceFigure(oldFigure, figure);
-          else insert(value, { caption: caption.value, size: Number(size.value), level: chosen });
+          var replaced = oldFigure ? replaceFigure(oldFigure, figure) : null;
+          if (!replaced) insert(value, { caption: caption.value, size: Number(size.value), level: chosen });
         });
         kit.focus(data);
       });
 
-      function onDoubleClick(event) {
-        var fig = findFigure(event.target);
-        if (!fig) return;
-        event.preventDefault();
-        edit(fig);
-      }
-      ed.editable.addEventListener('dblclick', onDoubleClick);
-      ed.on('destroy', function () {
-        ed.editable.removeEventListener('dblclick', onDoubleClick);
-      });
+      D.dblclick(ed, '.ad-qr', edit);
 
       ed.addCommand({
         name: 'qrCode', group: 'insert', type: 'button', label: 'qrCode', icon: 'link',

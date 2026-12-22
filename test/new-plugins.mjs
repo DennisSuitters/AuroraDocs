@@ -201,6 +201,64 @@ try {
       && watermarkEdges.dataAfterExternal.text === 'LIVE' && watermarkEdges.dataAfterFinalLoad === null,
     JSON.stringify(watermarkEdges));
 
+  const watermarkLimits = await p.evaluate(() => {
+    const ed = window.ed;
+    const api = ed.getPlugin('watermark');
+    ed.setHTML('<p>Color page.</p>');
+    const setColor = api.set('DRAFT', { color: '#aa0000' });
+    const liveColor = api.get();
+    const dataColor = ed.getData('watermark');
+    ed.afterEdit();
+    const afterEdit = ed.getData('watermark');
+    const big = 'data:image/png;base64,' + 'A'.repeat(2 * 1024 * 1024);
+    const accepted = api.set('', { image: big });
+    const tooBig = api.set('DRAFT', { image: 'data:image/png;base64,' + 'A'.repeat(3 * 1024 * 1024) });
+    api.clear();
+    ed.setHTML('<p>Clean text.</p>');
+    return {
+      setColor: setColor && setColor.color,
+      liveColor: liveColor && liveColor.color,
+      dataColor: dataColor && dataColor.color,
+      afterEditColor: afterEdit && afterEdit.color,
+      acceptedImage: !!(accepted && accepted.image && accepted.image.length > 2 * 1024 * 1024),
+      tooBigRejected: !!(tooBig && tooBig.image === null && tooBig.text === 'DRAFT')
+    };
+  });
+  check('watermark normalises colour state and keeps encoded image size separate from raw size',
+    watermarkLimits.setColor === 'rgb(170, 0, 0)'
+      && watermarkLimits.setColor === watermarkLimits.liveColor
+      && watermarkLimits.setColor === watermarkLimits.dataColor
+      && watermarkLimits.setColor === watermarkLimits.afterEditColor
+      && watermarkLimits.acceptedImage && watermarkLimits.tooBigRejected,
+    JSON.stringify(watermarkLimits));
+
+  const watermarkSanitize = await p.evaluate(() => {
+    const ed = window.ed;
+    const api = ed.getPlugin('watermark');
+    ed.setHTML('<p>Marked page.</p>');
+    api.set('DRAFT', { repeat: true });
+    const clean = AuroraDocs.sanitize(ed.getHTML());
+    const tpl = document.createElement('template');
+    tpl.innerHTML = clean;
+    const mark = tpl.content.querySelector('.ad-watermark');
+    const bad = AuroraDocs.sanitize('<div class="ad-watermark" contenteditable="true" aria-hidden="maybe">x</div>');
+    ed.setHTML(clean);
+    const live = ed.editable.querySelector('.ad-watermark');
+    return {
+      cleanEditable: mark && mark.getAttribute('contenteditable'),
+      cleanHidden: mark && mark.getAttribute('aria-hidden'),
+      badStripped: !/contenteditable|aria-hidden/.test(bad),
+      liveEditable: live && live.getAttribute('contenteditable'),
+      liveHidden: live && live.getAttribute('aria-hidden'),
+      liveText: api.get() && api.get().text
+    };
+  });
+  check('watermark attributes survive browser sanitizing and reload',
+    watermarkSanitize.cleanEditable === 'false' && watermarkSanitize.cleanHidden === 'true'
+      && watermarkSanitize.badStripped && watermarkSanitize.liveEditable === 'false'
+      && watermarkSanitize.liveHidden === 'true' && watermarkSanitize.liveText === 'DRAFT',
+    JSON.stringify(watermarkSanitize));
+
   // 2. QR code.
   const qr = await p.evaluate(() => {
     const ed = window.ed;
@@ -243,6 +301,8 @@ try {
       pathLen: pathMatch ? pathMatch[1].length : 0, longRun,
       levels, highSvgHead: highSvg.slice(0, 40), highDiffers: highSvg !== svg,
       figure: !!figure, figureClass: figure && figure.className,
+      figureConnected: !!(figure && figure.isConnected),
+      figureLive: !!(figure && img && figure === img.closest('.ad-qr')),
       img: !!img, alt: img && img.alt, width: img && img.getAttribute('width'),
       source: img && img.src.slice(0, 26), decodedSvg: decoded.slice(0, 20),
       dataText: figure && figure.getAttribute('data-ad-qr'), dataLevel: figure && figure.getAttribute('data-ad-qr-level'),
@@ -260,6 +320,7 @@ try {
     JSON.stringify(qr));
   check('QR data URL and insert produce a saved picture with alt text',
     qr.urlHead === 'data:image/svg+xml;base64,' && qr.figure && qr.figureClass === 'ad-qr'
+      && qr.figureConnected && qr.figureLive
       && qr.img && qr.alt === 'QR code for https://example.com/page' && qr.width === '180'
       && qr.source === 'data:image/svg+xml;base64,' && qr.decodedSvg.startsWith('<svg')
       && qr.dataText === 'https://example.com/page' && qr.dataLevel === 'L'
@@ -377,6 +438,8 @@ try {
     const max = ed.editable.querySelectorAll('.ad-timeline')[1];
     return {
       parsed, box: !!box, live: !!live,
+      boxConnected: !!(box && box.isConnected),
+      boxLive: !!(box && box === live),
       tag: live && live.tagName, liTag: live && live.querySelector('.ad-timeline-item') && live.querySelector('.ad-timeline-item').tagName,
       heading: live && live.querySelector('.ad-timeline-title') && live.querySelector('.ad-timeline-title').textContent,
       items: live ? live.querySelectorAll('.ad-timeline-item').length : 0,
@@ -393,7 +456,8 @@ try {
     };
   });
   check('timeline parses event lines and inserts a headed ordered list',
-    timeline.parsed.length === 3 && timeline.parsed[0].date === '2024'
+    timeline.parsed.length === 3 && timeline.boxConnected && timeline.boxLive
+      && timeline.parsed[0].date === '2024'
       && timeline.parsed[0].title === 'Launch' && timeline.parsed[0].body === 'First release'
       && timeline.parsed[1].body === '' && timeline.box && timeline.live
       && timeline.tag === 'OL' && timeline.liTag === 'LI'
@@ -469,6 +533,62 @@ try {
       && timelineEdit.undoCount === 4 && timelineEdit.redoTitle === 'Edited timeline'
       && timelineEdit.dblOpened,
     JSON.stringify(timelineEdit));
+
+  const timelineText = await p.evaluate(async () => {
+    const ed = window.ed;
+    const api = ed.getPlugin('timeline');
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    ed.setHTML('<p>Text.</p>');
+    const box = api.insert([{ date: '2024', title: 'Event', body: 'Line one\nLine two\nLine three' }]);
+    const item = box.querySelector('.ad-timeline-item');
+    item.appendChild(document.createTextNode('Direct text'));
+    api.edit(box);
+    await wait(40);
+    const dlg = document.querySelector('.aurora-dialog-box');
+    const events = dlg && dlg.querySelector('textarea[aria-label="Events"]');
+    const prefilled = events ? events.value : '';
+    const primary = dlg && dlg.querySelector('.aurora-primary');
+    if (primary) primary.click();
+    await wait(550);
+    const live = ed.editable.querySelector('.ad-timeline');
+    const liveItem = live && live.querySelector('.ad-timeline-item');
+    return {
+      prefilled,
+      lines: prefilled.split('\n'),
+      texts: liveItem ? Array.from(liveItem.children).map((el) => el.textContent) : [],
+      count: ed.editable.querySelectorAll('.ad-timeline').length
+    };
+  });
+  check('timeline edit keeps multi-line and direct item text through a round trip',
+    timelineText.lines.length === 4
+      && timelineText.lines[0] === '2024 | Event | Line one'
+      && timelineText.lines[1] === '| Line two'
+      && timelineText.lines[2] === '| Line three'
+      && timelineText.lines[3] === '| Direct text'
+      && timelineText.texts.join('|') === '2024|Event|Line one|Line two|Line three|Direct text'
+      && timelineText.count === 1,
+    JSON.stringify(timelineText));
+
+  const timelineDates = await p.evaluate(() => {
+    const ed = window.ed;
+    const api = ed.getPlugin('timeline');
+    ed.setHTML('<p>Dates.</p>');
+    api.insert([
+      { date: '2024-13-01', title: 'Bad month' },
+      { date: '2024-02-30', title: 'Bad day' },
+      { date: '2023-02-29', title: 'Not leap' },
+      { date: '2024-02-29', title: 'Leap day' },
+      { date: '2023-12', title: 'Good' },
+      { date: '31.02.2024', title: 'Bad German' }
+    ], { sort: true });
+    const order = Array.from(ed.editable.querySelectorAll('.ad-timeline-event-title'))
+      .map((el) => el.textContent);
+    ed.setHTML('<p>Clean text.</p>');
+    return { order };
+  });
+  check('timeline sorting rejects rolled-over ISO and German dates',
+    timelineDates.order.join('|') === 'Good|Leap day|Bad month|Bad day|Not leap|Bad German',
+    JSON.stringify(timelineDates));
 
   // 4. Reading time.
   const reading = await p.evaluate(() => {
@@ -607,7 +727,7 @@ try {
     const stopped = api.stop();
     const state4 = api.state();
     const empty = api.speak('   ');
-    const docSaid = api.speak();
+    api.speak();
     const docText = spoken[spoken.length - 1].text;
     const originalLang = ed.options.lang;
     ed.options.lang = 'de';
@@ -665,7 +785,6 @@ try {
   const ttsAdvanced = await p.evaluate(async () => {
     const ed = window.ed;
     const api = ed.getPlugin('text-to-speech');
-    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     const spoken = [];
     const calls = { cancel: 0, pause: 0, resume: 0 };
     let voiceList = [
@@ -700,8 +819,14 @@ try {
     const voiceSel = selects[1];
     const voiceOptions = voiceSel ? Array.from(voiceSel.options).map((o) => ({ value: o.value, text: o.textContent })) : [];
     const voice0 = api.voice();
+    const unknown0 = api.setVoice('Missing Voice');
+    const afterUnknown0 = api.voice();
+    const selectUnknown0 = voiceSel && voiceSel.value;
     const setDe = api.setVoice('German Voice');
     const selectAfterSet = voiceSel && voiceSel.value;
+    const unknownDe = api.setVoice('Missing Voice');
+    const afterUnknownDe = api.voice();
+    const selectUnknownDe = voiceSel && voiceSel.value;
     api.speak('Hallo Welt');
     const deVoice = spoken[spoken.length - 1].voice && spoken[spoken.length - 1].voice.name;
     api.stop();
@@ -734,11 +859,17 @@ try {
     const secondSpoken = spoken[spoken.length - 1];
     const secondChunk = api.current();
     const secondDifferent = secondSpoken !== firstSpoken && secondSpoken.text !== firstSpoken.text;
-    const firstEnded = firstSpoken.onend;
     firstSpoken.onend();
     const staleIgnored = api.current() === secondChunk && api.state() === 'speaking';
     secondSpoken.onstart();
     secondSpoken.onend();
+    let guard = 0;
+    while (api.state() === 'speaking' && guard < 10) {
+      const tail = spoken[spoken.length - 1];
+      tail.onstart();
+      tail.onend();
+      guard++;
+    }
     const finishedState = api.state();
     const finishedCurrent = api.current();
     const finishedHidden = line && line.hidden;
@@ -779,8 +910,9 @@ try {
     return {
       chunksOk, pieces: pieces.length, maxPiece: Math.max.apply(null, pieces.map((p) => p.length)),
       selects: selects.length, rateValue: rateSel && rateSel.value,
-      voiceOptions, voice0, setDe, selectAfterSet, deVoice, cleared, clearedSelect,
-      chosenBySelect, autoAgain, optionsAfterChange, said,
+      voiceOptions, voice0, unknown0, afterUnknown0, selectUnknown0,
+      setDe, selectAfterSet, unknownDe, afterUnknownDe, selectUnknownDe,
+      deVoice, cleared, clearedSelect, chosenBySelect, autoAgain, optionsAfterChange, said,
       firstText: firstChunk, lineText, lineShown, highlightApi, highlighted,
       stateAfterStart, secondDifferent, secondChunk, staleIgnored,
       finishedState, finishedCurrent, finishedHidden, highlightCleared,
@@ -795,17 +927,20 @@ try {
     ttsAdvanced.selects === 2 && ttsAdvanced.rateValue === '1'
       && ttsAdvanced.voiceOptions.length === 3 && ttsAdvanced.voiceOptions[0].value === ''
       && ttsAdvanced.voiceOptions[1].value === 'English Voice' && ttsAdvanced.voice0 === null
+      && ttsAdvanced.unknown0 === null && ttsAdvanced.afterUnknown0 === null && ttsAdvanced.selectUnknown0 === ''
       && ttsAdvanced.setDe === 'German Voice' && ttsAdvanced.selectAfterSet === 'German Voice'
+      && ttsAdvanced.unknownDe === 'German Voice' && ttsAdvanced.afterUnknownDe === 'German Voice'
+      && ttsAdvanced.selectUnknownDe === 'German Voice'
       && ttsAdvanced.deVoice === 'German Voice' && ttsAdvanced.cleared === null
       && ttsAdvanced.clearedSelect === '' && ttsAdvanced.chosenBySelect === 'English Voice'
       && ttsAdvanced.autoAgain === null && ttsAdvanced.optionsAfterChange === 4,
     JSON.stringify(ttsAdvanced));
   check('text to speech reads chunks in order, shows the current chunk and clears stale callbacks',
-    ttsAdvanced.said && ttsAdvanced.firstText.includes('First paragraph')
+    ttsAdvanced.said && ttsAdvanced.firstText === 'First paragraph sentence one.'
       && /Now reading/.test(ttsAdvanced.lineText || '') && ttsAdvanced.lineShown
       && (!ttsAdvanced.highlightApi || ttsAdvanced.highlighted)
       && ttsAdvanced.stateAfterStart === 'speaking' && ttsAdvanced.secondDifferent
-      && ttsAdvanced.secondChunk.includes('Second paragraph') && ttsAdvanced.staleIgnored
+      && ttsAdvanced.secondChunk === 'This paragraph has several words.' && ttsAdvanced.staleIgnored
       && ttsAdvanced.finishedState === 'idle' && ttsAdvanced.finishedCurrent === ''
       && ttsAdvanced.finishedHidden && ttsAdvanced.highlightCleared
       && ttsAdvanced.afterStopStale.state === 'idle'
@@ -820,6 +955,47 @@ try {
     JSON.stringify({ before: ttsAdvanced.beforeSecond, first: ttsAdvanced.firstState,
       second: ttsAdvanced.secondState, current: ttsAdvanced.secondCurrent }));
 
+  const ttsSkipped = await p.evaluate(() => {
+    const ed = window.ed;
+    const api = ed.getPlugin('text-to-speech');
+    const spoken = [];
+    const stub = {
+      speaking: false, paused: false,
+      speak: function (u) { spoken.push(u); },
+      cancel: function () {}, pause: function () {}, resume: function () {},
+      getVoices: function () { return []; }
+    };
+    const OriginalU = window.SpeechSynthesisUtterance;
+    const originalSynth = Object.getOwnPropertyDescriptor(window, 'speechSynthesis');
+    window.SpeechSynthesisUtterance = function (text) { this.text = text; };
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: stub });
+    ed.setHTML('<div class="ad-watermark"><span class="ad-watermark-text">DRAFT</span></div>');
+    const watermarkOnly = api.speak();
+    ed.setHTML('<p><button>Click here</button></p>');
+    const buttonOnly = api.speak();
+    ed.setHTML('<p>Visible sentence.</p><div class="ad-watermark"><span class="ad-watermark-text">Hidden words</span></div>');
+    const range = document.createRange();
+    range.selectNodeContents(ed.editable.querySelector('.ad-watermark-text'));
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    const skippedSelection = api.speak();
+    const spokeCount = spoken.length;
+    sel.removeAllRanges();
+    const shortChunks = api.chunks('One. Two!\nThree?');
+    ed.setHTML('<p>Clean text.</p>');
+    window.SpeechSynthesisUtterance = OriginalU;
+    if (originalSynth) Object.defineProperty(window, 'speechSynthesis', originalSynth);
+    return { watermarkOnly, buttonOnly, skippedSelection, spokeCount, shortChunks };
+  });
+  check('text to speech does not read skipped content from fallbacks or a skipped selection',
+    ttsSkipped.watermarkOnly === false && ttsSkipped.buttonOnly === false
+      && ttsSkipped.skippedSelection === false && ttsSkipped.spokeCount === 0,
+    JSON.stringify(ttsSkipped));
+  check('text to speech splits short paragraphs at sentence boundaries',
+    ttsSkipped.shortChunks.join('|') === 'One.|Two!|Three?',
+    JSON.stringify(ttsSkipped.shortChunks));
+
   // 6. Sign-off block.
   const signOff = await p.evaluate(() => {
     const ed = window.ed;
@@ -832,6 +1008,8 @@ try {
     const clean = AuroraDocs.sanitize(saved);
     return {
       missing, box: !!box, live: !!live,
+      boxConnected: !!(box && box.isConnected),
+      boxLive: !!(box && box === live),
       line: !!(live && live.querySelector('.ad-signoff-line')),
       name: live && live.querySelector('.ad-signoff-name') && live.querySelector('.ad-signoff-name').textContent,
       role: live && live.querySelector('.ad-signoff-role') && live.querySelector('.ad-signoff-role').textContent,
@@ -840,7 +1018,7 @@ try {
       dateDatetime: live && live.querySelector('.ad-signoff-date') && live.querySelector('.ad-signoff-date').getAttribute('datetime'),
       note: live && live.querySelector('.ad-signoff-note') && live.querySelector('.ad-signoff-note').textContent,
       savedHas: /class="ad-signoff"/.test(saved), cleanHas: /class="ad-signoff"/.test(clean),
-      cleanHasTime: /<time[^>]*class="ad-signoff-date"/.test(clean),
+      cleanHasSpan: /<span[^>]*class="ad-signoff-date"/.test(clean) && !/<time/.test(clean),
       cleanLine: /class="ad-signoff-line"/.test(clean) && /border: 1px solid/.test(clean),
       escaped: !/&lt;script&gt;/.test(clean) && /&lt;b&gt;/.test((() => {
         ed.setHTML('<p>x</p>');
@@ -850,13 +1028,14 @@ try {
     };
   });
   check('sign-off requires a name and inserts the full block',
-    signOff.missing === null && signOff.box && signOff.live && signOff.line
+    signOff.missing === null && signOff.box && signOff.live && signOff.boxConnected && signOff.boxLive
+      && signOff.line
       && signOff.name === 'Ada Lovelace' && signOff.role === 'Lead engineer'
-      && signOff.date === '21 December 2026' && signOff.dateTag === 'TIME'
+      && signOff.date === '21 December 2026' && signOff.dateTag === 'SPAN'
       && signOff.dateDatetime === null && signOff.note === 'Signed for the release.',
     JSON.stringify(signOff));
   check('sign-off styles survive saving and user text stays text',
-    signOff.savedHas && signOff.cleanHas && signOff.cleanHasTime && signOff.cleanLine && signOff.escaped,
+    signOff.savedHas && signOff.cleanHas && signOff.cleanHasSpan && signOff.cleanLine && signOff.escaped,
     JSON.stringify(signOff));
 
   const signOffEdit = await p.evaluate(async () => {
@@ -949,6 +1128,63 @@ try {
   check('sign-off dialog starts with today as an ISO date',
     signOffEdit.todayValue === signOffEdit.today,
     JSON.stringify({ value: signOffEdit.todayValue, today: signOffEdit.today }));
+
+  const editTargets = await p.evaluate(async () => {
+    const ed = window.ed;
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const timeline = ed.getPlugin('timeline');
+    const signOff = ed.getPlugin('sign-off');
+    const qr = ed.getPlugin('qr-code');
+    const result = {};
+    ed.setHTML('<p id="plain">Plain paragraph.</p>');
+    let plain = ed.editable.querySelector('#plain');
+    result.timelineEdit = timeline.edit(plain);
+    result.signOffEdit = signOff.edit(plain);
+    result.qrEdit = qr.edit(plain);
+    result.afterRejected = !!ed.editable.querySelector('#plain')
+      && ed.editable.querySelectorAll('.ad-timeline, .ad-signoff, .ad-qr').length === 0;
+    ed.openModal('timeline', { title: 'timelineTitle', target: plain });
+    await wait(40);
+    let dlg = document.querySelector('.aurora-dialog-box');
+    let primary = dlg && dlg.querySelector('.aurora-primary');
+    if (primary) primary.click();
+    await wait(550);
+    result.timelineModal = !!ed.editable.querySelector('#plain')
+      && ed.editable.querySelectorAll('.ad-timeline').length === 1;
+    ed.setHTML('<p id="plain">Plain paragraph.</p>');
+    plain = ed.editable.querySelector('#plain');
+    ed.openModal('sign-off', { title: 'signOffTitle', target: plain });
+    await wait(40);
+    dlg = document.querySelector('.aurora-dialog-box');
+    const name = dlg && dlg.querySelector('input[aria-label="Name"]');
+    if (name) name.value = 'Modal Person';
+    primary = dlg && dlg.querySelector('.aurora-primary');
+    if (primary) primary.click();
+    await wait(550);
+    result.signOffModal = !!ed.editable.querySelector('#plain')
+      && ed.editable.querySelectorAll('.ad-signoff').length === 1
+      && ed.editable.querySelector('.ad-signoff-name').textContent === 'Modal Person';
+    ed.setHTML('<p id="plain">Plain paragraph.</p>');
+    plain = ed.editable.querySelector('#plain');
+    ed.openModal('qr-code', { title: 'qrTitle', figure: plain });
+    await wait(40);
+    dlg = document.querySelector('.aurora-dialog-box');
+    const data = dlg && dlg.querySelector('input[aria-label="Link or text"]');
+    if (data) data.value = 'https://modal.example';
+    primary = dlg && dlg.querySelector('.aurora-primary');
+    if (primary) primary.click();
+    await wait(550);
+    result.qrModal = !!ed.editable.querySelector('#plain')
+      && ed.editable.querySelectorAll('.ad-qr').length === 1
+      && ed.editable.querySelector('.ad-qr').getAttribute('data-ad-qr') === 'https://modal.example';
+    ed.setHTML('<p>Clean text.</p>');
+    return result;
+  });
+  check('edit and modal paths reject non-timeline, non-sign-off and non-QR targets',
+    editTargets.timelineEdit === false && editTargets.signOffEdit === false
+      && editTargets.qrEdit === false && editTargets.afterRejected
+      && editTargets.timelineModal && editTargets.signOffModal && editTargets.qrModal,
+    JSON.stringify(editTargets));
 
   // 7. Table of authorities.
   const toa = await p.evaluate(() => {
@@ -1057,6 +1293,26 @@ try {
     JSON.stringify({ entries: toa.protoEntries, built: toa.protoBuilt, rows: toa.protoRows,
       before: toa.markedBeforeUndo, undo: toa.markedAfterUndo, redo: toa.markedAfterRedo }));
 
+  const toaWatermark = await p.evaluate(() => {
+    const ed = window.ed;
+    const api = ed.getPlugin('table-of-authorities');
+    ed.setHTML('<p>Miranda v. Arizona is cited.</p>'
+      + '<div class="ad-watermark"><span class="ad-watermark-text">Miranda v. Arizona</span>'
+      + '<span class="ad-authority">Hidden v. Mark</span></div>');
+    const marked = api.markAll('Miranda v. Arizona');
+    const bodyMarks = ed.editable.querySelectorAll('p .ad-authority').length;
+    const watermarkMarks = ed.editable.querySelectorAll('.ad-watermark .ad-authority').length;
+    const watermarkText = ed.editable.querySelector('.ad-watermark').textContent;
+    const entries = api.entries().map((e) => e.authority);
+    ed.setHTML('<p>Clean text.</p>');
+    return { marked, bodyMarks, watermarkMarks, watermarkText, entries };
+  });
+  check('table of authorities skips watermark text and watermark marks',
+    toaWatermark.marked === 1 && toaWatermark.bodyMarks === 1 && toaWatermark.watermarkMarks === 1
+      && /Miranda v\. Arizona/.test(toaWatermark.watermarkText)
+      && toaWatermark.entries.join('|') === 'Miranda v. Arizona',
+    JSON.stringify(toaWatermark));
+
   const toaDialog = await p.evaluate(async () => {
     const ed = window.ed;
     const api = ed.getPlugin('table-of-authorities');
@@ -1108,10 +1364,9 @@ try {
   // Dialogs open for the five dialog plugins and have labelled controls.
   const dialogs = await p.evaluate(async () => {
     const ed = window.ed;
-    const names = [['watermark', 'watermark'], ['qr-code', 'qrCode'], ['timeline', 'timeline'], ['sign-off', 'signOff'],
-      ['table-of-authorities', 'tableOfAuthorities']];
+    const names = ['watermark', 'qr-code', 'timeline', 'sign-off', 'table-of-authorities'];
     const out = {};
-    for (const [type, cmd] of names) {
+    for (const type of names) {
       ed.openModal(type, { title: type });
       await new Promise((resolve) => setTimeout(resolve, 30));
       const dlg = document.querySelector('.aurora-dialog-box');
@@ -1137,11 +1392,10 @@ try {
   await p.addScriptTag({ path: new URL('../node_modules/axe-core/axe.min.js', import.meta.url).pathname });
   const narrow = await p.evaluate(async () => {
     const ed = window.ed;
-    const names = [['watermark', 'Watermark'], ['qr-code', 'QR code'], ['timeline', 'Timeline'],
-      ['sign-off', 'Sign-off'], ['table-of-authorities', 'Table of authorities']];
+    const names = ['watermark', 'qr-code', 'timeline', 'sign-off', 'table-of-authorities'];
     const out = {};
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-    for (const [type] of names) {
+    for (const type of names) {
       ed.openModal(type, { title: type });
       await wait(450);
       const dlg = document.querySelector('.aurora-dialog-box');

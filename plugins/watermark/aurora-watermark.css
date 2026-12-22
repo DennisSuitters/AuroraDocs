@@ -1,5 +1,6 @@
-/* Watermark for a published page. The editor carries the same rules scoped to .aurora-editable
-   in dist/auroradocs.css; load this file where saved HTML is shown outside the editor. */
+/* Watermark styles. This file is the source for the editor rules in css/auroradocs.css and the
+   print preview and print window rules in js/aurora-extras.js; build-watermark-css.mjs keeps
+   them in step. Load this file where saved HTML is shown outside the editor. */
 .ad-watermark {
   position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 10px; overflow: hidden;

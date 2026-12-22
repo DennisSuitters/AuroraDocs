@@ -546,6 +546,49 @@
     return { text: rgbToHex(cs.color) || '#000000', background: bg };
   };
 
+  var WALK_BLOCKS = /^(ADDRESS|ARTICLE|ASIDE|BLOCKQUOTE|DD|DIV|DL|DT|FIGCAPTION|FIGURE|FOOTER|H[1-6]|HEADER|HR|LI|MAIN|NAV|OL|P|PRE|SECTION|TABLE|TBODY|TD|TFOOT|TH|THEAD|TR|UL)$/;
+
+  /**
+   * Walks a subtree for text. Options:
+   *   range            only read text inside this DOM Range
+   *   skip(el)         true to skip the element and its children
+   *   stop(el)         true to stop the whole walk at this element
+   *   text(node, a, b) a text node and the slice to read
+   *   br(el)           a BR element
+   *   block(el, edge)  a block element, 'start' before its children and 'end' after them
+   */
+  AuroraDocs.walkText = function (root, opts) {
+    opts = opts || {};
+    var range = opts.range || null;
+    var stopped = false;
+    function walk(node) {
+      if (!node || stopped) return;
+      if (node.nodeType === 3) {
+        var start = 0;
+        var end = node.nodeValue ? node.nodeValue.length : 0;
+        if (range) {
+          if (typeof range.intersectsNode === 'function' && !range.intersectsNode(node)) return;
+          if (node === range.startContainer) start = range.startOffset;
+          if (node === range.endContainer) end = range.endOffset;
+          if (end <= start) return;
+        }
+        if (opts.text) opts.text(node, start, end);
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      if (node !== root && opts.skip && opts.skip(node)) return;
+      var tag = node.nodeName.toUpperCase();
+      if (tag === 'BR') { if (opts.br) opts.br(node); return; }
+      if (opts.stop && opts.stop(node)) { stopped = true; return; }
+      var block = node !== root && WALK_BLOCKS.test(tag);
+      if (block && opts.block) opts.block(node, 'start');
+      for (var child = node.firstChild; child; child = child.nextSibling) walk(child);
+      if (block && opts.block && !stopped) opts.block(node, 'end');
+    }
+    walk(root);
+    return !stopped;
+  };
+
   AuroraDocs.textNodesInRange = textNodesInRange;
   AuroraDocs.ZWSP = ZWSP;
 })(window.AuroraDocs);

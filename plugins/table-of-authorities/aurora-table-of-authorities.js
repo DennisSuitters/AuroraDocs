@@ -25,6 +25,7 @@
 (function (AuroraDocs) {
   'use strict';
 
+  var D = AuroraDocs.dialog;
   var LIST = '.ad-authorities';
   var SOURCE = '.ad-authority, sup.ad-cite > a';
 
@@ -85,7 +86,7 @@
     init: function (ed, options) {
       var cfg = Object.assign({ heading: null }, options || {});
       var t = ed.t.bind(ed);
-      var clean = AuroraDocs.dialog.clean;
+      var clean = D.clean;
       var headingText = cfg.heading || t('toaHeading');
 
       function usedIds() {
@@ -105,7 +106,7 @@
       function sourceElements() {
         var out = [];
         Array.prototype.forEach.call(ed.editable.querySelectorAll(SOURCE), function (el) {
-          if (el.closest && el.closest(LIST + ', .ad-refs')) return;
+          if (el.closest && el.closest(LIST + ', .ad-refs, .ad-watermark')) return;
           out.push(el);
         });
         return out;
@@ -153,7 +154,7 @@
       function skipNode(textNode) {
         var el = textNode.parentNode;
         if (!el || el.nodeType !== 1) return true;
-        return !!(el.closest && el.closest('h1,h2,h3,h4,h5,h6,.ad-authorities,.ad-refs,.ad-authority,sup.ad-cite,code,pre,script,style,textarea,button'));
+        return !!(el.closest && el.closest('h1,h2,h3,h4,h5,h6,.ad-authorities,.ad-refs,.ad-watermark,.ad-authority,sup.ad-cite,code,pre,script,style,textarea,button'));
       }
 
       function markAll(term) {
@@ -302,7 +303,7 @@
       }
 
       ed.registerModal('table-of-authorities', function (api) {
-        var kit = AuroraDocs.dialog;
+        var kit = D;
         var selected = window.getSelection && window.getSelection();
         var picked = selected && !selected.isCollapsed && ed.editable.contains(selected.anchorNode)
           ? clean(selected.toString()) : '';
@@ -311,11 +312,8 @@
         api.body.appendChild(kit.field(t('toaTerm'), term));
         api.body.appendChild(hint);
 
-        var listHeading = document.createElement('h4');
-        listHeading.textContent = t('toaList');
-        api.body.appendChild(listHeading);
-        var listBox = document.createElement('div');
-        listBox.setAttribute('role', 'status');
+        api.body.appendChild(AuroraDocs.make('h4', { text: t('toaList') }));
+        var listBox = AuroraDocs.make('div', { role: 'status' });
         api.body.appendChild(listBox);
 
         var staleBox = kit.hint(t('toaStale'));

@@ -33,6 +33,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
   'use strict';
 
   var MAX_EVENTS = 50;
+  var D = AuroraDocs.dialog;
 
   var strings = {
     en: {
@@ -74,17 +75,25 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
   };
 
   function parseLine(line) {
-    var parts = String(line == null ? '' : line).split('|').map(function (p) {
-      return AuroraDocs.dialog.clean(p, 300) || '';
+    var parts = D.text(line).split('|').map(function (p) {
+      return D.clean(p, 300) || '';
     });
-    if (!parts.join('').trim()) return null;
+    if (!D.trim(parts.join(''))) return null;
     return { date: parts[0] || '', title: parts[1] || '', body: parts.slice(2).join(' | ') };
   }
 
   function parse(text) {
     var out = [];
-    String(text == null ? '' : text).replace(/\r/g, '').split('\n').forEach(function (line) {
+    D.lines(text).forEach(function (line) {
       if (out.length >= MAX_EVENTS) return;
+      if (/^\s*\|/.test(line)) {
+        if (!out.length) return;
+        var extra = D.clean(line.replace(/^\s*\|[ \t]?/, ''), 300) || '';
+        if (!extra) return;
+        var last = out[out.length - 1];
+        last.body = last.body ? last.body + '\n' + extra : extra;
+        return;
+      }
       var item = parseLine(line);
       if (item) out.push(item);
     });
@@ -92,25 +101,33 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
   }
 
   function normalise(events) {
-    var list = Array.isArray(events) ? events.slice() : String(events == null ? '' : events).replace(/\r/g, '').split('\n');
+    var list = Array.isArray(events) ? events.slice() : D.lines(events);
     var out = [];
     list.forEach(function (item) {
       if (out.length >= MAX_EVENTS) return;
       var row = typeof item === 'string' ? parseLine(item) : item && typeof item === 'object'
-        ? { date: AuroraDocs.dialog.clean(item.date, 80), title: AuroraDocs.dialog.clean(item.title, 200), body: String(item.body == null ? '' : item.body).trim().slice(0, 2000) }
+        ? { date: D.clean(item.date, 80), title: D.clean(item.title, 200), body: D.trim(item.body).slice(0, 2000) }
         : null;
       if (row && (row.date || row.title || row.body)) out.push(row);
     });
     return out;
   }
 
+  function validDate(year, month, day) {
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+    var time = Date.UTC(year, month - 1, day);
+    var date = new Date(time);
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+    return time;
+  }
+
   function dateRank(value) {
-    var text = String(value == null ? '' : value).trim();
+    var text = D.trim(value);
     if (!text) return null;
     var iso = /^(\d{4})(?:-(\d{1,2})(?:-(\d{1,2}))?)?/.exec(text);
-    if (iso) return Date.UTC(Number(iso[1]), iso[2] ? Number(iso[2]) - 1 : 0, iso[3] ? Number(iso[3]) : 1);
+    if (iso) return validDate(Number(iso[1]), iso[2] ? Number(iso[2]) : 1, iso[3] ? Number(iso[3]) : 1);
     var de = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(text);
-    if (de) return Date.UTC(Number(de[3]), Number(de[2]) - 1, Number(de[1]));
+    if (de) return validDate(Number(de[3]), Number(de[2]), Number(de[1]));
     var parsed = Date.parse(text);
     return isNaN(parsed) ? null : parsed;
   }
@@ -119,11 +136,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     return events.map(function (item, index) {
       return { item: item, index: index, rank: dateRank(item.date) };
     }).sort(function (a, b) {
-      if (a.rank === null && b.rank === null) return a.index - b.index;
-      if (a.rank === null) return 1;
+      if (a.rank === null) return b.rank === null ? a.index - b.index : 1;
       if (b.rank === null) return -1;
-      if (a.rank !== b.rank) return a.rank - b.rank;
-      return a.index - b.index;
+      return (a.rank - b.rank) || (a.index - b.index);
     }).map(function (entry) { return entry.item; });
   }
 
@@ -136,12 +151,20 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
   }
 
   function eventsText(list) {
-    return list.map(function (event) {
+    var lines = [];
+    list.forEach(function (event) {
       var parts = [event.date || '', event.title || ''];
-      var body = String(event.body || '').replace(/\s*\n\s*/g, ' ').trim();
-      if (body) parts.push(body);
-      return parts.join(' | ').replace(/\s+\|\s*$/, '');
-    }).join('\n');
+      var bodyLines = D.lines(event.body)
+        .map(function (line) { return D.trim(line); })
+        .filter(function (line) { return !!line; });
+      if (!bodyLines.length) {
+        lines.push(parts.join(' | ').replace(/\s+\|\s*$/, ''));
+        return;
+      }
+      lines.push(parts.join(' | ') + ' | ' + bodyLines[0]);
+      for (var i = 1; i < bodyLines.length; i++) lines.push('| ' + bodyLines[i]);
+    });
+    return lines.join('\n');
   }
 
   AuroraDocs.registerPlugin({
@@ -151,13 +174,14 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
     init: function (ed) {
       var t = ed.t.bind(ed);
+      var kit = D;
 
       function build(events, options) {
         var opts = options && typeof options === 'object' ? options : {};
         var box = document.createElement('ol');
         box.classList.add('ad-timeline');
         box.setAttribute('style', 'list-style:none;margin:16px 0;padding:8px;border:1px solid #d0d5dd;background-color:#fff;');
-        var heading = AuroraDocs.dialog.clean(opts.heading, 120);
+        var heading = D.clean(opts.heading, 120);
         if (heading) {
           var headItem = document.createElement('li');
           headItem.className = 'ad-timeline-heading';
@@ -182,9 +206,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             item.appendChild(textParagraph('ad-timeline-event-title',
               'margin:0 0 3px;font-weight:700;', event.title));
           }
-          String(event.body || '').replace(/\r/g, '').split('\n').forEach(function (line) {
-            if (!line.trim()) return;
-            item.appendChild(textParagraph('', 'margin:0 0 3px;', line.trim()));
+          D.lines(event.body).forEach(function (line) {
+            var value = D.trim(line);
+            if (value) item.appendChild(textParagraph('', 'margin:0 0 3px;', value));
           });
           box.appendChild(item);
         }
@@ -201,68 +225,53 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         if (opts.sort) list = sortByDate(list);
         var box = build(list, opts);
         if (ed._restoreRange) ed._restoreRange();
-        ed.insertHTML(box.outerHTML);
+        ed.insertNode(box);
         ed.notify(t('timelineInserted'), 'ok', 1500);
         return box;
       }
 
       function dataOf(box) {
-        if (!box || !box.classList || !box.classList.contains('ad-timeline')) return null;
+        if (!box || !box.matches || !box.matches('.ad-timeline')) return null;
         var headingEl = box.querySelector('.ad-timeline-title');
         var list = [];
-        Array.prototype.forEach.call(box.querySelectorAll('.ad-timeline-item'), function (item) {
+        var items = box.querySelectorAll('.ad-timeline-item');
+        Array.prototype.forEach.call(items, function (item) {
           var dateEl = item.querySelector('.ad-timeline-date');
           var titleEl = item.querySelector('.ad-timeline-event-title');
           var lines = [];
           for (var child = item.firstChild; child; child = child.nextSibling) {
-            if (child.nodeType !== 1 || child === dateEl || child === titleEl) continue;
-            var value = String(child.textContent || '').trim();
-            if (value) lines.push(value);
+            if (child === dateEl || child === titleEl) continue;
+            if (child.nodeType !== 1 && child.nodeType !== 3) continue;
+            D.lines(child.textContent).forEach(function (line) {
+              var value = D.trim(line);
+              if (value) lines.push(value);
+            });
           }
           list.push({
-            date: dateEl ? String(dateEl.textContent || '').trim() : '',
-            title: titleEl ? String(titleEl.textContent || '').trim() : '',
+            date: dateEl ? D.trim(dateEl.textContent) : '',
+            title: titleEl ? D.trim(titleEl.textContent) : '',
             body: lines.join('\n')
           });
         });
         return {
-          heading: headingEl ? String(headingEl.textContent || '').trim() : '',
+          heading: headingEl ? D.trim(headingEl.textContent) : '',
           events: list
         };
       }
 
       function timelineAt(node) {
-        if (!node) return null;
-        if (node.nodeType === 3) node = node.parentNode;
-        var box = node && node.closest ? node.closest('.ad-timeline') : null;
-        return box && ed.editable.contains(box) ? box : null;
+        return D.at(ed.editable, '.ad-timeline', node);
       }
 
       function timelineAtCaret(editor) {
-        var target = editor || ed;
-        var range = target._currentRange ? target._currentRange() : null;
-        if (!range) return null;
-        var found = timelineAt(range.startContainer) || timelineAt(range.endContainer);
-        if (found) return found;
-        if (range.collapsed) return null;
-        var common = range.commonAncestorContainer;
-        if (common && common.nodeType === 3) common = common.parentNode;
-        var inside = common && common.nodeType === 1 && common.querySelector
-          ? common.querySelector('.ad-timeline') : null;
-        return inside && ed.editable.contains(inside) ? inside : null;
+        return D.atCaret(editor || ed, '.ad-timeline');
       }
 
       function replace(target, list, options) {
+        if (!target || !target.parentNode || timelineAt(target) !== target) return insert(list, options);
         var box = build(list, options);
         if (ed._pushHistory) ed._pushHistory();
-        if (target && target.parentNode && ed.editable.contains(target)) {
-          target.parentNode.replaceChild(box, target);
-        } else {
-          if (ed._restoreRange) ed._restoreRange();
-          ed.insertHTML(box.outerHTML);
-          ed.notify(t('timelineInserted'), 'ok', 1500);
-          return box;
-        }
+        target.parentNode.replaceChild(box, target);
         ed.afterEdit();
         ed.notify(t('timelineUpdated'), 'ok', 1500);
         return box;
@@ -274,18 +283,14 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       }
 
       function edit(target) {
-        var box = target || timelineAtCaret(ed);
-        if (!box || !ed.editable.contains(box)) {
-          ed.notify(t('timelineNotFound'), 'error');
-          return false;
-        }
+        var box = target ? timelineAt(target) : timelineAtCaret(ed);
+        if (!box || !ed.editable.contains(box)) return D.fail(ed, t('timelineNotFound'));
         openDialog(box);
         return true;
       }
 
       ed.registerModal('timeline', function (api, opts) {
-        var kit = AuroraDocs.dialog;
-        var target = opts && opts.target && ed.editable.contains(opts.target) ? opts.target : null;
+        var target = opts && opts.target ? timelineAt(opts.target) : null;
         var initial = target ? dataOf(target) : null;
         var heading = kit.input('text', initial ? initial.heading : undefined, { 'aria-label': t('timelineHeading') });
         var events = document.createElement('textarea');
@@ -307,22 +312,13 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           var options = { heading: heading.value, sort: sortBox.input.checked };
           if (options.sort) list = sortByDate(list);
           api.close();
-          if (target && ed.editable.contains(target)) replace(target, list, options);
+          if (target && timelineAt(target) === target) replace(target, list, options);
           else insert(list, options);
         });
         kit.focus(events);
       });
 
-      function onDblClick(event) {
-        var box = timelineAt(event.target);
-        if (!box) return;
-        event.preventDefault();
-        openDialog(box);
-      }
-      ed.editable.addEventListener('dblclick', onDblClick);
-      ed.on('destroy', function () {
-        ed.editable.removeEventListener('dblclick', onDblClick);
-      });
+      D.dblclick(ed, '.ad-timeline', openDialog);
 
       ed.addCommand({
         name: 'timeline', group: 'insert', type: 'button', label: 'timeline', icon: 'toc',

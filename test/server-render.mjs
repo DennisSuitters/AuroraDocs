@@ -65,6 +65,15 @@ check('CSS with url() is dropped but the other declarations stay', !/url\(/.test
 check('equations and footnotes survive', /class="math"/.test(doc) && /data-note="Note"/.test(doc), doc);
 check('tables keep their structure and attributes', /<th scope="col">A<\/th>/.test(doc) && /<td colspan="2">B<\/td>/.test(doc), doc);
 
+const watermark = server.sanitize('<div class="ad-watermark" contenteditable="false" aria-hidden="true" style="color:#111111;opacity:0.14">'
+  + '<span class="ad-watermark-text" style="font-size:72px;transform:rotate(-30deg)">DRAFT</span></div>');
+check('watermark attributes survive server sanitizing',
+  /class="ad-watermark"/.test(watermark) && /contenteditable="false"/.test(watermark)
+    && /aria-hidden="true"/.test(watermark), watermark);
+const unsafeMarker = server.sanitize('<div class="ad-watermark" contenteditable="true" aria-hidden="maybe">x</div>');
+check('unsafe contenteditable and aria-hidden values are removed',
+  !/contenteditable/i.test(unsafeMarker) && !/aria-hidden/i.test(unsafeMarker), unsafeMarker);
+
 // A published TODO list is stored HTML: a host that renders it on the server must keep the label,
 // the box and its tick, or the page shows a plain sentence where the task list was.
 const checklist = server.render('<ul class="ad-checklist"><li class="ad-checklist-item">' +

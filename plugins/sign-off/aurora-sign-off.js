@@ -11,8 +11,8 @@
  *     <p class="ad-signoff-note" style="…">Signed for the release.</p>
  *   </div>
  *
- * An ISO date YYYY-MM-DD is shown in the editor language and kept in datetime. Free text stays
- * as written and carries no datetime.
+ * An ISO date YYYY-MM-DD is shown in the editor language in a time element and kept in datetime.
+ * Free text stays as written in a plain span and carries no datetime.
  *
  * Options: none.
  *
@@ -23,6 +23,8 @@
  */
 (function (AuroraDocs) {
   'use strict';
+
+  var D = AuroraDocs.dialog;
 
   var strings = {
     en: {
@@ -70,14 +72,15 @@
   }
 
   function isoParts(value) {
-    var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value == null ? '' : value).trim());
-    if (!match) return null;
-    var year = Number(match[1]);
-    var month = Number(match[2]);
-    var day = Number(match[3]);
+    var text = D.trim(value);
+    if (text.length !== 10 || text.charAt(4) !== '-' || text.charAt(7) !== '-') return null;
+    if (!/^\d{8}$/.test(text.replace(/-/g, ''))) return null;
+    var year = Number(text.slice(0, 4));
+    var month = Number(text.slice(5, 7));
+    var day = Number(text.slice(8));
     var date = new Date(Date.UTC(year, month - 1, day));
     if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
-    return { iso: match[0], date: date };
+    return { iso: text, date: date };
   }
 
   function localeFor(lang) {
@@ -113,22 +116,22 @@
 
     init: function (ed) {
       var t = ed.t.bind(ed);
-      var clean = AuroraDocs.dialog.clean;
+      var clean = D.clean;
 
       function dateElement(value) {
         var raw = clean(value, 80);
         if (!raw) return null;
-        var time = document.createElement('time');
-        time.className = 'ad-signoff-date';
-        time.setAttribute('style', 'margin:0;color:#555555;font-size:13px;display:block;');
         var display = formatDate(raw, ed.options.lang);
+        var date = document.createElement(display ? 'time' : 'span');
+        date.className = 'ad-signoff-date';
+        date.setAttribute('style', 'margin:0;color:#555555;font-size:13px;display:block;');
         if (display) {
-          time.setAttribute('datetime', raw);
-          time.textContent = display;
+          date.setAttribute('datetime', raw);
+          date.textContent = display;
         } else {
-          time.textContent = raw;
+          date.textContent = raw;
         }
-        return time;
+        return date;
       }
 
       function createBox(fields) {
@@ -159,44 +162,31 @@
           return null;
         }
         if (ed._restoreRange) ed._restoreRange();
-        ed.insertHTML(box.outerHTML);
+        ed.insertNode(box);
         ed.notify(t('signOffInserted'), 'ok', 1500);
         return box;
       }
 
       function dataOf(box) {
-        if (!box || !box.classList || !box.classList.contains('ad-signoff')) return null;
+        if (!box || !box.matches || !box.matches('.ad-signoff')) return null;
         var nameEl = box.querySelector('.ad-signoff-name');
         var roleEl = box.querySelector('.ad-signoff-role');
         var dateEl = box.querySelector('.ad-signoff-date');
         var noteEl = box.querySelector('.ad-signoff-note');
         return {
-          name: nameEl ? String(nameEl.textContent || '').trim() : '',
-          role: roleEl ? String(roleEl.textContent || '').trim() : '',
-          date: dateEl ? String(dateEl.getAttribute('datetime') || dateEl.textContent || '').trim() : '',
-          note: noteEl ? String(noteEl.textContent || '').trim() : ''
+          name: nameEl ? D.trim(nameEl.textContent) : '',
+          role: roleEl ? D.trim(roleEl.textContent) : '',
+          date: dateEl ? D.trim(dateEl.getAttribute('datetime') || dateEl.textContent) : '',
+          note: noteEl ? D.trim(noteEl.textContent) : ''
         };
       }
 
       function signOffAt(node) {
-        if (!node) return null;
-        if (node.nodeType === 3) node = node.parentNode;
-        var box = node && node.closest ? node.closest('.ad-signoff') : null;
-        return box && ed.editable.contains(box) ? box : null;
+        return D.at(ed.editable, '.ad-signoff', node);
       }
 
       function signOffAtCaret(editor) {
-        var target = editor || ed;
-        var range = target._currentRange ? target._currentRange() : null;
-        if (!range) return null;
-        var found = signOffAt(range.startContainer) || signOffAt(range.endContainer);
-        if (found) return found;
-        if (range.collapsed) return null;
-        var common = range.commonAncestorContainer;
-        if (common && common.nodeType === 3) common = common.parentNode;
-        var inside = common && common.nodeType === 1 && common.querySelector
-          ? common.querySelector('.ad-signoff') : null;
-        return inside && ed.editable.contains(inside) ? inside : null;
+        return D.atCaret(editor || ed, '.ad-signoff');
       }
 
       function openDialog(target) {
@@ -205,11 +195,8 @@
       }
 
       function edit(target) {
-        var box = target || signOffAtCaret(ed);
-        if (!box || !ed.editable.contains(box)) {
-          ed.notify(t('signOffNotFound'), 'error');
-          return false;
-        }
+        var box = target ? signOffAt(target) : signOffAtCaret(ed);
+        if (!box || !ed.editable.contains(box)) return D.fail(ed, t('signOffNotFound'));
         openDialog(box);
         return true;
       }
@@ -220,23 +207,17 @@
           ed.notify(t('signOffAsk'), 'error');
           return null;
         }
+        if (!target || !target.parentNode || signOffAt(target) !== target) return insert(fields);
         if (ed._pushHistory) ed._pushHistory();
-        if (target && target.parentNode && ed.editable.contains(target)) {
-          target.parentNode.replaceChild(box, target);
-        } else {
-          if (ed._restoreRange) ed._restoreRange();
-          ed.insertHTML(box.outerHTML);
-          ed.notify(t('signOffInserted'), 'ok', 1500);
-          return box;
-        }
+        target.parentNode.replaceChild(box, target);
         ed.afterEdit();
         ed.notify(t('signOffUpdated'), 'ok', 1500);
         return box;
       }
 
       ed.registerModal('sign-off', function (api, opts) {
-        var kit = AuroraDocs.dialog;
-        var target = opts && opts.target && ed.editable.contains(opts.target) ? opts.target : null;
+        var kit = D;
+        var target = opts && opts.target ? signOffAt(opts.target) : null;
         var initial = target ? dataOf(target) : null;
         var name = kit.input('text', initial ? initial.name : undefined, { 'aria-label': t('signOffName') });
         var role = kit.input('text', initial ? initial.role : undefined, { 'aria-label': t('signOffRole') });
@@ -254,22 +235,13 @@
           if (!name.value.trim()) { ed.notify(t('signOffAsk'), 'error'); name.focus(); return; }
           var fields = { name: name.value, role: role.value, date: date.value, note: note.value };
           api.close();
-          if (target && ed.editable.contains(target)) replace(target, fields);
+          if (target && signOffAt(target) === target) replace(target, fields);
           else insert(fields);
         });
         kit.focus(name);
       });
 
-      function onDblClick(event) {
-        var box = signOffAt(event.target);
-        if (!box) return;
-        event.preventDefault();
-        openDialog(box);
-      }
-      ed.editable.addEventListener('dblclick', onDblClick);
-      ed.on('destroy', function () {
-        ed.editable.removeEventListener('dblclick', onDblClick);
-      });
+      D.dblclick(ed, '.ad-signoff', openDialog);
 
       ed.addCommand({
         name: 'signOff', group: 'insert', type: 'button', label: 'signOff', icon: 'document-properties',
