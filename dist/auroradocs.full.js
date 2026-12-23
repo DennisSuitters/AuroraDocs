@@ -19492,6 +19492,13 @@
  * Also exposes api.snapshot(label), api.list(), api.restore(id), api.remove(id),
  * api.refresh() (server mode: reload the list) and api.ready (a Promise, resolved once the
  * list has loaded; resolved at once without a server).
+ *
+ * api.compare(aId, bId) compares two revisions (either can be 'current'). It returns the word
+ * diff `{ segments, added, removed }` plus `structure`: `{ blocks: [...], formatting: [...] }`
+ * with only the changed tags as `{ tag, before, after }`. A formatting-only change therefore
+ * still names the changed formatting tag when the word diff has the same text. The comparison
+ * panel shows the word diff, the structure summary and a read-only side-by-side view of the
+ * sanitised HTML of both versions.
  */
 (function (AuroraDocs) {
   'use strict';
@@ -19501,7 +19508,9 @@
           revEmpty: 'No revisions yet.', revLabel: 'Revision', revRestored: 'Revision restored.',
           revLoading: 'Loading revisions...', revServerFail: 'Revision server error',
           revBadServer: 'Revisions need id, table and column in the server option',
-          revCompare: 'Compare', revAdded: 'Added', revRemoved: 'Removed', revNoDiff: 'The two versions have the same text.' },
+          revCompare: 'Compare', revAdded: 'Added', revRemoved: 'Removed', revNoDiff: 'The two versions have the same text.',
+          revStructure: 'Block and formatting changes', revNoStructure: 'No block or formatting changes.',
+          revBefore: 'Before', revAfter: 'After' },
     de: {
       revisions: 'Versionsverlauf',
       revSnap: 'Version speichern',
@@ -19510,6 +19519,10 @@
       revCompare: 'Vergleichen',
       revAdded: 'Hinzugefügt',
       revRemoved: 'Entfernt',
+      revStructure: 'Block- und Formatierungsänderungen',
+      revNoStructure: 'Keine Block- oder Formatierungsänderungen.',
+      revBefore: 'Vorher',
+      revAfter: 'Nachher',
       revNoDiff: 'Die beiden Versionen haben den gleichen Text.',
       revEmpty: 'Noch keine Versionen.',
       revLabel: 'Version',
@@ -19681,18 +19694,64 @@
         return Promise.resolve(rev ? rev.html : '');
       }
 
+      var BLOCK_TAGS = ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'ul', 'ol', 'li',
+        'table', 'caption', 'tr', 'td', 'th', 'figure', 'figcaption', 'hr', 'details', 'summary', 'div'];
+      var FORMAT_TAGS = ['strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del', 'ins', 'a', 'code', 'sub', 'sup'];
+
+      /** Sanitised HTML parsed into an inert document, so reading it never runs content. */
+      function cleanBody(html) {
+        var doc = document.implementation.createHTMLDocument('');
+        AuroraDocs.setHTML(doc.body, ed.sanitize(String(html || '')));
+        return doc.body;
+      }
+
+      /** Changed block and formatting tag counts between two HTML versions. */
+      function structureOf(beforeHTML, afterHTML) {
+        var before = cleanBody(beforeHTML);
+        var after = cleanBody(afterHTML);
+        function changes(tags) {
+          var out = [];
+          tags.forEach(function (tag) {
+            var a = before.querySelectorAll(tag).length;
+            var b = after.querySelectorAll(tag).length;
+            if (a !== b) out.push({ tag: tag, before: a, after: b });
+          });
+          return out;
+        }
+        return { blocks: changes(BLOCK_TAGS), formatting: changes(FORMAT_TAGS) };
+      }
+
       /** Compares two revisions (or a revision and 'current'). Shows the result in a panel. */
       function compare(aId, bId) {
         return Promise.all([htmlOf(aId), htmlOf(bId)]).then(function (pair) {
           if (!AuroraDocs.diffHTML) throw new Error('diff module not loaded');
           var d = AuroraDocs.diffHTML(pair[0], pair[1]);
-          showDiff(d, aId, bId);
+          d.structure = structureOf(pair[0], pair[1]);
+          showDiff(d, pair);
           return d;
         }).catch(failed);
       }
 
-      /** Renders a diff with text nodes only, so revision content never runs as markup. */
-      function showDiff(d, aId, bId) {
+      /** Adds a read-only sanitised copy of an HTML revision to a side-by-side column. */
+      function fillPreview(column, html) {
+        var body = cleanBody(html);
+        while (body.firstChild) {
+          var node = body.firstChild;
+          body.removeChild(node);
+          column.appendChild(document.importNode(node, true));
+        }
+        // The preview is inert: links, buttons and forms cannot navigate or submit the page.
+        Array.prototype.forEach.call(column.querySelectorAll('a,button,input,select,textarea'), function (el) {
+          el.setAttribute('tabindex', '-1');
+          if (/^(BUTTON|INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) el.setAttribute('disabled', '');
+        });
+        if ('inert' in column) column.inert = true;
+        column.addEventListener('click', function (e) { e.preventDefault(); });
+        column.addEventListener('submit', function (e) { e.preventDefault(); });
+      }
+
+      /** Renders the text diff and the sanitised side-by-side view. */
+      function showDiff(d, pair) {
         var old = document.querySelector('.aurora-rev-diff');
         if (old) old.parentNode.removeChild(old);
         var box = AuroraDocs.make('div', { class: 'aurora-rev-diff', role: 'dialog', 'aria-label': ed.t('revCompare') });
@@ -19705,9 +19764,37 @@
           body.appendChild(el);
         });
         if (!d.segments.length) body.textContent = ed.t('revNoDiff');
+
+        var struct = d.structure || { blocks: [], formatting: [] };
+        var changes = struct.blocks.concat(struct.formatting);
+        var summary = changes.map(function (c) { return c.tag + ' ' + c.before + '\u2192' + c.after; }).join(', ');
+        var structure = AuroraDocs.make('div', {
+          class: 'aurora-rev-struct',
+          text: changes.length ? ed.t('revStructure') + ': ' + summary : ed.t('revNoStructure')
+        });
+
+        var side = AuroraDocs.make('div', { class: 'aurora-rev-side' });
+        side.setAttribute('style', 'display:flex;gap:10px;overflow:auto;align-items:stretch;');
+        [
+          [ed.t('revBefore'), pair[0]],
+          [ed.t('revAfter'), pair[1]]
+        ].forEach(function (item) {
+          var col = AuroraDocs.make('div', { class: 'aurora-rev-side-col' });
+          col.setAttribute('style', 'flex:1 1 0;min-width:0;border:1px solid #d0d5dd;border-radius:6px;background-color:#ffffff;color:#111111;padding:8px;overflow:auto;max-height:220px;');
+          col.appendChild(AuroraDocs.make('div', {
+            class: 'aurora-rev-side-title',
+            text: item[0]
+          })).setAttribute('style', 'font-weight:600;margin-bottom:6px;');
+          var content = AuroraDocs.make('div', { class: 'aurora-rev-side-body' });
+          content.setAttribute('style', 'line-height:1.5;overflow-wrap:anywhere;');
+          fillPreview(content, item[1]);
+          col.appendChild(content);
+          side.appendChild(col);
+        });
+
         var close = AuroraDocs.make('button', { type: 'button', class: 'aurora-popover-item', text: ed.t('close') });
         close.addEventListener('click', function () { box.parentNode.removeChild(box); });
-        box.appendChild(head); box.appendChild(body); box.appendChild(close);
+        box.appendChild(head); box.appendChild(body); box.appendChild(structure); box.appendChild(side); box.appendChild(close);
         ed.root.appendChild(box);
         close.focus();
       }
@@ -20199,7 +20286,13 @@
  *   docId: 'default'
  *   author: 'You'          name recorded on new comments
  *   onChange: fn(list)
- * Also exposes api.add(text), api.list(), api.remove(id), api.resolve(id), api.count().
+ * Also exposes api.add(text), api.list(), api.remove(id), api.resolve(id), api.count(),
+ * api.summary(), api.exportMarkdown(), api.exportJSON() and api.download(filename?).
+ * summary() returns { docId, total, open, resolved, comments: [{ id, text, author, at, resolved, quote }] }
+ * with comments in natural number order and quote taken from the live anchor span.
+ * exportMarkdown() returns a Markdown review summary, or '' when there are no comments;
+ * download(filename?) saves it as a .md file and returns the sanitised filename, or false.
+ * exportJSON() returns pretty JSON of summary().
  */
 (function (AuroraDocs) {
   'use strict';
@@ -20207,7 +20300,13 @@
   var strings = {
     en: { comments: 'Comments', commentAdd: 'Add comment', commentPrompt: 'Comment on the selected text',
           commentNone: 'Select text to comment on.', commentEmpty: 'No comments yet.',
-          commentRemove: 'Remove', commentResolve: 'Resolve', commentAdded: 'Comment added.' },
+          commentRemove: 'Remove', commentResolve: 'Resolve', commentAdded: 'Comment added.',
+          commentCopy: 'Copy summary', commentExport: 'Export .md',
+          commentCopied: 'Comment summary copied.', commentCopyFail: 'Could not copy the comment summary.',
+          commentExported: 'Comment summary exported: {name}', commentExportFail: 'Could not export the comment summary.',
+          commentSummaryHeading: 'Comment summary',
+          commentSummaryMeta: 'Document: {docId}. Open: {open}. Resolved: {resolved}.',
+          commentSummaryOpen: 'Open', commentSummaryResolved: 'Resolved' },
     de: {
       comments: 'Kommentare',
       commentAdd: 'Kommentar hinzufügen',
@@ -20216,7 +20315,17 @@
       commentEmpty: 'Noch keine Kommentare.',
       commentRemove: 'Entfernen',
       commentResolve: 'Erledigt',
-      commentAdded: 'Kommentar hinzugefügt.'
+      commentAdded: 'Kommentar hinzugefügt.',
+      commentCopy: 'Zusammenfassung kopieren',
+      commentExport: '.md exportieren',
+      commentCopied: 'Kommentarzusammenfassung kopiert.',
+      commentCopyFail: 'Die Kommentarzusammenfassung konnte nicht kopiert werden.',
+      commentExported: 'Kommentarzusammenfassung exportiert: {name}',
+      commentExportFail: 'Die Kommentarzusammenfassung konnte nicht exportiert werden.',
+      commentSummaryHeading: 'Kommentarzusammenfassung',
+      commentSummaryMeta: 'Dokument: {docId}. Offen: {open}. Erledigt: {resolved}.',
+      commentSummaryOpen: 'Offen',
+      commentSummaryResolved: 'Erledigt'
     }
   };
 
@@ -20240,6 +20349,142 @@
 
       function list() {
         return Object.keys(store).map(function (id) { return Object.assign({ id: id }, store[id]); });
+      }
+
+      function commentNumber(id) {
+        var m = /^aurora-c-(\d+)$/.exec(String(id || ''));
+        return m ? parseInt(m[1], 10) : Infinity;
+      }
+
+      /** A stable order by comment number, then id. */
+      function sortedList() {
+        return list().sort(function (a, b) {
+          var na = commentNumber(a.id), nb = commentNumber(b.id);
+          if (na !== nb) return na - nb;
+          var sa = String(a.id), sb = String(b.id);
+          return sa < sb ? -1 : sa > sb ? 1 : 0;
+        });
+      }
+
+      /** The live text inside a comment anchor, or '' when the anchor is gone. */
+      function quoteOf(id) {
+        var key = String(id || '');
+        var span = ed.editable && /^aurora-c-\d+$/.test(key) ? ed.editable.querySelector('#' + key) : null;
+        return span ? String(span.textContent || '').replace(/\s+/g, ' ').trim() : '';
+      }
+
+      function oneLine(value) {
+        return String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+      }
+
+      /** Escapes the few Markdown characters that could break a list item or quote. */
+      function escapeMd(value) {
+        return oneLine(value).replace(/([\\`*_[\]<>])/g, '\\$1');
+      }
+
+      function summary() {
+        var items = sortedList().map(function (c) {
+          return {
+            id: c.id,
+            text: String(c.text || ''),
+            author: String(c.author || ''),
+            at: c.at || 0,
+            resolved: !!c.resolved,
+            quote: quoteOf(c.id)
+          };
+        });
+        var resolved = items.filter(function (c) { return c.resolved; }).length;
+        return {
+          docId: cfg.docId,
+          total: items.length,
+          open: items.length - resolved,
+          resolved: resolved,
+          comments: items
+        };
+      }
+
+      function exportMarkdown() {
+        var data = summary();
+        if (!data.comments.length) return '';
+        var lines = [
+          '# ' + ed.t('commentSummaryHeading'),
+          '',
+          ed.t('commentSummaryMeta', {
+            docId: escapeMd(data.docId),
+            open: data.open,
+            resolved: data.resolved
+          }),
+          ''
+        ];
+        data.comments.forEach(function (c) {
+          var state = c.resolved ? ed.t('commentSummaryResolved') : ed.t('commentSummaryOpen');
+          lines.push('- **' + escapeMd(c.author) + '** (' + state + '): ' + escapeMd(c.text));
+          if (c.quote) lines.push('  > ' + escapeMd(c.quote));
+        });
+        return lines.join('\n') + '\n';
+      }
+
+      function exportJSON() {
+        return JSON.stringify(summary(), null, 2);
+      }
+
+      /** A safe .md filename: no path parts or control characters, always ending in .md. */
+      function safeFilename(value) {
+        var name = String(value == null ? '' : value)
+          .replace(/[\u0000-\u001f\u007f\\/:*?"<>|]+/g, '-')
+          .replace(/\.{2,}/g, '.')
+          .replace(/^[.\-]+/, '')
+          .trim()
+          .slice(0, 120);
+        if (!name) name = 'comments.md';
+        if (!/\.md$/i.test(name)) name += '.md';
+        return name;
+      }
+
+      function download(filename) {
+        var md = exportMarkdown();
+        if (!md) { ed.notify(ed.t('commentEmpty'), 'info'); return false; }
+        var name = safeFilename(filename || ('comments-' + cfg.docId + '.md'));
+        try {
+          var blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+          var url = URL.createObjectURL(blob);
+          var link = document.createElement('a');
+          link.href = url;
+          link.download = name;
+          link.style.display = 'none';
+          document.body.appendChild(link);
+          link.click();
+          if (link.parentNode) link.parentNode.removeChild(link);
+          setTimeout(function () {
+            try { URL.revokeObjectURL(url); } catch (e) { /* the URL is already gone */ }
+          }, 100);
+          ed.notify(ed.t('commentExported', { name: name }), 'info');
+          return name;
+        } catch (e) {
+          ed.notify(ed.t('commentExportFail'), 'error');
+          return false;
+        }
+      }
+
+      function copySummary() {
+        var md = exportMarkdown();
+        if (!md) { ed.notify(ed.t('commentEmpty'), 'info'); return false; }
+        if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
+          ed.notify(ed.t('commentCopyFail'), 'error');
+          return false;
+        }
+        try {
+          return navigator.clipboard.writeText(md).then(function () {
+            ed.notify(ed.t('commentCopied'), 'info');
+            return true;
+          }, function () {
+            ed.notify(ed.t('commentCopyFail'), 'error');
+            return false;
+          });
+        } catch (e) {
+          ed.notify(ed.t('commentCopyFail'), 'error');
+          return false;
+        }
       }
 
       // Wrap the current selection in a comment span, then store its note.
@@ -20329,7 +20574,6 @@
           var items = list();
           if (!items.length) {
             wrap.appendChild(AuroraDocs.make('div', { class: 'aurora-cm-title', text: ed.t('commentEmpty') }));
-            return wrap;
           }
           items.forEach(function (c) {
             var row = AuroraDocs.make('div', { class: 'aurora-comment-row' + (c.resolved ? ' is-resolved' : '') });
@@ -20344,6 +20588,19 @@
             row.appendChild(res); row.appendChild(rm);
             wrap.appendChild(row);
           });
+          var actions = AuroraDocs.make('div', { class: 'aurora-comments-actions' });
+          actions.setAttribute('style', 'display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;padding-top:4px;border-top:1px solid var(--aurora-border);');
+          var copy = AuroraDocs.make('button', { type: 'button', class: 'aurora-popover-item', text: ed.t('commentCopy') });
+          var exp = AuroraDocs.make('button', { type: 'button', class: 'aurora-popover-item', text: ed.t('commentExport') });
+          copy.setAttribute('style', 'width:auto;');
+          exp.setAttribute('style', 'width:auto;');
+          if (!items.length) { copy.disabled = true; exp.disabled = true; }
+          copy.addEventListener('mousedown', function (e) { e.preventDefault(); });
+          exp.addEventListener('mousedown', function (e) { e.preventDefault(); });
+          copy.addEventListener('click', function () { copySummary(); });
+          exp.addEventListener('click', function () { download(); });
+          actions.appendChild(copy); actions.appendChild(exp);
+          wrap.appendChild(actions);
           return wrap;
         }
       });
@@ -20353,7 +20610,11 @@
         list: list,
         remove: remove,
         resolve: resolve,
-        count: function () { return Object.keys(store).length; }
+        count: function () { return Object.keys(store).length; },
+        summary: summary,
+        exportMarkdown: exportMarkdown,
+        exportJSON: exportJSON,
+        download: download
       };
     },
     destroy: function () { /* the toolbar buttons are removed with the editor */ }
@@ -25592,20 +25853,22 @@
  *   - a table without a header row or header cells (1.3.1)
  *   - a collapsible block whose summary is missing or empty (1.3.1, 4.1.2)
  *   - text that is too small to read comfortably: below minFontPx (1.4.4)
+ *   - text with too little colour contrast (1.4.3): 4.5:1 normally, 3:1 for large text
  *
  * Severity: 'error' for problems that block a user, 'warning' for ones to review.
  *
  * Options:
  *   minFontPx: 12     text smaller than this is flagged (0 turns the check off)
- *   checks: {}        turn individual checks off, for example {tableHeaders: false}
+ *   checks: {}        turn individual checks off, for example {tableHeaders: false, contrast: false}
  *   onReport: fn(report)  called with { errors: [...], warnings: [...] } after each run
  *
  * Public API (editor.getPlugin('a11y-check')):
  *   run()      checks now and returns the report
  *   clear()    removes the marks
  *
- * Contrast is measured by the axe audit used during development, not here: computing it
- * correctly needs the rendered colours, which this checker does not read.
+ * Contrast reads the rendered colours with getComputedStyle, walking ancestors for the effective
+ * background and compositing translucent layers over white. Hidden elements, watermarks and
+ * editor UI are skipped. Large text (24px, or 18.66px bold) needs 3:1; other text needs 4.5:1.
  */
 (function (AuroraDocs) {
   'use strict';
@@ -25622,6 +25885,7 @@
       a11yDetailsLabel: 'This collapsible block has no summary, so a screen reader cannot name it.',
       a11yDetailsEmpty: 'This summary is empty, so the block has no name.',
       a11yFontSmall: 'Text is %1px. Use at least %2px for body text.',
+      a11yContrast: 'Text contrast is %1:1; use at least %2:1.',
       a11yNone: 'No accessibility problems found.'
     },
     de: {
@@ -25635,6 +25899,7 @@
       a11yDetailsLabel: 'Dieser aufklappbare Block hat keine Zusammenfassung, ein Screenreader kann ihn nicht benennen.',
       a11yDetailsEmpty: 'Diese Zusammenfassung ist leer, der Block hat keinen Namen.',
       a11yFontSmall: 'Text ist %1px. Verwende für Fließtext mindestens %2px.',
+      a11yContrast: 'Textkontrast ist %1:1; verwende mindestens %2:1.',
       a11yNone: 'Keine Barrierefreiheitsprobleme gefunden.'
     }
   };
@@ -25651,6 +25916,72 @@
     return cells.map(function (cell) {
       return (cell.textContent || '').trim();
     }).filter(Boolean).join(' | ');
+  }
+
+  /** Computed rgb()/rgba() colour, including the space-separated and slash forms. */
+  function parseColor(value) {
+    var m = /^rgba?\(\s*([\d.]+)(?:\s*,\s*|\s+)([\d.]+)(?:\s*,\s*|\s+)([\d.]+)(?:(?:\s*,\s*|\s*\/\s*)([\d.]+))?\s*\)$/i
+      .exec(String(value || '').trim());
+    if (!m) return null;
+    return {
+      r: +m[1], g: +m[2], b: +m[3],
+      a: m[4] === undefined ? 1 : Math.max(0, Math.min(1, +m[4]))
+    };
+  }
+
+  function blend(src, dst) {
+    var a = src.a;
+    return {
+      r: src.r * a + dst.r * (1 - a),
+      g: src.g * a + dst.g * (1 - a),
+      b: src.b * a + dst.b * (1 - a),
+      a: 1
+    };
+  }
+
+  function luminance(c) {
+    function channel(v) {
+      v = v / 255;
+      return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    }
+    return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b);
+  }
+
+  function contrastRatio(fg, bg) {
+    var a = luminance(fg), b = luminance(bg);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  }
+
+  function backgroundOf(el) {
+    var layers = [], node = el;
+    while (node && node.nodeType === 1) {
+      var color = parseColor(window.getComputedStyle(node).backgroundColor);
+      if (color && color.a > 0) {
+        layers.push(color);
+        if (color.a >= 1) break;
+      }
+      node = node.parentElement;
+    }
+    var out = { r: 255, g: 255, b: 255, a: 1 };
+    for (var i = layers.length - 1; i >= 0; i--) out = blend(layers[i], out);
+    return out;
+  }
+
+  function ownText(el) {
+    for (var node = el.firstChild; node; node = node.nextSibling) {
+      if (node.nodeType === 3 && /\S/.test(node.nodeValue || '')) return true;
+    }
+    return false;
+  }
+
+  function hiddenText(el) {
+    if (el.closest && el.closest('.ad-watermark,[data-aurora-ui],script,style,textarea,button,select,option,noscript,[hidden]')) return true;
+    for (var node = el; node && node.nodeType === 1; node = node.parentElement) {
+      var cs = window.getComputedStyle(node);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse'
+        || parseFloat(cs.opacity) === 0 || node.getAttribute('aria-hidden') === 'true') return true;
+    }
+    return false;
   }
 
   AuroraDocs.registerPlugin({
@@ -25741,6 +26072,34 @@
             if (!el.textContent.trim()) return;
             var size = parseFloat(window.getComputedStyle(el).fontSize);
             if (size && size < cfg.minFontPx) add(el, 'warning', fill(t('a11yFontSmall'), Math.round(size), cfg.minFontPx));
+          });
+        }
+
+        if (on('contrast')) {
+          var flagged = new WeakMap();
+          var signature = function (fg, bg, need) {
+            return [fg.r, fg.g, fg.b, bg.r, bg.g, bg.b, need].map(function (v) { return Math.round(v * 100); }).join(',');
+          };
+          Array.prototype.forEach.call(ed.editable.querySelectorAll('*'), function (el) {
+            if (!ownText(el) || hiddenText(el)) return;
+            var cs = window.getComputedStyle(el);
+            var fg = parseColor(cs.color);
+            if (!fg) return;
+            var bg = backgroundOf(el);
+            if (fg.a < 1) fg = blend(fg, bg);
+            var size = parseFloat(cs.fontSize) || 16;
+            var weight = cs.fontWeight === 'bold' ? 700 : (parseInt(cs.fontWeight, 10) || 400);
+            var large = size >= 24 || (size >= 18.66 && weight >= 700);
+            var need = large ? 3 : 4.5;
+            var ratio = contrastRatio(fg, bg);
+            if (ratio >= need) return;
+            var sig = signature(fg, bg, need);
+            // Do not repeat the same finding on a child whose inherited colours are already flagged.
+            for (var up = el.parentElement; up && up !== ed.editable; up = up.parentElement) {
+              if (flagged.get(up) === sig) return;
+            }
+            flagged.set(el, sig);
+            add(el, 'warning', fill(t('a11yContrast'), ratio.toFixed(2), String(need)));
           });
         }
 
@@ -32518,7 +32877,9 @@
  *
  * The dialog also takes a paste: a DOI, a URL or one BibTeX entry, read by `parse()` and
  * put in the source field for the author to edit. A BibTeX entry with a `date` field but no
- * `year` takes the year of the date.
+ * `year` takes the year of the date. Bulk import reads several BibTeX entries, RIS records or
+ * one DOI or URL per line through `parseMany()`, `importMany()` and `citeMany()`. Export writes
+ * the cited sources as BibTeX or RIS that `parseMany()` reads back.
  *
  * In the author-date style, three or more names in front of the year read as "Author et al."
  * so the citation stays short; two names keep the first family name.
@@ -32534,10 +32895,17 @@
  *                           written in that shape, so a pasted entry always has an author.
  *
  * Public API (editor.getPlugin('citations')):
- *   parse(text)             a DOI, a URL or one BibTeX entry as { source }, else { error: true }
- *   sources()               returns [{ n, text }] in the order of first citation
- *   cite(source, locator)   cites a source at the caret, with an optional locator
- *   rebuild()               rebuilds numbering and the reference list
+ *   parse(text)              a DOI, a URL or one BibTeX entry as { source }, else { error: true }
+ *   parseBibTeX(text)        all BibTeX entries as source strings
+ *   parseRIS(text)           all RIS records as source strings
+ *   parseMany(text)          BibTeX, RIS or one DOI/URL per line as { sources }, else { error: true }
+ *   sources()                returns [{ n, text }] in the order of first citation
+ *   cite(source, locator)    cites a source at the caret, with an optional locator
+ *   citeMany(list, locator)  cites several sources at the caret, separated by commas
+ *   importMany(text, locator) parses and cites all sources; returns the count
+ *   exportBibTeX()           the cited sources as BibTeX text
+ *   exportRIS()              the cited sources as RIS text
+ *   rebuild()                rebuilds numbering and the reference list
  */
 (function (AuroraDocs) {
   'use strict';
@@ -32561,7 +32929,18 @@
       citationParseFailed: 'This is not a DOI, a web address or one BibTeX entry.',
       citationDateLabel: '{author} {year}',
       citationLocator: 'Locator (optional)',
-      citationLocatorHint: 'For example p. 12 or chapter 3'
+      citationLocatorHint: 'For example p. 12 or chapter 3',
+      citationImportAll: 'Import all sources',
+      citationImportFile: 'Import a BibTeX or RIS file',
+      citationImportHint: 'Paste several BibTeX or RIS entries, or put a DOI or web address on each line.',
+      citationBulkFailed: 'No BibTeX or RIS sources were found.',
+      citationBulkAdded: 'Sources imported: {n}',
+      citationExportBib: 'Copy BibTeX',
+      citationExportRis: 'Copy RIS',
+      citationCopiedBib: 'BibTeX copied.',
+      citationCopiedRis: 'RIS copied.',
+      citationNoSources: 'There are no sources to export yet.',
+      citationCopyFailed: 'Could not copy the sources.'
     },
     de: {
       citations: 'Quellenangabe', citationsTitle: 'Quellenangaben',
@@ -32581,7 +32960,18 @@
       citationParseFailed: 'Das ist keine DOI, keine Webadresse und kein BibTeX-Eintrag.',
       citationDateLabel: '{author} {year}',
       citationLocator: 'Fundstelle (optional)',
-      citationLocatorHint: 'Zum Beispiel S. 12 oder Kapitel 3'
+      citationLocatorHint: 'Zum Beispiel S. 12 oder Kapitel 3',
+      citationImportAll: 'Alle Quellen importieren',
+      citationImportFile: 'BibTeX- oder RIS-Datei importieren',
+      citationImportHint: 'Mehrere BibTeX- oder RIS-Einträge einfügen oder je Zeile eine DOI oder Webadresse angeben.',
+      citationBulkFailed: 'Keine BibTeX- oder RIS-Quellen gefunden.',
+      citationBulkAdded: 'Quellen importiert: {n}',
+      citationExportBib: 'BibTeX kopieren',
+      citationExportRis: 'RIS kopieren',
+      citationCopiedBib: 'BibTeX kopiert.',
+      citationCopiedRis: 'RIS kopiert.',
+      citationNoSources: 'Es gibt noch keine Quellen zum Exportieren.',
+      citationCopyFailed: 'Die Quellen konnten nicht kopiert werden.'
     }
   };
 
@@ -32671,24 +33061,179 @@
         var raw = String(text || '').trim();
         if (!raw) return { error: true };
         if (raw.charAt(0) === '@') {
-          var brace = raw.indexOf('{');
-          if (brace < 0) return { error: true };
-          var body = raw.slice(brace + 1);
-          var author = bibAuthors(bibField(body, 'author'));
-          // A `date` field such as 1843-05 gives the year when `year` is missing.
-          var year = bibField(body, 'year') || yearOfDate(bibField(body, 'date'));
-          var title = bibField(body, 'title');
-          if (!author && !year && !title) return { error: true };
-          var source = author || '';
-          if (year) source += (source ? ' ' : '') + '(' + year + ')';
-          if (title) source += (source ? '. ' : '') + title;
-          source = clean(source);
-          return source ? { source: source } : { error: true };
+          var entries = parseBibTeX(raw);
+          return entries.length ? { source: entries[0] } : { error: true };
         }
         var doi = /^(?:doi:\s*|https?:\/\/(?:dx\.)?doi\.org\/)?(10\.\d{4,9}\/\S+)$/i.exec(raw);
         if (doi) return { source: clean('https://doi.org/' + doi[1]) };
         if (/^https?:\/\/\S+$/i.test(raw)) return { source: clean(raw) };
         return { error: true };
+      }
+
+      /** Builds the stored source shape from its author, year and title parts. */
+      function shapedSource(author, year, title) {
+        author = clean(author || '');
+        year = clean(year || '');
+        title = clean(title || '');
+        if (!author && !year && !title) return '';
+        var source = author;
+        if (year) source += (source ? ' ' : '') + '(' + year + ')';
+        if (title) source += (source ? '. ' : '') + title;
+        return clean(source);
+      }
+
+      /** The inside of every balanced `@type{...}` or `@type(...)` entry in text. */
+      function bibEntryBodies(text) {
+        var raw = String(text || '');
+        var bodies = [];
+        var at = 0;
+        while (at < raw.length) {
+          var start = raw.indexOf('@', at);
+          if (start < 0) break;
+          var brace = raw.indexOf('{', start + 1);
+          var paren = raw.indexOf('(', start + 1);
+          var openAt = -1, open = '';
+          if (brace >= 0 && (paren < 0 || brace < paren)) { openAt = brace; open = '{'; }
+          else if (paren >= 0) { openAt = paren; open = '('; }
+          if (openAt < 0) break;
+          var type = raw.slice(start + 1, openAt).trim();
+          if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(type)) { at = start + 1; continue; }
+          var close = open === '{' ? '}' : ')';
+          var depth = 0, end = -1;
+          for (var i = openAt; i < raw.length; i++) {
+            var ch = raw.charAt(i);
+            if (ch === '\\') { i++; continue; }
+            if (ch === open) depth++;
+            else if (ch === close) {
+              depth--;
+              if (!depth) { end = i; break; }
+            }
+          }
+          if (end < 0) break;
+          bodies.push(raw.slice(openAt + 1, end));
+          at = end + 1;
+        }
+        return bodies;
+      }
+
+      /** Every valid BibTeX entry as a source string. */
+      function parseBibTeX(text) {
+        var out = [];
+        var bodies = bibEntryBodies(text);
+        for (var i = 0; i < bodies.length; i++) {
+          var body = bodies[i];
+          var author = bibAuthors(bibField(body, 'author'));
+          var year = bibField(body, 'year') || yearOfDate(bibField(body, 'date'));
+          var title = bibField(body, 'title');
+          var source = shapedSource(author, year, title);
+          if (source) out.push(source);
+        }
+        return out;
+      }
+
+      /** Every valid RIS record as a source string. */
+      function parseRIS(text) {
+        var out = [];
+        var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+        var rec = null;
+        function flush() {
+          if (!rec) return;
+          var author = bibAuthors(rec.authors.join(' and '));
+          var year = yearOfDate(rec.year) || (/^(\d{4})/.exec(plain(rec.year)) || [])[1] || '';
+          var source = shapedSource(author, year, rec.title);
+          if (source) out.push(source);
+          rec = null;
+        }
+        for (var i = 0; i < lines.length; i++) {
+          var line = lines[i];
+          if (/^\s*TY\s{2}-/.test(line)) { flush(); rec = { authors: [], year: '', title: '' }; continue; }
+          if (/^\s*ER\s{2}-/.test(line)) { flush(); continue; }
+          if (!rec) continue;
+          var m = /^\s*([A-Z][A-Z0-9])\s{2}-\s?(.*)$/.exec(line);
+          if (!m) continue;
+          var tag = m[1];
+          var value = plain(m[2]);
+          if (!value) continue;
+          if (tag === 'AU' || tag === 'A1' || tag === 'A2') rec.authors.push(value);
+          else if ((tag === 'PY' || tag === 'Y1' || tag === 'DA') && !rec.year) rec.year = value;
+          else if ((tag === 'TI' || tag === 'T1') && !rec.title) rec.title = value;
+        }
+        flush();
+        return out;
+      }
+
+      /** Multiple BibTeX entries, RIS records or one DOI/URL per line. */
+      function parseMany(text) {
+        var raw = String(text || '').trim();
+        if (!raw) return { error: true };
+        var sources = [];
+        if (raw.charAt(0) === '@') {
+          sources = parseBibTeX(raw);
+          return sources.length ? { sources: sources } : { error: true };
+        }
+        if (/^\s*TY\s{2}-/.test(raw)) {
+          sources = parseRIS(raw);
+          return sources.length ? { sources: sources } : { error: true };
+        }
+        var lines = raw.split(/\r\n?|\n/);
+        for (var i = 0; i < lines.length; i++) {
+          var line = lines[i].trim();
+          if (!line) continue;
+          var one = parse(line);
+          if (one.error) return { error: true };
+          sources.push(one.source);
+        }
+        return sources.length ? { sources: sources } : { error: true };
+      }
+
+      /** Splits a stored source into author, year and title when it has the author-date shape. */
+      function sourceParts(text) {
+        var value = clean(text);
+        var m = /^(.+?)\s+\((\d{4})\)(?:\.\s*)?([\s\S]*)$/.exec(value);
+        if (m && m[1].indexOf(',') >= 0) {
+          return { author: m[1].trim(), year: m[2], title: (m[3] || '').trim() };
+        }
+        return { author: '', year: '', title: value };
+      }
+
+      function bibValue(value) { return clean(value).replace(/[{}]/g, ''); }
+
+      /** The cited sources as BibTeX entries that parseMany() reads back. */
+      function exportBibTeX() {
+        var items = sources();
+        var out = [];
+        for (var i = 0; i < items.length; i++) {
+          var p = sourceParts(items[i].text);
+          var fields = [];
+          if (p.author) fields.push('author = {' + bibValue(p.author) + '}');
+          if (p.year) fields.push('year = {' + p.year + '}');
+          if (p.title) fields.push('title = {' + bibValue(p.title) + '}');
+          if (!fields.length) fields.push('title = {' + bibValue(items[i].text) + '}');
+          out.push('@misc{ref' + items[i].n + ',\n  ' + fields.join(',\n  ') + '\n}');
+        }
+        return out.length ? out.join('\n\n') + '\n' : '';
+      }
+
+      /** The cited sources as RIS records that parseMany() reads back. */
+      function exportRIS() {
+        var items = sources();
+        var out = [];
+        for (var i = 0; i < items.length; i++) {
+          var p = sourceParts(items[i].text);
+          var lines = ['TY  - GEN'];
+          if (p.author) {
+            var names = p.author.split(/\s+and\s+/i);
+            for (var k = 0; k < names.length; k++) {
+              if (clean(names[k])) lines.push('AU  - ' + bibValue(names[k]));
+            }
+          }
+          if (p.year) lines.push('PY  - ' + p.year);
+          if (p.title) lines.push('TI  - ' + bibValue(p.title));
+          if (!p.author && !p.year && !p.title) lines.push('TI  - ' + bibValue(items[i].text));
+          lines.push('ER  - ');
+          out.push(lines.join('\n'));
+        }
+        return out.length ? out.join('\n\n') + '\n' : '';
       }
 
       /** The first four-digit year in the source, or an empty string. */
@@ -32832,39 +33377,82 @@
         return String(value || '').replace(/^[,;\s]+/, '').replace(/\s+/g, ' ').trim().slice(0, 40);
       }
 
-      /** Inserts a citation at the caret and puts the caret after it. */
-      function cite(source, locator) {
-        var text = clean(source);
-        if (!text) { ed.notify(t('citationEmpty'), 'error'); return false; }
-        ed._restoreRange();
-        var r = ed._currentRange();
-        if (!r) {
-          ed.notify(t('citationEmpty'), 'error');
-          return false;
-        }
+      /** Builds one citation sup for a source and optional locator. */
+      function citationNode(text, place) {
         var sup = document.createElement('sup');
         sup.className = 'ad-cite';
         var a = document.createElement('a');
         a.setAttribute('title', text);
         a.textContent = '0';
         sup.appendChild(a);
-        var place = cleanLocator(locator);
         if (place) {
           var span = document.createElement('span');
           span.className = 'ad-cite-loc';
           span.textContent = ', ' + place;
           sup.appendChild(span);
         }
+        return sup;
+      }
+
+      /** Inserts one or several citations at the caret in one change. */
+      function insertCitations(list, locator, single) {
+        var items = [];
+        var sourceList = list || [];
+        for (var i = 0; i < sourceList.length; i++) {
+          var text = clean(sourceList[i]);
+          if (text) items.push(text);
+        }
+        if (!items.length) {
+          ed.notify(t('citationEmpty'), 'error');
+          return 0;
+        }
+        ed._restoreRange();
+        var r = ed._currentRange();
+        if (!r) {
+          ed.notify(t('citationEmpty'), 'error');
+          return 0;
+        }
+        var place = cleanLocator(locator);
+        var frag = document.createDocumentFragment();
+        var last = null;
+        for (var j = 0; j < items.length; j++) {
+          if (j) frag.appendChild(document.createTextNode(', '));
+          var sup = citationNode(items[j], place);
+          frag.appendChild(sup);
+          last = sup;
+        }
         r.collapse(false);
-        r.insertNode(sup);
+        if (ed._pushHistory) ed._pushHistory();
+        r.insertNode(frag);
         var after = document.createRange();
-        after.setStartAfter(sup);
+        after.setStartAfter(last);
         after.collapse(true);
         ed._setSelectionRange(after);
         rebuild();
         ed.afterEdit();
-        ed.notify(t('citationAdded'), 'info');
-        return true;
+        if (single) ed.notify(t('citationAdded'), 'info');
+        else ed.notify(t('citationBulkAdded', { n: items.length }), 'info');
+        return items.length;
+      }
+
+      /** Inserts a citation at the caret and puts the caret after it. */
+      function cite(source, locator) {
+        return insertCitations([source], locator, true) > 0;
+      }
+
+      /** Cites several sources at the caret, separated by commas. */
+      function citeMany(list, locator) {
+        return insertCitations(list, locator, false);
+      }
+
+      /** Parses and cites every source in a bulk paste or file. */
+      function importMany(text, locator) {
+        var found = parseMany(text);
+        if (found.error) {
+          ed.notify(t('citationBulkFailed'), 'error');
+          return 0;
+        }
+        return insertCitations(found.sources, locator, false);
       }
 
       ed.registerModal('citations', function (dlg) {
@@ -32892,6 +33480,77 @@
         // text in the field above.
         var locator = kit.input('text', '', { placeholder: t('citationLocatorHint') });
         dlg.body.appendChild(kit.field(t('citationLocator'), locator));
+
+        // Bulk import and export. The single-source paste button above stays first in the body.
+        var bulk = document.createElement('div');
+        bulk.className = 'ad-citation-bulk';
+        bulk.appendChild(kit.hint(t('citationImportHint')));
+        var bulkRow = document.createElement('div');
+        bulkRow.className = 'aurora-field-row';
+        bulkRow.setAttribute('style', 'flex-wrap:wrap;');
+        var importAll = kit.button('secondary', t('citationImportAll'));
+        var copyBib = kit.button('secondary', t('citationExportBib'));
+        var copyRis = kit.button('secondary', t('citationExportRis'));
+        bulkRow.appendChild(importAll);
+        bulkRow.appendChild(copyBib);
+        bulkRow.appendChild(copyRis);
+        bulk.appendChild(bulkRow);
+        var file = document.createElement('input');
+        file.type = 'file';
+        file.accept = '.bib,.ris,.txt,text/plain';
+        bulk.appendChild(kit.field(t('citationImportFile'), file));
+        var bulkNote = document.createElement('p');
+        bulkNote.className = 'aurora-hint';
+        bulkNote.setAttribute('role', 'status');
+        bulk.appendChild(bulkNote);
+        dlg.body.appendChild(bulk);
+
+        function importBulk(text) {
+          var count = importMany(text, locator.value);
+          if (count) {
+            paste.removeAttribute('aria-invalid');
+            bulkNote.textContent = '';
+            dlg.close();
+            return true;
+          }
+          paste.setAttribute('aria-invalid', 'true');
+          bulkNote.textContent = t('citationBulkFailed');
+          return false;
+        }
+
+        importAll.addEventListener('click', function () {
+          if (!importBulk(paste.value)) paste.focus();
+        });
+
+        function copySources(format) {
+          var text = format === 'bib' ? exportBibTeX() : exportRIS();
+          if (!text) { ed.notify(t('citationNoSources'), 'error'); return false; }
+          var okKey = format === 'bib' ? 'citationCopiedBib' : 'citationCopiedRis';
+          if (typeof navigator !== 'undefined' && navigator.clipboard
+            && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(text).then(function () {
+              ed.notify(t(okKey), 'ok', 1500);
+            }, function () {
+              ed.notify(t('citationCopyFailed'), 'error');
+            });
+            return true;
+          }
+          ed.notify(t('citationCopyFailed'), 'error');
+          return false;
+        }
+
+        copyBib.addEventListener('click', function () { copySources('bib'); });
+        copyRis.addEventListener('click', function () { copySources('ris'); });
+
+        file.addEventListener('change', function () {
+          var chosen = file.files && file.files[0];
+          if (!chosen) return;
+          chosen.text().then(function (text) {
+            importBulk(String(text || ''));
+          }, function () {
+            bulkNote.textContent = t('citationBulkFailed');
+          });
+        });
 
         usePaste.addEventListener('click', function () {
           var found = parse(paste.value);
@@ -32959,8 +33618,15 @@
 
       return {
         parse: parse,
+        parseBibTeX: parseBibTeX,
+        parseRIS: parseRIS,
+        parseMany: parseMany,
         sources: sources,
         cite: cite,
+        citeMany: citeMany,
+        importMany: importMany,
+        exportBibTeX: exportBibTeX,
+        exportRIS: exportRIS,
         rebuild: rebuild
       };
     }
@@ -41142,6 +41808,7 @@
  *
  * Saved markup:
  *   <div class="ad-signoff" style="margin:16px 0;padding:12px 14px;border:1px solid #d0d5dd;…">
+ *     <img class="ad-signoff-signature" src="data:image/png;base64,..." alt="Signature of Ada Lovelace" style="…">
  *     <div class="ad-signoff-line" style="width:240px;max-width:100%;height:1px;border:1px solid #333333;…"></div>
  *     <p class="ad-signoff-name" style="…">Ada Lovelace</p>
  *     <p class="ad-signoff-role" style="…">Lead engineer</p>
@@ -41149,20 +41816,26 @@
  *     <p class="ad-signoff-note" style="…">Signed for the release.</p>
  *   </div>
  *
+ * The signature image is optional: without one the saved markup is unchanged and the line is kept.
+ * The dialog draws or types a signature on a canvas and saves it as a PNG data URL. API callers
+ * may pass a PNG, JPEG or WebP data URL; any other scheme or type is refused.
+ *
  * An ISO date YYYY-MM-DD is shown in the editor language in a time element and kept in datetime.
  * Free text stays as written in a plain span and carries no datetime.
  *
  * Options: none.
  *
  * Public API (editor.getPlugin('sign-off')):
- *   insert(fields)     inserts a block at the caret; fields: { name, role, date, note };
- *                      name is required; returns the element or null
+ *   insert(fields)     inserts a block at the caret; fields: { name, role, date, note, signature };
+ *                      name is required; signature is an optional png/jpeg/webp data URL;
+ *                      returns the element or null
  *   edit(target?)      opens an existing .ad-signoff in the dialog; the one at the caret by default
  */
 (function (AuroraDocs) {
   'use strict';
 
   var D = AuroraDocs.dialog;
+  var MAX_SIGNATURE = 512 * 1024;
 
   var strings = {
     en: {
@@ -41173,6 +41846,12 @@
       signOffRole: 'Role or title',
       signOffDate: 'Date',
       signOffNote: 'Note (optional)',
+      signOffSignature: 'Signature (optional)',
+      signOffSignaturePad: 'Draw your signature',
+      signOffSignatureType: 'Or type a signature',
+      signOffSignatureTypeHint: 'Type your name',
+      signOffSignatureClear: 'Clear signature',
+      signOffSignatureAlt: 'Signature of {name}',
       signOffHint: 'The name is required. The other fields are optional.',
       signOffDateHint: 'Use YYYY-MM-DD for a dated block, or type a date as text.',
       signOffInsert: 'Insert sign-off',
@@ -41180,6 +41859,7 @@
       signOffUpdate: 'Save changes',
       signOffUpdated: 'Sign-off block updated',
       signOffAsk: 'Enter a name for the sign-off.',
+      signOffBadSignature: 'The signature image is not valid.',
       signOffNotFound: 'There is no sign-off block here to edit.'
     },
     de: {
@@ -41190,6 +41870,12 @@
       signOffRole: 'Funktion oder Titel',
       signOffDate: 'Datum',
       signOffNote: 'Notiz (optional)',
+      signOffSignature: 'Unterschrift (optional)',
+      signOffSignaturePad: 'Unterschrift zeichnen',
+      signOffSignatureType: 'Oder Unterschrift eingeben',
+      signOffSignatureTypeHint: 'Namen eingeben',
+      signOffSignatureClear: 'Unterschrift löschen',
+      signOffSignatureAlt: 'Unterschrift von {name}',
       signOffHint: 'Der Name ist erforderlich. Die anderen Felder sind optional.',
       signOffDateHint: 'JJJJ-MM-TT für ein Datum mit Zeitangabe verwenden oder das Datum als Text eingeben.',
       signOffInsert: 'Unterschriftsblock einfügen',
@@ -41197,6 +41883,7 @@
       signOffUpdate: 'Änderungen speichern',
       signOffUpdated: 'Unterschriftsblock aktualisiert',
       signOffAsk: 'Bitte einen Namen für den Unterschriftsblock eingeben.',
+      signOffBadSignature: 'Das Unterschriftsbild ist nicht gültig.',
       signOffNotFound: 'Hier gibt es keinen Unterschriftsblock zum Bearbeiten.'
     }
   };
@@ -41207,6 +41894,15 @@
     p.setAttribute('style', style);
     p.textContent = text;
     return p;
+  }
+
+  function signatureValue(value) {
+    if (value == null) return '';
+    var text = String(value).trim();
+    if (!text) return '';
+    if (text.length > MAX_SIGNATURE) return null;
+    if (!/^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(text)) return null;
+    return text.replace(/\s+/g, '');
   }
 
   function isoParts(value) {
@@ -41275,10 +41971,20 @@
       function createBox(fields) {
         var data = fields && typeof fields === 'object' ? fields : {};
         var name = clean(data.name, 120);
-        if (!name) return null;
+        if (!name) { ed.notify(t('signOffAsk'), 'error'); return null; }
+        var signature = signatureValue(data.signature);
+        if (signature === null) { ed.notify(t('signOffBadSignature'), 'error'); return null; }
         var box = document.createElement('div');
         box.classList.add('ad-signoff');
         box.setAttribute('style', 'margin:16px 0;padding:12px 14px;border:1px solid #d0d5dd;background-color:#ffffff;max-width:360px;');
+        if (signature) {
+          var img = document.createElement('img');
+          img.className = 'ad-signoff-signature';
+          img.setAttribute('src', signature);
+          img.setAttribute('alt', t('signOffSignatureAlt', { name: name }));
+          img.setAttribute('style', 'display:block;max-width:240px;height:auto;margin:0 0 4px;');
+          box.appendChild(img);
+        }
         var line = document.createElement('div');
         line.classList.add('ad-signoff-line');
         line.setAttribute('style', 'width:240px;max-width:100%;height:1px;border:1px solid #333333;margin:0 0 22px;');
@@ -41295,10 +42001,7 @@
 
       function insert(fields) {
         var box = createBox(fields);
-        if (!box) {
-          ed.notify(t('signOffAsk'), 'error');
-          return null;
-        }
+        if (!box) return null;
         if (ed._restoreRange) ed._restoreRange();
         ed.insertNode(box);
         ed.notify(t('signOffInserted'), 'ok', 1500);
@@ -41311,11 +42014,13 @@
         var roleEl = box.querySelector('.ad-signoff-role');
         var dateEl = box.querySelector('.ad-signoff-date');
         var noteEl = box.querySelector('.ad-signoff-note');
+        var sigEl = box.querySelector('.ad-signoff-signature');
         return {
           name: nameEl ? D.trim(nameEl.textContent) : '',
           role: roleEl ? D.trim(roleEl.textContent) : '',
           date: dateEl ? D.trim(dateEl.getAttribute('datetime') || dateEl.textContent) : '',
-          note: noteEl ? D.trim(noteEl.textContent) : ''
+          note: noteEl ? D.trim(noteEl.textContent) : '',
+          signature: sigEl ? D.trim(sigEl.getAttribute('src')) : ''
         };
       }
 
@@ -41341,10 +42046,7 @@
 
       function replace(target, fields) {
         var box = createBox(fields);
-        if (!box) {
-          ed.notify(t('signOffAsk'), 'error');
-          return null;
-        }
+        if (!box) return null;
         if (!target || !target.parentNode || signOffAt(target) !== target) return insert(fields);
         if (ed._pushHistory) ed._pushHistory();
         target.parentNode.replaceChild(box, target);
@@ -41364,14 +42066,166 @@
         });
         var note = kit.input('text', initial ? initial.note : undefined, { 'aria-label': t('signOffNote') });
         var hint = kit.hint(t('signOffHint'));
+
+        // The signature pad draws with pointer or mouse events, or types a name onto the canvas.
+        // It starts with an existing signature image so saving without changes keeps it.
+        var existingSig = initial && initial.signature ? initial.signature : '';
+        var wrap = document.createElement('div');
+        wrap.setAttribute('style', 'display:flex;flex-direction:column;gap:6px;align-items:flex-start;');
+        var canvas = document.createElement('canvas');
+        canvas.width = 300;
+        canvas.height = 80;
+        canvas.className = 'ad-signoff-signature-canvas';
+        canvas.setAttribute('role', 'img');
+        canvas.setAttribute('aria-label', t('signOffSignaturePad'));
+        canvas.setAttribute('style', 'display:block;width:300px;max-width:100%;height:auto;border:1px dashed #b8c0cc;background-color:#ffffff;touch-action:none;cursor:crosshair;');
+        var ctx = null;
+        try { ctx = canvas.getContext('2d'); } catch (e) { ctx = null; }
+        var pen = false;
+        var lastPoint = null;
+        var hasInk = false;
+        var sigEdited = false;
+        var typed = kit.input('text', '', {
+          'aria-label': t('signOffSignatureType'), placeholder: t('signOffSignatureTypeHint')
+        });
+        var clearBtn = kit.button('secondary', t('signOffSignatureClear'));
+
+        function pointOf(e) {
+          var r = canvas.getBoundingClientRect();
+          var sx = r.width ? canvas.width / r.width : 1;
+          var sy = r.height ? canvas.height / r.height : 1;
+          return { x: (e.clientX - r.left) * sx, y: (e.clientY - r.top) * sy };
+        }
+
+        function beginDraw(e) {
+          if (!ctx || pen) return;
+          if (e.button !== undefined && e.button !== 0 && e.pointerType !== 'touch') return;
+          e.preventDefault();
+          if (typed.value) {
+            typed.value = '';
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            hasInk = false;
+          }
+          sigEdited = true;
+          pen = true;
+          lastPoint = pointOf(e);
+          ctx.strokeStyle = '#111111';
+          ctx.fillStyle = '#111111';
+          ctx.lineWidth = 2;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(lastPoint.x, lastPoint.y);
+          ctx.lineTo(lastPoint.x + 0.01, lastPoint.y + 0.01);
+          ctx.stroke();
+          hasInk = true;
+        }
+
+        function moveDraw(e) {
+          if (!pen || !ctx) return;
+          e.preventDefault();
+          var p = pointOf(e);
+          if (p.x === lastPoint.x && p.y === lastPoint.y) return;
+          ctx.beginPath();
+          ctx.moveTo(lastPoint.x, lastPoint.y);
+          ctx.lineTo(p.x, p.y);
+          ctx.stroke();
+          lastPoint = p;
+          hasInk = true;
+        }
+
+        function endDraw(e) {
+          if (!pen) return;
+          if (e && e.preventDefault) e.preventDefault();
+          pen = false;
+          lastPoint = null;
+        }
+
+        if (window.PointerEvent) {
+          canvas.addEventListener('pointerdown', function (e) {
+            try {
+              if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
+            } catch (err) { /* capture can be absent in synthetic events */ }
+            beginDraw(e);
+          });
+          canvas.addEventListener('pointermove', moveDraw);
+          canvas.addEventListener('pointerup', endDraw);
+          canvas.addEventListener('pointercancel', endDraw);
+        } else {
+          canvas.addEventListener('mousedown', beginDraw);
+          canvas.addEventListener('mousemove', moveDraw);
+          canvas.addEventListener('mouseup', endDraw);
+          canvas.addEventListener('mouseleave', endDraw);
+        }
+
+        typed.addEventListener('input', function () {
+          sigEdited = true;
+          if (!ctx) return;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          var text = D.trim(typed.value);
+          if (!text) {
+            hasInk = false;
+            return;
+          }
+          var size = 34;
+          var family = 'Georgia, "Times New Roman", serif';
+          do {
+            ctx.font = 'italic ' + size + 'px ' + family;
+            if (ctx.measureText(text).width <= canvas.width - 24 || size <= 10) break;
+            size -= 2;
+          } while (true);
+          ctx.fillStyle = '#111111';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+          hasInk = true;
+        });
+
+        clearBtn.addEventListener('click', function () {
+          if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+          hasInk = false;
+          sigEdited = true;
+          typed.value = '';
+        });
+
+        if (existingSig && ctx) {
+          var loaded = new Image();
+          loaded.onload = function () {
+            if (sigEdited || !loaded.width || !loaded.height) return;
+            try {
+              ctx.clearRect(0, 0, canvas.width, canvas.height);
+              var scale = Math.min(canvas.width / loaded.width, canvas.height / loaded.height, 1);
+              var w = loaded.width * scale;
+              var h = loaded.height * scale;
+              ctx.drawImage(loaded, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+              hasInk = true;
+            } catch (e) { /* keep the saved signature when the image cannot be drawn */ }
+          };
+          loaded.src = existingSig;
+        }
+
+        function signatureForSubmit() {
+          if (hasInk && ctx) {
+            try { return canvas.toDataURL('image/png'); } catch (e) { return null; }
+          }
+          if (!sigEdited && existingSig) return existingSig;
+          return '';
+        }
+
+        wrap.appendChild(canvas);
+        wrap.appendChild(typed);
+        wrap.appendChild(clearBtn);
         api.body.appendChild(kit.field(t('signOffName'), name));
         api.body.appendChild(hint);
         api.body.appendChild(kit.field(t('signOffRole'), role));
         api.body.appendChild(kit.field(t('signOffDate'), date));
         api.body.appendChild(kit.field(t('signOffNote'), note));
+        api.body.appendChild(kit.field(t('signOffSignature'), wrap));
         kit.foot(api, target ? t('signOffUpdate') : t('signOffInsert'), function () {
           if (!name.value.trim()) { ed.notify(t('signOffAsk'), 'error'); name.focus(); return; }
-          var fields = { name: name.value, role: role.value, date: date.value, note: note.value };
+          var signature = signatureForSubmit();
+          if (signature === null) { ed.notify(t('signOffBadSignature'), 'error'); return; }
+          var fields = { name: name.value, role: role.value, date: date.value, note: note.value, signature: signature };
           api.close();
           if (target && signOffAt(target) === target) replace(target, fields);
           else insert(fields);
@@ -41779,6 +42633,1696 @@
       });
 
       return { entries: entries, markAll: markAll, build: build, stale: stale };
+    }
+  });
+})(window.AuroraDocs);
+
+
+/* ===== plugins/dictation/aurora-dictation.js ===== */
+/* Plugin: dictation. Turns speech into text with the browser's speech recognition engine. It
+ * shows a small control panel under the editor with Start, Stop and Insert buttons, a status line
+ * and a live preview. The panel is editor chrome and is never saved into the document; Insert puts
+ * the final transcript into the document as plain text.
+ *
+ * The speech engine is resolved when Start runs, so a host or test page can provide
+ * window.SpeechRecognition or window.webkitSpeechRecognition after the plugin loads. Headless
+ * browsers have no engine, so supported() returns false there. The recognition language follows the
+ * editor language: English reads as en-US, German as de-DE, and any other tag is passed through.
+ *
+ * Options: none.
+ *
+ * Public API (editor.getPlugin('dictation')):
+ *   open()               opens the control panel; true when it is open
+ *   close()              closes the panel and stops listening; returns false
+ *   start()              starts listening; false when the browser has no engine
+ *   stop()               stops listening and keeps the words collected so far
+ *   supported()          true when the browser has a speech recognition engine
+ *   state()              'idle' or 'listening'
+ *   transcript()         the final words collected since the last clear or insert
+ *   clearTranscript()    drops the collected words and the live preview
+ *   insert(text?)        inserts text, or the transcript, at the caret as plain text; clears the
+ *                        transcript and returns true, or false when there is nothing to insert
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  var strings = {
+    en: {
+      dictation: 'Dictation',
+      dictationPanel: 'Dictation controls',
+      dictationStart: 'Start',
+      dictationStop: 'Stop',
+      dictationInsert: 'Insert text',
+      dictationTranscript: 'Dictation preview',
+      dictationStatusIdle: 'Ready',
+      dictationStatusListening: 'Listening…',
+      dictationStatusUnsupported: 'This browser has no speech recognition.',
+      dictationEmpty: 'There is no text to insert.',
+      dictationInserted: 'Dictation inserted',
+      dictationError: 'Speech recognition error',
+      dictationDenied: 'Microphone access was denied.',
+      dictationNoSpeech: 'No speech was heard.'
+    },
+    de: {
+      dictation: 'Diktat',
+      dictationPanel: 'Diktat-Steuerung',
+      dictationStart: 'Starten',
+      dictationStop: 'Stopp',
+      dictationInsert: 'Text einfügen',
+      dictationTranscript: 'Diktatvorschau',
+      dictationStatusIdle: 'Bereit',
+      dictationStatusListening: 'Hört zu…',
+      dictationStatusUnsupported: 'Dieser Browser hat keine Spracherkennung.',
+      dictationEmpty: 'Es gibt keinen Text zum Einfügen.',
+      dictationInserted: 'Diktat eingefügt',
+      dictationError: 'Fehler der Spracherkennung',
+      dictationDenied: 'Der Zugriff auf das Mikrofon wurde verweigert.',
+      dictationNoSpeech: 'Es wurde keine Sprache gehört.'
+    }
+  };
+
+  AuroraDocs.registerPlugin({
+    name: 'dictation',
+    displayName: 'Dictation',
+    strings: strings,
+
+    init: function (ed) {
+      var t = ed.t.bind(ed);
+      var panel = null;
+      var statusEl = null;
+      var previewEl = null;
+      var startBtn = null;
+      var stopBtn = null;
+      var insertBtn = null;
+      var chunks = [];
+      var interimText = '';
+      var lastError = '';
+      var stateName = 'idle';
+      var active = null;
+
+      function recognitionCtor() {
+        if (typeof window === 'undefined') return null;
+        return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+      }
+
+      function supported() {
+        return typeof recognitionCtor() === 'function';
+      }
+
+      function recognitionLang() {
+        var lang = String(ed.options.lang || 'en');
+        var lower = lang.toLowerCase();
+        if (lower.indexOf('en') === 0) return 'en-US';
+        if (lower.indexOf('de') === 0) return 'de-DE';
+        return lang;
+      }
+
+      function transcript() {
+        return chunks.join(' ').replace(/\s+/g, ' ').trim();
+      }
+
+      function previewText() {
+        var finalText = transcript();
+        var interim = String(interimText || '').trim();
+        if (finalText && interim) return finalText + ' ' + interim;
+        return finalText || interim;
+      }
+
+      function updatePanel() {
+        if (!panel) return;
+        var live = previewText();
+        previewEl.textContent = live;
+        previewEl.hidden = !live;
+        if (stateName === 'listening') statusEl.textContent = t('dictationStatusListening');
+        else if (lastError) statusEl.textContent = lastError;
+        else if (!supported()) statusEl.textContent = t('dictationStatusUnsupported');
+        else statusEl.textContent = t('dictationStatusIdle');
+        startBtn.disabled = stateName === 'listening' || !supported();
+        stopBtn.disabled = stateName !== 'listening';
+        insertBtn.disabled = !transcript();
+      }
+
+      function stop() {
+        var rec = active;
+        active = null;
+        var was = stateName === 'listening';
+        if (rec) {
+          try {
+            rec.stop();
+          } catch (err) {
+            try { if (typeof rec.abort === 'function') rec.abort(); } catch (err2) { /* already closed */ }
+          }
+        }
+        if (was) {
+          stateName = 'idle';
+          updatePanel();
+        }
+        return true;
+      }
+
+      function start() {
+        if (!supported()) {
+          lastError = t('dictationStatusUnsupported');
+          updatePanel();
+          ed.notify(lastError, 'error');
+          return false;
+        }
+        if (stateName === 'listening' && active) return true;
+        var Ctor = recognitionCtor();
+        var rec;
+        try {
+          rec = new Ctor();
+        } catch (err) {
+          lastError = t('dictationStatusUnsupported');
+          updatePanel();
+          ed.notify(lastError, 'error');
+          return false;
+        }
+        try {
+          rec.lang = recognitionLang();
+          rec.continuous = true;
+          rec.interimResults = true;
+          rec.maxAlternatives = 1;
+        } catch (errProps) { /* optional engine properties */ }
+
+        rec.onresult = function (event) {
+          if (active !== rec) return;
+          var results = event && event.results ? event.results : [];
+          var from = event && typeof event.resultIndex === 'number' ? event.resultIndex : 0;
+          if (from < 0) from = 0;
+          var interim = '';
+          for (var i = from; i < results.length; i++) {
+            var result = results[i];
+            if (!result) continue;
+            var first = result[0] || (typeof result.item === 'function' ? result.item(0) : null);
+            var text = first && first.transcript != null ? String(first.transcript).trim() : '';
+            if (!text) continue;
+            if (result.isFinal) chunks.push(text);
+            else interim += (interim ? ' ' : '') + text;
+          }
+          interimText = interim;
+          lastError = '';
+          updatePanel();
+        };
+
+        rec.onerror = function (event) {
+          if (active !== rec) return;
+          var code = event && event.error ? String(event.error) : '';
+          var message;
+          if (code === 'not-allowed' || code === 'service-not-allowed') message = t('dictationDenied');
+          else if (code === 'no-speech') message = t('dictationNoSpeech');
+          else message = t('dictationError') + (code ? ': ' + code : '');
+          active = null;
+          stateName = 'idle';
+          lastError = message;
+          interimText = '';
+          updatePanel();
+          ed.notify(message, 'error');
+        };
+
+        rec.onend = function () {
+          if (active !== rec) return;
+          active = null;
+          stateName = 'idle';
+          interimText = '';
+          updatePanel();
+        };
+
+        active = rec;
+        interimText = '';
+        lastError = '';
+        stateName = 'listening';
+        updatePanel();
+        try {
+          rec.start();
+        } catch (errStart) {
+          if (active === rec) active = null;
+          stateName = 'idle';
+          lastError = t('dictationError') + (errStart && errStart.message ? ': ' + errStart.message : '');
+          updatePanel();
+          ed.notify(lastError, 'error');
+          return false;
+        }
+        return true;
+      }
+
+      function clearTranscript() {
+        chunks = [];
+        interimText = '';
+        lastError = '';
+        updatePanel();
+        return true;
+      }
+
+      function insert(text) {
+        if (stateName === 'listening') stop();
+        var explicit = text !== undefined && text !== null;
+        var value = explicit ? String(text) : transcript();
+        value = value.replace(/\s+/g, ' ').trim();
+        if (!value) {
+          ed.notify(t('dictationEmpty'), 'error');
+          return false;
+        }
+        if (ed._restoreRange) ed._restoreRange();
+        ed.insertText(value);
+        chunks = [];
+        interimText = '';
+        lastError = '';
+        updatePanel();
+        ed.notify(t('dictationInserted'), 'ok', 1500);
+        return true;
+      }
+
+      function open() {
+        if (panel) return true;
+        var kit = AuroraDocs.dialog;
+        panel = document.createElement('div');
+        panel.className = 'ad-dictation-panel';
+        panel.setAttribute('role', 'region');
+        panel.setAttribute('aria-label', t('dictationPanel'));
+        panel.setAttribute('style', 'margin:8px 0 0;padding:8px 10px;border:1px solid #d0d5dd;background-color:#ffffff;font-size:13px;');
+
+        var row = document.createElement('div');
+        row.setAttribute('style', 'display:inline-block;');
+
+        startBtn = kit.button('secondary', t('dictationStart'));
+        startBtn.classList.add('ad-dictation-start');
+        startBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+        startBtn.addEventListener('click', function () { start(); });
+        row.appendChild(startBtn);
+
+        stopBtn = kit.button('secondary', t('dictationStop'));
+        stopBtn.classList.add('ad-dictation-stop');
+        stopBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+        stopBtn.addEventListener('click', function () { stop(); });
+        row.appendChild(stopBtn);
+
+        insertBtn = kit.button('secondary', t('dictationInsert'));
+        insertBtn.classList.add('ad-dictation-insert');
+        insertBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+        insertBtn.addEventListener('click', function () { insert(); });
+        row.appendChild(insertBtn);
+        panel.appendChild(row);
+
+        statusEl = document.createElement('span');
+        statusEl.className = 'ad-dictation-status';
+        statusEl.setAttribute('role', 'status');
+        statusEl.setAttribute('style', 'display:inline-block;margin-left:10px;color:#555555;');
+        panel.appendChild(statusEl);
+
+        previewEl = document.createElement('div');
+        previewEl.className = 'ad-dictation-preview';
+        previewEl.setAttribute('aria-label', t('dictationTranscript'));
+        previewEl.setAttribute('style', 'margin-top:6px;color:#333333;white-space:pre-wrap;');
+        previewEl.hidden = true;
+        panel.appendChild(previewEl);
+
+        ed.root.appendChild(panel);
+        updatePanel();
+        return true;
+      }
+
+      function close() {
+        stop();
+        if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
+        panel = null;
+        statusEl = null;
+        previewEl = null;
+        startBtn = null;
+        stopBtn = null;
+        insertBtn = null;
+        return false;
+      }
+
+      ed.addCommand({
+        name: 'dictate', group: 'insert', type: 'button', label: 'dictation', icon: 'audio',
+        active: function () { return !!panel; },
+        run: function () { if (panel) close(); else open(); }
+      });
+
+      ed.on('destroy', close);
+
+      return {
+        open: open,
+        close: close,
+        start: start,
+        stop: stop,
+        supported: supported,
+        state: function () { return stateName; },
+        transcript: transcript,
+        clearTranscript: clearTranscript,
+        insert: insert
+      };
+    }
+  });
+})(window.AuroraDocs);
+
+
+/* ===== plugins/data-table/aurora-data-table.js ===== */
+/* Plugin: data table. Imports CSV or JSON text or a file and inserts an accessible HTML table
+ * with an optional caption and a header row. Values are written with textContent, so cell text
+ * can never become markup, and the table goes through the editor's normal insert and save path.
+ *
+ * Options (pluginOptions['data-table']):
+ *   header: true            treat the first CSV/JSON array row as the header row
+ *   delimiter: 'auto'       'auto', ',', ';' or '\t' for CSV input
+ *   maxRows: 200            data rows accepted (0 turns the check off)
+ *   maxColumns: 20          columns accepted (0 turns the check off)
+ *   maxCellLength: 1000     characters kept in one cell
+ *
+ * Public API (editor.getPlugin('data-table')):
+ *   parseCSV(text, opts)    { columns, rows, header } or { error: true, code }
+ *   parseJSON(text, opts)   { columns, rows, header } or { error: true, code }
+ *   parse(text, opts)       CSV or JSON text as the shapes above
+ *   build(data, opts)       HTMLTableElement for parsed data, or null
+ *   insert(data, opts)      inserts at the caret in one undo step; returns the table or null
+ *   importText(text, opts)  parse and insert; returns the table or null
+ *   open()                  opens the import dialog
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  var DEFAULTS = { header: true, delimiter: 'auto', maxRows: 200, maxColumns: 20, maxCellLength: 1000 };
+  var uid = 0;
+
+  var strings = {
+    en: {
+      dataTable: 'Data table',
+      dataTableTitle: 'Insert data table',
+      dataTablePasteLabel: 'Paste CSV or JSON',
+      dataTablePasteHint: 'Paste rows here, or choose a CSV or JSON file below.',
+      dataTableFileLabel: 'Choose a CSV or JSON file',
+      dataTableCaption: 'Caption (optional)',
+      dataTableHeader: 'First row is a header',
+      dataTableInsert: 'Insert table',
+      dataTableInserted: 'Data table inserted',
+      dataTableEmpty: 'Paste CSV or JSON text, or choose a file.',
+      dataTableInvalid: 'That text is not a valid CSV or JSON table.',
+      dataTableTooMany: 'The table is limited to %1 rows and %2 columns.',
+      dataTableFileFailed: 'That file could not be read.'
+    },
+    de: {
+      dataTable: 'Datentabelle',
+      dataTableTitle: 'Datentabelle einfügen',
+      dataTablePasteLabel: 'CSV oder JSON einfügen',
+      dataTablePasteHint: 'Zeilen hier einfügen oder unten eine CSV- oder JSON-Datei wählen.',
+      dataTableFileLabel: 'CSV- oder JSON-Datei wählen',
+      dataTableCaption: 'Beschriftung (optional)',
+      dataTableHeader: 'Erste Zeile ist eine Kopfzeile',
+      dataTableInsert: 'Tabelle einfügen',
+      dataTableInserted: 'Datentabelle eingefügt',
+      dataTableEmpty: 'CSV- oder JSON-Text einfügen oder eine Datei wählen.',
+      dataTableInvalid: 'Dieser Text ist keine gültige CSV- oder JSON-Tabelle.',
+      dataTableTooMany: 'Die Tabelle ist auf %1 Zeilen und %2 Spalten begrenzt.',
+      dataTableFileFailed: 'Diese Datei konnte nicht gelesen werden.'
+    }
+  };
+
+  function fill(s, a, b) {
+    return s.replace('%1', String(a)).replace('%2', String(b));
+  }
+
+  function config(opts) {
+    var src = opts && typeof opts === 'object' ? opts : {};
+    var out = {
+      header: src.header !== undefined ? src.header !== false : DEFAULTS.header,
+      delimiter: src.delimiter !== undefined ? src.delimiter : DEFAULTS.delimiter,
+      maxRows: src.maxRows !== undefined ? src.maxRows : DEFAULTS.maxRows,
+      maxColumns: src.maxColumns !== undefined ? src.maxColumns : DEFAULTS.maxColumns,
+      maxCellLength: src.maxCellLength !== undefined ? src.maxCellLength : DEFAULTS.maxCellLength
+    };
+    if (out.delimiter !== ',' && out.delimiter !== ';' && out.delimiter !== '\t') out.delimiter = 'auto';
+    if (!(out.maxRows >= 0)) out.maxRows = DEFAULTS.maxRows;
+    if (!(out.maxColumns >= 0)) out.maxColumns = DEFAULTS.maxColumns;
+    if (!(out.maxCellLength > 0)) out.maxCellLength = DEFAULTS.maxCellLength;
+    return out;
+  }
+
+  function cleanCell(value, cfg) {
+    var text = value == null ? '' : typeof value === 'string' ? value : JSON.stringify(value);
+    text = text.replace(/\r\n?/g, '\n').replace(/\s+/g, ' ').trim();
+    return cfg.maxCellLength ? text.slice(0, cfg.maxCellLength) : text;
+  }
+
+  function plainObject(value) {
+    return !!value && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  /** Picks the delimiter with the most unquoted occurrences on the first line. */
+  function detectDelimiter(text) {
+    var counts = { ',': 0, ';': 0, '\t': 0 };
+    var quoted = false;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text.charAt(i);
+      if (ch === '"') {
+        if (quoted && text.charAt(i + 1) === '"') { i++; continue; }
+        quoted = !quoted;
+        continue;
+      }
+      if (quoted) continue;
+      if (ch === '\n') break;
+      if (Object.prototype.hasOwnProperty.call(counts, ch)) counts[ch]++;
+    }
+    var best = ',';
+    Object.keys(counts).forEach(function (key) {
+      if (counts[key] > counts[best]) best = key;
+    });
+    return best;
+  }
+
+  function parseCSV(text, opts) {
+    var cfg = config(opts);
+    var src = String(text == null ? '' : text).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+    if (!src.trim()) return { error: true, code: 'empty' };
+    var delim = cfg.delimiter === 'auto' ? detectDelimiter(src) : cfg.delimiter;
+    var rows = [];
+    var row = [];
+    var field = '';
+    var quoted = false;
+    var i = 0;
+    while (i < src.length) {
+      var ch = src.charAt(i);
+      if (quoted) {
+        if (ch === '"') {
+          if (src.charAt(i + 1) === '"') { field += '"'; i += 2; continue; }
+          quoted = false;
+          i++;
+          continue;
+        }
+        field += ch;
+        i++;
+        continue;
+      }
+      if (ch === '"' && field === '') { quoted = true; i++; continue; }
+      if (ch === delim) { row.push(field); field = ''; i++; continue; }
+      if (ch === '\n') { row.push(field); field = ''; rows.push(row); row = []; i++; continue; }
+      field += ch;
+      i++;
+    }
+    if (quoted) return { error: true, code: 'invalid' };
+    if (field !== '' || row.length) { row.push(field); rows.push(row); }
+    rows = rows.filter(function (cells) {
+      return cells.some(function (cell) { return String(cell).trim() !== ''; });
+    });
+    if (!rows.length) return { error: true, code: 'empty' };
+    var width = 0;
+    rows.forEach(function (cells) { if (cells.length > width) width = cells.length; });
+    if (!width) return { error: true, code: 'invalid' };
+    if (cfg.maxColumns && width > cfg.maxColumns) return { error: true, code: 'tooMany' };
+    var header = cfg.header;
+    var columns = [];
+    var dataRows = [];
+    var start = 0;
+    if (header) {
+      for (var c = 0; c < width; c++) columns.push(cleanCell(rows[0][c], cfg));
+      start = 1;
+    } else {
+      for (var c2 = 0; c2 < width; c2++) columns.push('');
+    }
+    for (var r = start; r < rows.length; r++) {
+      var cells = [];
+      for (var c3 = 0; c3 < width; c3++) cells.push(cleanCell(rows[r][c3], cfg));
+      dataRows.push(cells);
+    }
+    if (cfg.maxRows && dataRows.length > cfg.maxRows) return { error: true, code: 'tooMany' };
+    return { columns: columns, rows: dataRows, header: header };
+  }
+
+  function parseJSON(text, opts) {
+    var cfg = config(opts);
+    var raw = String(text == null ? '' : text).trim();
+    if (!raw) return { error: true, code: 'empty' };
+    var value;
+    try { value = JSON.parse(raw); } catch (e) { return { error: true, code: 'invalid' }; }
+    if (!Array.isArray(value) || !value.length) return { error: true, code: 'invalid' };
+    var header = cfg.header;
+    var columns = [];
+    var dataRows = [];
+    if (value.every(plainObject)) {
+      var seen = {};
+      var keys = [];
+      value.forEach(function (item) {
+        Object.keys(item).forEach(function (key) {
+          if (!seen[key]) { seen[key] = true; keys.push(key); }
+        });
+      });
+      if (!keys.length) return { error: true, code: 'invalid' };
+      if (cfg.maxColumns && keys.length > cfg.maxColumns) return { error: true, code: 'tooMany' };
+      if (cfg.maxRows && value.length > cfg.maxRows) return { error: true, code: 'tooMany' };
+      columns = keys.map(function (key) { return cleanCell(key, cfg); });
+      dataRows = value.map(function (item) {
+        return keys.map(function (key) { return cleanCell(item[key], cfg); });
+      });
+      return { columns: columns, rows: dataRows, header: header };
+    }
+    if (value.every(Array.isArray)) {
+      var width = 0;
+      value.forEach(function (cells) { if (cells.length > width) width = cells.length; });
+      if (!width) return { error: true, code: 'invalid' };
+      if (cfg.maxColumns && width > cfg.maxColumns) return { error: true, code: 'tooMany' };
+      var start = 0;
+      if (header) {
+        for (var c = 0; c < width; c++) columns.push(cleanCell(value[0][c], cfg));
+        start = 1;
+      } else {
+        for (var c2 = 0; c2 < width; c2++) columns.push('');
+      }
+      for (var r = start; r < value.length; r++) {
+        var cells = [];
+        for (var c3 = 0; c3 < width; c3++) cells.push(cleanCell(value[r][c3], cfg));
+        dataRows.push(cells);
+      }
+      if (cfg.maxRows && dataRows.length > cfg.maxRows) return { error: true, code: 'tooMany' };
+      return { columns: columns, rows: dataRows, header: header };
+    }
+    return { error: true, code: 'invalid' };
+  }
+
+  function parse(text, opts) {
+    var raw = String(text == null ? '' : text).replace(/^\uFEFF/, '').trim();
+    if (!raw) return { error: true, code: 'empty' };
+    if (raw.charAt(0) === '[' || raw.charAt(0) === '{') return parseJSON(raw, opts);
+    return parseCSV(raw, opts);
+  }
+
+  AuroraDocs.registerPlugin({
+    name: 'data-table',
+    displayName: 'Data table',
+    strings: strings,
+
+    init: function (ed, options) {
+      var defaults = config(options);
+      var t = function (key, vars) {
+        var value = ed.t(key, vars);
+        return value == null ? key : value;
+      };
+
+      function messageFor(result) {
+        if (result && result.code === 'empty') return t('dataTableEmpty');
+        if (result && result.code === 'tooMany') return fill(t('dataTableTooMany'), defaults.maxRows, defaults.maxColumns);
+        return t('dataTableInvalid');
+      }
+
+      function build(data, opts) {
+        if (!data || data.error || !Array.isArray(data.columns) || !Array.isArray(data.rows)) return null;
+        var cfg = config(opts);
+        var header = opts && opts.header !== undefined ? !!opts.header : data.header !== false;
+        var width = data.columns.length;
+        data.rows.forEach(function (cells) { if (cells.length > width) width = cells.length; });
+        if (!width && !data.rows.length) return null;
+        var table = document.createElement('table');
+        var caption = opts && opts.caption != null ? cleanCell(opts.caption, cfg) : '';
+        if (caption) {
+          var cap = document.createElement('caption');
+          cap.textContent = caption;
+          table.appendChild(cap);
+        }
+        if (header) {
+          var thead = document.createElement('thead');
+          var headRow = document.createElement('tr');
+          for (var c = 0; c < width; c++) {
+            var th = document.createElement('th');
+            th.setAttribute('scope', 'col');
+            th.textContent = cleanCell(data.columns[c], cfg);
+            headRow.appendChild(th);
+          }
+          thead.appendChild(headRow);
+          table.appendChild(thead);
+        }
+        var tbody = document.createElement('tbody');
+        data.rows.forEach(function (cells) {
+          var tr = document.createElement('tr');
+          for (var i = 0; i < width; i++) {
+            var td = document.createElement('td');
+            td.textContent = cleanCell(cells[i], cfg);
+            tr.appendChild(td);
+          }
+          tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+        return table;
+      }
+
+      function insert(data, opts) {
+        var parsed = typeof data === 'string' ? parse(data, opts || defaults) : data;
+        if (!parsed || parsed.error) {
+          ed.notify(messageFor(parsed), 'error');
+          return null;
+        }
+        var table = build(parsed, opts || {});
+        if (!table) {
+          ed.notify(t('dataTableInvalid'), 'error');
+          return null;
+        }
+        if (ed._restoreRange) ed._restoreRange();
+        ed.insertNode(table);
+        ed.afterEdit();
+        ed.notify(t('dataTableInserted'), 'ok', 1500);
+        return table;
+      }
+
+      function importText(text, opts) {
+        return insert(text, opts);
+      }
+
+      ed.registerModal('data-table', function (dlg) {
+        var kit = AuroraDocs.dialog;
+        var prefix = 'ad-data-table-' + (++uid);
+        var file = document.createElement('input');
+        file.type = 'file';
+        file.accept = '.csv,.json,text/csv,application/json';
+        file.setAttribute('aria-label', t('dataTableFileLabel'));
+        var paste = document.createElement('textarea');
+        paste.rows = 7;
+        paste.setAttribute('placeholder', t('dataTablePasteHint'));
+        var hint = kit.hint(t('dataTablePasteHint'));
+        hint.id = prefix + '-hint';
+        paste.setAttribute('aria-describedby', hint.id);
+        var error = document.createElement('p');
+        error.className = 'aurora-field-error';
+        error.id = prefix + '-error';
+        error.setAttribute('role', 'alert');
+        error.hidden = true;
+        var caption = kit.input('text', '', { placeholder: t('dataTableCaption') });
+        var header = kit.checkbox(t('dataTableHeader'), defaults.header);
+
+        function clearError() {
+          error.hidden = true;
+          error.textContent = '';
+          paste.removeAttribute('aria-invalid');
+          paste.setAttribute('aria-describedby', hint.id);
+        }
+
+        function showError(message) {
+          error.textContent = message || t('dataTableInvalid');
+          error.hidden = false;
+          paste.setAttribute('aria-invalid', 'true');
+          paste.setAttribute('aria-describedby', hint.id + ' ' + error.id);
+        }
+
+        dlg.body.appendChild(kit.field(t('dataTableFileLabel'), file));
+        dlg.body.appendChild(kit.field(t('dataTablePasteLabel'), paste));
+        dlg.body.appendChild(hint);
+        dlg.body.appendChild(error);
+        dlg.body.appendChild(kit.field(t('dataTableCaption'), caption));
+        dlg.body.appendChild(header.el);
+
+        file.addEventListener('change', function () {
+          var chosen = file.files && file.files[0];
+          if (!chosen) return;
+          chosen.text().then(function (text) {
+            paste.value = String(text || '');
+            clearError();
+            kit.focus(paste);
+          }, function () {
+            showError(t('dataTableFileFailed'));
+          });
+        });
+        paste.addEventListener('input', clearError);
+
+        kit.foot(dlg, t('dataTableInsert'), function () {
+          if (!paste.value.trim()) {
+            showError(t('dataTableEmpty'));
+            kit.focus(paste);
+            return;
+          }
+          var parsed = parse(paste.value, { header: header.input.checked, delimiter: defaults.delimiter,
+            maxRows: defaults.maxRows, maxColumns: defaults.maxColumns, maxCellLength: defaults.maxCellLength });
+          if (parsed.error) {
+            showError(messageFor(parsed));
+            kit.focus(paste);
+            return;
+          }
+          dlg.close();
+          insert(parsed, { caption: caption.value, header: header.input.checked });
+        });
+        kit.focus(paste);
+      });
+
+      ed.addCommand({
+        name: 'dataTable',
+        group: 'insert',
+        type: 'button',
+        label: 'dataTable',
+        icon: 'table',
+        run: function () {
+          ed.openModal('data-table', { title: 'dataTableTitle' });
+        }
+      });
+
+      return {
+        parseCSV: parseCSV,
+        parseJSON: parseJSON,
+        parse: parse,
+        build: build,
+        insert: insert,
+        importText: importText,
+        open: function () { ed.openModal('data-table', { title: 'dataTableTitle' }); }
+      };
+    }
+  });
+})(window.AuroraDocs);
+
+
+/* ===== plugins/image-annotate/aurora-image-annotate.js ===== */
+/* Plugin: image annotations. Adds numbered callouts on a picture. The callouts are baked into a
+ * new PNG with a canvas, so saved pages, email and print keep the pins without CSS position
+ * rules or sanitiser changes.
+ *
+ * Saved markup:
+ *   <figure class="ad-annotate" style="margin:12px 0;">
+ *     <img class="ad-annotate-img" src="data:image/png;base64,..." alt="..." width="640" height="360"
+ *          style="display:block;max-width:100%;height:auto;">
+ *     <figcaption style="margin-top:6px;font-size:13px;">
+ *       <span class="ad-annotate-source" aria-hidden="true" style="display:none;">ORIGINAL_SRC</span>
+ *       <span class="ad-annotate-geometry" aria-hidden="true" style="display:none;">x,y
+ *       x,y</span>
+ *       <span class="ad-annotate-caption">Optional caption</span>
+ *       <ol class="ad-annotate-labels"><li>Label</li></ol>
+ *     </figcaption>
+ *   </figure>
+ *
+ * The hidden source and geometry spans keep the original image address and the label positions,
+ * so the command or a double-click edits the figure in place. The picture is scaled down to at most
+ * 800 pixels wide; labels are given as percentages, from 0 to 100.
+ *
+ * Options: none.
+ *
+ * Public API (editor.getPlugin('image-annotate')):
+ *   parseLabels(text)     lines of "x,y,text" as [{ x, y, text }]; invalid lines are skipped
+ *   build(fields)         Promise<figure|null>; fields: { src, alt, labels, caption }
+ *   insert(fields)        Promise<figure|null>; inserts at the caret in one undo step
+ *   edit(target?)         opens an existing .ad-annotate for editing; returns true or false
+ *   open(target?)         edits the annotated figure at the caret, or opens an insert dialog
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  var D = AuroraDocs.dialog;
+  var MAX_LABELS = 20;
+  var MAX_WIDTH = 800;
+
+  var strings = {
+    en: {
+      imageAnnotate: 'Image annotations',
+      annotateTitle: 'Annotate image',
+      annotateEditTitle: 'Edit image annotations',
+      annotateSrc: 'Image address',
+      annotateSrcHint: 'Use an image address, a relative path or a data URL.',
+      annotateAlt: 'Alternative text',
+      annotateAltHint: 'Say what the picture shows for readers who cannot see it.',
+      annotateLabels: 'Labels',
+      annotateLabelsHint: 'One label per line as x,y,text with x and y from 0 to 100. For example: 50,40,Engine.',
+      annotateCaption: 'Caption (optional)',
+      annotateInsert: 'Insert annotations',
+      annotateUpdate: 'Save annotations',
+      annotateInserted: 'Image annotations inserted',
+      annotateUpdated: 'Image annotations updated',
+      annotateNeedSrc: 'Enter an image address first.',
+      annotateBadSrc: 'That image address cannot be used.',
+      annotateNeedAlt: 'Enter alternative text for the image.',
+      annotateNeedLabels: 'Add at least one label as x,y,text.',
+      annotateBadImage: 'This image could not be loaded.',
+      annotateNotFound: 'There is no annotated image here to edit.'
+    },
+    de: {
+      imageAnnotate: 'Bildbeschriftungen',
+      annotateTitle: 'Bild beschriften',
+      annotateEditTitle: 'Bildbeschriftungen bearbeiten',
+      annotateSrc: 'Bildadresse',
+      annotateSrcHint: 'Verwenden Sie eine Bildadresse, einen relativen Pfad oder eine Daten-URL.',
+      annotateAlt: 'Alternativtext',
+      annotateAltHint: 'Beschreiben Sie, was das Bild zeigt, für Leser, die es nicht sehen können.',
+      annotateLabels: 'Beschriftungen',
+      annotateLabelsHint: 'Eine Beschriftung pro Zeile als x,y,Text mit x und y von 0 bis 100. Zum Beispiel: 50,40,Motor.',
+      annotateCaption: 'Bildunterschrift (optional)',
+      annotateInsert: 'Beschriftungen einfügen',
+      annotateUpdate: 'Beschriftungen speichern',
+      annotateInserted: 'Bildbeschriftungen eingefügt',
+      annotateUpdated: 'Bildbeschriftungen aktualisiert',
+      annotateNeedSrc: 'Bitte zuerst eine Bildadresse eingeben.',
+      annotateBadSrc: 'Diese Bildadresse kann nicht verwendet werden.',
+      annotateNeedAlt: 'Bitte Alternativtext für das Bild eingeben.',
+      annotateNeedLabels: 'Bitte mindestens eine Beschriftung als x,y,Text eingeben.',
+      annotateBadImage: 'Dieses Bild konnte nicht geladen werden.',
+      annotateNotFound: 'Hier gibt es kein beschriftetes Bild zum Bearbeiten.'
+    }
+  };
+
+  function allowedSrc(value) {
+    if (!value || /[\u0000-\u001f]/.test(value)) return false;
+    if (/^data:/i.test(value)) return /^data:image\/(png|jpe?g|gif|webp|svg\+xml|bmp);/i.test(value);
+    if (/^https?:\/\//i.test(value)) return true;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return false;
+    return true;
+  }
+
+  function validPoint(x, y) {
+    return isFinite(x) && isFinite(y) && x >= 0 && x <= 100 && y >= 0 && y <= 100;
+  }
+
+  /** Parses label lines ("x,y,text") into points; blank and invalid lines are skipped. */
+  function parseLabels(text) {
+    var out = [];
+    D.lines(text).forEach(function (raw) {
+      if (out.length >= MAX_LABELS) return;
+      var line = D.trim(raw);
+      if (!line) return;
+      var first = line.indexOf(',');
+      var second = first < 0 ? -1 : line.indexOf(',', first + 1);
+      if (first < 0 || second < 0) return;
+      var xs = line.slice(0, first).trim();
+      var ys = line.slice(first + 1, second).trim();
+      var label = line.slice(second + 1).trim().slice(0, 200);
+      if (!xs || !ys || !label) return;
+      var x = Number(xs);
+      var y = Number(ys);
+      if (!validPoint(x, y)) return;
+      out.push({ x: x, y: y, text: label });
+    });
+    return out;
+  }
+
+  function labelList(value) {
+    if (typeof value === 'string') return parseLabels(value);
+    if (!Array.isArray(value)) return [];
+    var out = [];
+    value.forEach(function (item) {
+      if (out.length >= MAX_LABELS) return;
+      if (typeof item === 'string') {
+        parseLabels(item).forEach(function (entry) {
+          if (out.length < MAX_LABELS) out.push(entry);
+        });
+        return;
+      }
+      if (!item || typeof item !== 'object') return;
+      var x = Number(item.x);
+      var y = Number(item.y);
+      var text = D.trim(item.text).slice(0, 200);
+      if (!validPoint(x, y) || !text) return;
+      out.push({ x: x, y: y, text: text });
+    });
+    return out;
+  }
+
+  function loadImage(src) {
+    return new Promise(function (resolve) {
+      var image = new Image();
+      image.onload = function () { resolve(image); };
+      image.onerror = function () { resolve(null); };
+      try {
+        image.src = src;
+      } catch (e) {
+        resolve(null);
+      }
+    });
+  }
+
+  function drawPin(ctx, label, number, width, height) {
+    var radius = Math.max(10, Math.min(22, Math.round(Math.min(width, height) / 10)));
+    var cx = Math.max(radius, Math.min(width - radius, (label.x / 100) * width));
+    var cy = Math.max(radius, Math.min(height - radius, (label.y / 100) * height));
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fillStyle = '#c92a2a';
+    ctx.fill();
+    ctx.lineWidth = Math.max(2, Math.round(radius / 5));
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 ' + Math.round(radius * 1.15) + 'px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(number), cx, cy);
+  }
+
+  function createFigure(src, alt, caption, labels, dataUrl, width, height) {
+    var figure = document.createElement('figure');
+    figure.className = 'ad-annotate';
+    figure.setAttribute('style', 'margin:12px 0;');
+    var img = document.createElement('img');
+    img.className = 'ad-annotate-img';
+    img.setAttribute('src', dataUrl);
+    img.setAttribute('alt', alt);
+    img.setAttribute('width', String(width));
+    img.setAttribute('height', String(height));
+    img.setAttribute('style', 'display:block;max-width:100%;height:auto;');
+    figure.appendChild(img);
+    var figcap = document.createElement('figcaption');
+    figcap.setAttribute('style', 'margin-top:6px;font-size:13px;');
+    var source = document.createElement('span');
+    source.className = 'ad-annotate-source';
+    source.setAttribute('aria-hidden', 'true');
+    source.setAttribute('style', 'display:none;');
+    source.textContent = src;
+    figcap.appendChild(source);
+    var geometry = document.createElement('span');
+    geometry.className = 'ad-annotate-geometry';
+    geometry.setAttribute('aria-hidden', 'true');
+    geometry.setAttribute('style', 'display:none;');
+    geometry.textContent = labels.map(function (label) { return label.x + ',' + label.y; }).join('\n');
+    figcap.appendChild(geometry);
+    var cap = document.createElement('span');
+    cap.className = 'ad-annotate-caption';
+    cap.textContent = caption;
+    figcap.appendChild(cap);
+    var list = document.createElement('ol');
+    list.className = 'ad-annotate-labels';
+    labels.forEach(function (label) {
+      var li = document.createElement('li');
+      li.textContent = label.text;
+      list.appendChild(li);
+    });
+    figcap.appendChild(list);
+    figure.appendChild(figcap);
+    return figure;
+  }
+
+  AuroraDocs.registerPlugin({
+    name: 'image-annotate',
+    displayName: 'Image annotations',
+    strings: strings,
+
+    init: function (ed) {
+      var t = ed.t.bind(ed);
+
+      function findFigure(node) {
+        return D.at(ed.editable, '.ad-annotate', node);
+      }
+
+      function figureAtCaret() {
+        return D.atCaret(ed, '.ad-annotate');
+      }
+
+      function imageAtCaret() {
+        var img = D.atCaret(ed, 'img');
+        return img && !img.closest('.ad-annotate') ? img : null;
+      }
+
+      function readFigure(figure) {
+        var img = figure.querySelector('img');
+        var srcEl = figure.querySelector('.ad-annotate-source');
+        var geomEl = figure.querySelector('.ad-annotate-geometry');
+        var capEl = figure.querySelector('.ad-annotate-caption');
+        var lines = D.lines(geomEl ? geomEl.textContent : '');
+        var labels = [];
+        Array.prototype.forEach.call(figure.querySelectorAll('.ad-annotate-labels li'), function (li, i) {
+          var text = D.trim(li.textContent);
+          if (!text) return;
+          var point = D.trim(lines[i] || '').split(',');
+          var x = Number(point[0]);
+          var y = Number(point[1]);
+          if (!validPoint(x, y)) { x = 50; y = 50; }
+          labels.push({ x: x, y: y, text: text.slice(0, 200) });
+        });
+        return {
+          src: D.text(srcEl ? srcEl.textContent : (img ? img.getAttribute('src') : '')),
+          alt: img ? D.text(img.getAttribute('alt')) : '',
+          caption: capEl ? D.text(capEl.textContent) : '',
+          labels: labels.slice(0, MAX_LABELS)
+        };
+      }
+
+      function build(fields) {
+        var data = fields && typeof fields === 'object' ? fields : {};
+        var src = D.trim(data.src);
+        if (!src) {
+          ed.notify(t('annotateNeedSrc'), 'error');
+          return Promise.resolve(null);
+        }
+        if (!allowedSrc(src)) {
+          ed.notify(t('annotateBadSrc'), 'error');
+          return Promise.resolve(null);
+        }
+        var alt = D.trim(data.alt).slice(0, 500);
+        if (!alt) {
+          ed.notify(t('annotateNeedAlt'), 'error');
+          return Promise.resolve(null);
+        }
+        var labels = labelList(data.labels);
+        if (!labels.length) {
+          ed.notify(t('annotateNeedLabels'), 'error');
+          return Promise.resolve(null);
+        }
+        var caption = D.trim(data.caption).slice(0, 300);
+        return loadImage(src).then(function (image) {
+          if (!image || !image.naturalWidth || !image.naturalHeight) {
+            ed.notify(t('annotateBadImage'), 'error');
+            return null;
+          }
+          var scale = Math.min(1, MAX_WIDTH / image.naturalWidth);
+          var width = Math.max(1, Math.round(image.naturalWidth * scale));
+          var height = Math.max(1, Math.round(image.naturalHeight * scale));
+          var canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          var ctx = canvas.getContext('2d');
+          if (!ctx) {
+            ed.notify(t('annotateBadImage'), 'error');
+            return null;
+          }
+          var dataUrl;
+          try {
+            ctx.drawImage(image, 0, 0, width, height);
+            labels.forEach(function (label, i) {
+              drawPin(ctx, label, i + 1, width, height);
+            });
+            dataUrl = canvas.toDataURL('image/png');
+          } catch (e) {
+            ed.notify(t('annotateBadImage'), 'error');
+            return null;
+          }
+          if (!dataUrl || dataUrl.indexOf('data:image/png') !== 0) {
+            ed.notify(t('annotateBadImage'), 'error');
+            return null;
+          }
+          return createFigure(src, alt, caption, labels, dataUrl, width, height);
+        });
+      }
+
+      function place(figure, oldFigure) {
+        if (oldFigure && findFigure(oldFigure) === oldFigure && ed.editable.contains(oldFigure)) {
+          if (ed._pushHistory) ed._pushHistory();
+          oldFigure.parentNode.replaceChild(figure, oldFigure);
+          ed.afterEdit();
+          ed.notify(t('annotateUpdated'), 'ok', 1500);
+          return figure;
+        }
+        if (ed._restoreRange) ed._restoreRange();
+        ed.insertNode(figure);
+        ed.notify(t('annotateInserted'), 'ok', 1500);
+        return figure;
+      }
+
+      function insert(fields) {
+        return build(fields).then(function (figure) { return figure ? place(figure, null) : null; });
+      }
+
+      function edit(target) {
+        var figure = target ? findFigure(target) : figureAtCaret();
+        if (!figure) {
+          ed.notify(t('annotateNotFound'), 'error');
+          return false;
+        }
+        ed.openModal('image-annotate', { title: 'annotateEditTitle', figure: figure });
+        return true;
+      }
+
+      function open(target) {
+        var figure = target ? findFigure(target) : figureAtCaret();
+        if (figure) return edit(figure);
+        var image = imageAtCaret();
+        ed.openModal('image-annotate', { title: 'annotateTitle', image: image });
+        return true;
+      }
+
+      ed.registerModal('image-annotate', function (api, opts) {
+        var kit = D;
+        var oldFigure = opts && opts.figure ? findFigure(opts.figure) : null;
+        var initial = oldFigure ? readFigure(oldFigure) : null;
+        if (!initial) {
+          var picked = opts && opts.image ? opts.image : null;
+          initial = picked
+            ? { src: D.text(picked.getAttribute('src')), alt: D.text(picked.getAttribute('alt')), caption: '', labels: [] }
+            : { src: '', alt: '', caption: '', labels: [] };
+        }
+        var src = kit.input('text', initial.src, { 'aria-label': t('annotateSrc'), placeholder: 'https://…' });
+        var alt = kit.input('text', initial.alt, { 'aria-label': t('annotateAlt') });
+        var labels = document.createElement('textarea');
+        labels.rows = 4;
+        labels.setAttribute('aria-label', t('annotateLabels'));
+        labels.setAttribute('placeholder', '50,40,Engine');
+        labels.value = initial.labels.map(function (label) {
+          return label.x + ',' + label.y + ',' + label.text;
+        }).join('\n');
+        var caption = kit.input('text', initial.caption, { 'aria-label': t('annotateCaption') });
+
+        api.body.appendChild(kit.field(t('annotateSrc'), src));
+        api.body.appendChild(kit.hint(t('annotateSrcHint')));
+        api.body.appendChild(kit.field(t('annotateAlt'), alt));
+        api.body.appendChild(kit.hint(t('annotateAltHint')));
+        api.body.appendChild(kit.field(t('annotateLabels'), labels));
+        api.body.appendChild(kit.hint(t('annotateLabelsHint')));
+        api.body.appendChild(kit.field(t('annotateCaption'), caption));
+
+        var submitting = false;
+        kit.foot(api, oldFigure ? t('annotateUpdate') : t('annotateInsert'), function () {
+          if (submitting) return;
+          var srcValue = D.trim(src.value);
+          if (!srcValue) {
+            ed.notify(t('annotateNeedSrc'), 'error');
+            src.focus();
+            return;
+          }
+          var altValue = D.trim(alt.value);
+          if (!altValue) {
+            ed.notify(t('annotateNeedAlt'), 'error');
+            alt.focus();
+            return;
+          }
+          var parsed = parseLabels(labels.value);
+          if (!parsed.length) {
+            ed.notify(t('annotateNeedLabels'), 'error');
+            labels.focus();
+            return;
+          }
+          submitting = true;
+          build({ src: srcValue, alt: altValue, labels: parsed, caption: caption.value }).then(function (figure) {
+            submitting = false;
+            if (!figure) return;
+            api.close();
+            place(figure, oldFigure);
+          });
+        });
+        kit.focus(src);
+      });
+
+      D.dblclick(ed, '.ad-annotate', edit);
+
+      ed.addCommand({
+        name: 'imageAnnotate',
+        group: 'insert',
+        type: 'button',
+        label: 'imageAnnotate',
+        icon: 'image',
+        run: function () {
+          open();
+        }
+      });
+
+      return {
+        parseLabels: parseLabels,
+        build: build,
+        insert: insert,
+        edit: edit,
+        open: open
+      };
+    }
+  });
+})(window.AuroraDocs);
+
+
+/* ===== plugins/audio-note/aurora-audio-note.js ===== */
+/* Plugin: audio note. Records a short voice note with the browser microphone and inserts it at the
+ * caret as a saved figure with a player, an optional caption and an optional transcript. The
+ * recording is stored as a data URL so the saved HTML has no server beside it. Recordings and data
+ * URLs larger than about 1.5 MB are refused.
+ *
+ * Dialog: Record/Stop, Clear, a small player preview, Caption and Transcript fields. Insert is
+ * enabled once a recording is ready. The dialog is editor chrome and is never saved.
+ *
+ * Saved markup:
+ *   <figure class="ad-audio-note">
+ *     <audio controls src="data:audio/webm;base64,..."></audio>
+ *     <figcaption>Optional caption</figcaption>
+ *     <div class="ad-audio-transcript">Optional transcript</div>
+ *   </figure>
+ *
+ * Options: none.
+ *
+ * Public API (editor.getPlugin('audio-note')):
+ *   supported()               true when getUserMedia and MediaRecorder exist
+ *   start()                   asks for the microphone and starts recording; Promise<boolean>
+ *   stop()                    stops recording; Promise<{ dataUrl, bytes } | null>
+ *   state()                   'idle' | 'recording' | 'ready' | 'error'
+ *   recorded()                the ready data URL, or null
+ *   clear()                   drops the recording and cancels an active one
+ *   open()                    opens the record dialog
+ *   close()                   closes the dialog, cancels capture and drops the recording
+ *   insert(dataUrl?, opts?)   inserts a figure at the caret; opts: { caption, transcript };
+ *                             returns the figure or null
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  var MAX_DATA_URL = 1536 * 1024;
+  var MAX_CAPTION = 200;
+  var MAX_TRANSCRIPT = 5000;
+
+  var strings = {
+    en: {
+      audioNote: 'Audio note',
+      audioTitle: 'Insert audio note',
+      audioHint: 'Record a short voice note with your microphone. The recording is saved as a data URL in the document.',
+      audioRecord: 'Record',
+      audioStop: 'Stop',
+      audioClear: 'Clear',
+      audioInsert: 'Insert audio note',
+      audioCaption: 'Caption (optional)',
+      audioTranscript: 'Transcript (optional)',
+      audioIdle: 'Ready to record.',
+      audioRecording: 'Recording...',
+      audioReady: 'Recording ready. Add a caption or insert it.',
+      audioUnsupported: 'This browser cannot record audio.',
+      audioFailed: 'The microphone could not be opened.',
+      audioTooLong: 'The recording is too large to insert.',
+      audioEmpty: 'Record a voice note first.',
+      audioAdded: 'Audio note inserted.',
+      audioInvalid: 'That audio address is not allowed.'
+    },
+    de: {
+      audioNote: 'Audionotiz',
+      audioTitle: 'Audionotiz einfügen',
+      audioHint: 'Nimm eine kurze Sprachnotiz mit dem Mikrofon auf. Die Aufnahme wird als Daten-URL im Dokument gespeichert.',
+      audioRecord: 'Aufnehmen',
+      audioStop: 'Stopp',
+      audioClear: 'Leeren',
+      audioInsert: 'Audionotiz einfügen',
+      audioCaption: 'Beschriftung (optional)',
+      audioTranscript: 'Transkript (optional)',
+      audioIdle: 'Bereit zur Aufnahme.',
+      audioRecording: 'Aufnahme läuft...',
+      audioReady: 'Aufnahme fertig. Beschrifte sie oder füge sie ein.',
+      audioUnsupported: 'Dieser Browser kann kein Audio aufnehmen.',
+      audioFailed: 'Das Mikrofon konnte nicht geöffnet werden.',
+      audioTooLong: 'Die Aufnahme ist zu groß zum Einfügen.',
+      audioEmpty: 'Bitte zuerst eine Sprachnotiz aufnehmen.',
+      audioAdded: 'Audionotiz eingefügt.',
+      audioInvalid: 'Diese Audio-Adresse ist nicht erlaubt.'
+    }
+  };
+
+  function clean(value, limit) {
+    var out = String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+    return limit ? out.slice(0, limit) : out;
+  }
+
+  function transcriptText(value) {
+    return String(value == null ? '' : value)
+      .replace(/\r\n?/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim()
+      .slice(0, MAX_TRANSCRIPT);
+  }
+
+  /** Only a data:audio URL, an http(s) URL or a relative path is allowed. */
+  function allowedSrc(src) {
+    if (!src || typeof src !== 'string') return false;
+    if (/[\u0000-\u001f\u007f"'<>\\]/.test(src)) return false;
+    if (/^\/\//.test(src)) return false;
+    if (/^data:audio\/[a-z0-9.+-]+(?:;[a-z0-9=.+-]+)*,/i.test(src)) return true;
+    if (/^https?:\/\//i.test(src)) return true;
+    if (/^\.{0,2}\//.test(src)) return true;
+    return /^[^:]+$/.test(src);
+  }
+
+  function readBlob(blob) {
+    return new Promise(function (resolve, reject) {
+      if (typeof FileReader !== 'function') {
+        reject(new Error('FileReader is not available'));
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function () { resolve(String(reader.result || '')); };
+      reader.onerror = function () { reject(new Error('The recording could not be read')); };
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  AuroraDocs.registerPlugin({
+    name: 'audio-note',
+    displayName: 'Audio note',
+    strings: strings,
+
+    init: function (ed) {
+      var t = function (key) { return ed.t(key); };
+      var kit = AuroraDocs.dialog;
+      var stateName = 'idle';
+      var lastError = 'audioFailed';
+      var recordedDataUrl = null;
+      var recordedBytes = 0;
+      var mediaStream = null;
+      var recorder = null;
+      var chunks = [];
+      var stopping = false;
+      var stopResolve = null;
+      var stopPromise = null;
+      var runSeq = 0;
+      var destroyed = false;
+      var modalOpen = false;
+      var openApi = null;
+      var recordBtn = null;
+      var statusEl = null;
+      var insertBtn = null;
+      var clearBtn = null;
+      var previewEl = null;
+      var captionEl = null;
+      var transcriptEl = null;
+
+      function supported() {
+        return !!(typeof navigator !== 'undefined' && navigator.mediaDevices
+          && typeof navigator.mediaDevices.getUserMedia === 'function'
+          && typeof window !== 'undefined' && typeof window.MediaRecorder === 'function');
+      }
+
+      function stopStream(stream) {
+        var list = stream && typeof stream.getTracks === 'function' ? stream.getTracks() || [] : [];
+        for (var i = 0; i < list.length; i++) {
+          try { if (typeof list[i].stop === 'function') list[i].stop(); } catch (e) { /* a track can be gone */ }
+        }
+      }
+
+      /** Stops an active recorder without keeping its data, and stops the microphone tracks. */
+      function dropCapture() {
+        var rec = recorder;
+        recorder = null;
+        if (rec) {
+          rec.ondataavailable = null;
+          rec.onstop = null;
+          rec.onerror = null;
+          try {
+            if (rec.state !== 'inactive' && typeof rec.stop === 'function') rec.stop();
+          } catch (e) { /* already stopped */ }
+        }
+        stopStream(mediaStream);
+        mediaStream = null;
+        chunks = [];
+        stopping = false;
+        if (stopResolve) {
+          var resolve = stopResolve;
+          stopResolve = null;
+          stopPromise = null;
+          resolve(null);
+        }
+      }
+
+      function clearStored() {
+        recordedDataUrl = null;
+        recordedBytes = 0;
+      }
+
+      function updateUI() {
+        var recording = stateName === 'recording';
+        if (recordBtn) {
+          recordBtn.textContent = recording ? t('audioStop') : t('audioRecord');
+          recordBtn.disabled = !supported() || stopping;
+        }
+        if (statusEl) {
+          var key = stateName === 'recording' ? 'audioRecording'
+            : stateName === 'ready' ? 'audioReady'
+              : stateName === 'error' ? lastError : 'audioIdle';
+          if (stateName === 'idle' && !supported()) key = 'audioUnsupported';
+          statusEl.textContent = t(key);
+        }
+        if (insertBtn) insertBtn.disabled = !recordedDataUrl;
+        if (clearBtn) clearBtn.disabled = !recordedDataUrl && !recording;
+        if (previewEl) {
+          if (recordedDataUrl) {
+            if (previewEl.getAttribute('src') !== recordedDataUrl) previewEl.setAttribute('src', recordedDataUrl);
+            previewEl.hidden = false;
+          } else {
+            previewEl.removeAttribute('src');
+            previewEl.hidden = true;
+          }
+        }
+      }
+
+      function setState(name, errorKey) {
+        stateName = name;
+        if (errorKey) lastError = errorKey;
+        if (name !== 'error') lastError = 'audioFailed';
+        updateUI();
+      }
+
+      function finishRecording() {
+        var mime = (recorder && recorder.mimeType) || (chunks[0] && chunks[0].type) || 'audio/webm';
+        var list = chunks;
+        chunks = [];
+        stopStream(mediaStream);
+        mediaStream = null;
+        recorder = null;
+        stopping = false;
+        var resolve = stopResolve;
+        stopResolve = null;
+        stopPromise = null;
+        var blob = null;
+        try { blob = new Blob(list, { type: mime }); } catch (e) { blob = null; }
+        if (!blob || !blob.size) {
+          clearStored();
+          setState('error', 'audioFailed');
+          ed.notify(t('audioFailed'), 'error');
+          if (resolve) resolve(null);
+          return;
+        }
+        readBlob(blob).then(function (dataUrl) {
+          if (destroyed) {
+            if (resolve) resolve(null);
+            return;
+          }
+          if (!dataUrl || dataUrl.length > MAX_DATA_URL) {
+            clearStored();
+            setState('error', 'audioTooLong');
+            ed.notify(t('audioTooLong'), 'error');
+            if (resolve) resolve(null);
+            return;
+          }
+          recordedDataUrl = dataUrl;
+          recordedBytes = blob.size;
+          setState('ready');
+          if (resolve) resolve({ dataUrl: dataUrl, bytes: blob.size });
+        }, function () {
+          clearStored();
+          setState('error', 'audioFailed');
+          ed.notify(t('audioFailed'), 'error');
+          if (resolve) resolve(null);
+        });
+      }
+
+      function start() {
+        if (stateName === 'recording' && recorder) return Promise.resolve(true);
+        if (!supported()) {
+          setState('error', 'audioUnsupported');
+          ed.notify(t('audioUnsupported'), 'error');
+          return Promise.resolve(false);
+        }
+        dropCapture();
+        clearStored();
+        runSeq++;
+        var myRun = runSeq;
+        return navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+          if (destroyed || myRun !== runSeq) {
+            stopStream(stream);
+            return false;
+          }
+          mediaStream = stream;
+          try {
+            recorder = new window.MediaRecorder(stream);
+          } catch (e) {
+            recorder = null;
+            stopStream(mediaStream);
+            mediaStream = null;
+            setState('error', 'audioFailed');
+            ed.notify(t('audioFailed'), 'error');
+            return false;
+          }
+          chunks = [];
+          stopPromise = new Promise(function (resolve) { stopResolve = resolve; });
+          recorder.ondataavailable = function (event) {
+            if (event && event.data && (typeof event.data.size !== 'number' || event.data.size > 0)) chunks.push(event.data);
+          };
+          recorder.onstop = finishRecording;
+          recorder.onerror = function () {
+            dropCapture();
+            clearStored();
+            setState('error', 'audioFailed');
+            ed.notify(t('audioFailed'), 'error');
+          };
+          try {
+            recorder.start();
+          } catch (e) {
+            dropCapture();
+            clearStored();
+            setState('error', 'audioFailed');
+            ed.notify(t('audioFailed'), 'error');
+            return false;
+          }
+          setState('recording');
+          return true;
+        }, function () {
+          if (destroyed || myRun !== runSeq) return false;
+          setState('error', 'audioFailed');
+          ed.notify(t('audioFailed'), 'error');
+          return false;
+        });
+      }
+
+      function stop() {
+        if (stateName === 'recording' && recorder) {
+          if (stopping) return stopPromise || Promise.resolve(null);
+          stopping = true;
+          updateUI();
+          var pending = stopPromise;
+          var rec = recorder;
+          try {
+            rec.stop();
+          } catch (e) {
+            dropCapture();
+            clearStored();
+            setState('error', 'audioFailed');
+            ed.notify(t('audioFailed'), 'error');
+            return Promise.resolve(null);
+          }
+          return pending || Promise.resolve(null);
+        }
+        if (recordedDataUrl) return Promise.resolve({ dataUrl: recordedDataUrl, bytes: recordedBytes });
+        return Promise.resolve(null);
+      }
+
+      function clear() {
+        runSeq++;
+        dropCapture();
+        clearStored();
+        setState('idle');
+        return true;
+      }
+
+      function insert(dataUrl, opts) {
+        var options = opts && typeof opts === 'object' ? opts : {};
+        var src = dataUrl == null ? recordedDataUrl : String(dataUrl);
+        if (!src) {
+          ed.notify(t('audioEmpty'), 'error');
+          return null;
+        }
+        if (src.length > MAX_DATA_URL || !allowedSrc(src)) {
+          ed.notify(t('audioInvalid'), 'error');
+          return null;
+        }
+        var figure = document.createElement('figure');
+        figure.className = 'ad-audio-note';
+        var audio = document.createElement('audio');
+        audio.setAttribute('controls', '');
+        audio.setAttribute('src', src);
+        figure.appendChild(audio);
+        var caption = clean(options.caption, MAX_CAPTION);
+        if (caption) {
+          var fc = document.createElement('figcaption');
+          fc.textContent = caption;
+          figure.appendChild(fc);
+        }
+        var transcript = transcriptText(options.transcript);
+        if (transcript) {
+          var body = document.createElement('div');
+          body.className = 'ad-audio-transcript';
+          body.textContent = transcript;
+          figure.appendChild(body);
+        }
+        ed._restoreRange();
+        ed.insertNode(figure);
+        ed.notify(t('audioAdded'), 'ok', 1500);
+        return figure;
+      }
+
+      function reset() {
+        runSeq++;
+        dropCapture();
+        clearStored();
+        stopping = false;
+        lastError = 'audioFailed';
+        stateName = 'idle';
+        recordBtn = null;
+        statusEl = null;
+        insertBtn = null;
+        clearBtn = null;
+        previewEl = null;
+        captionEl = null;
+        transcriptEl = null;
+      }
+
+      function onModalClose() {
+        modalOpen = false;
+        openApi = null;
+        reset();
+      }
+
+      function open() {
+        if (modalOpen) return true;
+        var api = ed.openModal('audio-note', { title: 'audioTitle', onClose: onModalClose });
+        if (!api) return false;
+        modalOpen = true;
+        openApi = api;
+        updateUI();
+        return true;
+      }
+
+      function close() {
+        var api = openApi;
+        openApi = null;
+        modalOpen = false;
+        reset();
+        if (api && typeof api.close === 'function') {
+          try { api.close(); } catch (e) { /* dialog can already be closed */ }
+        }
+        return true;
+      }
+
+      ed.registerModal('audio-note', function (dlg) {
+        dlg.body.appendChild(kit.hint(t('audioHint')));
+        statusEl = document.createElement('p');
+        statusEl.className = 'aurora-field-hint ad-audio-status';
+        statusEl.setAttribute('role', 'status');
+        dlg.body.appendChild(statusEl);
+
+        var row = document.createElement('div');
+        row.className = 'aurora-field-row';
+        recordBtn = kit.button('secondary', t('audioRecord'));
+        recordBtn.addEventListener('click', function () {
+          if (stateName === 'recording') stop();
+          else start();
+        });
+        clearBtn = kit.button('secondary', t('audioClear'));
+        clearBtn.addEventListener('click', function () { clear(); });
+        row.appendChild(recordBtn);
+        row.appendChild(clearBtn);
+        dlg.body.appendChild(row);
+
+        previewEl = document.createElement('audio');
+        previewEl.className = 'ad-audio-preview';
+        previewEl.setAttribute('controls', '');
+        previewEl.setAttribute('style', 'display:block;width:100%;margin:6px 0;');
+        dlg.body.appendChild(previewEl);
+
+        captionEl = kit.input('text', '', { 'aria-label': t('audioCaption') });
+        dlg.body.appendChild(kit.field(t('audioCaption'), captionEl));
+
+        transcriptEl = document.createElement('textarea');
+        transcriptEl.rows = 3;
+        transcriptEl.setAttribute('aria-label', t('audioTranscript'));
+        dlg.body.appendChild(kit.field(t('audioTranscript'), transcriptEl));
+
+        insertBtn = kit.foot(dlg, t('audioInsert'), function () {
+          if (!recordedDataUrl) {
+            ed.notify(t('audioEmpty'), 'error');
+            return;
+          }
+          var figure = insert(recordedDataUrl, { caption: captionEl.value, transcript: transcriptEl.value });
+          if (figure) dlg.close();
+        });
+        updateUI();
+      });
+
+      ed.addCommand({
+        name: 'audioNote', group: 'insert', type: 'button', label: 'audioNote', icon: 'audio',
+        run: function () { open(); }
+      });
+
+      ed.on('destroy', function () {
+        destroyed = true;
+        modalOpen = false;
+        openApi = null;
+        reset();
+      });
+
+      return {
+        supported: supported,
+        start: start,
+        stop: stop,
+        state: function () { return stateName; },
+        recorded: function () { return recordedDataUrl; },
+        clear: clear,
+        open: open,
+        close: close,
+        insert: insert
+      };
     }
   });
 })(window.AuroraDocs);

@@ -8,7 +8,13 @@
  *   docId: 'default'
  *   author: 'You'          name recorded on new comments
  *   onChange: fn(list)
- * Also exposes api.add(text), api.list(), api.remove(id), api.resolve(id), api.count().
+ * Also exposes api.add(text), api.list(), api.remove(id), api.resolve(id), api.count(),
+ * api.summary(), api.exportMarkdown(), api.exportJSON() and api.download(filename?).
+ * summary() returns { docId, total, open, resolved, comments: [{ id, text, author, at, resolved, quote }] }
+ * with comments in natural number order and quote taken from the live anchor span.
+ * exportMarkdown() returns a Markdown review summary, or '' when there are no comments;
+ * download(filename?) saves it as a .md file and returns the sanitised filename, or false.
+ * exportJSON() returns pretty JSON of summary().
  */
 (function (AuroraDocs) {
   'use strict';
@@ -16,7 +22,13 @@
   var strings = {
     en: { comments: 'Comments', commentAdd: 'Add comment', commentPrompt: 'Comment on the selected text',
           commentNone: 'Select text to comment on.', commentEmpty: 'No comments yet.',
-          commentRemove: 'Remove', commentResolve: 'Resolve', commentAdded: 'Comment added.' },
+          commentRemove: 'Remove', commentResolve: 'Resolve', commentAdded: 'Comment added.',
+          commentCopy: 'Copy summary', commentExport: 'Export .md',
+          commentCopied: 'Comment summary copied.', commentCopyFail: 'Could not copy the comment summary.',
+          commentExported: 'Comment summary exported: {name}', commentExportFail: 'Could not export the comment summary.',
+          commentSummaryHeading: 'Comment summary',
+          commentSummaryMeta: 'Document: {docId}. Open: {open}. Resolved: {resolved}.',
+          commentSummaryOpen: 'Open', commentSummaryResolved: 'Resolved' },
     de: {
       comments: 'Kommentare',
       commentAdd: 'Kommentar hinzufügen',
@@ -25,7 +37,17 @@
       commentEmpty: 'Noch keine Kommentare.',
       commentRemove: 'Entfernen',
       commentResolve: 'Erledigt',
-      commentAdded: 'Kommentar hinzugefügt.'
+      commentAdded: 'Kommentar hinzugefügt.',
+      commentCopy: 'Zusammenfassung kopieren',
+      commentExport: '.md exportieren',
+      commentCopied: 'Kommentarzusammenfassung kopiert.',
+      commentCopyFail: 'Die Kommentarzusammenfassung konnte nicht kopiert werden.',
+      commentExported: 'Kommentarzusammenfassung exportiert: {name}',
+      commentExportFail: 'Die Kommentarzusammenfassung konnte nicht exportiert werden.',
+      commentSummaryHeading: 'Kommentarzusammenfassung',
+      commentSummaryMeta: 'Dokument: {docId}. Offen: {open}. Erledigt: {resolved}.',
+      commentSummaryOpen: 'Offen',
+      commentSummaryResolved: 'Erledigt'
     }
   };
 
@@ -49,6 +71,142 @@
 
       function list() {
         return Object.keys(store).map(function (id) { return Object.assign({ id: id }, store[id]); });
+      }
+
+      function commentNumber(id) {
+        var m = /^aurora-c-(\d+)$/.exec(String(id || ''));
+        return m ? parseInt(m[1], 10) : Infinity;
+      }
+
+      /** A stable order by comment number, then id. */
+      function sortedList() {
+        return list().sort(function (a, b) {
+          var na = commentNumber(a.id), nb = commentNumber(b.id);
+          if (na !== nb) return na - nb;
+          var sa = String(a.id), sb = String(b.id);
+          return sa < sb ? -1 : sa > sb ? 1 : 0;
+        });
+      }
+
+      /** The live text inside a comment anchor, or '' when the anchor is gone. */
+      function quoteOf(id) {
+        var key = String(id || '');
+        var span = ed.editable && /^aurora-c-\d+$/.test(key) ? ed.editable.querySelector('#' + key) : null;
+        return span ? String(span.textContent || '').replace(/\s+/g, ' ').trim() : '';
+      }
+
+      function oneLine(value) {
+        return String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+      }
+
+      /** Escapes the few Markdown characters that could break a list item or quote. */
+      function escapeMd(value) {
+        return oneLine(value).replace(/([\\`*_[\]<>])/g, '\\$1');
+      }
+
+      function summary() {
+        var items = sortedList().map(function (c) {
+          return {
+            id: c.id,
+            text: String(c.text || ''),
+            author: String(c.author || ''),
+            at: c.at || 0,
+            resolved: !!c.resolved,
+            quote: quoteOf(c.id)
+          };
+        });
+        var resolved = items.filter(function (c) { return c.resolved; }).length;
+        return {
+          docId: cfg.docId,
+          total: items.length,
+          open: items.length - resolved,
+          resolved: resolved,
+          comments: items
+        };
+      }
+
+      function exportMarkdown() {
+        var data = summary();
+        if (!data.comments.length) return '';
+        var lines = [
+          '# ' + ed.t('commentSummaryHeading'),
+          '',
+          ed.t('commentSummaryMeta', {
+            docId: escapeMd(data.docId),
+            open: data.open,
+            resolved: data.resolved
+          }),
+          ''
+        ];
+        data.comments.forEach(function (c) {
+          var state = c.resolved ? ed.t('commentSummaryResolved') : ed.t('commentSummaryOpen');
+          lines.push('- **' + escapeMd(c.author) + '** (' + state + '): ' + escapeMd(c.text));
+          if (c.quote) lines.push('  > ' + escapeMd(c.quote));
+        });
+        return lines.join('\n') + '\n';
+      }
+
+      function exportJSON() {
+        return JSON.stringify(summary(), null, 2);
+      }
+
+      /** A safe .md filename: no path parts or control characters, always ending in .md. */
+      function safeFilename(value) {
+        var name = String(value == null ? '' : value)
+          .replace(/[\u0000-\u001f\u007f\\/:*?"<>|]+/g, '-')
+          .replace(/\.{2,}/g, '.')
+          .replace(/^[.\-]+/, '')
+          .trim()
+          .slice(0, 120);
+        if (!name) name = 'comments.md';
+        if (!/\.md$/i.test(name)) name += '.md';
+        return name;
+      }
+
+      function download(filename) {
+        var md = exportMarkdown();
+        if (!md) { ed.notify(ed.t('commentEmpty'), 'info'); return false; }
+        var name = safeFilename(filename || ('comments-' + cfg.docId + '.md'));
+        try {
+          var blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+          var url = URL.createObjectURL(blob);
+          var link = document.createElement('a');
+          link.href = url;
+          link.download = name;
+          link.style.display = 'none';
+          document.body.appendChild(link);
+          link.click();
+          if (link.parentNode) link.parentNode.removeChild(link);
+          setTimeout(function () {
+            try { URL.revokeObjectURL(url); } catch (e) { /* the URL is already gone */ }
+          }, 100);
+          ed.notify(ed.t('commentExported', { name: name }), 'info');
+          return name;
+        } catch (e) {
+          ed.notify(ed.t('commentExportFail'), 'error');
+          return false;
+        }
+      }
+
+      function copySummary() {
+        var md = exportMarkdown();
+        if (!md) { ed.notify(ed.t('commentEmpty'), 'info'); return false; }
+        if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
+          ed.notify(ed.t('commentCopyFail'), 'error');
+          return false;
+        }
+        try {
+          return navigator.clipboard.writeText(md).then(function () {
+            ed.notify(ed.t('commentCopied'), 'info');
+            return true;
+          }, function () {
+            ed.notify(ed.t('commentCopyFail'), 'error');
+            return false;
+          });
+        } catch (e) {
+          ed.notify(ed.t('commentCopyFail'), 'error');
+          return false;
+        }
       }
 
       // Wrap the current selection in a comment span, then store its note.
@@ -138,7 +296,6 @@
           var items = list();
           if (!items.length) {
             wrap.appendChild(AuroraDocs.make('div', { class: 'aurora-cm-title', text: ed.t('commentEmpty') }));
-            return wrap;
           }
           items.forEach(function (c) {
             var row = AuroraDocs.make('div', { class: 'aurora-comment-row' + (c.resolved ? ' is-resolved' : '') });
@@ -153,6 +310,19 @@
             row.appendChild(res); row.appendChild(rm);
             wrap.appendChild(row);
           });
+          var actions = AuroraDocs.make('div', { class: 'aurora-comments-actions' });
+          actions.setAttribute('style', 'display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;padding-top:4px;border-top:1px solid var(--aurora-border);');
+          var copy = AuroraDocs.make('button', { type: 'button', class: 'aurora-popover-item', text: ed.t('commentCopy') });
+          var exp = AuroraDocs.make('button', { type: 'button', class: 'aurora-popover-item', text: ed.t('commentExport') });
+          copy.setAttribute('style', 'width:auto;');
+          exp.setAttribute('style', 'width:auto;');
+          if (!items.length) { copy.disabled = true; exp.disabled = true; }
+          copy.addEventListener('mousedown', function (e) { e.preventDefault(); });
+          exp.addEventListener('mousedown', function (e) { e.preventDefault(); });
+          copy.addEventListener('click', function () { copySummary(); });
+          exp.addEventListener('click', function () { download(); });
+          actions.appendChild(copy); actions.appendChild(exp);
+          wrap.appendChild(actions);
           return wrap;
         }
       });
@@ -162,7 +332,11 @@
         list: list,
         remove: remove,
         resolve: resolve,
-        count: function () { return Object.keys(store).length; }
+        count: function () { return Object.keys(store).length; },
+        summary: summary,
+        exportMarkdown: exportMarkdown,
+        exportJSON: exportJSON,
+        download: download
       };
     },
     destroy: function () { /* the toolbar buttons are removed with the editor */ }

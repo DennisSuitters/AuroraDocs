@@ -48,7 +48,7 @@ reference is in [docs/API.md](docs/API.md).
 - One sanitiser policy shared by the browser, Node server and PHP endpoint, with CSP and Trusted
   Types support, server-side rendering, a web component, framework adapters and the AuroraFM file
   manager.
-- A plugin manifest and loader with lazy loading, 72 optional plugins and three shared modules, and
+- A plugin manifest and loader with lazy loading, 76 optional plugins and three shared modules, and
   readable or minified core and full bundles.
 
 **Accessibility and languages**
@@ -148,7 +148,7 @@ instead of the `js/aurora-*.js` list above, then add the plugins you use. See [B
 
 Two more bundles cover the common cases:
 
-- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (976.2 KB, 288.1 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
+- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (1024.8 KB, 302.1 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
   [builder.html](builder.html) shows the real size of each plugin and copies the script tags for
   just the set you choose.
 - `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (361.0 KB, 106.2 KB gzip, against 110.9 KB for the full core). Tables already in the content still load, sanitise

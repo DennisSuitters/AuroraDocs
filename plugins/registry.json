@@ -453,13 +453,13 @@
       "contentFiles": [],
       "source": {
         "name": "revisions/aurora-revisions.js",
-        "bytes": 16192,
-        "sha256": "15840bac0f299090b09a66b78dbfbd13ea3e19dca1511045bb8c88e384b7e6b7"
+        "bytes": 20801,
+        "sha256": "6b8755822465941f609a17efeab353f99ecd2352257ce3ff5192dfd74173c509"
       },
       "min": {
         "name": "revisions/aurora-revisions.min.js",
-        "bytes": 7486,
-        "sha256": "71f0d652471a1dfc6d6c334272514a3faffca08eb257e35e0c593e19431d71ff"
+        "bytes": 9876,
+        "sha256": "c105da282824bd409f4ccf3193453ea127b86bdd7df214df706d58d1e9aec06d"
       }
     },
     {
@@ -491,13 +491,13 @@
       "contentFiles": [],
       "source": {
         "name": "comments/aurora-comments.js",
-        "bytes": 7288,
-        "sha256": "f6ac486185bcf9df5d5b58b4170d1814d4ba62a983399bcfa7c6ca63ed6ed87e"
+        "bytes": 14922,
+        "sha256": "55722cab7be1947799779027bb88e75a8f0fefd8adcaa68d710106717664a13e"
       },
       "min": {
         "name": "comments/aurora-comments.min.js",
-        "bytes": 3808,
-        "sha256": "07cfde765ed3d501893c21b5f96294db42841eced2d1710cc3de5665d036fc3a"
+        "bytes": 7997,
+        "sha256": "4b50a9784f1984804ec63799f1a4a9cbeec98abfe7017b4d032302943f60338a"
       }
     },
     {
@@ -861,13 +861,13 @@
       "contentFiles": [],
       "source": {
         "name": "a11y-check/aurora-a11y-check.js",
-        "bytes": 8981,
-        "sha256": "75f73223bdf64238fb7cf6da019fab5962fc8c530438e5d41e0b1eb9f3ea50bd"
+        "bytes": 12970,
+        "sha256": "3794384b8e576db2672a02514b525b23f474628e2aa8af3ac06006f7bfb0e811"
       },
       "min": {
         "name": "a11y-check/aurora-a11y-check.min.js",
-        "bytes": 4708,
-        "sha256": "af478a9768b3dcb0f0479c6ccf0835560f593b6d6be7a6b732a638e65ff70ea7"
+        "bytes": 6732,
+        "sha256": "fdec5e1d13bbca42ddc34653cb0227e058c1931495ef6a39e8561c661ea9720d"
       }
     },
     {
@@ -1223,13 +1223,13 @@
       "contentFiles": [],
       "source": {
         "name": "citations/aurora-citations.js",
-        "bytes": 19740,
-        "sha256": "2f96577c9ea5fbf5af850191420b1695146243d0b1fcf037b29e0b135a267a35"
+        "bytes": 32667,
+        "sha256": "fdeafe2da2a448b7ec216919812c7abe7132896fd7f2f423605fde4ecd96f47c"
       },
       "min": {
         "name": "citations/aurora-citations.min.js",
-        "bytes": 8413,
-        "sha256": "d72b0d44a75b5da34f13e332fee0ac9c664073a2a19173b9151b30b5d2480d75"
+        "bytes": 14327,
+        "sha256": "fbc8de889ce2e0470bdc8d5b7cc90371e64bddc476312c9b71f0247702ee0ded"
       }
     },
     {
@@ -1662,13 +1662,13 @@
       "contentFiles": [],
       "source": {
         "name": "sign-off/aurora-sign-off.js",
-        "bytes": 10479,
-        "sha256": "b89936faee263769538caee7be466e53b060ca39e563b63925172d91f08d53a0"
+        "bytes": 18717,
+        "sha256": "0d3527eac6cd85b342528afcf6230625f008e98ac527869aa789648a6c1f1d6a"
       },
       "min": {
         "name": "sign-off/aurora-sign-off.min.js",
-        "bytes": 5608,
-        "sha256": "22bc9bd392b94d1dc8893ab6f516357e1890b0f09037b7287d9993b56db65318"
+        "bytes": 9681,
+        "sha256": "714145ff20dd4ebd9a60cb539185fe50402add10c56c8ac0af1bdb63a7403be2"
       }
     },
     {
@@ -1688,6 +1688,82 @@
         "name": "table-of-authorities/aurora-table-of-authorities.min.js",
         "bytes": 7928,
         "sha256": "069beedb911ca4365c8b7b13c2e0ae0b3f5c6f14f0e941f142e023125d47b2ba"
+      }
+    },
+    {
+      "name": "dictation",
+      "kind": "plugin",
+      "description": "Turn speech into text with the browser's speech recognition engine.",
+      "api": "dictation-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "dictation/aurora-dictation.js",
+        "bytes": 12278,
+        "sha256": "e4b15e2321fcf034e10c5d6bcf3ea14e6aafd849d5131d2780a922b04d9c141b"
+      },
+      "min": {
+        "name": "dictation/aurora-dictation.min.js",
+        "bytes": 5493,
+        "sha256": "6ad5df723163e67023fadec00fb1164a0b07c5a652118da23256843dd12c98c6"
+      }
+    },
+    {
+      "name": "data-table",
+      "kind": "plugin",
+      "description": "Import CSV or JSON text or a file as an accessible table with an optional caption and header row.",
+      "api": "data-table-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "data-table/aurora-data-table.js",
+        "bytes": 16203,
+        "sha256": "7e52038c69425d1788d0810f52df075df06d101e26ab761e756764148cccb5dd"
+      },
+      "min": {
+        "name": "data-table/aurora-data-table.min.js",
+        "bytes": 8538,
+        "sha256": "93bedb859d8636624229fc729b64dc277e891a9f25800dc8ba23955ddbd3a791"
+      }
+    },
+    {
+      "name": "image-annotate",
+      "kind": "plugin",
+      "description": "Add numbered callouts on a picture.",
+      "api": "image-annotation-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "image-annotate/aurora-image-annotate.js",
+        "bytes": 17272,
+        "sha256": "49359af956381993a2df3f0f90eb182b72ba1bf172a18dd0a4f47c0aa275e774"
+      },
+      "min": {
+        "name": "image-annotate/aurora-image-annotate.min.js",
+        "bytes": 9266,
+        "sha256": "8b1a2630b17112c2edec4fefa8127a92dee16ab124bb2c94238166a50d03797c"
+      }
+    },
+    {
+      "name": "audio-note",
+      "kind": "plugin",
+      "description": "Record a short voice note with the microphone and insert it as a saved player with a caption or transcript.",
+      "api": "audio-note-plugin",
+      "requires": [],
+      "content": null,
+      "contentFiles": [],
+      "source": {
+        "name": "audio-note/aurora-audio-note.js",
+        "bytes": 17757,
+        "sha256": "f611ffe0085a6fcc2bbef18d44eaa8b9453c6412858b4176b49f00f885c6d386"
+      },
+      "min": {
+        "name": "audio-note/aurora-audio-note.min.js",
+        "bytes": 7897,
+        "sha256": "7165c1ca7b47904d59dd5c1a9ed412602da140270e95148fa6f685a1a48025c5"
       }
     }
   ]

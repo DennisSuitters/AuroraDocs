@@ -562,6 +562,34 @@
       "requires": [],
       "description": "Build a sorted linked table of authorities from citations and marked terms.",
       "api": "table-of-authorities-plugin"
+    },
+    {
+      "name": "dictation",
+      "file": "dictation/aurora-dictation.js",
+      "requires": [],
+      "description": "Turn speech into text with the browser's speech recognition engine.",
+      "api": "dictation-plugin"
+    },
+    {
+      "name": "data-table",
+      "file": "data-table/aurora-data-table.js",
+      "requires": [],
+      "description": "Import CSV or JSON text or a file as an accessible table with an optional caption and header row.",
+      "api": "data-table-plugin"
+    },
+    {
+      "name": "image-annotate",
+      "file": "image-annotate/aurora-image-annotate.js",
+      "requires": [],
+      "description": "Add numbered callouts on a picture.",
+      "api": "image-annotation-plugin"
+    },
+    {
+      "name": "audio-note",
+      "file": "audio-note/aurora-audio-note.js",
+      "requires": [],
+      "description": "Record a short voice note with the microphone and insert it as a saved player with a caption or transcript.",
+      "api": "audio-note-plugin"
     }
   ]
 }

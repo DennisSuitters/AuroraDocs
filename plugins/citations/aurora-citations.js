@@ -17,7 +17,9 @@
  *
  * The dialog also takes a paste: a DOI, a URL or one BibTeX entry, read by `parse()` and
  * put in the source field for the author to edit. A BibTeX entry with a `date` field but no
- * `year` takes the year of the date.
+ * `year` takes the year of the date. Bulk import reads several BibTeX entries, RIS records or
+ * one DOI or URL per line through `parseMany()`, `importMany()` and `citeMany()`. Export writes
+ * the cited sources as BibTeX or RIS that `parseMany()` reads back.
  *
  * In the author-date style, three or more names in front of the year read as "Author et al."
  * so the citation stays short; two names keep the first family name.
@@ -33,10 +35,17 @@
  *                           written in that shape, so a pasted entry always has an author.
  *
  * Public API (editor.getPlugin('citations')):
- *   parse(text)             a DOI, a URL or one BibTeX entry as { source }, else { error: true }
- *   sources()               returns [{ n, text }] in the order of first citation
- *   cite(source, locator)   cites a source at the caret, with an optional locator
- *   rebuild()               rebuilds numbering and the reference list
+ *   parse(text)              a DOI, a URL or one BibTeX entry as { source }, else { error: true }
+ *   parseBibTeX(text)        all BibTeX entries as source strings
+ *   parseRIS(text)           all RIS records as source strings
+ *   parseMany(text)          BibTeX, RIS or one DOI/URL per line as { sources }, else { error: true }
+ *   sources()                returns [{ n, text }] in the order of first citation
+ *   cite(source, locator)    cites a source at the caret, with an optional locator
+ *   citeMany(list, locator)  cites several sources at the caret, separated by commas
+ *   importMany(text, locator) parses and cites all sources; returns the count
+ *   exportBibTeX()           the cited sources as BibTeX text
+ *   exportRIS()              the cited sources as RIS text
+ *   rebuild()                rebuilds numbering and the reference list
  */
 (function (AuroraDocs) {
   'use strict';
@@ -60,7 +69,18 @@
       citationParseFailed: 'This is not a DOI, a web address or one BibTeX entry.',
       citationDateLabel: '{author} {year}',
       citationLocator: 'Locator (optional)',
-      citationLocatorHint: 'For example p. 12 or chapter 3'
+      citationLocatorHint: 'For example p. 12 or chapter 3',
+      citationImportAll: 'Import all sources',
+      citationImportFile: 'Import a BibTeX or RIS file',
+      citationImportHint: 'Paste several BibTeX or RIS entries, or put a DOI or web address on each line.',
+      citationBulkFailed: 'No BibTeX or RIS sources were found.',
+      citationBulkAdded: 'Sources imported: {n}',
+      citationExportBib: 'Copy BibTeX',
+      citationExportRis: 'Copy RIS',
+      citationCopiedBib: 'BibTeX copied.',
+      citationCopiedRis: 'RIS copied.',
+      citationNoSources: 'There are no sources to export yet.',
+      citationCopyFailed: 'Could not copy the sources.'
     },
     de: {
       citations: 'Quellenangabe', citationsTitle: 'Quellenangaben',
@@ -80,7 +100,18 @@
       citationParseFailed: 'Das ist keine DOI, keine Webadresse und kein BibTeX-Eintrag.',
       citationDateLabel: '{author} {year}',
       citationLocator: 'Fundstelle (optional)',
-      citationLocatorHint: 'Zum Beispiel S. 12 oder Kapitel 3'
+      citationLocatorHint: 'Zum Beispiel S. 12 oder Kapitel 3',
+      citationImportAll: 'Alle Quellen importieren',
+      citationImportFile: 'BibTeX- oder RIS-Datei importieren',
+      citationImportHint: 'Mehrere BibTeX- oder RIS-Einträge einfügen oder je Zeile eine DOI oder Webadresse angeben.',
+      citationBulkFailed: 'Keine BibTeX- oder RIS-Quellen gefunden.',
+      citationBulkAdded: 'Quellen importiert: {n}',
+      citationExportBib: 'BibTeX kopieren',
+      citationExportRis: 'RIS kopieren',
+      citationCopiedBib: 'BibTeX kopiert.',
+      citationCopiedRis: 'RIS kopiert.',
+      citationNoSources: 'Es gibt noch keine Quellen zum Exportieren.',
+      citationCopyFailed: 'Die Quellen konnten nicht kopiert werden.'
     }
   };
 
@@ -170,24 +201,179 @@
         var raw = String(text || '').trim();
         if (!raw) return { error: true };
         if (raw.charAt(0) === '@') {
-          var brace = raw.indexOf('{');
-          if (brace < 0) return { error: true };
-          var body = raw.slice(brace + 1);
-          var author = bibAuthors(bibField(body, 'author'));
-          // A `date` field such as 1843-05 gives the year when `year` is missing.
-          var year = bibField(body, 'year') || yearOfDate(bibField(body, 'date'));
-          var title = bibField(body, 'title');
-          if (!author && !year && !title) return { error: true };
-          var source = author || '';
-          if (year) source += (source ? ' ' : '') + '(' + year + ')';
-          if (title) source += (source ? '. ' : '') + title;
-          source = clean(source);
-          return source ? { source: source } : { error: true };
+          var entries = parseBibTeX(raw);
+          return entries.length ? { source: entries[0] } : { error: true };
         }
         var doi = /^(?:doi:\s*|https?:\/\/(?:dx\.)?doi\.org\/)?(10\.\d{4,9}\/\S+)$/i.exec(raw);
         if (doi) return { source: clean('https://doi.org/' + doi[1]) };
         if (/^https?:\/\/\S+$/i.test(raw)) return { source: clean(raw) };
         return { error: true };
+      }
+
+      /** Builds the stored source shape from its author, year and title parts. */
+      function shapedSource(author, year, title) {
+        author = clean(author || '');
+        year = clean(year || '');
+        title = clean(title || '');
+        if (!author && !year && !title) return '';
+        var source = author;
+        if (year) source += (source ? ' ' : '') + '(' + year + ')';
+        if (title) source += (source ? '. ' : '') + title;
+        return clean(source);
+      }
+
+      /** The inside of every balanced `@type{...}` or `@type(...)` entry in text. */
+      function bibEntryBodies(text) {
+        var raw = String(text || '');
+        var bodies = [];
+        var at = 0;
+        while (at < raw.length) {
+          var start = raw.indexOf('@', at);
+          if (start < 0) break;
+          var brace = raw.indexOf('{', start + 1);
+          var paren = raw.indexOf('(', start + 1);
+          var openAt = -1, open = '';
+          if (brace >= 0 && (paren < 0 || brace < paren)) { openAt = brace; open = '{'; }
+          else if (paren >= 0) { openAt = paren; open = '('; }
+          if (openAt < 0) break;
+          var type = raw.slice(start + 1, openAt).trim();
+          if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(type)) { at = start + 1; continue; }
+          var close = open === '{' ? '}' : ')';
+          var depth = 0, end = -1;
+          for (var i = openAt; i < raw.length; i++) {
+            var ch = raw.charAt(i);
+            if (ch === '\\') { i++; continue; }
+            if (ch === open) depth++;
+            else if (ch === close) {
+              depth--;
+              if (!depth) { end = i; break; }
+            }
+          }
+          if (end < 0) break;
+          bodies.push(raw.slice(openAt + 1, end));
+          at = end + 1;
+        }
+        return bodies;
+      }
+
+      /** Every valid BibTeX entry as a source string. */
+      function parseBibTeX(text) {
+        var out = [];
+        var bodies = bibEntryBodies(text);
+        for (var i = 0; i < bodies.length; i++) {
+          var body = bodies[i];
+          var author = bibAuthors(bibField(body, 'author'));
+          var year = bibField(body, 'year') || yearOfDate(bibField(body, 'date'));
+          var title = bibField(body, 'title');
+          var source = shapedSource(author, year, title);
+          if (source) out.push(source);
+        }
+        return out;
+      }
+
+      /** Every valid RIS record as a source string. */
+      function parseRIS(text) {
+        var out = [];
+        var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+        var rec = null;
+        function flush() {
+          if (!rec) return;
+          var author = bibAuthors(rec.authors.join(' and '));
+          var year = yearOfDate(rec.year) || (/^(\d{4})/.exec(plain(rec.year)) || [])[1] || '';
+          var source = shapedSource(author, year, rec.title);
+          if (source) out.push(source);
+          rec = null;
+        }
+        for (var i = 0; i < lines.length; i++) {
+          var line = lines[i];
+          if (/^\s*TY\s{2}-/.test(line)) { flush(); rec = { authors: [], year: '', title: '' }; continue; }
+          if (/^\s*ER\s{2}-/.test(line)) { flush(); continue; }
+          if (!rec) continue;
+          var m = /^\s*([A-Z][A-Z0-9])\s{2}-\s?(.*)$/.exec(line);
+          if (!m) continue;
+          var tag = m[1];
+          var value = plain(m[2]);
+          if (!value) continue;
+          if (tag === 'AU' || tag === 'A1' || tag === 'A2') rec.authors.push(value);
+          else if ((tag === 'PY' || tag === 'Y1' || tag === 'DA') && !rec.year) rec.year = value;
+          else if ((tag === 'TI' || tag === 'T1') && !rec.title) rec.title = value;
+        }
+        flush();
+        return out;
+      }
+
+      /** Multiple BibTeX entries, RIS records or one DOI/URL per line. */
+      function parseMany(text) {
+        var raw = String(text || '').trim();
+        if (!raw) return { error: true };
+        var sources = [];
+        if (raw.charAt(0) === '@') {
+          sources = parseBibTeX(raw);
+          return sources.length ? { sources: sources } : { error: true };
+        }
+        if (/^\s*TY\s{2}-/.test(raw)) {
+          sources = parseRIS(raw);
+          return sources.length ? { sources: sources } : { error: true };
+        }
+        var lines = raw.split(/\r\n?|\n/);
+        for (var i = 0; i < lines.length; i++) {
+          var line = lines[i].trim();
+          if (!line) continue;
+          var one = parse(line);
+          if (one.error) return { error: true };
+          sources.push(one.source);
+        }
+        return sources.length ? { sources: sources } : { error: true };
+      }
+
+      /** Splits a stored source into author, year and title when it has the author-date shape. */
+      function sourceParts(text) {
+        var value = clean(text);
+        var m = /^(.+?)\s+\((\d{4})\)(?:\.\s*)?([\s\S]*)$/.exec(value);
+        if (m && m[1].indexOf(',') >= 0) {
+          return { author: m[1].trim(), year: m[2], title: (m[3] || '').trim() };
+        }
+        return { author: '', year: '', title: value };
+      }
+
+      function bibValue(value) { return clean(value).replace(/[{}]/g, ''); }
+
+      /** The cited sources as BibTeX entries that parseMany() reads back. */
+      function exportBibTeX() {
+        var items = sources();
+        var out = [];
+        for (var i = 0; i < items.length; i++) {
+          var p = sourceParts(items[i].text);
+          var fields = [];
+          if (p.author) fields.push('author = {' + bibValue(p.author) + '}');
+          if (p.year) fields.push('year = {' + p.year + '}');
+          if (p.title) fields.push('title = {' + bibValue(p.title) + '}');
+          if (!fields.length) fields.push('title = {' + bibValue(items[i].text) + '}');
+          out.push('@misc{ref' + items[i].n + ',\n  ' + fields.join(',\n  ') + '\n}');
+        }
+        return out.length ? out.join('\n\n') + '\n' : '';
+      }
+
+      /** The cited sources as RIS records that parseMany() reads back. */
+      function exportRIS() {
+        var items = sources();
+        var out = [];
+        for (var i = 0; i < items.length; i++) {
+          var p = sourceParts(items[i].text);
+          var lines = ['TY  - GEN'];
+          if (p.author) {
+            var names = p.author.split(/\s+and\s+/i);
+            for (var k = 0; k < names.length; k++) {
+              if (clean(names[k])) lines.push('AU  - ' + bibValue(names[k]));
+            }
+          }
+          if (p.year) lines.push('PY  - ' + p.year);
+          if (p.title) lines.push('TI  - ' + bibValue(p.title));
+          if (!p.author && !p.year && !p.title) lines.push('TI  - ' + bibValue(items[i].text));
+          lines.push('ER  - ');
+          out.push(lines.join('\n'));
+        }
+        return out.length ? out.join('\n\n') + '\n' : '';
       }
 
       /** The first four-digit year in the source, or an empty string. */
@@ -331,39 +517,82 @@
         return String(value || '').replace(/^[,;\s]+/, '').replace(/\s+/g, ' ').trim().slice(0, 40);
       }
 
-      /** Inserts a citation at the caret and puts the caret after it. */
-      function cite(source, locator) {
-        var text = clean(source);
-        if (!text) { ed.notify(t('citationEmpty'), 'error'); return false; }
-        ed._restoreRange();
-        var r = ed._currentRange();
-        if (!r) {
-          ed.notify(t('citationEmpty'), 'error');
-          return false;
-        }
+      /** Builds one citation sup for a source and optional locator. */
+      function citationNode(text, place) {
         var sup = document.createElement('sup');
         sup.className = 'ad-cite';
         var a = document.createElement('a');
         a.setAttribute('title', text);
         a.textContent = '0';
         sup.appendChild(a);
-        var place = cleanLocator(locator);
         if (place) {
           var span = document.createElement('span');
           span.className = 'ad-cite-loc';
           span.textContent = ', ' + place;
           sup.appendChild(span);
         }
+        return sup;
+      }
+
+      /** Inserts one or several citations at the caret in one change. */
+      function insertCitations(list, locator, single) {
+        var items = [];
+        var sourceList = list || [];
+        for (var i = 0; i < sourceList.length; i++) {
+          var text = clean(sourceList[i]);
+          if (text) items.push(text);
+        }
+        if (!items.length) {
+          ed.notify(t('citationEmpty'), 'error');
+          return 0;
+        }
+        ed._restoreRange();
+        var r = ed._currentRange();
+        if (!r) {
+          ed.notify(t('citationEmpty'), 'error');
+          return 0;
+        }
+        var place = cleanLocator(locator);
+        var frag = document.createDocumentFragment();
+        var last = null;
+        for (var j = 0; j < items.length; j++) {
+          if (j) frag.appendChild(document.createTextNode(', '));
+          var sup = citationNode(items[j], place);
+          frag.appendChild(sup);
+          last = sup;
+        }
         r.collapse(false);
-        r.insertNode(sup);
+        if (ed._pushHistory) ed._pushHistory();
+        r.insertNode(frag);
         var after = document.createRange();
-        after.setStartAfter(sup);
+        after.setStartAfter(last);
         after.collapse(true);
         ed._setSelectionRange(after);
         rebuild();
         ed.afterEdit();
-        ed.notify(t('citationAdded'), 'info');
-        return true;
+        if (single) ed.notify(t('citationAdded'), 'info');
+        else ed.notify(t('citationBulkAdded', { n: items.length }), 'info');
+        return items.length;
+      }
+
+      /** Inserts a citation at the caret and puts the caret after it. */
+      function cite(source, locator) {
+        return insertCitations([source], locator, true) > 0;
+      }
+
+      /** Cites several sources at the caret, separated by commas. */
+      function citeMany(list, locator) {
+        return insertCitations(list, locator, false);
+      }
+
+      /** Parses and cites every source in a bulk paste or file. */
+      function importMany(text, locator) {
+        var found = parseMany(text);
+        if (found.error) {
+          ed.notify(t('citationBulkFailed'), 'error');
+          return 0;
+        }
+        return insertCitations(found.sources, locator, false);
       }
 
       ed.registerModal('citations', function (dlg) {
@@ -391,6 +620,77 @@
         // text in the field above.
         var locator = kit.input('text', '', { placeholder: t('citationLocatorHint') });
         dlg.body.appendChild(kit.field(t('citationLocator'), locator));
+
+        // Bulk import and export. The single-source paste button above stays first in the body.
+        var bulk = document.createElement('div');
+        bulk.className = 'ad-citation-bulk';
+        bulk.appendChild(kit.hint(t('citationImportHint')));
+        var bulkRow = document.createElement('div');
+        bulkRow.className = 'aurora-field-row';
+        bulkRow.setAttribute('style', 'flex-wrap:wrap;');
+        var importAll = kit.button('secondary', t('citationImportAll'));
+        var copyBib = kit.button('secondary', t('citationExportBib'));
+        var copyRis = kit.button('secondary', t('citationExportRis'));
+        bulkRow.appendChild(importAll);
+        bulkRow.appendChild(copyBib);
+        bulkRow.appendChild(copyRis);
+        bulk.appendChild(bulkRow);
+        var file = document.createElement('input');
+        file.type = 'file';
+        file.accept = '.bib,.ris,.txt,text/plain';
+        bulk.appendChild(kit.field(t('citationImportFile'), file));
+        var bulkNote = document.createElement('p');
+        bulkNote.className = 'aurora-hint';
+        bulkNote.setAttribute('role', 'status');
+        bulk.appendChild(bulkNote);
+        dlg.body.appendChild(bulk);
+
+        function importBulk(text) {
+          var count = importMany(text, locator.value);
+          if (count) {
+            paste.removeAttribute('aria-invalid');
+            bulkNote.textContent = '';
+            dlg.close();
+            return true;
+          }
+          paste.setAttribute('aria-invalid', 'true');
+          bulkNote.textContent = t('citationBulkFailed');
+          return false;
+        }
+
+        importAll.addEventListener('click', function () {
+          if (!importBulk(paste.value)) paste.focus();
+        });
+
+        function copySources(format) {
+          var text = format === 'bib' ? exportBibTeX() : exportRIS();
+          if (!text) { ed.notify(t('citationNoSources'), 'error'); return false; }
+          var okKey = format === 'bib' ? 'citationCopiedBib' : 'citationCopiedRis';
+          if (typeof navigator !== 'undefined' && navigator.clipboard
+            && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(text).then(function () {
+              ed.notify(t(okKey), 'ok', 1500);
+            }, function () {
+              ed.notify(t('citationCopyFailed'), 'error');
+            });
+            return true;
+          }
+          ed.notify(t('citationCopyFailed'), 'error');
+          return false;
+        }
+
+        copyBib.addEventListener('click', function () { copySources('bib'); });
+        copyRis.addEventListener('click', function () { copySources('ris'); });
+
+        file.addEventListener('change', function () {
+          var chosen = file.files && file.files[0];
+          if (!chosen) return;
+          chosen.text().then(function (text) {
+            importBulk(String(text || ''));
+          }, function () {
+            bulkNote.textContent = t('citationBulkFailed');
+          });
+        });
 
         usePaste.addEventListener('click', function () {
           var found = parse(paste.value);
@@ -458,8 +758,15 @@
 
       return {
         parse: parse,
+        parseBibTeX: parseBibTeX,
+        parseRIS: parseRIS,
+        parseMany: parseMany,
         sources: sources,
         cite: cite,
+        citeMany: citeMany,
+        importMany: importMany,
+        exportBibTeX: exportBibTeX,
+        exportRIS: exportRIS,
         rebuild: rebuild
       };
     }
