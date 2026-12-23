@@ -280,6 +280,26 @@ export interface AuroraCommentsPluginOptions {
   onChange?: (list: AuroraComment[]) => void;
 }
 
+export interface AuroraCitationsPluginOptions {
+  heading?: string | null;
+  maxLength?: number;
+  style?: 'numbered' | 'author-date';
+}
+
+export interface AuroraA11yCheckPluginOptions {
+  minFontPx?: number;
+  checks?: Record<string, boolean>;
+  onReport?: ((report: AuroraA11yReport) => void) | null;
+}
+
+export interface AuroraDataTableOptions {
+  header?: boolean;
+  delimiter?: 'auto' | ',' | ';' | '\t';
+  maxRows?: number;
+  maxColumns?: number;
+  maxCellLength?: number;
+}
+
 export interface AuroraMarkdownPluginOptions {
   liveConvert?: boolean;
   allowHtml?: boolean;
@@ -387,6 +407,9 @@ export interface AuroraPluginOptions {
   limit?: AuroraLimitPluginOptions;
   revisions?: AuroraRevisionsPluginOptions;
   comments?: AuroraCommentsPluginOptions;
+  citations?: AuroraCitationsPluginOptions;
+  'a11y-check'?: AuroraA11yCheckPluginOptions;
+  'data-table'?: AuroraDataTableOptions;
   markdown?: AuroraMarkdownPluginOptions;
   docx?: AuroraDocxPluginOptions;
   collab?: AuroraCollabPluginOptions;
@@ -854,14 +877,42 @@ export interface AuroraTocPluginApi {
   refresh(): AuroraTocPluginApi;
 }
 
+export interface AuroraRevisionStructureChange {
+  tag: string;
+  before: number;
+  after: number;
+}
+
+export interface AuroraRevisionStructure {
+  blocks: AuroraRevisionStructureChange[];
+  formatting: AuroraRevisionStructureChange[];
+}
+
 export interface AuroraRevisionsPluginApi {
   snapshot(label?: string | null): Promise<any>;
   list(): AuroraRevision[];
   restore(id: string): Promise<any>;
-  compare(a: string, b: string): Promise<{ segments: any[]; added: number; removed: number }>;
+  compare(a: string, b: string): Promise<{ segments: any[]; added: number; removed: number; structure: AuroraRevisionStructure }>;
   remove(id: string): Promise<any>;
   refresh(): Promise<AuroraRevision[]>;
   ready: Promise<AuroraRevision[]>;
+}
+
+export interface AuroraCommentSummaryEntry {
+  id: string;
+  text: string;
+  author: string;
+  at: number;
+  resolved: boolean;
+  quote: string;
+}
+
+export interface AuroraCommentSummary {
+  docId: string;
+  total: number;
+  open: number;
+  resolved: number;
+  comments: AuroraCommentSummaryEntry[];
 }
 
 export interface AuroraCommentsPluginApi {
@@ -870,6 +921,10 @@ export interface AuroraCommentsPluginApi {
   remove(id: string): void;
   resolve(id: string): void;
   count(): number;
+  summary(): AuroraCommentSummary;
+  exportMarkdown(): string;
+  exportJSON(): string;
+  download(filename?: string): string | false;
 }
 
 export interface AuroraLimitPluginApi {
@@ -1423,11 +1478,111 @@ export interface AuroraSignOffFields {
   role?: string;
   date?: string;
   note?: string;
+  signature?: string;
 }
 
 export interface AuroraSignOffPluginApi {
   insert(fields: AuroraSignOffFields): HTMLElement | null;
   edit(target?: Element): boolean;
+}
+
+export interface AuroraCitationSource {
+  n: number;
+  text: string;
+}
+
+export interface AuroraCitationsPluginApi {
+  parse(text: string): { source?: string; error?: true };
+  parseBibTeX(text: string): string[];
+  parseRIS(text: string): string[];
+  parseMany(text: string): { sources?: string[]; error?: true };
+  sources(): AuroraCitationSource[];
+  cite(source: string, locator?: string): boolean;
+  citeMany(sources: string[], locator?: string): number;
+  importMany(text: string, locator?: string): number;
+  exportBibTeX(): string;
+  exportRIS(): string;
+  rebuild(): void;
+}
+
+export interface AuroraDictationPluginApi {
+  open(): boolean;
+  close(): boolean;
+  start(): boolean;
+  stop(): boolean;
+  supported(): boolean;
+  state(): 'idle' | 'listening';
+  transcript(): string;
+  clearTranscript(): boolean;
+  insert(text?: string): boolean;
+}
+
+export interface AuroraDataTableData {
+  columns: string[];
+  rows: string[][];
+  header: boolean;
+}
+
+export interface AuroraDataTableParseResult extends Partial<AuroraDataTableData> {
+  error?: true;
+  code?: string;
+}
+
+export interface AuroraDataTableInsertOptions extends AuroraDataTableOptions {
+  caption?: string;
+}
+
+export interface AuroraDataTablePluginApi {
+  parseCSV(text: string, opts?: AuroraDataTableOptions): AuroraDataTableParseResult;
+  parseJSON(text: string, opts?: AuroraDataTableOptions): AuroraDataTableParseResult;
+  parse(text: string, opts?: AuroraDataTableOptions): AuroraDataTableParseResult;
+  build(data: AuroraDataTableData, opts?: AuroraDataTableInsertOptions): HTMLTableElement | null;
+  insert(data: string | AuroraDataTableData, opts?: AuroraDataTableInsertOptions): HTMLTableElement | null;
+  importText(text: string, opts?: AuroraDataTableInsertOptions): HTMLTableElement | null;
+  open(): void;
+}
+
+export interface AuroraImageAnnotateLabel {
+  x: number;
+  y: number;
+  text: string;
+}
+
+export interface AuroraImageAnnotateFields {
+  src: string;
+  alt: string;
+  labels: string | AuroraImageAnnotateLabel[];
+  caption?: string;
+}
+
+export interface AuroraImageAnnotatePluginApi {
+  parseLabels(text: string): AuroraImageAnnotateLabel[];
+  build(fields: AuroraImageAnnotateFields): Promise<HTMLElement | null>;
+  insert(fields: AuroraImageAnnotateFields): Promise<HTMLElement | null>;
+  edit(target?: Element): boolean;
+  open(target?: Element): boolean;
+}
+
+export interface AuroraAudioNoteInsertOptions {
+  caption?: string;
+  transcript?: string;
+}
+
+export interface AuroraAudioNoteRecording {
+  dataUrl: string;
+  bytes: number;
+}
+
+export interface AuroraAudioNotePluginApi {
+  supported(): boolean;
+  start(): Promise<boolean>;
+  stop(): Promise<AuroraAudioNoteRecording | null>;
+  state(): 'idle' | 'recording' | 'ready' | 'error';
+  recorded(): string | null;
+  clear(): boolean;
+  open(): boolean;
+  close(): boolean;
+  insert(dataUrl?: string | null, opts?: AuroraAudioNoteInsertOptions): HTMLElement | null;
 }
 
 export interface AuroraAuthorityEntry {
@@ -1715,6 +1870,11 @@ export interface AuroraEditor {
   getPlugin(name: 'text-to-speech'): AuroraTextToSpeechPluginApi;
   getPlugin(name: 'sign-off'): AuroraSignOffPluginApi;
   getPlugin(name: 'table-of-authorities'): AuroraTableOfAuthoritiesPluginApi;
+  getPlugin(name: 'citations'): AuroraCitationsPluginApi;
+  getPlugin(name: 'dictation'): AuroraDictationPluginApi;
+  getPlugin(name: 'data-table'): AuroraDataTablePluginApi;
+  getPlugin(name: 'image-annotate'): AuroraImageAnnotatePluginApi;
+  getPlugin(name: 'audio-note'): AuroraAudioNotePluginApi;
   /** Any other plugin: the object its init() returned. */
   getPlugin(name: string): any;
   /** Loads plugin scripts on demand and initialises them on this editor. */

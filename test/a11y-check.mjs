@@ -63,6 +63,66 @@ note('an empty summary is an error', found(shapes.errors, /summary is empty/i) =
 note('the named block is not flagged', shapes.errors.length === 2 && shapes.warnings.length === 0,
   shapes.errors.length + ' errors, ' + shapes.warnings.length + ' warnings: ' + errText + ' || ' + warnText);
 
+// Colour contrast: read the rendered colours and check WCAG 2.2 AA thresholds.
+await p.evaluate(() => window.auroraEditors.top.setHTML(
+  '<h1>Contrast</h1>' +
+  '<p id="low" style="color:#999999;background-color:#ffffff">Low contrast text</p>' +
+  '<p id="good" style="color:#333333;background-color:#ffffff">Readable text</p>' +
+  '<p id="largeLow" style="font-size:24px;color:#999999;background-color:#ffffff">Large low contrast</p>' +
+  '<p id="largePass" style="font-size:24px;color:#888888;background-color:#ffffff">Large readable text</p>' +
+  '<p id="boldPass" style="font-size:18.66px;font-weight:700;color:#888888;background-color:#ffffff">Bold large readable</p>' +
+  '<p id="normalFails" style="font-size:18px;color:#888888;background-color:#ffffff">Normal size not large</p>' +
+  '<div style="background-color:#111111"><p id="dark" style="color:#ffffff">Light on dark</p></div>' +
+  '<div style="background-color:rgba(0,0,0,0.5)"><p id="translucent" style="color:#222222">Dark text on a translucent background</p></div>' +
+  '<p id="alphaText" style="color:rgba(255,255,255,0.4);background-color:#000000">Transparent white text</p>' +
+  '<p id="lowParent" style="color:#999999;background-color:#ffffff">Low <span id="lowChild">child</span></p>'));
+await p.waitForTimeout(150);
+const contrast = await p.evaluate(async () => {
+  const ed = window.auroraEditors.top;
+  const report = await ed.getPlugin('a11y-check').run();
+  const mark = (id) => {
+    const el = ed.editable.querySelector('#' + id);
+    return { attr: el ? el.getAttribute('data-aurora-a11y') : 'missing', msg: el ? el.getAttribute('data-aurora-a11y-msg') : '' };
+  };
+  return {
+    warnings: report.warnings.filter((x) => /contrast/i.test(x.message)).map((x) => x.message),
+    low: mark('low'), good: mark('good'), largeLow: mark('largeLow'), largePass: mark('largePass'),
+    boldPass: mark('boldPass'), normalFails: mark('normalFails'), dark: mark('dark'),
+    translucent: mark('translucent'), alphaText: mark('alphaText'), lowParent: mark('lowParent'), lowChild: mark('lowChild'),
+    saved: ed.getHTML()
+  };
+});
+note('low contrast normal text is a warning with the ratio',
+  contrast.low.attr === 'warning' && /contrast is 2\.85:1; use at least 4\.5:1/i.test(contrast.low.msg), JSON.stringify(contrast.low));
+note('readable normal text is not flagged', contrast.good.attr === null, JSON.stringify(contrast.good));
+note('large text needs 3:1: low fails and readable passes',
+  contrast.largeLow.attr === 'warning' && /use at least 3:1/i.test(contrast.largeLow.msg) && contrast.largePass.attr === null,
+  JSON.stringify({ low: contrast.largeLow, pass: contrast.largePass }));
+note('bold 14pt text counts as large; normal 18px needs 4.5:1',
+  contrast.boldPass.attr === null && contrast.normalFails.attr === 'warning',
+  JSON.stringify({ bold: contrast.boldPass, normal: contrast.normalFails }));
+note('light text on a dark background passes', contrast.dark.attr === null, JSON.stringify(contrast.dark));
+note('a translucent background is composited before measuring',
+  contrast.translucent.attr === 'warning' && /contrast is/i.test(contrast.translucent.msg), JSON.stringify(contrast.translucent));
+note('translucent text is composited before measuring',
+  contrast.alphaText.attr === 'warning' && /contrast is/i.test(contrast.alphaText.msg), JSON.stringify(contrast.alphaText));
+note('a child with the same inherited failure is not flagged twice',
+  contrast.lowParent.attr === 'warning' && contrast.lowChild.attr === null,
+  JSON.stringify({ parent: contrast.lowParent, child: contrast.lowChild }));
+note('contrast marks are never saved', !/data-aurora-a11y/.test(contrast.saved));
+
+const noContrast = await p.evaluate(async () => {
+  const ed = window.auroraEditors.top;
+  const api = ed.getPlugin('a11y-check');
+  api.setOption('checks', { contrast: false });
+  const report = await api.run();
+  const marked = ed.editable.querySelector('#low').getAttribute('data-aurora-a11y');
+  api.setOption('checks', {});
+  api.clear();
+  return { count: report.warnings.filter((x) => /contrast/i.test(x.message)).length, marked };
+});
+note('the contrast check can be turned off', noContrast.count === 0 && noContrast.marked === null, JSON.stringify(noContrast));
+
 note('no page errors', errs.length === 0, errs.join(' | '));
 console.log(ok ? 'PASS accessibility checker' : 'FAIL accessibility checker');
 await b.close(); process.exit(ok ? 0 : 1);

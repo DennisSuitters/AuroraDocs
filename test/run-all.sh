@@ -520,6 +520,14 @@ run fullscreen-button    node fs-button.mjs
 run text-menubar         node textmenu.mjs
 run menubar-axe         node menubar-axe.mjs
 run scenarios            node scenarios.mjs
+run dictation            node dictation.mjs
+run data-table           node data-table.mjs
+run image-annotate       node image-annotate.mjs
+run audio-note           node audio-note.mjs
+run citations-bulk       node citations-bulk.mjs
+run revisions-structure  node revisions-structure.mjs
+run comments-summary     node comments-summary.mjs
+run sign-off-signature   node sign-off-signature.mjs
 run gate-parity          node gate-parity.mjs
 run cross-browser       node cross-browser.mjs
 run plugin-esm           node ../scripts/plugin-esm.mjs --check

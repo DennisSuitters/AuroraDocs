@@ -30,7 +30,8 @@ export const GROUPS = [
       'google-fonts', 'code-lang', 'footnotes', 'math', 'mention', 'markdown', 'docx', 'checklist',
       'merge-fields', 'callouts', 'collapsible', 'chart', 'glossary', 'lorem-ipsum',
       'code-highlight', 'document-properties', 'special-chars', 'tabs', 'anchors',
-      'watermark', 'qr-code', 'timeline', 'reading-time', 'text-to-speech', 'sign-off'],
+      'watermark', 'qr-code', 'timeline', 'reading-time', 'text-to-speech', 'sign-off',
+      'dictation', 'data-table', 'image-annotate', 'audio-note'],
   },
   {
     name: 'Publishing and collaboration',

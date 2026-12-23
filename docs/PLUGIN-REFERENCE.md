@@ -109,6 +109,10 @@ The Blocks picker is the `snippets` plugin, not the `blocks` plugin: its source 
 | `text-to-speech` | `plugins/text-to-speech/aurora-text-to-speech.js` | — | — |
 | `sign-off` | `plugins/sign-off/aurora-sign-off.js` | — | — |
 | `table-of-authorities` | `plugins/table-of-authorities/aurora-table-of-authorities.js` | — | — |
+| `dictation` | `plugins/dictation/aurora-dictation.js` | — | — |
+| `data-table` | `plugins/data-table/aurora-data-table.js` | — | — |
+| `image-annotate` | `plugins/image-annotate/aurora-image-annotate.js` | — | — |
+| `audio-note` | `plugins/audio-note/aurora-audio-note.js` | — | — |
 
 The `example` plugin shows the plugin API; `plugins/_template/plugin.js` is the starting skeleton
   described below. Every plugin also has a generated page with a live editor in the catalog
@@ -802,8 +806,13 @@ pluginOptions: {
 }
 ```
 
-Methods: `add(text)`, `list()`, `remove(id)`, `resolve(id)` and `count()`. Removing a comment
-  removes its anchor and keeps the text it marked.
+Methods: `add(text)`, `list()`, `remove(id)`, `resolve(id)`, `count()`, `summary()`,
+  `exportMarkdown()`, `exportJSON()` and `download(filename?)`. Removing a comment removes its
+  anchor and keeps the text it marked. `summary()` returns `{ docId, total, open, resolved,
+  comments }`, where each comment includes the quoted anchor text as `quote`. `exportMarkdown()`
+  returns a Markdown review summary (or `''` when there are no comments), `exportJSON()` returns
+  pretty JSON of the summary, and `download(filename?)` saves the Markdown as a file. The comments
+  popover adds **Copy summary** and **Export .md** buttons when comments exist.
 
 ### Character limit plugin
 
@@ -1342,11 +1351,13 @@ The `a11y-check` plugin adds an **Accessibility check** button. It marks problem
 - a skipped heading level, such as H2 straight to H4 (warning),
 - a table with no header cells (warning),
 - a collapsible block with no summary, or an empty one (error),
-- text below `minFontPx` (default 12) in paragraphs and list items (warning).
+- text below `minFontPx` (default 12) in paragraphs and list items (warning),
+- text with low colour contrast (warning): 4.5:1 for normal text and 3:1 for large text (24px,
+  or 18.66px bold), measured from the rendered colours over the effective background.
 
-Each check can be turned off with `checks: { headingOrder: false }`, and `minFontPx: 0` turns the
-  font check off. The checks follow WCAG 2.2. This checker does **not** measure colour contrast:
-  that needs the rendered colours, so use a full audit (such as axe) for it.
+Each check can be turned off with `checks: { headingOrder: false }`; `checks: { contrast: false }`
+  turns the contrast check off, and `minFontPx: 0` turns the font check off. The checks follow
+  WCAG 2.2. Hidden elements, watermarks and editor UI are skipped.
 
 Methods: `run()`, `clear()`, and `setOption(name, value)`. `run()` resolves to a report where
   `errors` and `warnings` are **arrays** of findings (use `.length` for a count).
@@ -1358,12 +1369,15 @@ The revisions panel has a **Compare** button on each revision. It compares that 
   (struck through in red), with the counts in the header.
 
 The comparison is word by word on the text. A change that is only formatting (bold, italic, a link's
-  address) does not appear, because the words are the same. Use the revision itself to see it. The
-  panel is built with text nodes only, so a revision's contents are never run as markup.
+  address) does not appear in the word diff, because the words are the same; the panel also lists
+  the changed block and formatting tag counts, and shows a read-only side-by-side view of the
+  sanitised HTML of both versions. The panel never runs revision markup as script.
 
 Programmatic use: `editor.getPlugin('revisions').compare(aId, bId)`, where either id can be
   `'current'`. It works in local mode and in server mode (it uses the same `get` request as
-  Restore). Each comparison is shown in the panel and resolves to `{ segments, added, removed }`.
+  Restore). Each comparison is shown in the panel and resolves to `{ segments, added, removed,
+  structure }`, where `structure` has changed `blocks` and `formatting` tags as
+  `{ tag, before, after }` entries.
 
 ### Text direction plugin
 
@@ -1967,6 +1981,14 @@ A citation can carry a **locator** — a page, chapter or section. Type it in th
   author-date citation reads `(Lovelace 1843, p. 12)`. In the author-date style a source with three
   or more names reads as `(Lovelace et al. 1843)`.
 
+Bulk import and export: paste several BibTeX entries or RIS records in the **Paste a source**
+  box and choose **Import all**, or choose a `.bib` or `.ris` file. The dialog also has **Copy
+  BibTeX** and **Copy RIS** buttons for the cited sources. `getPlugin('citations')` adds
+  `parseBibTeX(text)`, `parseRIS(text)` and `parseMany(text)` (returning source strings or
+  `{ sources }` / `{ error: true }`), `citeMany(list, locator)` and `importMany(text, locator)`
+  (which cite all sources in one undo step), and `exportBibTeX()` and `exportRIS()` for the
+  current sources.
+
 ## Merge fields plugin
 
 `plugins/merge-fields/aurora-merge-fields.js` writes `{{placeholders}}` and fills them from JSON or
@@ -2290,15 +2312,18 @@ Each finding also has an **Ignore** button. An ignored wording leaves the report
 ## Sign-off plugin
 
 `plugins/sign-off/aurora-sign-off.js` adds **Sign-off**, which inserts a signature block at the
-  caret with a signature line, name, role, date and optional note. The name is required. The block
-  uses `ad-signoff` and inline sanitised styles, so it holds its shape in saved HTML and email
-  output. An ISO `YYYY-MM-DD` date is a `time.ad-signoff-date` element shown in the editor
-  language with `datetime`; free text is a plain `span.ad-signoff-date` that stays as written
-  without `datetime`. The
-  dialog starts with today's date. A double-click, the Sign-off command at the caret or
-  `edit(target?)` opens an existing block for in-place editing in one undo step. The plugin has no
-  options under `pluginOptions`. `getPlugin('sign-off')` exposes `insert({ name, role, date, note })`
-  and `edit(target?)`; `insert` returns the inserted element or `null` when the name is empty.
+  caret with a signature line, name, role, date, optional note and optional signature image. The
+  name is required. The block uses `ad-signoff` and inline sanitised styles, so it holds its shape
+  in saved HTML and email output. An ISO `YYYY-MM-DD` date is a `time.ad-signoff-date` element
+  shown in the editor language with `datetime`; free text is a plain `span.ad-signoff-date` that
+  stays as written without `datetime`. The dialog starts with today's date and has a signature pad
+  to draw a signature or a text box to type one; the signature is saved as a PNG data URL above
+  the line with descriptive alt text. API callers may pass a PNG, JPEG or WebP data URL as
+  `signature` (up to 512 KB); without one the markup is unchanged. A double-click, the Sign-off
+  command at the caret or `edit(target?)` opens an existing block for in-place editing in one undo
+  step. The plugin has no options under `pluginOptions`. `getPlugin('sign-off')` exposes
+  `insert({ name, role, date, note, signature })` and `edit(target?)`; `insert` returns the inserted
+  element or `null` when the name is empty or the signature is invalid.
 
 ## Table of authorities plugin
 
@@ -2311,3 +2336,59 @@ Each finding also has an **Ignore** button. An ignored wording leaves the report
   localized **Table of Authorities**). `getPlugin('table-of-authorities')` exposes `entries()`,
   `markAll(term)`, `build()` and `stale()`. Rebuilding replaces the previous list, and `stale()`
   is true when the document no longer matches the built list.
+
+## Dictation plugin
+
+`plugins/dictation/aurora-dictation.js` adds **Dictation**, which turns speech into text with the
+  browser's Web Speech API (`SpeechRecognition` or `webkitSpeechRecognition`). A small control panel
+  under the editor has Start, Stop and Insert controls, a status line and a live preview; the panel
+  is editor chrome and is never saved. The recognition language follows the editor language
+  (`en-US` or `de-DE`, or the editor tag). Final phrases are collected in order and interim words
+  show in the preview. **Insert** puts the transcript (or text passed to `insert(text?)`) at the
+  caret as plain text in one undo step, clears the transcript and returns `true`; it returns `false`
+  when there is nothing to insert. The plugin has no options under `pluginOptions`.
+  `getPlugin('dictation')` exposes `open()`, `close()`, `start()`, `stop()`, `supported()`,
+  `state()` (`'idle'` or `'listening'`), `transcript()`, `clearTranscript()` and `insert(text?)`.
+
+## Data table plugin
+
+`plugins/data-table/aurora-data-table.js` adds **Data table**, which imports CSV or JSON text or a
+  `.csv`/`.json` file and inserts an accessible table. CSV input accepts quoted fields, escaped
+  quotes and comma, semicolon or tab delimiters (detected automatically or set with `delimiter`).
+  JSON input accepts an array of objects (columns from the keys) or an array of arrays. The table
+  has an optional caption, a `<thead>` with `<th scope="col">` cells when the header option is on,
+  and `<tbody>` cells; all cell text is escaped. Options under `pluginOptions['data-table']`:
+  `header` (`true`), `delimiter` (`'auto'`, `','`, `';'` or `'\t'`), `maxRows` (`200`),
+  `maxColumns` (`20`) and `maxCellLength` (`1000`). `getPlugin('data-table')` exposes
+  `parseCSV(text, opts)`, `parseJSON(text, opts)`, `parse(text, opts)`, `build(data, opts)`,
+  `insert(data, opts)`, `importText(text, opts)` and `open()`. Parse results are
+  `{ columns, rows, header }` or `{ error: true, code }`.
+
+## Image annotation plugin
+
+`plugins/image-annotate/aurora-image-annotate.js` adds **Image annotations**, which places numbered
+  callouts on a picture. The dialog takes an image address, alternative text (required), labels as
+  one `x,y,text` line each with `x` and `y` from 0 to 100 (up to 20), and an optional caption. The
+  plugin draws the image and numbered pins into a new PNG with a canvas at up to 800 pixels wide,
+  so the saved `<figure class="ad-annotate">` keeps its pins in saved pages, print and email
+  without position styles. The figure also has an accessible `<figcaption>` with the caption and a
+  linked list of labels, plus hidden spans with the original image address and geometry so the
+  command, a double-click or `edit(target?)` can edit the figure in place in one undo step. Remote
+  cross-origin pictures that taint the canvas and pictures that cannot load are refused with a
+  notice. The plugin has no options under `pluginOptions`. `getPlugin('image-annotate')` exposes
+  `parseLabels(text)`, `build(fields)`, `insert(fields)`, `edit(target?)` and `open(target?)`, where
+  `fields` is `{ src, alt, labels, caption }`.
+
+## Audio note plugin
+
+`plugins/audio-note/aurora-audio-note.js` adds **Audio note**, which records a short voice note with
+  `getUserMedia` and `MediaRecorder` and inserts it as a saved `<figure class="ad-audio-note">`
+  with an `<audio controls>` player and optional caption and transcript. The recording is saved as a
+  `data:audio/...` URL so the page needs no server; recordings larger than about 1.5 MB are refused.
+  The dialog has Record/Stop, Clear, a preview player, Caption and Transcript fields, and Insert is
+  enabled once a recording is ready. The plugin notifies when recording is unsupported, when the
+  microphone cannot be opened, when the recording is too large, or when the audio source is not a
+  `data:audio/`, HTTP(S) or relative address. The plugin has no options under `pluginOptions`.
+  `getPlugin('audio-note')` exposes `supported()`, `start()`, `stop()`, `state()`, `recorded()`,
+  `clear()`, `open()`, `close()` and `insert(dataUrl?, opts?)`; `stop()` resolves to
+  `{ dataUrl, bytes }` or `null`, and `insert` accepts `{ caption, transcript }` as options.

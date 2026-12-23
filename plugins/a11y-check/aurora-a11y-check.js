@@ -10,20 +10,22 @@
  *   - a table without a header row or header cells (1.3.1)
  *   - a collapsible block whose summary is missing or empty (1.3.1, 4.1.2)
  *   - text that is too small to read comfortably: below minFontPx (1.4.4)
+ *   - text with too little colour contrast (1.4.3): 4.5:1 normally, 3:1 for large text
  *
  * Severity: 'error' for problems that block a user, 'warning' for ones to review.
  *
  * Options:
  *   minFontPx: 12     text smaller than this is flagged (0 turns the check off)
- *   checks: {}        turn individual checks off, for example {tableHeaders: false}
+ *   checks: {}        turn individual checks off, for example {tableHeaders: false, contrast: false}
  *   onReport: fn(report)  called with { errors: [...], warnings: [...] } after each run
  *
  * Public API (editor.getPlugin('a11y-check')):
  *   run()      checks now and returns the report
  *   clear()    removes the marks
  *
- * Contrast is measured by the axe audit used during development, not here: computing it
- * correctly needs the rendered colours, which this checker does not read.
+ * Contrast reads the rendered colours with getComputedStyle, walking ancestors for the effective
+ * background and compositing translucent layers over white. Hidden elements, watermarks and
+ * editor UI are skipped. Large text (24px, or 18.66px bold) needs 3:1; other text needs 4.5:1.
  */
 (function (AuroraDocs) {
   'use strict';
@@ -40,6 +42,7 @@
       a11yDetailsLabel: 'This collapsible block has no summary, so a screen reader cannot name it.',
       a11yDetailsEmpty: 'This summary is empty, so the block has no name.',
       a11yFontSmall: 'Text is %1px. Use at least %2px for body text.',
+      a11yContrast: 'Text contrast is %1:1; use at least %2:1.',
       a11yNone: 'No accessibility problems found.'
     },
     de: {
@@ -53,6 +56,7 @@
       a11yDetailsLabel: 'Dieser aufklappbare Block hat keine Zusammenfassung, ein Screenreader kann ihn nicht benennen.',
       a11yDetailsEmpty: 'Diese Zusammenfassung ist leer, der Block hat keinen Namen.',
       a11yFontSmall: 'Text ist %1px. Verwende für Fließtext mindestens %2px.',
+      a11yContrast: 'Textkontrast ist %1:1; verwende mindestens %2:1.',
       a11yNone: 'Keine Barrierefreiheitsprobleme gefunden.'
     }
   };
@@ -69,6 +73,72 @@
     return cells.map(function (cell) {
       return (cell.textContent || '').trim();
     }).filter(Boolean).join(' | ');
+  }
+
+  /** Computed rgb()/rgba() colour, including the space-separated and slash forms. */
+  function parseColor(value) {
+    var m = /^rgba?\(\s*([\d.]+)(?:\s*,\s*|\s+)([\d.]+)(?:\s*,\s*|\s+)([\d.]+)(?:(?:\s*,\s*|\s*\/\s*)([\d.]+))?\s*\)$/i
+      .exec(String(value || '').trim());
+    if (!m) return null;
+    return {
+      r: +m[1], g: +m[2], b: +m[3],
+      a: m[4] === undefined ? 1 : Math.max(0, Math.min(1, +m[4]))
+    };
+  }
+
+  function blend(src, dst) {
+    var a = src.a;
+    return {
+      r: src.r * a + dst.r * (1 - a),
+      g: src.g * a + dst.g * (1 - a),
+      b: src.b * a + dst.b * (1 - a),
+      a: 1
+    };
+  }
+
+  function luminance(c) {
+    function channel(v) {
+      v = v / 255;
+      return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    }
+    return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b);
+  }
+
+  function contrastRatio(fg, bg) {
+    var a = luminance(fg), b = luminance(bg);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  }
+
+  function backgroundOf(el) {
+    var layers = [], node = el;
+    while (node && node.nodeType === 1) {
+      var color = parseColor(window.getComputedStyle(node).backgroundColor);
+      if (color && color.a > 0) {
+        layers.push(color);
+        if (color.a >= 1) break;
+      }
+      node = node.parentElement;
+    }
+    var out = { r: 255, g: 255, b: 255, a: 1 };
+    for (var i = layers.length - 1; i >= 0; i--) out = blend(layers[i], out);
+    return out;
+  }
+
+  function ownText(el) {
+    for (var node = el.firstChild; node; node = node.nextSibling) {
+      if (node.nodeType === 3 && /\S/.test(node.nodeValue || '')) return true;
+    }
+    return false;
+  }
+
+  function hiddenText(el) {
+    if (el.closest && el.closest('.ad-watermark,[data-aurora-ui],script,style,textarea,button,select,option,noscript,[hidden]')) return true;
+    for (var node = el; node && node.nodeType === 1; node = node.parentElement) {
+      var cs = window.getComputedStyle(node);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse'
+        || parseFloat(cs.opacity) === 0 || node.getAttribute('aria-hidden') === 'true') return true;
+    }
+    return false;
   }
 
   AuroraDocs.registerPlugin({
@@ -159,6 +229,34 @@
             if (!el.textContent.trim()) return;
             var size = parseFloat(window.getComputedStyle(el).fontSize);
             if (size && size < cfg.minFontPx) add(el, 'warning', fill(t('a11yFontSmall'), Math.round(size), cfg.minFontPx));
+          });
+        }
+
+        if (on('contrast')) {
+          var flagged = new WeakMap();
+          var signature = function (fg, bg, need) {
+            return [fg.r, fg.g, fg.b, bg.r, bg.g, bg.b, need].map(function (v) { return Math.round(v * 100); }).join(',');
+          };
+          Array.prototype.forEach.call(ed.editable.querySelectorAll('*'), function (el) {
+            if (!ownText(el) || hiddenText(el)) return;
+            var cs = window.getComputedStyle(el);
+            var fg = parseColor(cs.color);
+            if (!fg) return;
+            var bg = backgroundOf(el);
+            if (fg.a < 1) fg = blend(fg, bg);
+            var size = parseFloat(cs.fontSize) || 16;
+            var weight = cs.fontWeight === 'bold' ? 700 : (parseInt(cs.fontWeight, 10) || 400);
+            var large = size >= 24 || (size >= 18.66 && weight >= 700);
+            var need = large ? 3 : 4.5;
+            var ratio = contrastRatio(fg, bg);
+            if (ratio >= need) return;
+            var sig = signature(fg, bg, need);
+            // Do not repeat the same finding on a child whose inherited colours are already flagged.
+            for (var up = el.parentElement; up && up !== ed.editable; up = up.parentElement) {
+              if (flagged.get(up) === sig) return;
+            }
+            flagged.set(el, sig);
+            add(el, 'warning', fill(t('a11yContrast'), ratio.toFixed(2), String(need)));
           });
         }
 

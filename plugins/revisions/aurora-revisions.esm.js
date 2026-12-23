@@ -35,6 +35,13 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  * Also exposes api.snapshot(label), api.list(), api.restore(id), api.remove(id),
  * api.refresh() (server mode: reload the list) and api.ready (a Promise, resolved once the
  * list has loaded; resolved at once without a server).
+ *
+ * api.compare(aId, bId) compares two revisions (either can be 'current'). It returns the word
+ * diff `{ segments, added, removed }` plus `structure`: `{ blocks: [...], formatting: [...] }`
+ * with only the changed tags as `{ tag, before, after }`. A formatting-only change therefore
+ * still names the changed formatting tag when the word diff has the same text. The comparison
+ * panel shows the word diff, the structure summary and a read-only side-by-side view of the
+ * sanitised HTML of both versions.
  */
 (function (AuroraDocs) {
   'use strict';
@@ -44,7 +51,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           revEmpty: 'No revisions yet.', revLabel: 'Revision', revRestored: 'Revision restored.',
           revLoading: 'Loading revisions...', revServerFail: 'Revision server error',
           revBadServer: 'Revisions need id, table and column in the server option',
-          revCompare: 'Compare', revAdded: 'Added', revRemoved: 'Removed', revNoDiff: 'The two versions have the same text.' },
+          revCompare: 'Compare', revAdded: 'Added', revRemoved: 'Removed', revNoDiff: 'The two versions have the same text.',
+          revStructure: 'Block and formatting changes', revNoStructure: 'No block or formatting changes.',
+          revBefore: 'Before', revAfter: 'After' },
     de: {
       revisions: 'Versionsverlauf',
       revSnap: 'Version speichern',
@@ -53,6 +62,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       revCompare: 'Vergleichen',
       revAdded: 'Hinzugefügt',
       revRemoved: 'Entfernt',
+      revStructure: 'Block- und Formatierungsänderungen',
+      revNoStructure: 'Keine Block- oder Formatierungsänderungen.',
+      revBefore: 'Vorher',
+      revAfter: 'Nachher',
       revNoDiff: 'Die beiden Versionen haben den gleichen Text.',
       revEmpty: 'Noch keine Versionen.',
       revLabel: 'Version',
@@ -224,18 +237,64 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         return Promise.resolve(rev ? rev.html : '');
       }
 
+      var BLOCK_TAGS = ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'ul', 'ol', 'li',
+        'table', 'caption', 'tr', 'td', 'th', 'figure', 'figcaption', 'hr', 'details', 'summary', 'div'];
+      var FORMAT_TAGS = ['strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del', 'ins', 'a', 'code', 'sub', 'sup'];
+
+      /** Sanitised HTML parsed into an inert document, so reading it never runs content. */
+      function cleanBody(html) {
+        var doc = document.implementation.createHTMLDocument('');
+        AuroraDocs.setHTML(doc.body, ed.sanitize(String(html || '')));
+        return doc.body;
+      }
+
+      /** Changed block and formatting tag counts between two HTML versions. */
+      function structureOf(beforeHTML, afterHTML) {
+        var before = cleanBody(beforeHTML);
+        var after = cleanBody(afterHTML);
+        function changes(tags) {
+          var out = [];
+          tags.forEach(function (tag) {
+            var a = before.querySelectorAll(tag).length;
+            var b = after.querySelectorAll(tag).length;
+            if (a !== b) out.push({ tag: tag, before: a, after: b });
+          });
+          return out;
+        }
+        return { blocks: changes(BLOCK_TAGS), formatting: changes(FORMAT_TAGS) };
+      }
+
       /** Compares two revisions (or a revision and 'current'). Shows the result in a panel. */
       function compare(aId, bId) {
         return Promise.all([htmlOf(aId), htmlOf(bId)]).then(function (pair) {
           if (!AuroraDocs.diffHTML) throw new Error('diff module not loaded');
           var d = AuroraDocs.diffHTML(pair[0], pair[1]);
-          showDiff(d, aId, bId);
+          d.structure = structureOf(pair[0], pair[1]);
+          showDiff(d, pair);
           return d;
         }).catch(failed);
       }
 
-      /** Renders a diff with text nodes only, so revision content never runs as markup. */
-      function showDiff(d, aId, bId) {
+      /** Adds a read-only sanitised copy of an HTML revision to a side-by-side column. */
+      function fillPreview(column, html) {
+        var body = cleanBody(html);
+        while (body.firstChild) {
+          var node = body.firstChild;
+          body.removeChild(node);
+          column.appendChild(document.importNode(node, true));
+        }
+        // The preview is inert: links, buttons and forms cannot navigate or submit the page.
+        Array.prototype.forEach.call(column.querySelectorAll('a,button,input,select,textarea'), function (el) {
+          el.setAttribute('tabindex', '-1');
+          if (/^(BUTTON|INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) el.setAttribute('disabled', '');
+        });
+        if ('inert' in column) column.inert = true;
+        column.addEventListener('click', function (e) { e.preventDefault(); });
+        column.addEventListener('submit', function (e) { e.preventDefault(); });
+      }
+
+      /** Renders the text diff and the sanitised side-by-side view. */
+      function showDiff(d, pair) {
         var old = document.querySelector('.aurora-rev-diff');
         if (old) old.parentNode.removeChild(old);
         var box = AuroraDocs.make('div', { class: 'aurora-rev-diff', role: 'dialog', 'aria-label': ed.t('revCompare') });
@@ -248,9 +307,37 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           body.appendChild(el);
         });
         if (!d.segments.length) body.textContent = ed.t('revNoDiff');
+
+        var struct = d.structure || { blocks: [], formatting: [] };
+        var changes = struct.blocks.concat(struct.formatting);
+        var summary = changes.map(function (c) { return c.tag + ' ' + c.before + '\u2192' + c.after; }).join(', ');
+        var structure = AuroraDocs.make('div', {
+          class: 'aurora-rev-struct',
+          text: changes.length ? ed.t('revStructure') + ': ' + summary : ed.t('revNoStructure')
+        });
+
+        var side = AuroraDocs.make('div', { class: 'aurora-rev-side' });
+        side.setAttribute('style', 'display:flex;gap:10px;overflow:auto;align-items:stretch;');
+        [
+          [ed.t('revBefore'), pair[0]],
+          [ed.t('revAfter'), pair[1]]
+        ].forEach(function (item) {
+          var col = AuroraDocs.make('div', { class: 'aurora-rev-side-col' });
+          col.setAttribute('style', 'flex:1 1 0;min-width:0;border:1px solid #d0d5dd;border-radius:6px;background-color:#ffffff;color:#111111;padding:8px;overflow:auto;max-height:220px;');
+          col.appendChild(AuroraDocs.make('div', {
+            class: 'aurora-rev-side-title',
+            text: item[0]
+          })).setAttribute('style', 'font-weight:600;margin-bottom:6px;');
+          var content = AuroraDocs.make('div', { class: 'aurora-rev-side-body' });
+          content.setAttribute('style', 'line-height:1.5;overflow-wrap:anywhere;');
+          fillPreview(content, item[1]);
+          col.appendChild(content);
+          side.appendChild(col);
+        });
+
         var close = AuroraDocs.make('button', { type: 'button', class: 'aurora-popover-item', text: ed.t('close') });
         close.addEventListener('click', function () { box.parentNode.removeChild(box); });
-        box.appendChild(head); box.appendChild(body); box.appendChild(close);
+        box.appendChild(head); box.appendChild(body); box.appendChild(structure); box.appendChild(side); box.appendChild(close);
         ed.root.appendChild(box);
         close.focus();
       }

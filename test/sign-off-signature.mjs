@@ -1,0 +1,280 @@
+// Focused browser checks for the sign-off signature image: API insertion and validation, the
+// draw and typed signature pads, clearing, editing preservation and saved-HTML round trips.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png'
+};
+const PAGE = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Sign-off signature</title>'
+  + '<link rel="stylesheet" href="/dist/auroradocs.min.css"></head><body><div id="host"></div>'
+  + '<script src="/dist/auroradocs.js"></script>'
+  + '<script src="/vendor/aurorabox.min.js"></script>'
+  + '<script src="/plugins/sign-off/aurora-sign-off.js"></script>'
+  + '<script>window.ready = AuroraDocs.create("#host", { id: "signoff-test", iconPath: "/icons/", '
+  + 'langPath: "/lang/", plugins: ["sign-off"], initialContent: "<p>Start</p>" }).then(function (ed) { '
+  + 'window.ed = ed; return true; });</script></body></html>';
+
+const server = http.createServer((req, res) => {
+  let pathname;
+  try { pathname = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname); }
+  catch (e) { res.writeHead(400, { 'content-type': 'text/plain' }); res.end('bad request'); return; }
+  if (pathname === '/__signoff-test.html') {
+    res.writeHead(200, { 'content-type': MIME['.html'], 'cache-control': 'no-store' });
+    res.end(PAGE);
+    return;
+  }
+  const file = path.join(ROOT, pathname);
+  if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+    res.writeHead(404, { 'content-type': 'text/plain' });
+    res.end('not found');
+    return;
+  }
+  res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
+  res.end(fs.readFileSync(file));
+});
+
+const TINY_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+let ok = 0, total = 0;
+const check = (name, pass, detail) => {
+  total++;
+  if (pass) ok++;
+  console.log((pass ? 'PASS ' : 'FAIL ') + name + (detail && !pass ? '  ' + String(detail).slice(0, 1800) : ''));
+};
+
+let browser = null;
+try {
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  browser = await chromium.launch({
+    executablePath: process.env.CHROME || '/usr/bin/google-chrome',
+    args: ['--no-sandbox']
+  });
+  const p = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const errs = [];
+  p.on('pageerror', (e) => errs.push(e.message));
+  await p.goto(base + '/__signoff-test.html', { waitUntil: 'load' });
+  await p.waitForFunction(() => window.ready, null, { timeout: 15000 });
+  await p.evaluate(() => window.ready);
+
+  const plain = await p.evaluate(() => {
+    const ed = window.ed;
+    const api = ed.getPlugin('sign-off');
+    ed.setHTML('<p>Plain.</p>');
+    const box = api.insert({ name: 'Ada Lovelace', role: 'Lead engineer', date: '21 December 2026', note: 'Signed.' });
+    const saved = ed.getHTML();
+    const clean = AuroraDocs.sanitize(saved);
+    return {
+      exists: !!box,
+      line: !!(box && box.querySelector('.ad-signoff-line')),
+      img: !!(box && box.querySelector('.ad-signoff-signature')),
+      savedImg: /<img[^>]+ad-signoff-signature/.test(saved),
+      cleanImg: /<img[^>]+ad-signoff-signature/.test(clean)
+    };
+  });
+  check('a sign-off without a signature keeps the existing markup and line',
+    plain.exists && plain.line && !plain.img && !plain.savedImg && !plain.cleanImg, JSON.stringify(plain));
+
+  const signed = await p.evaluate((dataUrl) => {
+    const ed = window.ed;
+    const api = ed.getPlugin('sign-off');
+    ed.setHTML('<p>Signed.</p>');
+    const box = api.insert({ name: 'Ada Lovelace', role: 'Lead engineer', date: '2026-12-21', note: 'Signed.', signature: dataUrl });
+    const img = box && box.querySelector('.ad-signoff-signature');
+    const saved = ed.getHTML();
+    const clean = AuroraDocs.sanitize(saved);
+    ed.setHTML(clean);
+    const live = ed.editable.querySelector('.ad-signoff');
+    const roundImg = live && live.querySelector('.ad-signoff-signature');
+    return {
+      box: !!box,
+      line: !!(box && box.querySelector('.ad-signoff-line')),
+      srcOk: !!(img && img.getAttribute('src') === dataUrl),
+      alt: img && img.getAttribute('alt'),
+      style: img && img.getAttribute('style'),
+      beforeLine: !!(img && box && img.nextElementSibling === box.querySelector('.ad-signoff-line')),
+      clean: /<img[^>]+class="ad-signoff-signature"[^>]+src="data:image\/png;base64,/.test(clean),
+      roundSrc: roundImg && roundImg.getAttribute('src') === dataUrl,
+      roundAlt: roundImg && roundImg.getAttribute('alt'),
+      roundClass: roundImg && roundImg.className
+    };
+  }, TINY_PNG);
+  check('a signature image sits above the line with descriptive alt text',
+    signed.box && signed.line && signed.srcOk && signed.alt === 'Signature of Ada Lovelace'
+      && /max-width:\s*240px/.test(signed.style || '') && signed.beforeLine,
+    JSON.stringify(signed));
+  check('the signature image survives saving, sanitising and loading again',
+    signed.clean && signed.roundSrc && signed.roundAlt === 'Signature of Ada Lovelace' && signed.roundClass === 'ad-signoff-signature',
+    JSON.stringify(signed));
+
+  const bad = await p.evaluate(() => {
+    const ed = window.ed;
+    const api = ed.getPlugin('sign-off');
+    ed.setHTML('<p>Bad.</p>');
+    const values = [
+      'javascript:alert(1)',
+      'data:image/svg+xml;base64,PHN2Zy8+',
+      'data:text/html;base64,QQ==',
+      'https://example.com/signature.png',
+      'data:image/png;base64,'
+    ];
+    const results = values.map((signature) => api.insert({ name: 'Bad', signature: signature }));
+    return {
+      results: results.map((v) => v === null),
+      count: ed.editable.querySelectorAll('.ad-signoff').length
+    };
+  });
+  check('unsafe or unsupported signature values are refused without inserting a block',
+    bad.results.every(Boolean) && bad.count === 0, JSON.stringify(bad));
+
+  const drawn = await p.evaluate(async (dataUrl) => {
+    const ed = window.ed;
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    ed.setHTML('<p>Draw.</p>');
+    ed.openModal('sign-off', { title: 'signOffTitle' });
+    await wait(60);
+    const dlg = document.querySelector('.aurora-dialog-box');
+    const canvas = dlg && dlg.querySelector('canvas');
+    if (!canvas) return { error: 'no canvas' };
+    const r = canvas.getBoundingClientRect();
+    const pe = (type, x, y, buttons) => canvas.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, cancelable: true, clientX: r.left + x, clientY: r.top + y,
+      pointerId: 1, pointerType: 'mouse', button: 0, buttons: buttons
+    }));
+    pe('pointerdown', 20, 30, 1);
+    pe('pointermove', 60, 45, 1);
+    pe('pointermove', 110, 20, 1);
+    pe('pointerup', 110, 20, 0);
+    const before = canvas.toDataURL('image/png');
+    const name = dlg.querySelector('input[aria-label="Name"]');
+    if (name) name.value = 'Draw User';
+    const primary = dlg.querySelector('.aurora-primary');
+    if (primary) primary.click();
+    await wait(550);
+    const box = ed.editable.querySelector('.ad-signoff');
+    const img = box && box.querySelector('.ad-signoff-signature');
+    const src = img && img.getAttribute('src');
+    return {
+      beforeChanged: before !== dataUrl,
+      box: !!box,
+      name: box && box.querySelector('.ad-signoff-name') && box.querySelector('.ad-signoff-name').textContent,
+      imgSrc: src && src.slice(0, 22),
+      alt: img && img.getAttribute('alt'),
+      dialogClosed: !document.querySelector('.aurora-dialog-box'),
+      line: !!(box && box.querySelector('.ad-signoff-line'))
+    };
+  }, TINY_PNG);
+  check('drawing on the signature pad inserts a PNG signature image',
+    !drawn.error && drawn.beforeChanged && drawn.box && drawn.name === 'Draw User'
+      && drawn.imgSrc === 'data:image/png;base64,' && drawn.alt === 'Signature of Draw User'
+      && drawn.dialogClosed && drawn.line,
+    JSON.stringify(drawn));
+
+  const typed = await p.evaluate(async () => {
+    const ed = window.ed;
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    ed.setHTML('<p>Type.</p>');
+    ed.openModal('sign-off', { title: 'signOffTitle' });
+    await wait(60);
+    const dlg = document.querySelector('.aurora-dialog-box');
+    const input = dlg && dlg.querySelector('input[aria-label="Or type a signature"]');
+    if (!input) return { error: 'no typed signature input' };
+    input.value = 'Ada Lovelace';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const name = dlg.querySelector('input[aria-label="Name"]');
+    if (name) name.value = 'Typed User';
+    const primary = dlg.querySelector('.aurora-primary');
+    if (primary) primary.click();
+    await wait(550);
+    const box = ed.editable.querySelector('.ad-signoff');
+    const img = box && box.querySelector('.ad-signoff-signature');
+    return {
+      box: !!box,
+      src: img && img.getAttribute('src') && img.getAttribute('src').slice(0, 22),
+      alt: img && img.getAttribute('alt'),
+      dialogClosed: !document.querySelector('.aurora-dialog-box')
+    };
+  });
+  check('typing a signature renders it to a PNG signature image',
+    !typed.error && typed.box && typed.src === 'data:image/png;base64,'
+      && typed.alt === 'Signature of Typed User' && typed.dialogClosed,
+    JSON.stringify(typed));
+
+  const preserved = await p.evaluate(async (dataUrl) => {
+    const ed = window.ed;
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    ed.setHTML('<p>Preserve.</p>');
+    const api = ed.getPlugin('sign-off');
+    const box = api.insert({ name: 'Keep Name', signature: dataUrl });
+    await wait(60);
+    const opened = api.edit(box);
+    await wait(80);
+    const dlg = document.querySelector('.aurora-dialog-box');
+    const name = dlg && dlg.querySelector('input[aria-label="Name"]');
+    if (name) name.value = 'Kept Name';
+    const primary = dlg && dlg.querySelector('.aurora-primary');
+    if (primary) primary.click();
+    await wait(550);
+    const live = ed.editable.querySelector('.ad-signoff');
+    const img = live && live.querySelector('.ad-signoff-signature');
+    return {
+      opened,
+      name: live && live.querySelector('.ad-signoff-name') && live.querySelector('.ad-signoff-name').textContent,
+      img: !!img,
+      src: img && img.getAttribute('src') && img.getAttribute('src').slice(0, 22),
+      alt: img && img.getAttribute('alt'),
+      boxes: ed.editable.querySelectorAll('.ad-signoff').length,
+      dialogClosed: !document.querySelector('.aurora-dialog-box')
+    };
+  }, TINY_PNG);
+  check('editing a signed block keeps its signature image when the name changes',
+    preserved.opened && preserved.name === 'Kept Name' && preserved.img && preserved.src === 'data:image/png;base64,'
+      && preserved.alt === 'Signature of Kept Name' && preserved.boxes === 1 && preserved.dialogClosed,
+    JSON.stringify(preserved));
+
+  const cleared = await p.evaluate(async (dataUrl) => {
+    const ed = window.ed;
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    ed.setHTML('<p>Clear.</p>');
+    const api = ed.getPlugin('sign-off');
+    const box = api.insert({ name: 'Clear Me', signature: dataUrl });
+    await wait(60);
+    api.edit(box);
+    await wait(80);
+    const dlg = document.querySelector('.aurora-dialog-box');
+    const clearBtn = dlg && Array.from(dlg.querySelectorAll('button')).find((b) => /Clear signature/.test(b.textContent));
+    if (!clearBtn) return { error: 'no clear button' };
+    clearBtn.click();
+    const primary = dlg.querySelector('.aurora-primary');
+    if (primary) primary.click();
+    await wait(550);
+    const live = ed.editable.querySelector('.ad-signoff');
+    return {
+      box: !!live,
+      line: !!(live && live.querySelector('.ad-signoff-line')),
+      img: !!(live && live.querySelector('.ad-signoff-signature')),
+      savedImg: /ad-signoff-signature/.test(ed.getHTML()),
+      dialogClosed: !document.querySelector('.aurora-dialog-box')
+    };
+  }, TINY_PNG);
+  check('clearing the signature removes the image and keeps the signature line',
+    !cleared.error && cleared.box && cleared.line && !cleared.img && !cleared.savedImg && cleared.dialogClosed,
+    JSON.stringify(cleared));
+
+  check('no page errors', errs.length === 0, errs.join(' | '));
+} finally {
+  if (browser) await browser.close();
+  await new Promise((resolve) => server.close(resolve));
+}
+
+console.log(`${ok}/${total} sign-off signature checks pass`);
+process.exit(ok === total ? 0 : 1);
