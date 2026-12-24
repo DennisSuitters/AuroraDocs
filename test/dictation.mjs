@@ -103,8 +103,8 @@ try {
     panel.opened === true && panel.inRoot && !panel.inEditable && panel.role === 'region'
       && /dictation/i.test(panel.label || ''),
     JSON.stringify(panel));
-  check('the panel starts idle with Start, Stop and Insert controls and a hidden preview',
-    panel.buttons.join('|') === 'Start|Stop|Insert text' && /no speech recognition/i.test(panel.status || '')
+  check('the panel starts idle with Start, Stop, Insert and Close controls and a hidden preview',
+    panel.buttons.join('|') === 'Start|Stop|Insert text|Close' && /no speech recognition/i.test(panel.status || '')
       && panel.previewHidden === true && panel.startDisabled === true && panel.stopDisabled === true
       && panel.insertDisabled === true,
     JSON.stringify(panel));
@@ -178,6 +178,10 @@ try {
     const api = ed.getPlugin('dictation');
     const el = ed.root.querySelector('.ad-dictation-panel');
     const rec = window.__dictationInstances[0];
+    const pendingResult = [{ transcript: 'pending words' }];
+    pendingResult.isFinal = false;
+    rec.onresult({ resultIndex: 0, results: [pendingResult] });
+    const pendingPreview = el.querySelector('.ad-dictation-preview').textContent.trim();
     el.querySelector('.ad-dictation-stop').click();
     const stopped = rec.stopped;
     const state = api.state();
@@ -195,20 +199,21 @@ try {
     const html = ed.getHTML();
     const textAfter = ed.editable.textContent.trim();
     return {
-      stopped, state, status, kept, html, textAfter,
+      stopped, state, status, kept, pendingPreview, html, textAfter,
       transcriptAfter: api.transcript(),
       previewHidden: el.querySelector('.ad-dictation-preview').hidden,
       insertDisabled: el.querySelector('.ad-dictation-insert').disabled,
       savedHasPanel: /ad-dictation/.test(html)
     };
   });
-  check('Stop ends listening and keeps the collected words',
+  check('Stop ends listening and keeps final and pending words',
     inserted.stopped === true && inserted.state === 'idle' && inserted.status === 'Ready'
-      && inserted.kept === 'Hello world second sentence',
+      && inserted.pendingPreview === 'Hello world second sentence pending words'
+      && inserted.kept === 'Hello world second sentence pending words',
     JSON.stringify(inserted));
-  check('Insert adds the transcript at the caret as plain text',
-    /Start Hello world second sentence/.test(inserted.textAfter)
-      && /Start Hello world second sentence/.test(inserted.html) && !inserted.savedHasPanel,
+  check('Insert adds final and pending words at the caret as plain text',
+    /Start Hello world second sentence pending words/.test(inserted.textAfter)
+      && /Start Hello world second sentence pending words/.test(inserted.html) && !inserted.savedHasPanel,
     JSON.stringify(inserted));
   check('Insert clears the transcript and disables the panel Insert button',
     inserted.transcriptAfter === '' && inserted.previewHidden === true && inserted.insertDisabled === true,
@@ -243,6 +248,95 @@ try {
       && /Use &lt;b&gt;safe&lt;\/b&gt;/.test(plain.html),
     JSON.stringify(plain));
 
+  // 5b. Result shapes: item(0) fallback, missing or negative resultIndex, final vs interim, and
+  // undo/redo of one dictated insert as a single history step.
+  const shaped = await p.evaluate(() => {
+    const ed = window.ed;
+    const api = ed.getPlugin('dictation');
+    const el = ed.root.querySelector('.ad-dictation-panel');
+    api.clearTranscript();
+    ed.setHTML('<p>Shape </p>');
+    const para = ed.editable.querySelector('p');
+    const placeCaret = () => {
+      const range = document.createRange();
+      range.selectNodeContents(para);
+      range.collapse(false);
+      ed._setSelectionRange(range);
+      ed._savedRange = range.cloneRange();
+    };
+    placeCaret();
+    const started = api.start();
+    const rec = window.__dictationInstances[window.__dictationInstances.length - 1];
+    const result = (text, final) => { const r = [{ transcript: text }]; r.isFinal = final; return r; };
+    const itemOnly = {
+      length: 1, isFinal: true,
+      item: function (i) { return i === 0 ? { transcript: 'item final' } : null; }
+    };
+    rec.onresult({ resultIndex: 0, results: [itemOnly] });
+    const afterItem = {
+      transcript: api.transcript(),
+      preview: el.querySelector('.ad-dictation-preview').textContent.trim(),
+      insertDisabled: el.querySelector('.ad-dictation-insert').disabled
+    };
+    api.clearTranscript();
+    rec.onresult({ results: [result('missing index interim', false)] });
+    const afterMissing = {
+      transcript: api.transcript(),
+      preview: el.querySelector('.ad-dictation-preview').textContent.trim(),
+      insertDisabled: el.querySelector('.ad-dictation-insert').disabled
+    };
+    rec.onresult({ resultIndex: -2, results: [result('negative final', true), result('negative interim', false)] });
+    const beforeStop = {
+      transcript: api.transcript(),
+      preview: el.querySelector('.ad-dictation-preview').textContent.trim(),
+      state: api.state()
+    };
+    api.stop();
+    const afterStop = {
+      transcript: api.transcript(),
+      preview: el.querySelector('.ad-dictation-preview').textContent.trim(),
+      state: api.state()
+    };
+    const baseline = ed.getHTML();
+    placeCaret();
+    const insertedOk = api.insert();
+    const afterInsertHtml = ed.getHTML();
+    const afterInsertText = ed.editable.textContent.trim();
+    ed.undo();
+    const afterUndoHtml = ed.getHTML();
+    const afterUndoText = ed.editable.textContent.trim();
+    ed.redo();
+    const afterRedoHtml = ed.getHTML();
+    const afterRedoText = ed.editable.textContent.trim();
+    return {
+      started, afterItem, afterMissing, beforeStop, afterStop, insertedOk,
+      baseline, afterInsertHtml, afterInsertText,
+      afterUndoHtml, afterUndoText, afterRedoHtml, afterRedoText
+    };
+  });
+  check('result.item(0) is read when a result has no numeric [0] entry',
+    shaped.started && shaped.afterItem.transcript === 'item final'
+      && shaped.afterItem.preview === 'item final' && shaped.afterItem.insertDisabled === false,
+    JSON.stringify(shaped));
+  check('missing and negative resultIndex values read from index 0',
+    shaped.afterMissing.transcript === '' && shaped.afterMissing.preview === 'missing index interim'
+      && shaped.afterMissing.insertDisabled === true
+      && shaped.beforeStop.transcript === 'negative final'
+      && shaped.beforeStop.preview === 'negative final negative interim'
+      && shaped.beforeStop.state === 'listening',
+    JSON.stringify(shaped));
+  check('final results enter the transcript while interim words wait in the preview until Stop',
+    shaped.afterStop.transcript === 'negative final negative interim'
+      && shaped.afterStop.preview === 'negative final negative interim'
+      && shaped.afterStop.state === 'idle',
+    JSON.stringify(shaped));
+  check('one undo removes the dictated insert as one step and redo restores it',
+    shaped.insertedOk && shaped.afterUndoHtml === shaped.baseline && shaped.afterUndoText === 'Shape'
+      && !/negative final/.test(shaped.afterUndoText)
+      && shaped.afterRedoHtml === shaped.afterInsertHtml
+      && /Shape negative final negative interim/.test(shaped.afterRedoText),
+    JSON.stringify(shaped));
+
   // 6. German editor mapping, engine error handling, and a fresh start after an error. Plugin
   // strings are fixed when the editor starts, so a second German editor sees the German table.
   const life = await p.evaluate(async () => {
@@ -262,14 +356,14 @@ try {
     api.open();
     const el = de.root.querySelector('.ad-dictation-panel');
     el.querySelector('.ad-dictation-start').click();
-    const rec2 = window.__dictationInstances[1];
+    const rec2 = window.__dictationInstances[window.__dictationInstances.length - 1];
     const deLang = rec2.lang;
     rec2.onerror({ error: 'not-allowed' });
     const afterErrorState = api.state();
     const afterErrorStatus = el.querySelector('.ad-dictation-status').textContent.trim();
     const deniedNotice = notices.some((n) => n.kind === 'error' && /Mikrofon/.test(n.message) && /verweigert/.test(n.message));
     el.querySelector('.ad-dictation-start').click();
-    const rec3 = window.__dictationInstances[2];
+    const rec3 = window.__dictationInstances[window.__dictationInstances.length - 1];
     const restarted = api.state() === 'listening' && !!rec3 && rec3.started;
     rec3.onend({});
     const endedState = api.state();
@@ -286,22 +380,48 @@ try {
   check('after an error or engine end, another Start can listen again',
     life.restarted === true && life.endedState === 'idle', JSON.stringify(life));
 
+  const engineEnd = await p.evaluate(async () => {
+    const ed = window.ed;
+    const api = ed.getPlugin('dictation');
+    api.clearTranscript();
+    api.start();
+    const rec = window.__dictationInstances[window.__dictationInstances.length - 1];
+    const pending = [{ transcript: 'words before end' }];
+    pending.isFinal = false;
+    rec.onresult({ resultIndex: 0, results: [pending] });
+    rec.onend({});
+    return {
+      state: api.state(),
+      kept: api.transcript(),
+      previewHidden: ed.root.querySelector('.ad-dictation-preview').hidden
+    };
+  });
+  check('the engine ending keeps pending interim words in the transcript',
+    engineEnd.state === 'idle' && engineEnd.kept === 'words before end'
+      && engineEnd.previewHidden === false,
+    JSON.stringify(engineEnd));
+
   // 7. Closing removes the panel and stops listening; destroy removes the rest.
   const cleanup = await p.evaluate(() => {
     const ed = window.ed;
     const api = ed.getPlugin('dictation');
     const el = ed.root.querySelector('.ad-dictation-panel');
     el.querySelector('.ad-dictation-start').click();
-    const rec = window.__dictationInstances[3];
+    const rec = window.__dictationInstances[window.__dictationInstances.length - 1];
     const closed = api.close();
     const removed = !ed.root.querySelector('.ad-dictation-panel');
     const stopped = rec.stopped === true && api.state() === 'idle';
     const reopened = api.open();
     const again = !!ed.root.querySelector('.ad-dictation-panel');
-    return { closed, removed, stopped, reopened, again };
+    const closeButton = el.querySelector('.ad-dictation-close');
+    if (closeButton) closeButton.click();
+    const closedByButton = !ed.root.querySelector('.ad-dictation-panel');
+    api.open();
+    return { closed, removed, stopped, reopened, again, closedByButton };
   });
-  check('close() stops listening and removes the panel; open() can show it again',
-    cleanup.closed === false && cleanup.removed && cleanup.stopped && cleanup.reopened && cleanup.again,
+  check('close() and the Close button stop listening and remove the panel; open() can show it again',
+    cleanup.closed === false && cleanup.removed && cleanup.stopped && cleanup.reopened
+      && cleanup.again && cleanup.closedByButton,
     JSON.stringify(cleanup));
   await p.evaluate(() => window.ed.destroy());
   await p.waitForTimeout(100);

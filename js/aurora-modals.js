@@ -394,6 +394,15 @@
     editor.notify(message, 'error');
     return false;
   }
+  /** Reads a chosen file as text with FileReader; rejects when the file cannot be read. */
+  function readTextFile(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(String(reader.result || '')); };
+      reader.onerror = function () { reject(new Error('The file could not be read')); };
+      reader.readAsText(file);
+    });
+  }
 
   /**
    * The plugin kit. A plugin dialog needs the same few pieces as a built-in one, and copying them
@@ -416,6 +425,7 @@
    *   AuroraDocs.dialog.atCaret(editor, sel)       matching element at the caret or in the selection
    *   AuroraDocs.dialog.dblclick(editor, sel, fn)  opens fn(target) on a double-click of sel
    *   AuroraDocs.dialog.fail(editor, message)      shows an error notice and returns false
+   *   AuroraDocs.dialog.readTextFile(file)         reads a chosen file as text; Promise<string>
    *   AuroraDocs.dialog.hint(text)                 a field hint paragraph
    *   AuroraDocs.dialog.focus(control, select?)    focuses a control after the dialog opens
    */
@@ -436,6 +446,7 @@
     atCaret: atCaret,
     dblclick: dblclick,
     fail: fail,
+    readTextFile: readTextFile,
     hint: hint,
     focus: focus
   };

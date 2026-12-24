@@ -1803,10 +1803,63 @@
       }
       return true;
     }
+    // Images can load after the first pass. Keep their natural sizes and any size change in the
+    // page layout, so a late load triggers a fresh pass instead of leaving clipped pages.
+    var imageSizes = {};
+    function imageKey(img) { return img.getAttribute('src') || ''; }
+    function rememberImages(root) {
+      if (!root || !root.querySelectorAll) return;
+      var imgs = root.querySelectorAll('img');
+      for (var n = 0; n < imgs.length; n++) {
+        var img = imgs[n];
+        if (!img || !img.complete || !img.naturalWidth || !img.naturalHeight) continue;
+        var key = imageKey(img);
+        if (key) imageSizes[key] = { w: img.naturalWidth, h: img.naturalHeight };
+      }
+    }
+    function applyImageSizes(root) {
+      if (!root || !root.querySelectorAll) return;
+      var imgs = root.querySelectorAll('img');
+      for (var n = 0; n < imgs.length; n++) {
+        var img = imgs[n];
+        if (!img || img.hasAttribute('width') || img.hasAttribute('height')) continue;
+        var size = imageSizes[imageKey(img)];
+        if (!size) continue;
+        img.setAttribute('width', String(size.w));
+        img.setAttribute('height', String(size.h));
+      }
+    }
+    function imageStamp(root) {
+      if (!root || !root.querySelectorAll) return '';
+      var imgs = root.querySelectorAll('img'), out = [];
+      for (var n = 0; n < imgs.length; n++) {
+        var r = imgs[n].getBoundingClientRect ? imgs[n].getBoundingClientRect() : { width: 0, height: 0 };
+        out.push(Math.round(r.width * 10) / 10 + 'x' + Math.round(r.height * 10) / 10);
+      }
+      return out.join(',');
+    }
     var lastKey = null;
+    var lastImageStamp = '';
+    function watchImages(root) {
+      if (!root || !root.querySelectorAll) return;
+      var imgs = root.querySelectorAll('img');
+      for (var n = 0; n < imgs.length; n++) {
+        (function (img) {
+          if (!img || img.complete) return;
+          var settle = function () {
+            if (!wrap || !wrap.contains(img)) return;
+            rememberImages(wrap);
+            if (imageStamp(wrap) !== lastImageStamp) render(true);
+          };
+          img.addEventListener('load', settle);
+          img.addEventListener('error', settle);
+        })(imgs[n]);
+      }
+    }
     function render(force) {
       var key = sourceHtml.length + '|' + JSON.stringify(cfg);
-      if (!force && wrap && lastKey === key && imagesReady()) return;
+      if (!force && wrap && lastKey === key && imagesReady() && imageStamp(wrap) === lastImageStamp) return;
+      if (wrap) rememberImages(wrap);
       if (wrap && wrap.parentNode) wrap.parentNode.removeChild(wrap);
       wrap = document.createElement('div');
       wrap.className = 'print-pages';
@@ -1821,6 +1874,7 @@
       current = sample;
       var source = document.createElement('div');
       source.innerHTML = sourceHtml;
+      applyImageSizes(source);
       var nodes = Array.prototype.slice.call(source.childNodes);
       var i;
       for (i = 0; i < nodes.length; i++) place(nodes[i], nextContent(nodes, i));
@@ -1836,6 +1890,8 @@
       }
       fitPage();
       lastKey = key;
+      lastImageStamp = imageStamp(wrap);
+      watchImages(wrap);
     }
     render(true);
     window.addEventListener('load', function () { render(true); });

@@ -5,9 +5,10 @@
 import AuroraDocs from '../../dist/auroradocs.esm.js';
 
 /* Plugin: dictation. Turns speech into text with the browser's speech recognition engine. It
- * shows a small control panel under the editor with Start, Stop and Insert buttons, a status line
- * and a live preview. The panel is editor chrome and is never saved into the document; Insert puts
- * the final transcript into the document as plain text.
+ * shows a small control panel under the editor with Start, Stop, Insert and Close buttons, a status
+ * line and a live preview. The panel is editor chrome and is never saved into the document; Insert
+ * puts the final transcript into the document as plain text. Words still in progress are kept when
+ * listening stops or the speech engine ends.
  *
  * The speech engine is resolved when Start runs, so a host or test page can provide
  * window.SpeechRecognition or window.webkitSpeechRecognition after the plugin loads. Headless
@@ -38,6 +39,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       dictationStart: 'Start',
       dictationStop: 'Stop',
       dictationInsert: 'Insert text',
+      dictationClose: 'Close',
       dictationTranscript: 'Dictation preview',
       dictationStatusIdle: 'Ready',
       dictationStatusListening: 'Listening…',
@@ -54,6 +56,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       dictationStart: 'Starten',
       dictationStop: 'Stopp',
       dictationInsert: 'Text einfügen',
+      dictationClose: 'Schließen',
       dictationTranscript: 'Diktatvorschau',
       dictationStatusIdle: 'Bereit',
       dictationStatusListening: 'Hört zu…',
@@ -79,6 +82,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       var startBtn = null;
       var stopBtn = null;
       var insertBtn = null;
+      var closeBtn = null;
       var chunks = [];
       var interimText = '';
       var lastError = '';
@@ -113,6 +117,13 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         return finalText || interim;
       }
 
+      /** Moves the words still in progress into the finished transcript. */
+      function commitInterim() {
+        var interim = String(interimText || '').replace(/\s+/g, ' ').trim();
+        if (interim) chunks.push(interim);
+        interimText = '';
+      }
+
       function updatePanel() {
         if (!panel) return;
         var live = previewText();
@@ -131,6 +142,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         var rec = active;
         active = null;
         var was = stateName === 'listening';
+        commitInterim();
         if (rec) {
           try {
             rec.stop();
@@ -200,7 +212,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           active = null;
           stateName = 'idle';
           lastError = message;
-          interimText = '';
+          commitInterim();
           updatePanel();
           ed.notify(message, 'error');
         };
@@ -209,7 +221,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           if (active !== rec) return;
           active = null;
           stateName = 'idle';
-          interimText = '';
+          commitInterim();
           updatePanel();
         };
 
@@ -287,6 +299,12 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         insertBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
         insertBtn.addEventListener('click', function () { insert(); });
         row.appendChild(insertBtn);
+
+        closeBtn = kit.button('secondary', t('dictationClose'));
+        closeBtn.classList.add('ad-dictation-close');
+        closeBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+        closeBtn.addEventListener('click', function () { close(); });
+        row.appendChild(closeBtn);
         panel.appendChild(row);
 
         statusEl = document.createElement('span');
@@ -316,11 +334,12 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         startBtn = null;
         stopBtn = null;
         insertBtn = null;
+        closeBtn = null;
         return false;
       }
 
       ed.addCommand({
-        name: 'dictate', group: 'insert', type: 'button', label: 'dictation', icon: 'audio',
+        name: 'dictate', group: 'insert', type: 'button', label: 'dictation', icon: 'microphone',
         active: function () { return !!panel; },
         run: function () { if (panel) close(); else open(); }
       });

@@ -18,9 +18,12 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  * api.summary(), api.exportMarkdown(), api.exportJSON() and api.download(filename?).
  * summary() returns { docId, total, open, resolved, comments: [{ id, text, author, at, resolved, quote }] }
  * with comments in natural number order and quote taken from the live anchor span.
- * exportMarkdown() returns a Markdown review summary, or '' when there are no comments;
+ * exportMarkdown() returns a Markdown review summary with ISO timestamps, or '' when there are no comments;
  * download(filename?) saves it as a .md file and returns the sanitised filename, or false.
- * exportJSON() returns pretty JSON of summary().
+ * exportJSON() returns pretty JSON of summary(). Records loaded from the storage adapter are
+ * validated: invalid ids, entries without text and non-object records are dropped, text and author
+ * values are coerced to trimmed strings, a non-numeric timestamp is replaced with the current time,
+ * and resolved becomes a boolean.
  */
 (function (AuroraDocs) {
   'use strict';
@@ -58,6 +61,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
   };
 
   var PREFIX = 'aurora-c-';
+  var ID_RE = /^aurora-c-([1-9]\d*)$/;
 
   AuroraDocs.registerPlugin({
     name: 'comments',
@@ -65,7 +69,28 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     strings: strings,
     init: function (ed, opts) {
       var cfg = Object.assign({ storage: null, docId: 'default', author: 'You', onChange: null }, opts || {});
-      var store = cfg.storage && typeof cfg.storage.load === 'function' ? (cfg.storage.load(cfg.docId) || {}) : {};
+
+      function storedTime(value, fallback) {
+        return typeof value === 'number' && isFinite(value) && value > 0 ? value : fallback;
+      }
+
+      /** Loads stored comments and drops invalid ids, non-objects and empty text. */
+      function loadStore(raw) {
+        var out = {};
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+        Object.keys(raw).forEach(function (id) {
+          if (!ID_RE.test(id)) return;
+          var item = raw[id];
+          if (!item || typeof item !== 'object' || Array.isArray(item)) return;
+          var note = String(item.text == null ? '' : item.text).trim();
+          if (!note) return;
+          var author = String(item.author == null ? cfg.author : item.author).trim() || cfg.author;
+          out[id] = { text: note, author: author, at: storedTime(item.at, Date.now()), resolved: !!item.resolved };
+        });
+        return out;
+      }
+
+      var store = loadStore(cfg.storage && typeof cfg.storage.load === 'function' ? cfg.storage.load(cfg.docId) : {});
       var seq = Object.keys(store).reduce(function (m, k) {
         var n = parseInt(k.slice(PREFIX.length), 10); return isNaN(n) ? m : Math.max(m, n);
       }, 0);
@@ -146,7 +171,12 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         ];
         data.comments.forEach(function (c) {
           var state = c.resolved ? ed.t('commentSummaryResolved') : ed.t('commentSummaryOpen');
-          lines.push('- **' + escapeMd(c.author) + '** (' + state + '): ' + escapeMd(c.text));
+          var when = '';
+          if (c.at) {
+            var date = new Date(c.at);
+            if (!isNaN(date.getTime())) when = date.toISOString();
+          }
+          lines.push('- **' + escapeMd(c.author) + '** (' + state + (when ? ', ' + when : '') + '): ' + escapeMd(c.text));
           if (c.quote) lines.push('  > ' + escapeMd(c.quote));
         });
         return lines.join('\n') + '\n';
@@ -246,7 +276,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       function remove(id) {
         if (!store[id]) return false;
         delete store[id];
-        var span = ed.editable.querySelector('#' + id);
+        var span = ID_RE.test(id) ? ed.editable.querySelector('#' + id) : null;
         if (span) {
           while (span.firstChild) span.parentNode.insertBefore(span.firstChild, span);
           span.parentNode.removeChild(span);

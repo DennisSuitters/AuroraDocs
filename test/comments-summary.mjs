@@ -111,9 +111,9 @@ try {
   const md = exports.markdown;
   check('Markdown export has a heading, document metadata and both states',
     md.startsWith('# Comment summary\n\nDocument: article-42. Open: 2. Resolved: 1.\n')
-      && md.indexOf('- **Ada** (Open): Needs \\*work\\* - item \\[link\\](x)') >= 0
-      && md.indexOf('- **Grace** (Resolved): Resolved note') >= 0
-      && md.indexOf('- **Linus** (Open): Detached note') >= 0,
+      && md.indexOf('- **Ada** (Open, 1970-01-01T00:00:00.100Z): Needs \\*work\\* - item \\[link\\](x)') >= 0
+      && md.indexOf('- **Grace** (Resolved, 1970-01-01T00:00:00.200Z): Resolved note') >= 0
+      && md.indexOf('- **Linus** (Open, 1970-01-01T00:00:00.300Z): Detached note') >= 0,
     md);
   check('Markdown export quotes anchors and keeps note newlines out of the list',
     md.indexOf('  > edited anchor') >= 0 && md.indexOf('  > second quoted') >= 0
@@ -122,6 +122,64 @@ try {
   check('JSON export parses to the same summary',
     JSON.stringify(JSON.parse(exports.json)) === JSON.stringify(exports.summary),
     exports.json.slice(0, 400));
+
+  // Stored comments are validated on load.
+  const storedRules = await p.evaluate(async () => {
+    const host = document.createElement('div');
+    host.id = 'comments-bad-storage';
+    document.body.appendChild(host);
+    const nowBefore = Date.now();
+    const ed = await AuroraDocs.create(host, {
+      id: 'comments-bad-storage', iconPath: '/icons/', langPath: '/lang/',
+      plugins: ['comments'],
+      initialContent: '<p>Stored <span id="aurora-c-4" class="aurora-comment">quoted</span>.</p>',
+      pluginOptions: { comments: { docId: 'bad', author: 'Ada', storage: {
+        load: function () {
+          return {
+            'aurora-c-0': { text: 'skip zero' },
+            'bad': { text: 'skip bad' },
+            'aurora-c-2': 'not an object',
+            'aurora-c-4': { text: '  Stored note  ', author: '  Grace  ', at: 'not-a-date', resolved: 1 },
+            'aurora-c-7': { text: '   ' },
+            'aurora-c-12': { text: 'Numeric stored', at: 987654, resolved: false }
+          };
+        },
+        save: function () {}
+      } } }
+    });
+    const nowAfter = Date.now();
+    const api = ed.getPlugin('comments');
+    const summary = api.summary();
+    const p = ed.editable.querySelector('p');
+    const range = document.createRange();
+    range.setStart(p.firstChild, 0);
+    range.setEnd(p.firstChild, 6);
+    ed._setSelectionRange(range);
+    const newId = api.add('After stored load');
+    if (newId) api.remove(newId);
+    const result = {
+      ids: summary.comments.map((c) => c.id),
+      total: summary.total,
+      four: summary.comments.find((c) => c.id === 'aurora-c-4'),
+      twelve: summary.comments.find((c) => c.id === 'aurora-c-12'),
+      newId: newId,
+      nowBefore: nowBefore,
+      nowAfter: nowAfter
+    };
+    ed.destroy();
+    host.remove();
+    return result;
+  });
+  check('stored comments drop invalid ids and normalize fields',
+    storedRules.total === 2 && JSON.stringify(storedRules.ids) === JSON.stringify(['aurora-c-4', 'aurora-c-12'])
+      && storedRules.four && storedRules.four.text === 'Stored note'
+      && storedRules.four.author === 'Grace' && storedRules.four.resolved === true
+      && typeof storedRules.four.at === 'number' && storedRules.four.at >= storedRules.nowBefore
+      && storedRules.four.at <= storedRules.nowAfter + 1000
+      && storedRules.twelve && storedRules.twelve.at === 987654,
+    JSON.stringify(storedRules));
+  check('stored comment validation advances the next id past valid stored ids only',
+    storedRules.newId === 'aurora-c-13', JSON.stringify(storedRules));
 
   const downloaded = await p.evaluate(async () => {
     const api = window.ed.getPlugin('comments');
@@ -205,7 +263,7 @@ try {
     return { rows: rows, labels: labels, copied: copied, beforeClicks: beforeClicks, afterClicks: afterClicks,
       expected: ed.getPlugin('comments').exportMarkdown() };
   });
-  check('the comments popover keeps its rows and adds Copy summary and Export .md buttons',
+  check('the comments popover keeps its rows and adds Copy and Export buttons',
     popover.rows === 3 && popover.labels.length === 2
       && /copy summary/i.test(popover.labels[0]) && /export \.md/i.test(popover.labels[1]),
     JSON.stringify(popover));
@@ -247,9 +305,10 @@ try {
     empty.summary.total === 0 && empty.summary.open === 0 && empty.summary.resolved === 0
       && empty.markdown === '' && empty.json.comments.length === 0 && empty.download === false,
     JSON.stringify(empty));
-  check('the empty popover still shows the empty message and disabled export buttons',
+  check('the empty popover shows the empty message and disabled export buttons',
     /No comments yet/.test(empty.emptyText) && empty.buttons.length === 2
-      && empty.buttons.every((b) => b.disabled === true) && empty.copied === null,
+      && empty.buttons[0].disabled === true && empty.buttons[1].disabled === true
+      && empty.copied === null,
     JSON.stringify({ text: empty.emptyText, buttons: empty.buttons }));
 
   check('no page errors', errs.length === 0, errs.join(' | '));

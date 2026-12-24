@@ -1,9 +1,10 @@
-import { chromium } from 'playwright-core';
-const BASE = process.env.AD_BASE || 'http://127.0.0.1:8765';
+import { launchBrowser, startServer } from './lib/browser.mjs';
+const server = await startServer();
+const BASE = server.base;
 const URL = `${BASE}/index.html`;
 // A key shows as raw text when it is an identifier like preloadNone or alignLeft.
 const RAW = /\b(preload[A-Z]\w*|align[A-Z]\w*|none|left|center|right)\b/;
-const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/chromium', args: ['--no-sandbox'] });
+const b = await launchBrowser();
 let fail = 0;
 for (const lang of ['en', 'de']) {
   const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
@@ -34,4 +35,6 @@ for (const lang of ['en', 'de']) {
   await p.close();
 }
 console.log(fail === 0 ? 'PASS English and German dialogs show readable labels' : `FAIL ${fail}`);
-await b.close(); process.exit(fail ? 1 : 0);
+await b.close();
+await server.close();
+process.exit(fail ? 1 : 0);

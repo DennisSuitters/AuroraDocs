@@ -263,6 +263,8 @@
 [dir="rtl"] .aurora-ribbon-group, .aurora[dir="rtl"] .aurora-ribbon-group { border-right: 0; border-left: 1px solid var(--aurora-border); }
 [dir="rtl"] .aurora-outline, .aurora[dir="rtl"] .aurora-outline { right: auto; left: 0; border-left: 0; border-right: 1px solid var(--aurora-border); box-shadow: 4px 0 16px rgba(0,0,0,.10); }
 [dir="rtl"] .aurora-outline-open .aurora-editable, .aurora[dir="rtl"] .aurora-outline-open .aurora-editable { padding-right: 0; padding-left: min(280px, 80vw); }
+/* Directional action icons point the other way in right-to-left pages and editors. */
+[dir="rtl"] .aurora-icon svg[data-mirror="true"], .aurora[dir="rtl"] .aurora-icon svg[data-mirror="true"] { transform: scaleX(-1); }
 
 /* Offline status and recovery banner. */
 .aurora-offline-status { padding: 3px 10px; font-size: 11px; color: var(--aurora-muted); background: var(--aurora-tb-bg); border-bottom: 1px solid var(--aurora-border); }

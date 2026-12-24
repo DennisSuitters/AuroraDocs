@@ -41,8 +41,12 @@
     return String(name).replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
   }
 
+  // Left-to-right action icons that point the other way in a right-to-left editor or page.
+  var MIRROR_ICONS = { undo: true, redo: true, indent: true, outdent: true };
+
   P._iconNode = function (name) {
-    var svg = cleanSVG(this._icons[iconKey(name)]);
+    var url = iconKey(name);
+    var svg = cleanSVG(this._icons[url]);
     var span = make('span', { class: 'aurora-icon', 'aria-hidden': 'true' });
     if (svg) {
       var tpl = document.createElement('template');
@@ -50,6 +54,7 @@
       var el = tpl.content.querySelector('svg');
       if (el) {
         el.setAttribute('focusable', 'false');
+        if (MIRROR_ICONS[url]) el.setAttribute('data-mirror', 'true');
         span.appendChild(document.importNode(el, true));
         return span;
       }
@@ -2066,7 +2071,7 @@
     var name = this._fontNameFor(info.family);
     var label = this._fontBtn.querySelector('.aurora-btn-text');
     if (label) label.textContent = name;
-    this._fontBtn.setAttribute('title', name + ' · ' + info.element);
+    this._fontBtn.setAttribute('title', this.t('font'));
     // The accessible name must contain the visible text, so it is the command label plus the current value.
     this._fontBtn.setAttribute('aria-label', this.t('font') + ': ' + name);
     if (this._fontSizeBtn) {

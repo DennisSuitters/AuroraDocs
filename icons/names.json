@@ -1,6 +1,6 @@
 {
   "generated": "scripts/build-icons.mjs",
-  "icons": 114,
+  "icons": 119,
   "named": 85,
   "table": 14,
   "sprite": "icons/sprite.svg",
@@ -92,6 +92,7 @@
     "forms"
   ],
   "extra": [
+    "audio-note",
     "block",
     "callouts",
     "chart",
@@ -100,6 +101,7 @@
     "code-lang",
     "collapsible",
     "compare",
+    "data-table",
     "document-properties",
     "ebook-export",
     "fm-delete",
@@ -116,8 +118,11 @@
     "fm-up",
     "fm-upload",
     "glossary",
+    "image-annotate",
     "lorem-ipsum",
     "merge-fields",
+    "microphone",
+    "sign-off",
     "style-check",
     "templates-email-export",
     "xref"

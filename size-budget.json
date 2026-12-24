@@ -4,7 +4,7 @@
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 112.4,
+        "ceiling": 113.6,
         "floor": 1.5,
         "history": [
           {
@@ -311,11 +311,23 @@
             "ceiling": 112.4,
             "measured": 110.84,
             "reason": "shared text, walker and dialog helpers moved into the core"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 112.9,
+            "measured": 110.95,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 113.6,
+            "measured": 111.51,
+            "reason": "the print paginator re-layouts pages when images load late"
           }
         ]
       },
       "brotli": {
-        "ceiling": 91.9,
+        "ceiling": 92.5,
         "floor": 0.2,
         "history": [
           {
@@ -592,11 +604,17 @@
             "ceiling": 91.9,
             "measured": 91.15,
             "reason": "the seven writing plugin follow-ups grew the bundled release artifacts"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 92.5,
+            "measured": 91.76,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
           }
         ]
       },
       "raw": {
-        "ceiling": 380.5,
+        "ceiling": 383.2,
         "floor": 2,
         "history": [
           {
@@ -1041,11 +1059,29 @@
             "ceiling": 380.5,
             "measured": 378.41,
             "reason": "shared text, walker and dialog helpers moved into the core"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 381.2,
+            "measured": 378.73,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 381.8,
+            "measured": 379.52,
+            "reason": "auto theme follows the system colour scheme so plugin demo pages need no inline theme script"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 383.2,
+            "measured": 380.61,
+            "reason": "the print paginator re-layouts pages when images load late"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 100.5,
+        "ceiling": 101.5,
         "floor": 1,
         "history": [
           {
@@ -1328,6 +1364,12 @@
             "ceiling": 100.5,
             "measured": 99.37,
             "reason": "shared text, walker and dialog helpers moved into the core"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 101.5,
+            "measured": 99.56,
+            "reason": "follow-up icons, shared text reader, font tooltip and icon mirroring"
           }
         ]
       }
@@ -1335,7 +1377,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 107.3,
+        "ceiling": 108.4,
         "floor": 1,
         "history": [
           {
@@ -1630,11 +1672,23 @@
             "ceiling": 107.3,
             "measured": 106.22,
             "reason": "shared text, walker and dialog helpers moved into the core"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 107.8,
+            "measured": 106.33,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 108.4,
+            "measured": 106.89,
+            "reason": "the print paginator re-layouts pages when images load late"
           }
         ]
       },
       "brotli": {
-        "ceiling": 88.6,
+        "ceiling": 89.1,
         "floor": 0.5,
         "history": [
           {
@@ -1887,11 +1941,17 @@
             "ceiling": 88.6,
             "measured": 87.96,
             "reason": "shared text, walker and dialog helpers moved into the core"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 89.1,
+            "measured": 88.3,
+            "reason": "auto theme follows the system colour scheme so plugin demo pages need no inline theme script"
           }
         ]
       },
       "raw": {
-        "ceiling": 362.5,
+        "ceiling": 365.1,
         "floor": 1.5,
         "history": [
           {
@@ -2330,11 +2390,29 @@
             "ceiling": 362.5,
             "measured": 360.9,
             "reason": "shared text, walker and dialog helpers moved into the core"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 363.2,
+            "measured": 361.22,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 363.8,
+            "measured": 362.01,
+            "reason": "auto theme follows the system colour scheme so plugin demo pages need no inline theme script"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 365.1,
+            "measured": 363.1,
+            "reason": "the print paginator re-layouts pages when images load late"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 96.2,
+        "ceiling": 96.8,
         "floor": 0.75,
         "history": [
           {
@@ -2587,6 +2665,12 @@
             "ceiling": 96.2,
             "measured": 95.41,
             "reason": "shared text, walker and dialog helpers moved into the core"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 96.8,
+            "measured": 95.51,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
           }
         ]
       }
@@ -2594,7 +2678,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 305,
+        "ceiling": 314.3,
         "floor": 2,
         "history": [
           {
@@ -3021,11 +3105,35 @@
             "ceiling": 305,
             "measured": 302.81,
             "reason": "four new plugins (dictation, data table, image annotation, audio note) and five plugin improvements (contrast check, bulk citations, structure diff, review export, sign-off signatures)"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 309.8,
+            "measured": 307.71,
+            "reason": "the eleven plugin follow-up ideas grew the bundled artifacts, config and docs"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 312.1,
+            "measured": 309.61,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 313.5,
+            "measured": 311.23,
+            "reason": "follow-up plugin logic, icons, shared text reader and icon mirroring"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 314.3,
+            "measured": 311.73,
+            "reason": "the print paginator re-layouts pages when images load late"
           }
         ]
       },
       "brotli": {
-        "ceiling": 242.8,
+        "ceiling": 249.5,
         "floor": 2,
         "history": [
           {
@@ -3428,11 +3536,35 @@
             "ceiling": 242.8,
             "measured": 240.03,
             "reason": "the citations bulk row wrap fix adds a few bytes to the full minified bundle"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 245.8,
+            "measured": 243.66,
+            "reason": "the eleven plugin follow-up ideas grew the bundled artifacts, config and docs"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 247.6,
+            "measured": 245.12,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 248.9,
+            "measured": 246.51,
+            "reason": "follow-up plugin logic, icons, shared text reader and icon mirroring"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 249.5,
+            "measured": 246.99,
+            "reason": "the print paginator re-layouts pages when images load late"
           }
         ]
       },
       "raw": {
-        "ceiling": 1032,
+        "ceiling": 1059,
         "floor": 4,
         "history": [
           {
@@ -4033,11 +4165,41 @@
             "ceiling": 1032,
             "measured": 1027.43,
             "reason": "four new plugins (dictation, data table, image annotation, audio note) and five plugin improvements (contrast check, bulk citations, structure diff, review export, sign-off signatures)"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 1047.1,
+            "measured": 1043.02,
+            "reason": "the eleven plugin follow-up ideas grew the bundled artifacts, config and docs"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 1052.6,
+            "measured": 1048.11,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 1057.2,
+            "measured": 1052.82,
+            "reason": "follow-up plugin logic, icons, shared text reader and icon mirroring"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 1057.8,
+            "measured": 1053.33,
+            "reason": "auto theme follows the system colour scheme so plugin demo pages need no inline theme script"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 1059,
+            "measured": 1054.47,
+            "reason": "the print paginator re-layouts pages when images load late"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 263,
+        "ceiling": 271.8,
         "floor": 2,
         "history": [
           {
@@ -4422,6 +4584,24 @@
             "ceiling": 263,
             "measured": 260.75,
             "reason": "four new plugins (dictation, data table, image annotation, audio note) and five plugin improvements (contrast check, bulk citations, structure diff, review export, sign-off signatures)"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 268.2,
+            "measured": 266.1,
+            "reason": "the eleven plugin follow-up ideas grew the bundled artifacts, config and docs"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 270.1,
+            "measured": 267.64,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 271.8,
+            "measured": 269.34,
+            "reason": "auto theme follows the system colour scheme so plugin demo pages need no inline theme script"
           }
         ]
       }
@@ -4962,7 +5142,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 193.6,
+        "ceiling": 195.4,
         "floor": 1,
         "history": [
           {
@@ -5335,11 +5515,23 @@
             "ceiling": 193.6,
             "measured": 192.47,
             "reason": "shared text, walker and dialog helpers moved into the core"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 194.3,
+            "measured": 192.76,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 195.4,
+            "measured": 193.8,
+            "reason": "the print paginator re-layouts pages when images load late"
           }
         ]
       },
       "brotli": {
-        "ceiling": 156.9,
+        "ceiling": 158.2,
         "floor": 1,
         "history": [
           {
@@ -5688,11 +5880,23 @@
             "ceiling": 156.9,
             "measured": 155.75,
             "reason": "shared text, walker and dialog helpers moved into the core"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 157.5,
+            "measured": 156,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 158.2,
+            "measured": 156.69,
+            "reason": "the print paginator re-layouts pages when images load late"
           }
         ]
       },
       "raw": {
-        "ceiling": 710.5,
+        "ceiling": 715.7,
         "floor": 2,
         "history": [
           {
@@ -6251,11 +6455,35 @@
             "ceiling": 710.5,
             "measured": 708.43,
             "reason": "shared text, walker and dialog helpers moved into the core"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 711.6,
+            "measured": 709.13,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 712.4,
+            "measured": 709.91,
+            "reason": "shared text reader and font tooltip follow-ups"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 713.3,
+            "measured": 710.78,
+            "reason": "auto theme follows the system colour scheme so plugin demo pages need no inline theme script"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 715.7,
+            "measured": 713.13,
+            "reason": "the print paginator re-layouts pages when images load late"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 171.7,
+        "ceiling": 173.2,
         "floor": 1,
         "history": [
           {
@@ -6622,6 +6850,18 @@
             "ceiling": 171.7,
             "measured": 170.61,
             "reason": "shared text, walker and dialog helpers moved into the core"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 172.3,
+            "measured": 170.83,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 173.2,
+            "measured": 171.68,
+            "reason": "the print paginator re-layouts pages when images load late"
           }
         ]
       }
@@ -6629,7 +6869,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 193.6,
+        "ceiling": 195.3,
         "floor": 1,
         "history": [
           {
@@ -6996,11 +7236,23 @@
             "ceiling": 193.6,
             "measured": 192.47,
             "reason": "shared text, walker and dialog helpers moved into the core"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 194.3,
+            "measured": 192.75,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 195.3,
+            "measured": 193.79,
+            "reason": "the print paginator re-layouts pages when images load late"
           }
         ]
       },
       "brotli": {
-        "ceiling": 156.8,
+        "ceiling": 158.3,
         "floor": 1,
         "history": [
           {
@@ -7355,11 +7607,23 @@
             "ceiling": 156.8,
             "measured": 155.69,
             "reason": "shared text, walker and dialog helpers moved into the core"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 157.5,
+            "measured": 156.01,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 158.3,
+            "measured": 156.72,
+            "reason": "the print paginator re-layouts pages when images load late"
           }
         ]
       },
       "raw": {
-        "ceiling": 710.5,
+        "ceiling": 715.6,
         "floor": 2,
         "history": [
           {
@@ -7936,11 +8200,35 @@
             "ceiling": 710.5,
             "measured": 708.38,
             "reason": "shared text, walker and dialog helpers moved into the core"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 711.6,
+            "measured": 709.08,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 712.4,
+            "measured": 709.86,
+            "reason": "shared text reader and font tooltip follow-ups"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 713.3,
+            "measured": 710.73,
+            "reason": "auto theme follows the system colour scheme so plugin demo pages need no inline theme script"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 715.6,
+            "measured": 713.08,
+            "reason": "the print paginator re-layouts pages when images load late"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 171.7,
+        "ceiling": 173.2,
         "floor": 1,
         "history": [
           {
@@ -8307,6 +8595,18 @@
             "ceiling": 171.7,
             "measured": 170.6,
             "reason": "shared text, walker and dialog helpers moved into the core"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 172.3,
+            "measured": 170.83,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 173.2,
+            "measured": 171.62,
+            "reason": "the print paginator re-layouts pages when images load late"
           }
         ]
       }
@@ -8314,7 +8614,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 185.7,
+        "ceiling": 187.5,
         "floor": 1,
         "history": [
           {
@@ -8687,11 +8987,23 @@
             "ceiling": 185.7,
             "measured": 184.63,
             "reason": "shared text, walker and dialog helpers moved into the core"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 186.4,
+            "measured": 184.91,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 187.5,
+            "measured": 185.94,
+            "reason": "the print paginator re-layouts pages when images load late"
           }
         ]
       },
       "brotli": {
-        "ceiling": 150.6,
+        "ceiling": 152.1,
         "floor": 1,
         "history": [
           {
@@ -9052,11 +9364,23 @@
             "ceiling": 150.6,
             "measured": 149.51,
             "reason": "shared text, walker and dialog helpers moved into the core"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 151.2,
+            "measured": 149.72,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 152.1,
+            "measured": 150.53,
+            "reason": "the print paginator re-layouts pages when images load late"
           }
         ]
       },
       "raw": {
-        "ceiling": 676.9,
+        "ceiling": 682.1,
         "floor": 2,
         "history": [
           {
@@ -9639,11 +9963,35 @@
             "ceiling": 676.9,
             "measured": 674.83,
             "reason": "shared text, walker and dialog helpers moved into the core"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 678,
+            "measured": 675.53,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 678.8,
+            "measured": 676.31,
+            "reason": "shared text reader and font tooltip follow-ups"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 679.7,
+            "measured": 677.18,
+            "reason": "auto theme follows the system colour scheme so plugin demo pages need no inline theme script"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 682.1,
+            "measured": 679.53,
+            "reason": "the print paginator re-layouts pages when images load late"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 164.8,
+        "ceiling": 166.3,
         "floor": 1,
         "history": [
           {
@@ -10022,6 +10370,18 @@
             "ceiling": 164.8,
             "measured": 163.73,
             "reason": "shared text, walker and dialog helpers moved into the core"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 165.4,
+            "measured": 163.95,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 166.3,
+            "measured": 164.8,
+            "reason": "the print paginator re-layouts pages when images load late"
           }
         ]
       }
@@ -10029,7 +10389,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 516,
+        "ceiling": 531.4,
         "floor": 2,
         "history": [
           {
@@ -10576,11 +10936,35 @@
             "ceiling": 516,
             "measured": 513.63,
             "reason": "four new plugins (dictation, data table, image annotation, audio note) and five plugin improvements (contrast check, bulk citations, structure diff, review export, sign-off signatures)"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 523.4,
+            "measured": 521.34,
+            "reason": "the eleven plugin follow-up ideas grew the bundled artifacts, config and docs"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 527.5,
+            "measured": 525.05,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 530.5,
+            "measured": 527.98,
+            "reason": "follow-up plugin logic, icons, shared text reader and icon mirroring"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 531.4,
+            "measured": 528.87,
+            "reason": "the print paginator re-layouts pages when images load late"
           }
         ]
       },
       "brotli": {
-        "ceiling": 394,
+        "ceiling": 404.3,
         "floor": 2,
         "history": [
           {
@@ -11127,11 +11511,35 @@
             "ceiling": 394,
             "measured": 391.37,
             "reason": "four new plugins (dictation, data table, image annotation, audio note) and five plugin improvements (contrast check, bulk citations, structure diff, review export, sign-off signatures)"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 398.8,
+            "measured": 396.74,
+            "reason": "the eleven plugin follow-up ideas grew the bundled artifacts, config and docs"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 399,
+            "measured": 396.84,
+            "reason": "the audio note dialog now passes its title directly in openModal"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 402,
+            "measured": 399.45,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 404.3,
+            "measured": 401.85,
+            "reason": "follow-up plugin logic, icons, shared text reader and icon mirroring"
           }
         ]
       },
       "raw": {
-        "ceiling": 1990,
+        "ceiling": 2047.3,
         "floor": 4,
         "history": [
           {
@@ -11894,11 +12302,41 @@
             "ceiling": 1990,
             "measured": 1985.2,
             "reason": "four new plugins (dictation, data table, image annotation, audio note) and five plugin improvements (contrast check, bulk citations, structure diff, review export, sign-off signatures)"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 2020.4,
+            "measured": 2016.28,
+            "reason": "the eleven plugin follow-up ideas grew the bundled artifacts, config and docs"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 2033.3,
+            "measured": 2028.78,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 2044,
+            "measured": 2039.25,
+            "reason": "follow-up plugin logic, icons, shared text reader and icon mirroring"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 2044.8,
+            "measured": 2040.12,
+            "reason": "auto theme follows the system colour scheme so plugin demo pages need no inline theme script"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 2047.3,
+            "measured": 2042.76,
+            "reason": "the print paginator re-layouts pages when images load late"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 435,
+        "ceiling": 447.2,
         "floor": 2,
         "history": [
           {
@@ -12421,6 +12859,30 @@
             "ceiling": 435,
             "measured": 432.38,
             "reason": "four new plugins (dictation, data table, image annotation, audio note) and five plugin improvements (contrast check, bulk citations, structure diff, review export, sign-off signatures)"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 440.3,
+            "measured": 438.25,
+            "reason": "the eleven plugin follow-up ideas grew the bundled artifacts, config and docs"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 444,
+            "measured": 441.5,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 446.4,
+            "measured": 443.91,
+            "reason": "follow-up plugin logic, icons, shared text reader and icon mirroring"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 447.2,
+            "measured": 444.64,
+            "reason": "the print paginator re-layouts pages when images load late"
           }
         ]
       }
@@ -12429,7 +12891,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 226,
+        "ceiling": 229,
         "floor": 2,
         "history": [
           {
@@ -12778,11 +13240,29 @@
             "ceiling": 226,
             "measured": 223.75,
             "reason": "four new plugins (dictation, data table, image annotation, audio note) and five plugin improvements (contrast check, bulk citations, structure diff, review export, sign-off signatures)"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 227.7,
+            "measured": 225.62,
+            "reason": "the eleven plugin follow-up ideas grew the bundled artifacts, config and docs"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 228.5,
+            "measured": 226.01,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 229,
+            "measured": 226.51,
+            "reason": "auto theme follows the system colour scheme so plugin demo pages need no inline theme script"
           }
         ]
       },
       "brotli": {
-        "ceiling": 193,
+        "ceiling": 196.1,
         "floor": 2,
         "history": [
           {
@@ -13113,6 +13593,24 @@
             "ceiling": 193,
             "measured": 190.86,
             "reason": "four new plugins (dictation, data table, image annotation, audio note) and five plugin improvements (contrast check, bulk citations, structure diff, review export, sign-off signatures)"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 194.6,
+            "measured": 192.54,
+            "reason": "the eleven plugin follow-up ideas grew the bundled artifacts, config and docs"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 195.4,
+            "measured": 192.94,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 196.1,
+            "measured": 193.57,
+            "reason": "the print paginator re-layouts pages when images load late"
           }
         ]
       }
@@ -13125,7 +13623,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 132.5,
+        "ceiling": 133.1,
         "floor": 1.5,
         "history": [
           {
@@ -13444,11 +13942,17 @@
             "ceiling": 132.5,
             "measured": 130.13,
             "reason": "core print and highlight rules grew with plugin follow-ups"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 133.1,
+            "measured": 131.17,
+            "reason": "auto theme follows the system colour scheme so plugin demo pages need no inline theme script"
           }
         ]
       },
       "brotli": {
-        "ceiling": 110.5,
+        "ceiling": 111.2,
         "floor": 1.5,
         "history": [
           {
@@ -13743,12 +14247,18 @@
             "ceiling": 110.5,
             "measured": 108.13,
             "reason": "core print and highlight rules grew with plugin follow-ups"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 111.2,
+            "measured": 109.13,
+            "reason": "the print paginator re-layouts pages when images load late"
           }
         ]
       },
       "maxFiles": 2,
       "wire": {
-        "ceiling": 131.8,
+        "ceiling": 132.3,
         "floor": 0.1,
         "history": [
           {
@@ -13936,6 +14446,12 @@
             "ceiling": 131.8,
             "measured": 130.71,
             "reason": "core print and highlight rules grew with plugin follow-ups"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 132.3,
+            "measured": 131.76,
+            "reason": "auto theme follows the system colour scheme so plugin demo pages need no inline theme script"
           }
         ]
       }
@@ -13953,7 +14469,7 @@
         "plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
-        "ceiling": 174.5,
+        "ceiling": 177.6,
         "floor": 2,
         "history": [
           {
@@ -14308,11 +14824,29 @@
             "ceiling": 174.5,
             "measured": 172.18,
             "reason": "four new plugins (dictation, data table, image annotation, audio note) and five plugin improvements (contrast check, bulk citations, structure diff, review export, sign-off signatures)"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 176,
+            "measured": 173.87,
+            "reason": "the eleven plugin follow-up ideas grew the bundled artifacts, config and docs"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 176.8,
+            "measured": 174.25,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 177.6,
+            "measured": 175.04,
+            "reason": "the print paginator re-layouts pages when images load late"
           }
         ]
       },
       "brotli": {
-        "ceiling": 148,
+        "ceiling": 150.5,
         "floor": 2,
         "history": [
           {
@@ -14637,12 +15171,30 @@
             "ceiling": 148,
             "measured": 145.47,
             "reason": "four new plugins (dictation, data table, image annotation, audio note) and five plugin improvements (contrast check, bulk citations, structure diff, review export, sign-off signatures)"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 149.1,
+            "measured": 147,
+            "reason": "the eleven plugin follow-up ideas grew the bundled artifacts, config and docs"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 149.9,
+            "measured": 147.38,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 150.5,
+            "measured": 147.99,
+            "reason": "the print paginator re-layouts pages when images load late"
           }
         ]
       },
       "maxFiles": 10,
       "wire": {
-        "ceiling": 175,
+        "ceiling": 178.3,
         "floor": 0.1,
         "history": [
           {
@@ -14872,6 +15424,24 @@
             "ceiling": 175,
             "measured": 174.82,
             "reason": "four new plugins (dictation, data table, image annotation, audio note) and five plugin improvements (contrast check, bulk citations, structure diff, review export, sign-off signatures)"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 176.7,
+            "measured": 176.5,
+            "reason": "the eleven plugin follow-up ideas grew the bundled artifacts, config and docs"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 177.5,
+            "measured": 176.89,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 178.3,
+            "measured": 177.68,
+            "reason": "the print paginator re-layouts pages when images load late"
           }
         ]
       }
@@ -15411,7 +15981,7 @@
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 245.8,
+          "ceiling": 254.3,
           "floor": 0.5,
           "history": [
             {
@@ -16019,6 +16589,36 @@
               "ceiling": 245.8,
               "measured": 244.96,
               "reason": "four new plugins (dictation, data table, image annotation, audio note) and five plugin improvements add files documentation"
+            },
+            {
+              "date": "2026-12-23",
+              "ceiling": 247.5,
+              "measured": 246.38,
+              "reason": "the plugin follow-up docs grew the size tables"
+            },
+            {
+              "date": "2026-12-23",
+              "ceiling": 250.7,
+              "measured": 249.67,
+              "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+            },
+            {
+              "date": "2026-12-24",
+              "ceiling": 251.6,
+              "measured": 250.73,
+              "reason": "follow-up docs and icon authoring contract added to the files page"
+            },
+            {
+              "date": "2026-12-24",
+              "ceiling": 252,
+              "measured": 251.16,
+              "reason": "follow-up docs, icon authoring contract and core auto theme note on the files page"
+            },
+            {
+              "date": "2026-12-24",
+              "ceiling": 254.3,
+              "measured": 253.35,
+              "reason": "the file size table lists the new print paginator ceiling history"
             }
           ]
         }
@@ -17170,7 +17770,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 345.7,
+          "ceiling": 347.2,
           "floor": 0.5,
           "history": [
             {
@@ -17976,6 +18576,12 @@
               "ceiling": 345.7,
               "measured": 344.18,
               "reason": "the follow-up batch changelog entry grew the compiled page"
+            },
+            {
+              "date": "2026-12-24",
+              "ceiling": 347.2,
+              "measured": 346.31,
+              "reason": "follow-up changelog bullets split into short items"
             }
           ]
         }
@@ -18026,7 +18632,7 @@
       },
       "developing.html": {
         "htmlKB": {
-          "ceiling": 41.6,
+          "ceiling": 43.2,
           "floor": 0.5,
           "history": [
             {
@@ -18142,6 +18748,12 @@
               "ceiling": 41.6,
               "measured": 40.87,
               "reason": "toast split follow-up documentation adds the static export and CI notes"
+            },
+            {
+              "date": "2026-12-24",
+              "ceiling": 43.2,
+              "measured": 42.39,
+              "reason": "icon authoring contract section"
             }
           ]
         }
@@ -18318,7 +18930,7 @@
       },
       "plugin-reference.html": {
         "htmlKB": {
-          "ceiling": 192.8,
+          "ceiling": 198.3,
           "floor": 0.5,
           "history": [
             {
@@ -18584,13 +19196,31 @@
               "ceiling": 192.8,
               "measured": 192.05,
               "reason": "four new plugin reference sections and updated plugin tables add documentation rows"
+            },
+            {
+              "date": "2026-12-23",
+              "ceiling": 194.8,
+              "measured": 194.21,
+              "reason": "the eleven plugin follow-up ideas grew the bundled artifacts, config and docs"
+            },
+            {
+              "date": "2026-12-23",
+              "ceiling": 197.3,
+              "measured": 196.25,
+              "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+            },
+            {
+              "date": "2026-12-24",
+              "ceiling": 198.3,
+              "measured": 197.43,
+              "reason": "follow-up docs for plugins, storage, compare and icons"
             }
           ]
         }
       }
     },
-    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule. The ceiling rose to 273 KB for the phone fullscreen strip, its exit button and the touch selection bar. The ceiling is 274.5 KB with the toast notifications in the core. The ceiling is 275 KB after the toast review. The ceiling is 276.5 KB after the toast corner follow-ups: four corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup. The ceiling rose to 277.5 KB for the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, and to 279 KB for the print document paginator that shows page numbers in Chrome, and to 280 KB for splitting tall list items and table rows inside their list and table wrappers. The ceiling is 288 KB for the footnote editing and searchable named emoji picker, and 294.5 KB for the larger emoji list with skin tones and keywords. The ceiling rose to 303 KB for emoji category filters, shortcode search and the footnote draft and focus follow-ups. The ceiling rose to 304 KB after the shared text and dialog helpers moved into the core. The shared example ceiling rose to 309 KB brotli for the four new plugins and five plugin improvements loaded by every example page.",
-    "exampleMaxKB": 309,
+    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule. The ceiling rose to 273 KB for the phone fullscreen strip, its exit button and the touch selection bar. The ceiling is 274.5 KB with the toast notifications in the core. The ceiling is 275 KB after the toast review. The ceiling is 276.5 KB after the toast corner follow-ups: four corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup. The ceiling rose to 277.5 KB for the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, and to 279 KB for the print document paginator that shows page numbers in Chrome, and to 280 KB for splitting tall list items and table rows inside their list and table wrappers. The ceiling is 288 KB for the footnote editing and searchable named emoji picker, and 294.5 KB for the larger emoji list with skin tones and keywords. The ceiling rose to 303 KB for emoji category filters, shortcode search and the footnote draft and focus follow-ups. The ceiling rose to 304 KB after the shared text and dialog helpers moved into the core. The shared example ceiling rose to 309 KB brotli for the four new plugins and five plugin improvements loaded by every example page. The shared example ceiling rose to 312 KB brotli for the plugin follow-up features and their docs loaded by every example page, and to 313 KB for the next follow-up batch: auto theme, RTL mirroring, pin announcements and shared helpers.",
+    "exampleMaxKB": 313,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,
@@ -19193,7 +19823,7 @@
     },
     "docs/PLUGIN-REFERENCE.md": {
       "raw": {
-        "ceiling": 145.5,
+        "ceiling": 150.9,
         "floor": 1.5,
         "history": [
           {
@@ -19423,18 +20053,36 @@
             "ceiling": 145.5,
             "measured": 143.59,
             "reason": "four new plugins (dictation, data table, image annotation, audio note) and five plugin improvements (contrast check, bulk citations, structure diff, review export, sign-off signatures)"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 147.5,
+            "measured": 145.86,
+            "reason": "the eleven plugin follow-up ideas grew the bundled artifacts, config and docs"
+          },
+          {
+            "date": "2026-12-23",
+            "ceiling": 149.8,
+            "measured": 147.82,
+            "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 150.9,
+            "measured": 148.98,
+            "reason": "follow-up docs for plugins, storage, compare and icons"
           }
         ]
       }
     }
   },
   "plugins": {
-    "$comment": "The forms plugin carries a builder, an element editor, validation, conditional fields and draft storage, at 44.3 KB minified. The totals include the standalone forms-runtime module that published pages use without the editor. The total moved to 268 KB minified and 85.5 KB brotli for the picker and first export, then to 280 KB and 88.5 KB for the export rewrite for the template picker's search, thumbnail preview, alt wiring, localised labels and the email export with its copy dialog, and to 288 KB and 91 KB for the export's brand palette, layout chooser, multipart `.eml`, image-blocked preview and CSV download, to 360 KB and 116 KB for the eight CMS follow-up plugins, to 366 KB and 117 KB for their revision data, review lock, redirect rules, index link check, term list, compare and server search, and to 367 KB for the picker row guard, the tag and term limits and the notice that carries no token. The checklist plugin takes the set to 370 KB and 118 KB brotli, and the publish queue's wrapped rows and themed Due mark to 371 KB. The queue's refresh, group headings, page links, relative times, filter, copy button, skip notes and notice safeguards take it to 379 KB and 120 KB brotli, and its settled lists, confirmed notice and badge work to 381 KB and 121 KB, and the host loop, details, clock, focus and cap checks to 387 KB and 123 KB, and to 466 KB and 148 KB brotli for the twelve authoring plugins: version compare, cross-references, citations, merge fields, EPUB and ODT export, callouts, collapsible sections, charts, glossary, code highlighting, document properties and style check. The authoring follow-ups take the set to 470 KB minified and 151 KB brotli for CSV charts, imported citations, the merged check report, first-use glossary terms and export metadata, and to 475 KB and 153 KB for the lorem ipsum plugin, the style check plural strings and the table evidence in the accessibility report. The authoring follow-ups take it to 492 KB minified and 158 KB brotli: citation locators and `et al.`, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel and the folded email note. The footnote editing and searchable named emoji picker take the set to 531 KB minified and 170 KB brotli. The footnote follow-ups take the set to 534 KB minified and 171 KB brotli, and the emoji and footnote follow-up batch to 535 KB minified and 171 KB brotli. The footnote draft identity, restored-draft hint and reference-focus batch takes the set to 537 KB minified and 172 KB brotli. The seven new plugins (watermark, QR code, timeline, reading time, text to speech, sign-off and table of authorities) take the set to 571 KB minified and 184 KB brotli. Their follow-ups take the set to 595 KB minified and 192 KB brotli: watermark options, QR levels and in-place edit, semantic timeline, reading-time stop and wording, speech chunks and voices, sign-off ISO dates and stale authority rebuild. The four new plugins (dictation, data table, image annotation and audio note) and the five plugin improvements (contrast check, bulk citations, structure diff, review export, sign-off signatures) take the set to 650 KB minified and 210 KB brotli.",
+    "$comment": "The forms plugin carries a builder, an element editor, validation, conditional fields and draft storage, at 44.3 KB minified. The totals include the standalone forms-runtime module that published pages use without the editor. The total moved to 268 KB minified and 85.5 KB brotli for the picker and first export, then to 280 KB and 88.5 KB for the export rewrite for the template picker's search, thumbnail preview, alt wiring, localised labels and the email export with its copy dialog, and to 288 KB and 91 KB for the export's brand palette, layout chooser, multipart `.eml`, image-blocked preview and CSV download, to 360 KB and 116 KB for the eight CMS follow-up plugins, to 366 KB and 117 KB for their revision data, review lock, redirect rules, index link check, term list, compare and server search, and to 367 KB for the picker row guard, the tag and term limits and the notice that carries no token. The checklist plugin takes the set to 370 KB and 118 KB brotli, and the publish queue's wrapped rows and themed Due mark to 371 KB. The queue's refresh, group headings, page links, relative times, filter, copy button, skip notes and notice safeguards take it to 379 KB and 120 KB brotli, and its settled lists, confirmed notice and badge work to 381 KB and 121 KB, and the host loop, details, clock, focus and cap checks to 387 KB and 123 KB, and to 466 KB and 148 KB brotli for the twelve authoring plugins: version compare, cross-references, citations, merge fields, EPUB and ODT export, callouts, collapsible sections, charts, glossary, code highlighting, document properties and style check. The authoring follow-ups take the set to 470 KB minified and 151 KB brotli for CSV charts, imported citations, the merged check report, first-use glossary terms and export metadata, and to 475 KB and 153 KB for the lorem ipsum plugin, the style check plural strings and the table evidence in the accessibility report. The authoring follow-ups take it to 492 KB minified and 158 KB brotli: citation locators and `et al.`, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel and the folded email note. The footnote editing and searchable named emoji picker take the set to 531 KB minified and 170 KB brotli. The footnote follow-ups take the set to 534 KB minified and 171 KB brotli, and the emoji and footnote follow-up batch to 535 KB minified and 171 KB brotli. The footnote draft identity, restored-draft hint and reference-focus batch takes the set to 537 KB minified and 172 KB brotli. The seven new plugins (watermark, QR code, timeline, reading time, text to speech, sign-off and table of authorities) take the set to 571 KB minified and 184 KB brotli. Their follow-ups take the set to 595 KB minified and 192 KB brotli: watermark options, QR levels and in-place edit, semantic timeline, reading-time stop and wording, speech chunks and voices, sign-off ISO dates and stale authority rebuild. The four new plugins (dictation, data table, image annotation and audio note) and the five plugin improvements (contrast check, bulk citations, structure diff, review export, sign-off signatures) take the set to 650 KB minified and 210 KB brotli. The plugin follow-up batch takes the set to 660 KB minified and 215 KB brotli. The total minified cap moved to 662 KB for the icon paint fix and plugin follow-ups, and to 667 KB for the second follow-up batch: shared helpers, storage fidelity, compare scoping, pin announcements and edit recording.",
     "maxEachKB": 47,
     "growthKB": 2,
     "maxEachBrotliKB": 12.5,
-    "totalMinifiedKB": 650,
-    "totalBrotliKB": 210
+    "totalMinifiedKB": 667,
+    "totalBrotliKB": 215
   },
   "pack": {
     "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups, and to 445 files for the lorem ipsum plugin, its icon and its page. It moved to 11.8 MB for the toast live region, its check and the theme tokens, to 11.9 MB when the toast project moved to vendors/aurora-toasts (its script, stylesheet, types, module entry, manifest and README are shipped with the package), and to 455 files for the authoring follow-ups: citation locators, a chart that can be edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel, the folded email note, the example page with every dialog and the two checks for a narrow screen and a phone. It moved to 12.1 MB for the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified standalone files, to 12.2 MB for the Toasts 1.2.0 integration, to 12.4 MB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 12.5 MB and 480 files for the seven new authoring plugins and their documentation, and to 12.6 MB for the print document paginator that shows page numbers in Chrome. It moved to 13.2 MB for the expanded emoji picker with skin tones and keywords and for the footnote follow-ups. It moved to 13.8 MB and 492 files for the seven new plugins, their source, minified, ES module and stylesheet files, and to 14.0 MB for their follow-ups: watermark options, QR levels and in-place edit, semantic timeline, reading-time stop and wording, speech chunks and voices, sign-off ISO dates and stale authority rebuild. It moved to 15 MB and 510 files for the four new plugins (dictation, data table, image annotation and audio note), their source, minified, ES module and documentation files, and the five plugin improvements.",
@@ -19486,7 +20134,7 @@
   },
   "types": {
     "$comment": "index.d.ts, the declarations a TypeScript user downloads. One cap rather than a ceiling and a floor, because the file is too small for a floor to be a meaningful part of it; scripts/file-caps.mjs measures this and the files the `styles` and `icons` sections cap.",
-    "maxKB": 72,
+    "maxKB": 72.6,
     "history": [
       {
         "date": "2026-12-08",
@@ -19577,6 +20225,12 @@
         "maxKB": 72,
         "measured": 70.99,
         "reason": "four new plugins (dictation, data table, image annotation, audio note) and five plugin improvements (contrast check, bulk citations, structure diff, review export, sign-off signatures)"
+      },
+      {
+        "date": "2026-12-23",
+        "maxKB": 72.6,
+        "measured": 72.07,
+        "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
       }
     ]
   },
@@ -19592,16 +20246,42 @@
   "icons": {
     "$comment": "The icon transports: the sprite and the inline map are downloaded byte for byte, and both now carry the plugin icons as well as the named set, so each is capped where it ships. Raw bytes, one cap per file, no floor: 2 KB of sprite is about ten more icons. A raise through `sizes:raise icons/sprite.svg maxKB` keeps the reason in the cap's history.",
     "icons/sprite.svg": {
-      "maxKB": 26
+      "maxKB": 31,
+      "history": [
+        {
+          "date": "2026-12-23",
+          "maxKB": 29.5,
+          "measured": 29.04,
+          "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+        },
+        {
+          "date": "2026-12-24",
+          "maxKB": 31,
+          "measured": 30.53,
+          "reason": "five distinct plugin icons"
+        }
+      ]
     },
     "icons/inline.js": {
-      "maxKB": 35,
+      "maxKB": 40.3,
       "history": [
         {
           "date": "2026-12-12",
           "maxKB": 35,
           "measured": 34.31,
           "reason": "twelve new authoring plugins and the shared plugin styles"
+        },
+        {
+          "date": "2026-12-23",
+          "maxKB": 38.5,
+          "measured": 37.96,
+          "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+        },
+        {
+          "date": "2026-12-24",
+          "maxKB": 40.3,
+          "measured": 39.83,
+          "reason": "five distinct plugin icons"
         }
       ]
     }

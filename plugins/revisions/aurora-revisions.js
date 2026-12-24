@@ -31,11 +31,16 @@
  * list has loaded; resolved at once without a server).
  *
  * api.compare(aId, bId) compares two revisions (either can be 'current'). It returns the word
- * diff `{ segments, added, removed }` plus `structure`: `{ blocks: [...], formatting: [...] }`
- * with only the changed tags as `{ tag, before, after }`. A formatting-only change therefore
- * still names the changed formatting tag when the word diff has the same text. The comparison
- * panel shows the word diff, the structure summary and a read-only side-by-side view of the
- * sanitised HTML of both versions.
+ * diff `{ segments, added, removed }` plus `structure`: `{ blocks, formatting, attributes }`.
+ * Changed tags are `{ tag, before, after }`; attribute changes are `{ tag, attribute, before, after }`
+ * for attributes such as image alt text and link addresses. Elements are aligned by id or a stable
+ * identity attribute (image source, link address, audio/video source or time date) in document
+ * order, so an insertion or deletion does not shift later elements. Attributes of an inserted or
+ * deleted element have null on the missing side. A formatting-only change therefore still names the
+ * changed formatting tag when the word diff has the same text. The comparison panel shows the word
+ * diff, the structure summary and a read-only side-by-side view of the sanitised HTML of both
+ * versions, with changed words marked as ins and del. Each editor owns its own panel; Escape or the
+ * Close button removes it and returns focus to the button that opened it.
  */
 (function (AuroraDocs) {
   'use strict';
@@ -74,6 +79,8 @@
     var d = new Date();
     return d.toISOString().replace('T', ' ').slice(0, 16);
   }
+
+  var diffSeq = 0;
 
   /**
    * Checks the server option and returns a complete config, or throws an Error that names
@@ -242,7 +249,112 @@
         return doc.body;
       }
 
-      /** Changed block and formatting tag counts between two HTML versions. */
+      var ATTRS = {
+        img: ['src', 'alt', 'title'],
+        a: ['href', 'title'],
+        audio: ['src'],
+        video: ['src', 'poster'],
+        time: ['datetime']
+      };
+
+      function shortAttr(value) {
+        if (value == null) return null;
+        return value.length > 80 ? value.slice(0, 77) + '\u2026' : value;
+      }
+
+      var IDENTITY = { img: 'src', a: 'href', audio: 'src', video: 'src', time: 'datetime' };
+
+      /** A stable key for element alignment: id first, then the tag's identity attribute. */
+      function stableKey(el, tag) {
+        var id = el.getAttribute('id');
+        if (id) return 'id:' + id;
+        var name = IDENTITY[tag];
+        var value = name ? el.getAttribute(name) : null;
+        return value == null ? '~' : name + ':' + value;
+      }
+
+      /** Order-preserving matches between two element lists, using their stable keys. */
+      function alignElements(a, b, tag) {
+        var n = a.length;
+        var m = b.length;
+        if (!n || !m) return [];
+        var keysA = [];
+        var keysB = [];
+        var i;
+        var j;
+        for (i = 0; i < n; i++) keysA.push(stableKey(a[i], tag));
+        for (j = 0; j < m; j++) keysB.push(stableKey(b[j], tag));
+        var dp = [];
+        for (i = 0; i <= n; i++) {
+          dp.push([]);
+          for (j = 0; j <= m; j++) dp[i].push(0);
+        }
+        for (i = n - 1; i >= 0; i--) {
+          for (j = m - 1; j >= 0; j--) {
+            dp[i][j] = keysA[i] === keysB[j]
+              ? dp[i + 1][j + 1] + 1
+              : Math.max(dp[i + 1][j], dp[i][j + 1]);
+          }
+        }
+        var anchors = [];
+        i = 0;
+        j = 0;
+        while (i < n && j < m) {
+          if (keysA[i] === keysB[j] && dp[i][j] === dp[i + 1][j + 1] + 1) {
+            anchors.push([i, j]);
+            i++;
+            j++;
+          } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+            i++;
+          } else {
+            j++;
+          }
+        }
+        return anchors;
+      }
+
+      function diffAttrs(out, tag, attrs, beforeEl, afterEl) {
+        attrs.forEach(function (name) {
+          var av = beforeEl ? beforeEl.getAttribute(name) : null;
+          var bv = afterEl ? afterEl.getAttribute(name) : null;
+          if (av === bv) return;
+          out.push({ tag: tag, attribute: name, before: shortAttr(av), after: shortAttr(bv) });
+        });
+      }
+
+      /** Pairs equal-sized gaps by order; otherwise reports all old and new elements as removed and added. */
+      function diffGap(out, tag, attrs, a, b, aStart, aEnd, bStart, bEnd) {
+        var an = aEnd - aStart;
+        var bn = bEnd - bStart;
+        if (an === bn) {
+          for (var k = 0; k < an; k++) diffAttrs(out, tag, attrs, a[aStart + k], b[bStart + k]);
+          return;
+        }
+        for (var i = aStart; i < aEnd; i++) diffAttrs(out, tag, attrs, a[i], null);
+        for (var j = bStart; j < bEnd; j++) diffAttrs(out, tag, attrs, null, b[j]);
+      }
+
+      /** Attribute changes on aligned elements of the same tag, with null sides for inserted/deleted attributes. */
+      function attributeChanges(before, after) {
+        var out = [];
+        Object.keys(ATTRS).forEach(function (tag) {
+          var attrs = ATTRS[tag];
+          var a = before.querySelectorAll(tag);
+          var b = after.querySelectorAll(tag);
+          var prevA = -1;
+          var prevB = -1;
+          alignElements(a, b, tag).forEach(function (pair) {
+            diffGap(out, tag, attrs, a, b, prevA + 1, pair[0], prevB + 1, pair[1]);
+            diffAttrs(out, tag, attrs, a[pair[0]], b[pair[1]]);
+            prevA = pair[0];
+            prevB = pair[1];
+          });
+          diffGap(out, tag, attrs, a, b, prevA + 1, a.length, prevB + 1, b.length);
+        });
+        return out;
+      }
+
+      /** Changed block and formatting tag counts and attribute values between two HTML versions. */
       function structureOf(beforeHTML, afterHTML) {
         var before = cleanBody(beforeHTML);
         var after = cleanBody(afterHTML);
@@ -255,28 +367,93 @@
           });
           return out;
         }
-        return { blocks: changes(BLOCK_TAGS), formatting: changes(FORMAT_TAGS) };
+        return {
+          blocks: changes(BLOCK_TAGS),
+          formatting: changes(FORMAT_TAGS),
+          attributes: attributeChanges(before, after)
+        };
       }
 
       /** Compares two revisions (or a revision and 'current'). Shows the result in a panel. */
-      function compare(aId, bId) {
+      function compare(aId, bId, trigger) {
         return Promise.all([htmlOf(aId), htmlOf(bId)]).then(function (pair) {
           if (!AuroraDocs.diffHTML) throw new Error('diff module not loaded');
           var d = AuroraDocs.diffHTML(pair[0], pair[1]);
           d.structure = structureOf(pair[0], pair[1]);
-          showDiff(d, pair);
+          showDiff(d, pair, trigger || null);
           return d;
         }).catch(failed);
       }
 
+      /** Maps diff segments to one mark per word on each side. */
+      function diffFlags(segments) {
+        var before = [], after = [];
+        (segments || []).forEach(function (seg) {
+          var words = seg.text.split(' ').filter(Boolean);
+          for (var k = 0; k < words.length; k++) {
+            if (seg.type === 'same') { before.push(''); after.push(''); }
+            else if (seg.type === 'del') before.push('del');
+            else if (seg.type === 'add') after.push('add');
+          }
+        });
+        return { before: before, after: after };
+      }
+
+      /** Wraps changed words in inert ins/del elements inside a side-by-side column. */
+      function highlightText(column, flags) {
+        if (!flags || !flags.length) return;
+        var tokens = [];
+        var walker = document.createTreeWalker(column, NodeFilter.SHOW_TEXT, null, false);
+        var node;
+        while ((node = walker.nextNode())) {
+          var value = node.nodeValue || '';
+          var re = /\S+/g;
+          var m;
+          while ((m = re.exec(value))) {
+            tokens.push({ node: node, start: m.index, end: m.index + m[0].length, word: m[0], flag: flags[tokens.length] });
+          }
+        }
+        if (tokens.length !== flags.length) return;
+        var groups = [];
+        tokens.forEach(function (tok) {
+          var g = groups[groups.length - 1];
+          if (!g || g.node !== tok.node) { g = { node: tok.node, tokens: [] }; groups.push(g); }
+          g.tokens.push(tok);
+        });
+        groups.forEach(function (g) {
+          var marked = g.tokens.some(function (tok) { return tok.flag === 'add' || tok.flag === 'del'; });
+          if (!marked) return;
+          var text = g.node.nodeValue;
+          var frag = document.createDocumentFragment();
+          var pos = 0;
+          g.tokens.forEach(function (tok) {
+            if (tok.start > pos) frag.appendChild(document.createTextNode(text.slice(pos, tok.start)));
+            if (tok.flag === 'add' || tok.flag === 'del') {
+              var mark = document.createElement(tok.flag === 'add' ? 'ins' : 'del');
+              mark.setAttribute('style', tok.flag === 'add'
+                ? 'background-color:#dcfce7;color:#14532d;text-decoration:none;'
+                : 'background-color:#fee2e2;color:#7f1d1d;text-decoration:line-through;');
+              mark.textContent = tok.word;
+              frag.appendChild(mark);
+            } else {
+              frag.appendChild(document.createTextNode(tok.word));
+            }
+            pos = tok.end;
+          });
+          if (pos < text.length) frag.appendChild(document.createTextNode(text.slice(pos)));
+          g.node.parentNode.replaceChild(frag, g.node);
+        });
+      }
+
       /** Adds a read-only sanitised copy of an HTML revision to a side-by-side column. */
-      function fillPreview(column, html) {
+      function fillPreview(column, html, flags) {
         var body = cleanBody(html);
         while (body.firstChild) {
           var node = body.firstChild;
           body.removeChild(node);
           column.appendChild(document.importNode(node, true));
         }
+        highlightText(column, flags);
         // The preview is inert: links, buttons and forms cannot navigate or submit the page.
         Array.prototype.forEach.call(column.querySelectorAll('a,button,input,select,textarea'), function (el) {
           el.setAttribute('tabindex', '-1');
@@ -288,11 +465,14 @@
       }
 
       /** Renders the text diff and the sanitised side-by-side view. */
-      function showDiff(d, pair) {
-        var old = document.querySelector('.aurora-rev-diff');
+      function showDiff(d, pair, trigger) {
+        var old = ed.root.querySelector('.aurora-rev-diff');
         if (old) old.parentNode.removeChild(old);
-        var box = AuroraDocs.make('div', { class: 'aurora-rev-diff', role: 'dialog', 'aria-label': ed.t('revCompare') });
-        var head = AuroraDocs.make('div', { class: 'aurora-rev-diff-head', text: ed.t('revCompare') + ': +' + d.added + ' / -' + d.removed });
+        var headId = 'aurora-rev-diff-head-' + (++diffSeq);
+        var box = AuroraDocs.make('div', {
+          class: 'aurora-rev-diff', role: 'dialog', 'aria-labelledby': headId
+        });
+        var head = AuroraDocs.make('div', { class: 'aurora-rev-diff-head', id: headId, text: ed.t('revCompare') + ': +' + d.added + ' / -' + d.removed });
         var body = AuroraDocs.make('div', { class: 'aurora-rev-diff-body' });
         d.segments.forEach(function (seg) {
           var el = document.createElement(seg.type === 'same' ? 'span' : seg.type === 'add' ? 'ins' : 'del');
@@ -302,19 +482,30 @@
         });
         if (!d.segments.length) body.textContent = ed.t('revNoDiff');
 
-        var struct = d.structure || { blocks: [], formatting: [] };
+        var struct = d.structure || { blocks: [], formatting: [], attributes: [] };
         var changes = struct.blocks.concat(struct.formatting);
-        var summary = changes.map(function (c) { return c.tag + ' ' + c.before + '\u2192' + c.after; }).join(', ');
+        var summaryParts = changes.map(function (c) { return c.tag + ' ' + c.before + '\u2192' + c.after; });
+        (struct.attributes || []).forEach(function (a) {
+          if (a.before == null) {
+            summaryParts.push(a.tag + ' ' + a.attribute + ' ' + ed.t('revAdded') + ' ' + a.after);
+          } else if (a.after == null) {
+            summaryParts.push(a.tag + ' ' + a.attribute + ' ' + ed.t('revRemoved') + ' ' + a.before);
+          } else {
+            summaryParts.push(a.tag + ' ' + a.attribute + ' ' + a.before + '\u2192' + a.after);
+          }
+        });
+        var summary = summaryParts.join(', ');
         var structure = AuroraDocs.make('div', {
           class: 'aurora-rev-struct',
-          text: changes.length ? ed.t('revStructure') + ': ' + summary : ed.t('revNoStructure')
+          text: summaryParts.length ? ed.t('revStructure') + ': ' + summary : ed.t('revNoStructure')
         });
 
+        var marks = diffFlags(d.segments);
         var side = AuroraDocs.make('div', { class: 'aurora-rev-side' });
         side.setAttribute('style', 'display:flex;gap:10px;overflow:auto;align-items:stretch;');
         [
-          [ed.t('revBefore'), pair[0]],
-          [ed.t('revAfter'), pair[1]]
+          [ed.t('revBefore'), pair[0], marks.before],
+          [ed.t('revAfter'), pair[1], marks.after]
         ].forEach(function (item) {
           var col = AuroraDocs.make('div', { class: 'aurora-rev-side-col' });
           col.setAttribute('style', 'flex:1 1 0;min-width:0;border:1px solid #d0d5dd;border-radius:6px;background-color:#ffffff;color:#111111;padding:8px;overflow:auto;max-height:220px;');
@@ -324,13 +515,26 @@
           })).setAttribute('style', 'font-weight:600;margin-bottom:6px;');
           var content = AuroraDocs.make('div', { class: 'aurora-rev-side-body' });
           content.setAttribute('style', 'line-height:1.5;overflow-wrap:anywhere;');
-          fillPreview(content, item[1]);
+          fillPreview(content, item[1], item[2]);
           col.appendChild(content);
           side.appendChild(col);
         });
 
         var close = AuroraDocs.make('button', { type: 'button', class: 'aurora-popover-item', text: ed.t('close') });
-        close.addEventListener('click', function () { box.parentNode.removeChild(box); });
+        function closeDiff() {
+          if (box.parentNode) box.parentNode.removeChild(box);
+          var back = trigger && trigger.isConnected ? trigger : ed.root.querySelector('[data-cmd="revisions"]');
+          if (back && typeof back.focus === 'function') {
+            try { back.focus(); } catch (e) { /* the trigger can be gone with its panel */ }
+          }
+        }
+        close.addEventListener('click', closeDiff);
+        box.addEventListener('keydown', function (e) {
+          if (e.key !== 'Escape') return;
+          e.preventDefault();
+          e.stopPropagation();
+          closeDiff();
+        });
         box.appendChild(head); box.appendChild(body); box.appendChild(structure); box.appendChild(side); box.appendChild(close);
         ed.root.appendChild(box);
         close.focus();
@@ -403,7 +607,7 @@
           rm.addEventListener('click', function () { remove(r.id); ed._closePopover(); });
           var cmp = AuroraDocs.make('button', { type: 'button', class: 'aurora-popover-item', text: ed.t('revCompare') });
           cmp.addEventListener('mousedown', function (e) { e.preventDefault(); });
-          cmp.addEventListener('click', function () { ed._closePopover(); compare(r.id, 'current'); });
+          cmp.addEventListener('click', function () { ed._closePopover(); compare(r.id, 'current', cmp); });
           row.appendChild(when); row.appendChild(cmp); row.appendChild(rs); row.appendChild(rm);
           wrap.appendChild(row);
         });

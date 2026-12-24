@@ -69,9 +69,18 @@
     for (var i = 0; i < symbols.length; i++) {
       var id = (symbols[i].getAttribute('id') || '').replace(/^ad-/, '');
       if (!id) continue;
-      var viewBox = symbols[i].getAttribute('viewBox') || '0 0 24 24';
-      out[id] = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + viewBox + '" aria-hidden="true">'
-        + symbols[i].innerHTML + '</svg>';
+      // Carry the symbol's root presentation attributes (fill, stroke, stroke-width …) onto the
+      // inline <svg>. Stroke-only icons put fill="none" stroke="currentColor" on their root,
+      // so omitting them makes every line a zero-area filled shape: a blank toolbar icon.
+      var rootAttrs = ['xmlns="http://www.w3.org/2000/svg"', 'viewBox="'
+        + (symbols[i].getAttribute('viewBox') || '0 0 24 24') + '"', 'aria-hidden="true"'];
+      for (var a = 0; a < symbols[i].attributes.length; a++) {
+        var attr = symbols[i].attributes[a];
+        if (/^(?:id|viewBox|xmlns|aria-hidden|focusable)$/i.test(attr.name)) continue;
+        rootAttrs.push(attr.name + '="' + String(attr.value).replace(/&/g, '&amp;')
+          .replace(/"/g, '&quot;').replace(/</g, '&lt;') + '"');
+      }
+      out[id] = '<svg ' + rootAttrs.join(' ') + '>' + symbols[i].innerHTML + '</svg>';
     }
     return out;
   }
@@ -268,7 +277,7 @@
     lang: 'en',                 // loads <langPath><lang>.json
     langPath: 'lang/',
     strings: null,              // inline string overrides {key: text}
-    theme: 'light',             // 'light' | 'dark' | 'hc' (high contrast) | 'custom' | 'auto' (follows data-theme on <body>)
+    theme: 'light',             // 'light' | 'dark' | 'hc' (high contrast) | 'custom' | 'auto' (follows data-theme on <body>, or the system colour scheme when absent)
     styles: null,              // CSS variables for the custom theme, e.g. {'--aurora-accent': '#0a0'}
     placement: 'top',           // toolbar: 'top' | 'bottom' | 'left' | 'right'
     autoHideToolbar: false,     // hide the toolbar until the editor is focused or hovered; a pin button keeps it open
@@ -963,10 +972,12 @@
     return 'light';                 // '', 'light' and anything unknown
   }
 
-  /** The page theme from data-theme on <body>; an empty or missing value is light. */
+  /** The page theme from data-theme on <body>; without it, the system colour scheme decides. */
   AuroraDocs.pageTheme = function () {
     var b = global.document && global.document.body;
-    return normalizePageAttr(b ? b.getAttribute('data-theme') : '');
+    var attr = b ? b.getAttribute('data-theme') : '';
+    if (attr !== null && attr !== undefined && String(attr).trim() !== '') return normalizePageAttr(attr);
+    return global.matchMedia && global.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   };
   function normalizePageAttr(v) {
     v = v === null || v === undefined ? '' : String(v).trim().toLowerCase();
@@ -1418,6 +1429,12 @@
     this._closeContextMenu();
     document.removeEventListener('selectionchange', this._onSelectionChange);
     if (this._pageThemeObserver) { this._pageThemeObserver.disconnect(); this._pageThemeObserver = null; }
+    if (this._pageThemeMedia) {
+      var media = this._pageThemeMedia;
+      this._pageThemeMedia = null;
+      if (media.mq.removeEventListener) media.mq.removeEventListener('change', media.fn);
+      else if (media.mq.removeListener) media.mq.removeListener(media.fn);
+    }
     // The resize listener is on window and the notice/history timers outlive the root element,
     // so both have to be released here or a destroyed editor keeps running in the page.
     if (this._resizeHandler) { window.removeEventListener('resize', this._resizeHandler); this._resizeHandler = null; }
@@ -2769,15 +2786,24 @@
     return s;
   };
 
-  /** Watches data-theme on <body> so a theme: 'auto' editor follows the page live. */
+  /** Watches data-theme on <body> and the system colour scheme so a theme: 'auto' editor follows live. */
   AuroraDocs.prototype._watchPageTheme = function () {
-    if (this._pageThemeObserver || !global.MutationObserver || !global.document || !global.document.body) return;
+    if (!global.document || !global.document.body) return;
     var self = this;
-    this._pageThemeObserver = new global.MutationObserver(function () {
+    function follow() {
       // Only while the editor still follows the page; setTheme(<name>) opts out.
       if (self.options.theme === 'auto') self.setTheme('auto');
-    });
-    this._pageThemeObserver.observe(global.document.body, { attributes: true, attributeFilter: ['data-theme'] });
+    }
+    if (!this._pageThemeObserver && global.MutationObserver) {
+      this._pageThemeObserver = new global.MutationObserver(follow);
+      this._pageThemeObserver.observe(global.document.body, { attributes: true, attributeFilter: ['data-theme'] });
+    }
+    if (!this._pageThemeMedia && global.matchMedia) {
+      var mq = global.matchMedia('(prefers-color-scheme: dark)');
+      if (mq.addEventListener) mq.addEventListener('change', follow);
+      else if (mq.addListener) mq.addListener(follow);
+      this._pageThemeMedia = { mq: mq, fn: follow };
+    }
   };
 
   AuroraDocs.prototype.setTheme = function (theme, styles) {
@@ -6384,8 +6410,12 @@
     return String(name).replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
   }
 
+  // Left-to-right action icons that point the other way in a right-to-left editor or page.
+  var MIRROR_ICONS = { undo: true, redo: true, indent: true, outdent: true };
+
   P._iconNode = function (name) {
-    var svg = cleanSVG(this._icons[iconKey(name)]);
+    var url = iconKey(name);
+    var svg = cleanSVG(this._icons[url]);
     var span = make('span', { class: 'aurora-icon', 'aria-hidden': 'true' });
     if (svg) {
       var tpl = document.createElement('template');
@@ -6393,6 +6423,7 @@
       var el = tpl.content.querySelector('svg');
       if (el) {
         el.setAttribute('focusable', 'false');
+        if (MIRROR_ICONS[url]) el.setAttribute('data-mirror', 'true');
         span.appendChild(document.importNode(el, true));
         return span;
       }
@@ -8409,7 +8440,7 @@
     var name = this._fontNameFor(info.family);
     var label = this._fontBtn.querySelector('.aurora-btn-text');
     if (label) label.textContent = name;
-    this._fontBtn.setAttribute('title', name + ' · ' + info.element);
+    this._fontBtn.setAttribute('title', this.t('font'));
     // The accessible name must contain the visible text, so it is the command label plus the current value.
     this._fontBtn.setAttribute('aria-label', this.t('font') + ': ' + name);
     if (this._fontSizeBtn) {
@@ -9989,6 +10020,15 @@
     editor.notify(message, 'error');
     return false;
   }
+  /** Reads a chosen file as text with FileReader; rejects when the file cannot be read. */
+  function readTextFile(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(String(reader.result || '')); };
+      reader.onerror = function () { reject(new Error('The file could not be read')); };
+      reader.readAsText(file);
+    });
+  }
 
   /**
    * The plugin kit. A plugin dialog needs the same few pieces as a built-in one, and copying them
@@ -10011,6 +10051,7 @@
    *   AuroraDocs.dialog.atCaret(editor, sel)       matching element at the caret or in the selection
    *   AuroraDocs.dialog.dblclick(editor, sel, fn)  opens fn(target) on a double-click of sel
    *   AuroraDocs.dialog.fail(editor, message)      shows an error notice and returns false
+   *   AuroraDocs.dialog.readTextFile(file)         reads a chosen file as text; Promise<string>
    *   AuroraDocs.dialog.hint(text)                 a field hint paragraph
    *   AuroraDocs.dialog.focus(control, select?)    focuses a control after the dialog opens
    */
@@ -10031,6 +10072,7 @@
     atCaret: atCaret,
     dblclick: dblclick,
     fail: fail,
+    readTextFile: readTextFile,
     hint: hint,
     focus: focus
   };
@@ -12754,10 +12796,63 @@
       }
       return true;
     }
+    // Images can load after the first pass. Keep their natural sizes and any size change in the
+    // page layout, so a late load triggers a fresh pass instead of leaving clipped pages.
+    var imageSizes = {};
+    function imageKey(img) { return img.getAttribute('src') || ''; }
+    function rememberImages(root) {
+      if (!root || !root.querySelectorAll) return;
+      var imgs = root.querySelectorAll('img');
+      for (var n = 0; n < imgs.length; n++) {
+        var img = imgs[n];
+        if (!img || !img.complete || !img.naturalWidth || !img.naturalHeight) continue;
+        var key = imageKey(img);
+        if (key) imageSizes[key] = { w: img.naturalWidth, h: img.naturalHeight };
+      }
+    }
+    function applyImageSizes(root) {
+      if (!root || !root.querySelectorAll) return;
+      var imgs = root.querySelectorAll('img');
+      for (var n = 0; n < imgs.length; n++) {
+        var img = imgs[n];
+        if (!img || img.hasAttribute('width') || img.hasAttribute('height')) continue;
+        var size = imageSizes[imageKey(img)];
+        if (!size) continue;
+        img.setAttribute('width', String(size.w));
+        img.setAttribute('height', String(size.h));
+      }
+    }
+    function imageStamp(root) {
+      if (!root || !root.querySelectorAll) return '';
+      var imgs = root.querySelectorAll('img'), out = [];
+      for (var n = 0; n < imgs.length; n++) {
+        var r = imgs[n].getBoundingClientRect ? imgs[n].getBoundingClientRect() : { width: 0, height: 0 };
+        out.push(Math.round(r.width * 10) / 10 + 'x' + Math.round(r.height * 10) / 10);
+      }
+      return out.join(',');
+    }
     var lastKey = null;
+    var lastImageStamp = '';
+    function watchImages(root) {
+      if (!root || !root.querySelectorAll) return;
+      var imgs = root.querySelectorAll('img');
+      for (var n = 0; n < imgs.length; n++) {
+        (function (img) {
+          if (!img || img.complete) return;
+          var settle = function () {
+            if (!wrap || !wrap.contains(img)) return;
+            rememberImages(wrap);
+            if (imageStamp(wrap) !== lastImageStamp) render(true);
+          };
+          img.addEventListener('load', settle);
+          img.addEventListener('error', settle);
+        })(imgs[n]);
+      }
+    }
     function render(force) {
       var key = sourceHtml.length + '|' + JSON.stringify(cfg);
-      if (!force && wrap && lastKey === key && imagesReady()) return;
+      if (!force && wrap && lastKey === key && imagesReady() && imageStamp(wrap) === lastImageStamp) return;
+      if (wrap) rememberImages(wrap);
       if (wrap && wrap.parentNode) wrap.parentNode.removeChild(wrap);
       wrap = document.createElement('div');
       wrap.className = 'print-pages';
@@ -12772,6 +12867,7 @@
       current = sample;
       var source = document.createElement('div');
       source.innerHTML = sourceHtml;
+      applyImageSizes(source);
       var nodes = Array.prototype.slice.call(source.childNodes);
       var i;
       for (i = 0; i < nodes.length; i++) place(nodes[i], nextContent(nodes, i));
@@ -12787,6 +12883,8 @@
       }
       fitPage();
       lastKey = key;
+      lastImageStamp = imageStamp(wrap);
+      watchImages(wrap);
     }
     render(true);
     window.addEventListener('load', function () { render(true); });

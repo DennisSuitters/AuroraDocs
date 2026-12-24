@@ -69,9 +69,18 @@
     for (var i = 0; i < symbols.length; i++) {
       var id = (symbols[i].getAttribute('id') || '').replace(/^ad-/, '');
       if (!id) continue;
-      var viewBox = symbols[i].getAttribute('viewBox') || '0 0 24 24';
-      out[id] = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + viewBox + '" aria-hidden="true">'
-        + symbols[i].innerHTML + '</svg>';
+      // Carry the symbol's root presentation attributes (fill, stroke, stroke-width …) onto the
+      // inline <svg>. Stroke-only icons put fill="none" stroke="currentColor" on their root,
+      // so omitting them makes every line a zero-area filled shape: a blank toolbar icon.
+      var rootAttrs = ['xmlns="http://www.w3.org/2000/svg"', 'viewBox="'
+        + (symbols[i].getAttribute('viewBox') || '0 0 24 24') + '"', 'aria-hidden="true"'];
+      for (var a = 0; a < symbols[i].attributes.length; a++) {
+        var attr = symbols[i].attributes[a];
+        if (/^(?:id|viewBox|xmlns|aria-hidden|focusable)$/i.test(attr.name)) continue;
+        rootAttrs.push(attr.name + '="' + String(attr.value).replace(/&/g, '&amp;')
+          .replace(/"/g, '&quot;').replace(/</g, '&lt;') + '"');
+      }
+      out[id] = '<svg ' + rootAttrs.join(' ') + '>' + symbols[i].innerHTML + '</svg>';
     }
     return out;
   }
@@ -268,7 +277,7 @@
     lang: 'en',                 // loads <langPath><lang>.json
     langPath: 'lang/',
     strings: null,              // inline string overrides {key: text}
-    theme: 'light',             // 'light' | 'dark' | 'hc' (high contrast) | 'custom' | 'auto' (follows data-theme on <body>)
+    theme: 'light',             // 'light' | 'dark' | 'hc' (high contrast) | 'custom' | 'auto' (follows data-theme on <body>, or the system colour scheme when absent)
     styles: null,              // CSS variables for the custom theme, e.g. {'--aurora-accent': '#0a0'}
     placement: 'top',           // toolbar: 'top' | 'bottom' | 'left' | 'right'
     autoHideToolbar: false,     // hide the toolbar until the editor is focused or hovered; a pin button keeps it open
@@ -963,10 +972,12 @@
     return 'light';                 // '', 'light' and anything unknown
   }
 
-  /** The page theme from data-theme on <body>; an empty or missing value is light. */
+  /** The page theme from data-theme on <body>; without it, the system colour scheme decides. */
   AuroraDocs.pageTheme = function () {
     var b = global.document && global.document.body;
-    return normalizePageAttr(b ? b.getAttribute('data-theme') : '');
+    var attr = b ? b.getAttribute('data-theme') : '';
+    if (attr !== null && attr !== undefined && String(attr).trim() !== '') return normalizePageAttr(attr);
+    return global.matchMedia && global.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   };
   function normalizePageAttr(v) {
     v = v === null || v === undefined ? '' : String(v).trim().toLowerCase();
@@ -1418,6 +1429,12 @@
     this._closeContextMenu();
     document.removeEventListener('selectionchange', this._onSelectionChange);
     if (this._pageThemeObserver) { this._pageThemeObserver.disconnect(); this._pageThemeObserver = null; }
+    if (this._pageThemeMedia) {
+      var media = this._pageThemeMedia;
+      this._pageThemeMedia = null;
+      if (media.mq.removeEventListener) media.mq.removeEventListener('change', media.fn);
+      else if (media.mq.removeListener) media.mq.removeListener(media.fn);
+    }
     // The resize listener is on window and the notice/history timers outlive the root element,
     // so both have to be released here or a destroyed editor keeps running in the page.
     if (this._resizeHandler) { window.removeEventListener('resize', this._resizeHandler); this._resizeHandler = null; }
@@ -2769,15 +2786,24 @@
     return s;
   };
 
-  /** Watches data-theme on <body> so a theme: 'auto' editor follows the page live. */
+  /** Watches data-theme on <body> and the system colour scheme so a theme: 'auto' editor follows live. */
   AuroraDocs.prototype._watchPageTheme = function () {
-    if (this._pageThemeObserver || !global.MutationObserver || !global.document || !global.document.body) return;
+    if (!global.document || !global.document.body) return;
     var self = this;
-    this._pageThemeObserver = new global.MutationObserver(function () {
+    function follow() {
       // Only while the editor still follows the page; setTheme(<name>) opts out.
       if (self.options.theme === 'auto') self.setTheme('auto');
-    });
-    this._pageThemeObserver.observe(global.document.body, { attributes: true, attributeFilter: ['data-theme'] });
+    }
+    if (!this._pageThemeObserver && global.MutationObserver) {
+      this._pageThemeObserver = new global.MutationObserver(follow);
+      this._pageThemeObserver.observe(global.document.body, { attributes: true, attributeFilter: ['data-theme'] });
+    }
+    if (!this._pageThemeMedia && global.matchMedia) {
+      var mq = global.matchMedia('(prefers-color-scheme: dark)');
+      if (mq.addEventListener) mq.addEventListener('change', follow);
+      else if (mq.addListener) mq.addListener(follow);
+      this._pageThemeMedia = { mq: mq, fn: follow };
+    }
   };
 
   AuroraDocs.prototype.setTheme = function (theme, styles) {
@@ -7150,8 +7176,12 @@
     return String(name).replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
   }
 
+  // Left-to-right action icons that point the other way in a right-to-left editor or page.
+  var MIRROR_ICONS = { undo: true, redo: true, indent: true, outdent: true };
+
   P._iconNode = function (name) {
-    var svg = cleanSVG(this._icons[iconKey(name)]);
+    var url = iconKey(name);
+    var svg = cleanSVG(this._icons[url]);
     var span = make('span', { class: 'aurora-icon', 'aria-hidden': 'true' });
     if (svg) {
       var tpl = document.createElement('template');
@@ -7159,6 +7189,7 @@
       var el = tpl.content.querySelector('svg');
       if (el) {
         el.setAttribute('focusable', 'false');
+        if (MIRROR_ICONS[url]) el.setAttribute('data-mirror', 'true');
         span.appendChild(document.importNode(el, true));
         return span;
       }
@@ -9175,7 +9206,7 @@
     var name = this._fontNameFor(info.family);
     var label = this._fontBtn.querySelector('.aurora-btn-text');
     if (label) label.textContent = name;
-    this._fontBtn.setAttribute('title', name + ' · ' + info.element);
+    this._fontBtn.setAttribute('title', this.t('font'));
     // The accessible name must contain the visible text, so it is the command label plus the current value.
     this._fontBtn.setAttribute('aria-label', this.t('font') + ': ' + name);
     if (this._fontSizeBtn) {
@@ -10755,6 +10786,15 @@
     editor.notify(message, 'error');
     return false;
   }
+  /** Reads a chosen file as text with FileReader; rejects when the file cannot be read. */
+  function readTextFile(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(String(reader.result || '')); };
+      reader.onerror = function () { reject(new Error('The file could not be read')); };
+      reader.readAsText(file);
+    });
+  }
 
   /**
    * The plugin kit. A plugin dialog needs the same few pieces as a built-in one, and copying them
@@ -10777,6 +10817,7 @@
    *   AuroraDocs.dialog.atCaret(editor, sel)       matching element at the caret or in the selection
    *   AuroraDocs.dialog.dblclick(editor, sel, fn)  opens fn(target) on a double-click of sel
    *   AuroraDocs.dialog.fail(editor, message)      shows an error notice and returns false
+   *   AuroraDocs.dialog.readTextFile(file)         reads a chosen file as text; Promise<string>
    *   AuroraDocs.dialog.hint(text)                 a field hint paragraph
    *   AuroraDocs.dialog.focus(control, select?)    focuses a control after the dialog opens
    */
@@ -10797,6 +10838,7 @@
     atCaret: atCaret,
     dblclick: dblclick,
     fail: fail,
+    readTextFile: readTextFile,
     hint: hint,
     focus: focus
   };
@@ -13520,10 +13562,63 @@
       }
       return true;
     }
+    // Images can load after the first pass. Keep their natural sizes and any size change in the
+    // page layout, so a late load triggers a fresh pass instead of leaving clipped pages.
+    var imageSizes = {};
+    function imageKey(img) { return img.getAttribute('src') || ''; }
+    function rememberImages(root) {
+      if (!root || !root.querySelectorAll) return;
+      var imgs = root.querySelectorAll('img');
+      for (var n = 0; n < imgs.length; n++) {
+        var img = imgs[n];
+        if (!img || !img.complete || !img.naturalWidth || !img.naturalHeight) continue;
+        var key = imageKey(img);
+        if (key) imageSizes[key] = { w: img.naturalWidth, h: img.naturalHeight };
+      }
+    }
+    function applyImageSizes(root) {
+      if (!root || !root.querySelectorAll) return;
+      var imgs = root.querySelectorAll('img');
+      for (var n = 0; n < imgs.length; n++) {
+        var img = imgs[n];
+        if (!img || img.hasAttribute('width') || img.hasAttribute('height')) continue;
+        var size = imageSizes[imageKey(img)];
+        if (!size) continue;
+        img.setAttribute('width', String(size.w));
+        img.setAttribute('height', String(size.h));
+      }
+    }
+    function imageStamp(root) {
+      if (!root || !root.querySelectorAll) return '';
+      var imgs = root.querySelectorAll('img'), out = [];
+      for (var n = 0; n < imgs.length; n++) {
+        var r = imgs[n].getBoundingClientRect ? imgs[n].getBoundingClientRect() : { width: 0, height: 0 };
+        out.push(Math.round(r.width * 10) / 10 + 'x' + Math.round(r.height * 10) / 10);
+      }
+      return out.join(',');
+    }
     var lastKey = null;
+    var lastImageStamp = '';
+    function watchImages(root) {
+      if (!root || !root.querySelectorAll) return;
+      var imgs = root.querySelectorAll('img');
+      for (var n = 0; n < imgs.length; n++) {
+        (function (img) {
+          if (!img || img.complete) return;
+          var settle = function () {
+            if (!wrap || !wrap.contains(img)) return;
+            rememberImages(wrap);
+            if (imageStamp(wrap) !== lastImageStamp) render(true);
+          };
+          img.addEventListener('load', settle);
+          img.addEventListener('error', settle);
+        })(imgs[n]);
+      }
+    }
     function render(force) {
       var key = sourceHtml.length + '|' + JSON.stringify(cfg);
-      if (!force && wrap && lastKey === key && imagesReady()) return;
+      if (!force && wrap && lastKey === key && imagesReady() && imageStamp(wrap) === lastImageStamp) return;
+      if (wrap) rememberImages(wrap);
       if (wrap && wrap.parentNode) wrap.parentNode.removeChild(wrap);
       wrap = document.createElement('div');
       wrap.className = 'print-pages';
@@ -13538,6 +13633,7 @@
       current = sample;
       var source = document.createElement('div');
       source.innerHTML = sourceHtml;
+      applyImageSizes(source);
       var nodes = Array.prototype.slice.call(source.childNodes);
       var i;
       for (i = 0; i < nodes.length; i++) place(nodes[i], nextContent(nodes, i));
@@ -13553,6 +13649,8 @@
       }
       fitPage();
       lastKey = key;
+      lastImageStamp = imageStamp(wrap);
+      watchImages(wrap);
     }
     render(true);
     window.addEventListener('load', function () { render(true); });
@@ -18506,7 +18604,12 @@
         var btn = ed.root.querySelector('button[data-cmd="theme-select"]');
         var t = byId[currentId];
         if (el && t) el.textContent = t.label;
-        if (btn && t) btn.setAttribute('aria-label', ed.t('themeLabel') + ': ' + t.label);
+        // The editor's theme can be 'auto' or a custom theme that is not in this list. Keep the
+        // visible label in the accessible name so label-in-name checks still pass.
+        if (btn) {
+          var label = t ? t.label : (el && el.textContent ? el.textContent : ed.t('themeDefault'));
+          btn.setAttribute('aria-label', ed.t('themeLabel') + ': ' + label);
+        }
       }
 
       ed.on('ready', function () {
@@ -19494,11 +19597,16 @@
  * list has loaded; resolved at once without a server).
  *
  * api.compare(aId, bId) compares two revisions (either can be 'current'). It returns the word
- * diff `{ segments, added, removed }` plus `structure`: `{ blocks: [...], formatting: [...] }`
- * with only the changed tags as `{ tag, before, after }`. A formatting-only change therefore
- * still names the changed formatting tag when the word diff has the same text. The comparison
- * panel shows the word diff, the structure summary and a read-only side-by-side view of the
- * sanitised HTML of both versions.
+ * diff `{ segments, added, removed }` plus `structure`: `{ blocks, formatting, attributes }`.
+ * Changed tags are `{ tag, before, after }`; attribute changes are `{ tag, attribute, before, after }`
+ * for attributes such as image alt text and link addresses. Elements are aligned by id or a stable
+ * identity attribute (image source, link address, audio/video source or time date) in document
+ * order, so an insertion or deletion does not shift later elements. Attributes of an inserted or
+ * deleted element have null on the missing side. A formatting-only change therefore still names the
+ * changed formatting tag when the word diff has the same text. The comparison panel shows the word
+ * diff, the structure summary and a read-only side-by-side view of the sanitised HTML of both
+ * versions, with changed words marked as ins and del. Each editor owns its own panel; Escape or the
+ * Close button removes it and returns focus to the button that opened it.
  */
 (function (AuroraDocs) {
   'use strict';
@@ -19537,6 +19645,8 @@
     var d = new Date();
     return d.toISOString().replace('T', ' ').slice(0, 16);
   }
+
+  var diffSeq = 0;
 
   /**
    * Checks the server option and returns a complete config, or throws an Error that names
@@ -19705,7 +19815,112 @@
         return doc.body;
       }
 
-      /** Changed block and formatting tag counts between two HTML versions. */
+      var ATTRS = {
+        img: ['src', 'alt', 'title'],
+        a: ['href', 'title'],
+        audio: ['src'],
+        video: ['src', 'poster'],
+        time: ['datetime']
+      };
+
+      function shortAttr(value) {
+        if (value == null) return null;
+        return value.length > 80 ? value.slice(0, 77) + '\u2026' : value;
+      }
+
+      var IDENTITY = { img: 'src', a: 'href', audio: 'src', video: 'src', time: 'datetime' };
+
+      /** A stable key for element alignment: id first, then the tag's identity attribute. */
+      function stableKey(el, tag) {
+        var id = el.getAttribute('id');
+        if (id) return 'id:' + id;
+        var name = IDENTITY[tag];
+        var value = name ? el.getAttribute(name) : null;
+        return value == null ? '~' : name + ':' + value;
+      }
+
+      /** Order-preserving matches between two element lists, using their stable keys. */
+      function alignElements(a, b, tag) {
+        var n = a.length;
+        var m = b.length;
+        if (!n || !m) return [];
+        var keysA = [];
+        var keysB = [];
+        var i;
+        var j;
+        for (i = 0; i < n; i++) keysA.push(stableKey(a[i], tag));
+        for (j = 0; j < m; j++) keysB.push(stableKey(b[j], tag));
+        var dp = [];
+        for (i = 0; i <= n; i++) {
+          dp.push([]);
+          for (j = 0; j <= m; j++) dp[i].push(0);
+        }
+        for (i = n - 1; i >= 0; i--) {
+          for (j = m - 1; j >= 0; j--) {
+            dp[i][j] = keysA[i] === keysB[j]
+              ? dp[i + 1][j + 1] + 1
+              : Math.max(dp[i + 1][j], dp[i][j + 1]);
+          }
+        }
+        var anchors = [];
+        i = 0;
+        j = 0;
+        while (i < n && j < m) {
+          if (keysA[i] === keysB[j] && dp[i][j] === dp[i + 1][j + 1] + 1) {
+            anchors.push([i, j]);
+            i++;
+            j++;
+          } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+            i++;
+          } else {
+            j++;
+          }
+        }
+        return anchors;
+      }
+
+      function diffAttrs(out, tag, attrs, beforeEl, afterEl) {
+        attrs.forEach(function (name) {
+          var av = beforeEl ? beforeEl.getAttribute(name) : null;
+          var bv = afterEl ? afterEl.getAttribute(name) : null;
+          if (av === bv) return;
+          out.push({ tag: tag, attribute: name, before: shortAttr(av), after: shortAttr(bv) });
+        });
+      }
+
+      /** Pairs equal-sized gaps by order; otherwise reports all old and new elements as removed and added. */
+      function diffGap(out, tag, attrs, a, b, aStart, aEnd, bStart, bEnd) {
+        var an = aEnd - aStart;
+        var bn = bEnd - bStart;
+        if (an === bn) {
+          for (var k = 0; k < an; k++) diffAttrs(out, tag, attrs, a[aStart + k], b[bStart + k]);
+          return;
+        }
+        for (var i = aStart; i < aEnd; i++) diffAttrs(out, tag, attrs, a[i], null);
+        for (var j = bStart; j < bEnd; j++) diffAttrs(out, tag, attrs, null, b[j]);
+      }
+
+      /** Attribute changes on aligned elements of the same tag, with null sides for inserted/deleted attributes. */
+      function attributeChanges(before, after) {
+        var out = [];
+        Object.keys(ATTRS).forEach(function (tag) {
+          var attrs = ATTRS[tag];
+          var a = before.querySelectorAll(tag);
+          var b = after.querySelectorAll(tag);
+          var prevA = -1;
+          var prevB = -1;
+          alignElements(a, b, tag).forEach(function (pair) {
+            diffGap(out, tag, attrs, a, b, prevA + 1, pair[0], prevB + 1, pair[1]);
+            diffAttrs(out, tag, attrs, a[pair[0]], b[pair[1]]);
+            prevA = pair[0];
+            prevB = pair[1];
+          });
+          diffGap(out, tag, attrs, a, b, prevA + 1, a.length, prevB + 1, b.length);
+        });
+        return out;
+      }
+
+      /** Changed block and formatting tag counts and attribute values between two HTML versions. */
       function structureOf(beforeHTML, afterHTML) {
         var before = cleanBody(beforeHTML);
         var after = cleanBody(afterHTML);
@@ -19718,28 +19933,93 @@
           });
           return out;
         }
-        return { blocks: changes(BLOCK_TAGS), formatting: changes(FORMAT_TAGS) };
+        return {
+          blocks: changes(BLOCK_TAGS),
+          formatting: changes(FORMAT_TAGS),
+          attributes: attributeChanges(before, after)
+        };
       }
 
       /** Compares two revisions (or a revision and 'current'). Shows the result in a panel. */
-      function compare(aId, bId) {
+      function compare(aId, bId, trigger) {
         return Promise.all([htmlOf(aId), htmlOf(bId)]).then(function (pair) {
           if (!AuroraDocs.diffHTML) throw new Error('diff module not loaded');
           var d = AuroraDocs.diffHTML(pair[0], pair[1]);
           d.structure = structureOf(pair[0], pair[1]);
-          showDiff(d, pair);
+          showDiff(d, pair, trigger || null);
           return d;
         }).catch(failed);
       }
 
+      /** Maps diff segments to one mark per word on each side. */
+      function diffFlags(segments) {
+        var before = [], after = [];
+        (segments || []).forEach(function (seg) {
+          var words = seg.text.split(' ').filter(Boolean);
+          for (var k = 0; k < words.length; k++) {
+            if (seg.type === 'same') { before.push(''); after.push(''); }
+            else if (seg.type === 'del') before.push('del');
+            else if (seg.type === 'add') after.push('add');
+          }
+        });
+        return { before: before, after: after };
+      }
+
+      /** Wraps changed words in inert ins/del elements inside a side-by-side column. */
+      function highlightText(column, flags) {
+        if (!flags || !flags.length) return;
+        var tokens = [];
+        var walker = document.createTreeWalker(column, NodeFilter.SHOW_TEXT, null, false);
+        var node;
+        while ((node = walker.nextNode())) {
+          var value = node.nodeValue || '';
+          var re = /\S+/g;
+          var m;
+          while ((m = re.exec(value))) {
+            tokens.push({ node: node, start: m.index, end: m.index + m[0].length, word: m[0], flag: flags[tokens.length] });
+          }
+        }
+        if (tokens.length !== flags.length) return;
+        var groups = [];
+        tokens.forEach(function (tok) {
+          var g = groups[groups.length - 1];
+          if (!g || g.node !== tok.node) { g = { node: tok.node, tokens: [] }; groups.push(g); }
+          g.tokens.push(tok);
+        });
+        groups.forEach(function (g) {
+          var marked = g.tokens.some(function (tok) { return tok.flag === 'add' || tok.flag === 'del'; });
+          if (!marked) return;
+          var text = g.node.nodeValue;
+          var frag = document.createDocumentFragment();
+          var pos = 0;
+          g.tokens.forEach(function (tok) {
+            if (tok.start > pos) frag.appendChild(document.createTextNode(text.slice(pos, tok.start)));
+            if (tok.flag === 'add' || tok.flag === 'del') {
+              var mark = document.createElement(tok.flag === 'add' ? 'ins' : 'del');
+              mark.setAttribute('style', tok.flag === 'add'
+                ? 'background-color:#dcfce7;color:#14532d;text-decoration:none;'
+                : 'background-color:#fee2e2;color:#7f1d1d;text-decoration:line-through;');
+              mark.textContent = tok.word;
+              frag.appendChild(mark);
+            } else {
+              frag.appendChild(document.createTextNode(tok.word));
+            }
+            pos = tok.end;
+          });
+          if (pos < text.length) frag.appendChild(document.createTextNode(text.slice(pos)));
+          g.node.parentNode.replaceChild(frag, g.node);
+        });
+      }
+
       /** Adds a read-only sanitised copy of an HTML revision to a side-by-side column. */
-      function fillPreview(column, html) {
+      function fillPreview(column, html, flags) {
         var body = cleanBody(html);
         while (body.firstChild) {
           var node = body.firstChild;
           body.removeChild(node);
           column.appendChild(document.importNode(node, true));
         }
+        highlightText(column, flags);
         // The preview is inert: links, buttons and forms cannot navigate or submit the page.
         Array.prototype.forEach.call(column.querySelectorAll('a,button,input,select,textarea'), function (el) {
           el.setAttribute('tabindex', '-1');
@@ -19751,11 +20031,14 @@
       }
 
       /** Renders the text diff and the sanitised side-by-side view. */
-      function showDiff(d, pair) {
-        var old = document.querySelector('.aurora-rev-diff');
+      function showDiff(d, pair, trigger) {
+        var old = ed.root.querySelector('.aurora-rev-diff');
         if (old) old.parentNode.removeChild(old);
-        var box = AuroraDocs.make('div', { class: 'aurora-rev-diff', role: 'dialog', 'aria-label': ed.t('revCompare') });
-        var head = AuroraDocs.make('div', { class: 'aurora-rev-diff-head', text: ed.t('revCompare') + ': +' + d.added + ' / -' + d.removed });
+        var headId = 'aurora-rev-diff-head-' + (++diffSeq);
+        var box = AuroraDocs.make('div', {
+          class: 'aurora-rev-diff', role: 'dialog', 'aria-labelledby': headId
+        });
+        var head = AuroraDocs.make('div', { class: 'aurora-rev-diff-head', id: headId, text: ed.t('revCompare') + ': +' + d.added + ' / -' + d.removed });
         var body = AuroraDocs.make('div', { class: 'aurora-rev-diff-body' });
         d.segments.forEach(function (seg) {
           var el = document.createElement(seg.type === 'same' ? 'span' : seg.type === 'add' ? 'ins' : 'del');
@@ -19765,19 +20048,30 @@
         });
         if (!d.segments.length) body.textContent = ed.t('revNoDiff');
 
-        var struct = d.structure || { blocks: [], formatting: [] };
+        var struct = d.structure || { blocks: [], formatting: [], attributes: [] };
         var changes = struct.blocks.concat(struct.formatting);
-        var summary = changes.map(function (c) { return c.tag + ' ' + c.before + '\u2192' + c.after; }).join(', ');
+        var summaryParts = changes.map(function (c) { return c.tag + ' ' + c.before + '\u2192' + c.after; });
+        (struct.attributes || []).forEach(function (a) {
+          if (a.before == null) {
+            summaryParts.push(a.tag + ' ' + a.attribute + ' ' + ed.t('revAdded') + ' ' + a.after);
+          } else if (a.after == null) {
+            summaryParts.push(a.tag + ' ' + a.attribute + ' ' + ed.t('revRemoved') + ' ' + a.before);
+          } else {
+            summaryParts.push(a.tag + ' ' + a.attribute + ' ' + a.before + '\u2192' + a.after);
+          }
+        });
+        var summary = summaryParts.join(', ');
         var structure = AuroraDocs.make('div', {
           class: 'aurora-rev-struct',
-          text: changes.length ? ed.t('revStructure') + ': ' + summary : ed.t('revNoStructure')
+          text: summaryParts.length ? ed.t('revStructure') + ': ' + summary : ed.t('revNoStructure')
         });
 
+        var marks = diffFlags(d.segments);
         var side = AuroraDocs.make('div', { class: 'aurora-rev-side' });
         side.setAttribute('style', 'display:flex;gap:10px;overflow:auto;align-items:stretch;');
         [
-          [ed.t('revBefore'), pair[0]],
-          [ed.t('revAfter'), pair[1]]
+          [ed.t('revBefore'), pair[0], marks.before],
+          [ed.t('revAfter'), pair[1], marks.after]
         ].forEach(function (item) {
           var col = AuroraDocs.make('div', { class: 'aurora-rev-side-col' });
           col.setAttribute('style', 'flex:1 1 0;min-width:0;border:1px solid #d0d5dd;border-radius:6px;background-color:#ffffff;color:#111111;padding:8px;overflow:auto;max-height:220px;');
@@ -19787,13 +20081,26 @@
           })).setAttribute('style', 'font-weight:600;margin-bottom:6px;');
           var content = AuroraDocs.make('div', { class: 'aurora-rev-side-body' });
           content.setAttribute('style', 'line-height:1.5;overflow-wrap:anywhere;');
-          fillPreview(content, item[1]);
+          fillPreview(content, item[1], item[2]);
           col.appendChild(content);
           side.appendChild(col);
         });
 
         var close = AuroraDocs.make('button', { type: 'button', class: 'aurora-popover-item', text: ed.t('close') });
-        close.addEventListener('click', function () { box.parentNode.removeChild(box); });
+        function closeDiff() {
+          if (box.parentNode) box.parentNode.removeChild(box);
+          var back = trigger && trigger.isConnected ? trigger : ed.root.querySelector('[data-cmd="revisions"]');
+          if (back && typeof back.focus === 'function') {
+            try { back.focus(); } catch (e) { /* the trigger can be gone with its panel */ }
+          }
+        }
+        close.addEventListener('click', closeDiff);
+        box.addEventListener('keydown', function (e) {
+          if (e.key !== 'Escape') return;
+          e.preventDefault();
+          e.stopPropagation();
+          closeDiff();
+        });
         box.appendChild(head); box.appendChild(body); box.appendChild(structure); box.appendChild(side); box.appendChild(close);
         ed.root.appendChild(box);
         close.focus();
@@ -19866,7 +20173,7 @@
           rm.addEventListener('click', function () { remove(r.id); ed._closePopover(); });
           var cmp = AuroraDocs.make('button', { type: 'button', class: 'aurora-popover-item', text: ed.t('revCompare') });
           cmp.addEventListener('mousedown', function (e) { e.preventDefault(); });
-          cmp.addEventListener('click', function () { ed._closePopover(); compare(r.id, 'current'); });
+          cmp.addEventListener('click', function () { ed._closePopover(); compare(r.id, 'current', cmp); });
           row.appendChild(when); row.appendChild(cmp); row.appendChild(rs); row.appendChild(rm);
           wrap.appendChild(row);
         });
@@ -20290,9 +20597,12 @@
  * api.summary(), api.exportMarkdown(), api.exportJSON() and api.download(filename?).
  * summary() returns { docId, total, open, resolved, comments: [{ id, text, author, at, resolved, quote }] }
  * with comments in natural number order and quote taken from the live anchor span.
- * exportMarkdown() returns a Markdown review summary, or '' when there are no comments;
+ * exportMarkdown() returns a Markdown review summary with ISO timestamps, or '' when there are no comments;
  * download(filename?) saves it as a .md file and returns the sanitised filename, or false.
- * exportJSON() returns pretty JSON of summary().
+ * exportJSON() returns pretty JSON of summary(). Records loaded from the storage adapter are
+ * validated: invalid ids, entries without text and non-object records are dropped, text and author
+ * values are coerced to trimmed strings, a non-numeric timestamp is replaced with the current time,
+ * and resolved becomes a boolean.
  */
 (function (AuroraDocs) {
   'use strict';
@@ -20330,6 +20640,7 @@
   };
 
   var PREFIX = 'aurora-c-';
+  var ID_RE = /^aurora-c-([1-9]\d*)$/;
 
   AuroraDocs.registerPlugin({
     name: 'comments',
@@ -20337,7 +20648,28 @@
     strings: strings,
     init: function (ed, opts) {
       var cfg = Object.assign({ storage: null, docId: 'default', author: 'You', onChange: null }, opts || {});
-      var store = cfg.storage && typeof cfg.storage.load === 'function' ? (cfg.storage.load(cfg.docId) || {}) : {};
+
+      function storedTime(value, fallback) {
+        return typeof value === 'number' && isFinite(value) && value > 0 ? value : fallback;
+      }
+
+      /** Loads stored comments and drops invalid ids, non-objects and empty text. */
+      function loadStore(raw) {
+        var out = {};
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+        Object.keys(raw).forEach(function (id) {
+          if (!ID_RE.test(id)) return;
+          var item = raw[id];
+          if (!item || typeof item !== 'object' || Array.isArray(item)) return;
+          var note = String(item.text == null ? '' : item.text).trim();
+          if (!note) return;
+          var author = String(item.author == null ? cfg.author : item.author).trim() || cfg.author;
+          out[id] = { text: note, author: author, at: storedTime(item.at, Date.now()), resolved: !!item.resolved };
+        });
+        return out;
+      }
+
+      var store = loadStore(cfg.storage && typeof cfg.storage.load === 'function' ? cfg.storage.load(cfg.docId) : {});
       var seq = Object.keys(store).reduce(function (m, k) {
         var n = parseInt(k.slice(PREFIX.length), 10); return isNaN(n) ? m : Math.max(m, n);
       }, 0);
@@ -20418,7 +20750,12 @@
         ];
         data.comments.forEach(function (c) {
           var state = c.resolved ? ed.t('commentSummaryResolved') : ed.t('commentSummaryOpen');
-          lines.push('- **' + escapeMd(c.author) + '** (' + state + '): ' + escapeMd(c.text));
+          var when = '';
+          if (c.at) {
+            var date = new Date(c.at);
+            if (!isNaN(date.getTime())) when = date.toISOString();
+          }
+          lines.push('- **' + escapeMd(c.author) + '** (' + state + (when ? ', ' + when : '') + '): ' + escapeMd(c.text));
           if (c.quote) lines.push('  > ' + escapeMd(c.quote));
         });
         return lines.join('\n') + '\n';
@@ -20518,7 +20855,7 @@
       function remove(id) {
         if (!store[id]) return false;
         delete store[id];
-        var span = ed.editable.querySelector('#' + id);
+        var span = ID_RE.test(id) ? ed.editable.querySelector('#' + id) : null;
         if (span) {
           while (span.firstChild) span.parentNode.insertBefore(span.firstChild, span);
           span.parentNode.removeChild(span);
@@ -32879,10 +33216,21 @@
  * put in the source field for the author to edit. A BibTeX entry with a `date` field but no
  * `year` takes the year of the date. Bulk import reads several BibTeX entries, RIS records or
  * one DOI or URL per line through `parseMany()`, `importMany()` and `citeMany()`. Export writes
- * the cited sources as BibTeX or RIS that `parseMany()` reads back.
+ * the cited sources as BibTeX or RIS that `parseMany()` reads back, including the entry type,
+ * authors, journal, DOI, URL, year, a bounded set of extra bibliographic fields (volume, number,
+ * pages, publisher, edition, address, note) and common LaTeX accent escapes when they were
+ * imported from BibTeX or RIS. Unknown BibTeX entry types and unknown RIS type codes are kept
+ * and written back on export.
  *
  * In the author-date style, three or more names in front of the year read as "Author et al."
  * so the citation stays short; two names keep the first family name.
+ *
+ * Imported metadata is kept in localStorage under `auroradocs:citations:<document key>`
+ * (the editor id when set, else the page path) in the versioned shape `{ v: 1, entries: ... }`.
+ * The earlier flat object shape still loads. Loaded data is validated and capped, unknown versions
+ * are ignored, and storage failures (including a full quota) are ignored, so a reload still
+ * exports full metadata without breaking editing. To clear the saved metadata, remove that
+ * localStorage key (`auroradocs:citations:<document key>`) from the browser storage.
  *
  * Options:
  *   heading: null           heading above the list (default: the translated "References")
@@ -32975,6 +33323,20 @@
     }
   };
 
+  var RIS_TO_BIB = {
+    JOUR: 'article', BOOK: 'book', CONF: 'inproceedings', CHAP: 'incollection',
+    THES: 'phdthesis', RPRT: 'techreport', DATA: 'dataset', GEN: 'misc'
+  };
+  var BIB_TO_RIS = {
+    article: 'JOUR', book: 'BOOK', inproceedings: 'CONF', incollection: 'CHAP',
+    phdthesis: 'THES', techreport: 'RPRT', dataset: 'DATA', misc: 'GEN'
+  };
+  // Extra metadata fields kept in a small bounded list, so an imported record can export
+  // the same useful fields without turning localStorage into an unbounded document store.
+  var EXTRA_FIELDS = ['volume', 'number', 'pages', 'publisher', 'edition', 'address', 'note'];
+
+
+
   AuroraDocs.registerPlugin({
     name: 'citations',
     displayName: 'Citations',
@@ -32983,6 +33345,95 @@
       var cfg = Object.assign({ heading: null, maxLength: 500, style: 'numbered' }, options || {});
       var t = function (k, vars) { return ed.t(k, vars); };
       var heading = cfg.heading || t('citationList');
+      var STORAGE_MAX_ENTRIES = 200;
+      var STORAGE_MAX_CHARS = 100000;
+      var STORAGE_MAX_FIELD = 2000;
+
+      function storageKey() {
+        var id = (ed.options && ed.options.id) || (ed.root && ed.root.id) || '';
+        if (!id) id = (window.location.pathname || '') + (window.location.search || '');
+        return 'auroradocs:citations:' + (String(id).slice(0, 300) || 'default');
+      }
+
+      function storedText(value) {
+        return typeof value === 'string' ? value.slice(0, STORAGE_MAX_FIELD) : '';
+      }
+
+      /** Loads saved source metadata and drops malformed entries. The old flat shape still loads. */
+      function loadMeta() {
+        var out = {};
+        try {
+          var raw = window.localStorage && window.localStorage.getItem(storageKey());
+          if (!raw || raw.length > STORAGE_MAX_CHARS) return out;
+          var data = JSON.parse(raw);
+          if (!data || typeof data !== 'object' || Array.isArray(data)) return out;
+          var sourceMap = data;
+          if (Object.prototype.hasOwnProperty.call(data, 'v')) {
+            if (data.v !== 1 || !data.entries || typeof data.entries !== 'object' || Array.isArray(data.entries)) return out;
+            sourceMap = data.entries;
+          }
+          var keys = Object.keys(sourceMap);
+          if (keys.length > STORAGE_MAX_ENTRIES) keys = keys.slice(keys.length - STORAGE_MAX_ENTRIES);
+          for (var i = 0; i < keys.length; i++) {
+            var source = keys[i];
+            var rec = sourceMap[source];
+            if (typeof source !== 'string' || !source || source.length > STORAGE_MAX_FIELD) continue;
+            if (!rec || typeof rec !== 'object' || Array.isArray(rec)) continue;
+            var authors = Array.isArray(rec.authors) ? rec.authors.slice(0, 50) : [];
+            for (var j = 0; j < authors.length; j++) authors[j] = storedText(authors[j]);
+            var extras = {};
+            if (rec.extras && typeof rec.extras === 'object' && !Array.isArray(rec.extras)) {
+              EXTRA_FIELDS.forEach(function (name) {
+                var value = storedText(rec.extras[name]);
+                if (value) extras[name] = value;
+              });
+            }
+            var risType = storedText(rec.risType).toUpperCase();
+            if (!/^[A-Z0-9]{2,10}$/.test(risType)) risType = '';
+            out[source] = {
+              type: storedText(rec.type).toLowerCase() || 'misc', authors: authors,
+              year: storedText(rec.year), title: storedText(rec.title),
+              journal: storedText(rec.journal), doi: storedText(rec.doi), url: storedText(rec.url),
+              risType: risType, extras: extras
+            };
+          }
+        } catch (e) { return out; }
+        return out;
+      }
+
+      /** Saves the newest metadata entries in a versioned shape, capped in count and size. */
+      function saveMeta() {
+        try {
+          if (!window.localStorage) return;
+          var keys = Object.keys(metaBySource).slice(-STORAGE_MAX_ENTRIES);
+          var entries;
+          var raw;
+          while (true) {
+            entries = {};
+            for (var i = 0; i < keys.length; i++) entries[keys[i]] = metaBySource[keys[i]];
+            raw = JSON.stringify({ v: 1, entries: entries });
+            if (raw.length <= STORAGE_MAX_CHARS || !keys.length) break;
+            keys.shift();
+          }
+          metaBySource = entries;
+          window.localStorage.setItem(storageKey(), raw);
+        } catch (e) { /* storage is optional; a full or blocked store must not stop editing */ }
+      }
+
+      var metaBySource = loadMeta();
+
+      function remember(source, record) {
+        if (source) {
+          metaBySource[source] = record;
+          saveMeta();
+        }
+        return source;
+      }
+
+      function authorsFromBib(value) {
+        var author = bibAuthors(value);
+        return author ? author.split(/\s+and\s+/i).map(clean).filter(Boolean) : [];
+      }
 
       /** Every citation link in the editable, in document order. */
       function refs() {
@@ -32993,15 +33444,27 @@
         return String(text || '').replace(/\s+/g, ' ').trim().slice(0, cfg.maxLength);
       }
 
-      /** Drops BibTeX braces and commands, and trailing punctuation. */
+      /** Drops BibTeX braces and commands, decodes common accents, and trims punctuation. */
       function plain(value) {
         return String(value || '')
+          .replace(/\\ss(?![A-Za-z])/g, 'ss')
+          .replace(/\\['"`^~=.]\s*\{?\s*([A-Za-z])\s*\}?/g, '$1')
           .replace(/\\[a-zA-Z]+/g, '')
           .replace(/[{}]/g, '')
           .replace(/\s+/g, ' ')
           .trim()
           .replace(/[.,;:]+$/, '')
           .trim();
+      }
+
+      /** A bounded object of the extra bibliographic fields found in a record. */
+      function readExtras(read) {
+        var out = {};
+        EXTRA_FIELDS.forEach(function (name) {
+          var value = read(name);
+          if (value) out[name] = value;
+        });
+        return out;
       }
 
       /** One field value from the body of a BibTeX entry, or an empty string. */
@@ -33082,10 +33545,10 @@
         return clean(source);
       }
 
-      /** The inside of every balanced `@type{...}` or `@type(...)` entry in text. */
-      function bibEntryBodies(text) {
+      /** Every balanced `@type{...}` or `@type(...)` entry in text, with its type and body. */
+      function bibEntries(text) {
         var raw = String(text || '');
-        var bodies = [];
+        var entries = [];
         var at = 0;
         while (at < raw.length) {
           var start = raw.indexOf('@', at);
@@ -33110,43 +33573,66 @@
             }
           }
           if (end < 0) break;
-          bodies.push(raw.slice(openAt + 1, end));
+          entries.push({ type: type.toLowerCase(), body: raw.slice(openAt + 1, end) });
           at = end + 1;
         }
-        return bodies;
+        return entries;
       }
 
-      /** Every valid BibTeX entry as a source string. */
+      /** Every valid BibTeX entry as a source string; its metadata is kept for export. */
       function parseBibTeX(text) {
         var out = [];
-        var bodies = bibEntryBodies(text);
-        for (var i = 0; i < bodies.length; i++) {
-          var body = bodies[i];
-          var author = bibAuthors(bibField(body, 'author'));
+        var entries = bibEntries(text);
+        for (var i = 0; i < entries.length; i++) {
+          var body = entries[i].body;
+          var authors = authorsFromBib(bibField(body, 'author'));
+          var author = authors.join(' and ');
           var year = bibField(body, 'year') || yearOfDate(bibField(body, 'date'));
           var title = bibField(body, 'title');
+          var journal = bibField(body, 'journal') || bibField(body, 'booktitle') || bibField(body, 'journaltitle');
+          var doi = bibField(body, 'doi');
+          var url = bibField(body, 'url');
+          var extras = readExtras(function (name) { return bibField(body, name); });
           var source = shapedSource(author, year, title);
-          if (source) out.push(source);
+          if (source) {
+            out.push(remember(source, { type: entries[i].type, authors: authors, year: year,
+              title: title, journal: journal, doi: doi, url: url, risType: '', extras: extras }));
+          }
         }
         return out;
       }
 
-      /** Every valid RIS record as a source string. */
+      /** Every valid RIS record as a source string; its metadata is kept for export. */
       function parseRIS(text) {
         var out = [];
         var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
         var rec = null;
         function flush() {
           if (!rec) return;
-          var author = bibAuthors(rec.authors.join(' and '));
-          var year = yearOfDate(rec.year) || (/^(\d{4})/.exec(plain(rec.year)) || [])[1] || '';
+          var authors = authorsFromBib(rec.authors.join(' and '));
+          var author = authors.join(' and ');
+          var year = yearOfDate(rec.year);
           var source = shapedSource(author, year, rec.title);
-          if (source) out.push(source);
+          if (source) {
+            var extras = {};
+            EXTRA_FIELDS.forEach(function (name) { if (rec.extra[name]) extras[name] = clean(rec.extra[name]); });
+            out.push(remember(source, { type: rec.type, authors: authors, year: year,
+              title: clean(rec.title), journal: clean(rec.journal), doi: clean(rec.doi), url: clean(rec.url),
+              risType: rec.risType, extras: extras }));
+          }
           rec = null;
         }
         for (var i = 0; i < lines.length; i++) {
           var line = lines[i];
-          if (/^\s*TY\s{2}-/.test(line)) { flush(); rec = { authors: [], year: '', title: '' }; continue; }
+          if (/^\s*TY\s{2}-/.test(line)) {
+            flush();
+            var ty = /^\s*TY\s{2}-\s?(.*)$/.exec(line);
+            var risType = String(ty ? ty[1] : '').trim().toUpperCase();
+            if (!/^[A-Z0-9]{2,10}$/.test(risType)) risType = '';
+            rec = { type: RIS_TO_BIB[risType] || 'misc', risType: risType, authors: [], year: '', title: '',
+              journal: '', doi: '', url: '', extra: {} };
+            continue;
+          }
           if (/^\s*ER\s{2}-/.test(line)) { flush(); continue; }
           if (!rec) continue;
           var m = /^\s*([A-Z][A-Z0-9])\s{2}-\s?(.*)$/.exec(line);
@@ -33157,6 +33643,17 @@
           if (tag === 'AU' || tag === 'A1' || tag === 'A2') rec.authors.push(value);
           else if ((tag === 'PY' || tag === 'Y1' || tag === 'DA') && !rec.year) rec.year = value;
           else if ((tag === 'TI' || tag === 'T1') && !rec.title) rec.title = value;
+          else if ((tag === 'JO' || tag === 'JF' || tag === 'T2') && !rec.journal) rec.journal = value;
+          else if (tag === 'DO' && !rec.doi) rec.doi = value;
+          else if (tag === 'UR' && !rec.url) rec.url = value;
+          else if (tag === 'VL' && !rec.extra.volume) rec.extra.volume = value;
+          else if (tag === 'IS' && !rec.extra.number) rec.extra.number = value;
+          else if (tag === 'PB' && !rec.extra.publisher) rec.extra.publisher = value;
+          else if (tag === 'ET' && !rec.extra.edition) rec.extra.edition = value;
+          else if (tag === 'CY' && !rec.extra.address) rec.extra.address = value;
+          else if (tag === 'N1' && !rec.extra.note) rec.extra.note = value;
+          else if (tag === 'SP' && !rec.extra.pages) rec.extra.pages = value;
+          else if (tag === 'EP' && rec.extra.pages && rec.extra.pages.indexOf('-') < 0) rec.extra.pages += '-' + value;
         }
         flush();
         return out;
@@ -33198,18 +33695,56 @@
 
       function bibValue(value) { return clean(value).replace(/[{}]/g, ''); }
 
+      /** Full metadata for a cited source, or the parts of its displayed text. */
+      function recordOf(item) {
+        var text = clean(item.text);
+        if (Object.prototype.hasOwnProperty.call(metaBySource, text)) {
+          var known = metaBySource[text];
+          return {
+            type: known.type || 'misc',
+            authors: (known.authors || []).slice(),
+            year: known.year || '',
+            title: known.title || '',
+            journal: known.journal || '',
+            doi: known.doi || '',
+            url: known.url || '',
+            risType: known.risType || '',
+            extras: known.extras && typeof known.extras === 'object' ? known.extras : {}
+          };
+        }
+        var p = sourceParts(text);
+        return {
+          type: 'misc',
+          authors: p.author ? p.author.split(/\s+and\s+/i).map(clean).filter(Boolean) : [],
+          year: p.year,
+          title: p.title,
+          journal: '',
+          doi: '',
+          url: '',
+          risType: '',
+          extras: {}
+        };
+      }
+
       /** The cited sources as BibTeX entries that parseMany() reads back. */
       function exportBibTeX() {
         var items = sources();
         var out = [];
         for (var i = 0; i < items.length; i++) {
-          var p = sourceParts(items[i].text);
+          var rec = recordOf(items[i]);
+          var type = /^[a-z][a-z0-9_-]*$/.test(rec.type) ? rec.type : 'misc';
           var fields = [];
-          if (p.author) fields.push('author = {' + bibValue(p.author) + '}');
-          if (p.year) fields.push('year = {' + p.year + '}');
-          if (p.title) fields.push('title = {' + bibValue(p.title) + '}');
+          if (rec.authors.length) fields.push('author = {' + bibValue(rec.authors.join(' and ')) + '}');
+          if (rec.year) fields.push('year = {' + bibValue(rec.year) + '}');
+          if (rec.title) fields.push('title = {' + bibValue(rec.title) + '}');
+          if (rec.journal) fields.push('journal = {' + bibValue(rec.journal) + '}');
+          if (rec.doi) fields.push('doi = {' + bibValue(rec.doi) + '}');
+          if (rec.url) fields.push('url = {' + bibValue(rec.url) + '}');
+          EXTRA_FIELDS.forEach(function (name) {
+            if (rec.extras && rec.extras[name]) fields.push(name + ' = {' + bibValue(rec.extras[name]) + '}');
+          });
           if (!fields.length) fields.push('title = {' + bibValue(items[i].text) + '}');
-          out.push('@misc{ref' + items[i].n + ',\n  ' + fields.join(',\n  ') + '\n}');
+          out.push('@' + type + '{ref' + items[i].n + ',\n  ' + fields.join(',\n  ') + '\n}');
         }
         return out.length ? out.join('\n\n') + '\n' : '';
       }
@@ -33219,17 +33754,33 @@
         var items = sources();
         var out = [];
         for (var i = 0; i < items.length; i++) {
-          var p = sourceParts(items[i].text);
-          var lines = ['TY  - GEN'];
-          if (p.author) {
-            var names = p.author.split(/\s+and\s+/i);
-            for (var k = 0; k < names.length; k++) {
-              if (clean(names[k])) lines.push('AU  - ' + bibValue(names[k]));
-            }
+          var rec = recordOf(items[i]);
+          var risType = /^[A-Z0-9]{2,10}$/.test(rec.risType || '') ? rec.risType
+            : (BIB_TO_RIS[String(rec.type || '').trim().toLowerCase()] || 'GEN');
+          var lines = ['TY  - ' + risType];
+          for (var k = 0; k < rec.authors.length; k++) {
+            if (clean(rec.authors[k])) lines.push('AU  - ' + bibValue(rec.authors[k]));
           }
-          if (p.year) lines.push('PY  - ' + p.year);
-          if (p.title) lines.push('TI  - ' + bibValue(p.title));
-          if (!p.author && !p.year && !p.title) lines.push('TI  - ' + bibValue(items[i].text));
+          if (rec.year) lines.push('PY  - ' + bibValue(rec.year));
+          if (rec.title) lines.push('TI  - ' + bibValue(rec.title));
+          if (rec.journal) lines.push('JO  - ' + bibValue(rec.journal));
+          if (rec.doi) lines.push('DO  - ' + bibValue(rec.doi));
+          if (rec.url) lines.push('UR  - ' + bibValue(rec.url));
+          var extras = rec.extras || {};
+          if (extras.volume) lines.push('VL  - ' + bibValue(extras.volume));
+          if (extras.number) lines.push('IS  - ' + bibValue(extras.number));
+          if (extras.pages) {
+            var range = /^(.+?)-{1,2}(.+)$/.exec(extras.pages);
+            if (range) {
+              lines.push('SP  - ' + bibValue(range[1]));
+              lines.push('EP  - ' + bibValue(range[2]));
+            } else lines.push('SP  - ' + bibValue(extras.pages));
+          }
+          if (extras.publisher) lines.push('PB  - ' + bibValue(extras.publisher));
+          if (extras.edition) lines.push('ET  - ' + bibValue(extras.edition));
+          if (extras.address) lines.push('CY  - ' + bibValue(extras.address));
+          if (extras.note) lines.push('N1  - ' + bibValue(extras.note));
+          if (lines.length === 1) lines.push('TI  - ' + bibValue(items[i].text));
           lines.push('ER  - ');
           out.push(lines.join('\n'));
         }
@@ -33545,7 +34096,7 @@
         file.addEventListener('change', function () {
           var chosen = file.files && file.files[0];
           if (!chosen) return;
-          chosen.text().then(function (text) {
+                      AuroraDocs.dialog.readTextFile(chosen).then(function (text) {
             importBulk(String(text || ''));
           }, function () {
             bulkNote.textContent = t('citationBulkFailed');
@@ -41818,7 +42369,12 @@
  *
  * The signature image is optional: without one the saved markup is unchanged and the line is kept.
  * The dialog draws or types a signature on a canvas and saves it as a PNG data URL. API callers
- * may pass a PNG, JPEG or WebP data URL; any other scheme or type is refused.
+ * may pass a PNG, JPEG or WebP data URL; any other scheme or type is refused. A signed block also
+ * gets a time.ad-signoff-signed-at with an ISO timestamp, kept on edit and removed with the signature.
+ * An older signed block that has no timestamp keeps none when edited without a new signature.
+ * Callers can pass signedAt to set the timestamp; an empty value keeps no timestamp. The timestamp
+ * must be a full ISO date-time with seconds and a timezone (Z or ±hh:mm); it is stored in datetime
+ * as ISO and shown in the editor language. Invalid timestamps are refused with a notice.
  *
  * An ISO date YYYY-MM-DD is shown in the editor language in a time element and kept in datetime.
  * Free text stays as written in a plain span and carries no datetime.
@@ -41826,8 +42382,9 @@
  * Options: none.
  *
  * Public API (editor.getPlugin('sign-off')):
- *   insert(fields)     inserts a block at the caret; fields: { name, role, date, note, signature };
+ *   insert(fields)     inserts a block at the caret; fields: { name, role, date, note, signature, signedAt };
  *                      name is required; signature is an optional png/jpeg/webp data URL;
+ *                      signedAt is an optional ISO timestamp for a signed block;
  *                      returns the element or null
  *   edit(target?)      opens an existing .ad-signoff in the dialog; the one at the caret by default
  */
@@ -41860,6 +42417,8 @@
       signOffUpdated: 'Sign-off block updated',
       signOffAsk: 'Enter a name for the sign-off.',
       signOffBadSignature: 'The signature image is not valid.',
+      signOffBadSignedAt: 'The signed-at time is not valid.',
+      signOffSignedAt: 'Signed at {time}',
       signOffNotFound: 'There is no sign-off block here to edit.'
     },
     de: {
@@ -41884,6 +42443,8 @@
       signOffUpdated: 'Unterschriftsblock aktualisiert',
       signOffAsk: 'Bitte einen Namen für den Unterschriftsblock eingeben.',
       signOffBadSignature: 'Das Unterschriftsbild ist nicht gültig.',
+      signOffBadSignedAt: 'Die Zeit der Unterschrift ist nicht gültig.',
+      signOffSignedAt: 'Unterschrieben am {time}',
       signOffNotFound: 'Hier gibt es keinen Unterschriftsblock zum Bearbeiten.'
     }
   };
@@ -41903,6 +42464,33 @@
     if (text.length > MAX_SIGNATURE) return null;
     if (!/^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(text)) return null;
     return text.replace(/\s+/g, '');
+  }
+
+  function timestampValue(value) {
+    if (value == null) return '';
+    var text = String(value).trim();
+    if (!text) return '';
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|([+-])(\d{2}):(\d{2}))$/.exec(text);
+    if (!m) return null;
+    var year = Number(m[1]), month = Number(m[2]), day = Number(m[3]);
+    var hour = Number(m[4]), minute = Number(m[5]), second = Number(m[6]);
+    var millis = m[7] ? Number((m[7] + '000').slice(0, 3)) : 0;
+    if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) return null;
+    var zoneHour = 0, zoneMinute = 0;
+    if (m[8] !== 'Z') {
+      zoneHour = Number(m[10]);
+      zoneMinute = Number(m[11]);
+      if (zoneHour > 23 || zoneMinute > 59) return null;
+    }
+    var date = new Date(0);
+    date.setUTCFullYear(year, month - 1, day);
+    date.setUTCHours(hour, minute, second, millis);
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+    if (m[8] !== 'Z') {
+      var offset = (zoneHour * 60 + zoneMinute) * (m[9] === '+' ? 1 : -1);
+      date = new Date(date.getTime() - offset * 60000);
+    }
+    return date.toISOString();
   }
 
   function isoParts(value) {
@@ -41933,6 +42521,18 @@
       }).format(parsed.date);
     } catch (e) {
       return parsed.iso;
+    }
+  }
+
+  function formatSignedAt(value, lang) {
+    var date = new Date(value);
+    if (isNaN(date.getTime())) return String(value);
+    try {
+      return new Intl.DateTimeFormat(localeFor(lang), {
+        dateStyle: 'medium', timeStyle: 'short'
+      }).format(date);
+    } catch (e) {
+      return String(value);
     }
   }
 
@@ -41974,6 +42574,16 @@
         if (!name) { ed.notify(t('signOffAsk'), 'error'); return null; }
         var signature = signatureValue(data.signature);
         if (signature === null) { ed.notify(t('signOffBadSignature'), 'error'); return null; }
+        var signedAt = '';
+        if (signature) {
+          if (Object.prototype.hasOwnProperty.call(data, 'signedAt')) {
+            var held = data.signedAt == null ? '' : String(data.signedAt).trim();
+            signedAt = held ? timestampValue(held) : '';
+          } else {
+            signedAt = new Date().toISOString();
+          }
+          if (signedAt === null) { ed.notify(t('signOffBadSignedAt'), 'error'); return null; }
+        }
         var box = document.createElement('div');
         box.classList.add('ad-signoff');
         box.setAttribute('style', 'margin:16px 0;padding:12px 14px;border:1px solid #d0d5dd;background-color:#ffffff;max-width:360px;');
@@ -41996,6 +42606,14 @@
         if (date) box.appendChild(date);
         var note = clean(data.note, 500);
         if (note) box.appendChild(paragraph('ad-signoff-note', 'margin:8px 0 0;font-size:13px;', note));
+        if (signature && signedAt) {
+          var stamp = document.createElement('time');
+          stamp.className = 'ad-signoff-signed-at';
+          stamp.setAttribute('datetime', signedAt);
+          stamp.setAttribute('style', 'margin:8px 0 0;color:#555555;font-size:12px;display:block;');
+          stamp.textContent = t('signOffSignedAt', { time: formatSignedAt(signedAt, ed.options.lang) });
+          box.appendChild(stamp);
+        }
         return box;
       }
 
@@ -42015,12 +42633,14 @@
         var dateEl = box.querySelector('.ad-signoff-date');
         var noteEl = box.querySelector('.ad-signoff-note');
         var sigEl = box.querySelector('.ad-signoff-signature');
+        var signedEl = box.querySelector('.ad-signoff-signed-at');
         return {
           name: nameEl ? D.trim(nameEl.textContent) : '',
           role: roleEl ? D.trim(roleEl.textContent) : '',
           date: dateEl ? D.trim(dateEl.getAttribute('datetime') || dateEl.textContent) : '',
           note: noteEl ? D.trim(noteEl.textContent) : '',
-          signature: sigEl ? D.trim(sigEl.getAttribute('src')) : ''
+          signature: sigEl ? D.trim(sigEl.getAttribute('src')) : '',
+          signedAt: signedEl ? D.trim(signedEl.getAttribute('datetime') || '') : ''
         };
       }
 
@@ -42205,10 +42825,10 @@
         }
 
         function signatureForSubmit() {
+          if (!sigEdited && existingSig) return existingSig;
           if (hasInk && ctx) {
             try { return canvas.toDataURL('image/png'); } catch (e) { return null; }
           }
-          if (!sigEdited && existingSig) return existingSig;
           return '';
         }
 
@@ -42225,7 +42845,9 @@
           if (!name.value.trim()) { ed.notify(t('signOffAsk'), 'error'); name.focus(); return; }
           var signature = signatureForSubmit();
           if (signature === null) { ed.notify(t('signOffBadSignature'), 'error'); return; }
+          var sameSignature = !!(signature && initial && signature === initial.signature);
           var fields = { name: name.value, role: role.value, date: date.value, note: note.value, signature: signature };
+          if (sameSignature) fields.signedAt = initial.signedAt;
           api.close();
           if (target && signOffAt(target) === target) replace(target, fields);
           else insert(fields);
@@ -42236,7 +42858,7 @@
       D.dblclick(ed, '.ad-signoff', openDialog);
 
       ed.addCommand({
-        name: 'signOff', group: 'insert', type: 'button', label: 'signOff', icon: 'document-properties',
+        name: 'signOff', group: 'insert', type: 'button', label: 'signOff', icon: 'sign-off',
         run: function (editor) {
           var target = signOffAtCaret(editor || ed);
           if (target) openDialog(target);
@@ -42640,9 +43262,10 @@
 
 /* ===== plugins/dictation/aurora-dictation.js ===== */
 /* Plugin: dictation. Turns speech into text with the browser's speech recognition engine. It
- * shows a small control panel under the editor with Start, Stop and Insert buttons, a status line
- * and a live preview. The panel is editor chrome and is never saved into the document; Insert puts
- * the final transcript into the document as plain text.
+ * shows a small control panel under the editor with Start, Stop, Insert and Close buttons, a status
+ * line and a live preview. The panel is editor chrome and is never saved into the document; Insert
+ * puts the final transcript into the document as plain text. Words still in progress are kept when
+ * listening stops or the speech engine ends.
  *
  * The speech engine is resolved when Start runs, so a host or test page can provide
  * window.SpeechRecognition or window.webkitSpeechRecognition after the plugin loads. Headless
@@ -42673,6 +43296,7 @@
       dictationStart: 'Start',
       dictationStop: 'Stop',
       dictationInsert: 'Insert text',
+      dictationClose: 'Close',
       dictationTranscript: 'Dictation preview',
       dictationStatusIdle: 'Ready',
       dictationStatusListening: 'Listening…',
@@ -42689,6 +43313,7 @@
       dictationStart: 'Starten',
       dictationStop: 'Stopp',
       dictationInsert: 'Text einfügen',
+      dictationClose: 'Schließen',
       dictationTranscript: 'Diktatvorschau',
       dictationStatusIdle: 'Bereit',
       dictationStatusListening: 'Hört zu…',
@@ -42714,6 +43339,7 @@
       var startBtn = null;
       var stopBtn = null;
       var insertBtn = null;
+      var closeBtn = null;
       var chunks = [];
       var interimText = '';
       var lastError = '';
@@ -42748,6 +43374,13 @@
         return finalText || interim;
       }
 
+      /** Moves the words still in progress into the finished transcript. */
+      function commitInterim() {
+        var interim = String(interimText || '').replace(/\s+/g, ' ').trim();
+        if (interim) chunks.push(interim);
+        interimText = '';
+      }
+
       function updatePanel() {
         if (!panel) return;
         var live = previewText();
@@ -42766,6 +43399,7 @@
         var rec = active;
         active = null;
         var was = stateName === 'listening';
+        commitInterim();
         if (rec) {
           try {
             rec.stop();
@@ -42835,7 +43469,7 @@
           active = null;
           stateName = 'idle';
           lastError = message;
-          interimText = '';
+          commitInterim();
           updatePanel();
           ed.notify(message, 'error');
         };
@@ -42844,7 +43478,7 @@
           if (active !== rec) return;
           active = null;
           stateName = 'idle';
-          interimText = '';
+          commitInterim();
           updatePanel();
         };
 
@@ -42922,6 +43556,12 @@
         insertBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
         insertBtn.addEventListener('click', function () { insert(); });
         row.appendChild(insertBtn);
+
+        closeBtn = kit.button('secondary', t('dictationClose'));
+        closeBtn.classList.add('ad-dictation-close');
+        closeBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+        closeBtn.addEventListener('click', function () { close(); });
+        row.appendChild(closeBtn);
         panel.appendChild(row);
 
         statusEl = document.createElement('span');
@@ -42951,11 +43591,12 @@
         startBtn = null;
         stopBtn = null;
         insertBtn = null;
+        closeBtn = null;
         return false;
       }
 
       ed.addCommand({
-        name: 'dictate', group: 'insert', type: 'button', label: 'dictation', icon: 'audio',
+        name: 'dictate', group: 'insert', type: 'button', label: 'dictation', icon: 'microphone',
         active: function () { return !!panel; },
         run: function () { if (panel) close(); else open(); }
       });
@@ -42997,6 +43638,9 @@
  *   build(data, opts)       HTMLTableElement for parsed data, or null
  *   insert(data, opts)      inserts at the caret in one undo step; returns the table or null
  *   importText(text, opts)  parse and insert; returns the table or null
+ *   edit(target?)           opens an existing .ad-data-table for editing; returns true or false
+ *                           (rich, merged or styled tables are refused so their content and
+ *                           extra attributes are not lost)
  *   open()                  opens the import dialog
  */
 (function (AuroraDocs) {
@@ -43009,13 +43653,18 @@
     en: {
       dataTable: 'Data table',
       dataTableTitle: 'Insert data table',
+      dataTableEditTitle: 'Edit data table',
       dataTablePasteLabel: 'Paste CSV or JSON',
       dataTablePasteHint: 'Paste rows here, or choose a CSV or JSON file below.',
       dataTableFileLabel: 'Choose a CSV or JSON file',
       dataTableCaption: 'Caption (optional)',
       dataTableHeader: 'First row is a header',
       dataTableInsert: 'Insert table',
+      dataTableUpdate: 'Save table',
       dataTableInserted: 'Data table inserted',
+      dataTableUpdated: 'Data table updated',
+      dataTableNotFound: 'There is no data table here to edit.',
+      dataTableComplex: 'This table has merged cells, rich content, or extra formatting or attributes. Edit it directly in the document.',
       dataTableEmpty: 'Paste CSV or JSON text, or choose a file.',
       dataTableInvalid: 'That text is not a valid CSV or JSON table.',
       dataTableTooMany: 'The table is limited to %1 rows and %2 columns.',
@@ -43024,13 +43673,18 @@
     de: {
       dataTable: 'Datentabelle',
       dataTableTitle: 'Datentabelle einfügen',
+      dataTableEditTitle: 'Datentabelle bearbeiten',
       dataTablePasteLabel: 'CSV oder JSON einfügen',
       dataTablePasteHint: 'Zeilen hier einfügen oder unten eine CSV- oder JSON-Datei wählen.',
       dataTableFileLabel: 'CSV- oder JSON-Datei wählen',
       dataTableCaption: 'Beschriftung (optional)',
       dataTableHeader: 'Erste Zeile ist eine Kopfzeile',
       dataTableInsert: 'Tabelle einfügen',
+      dataTableUpdate: 'Tabelle speichern',
       dataTableInserted: 'Datentabelle eingefügt',
+      dataTableUpdated: 'Datentabelle aktualisiert',
+      dataTableNotFound: 'Hier gibt es keine Datentabelle zum Bearbeiten.',
+      dataTableComplex: 'Diese Tabelle enthält verbundene Zellen, formatierte Inhalte oder zusätzliche Formatierungen oder Attribute. Bearbeiten Sie sie direkt im Dokument.',
       dataTableEmpty: 'CSV- oder JSON-Text einfügen oder eine Datei wählen.',
       dataTableInvalid: 'Dieser Text ist keine gültige CSV- oder JSON-Tabelle.',
       dataTableTooMany: 'Die Tabelle ist auf %1 Zeilen und %2 Spalten begrenzt.',
@@ -43040,6 +43694,11 @@
 
   function fill(s, a, b) {
     return s.replace('%1', String(a)).replace('%2', String(b));
+  }
+
+  function csvCell(value) {
+    var text = String(value == null ? '' : value);
+    return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
   }
 
   function config(opts) {
@@ -43231,6 +43890,7 @@
         data.rows.forEach(function (cells) { if (cells.length > width) width = cells.length; });
         if (!width && !data.rows.length) return null;
         var table = document.createElement('table');
+        table.className = 'ad-data-table';
         var caption = opts && opts.caption != null ? cleanCell(opts.caption, cfg) : '';
         if (caption) {
           var cap = document.createElement('caption');
@@ -43263,6 +43923,97 @@
         return table;
       }
 
+      function findTable(node) {
+        return AuroraDocs.dialog.at(ed.editable, '.ad-data-table', node);
+      }
+
+      function tableAtCaret() {
+        return AuroraDocs.dialog.atCaret(ed, '.ad-data-table');
+      }
+
+      /** True when an element carries an attribute the plugin's own markup never writes. */
+      function hasExtraAttr(el, allowed) {
+        var attrs = el.attributes;
+        for (var i = 0; i < attrs.length; i++) {
+          var name = attrs[i].name;
+          if (!Object.prototype.hasOwnProperty.call(allowed, name)) return true;
+          if (allowed[name] !== null && attrs[i].value !== allowed[name]) return true;
+        }
+        return false;
+      }
+
+      /** True when flattening the table to CSV would lose structure, formatting or attributes. */
+      function isComplexTable(table) {
+        if (!table || !table.querySelector) return false;
+        if (table.querySelector('tfoot, colgroup, col')) return true;
+        if (table.querySelectorAll('thead tr').length > 1) return true;
+        if (table.querySelectorAll('tbody').length > 1) return true;
+        if (table.querySelectorAll('caption').length > 1) return true;
+        if (table.querySelector('caption *')) return true;
+        if (hasExtraAttr(table, { class: 'ad-data-table' })) return true;
+        var captions = table.querySelectorAll('caption');
+        for (var c = 0; c < captions.length; c++) {
+          if (hasExtraAttr(captions[c], {})) return true;
+        }
+        var groups = table.querySelectorAll('thead, tbody, tr');
+        for (var g = 0; g < groups.length; g++) {
+          if (hasExtraAttr(groups[g], {})) return true;
+        }
+        var headerCells = table.querySelectorAll('thead th');
+        for (var h = 0; h < headerCells.length; h++) {
+          if (hasExtraAttr(headerCells[h], { scope: 'col' })) return true;
+        }
+        var cells = table.querySelectorAll('td, th');
+        for (var i = 0; i < cells.length; i++) {
+          var cell = cells[i];
+          if (cell.children && cell.children.length) return true;
+          if (cell.tagName === 'TH' && !cell.closest('thead')) return true;
+          if (cell.tagName === 'TD' && cell.closest('thead')) return true;
+          if (cell.tagName !== 'TH' && hasExtraAttr(cell, {})) return true;
+          var cs = cell.getAttribute('colspan');
+          var rs = cell.getAttribute('rowspan');
+          if (cs !== null && parseInt(cs, 10) !== 1) return true;
+          if (rs !== null && parseInt(rs, 10) !== 1) return true;
+        }
+        return false;
+      }
+
+      /** Reads the rows, columns, caption and header flag of an existing table. */
+      function tableData(table) {
+        var captionEl = table.querySelector('caption');
+        var caption = captionEl ? captionEl.textContent : '';
+        var headRow = table.querySelector('thead tr');
+        var header = !!headRow;
+        var columns = header ? Array.prototype.map.call(headRow.querySelectorAll('th,td'), function (c) {
+          return c.textContent || '';
+        }) : [];
+        var trs = header ? table.querySelectorAll('tbody tr') : table.querySelectorAll('tr');
+        var rows = Array.prototype.map.call(trs, function (tr) {
+          return Array.prototype.map.call(tr.querySelectorAll('td,th'), function (c) {
+            return c.textContent || '';
+          });
+        });
+        var lines = [];
+        if (header) lines.push(columns.map(csvCell).join(','));
+        rows.forEach(function (row) { lines.push(row.map(csvCell).join(',')); });
+        return { text: lines.join('\n'), caption: caption, header: header };
+      }
+
+      function place(table, oldTable) {
+        if (oldTable && findTable(oldTable) === oldTable && ed.editable.contains(oldTable)) {
+          if (ed._pushHistory) ed._pushHistory();
+          oldTable.parentNode.replaceChild(table, oldTable);
+          ed.afterEdit();
+          ed.notify(t('dataTableUpdated'), 'ok', 1500);
+          return table;
+        }
+        if (ed._restoreRange) ed._restoreRange();
+        ed.insertNode(table);
+        ed.afterEdit();
+        ed.notify(t('dataTableInserted'), 'ok', 1500);
+        return table;
+      }
+
       function insert(data, opts) {
         var parsed = typeof data === 'string' ? parse(data, opts || defaults) : data;
         if (!parsed || parsed.error) {
@@ -43274,19 +44025,31 @@
           ed.notify(t('dataTableInvalid'), 'error');
           return null;
         }
-        if (ed._restoreRange) ed._restoreRange();
-        ed.insertNode(table);
-        ed.afterEdit();
-        ed.notify(t('dataTableInserted'), 'ok', 1500);
-        return table;
+        return place(table, null);
       }
 
       function importText(text, opts) {
         return insert(text, opts);
       }
 
-      ed.registerModal('data-table', function (dlg) {
+      function edit(target) {
+        var table = target ? findTable(target) : tableAtCaret();
+        if (!table) {
+          ed.notify(t('dataTableNotFound'), 'error');
+          return false;
+        }
+        if (isComplexTable(table)) {
+          ed.notify(t('dataTableComplex'), 'error');
+          return false;
+        }
+        ed.openModal('data-table', { title: 'dataTableEditTitle', table: table });
+        return true;
+      }
+
+      ed.registerModal('data-table', function (dlg, opts) {
         var kit = AuroraDocs.dialog;
+        var editing = opts && opts.table ? findTable(opts.table) : null;
+        var initial = editing ? tableData(editing) : null;
         var prefix = 'ad-data-table-' + (++uid);
         var file = document.createElement('input');
         file.type = 'file';
@@ -43295,6 +44058,7 @@
         var paste = document.createElement('textarea');
         paste.rows = 7;
         paste.setAttribute('placeholder', t('dataTablePasteHint'));
+        paste.value = initial ? initial.text : '';
         var hint = kit.hint(t('dataTablePasteHint'));
         hint.id = prefix + '-hint';
         paste.setAttribute('aria-describedby', hint.id);
@@ -43303,8 +44067,13 @@
         error.id = prefix + '-error';
         error.setAttribute('role', 'alert');
         error.hidden = true;
-        var caption = kit.input('text', '', { placeholder: t('dataTableCaption') });
-        var header = kit.checkbox(t('dataTableHeader'), defaults.header);
+        var caption = kit.input('text', initial ? initial.caption : '', { placeholder: t('dataTableCaption') });
+        var header = kit.checkbox(t('dataTableHeader'), initial ? initial.header : defaults.header);
+
+        function parseCurrent() {
+          return parse(paste.value, { header: header.input.checked, delimiter: defaults.delimiter,
+            maxRows: defaults.maxRows, maxColumns: defaults.maxColumns, maxCellLength: defaults.maxCellLength });
+        }
 
         function clearError() {
           error.hidden = true;
@@ -43330,7 +44099,7 @@
         file.addEventListener('change', function () {
           var chosen = file.files && file.files[0];
           if (!chosen) return;
-          chosen.text().then(function (text) {
+          kit.readTextFile(chosen).then(function (text) {
             paste.value = String(text || '');
             clearError();
             kit.focus(paste);
@@ -43340,21 +44109,27 @@
         });
         paste.addEventListener('input', clearError);
 
-        kit.foot(dlg, t('dataTableInsert'), function () {
+        kit.foot(dlg, editing ? t('dataTableUpdate') : t('dataTableInsert'), function () {
           if (!paste.value.trim()) {
             showError(t('dataTableEmpty'));
             kit.focus(paste);
             return;
           }
-          var parsed = parse(paste.value, { header: header.input.checked, delimiter: defaults.delimiter,
-            maxRows: defaults.maxRows, maxColumns: defaults.maxColumns, maxCellLength: defaults.maxCellLength });
+          var parsed = parseCurrent();
           if (parsed.error) {
             showError(messageFor(parsed));
             kit.focus(paste);
             return;
           }
+          var options = { caption: caption.value, header: header.input.checked };
+          var table = build(parsed, options);
+          if (!table) {
+            showError(t('dataTableInvalid'));
+            kit.focus(paste);
+            return;
+          }
           dlg.close();
-          insert(parsed, { caption: caption.value, header: header.input.checked });
+          place(table, editing);
         });
         kit.focus(paste);
       });
@@ -43364,11 +44139,15 @@
         group: 'insert',
         type: 'button',
         label: 'dataTable',
-        icon: 'table',
+        icon: 'data-table',
         run: function () {
-          ed.openModal('data-table', { title: 'dataTableTitle' });
+          var table = tableAtCaret();
+          if (table) edit(table);
+          else ed.openModal('data-table', { title: 'dataTableTitle' });
         }
       });
+
+      AuroraDocs.dialog.dblclick(ed, '.ad-data-table', edit);
 
       return {
         parseCSV: parseCSV,
@@ -43377,6 +44156,7 @@
         build: build,
         insert: insert,
         importText: importText,
+        edit: edit,
         open: function () { ed.openModal('data-table', { title: 'dataTableTitle' }); }
       };
     }
@@ -43404,7 +44184,12 @@
  *
  * The hidden source and geometry spans keep the original image address and the label positions,
  * so the command or a double-click edits the figure in place. The picture is scaled down to at most
- * 800 pixels wide; labels are given as percentages, from 0 to 100.
+ * 800 pixels wide; labels are given as percentages, from 0 to 100. The dialog shows a preview of
+ * the image with numbered pins: click the image to add a pin, drag a pin to move it, use the
+ * arrow keys on a focused pin (Shift moves 5%) and Delete or Backspace to remove it, or edit the
+ * x,y,text list directly. Each pin names its position, and a polite live region announces pins
+ * that are added, moved or removed. Cross-origin http(s) images are loaded with
+ * crossOrigin='anonymous', so their server must send CORS headers or the image cannot be used.
  *
  * Options: none.
  *
@@ -43428,11 +44213,17 @@
       annotateTitle: 'Annotate image',
       annotateEditTitle: 'Edit image annotations',
       annotateSrc: 'Image address',
-      annotateSrcHint: 'Use an image address, a relative path or a data URL.',
+      annotateSrcHint: 'Use an image address, a relative path or a data URL. Remote images must allow CORS.',
       annotateAlt: 'Alternative text',
       annotateAltHint: 'Say what the picture shows for readers who cannot see it.',
       annotateLabels: 'Labels',
-      annotateLabelsHint: 'One label per line as x,y,text with x and y from 0 to 100. For example: 50,40,Engine.',
+      annotateLabelsHint: 'One label per line as x,y,text with x and y from 0 to 100. For example: 50,40,Engine. Click the image to add a pin, drag a pin to move it, or focus a pin and use the arrow keys (Shift moves 5%). Press Delete to remove a pin.',
+      annotateNewLabel: 'Label %1',
+      annotatePinLabel: 'Label %1: %2',
+      annotatePinPosition: 'at %1%, %2%',
+      annotatePinMoved: 'Label %1: %2 moved to %3%, %4%.',
+      annotatePinAdded: 'Label %1: %2 added at %3%, %4%.',
+      annotatePinRemoved: 'Label %1: %2 removed.',
       annotateCaption: 'Caption (optional)',
       annotateInsert: 'Insert annotations',
       annotateUpdate: 'Save annotations',
@@ -43450,11 +44241,17 @@
       annotateTitle: 'Bild beschriften',
       annotateEditTitle: 'Bildbeschriftungen bearbeiten',
       annotateSrc: 'Bildadresse',
-      annotateSrcHint: 'Verwenden Sie eine Bildadresse, einen relativen Pfad oder eine Daten-URL.',
+      annotateSrcHint: 'Verwenden Sie eine Bildadresse, einen relativen Pfad oder eine Daten-URL. Bilder von anderen Servern müssen CORS erlauben.',
       annotateAlt: 'Alternativtext',
       annotateAltHint: 'Beschreiben Sie, was das Bild zeigt, für Leser, die es nicht sehen können.',
       annotateLabels: 'Beschriftungen',
-      annotateLabelsHint: 'Eine Beschriftung pro Zeile als x,y,Text mit x und y von 0 bis 100. Zum Beispiel: 50,40,Motor.',
+      annotateLabelsHint: 'Eine Beschriftung pro Zeile als x,y,Text mit x und y von 0 bis 100. Zum Beispiel: 50,40,Motor. Klicken Sie auf das Bild, um eine Beschriftung hinzuzufügen, ziehen Sie eine Beschriftung, oder wählen Sie eine Beschriftung und verwenden Sie die Pfeiltasten (Umschalt verschiebt um 5 %). Drücken Sie Entf, um eine Beschriftung zu entfernen.',
+      annotateNewLabel: 'Beschriftung %1',
+      annotatePinLabel: 'Beschriftung %1: %2',
+      annotatePinPosition: 'bei %1 %, %2 %',
+      annotatePinMoved: 'Beschriftung %1: %2 verschoben auf %3 %, %4 %.',
+      annotatePinAdded: 'Beschriftung %1: %2 hinzugefügt bei %3 %, %4 %.',
+      annotatePinRemoved: 'Beschriftung %1: %2 entfernt.',
       annotateCaption: 'Bildunterschrift (optional)',
       annotateInsert: 'Beschriftungen einfügen',
       annotateUpdate: 'Beschriftungen speichern',
@@ -43525,9 +44322,19 @@
     return out;
   }
 
+  function needsCors(src) {
+    if (!/^https?:\/\//i.test(src)) return false;
+    try {
+      return new URL(src, window.location.href).origin !== window.location.origin;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function loadImage(src) {
     return new Promise(function (resolve) {
       var image = new Image();
+      if (needsCors(src)) image.crossOrigin = 'anonymous';
       image.onload = function () { resolve(image); };
       image.onerror = function () { resolve(null); };
       try {
@@ -43757,13 +44564,207 @@
         }).join('\n');
         var caption = kit.input('text', initial.caption, { 'aria-label': t('annotateCaption') });
 
+        var previewWrap = document.createElement('div');
+        previewWrap.className = 'ad-annotate-preview';
+        previewWrap.setAttribute('style', 'position:relative;display:none;max-width:100%;margin:6px 0;line-height:0;user-select:none;touch-action:none;');
+        var previewImg = document.createElement('img');
+        previewImg.className = 'ad-annotate-preview-img';
+        previewImg.setAttribute('alt', '');
+        previewImg.setAttribute('style', 'display:block;max-width:100%;max-height:220px;width:auto;height:auto;');
+        previewImg.hidden = true;
+        var pinLayer = document.createElement('div');
+        pinLayer.className = 'ad-annotate-pins';
+        pinLayer.setAttribute('style', 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;');
+        previewWrap.appendChild(previewImg);
+        previewWrap.appendChild(pinLayer);
+        var liveEl = document.createElement('p');
+        liveEl.className = 'ad-annotate-live';
+        liveEl.setAttribute('role', 'status');
+        liveEl.setAttribute('aria-live', 'polite');
+        liveEl.setAttribute('aria-atomic', 'true');
+        liveEl.setAttribute('style', 'position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0;');
+
         api.body.appendChild(kit.field(t('annotateSrc'), src));
         api.body.appendChild(kit.hint(t('annotateSrcHint')));
         api.body.appendChild(kit.field(t('annotateAlt'), alt));
         api.body.appendChild(kit.hint(t('annotateAltHint')));
         api.body.appendChild(kit.field(t('annotateLabels'), labels));
         api.body.appendChild(kit.hint(t('annotateLabelsHint')));
+        api.body.appendChild(previewWrap);
         api.body.appendChild(kit.field(t('annotateCaption'), caption));
+        api.body.appendChild(liveEl);
+
+        var currentLabels = parseLabels(labels.value);
+        var previewLoaded = false;
+        var previewSeq = 0;
+        var previewTimer = null;
+
+        function roundCoord(value) {
+          return Math.round(Math.max(0, Math.min(100, value)) * 10) / 10;
+        }
+
+        function labelsText(list) {
+          return list.map(function (label) { return label.x + ',' + label.y + ',' + label.text; }).join('\n');
+        }
+
+        function fillPin(key, label, index) {
+          var values = [String(index + 1), label.text, String(label.x), String(label.y)];
+          return t(key).replace(/%([1-4])/g, function (match, n) { return values[Number(n) - 1]; });
+        }
+
+        function pinDescription(label, index) {
+          return t('annotatePinLabel').replace('%1', String(index + 1)).replace('%2', label.text)
+            + ' ' + t('annotatePinPosition').replace('%1', String(label.x)).replace('%2', String(label.y));
+        }
+
+        function announcePin(key, label, index) {
+          liveEl.textContent = fillPin(key, label, index);
+        }
+
+        function pointFromEvent(e) {
+          var rect = previewImg.getBoundingClientRect();
+          if (!rect.width || !rect.height) return null;
+          return {
+            x: roundCoord(((e.clientX - rect.left) / rect.width) * 100),
+            y: roundCoord(((e.clientY - rect.top) / rect.height) * 100)
+          };
+        }
+
+        function renderPins() {
+          while (pinLayer.firstChild) pinLayer.removeChild(pinLayer.firstChild);
+          if (!previewLoaded) return;
+          currentLabels.forEach(function (label, i) {
+            var pin = document.createElement('button');
+            pin.type = 'button';
+            pin.className = 'ad-annotate-pin';
+            pin.textContent = String(i + 1);
+            pin.setAttribute('style', 'position:absolute;left:' + label.x + '%;top:' + label.y + '%;transform:translate(-50%,-50%);width:24px;height:24px;border-radius:50%;border:2px solid #ffffff;background-color:#c92a2a;color:#ffffff;font:700 12px/20px Arial,sans-serif;padding:0;text-align:center;cursor:grab;pointer-events:auto;');
+            pin.setAttribute('aria-label', pinDescription(label, i));
+            pin.addEventListener('pointerdown', function (e) { beginDrag(e, i); });
+            pin.addEventListener('keydown', function (e) { movePin(e, i); });
+            pin.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); });
+            pinLayer.appendChild(pin);
+          });
+        }
+
+        function movePin(e, index) {
+          var label = currentLabels[index];
+          if (!label) return;
+          var key = e.key;
+          if (key === 'Delete' || key === 'Backspace') {
+            e.preventDefault();
+            e.stopPropagation();
+            var removed = currentLabels.splice(index, 1)[0];
+            labels.value = labelsText(currentLabels);
+            renderPins();
+            if (removed) announcePin('annotatePinRemoved', removed, index);
+            var pins = pinLayer.children;
+            if (!pins.length) labels.focus();
+            else (pins[index] || pins[pins.length - 1]).focus();
+            return;
+          }
+          var step = e.shiftKey ? 5 : 1;
+          var dx = 0;
+          var dy = 0;
+          if (key === 'ArrowLeft') dx = -step;
+          else if (key === 'ArrowRight') dx = step;
+          else if (key === 'ArrowUp') dy = -step;
+          else if (key === 'ArrowDown') dy = step;
+          else return;
+          e.preventDefault();
+          e.stopPropagation();
+          label.x = roundCoord(label.x + dx);
+          label.y = roundCoord(label.y + dy);
+          var pin = pinLayer.children[index];
+          if (pin) {
+            pin.style.left = label.x + '%';
+            pin.style.top = label.y + '%';
+            pin.setAttribute('aria-label', pinDescription(label, index));
+          }
+          labels.value = labelsText(currentLabels);
+          announcePin('annotatePinMoved', label, index);
+        }
+
+        function beginDrag(e, index) {
+          if (e.button !== undefined && e.button !== 0 && e.pointerType !== 'touch') return;
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.currentTarget && typeof e.currentTarget.focus === 'function') e.currentTarget.focus();
+          var pointerId = e.pointerId;
+          var moved = false;
+          function move(ev) {
+            if (pointerId !== undefined && ev.pointerId !== undefined && ev.pointerId !== pointerId) return;
+            var point = pointFromEvent(ev);
+            var label = currentLabels[index];
+            if (!point || !label) return;
+            label.x = point.x;
+            label.y = point.y;
+            moved = true;
+            var pin = pinLayer.children[index];
+            if (pin) {
+              pin.style.left = point.x + '%';
+              pin.style.top = point.y + '%';
+              pin.setAttribute('aria-label', pinDescription(label, index));
+            }
+            labels.value = labelsText(currentLabels);
+          }
+          function end() {
+            document.removeEventListener('pointermove', move);
+            document.removeEventListener('pointerup', end);
+            document.removeEventListener('pointercancel', end);
+            if (moved && currentLabels[index]) announcePin('annotatePinMoved', currentLabels[index], index);
+          }
+          document.addEventListener('pointermove', move);
+          document.addEventListener('pointerup', end);
+          document.addEventListener('pointercancel', end);
+        }
+
+        function loadPreview() {
+          var value = D.trim(src.value);
+          var seq = ++previewSeq;
+          previewLoaded = false;
+          previewWrap.style.display = 'none';
+          previewImg.hidden = true;
+          previewImg.removeAttribute('src');
+          renderPins();
+          if (!value || !allowedSrc(value)) return;
+          loadImage(value).then(function (image) {
+            if (seq !== previewSeq || !image) return;
+            previewImg.src = value;
+            previewImg.hidden = false;
+            previewWrap.style.display = 'inline-block';
+            previewLoaded = true;
+            renderPins();
+          });
+        }
+
+        previewImg.addEventListener('click', function (e) {
+          if (!previewLoaded || currentLabels.length >= MAX_LABELS) return;
+          var point = pointFromEvent(e);
+          if (!point) return;
+          var added = {
+            x: point.x,
+            y: point.y,
+            text: t('annotateNewLabel').replace('%1', String(currentLabels.length + 1))
+          };
+          currentLabels.push(added);
+          labels.value = labelsText(currentLabels);
+          renderPins();
+          announcePin('annotatePinAdded', added, currentLabels.length - 1);
+        });
+
+        labels.addEventListener('input', function () {
+          currentLabels = parseLabels(labels.value);
+          renderPins();
+        });
+        src.addEventListener('input', function () {
+          clearTimeout(previewTimer);
+          previewTimer = setTimeout(loadPreview, 180);
+        });
+        src.addEventListener('change', function () {
+          clearTimeout(previewTimer);
+          loadPreview();
+        });
 
         var submitting = false;
         kit.foot(api, oldFigure ? t('annotateUpdate') : t('annotateInsert'), function () {
@@ -43794,6 +44795,7 @@
             place(figure, oldFigure);
           });
         });
+        loadPreview();
         kit.focus(src);
       });
 
@@ -43804,7 +44806,7 @@
         group: 'insert',
         type: 'button',
         label: 'imageAnnotate',
-        icon: 'image',
+        icon: 'image-annotate',
         run: function () {
           open();
         }
@@ -43826,10 +44828,14 @@
 /* Plugin: audio note. Records a short voice note with the browser microphone and inserts it at the
  * caret as a saved figure with a player, an optional caption and an optional transcript. The
  * recording is stored as a data URL so the saved HTML has no server beside it. Recordings and data
- * URLs larger than about 1.5 MB are refused.
+ * URLs larger than about 1.5 MB are refused. A live capture that reaches the size limit stops
+ * automatically and stays ready to insert. An existing note can be edited: record a replacement or
+ * use a new audio address or file in the edit dialog.
  *
- * Dialog: Record/Stop, Clear, a small player preview, Caption and Transcript fields. Insert is
- * enabled once a recording is ready. The dialog is editor chrome and is never saved.
+ * Dialog: Record/Stop, Clear, a small player preview, Caption and Transcript fields, and an audio
+ * address or file upload field for a note that lives on a server or as a file. A live timer shows
+ * the recording length and warns near the size limit. Insert is enabled once a recording, address
+ * or file is ready. The dialog is editor chrome and is never saved.
  *
  * Saved markup:
  *   <figure class="ad-audio-note">
@@ -43849,6 +44855,7 @@
  *   clear()                   drops the recording and cancels an active one
  *   open()                    opens the record dialog
  *   close()                   closes the dialog, cancels capture and drops the recording
+ *   edit(target?)             opens an existing .ad-audio-note for editing; returns true or false
  *   insert(dataUrl?, opts?)   inserts a figure at the caret; opts: { caption, transcript };
  *                             returns the figure or null
  */
@@ -43858,16 +44865,29 @@
   var MAX_DATA_URL = 1536 * 1024;
   var MAX_CAPTION = 200;
   var MAX_TRANSCRIPT = 5000;
+  var LIMIT_BYTES = Math.floor((MAX_DATA_URL - 128) * 3 / 4);
+  var NEAR_LIMIT_BYTES = Math.floor(LIMIT_BYTES * 0.8);
 
   var strings = {
     en: {
       audioNote: 'Audio note',
       audioTitle: 'Insert audio note',
-      audioHint: 'Record a short voice note with your microphone. The recording is saved as a data URL in the document.',
+      audioEditTitle: 'Edit audio note',
+      audioHint: 'Record a short voice note with your microphone, or use an audio address or file below. A recording is saved as a data URL in the document.',
+      audioEditHint: 'Record a replacement, or change the audio address, file, caption or transcript, then save the audio note.',
+      audioSource: 'Audio address (optional)',
+      audioSourceHint: 'Paste an audio address, or choose an audio file below. A chosen file replaces the address.',
+      audioFile: 'Choose an audio file',
+      audioFileReady: 'Audio file ready. Add a caption or insert it.',
       audioRecord: 'Record',
       audioStop: 'Stop',
       audioClear: 'Clear',
       audioInsert: 'Insert audio note',
+      audioUpdate: 'Save audio note',
+      audioUpdated: 'Audio note updated.',
+      audioNotFound: 'There is no audio note here to edit.',
+      audioNearLimit: 'The recording is near the size limit. Stop soon.',
+      audioLimitReached: 'The size limit was reached. Recording stopped and is ready to insert.',
       audioCaption: 'Caption (optional)',
       audioTranscript: 'Transcript (optional)',
       audioIdle: 'Ready to record.',
@@ -43883,11 +44903,22 @@
     de: {
       audioNote: 'Audionotiz',
       audioTitle: 'Audionotiz einfügen',
-      audioHint: 'Nimm eine kurze Sprachnotiz mit dem Mikrofon auf. Die Aufnahme wird als Daten-URL im Dokument gespeichert.',
+      audioEditTitle: 'Audionotiz bearbeiten',
+      audioHint: 'Nimm eine kurze Sprachnotiz mit dem Mikrofon auf oder verwende unten eine Audio-Adresse oder Datei. Eine Aufnahme wird als Daten-URL im Dokument gespeichert.',
+      audioEditHint: 'Neue Aufnahme erstellen oder Audio-Adresse, Datei, Beschriftung oder Transkript ändern und die Audionotiz speichern.',
+      audioSource: 'Audio-Adresse (optional)',
+      audioSourceHint: 'Audio-Adresse einfügen oder unten eine Audiodatei wählen. Eine gewählte Datei ersetzt die Adresse.',
+      audioFile: 'Audiodatei wählen',
+      audioFileReady: 'Audiodatei fertig. Beschrifte sie oder füge sie ein.',
       audioRecord: 'Aufnehmen',
       audioStop: 'Stopp',
       audioClear: 'Leeren',
       audioInsert: 'Audionotiz einfügen',
+      audioUpdate: 'Audionotiz speichern',
+      audioUpdated: 'Audionotiz aktualisiert.',
+      audioNotFound: 'Hier gibt es keine Audionotiz zum Bearbeiten.',
+      audioNearLimit: 'Die Aufnahme nähert sich der Größenbegrenzung. Bald stoppen.',
+      audioLimitReached: 'Die Größenbegrenzung wurde erreicht. Die Aufnahme wurde gestoppt und ist bereit zum Einfügen.',
       audioCaption: 'Beschriftung (optional)',
       audioTranscript: 'Transkript (optional)',
       audioIdle: 'Bereit zur Aufnahme.',
@@ -43968,6 +44999,56 @@
       var previewEl = null;
       var captionEl = null;
       var transcriptEl = null;
+      var sourceEl = null;
+      var fileEl = null;
+      var timerId = null;
+      var recordStart = 0;
+      var capturedBytes = 0;
+      var lastReadyKey = 'audioReady';
+      var limitReached = false;
+
+      function formatTime(ms) {
+        var total = Math.max(0, Math.floor(ms / 1000));
+        var minutes = Math.floor(total / 60);
+        var seconds = total % 60;
+        return minutes + ':' + (seconds < 10 ? '0' : '') + seconds;
+      }
+
+      function stopTimer() {
+        if (timerId !== null) {
+          clearInterval(timerId);
+          timerId = null;
+        }
+      }
+
+      function startTimer() {
+        stopTimer();
+        recordStart = Date.now();
+        timerId = setInterval(updateUI, 1000);
+      }
+
+      function currentSource() {
+        return (sourceEl ? String(sourceEl.value || '').trim() : '') || recordedDataUrl || '';
+      }
+
+      function findNote(node) {
+        return kit.at(ed.editable, '.ad-audio-note', node);
+      }
+
+      function noteAtCaret() {
+        return kit.atCaret(ed, '.ad-audio-note');
+      }
+
+      function readFigure(figure) {
+        var audio = figure.querySelector('audio');
+        var cap = figure.querySelector('figcaption');
+        var tr = figure.querySelector('.ad-audio-transcript');
+        return {
+          src: audio ? String(audio.getAttribute('src') || '').trim() : '',
+          caption: cap ? clean(cap.textContent, MAX_CAPTION) : '',
+          transcript: tr ? String(tr.textContent || '').trim() : ''
+        };
+      }
 
       function supported() {
         return !!(typeof navigator !== 'undefined' && navigator.mediaDevices
@@ -43994,10 +45075,14 @@
             if (rec.state !== 'inactive' && typeof rec.stop === 'function') rec.stop();
           } catch (e) { /* already stopped */ }
         }
+        stopTimer();
+        recordStart = 0;
+        capturedBytes = 0;
         stopStream(mediaStream);
         mediaStream = null;
         chunks = [];
         stopping = false;
+        limitReached = false;
         if (stopResolve) {
           var resolve = stopResolve;
           stopResolve = null;
@@ -44013,22 +45098,31 @@
 
       function updateUI() {
         var recording = stateName === 'recording';
+        var src = currentSource();
         if (recordBtn) {
           recordBtn.textContent = recording ? t('audioStop') : t('audioRecord');
           recordBtn.disabled = !supported() || stopping;
         }
+        if (sourceEl) sourceEl.disabled = recording || stopping;
+        if (fileEl) fileEl.disabled = recording || stopping;
         if (statusEl) {
-          var key = stateName === 'recording' ? 'audioRecording'
-            : stateName === 'ready' ? 'audioReady'
+          if (recording) {
+            var elapsed = recordStart ? Date.now() - recordStart : 0;
+            var line = t('audioRecording') + ' ' + formatTime(elapsed);
+            if (capturedBytes > 0 && capturedBytes >= NEAR_LIMIT_BYTES) line += ' ' + t('audioNearLimit');
+            statusEl.textContent = line;
+          } else {
+            var key = stateName === 'ready' ? lastReadyKey
               : stateName === 'error' ? lastError : 'audioIdle';
-          if (stateName === 'idle' && !supported()) key = 'audioUnsupported';
-          statusEl.textContent = t(key);
+            if (stateName === 'idle' && !supported()) key = 'audioUnsupported';
+            statusEl.textContent = key ? t(key) : '';
+          }
         }
-        if (insertBtn) insertBtn.disabled = !recordedDataUrl;
-        if (clearBtn) clearBtn.disabled = !recordedDataUrl && !recording;
+        if (insertBtn) insertBtn.disabled = !src;
+        if (clearBtn) clearBtn.disabled = !src && !recording;
         if (previewEl) {
-          if (recordedDataUrl) {
-            if (previewEl.getAttribute('src') !== recordedDataUrl) previewEl.setAttribute('src', recordedDataUrl);
+          if (src) {
+            if (previewEl.getAttribute('src') !== src) previewEl.setAttribute('src', src);
             previewEl.hidden = false;
           } else {
             previewEl.removeAttribute('src');
@@ -44041,10 +45135,16 @@
         stateName = name;
         if (errorKey) lastError = errorKey;
         if (name !== 'error') lastError = 'audioFailed';
+        if (name !== 'recording') stopTimer();
         updateUI();
       }
 
       function finishRecording() {
+        stopTimer();
+        recordStart = 0;
+        capturedBytes = 0;
+        var limitWasHit = limitReached;
+        limitReached = false;
         var mime = (recorder && recorder.mimeType) || (chunks[0] && chunks[0].type) || 'audio/webm';
         var list = chunks;
         chunks = [];
@@ -44078,6 +45178,7 @@
           }
           recordedDataUrl = dataUrl;
           recordedBytes = blob.size;
+          lastReadyKey = limitWasHit ? 'audioLimitReached' : 'audioReady';
           setState('ready');
           if (resolve) resolve({ dataUrl: dataUrl, bytes: blob.size });
         }, function () {
@@ -44086,6 +45187,29 @@
           ed.notify(t('audioFailed'), 'error');
           if (resolve) resolve(null);
         });
+      }
+
+      /** Stops capture when the size limit is reached and keeps the accepted data ready. */
+      function stopAtLimit() {
+        limitReached = true;
+        lastReadyKey = 'audioLimitReached';
+        if (stopping) {
+          updateUI();
+          return;
+        }
+        stopping = true;
+        updateUI();
+        var rec = recorder;
+        if (!rec) {
+          finishRecording();
+          return;
+        }
+        try {
+          if (rec.state !== 'inactive' && typeof rec.stop === 'function') rec.stop();
+          else finishRecording();
+        } catch (e) {
+          finishRecording();
+        }
       }
 
       function start() {
@@ -44116,9 +45240,33 @@
             return false;
           }
           chunks = [];
+          capturedBytes = 0;
+          limitReached = false;
+          if (sourceEl) sourceEl.value = '';
+          if (fileEl) fileEl.value = '';
           stopPromise = new Promise(function (resolve) { stopResolve = resolve; });
           recorder.ondataavailable = function (event) {
-            if (event && event.data && (typeof event.data.size !== 'number' || event.data.size > 0)) chunks.push(event.data);
+            if (limitReached || !event || !event.data) return;
+            var data = event.data;
+            var size = data.size;
+            if (typeof size !== 'number') {
+              if (size > 0) {
+                chunks.push(data);
+                updateUI();
+              }
+              return;
+            }
+            if (size <= 0) return;
+            var room = LIMIT_BYTES - capturedBytes;
+            if (size <= room) {
+              chunks.push(data);
+              capturedBytes += size;
+            } else if (room > 0 && typeof data.slice === 'function') {
+              chunks.push(data.slice(0, room));
+              capturedBytes += room;
+            }
+            updateUI();
+            if (capturedBytes >= LIMIT_BYTES || size > room) stopAtLimit();
           };
           recorder.onstop = finishRecording;
           recorder.onerror = function () {
@@ -44128,7 +45276,7 @@
             ed.notify(t('audioFailed'), 'error');
           };
           try {
-            recorder.start();
+            recorder.start(1000);
           } catch (e) {
             dropCapture();
             clearStored();
@@ -44136,6 +45284,7 @@
             ed.notify(t('audioFailed'), 'error');
             return false;
           }
+          startTimer();
           setState('recording');
           return true;
         }, function () {
@@ -44172,13 +45321,14 @@
         runSeq++;
         dropCapture();
         clearStored();
+        if (sourceEl) sourceEl.value = '';
+        if (fileEl) fileEl.value = '';
+        lastReadyKey = 'audioReady';
         setState('idle');
         return true;
       }
 
-      function insert(dataUrl, opts) {
-        var options = opts && typeof opts === 'object' ? opts : {};
-        var src = dataUrl == null ? recordedDataUrl : String(dataUrl);
+      function figureValue(src, options) {
         if (!src) {
           ed.notify(t('audioEmpty'), 'error');
           return null;
@@ -44206,19 +45356,48 @@
           body.textContent = transcript;
           figure.appendChild(body);
         }
-        ed._restoreRange();
+        return figure;
+      }
+
+      function place(figure, oldFigure) {
+        if (oldFigure && findNote(oldFigure) === oldFigure && ed.editable.contains(oldFigure)) {
+          if (ed._pushHistory) ed._pushHistory();
+          oldFigure.parentNode.replaceChild(figure, oldFigure);
+          ed.afterEdit();
+          ed.notify(t('audioUpdated'), 'ok', 1500);
+          return figure;
+        }
+        if (ed._restoreRange) ed._restoreRange();
         ed.insertNode(figure);
         ed.notify(t('audioAdded'), 'ok', 1500);
         return figure;
+      }
+
+      function insert(dataUrl, opts) {
+        var options = opts && typeof opts === 'object' ? opts : {};
+        var src = dataUrl == null ? recordedDataUrl : String(dataUrl);
+        var figure = figureValue(src, options);
+        return figure ? place(figure, null) : null;
+      }
+
+      function edit(target) {
+        var figure = target ? findNote(target) : noteAtCaret();
+        if (!figure) {
+          ed.notify(t('audioNotFound'), 'error');
+          return false;
+        }
+        return openModalFor(figure);
       }
 
       function reset() {
         runSeq++;
         dropCapture();
         clearStored();
-        stopping = false;
         lastError = 'audioFailed';
         stateName = 'idle';
+        lastReadyKey = 'audioReady';
+        if (sourceEl) sourceEl.value = '';
+        if (fileEl) fileEl.value = '';
         recordBtn = null;
         statusEl = null;
         insertBtn = null;
@@ -44226,6 +45405,8 @@
         previewEl = null;
         captionEl = null;
         transcriptEl = null;
+        sourceEl = null;
+        fileEl = null;
       }
 
       function onModalClose() {
@@ -44234,14 +45415,20 @@
         reset();
       }
 
-      function open() {
+      function openModalFor(figure) {
         if (modalOpen) return true;
-        var api = ed.openModal('audio-note', { title: 'audioTitle', onClose: onModalClose });
+        var api = ed.openModal('audio-note', figure
+          ? { title: 'audioEditTitle', onClose: onModalClose, figure: figure }
+          : { title: 'audioTitle', onClose: onModalClose });
         if (!api) return false;
         modalOpen = true;
         openApi = api;
         updateUI();
         return true;
+      }
+
+      function open() {
+        return openModalFor(null);
       }
 
       function close() {
@@ -44255,8 +45442,12 @@
         return true;
       }
 
-      ed.registerModal('audio-note', function (dlg) {
-        dlg.body.appendChild(kit.hint(t('audioHint')));
+      ed.registerModal('audio-note', function (dlg, opts) {
+        var oldFigure = opts && opts.figure ? findNote(opts.figure) : null;
+        var initial = oldFigure ? readFigure(oldFigure) : null;
+        lastReadyKey = initial ? '' : 'audioReady';
+        stateName = initial ? 'ready' : 'idle';
+        dlg.body.appendChild(kit.hint(t(initial ? 'audioEditHint' : 'audioHint')));
         statusEl = document.createElement('p');
         statusEl.className = 'aurora-field-hint ad-audio-status';
         statusEl.setAttribute('role', 'status');
@@ -44281,29 +45472,80 @@
         previewEl.setAttribute('style', 'display:block;width:100%;margin:6px 0;');
         dlg.body.appendChild(previewEl);
 
-        captionEl = kit.input('text', '', { 'aria-label': t('audioCaption') });
+        captionEl = kit.input('text', initial ? initial.caption : '', { 'aria-label': t('audioCaption') });
         dlg.body.appendChild(kit.field(t('audioCaption'), captionEl));
 
         transcriptEl = document.createElement('textarea');
         transcriptEl.rows = 3;
         transcriptEl.setAttribute('aria-label', t('audioTranscript'));
+        if (initial) transcriptEl.value = initial.transcript;
         dlg.body.appendChild(kit.field(t('audioTranscript'), transcriptEl));
 
-        insertBtn = kit.foot(dlg, t('audioInsert'), function () {
-          if (!recordedDataUrl) {
+        sourceEl = kit.input('text', initial ? initial.src : '', { 'aria-label': t('audioSource'), placeholder: 'https://…' });
+        dlg.body.appendChild(kit.field(t('audioSource'), sourceEl));
+        dlg.body.appendChild(kit.hint(t('audioSourceHint')));
+        sourceEl.addEventListener('input', function () { updateUI(); });
+
+        fileEl = document.createElement('input');
+        fileEl.type = 'file';
+        fileEl.accept = 'audio/*';
+        fileEl.setAttribute('aria-label', t('audioFile'));
+        dlg.body.appendChild(kit.field(t('audioFile'), fileEl));
+        fileEl.addEventListener('change', function () {
+          var chosen = fileEl.files && fileEl.files[0];
+          if (!chosen || stateName === 'recording') return;
+          if (typeof chosen.size === 'number' && chosen.size > LIMIT_BYTES) {
+            ed.notify(t('audioTooLong'), 'error');
+            fileEl.value = '';
+            return;
+          }
+          readBlob(chosen).then(function (dataUrl) {
+            if (!dataUrl || dataUrl.length > MAX_DATA_URL) {
+              ed.notify(t('audioTooLong'), 'error');
+              fileEl.value = '';
+              return;
+            }
+            recordedDataUrl = dataUrl;
+            recordedBytes = typeof chosen.size === 'number' ? chosen.size : 0;
+            if (sourceEl) sourceEl.value = '';
+            lastReadyKey = 'audioFileReady';
+            setState('ready');
+          }, function () {
+            ed.notify(t('audioFailed'), 'error');
+            fileEl.value = '';
+          });
+        });
+
+        insertBtn = kit.foot(dlg, initial ? t('audioUpdate') : t('audioInsert'), function () {
+          var src = currentSource();
+          if (!src) {
             ed.notify(t('audioEmpty'), 'error');
             return;
           }
-          var figure = insert(recordedDataUrl, { caption: captionEl.value, transcript: transcriptEl.value });
-          if (figure) dlg.close();
+          var options = { caption: captionEl.value, transcript: transcriptEl.value };
+          if (initial) {
+            var figure = figureValue(src, options);
+            if (!figure) return;
+            dlg.close();
+            place(figure, oldFigure);
+          } else {
+            var added = insert(src, options);
+            if (added) dlg.close();
+          }
         });
         updateUI();
       });
 
       ed.addCommand({
-        name: 'audioNote', group: 'insert', type: 'button', label: 'audioNote', icon: 'audio',
-        run: function () { open(); }
+        name: 'audioNote', group: 'insert', type: 'button', label: 'audioNote', icon: 'audio-note',
+        run: function () {
+          var figure = noteAtCaret();
+          if (figure) edit(figure);
+          else open();
+        }
       });
+
+      kit.dblclick(ed, '.ad-audio-note', edit);
 
       ed.on('destroy', function () {
         destroyed = true;
@@ -44321,6 +45563,7 @@
         clear: clear,
         open: open,
         close: close,
+        edit: edit,
         insert: insert
       };
     }

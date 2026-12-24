@@ -908,6 +908,7 @@ for (const e of pluginEntries) {
     iconPath: '../../icons/',
     langPath: '../../lang/',
     plugins: [e.name],
+    theme: 'auto',
     initialContent: demo.html || ''
   };
   if (demo.options) demoOptions.pluginOptions = demo.options;

@@ -69,6 +69,21 @@ const BIB_TEXT = [
   '}'
 ].join('\n');
 
+const FIDELITY_BIB = [
+  '@dataset{garcia2024,',
+  '  author = {Garc{\\\'i}a, Jos{\\\'e} and M{\\"u}ller, J{\\"o}rg},',
+  '  year = {2024},',
+  '  title = {Caf{\\\'e} and Stra{\\ss}e},',
+  '  publisher = {Data Press},',
+  '  volume = {2},',
+  '  number = {4},',
+  '  pages = {10--20},',
+  '  edition = {2},',
+  '  address = {Berlin},',
+  '  note = {Open data}',
+  '}'
+].join('\n');
+
 const RIS_TEXT = [
   'TY  - JOUR',
   'AU  - Lovelace, Ada',
@@ -201,6 +216,141 @@ try {
   });
   check('one undo removes all citations from a bulk import',
     undone.sups === 0 && undone.refs === 0 && undone.text === 'Alpha', JSON.stringify(undone));
+
+  // Full BibTeX and RIS metadata survives import, export and import again.
+  const metadata = await p.evaluate(async () => {
+    const ed = window.ed;
+    const api = ed.getPlugin('citations');
+    const bib = [
+      '@article{ada1843,',
+      '  author = {Lovelace, Ada and Babbage, Charles},',
+      '  year = {1843},',
+      '  title = {Notes on the Engine},',
+      '  journal = {Journal of Engines},',
+      '  doi = {10.1000/ada.1843},',
+      '  url = {https://example.org/ada}',
+      '}'
+    ].join('\n');
+    const ris = [
+      'TY  - JOUR',
+      'AU  - Hopper, Grace',
+      'PY  - 1944',
+      'TI  - Mark I',
+      'JO  - Annals of Computing',
+      'DO  - 10.1000/mark.1944',
+      'UR  - https://example.org/mark',
+      'ER  - '
+    ].join('\n');
+    const bibSources = api.parseMany(bib).sources;
+    const risSources = api.parseMany(ris).sources;
+    ed.setHTML('<p>Meta</p>');
+    const para = ed.editable.querySelector('p');
+    const r = document.createRange();
+    r.selectNodeContents(para);
+    r.collapse(false);
+    ed._setSelectionRange(r);
+    const count = api.citeMany(bibSources.concat(risSources));
+    await new Promise((res) => setTimeout(res, 80));
+    const exportBib = api.exportBibTeX();
+    const exportRis = api.exportRIS();
+    const backBib = api.parseMany(exportBib);
+    const backRis = api.parseMany(exportRis);
+    return {
+      count, sources: api.sources().map((s) => s.text),
+      exportBib, exportRis, backBib, backRis
+    };
+  });
+  const expectedSources = [
+    'Lovelace, Ada and Babbage, Charles (1843). Notes on the Engine',
+    'Hopper, Grace (1944). Mark I'
+  ];
+  check('BibTeX export keeps entry type, authors, journal, DOI, URL and year',
+    metadata.exportBib.startsWith('@article{ref1,')
+      && metadata.exportBib.indexOf('@article{ref2,') >= 0
+      && metadata.exportBib.indexOf('author = {Lovelace, Ada and Babbage, Charles}') >= 0
+      && metadata.exportBib.indexOf('journal = {Journal of Engines}') >= 0
+      && metadata.exportBib.indexOf('doi = {10.1000/ada.1843}') >= 0
+      && metadata.exportBib.indexOf('url = {https://example.org/ada}') >= 0
+      && metadata.exportBib.indexOf('year = {1843}') >= 0,
+    JSON.stringify(metadata));
+  check('RIS export keeps the record type, authors, journal, DOI, URL and year',
+    metadata.exportRis.startsWith('TY  - JOUR')
+      && metadata.exportRis.indexOf('AU  - Lovelace, Ada') >= 0
+      && metadata.exportRis.indexOf('AU  - Babbage, Charles') >= 0
+      && metadata.exportRis.indexOf('JO  - Journal of Engines') >= 0
+      && metadata.exportRis.indexOf('DO  - 10.1000/ada.1843') >= 0
+      && metadata.exportRis.indexOf('UR  - https://example.org/ada') >= 0
+      && metadata.exportRis.indexOf('JO  - Annals of Computing') >= 0,
+    JSON.stringify(metadata));
+  check('BibTeX and RIS metadata round-trip through parseMany',
+    metadata.count === 2 && JSON.stringify(metadata.sources) === JSON.stringify(expectedSources)
+      && metadata.backBib && JSON.stringify(metadata.backBib.sources) === JSON.stringify(expectedSources)
+      && metadata.backRis && JSON.stringify(metadata.backRis.sources) === JSON.stringify(expectedSources),
+    JSON.stringify(metadata));
+
+  // Unknown entry types, extra fields and common LaTeX accents survive import and export.
+  const fidelity = await p.evaluate(async (bibText) => {
+    const ed = window.ed;
+    const api = ed.getPlugin('citations');
+    const found = api.parseMany(bibText);
+    ed.setHTML('<p>Fidelity</p>');
+    const para = ed.editable.querySelector('p');
+    const r = document.createRange();
+    r.selectNodeContents(para);
+    r.collapse(false);
+    ed._setSelectionRange(r);
+    const count = api.citeMany(found.sources);
+    await new Promise((res) => setTimeout(res, 80));
+    const exportBib = api.exportBibTeX();
+    const exportRis = api.exportRIS();
+    const backBib = api.parseMany(exportBib);
+    const backRis = api.parseMany(exportRis);
+    return { count, sources: found.sources, exportBib, exportRis, backBib, backRis };
+  }, FIDELITY_BIB);
+  check('BibTeX unknown type, extra fields and accents import and export faithfully',
+    fidelity.sources[0] === 'Garcia, Jose and Muller, Jorg (2024). Cafe and Strasse'
+      && fidelity.exportBib.startsWith('@dataset{ref1,')
+      && fidelity.exportBib.includes('publisher = {Data Press}')
+      && fidelity.exportBib.includes('volume = {2}')
+      && fidelity.exportBib.includes('number = {4}')
+      && fidelity.exportBib.includes('pages = {10--20}')
+      && fidelity.exportBib.includes('edition = {2}')
+      && fidelity.exportBib.includes('address = {Berlin}')
+      && fidelity.exportBib.includes('note = {Open data}')
+      && fidelity.backBib && fidelity.backBib.sources[0] === fidelity.sources[0],
+    JSON.stringify(fidelity));
+  check('RIS export maps common types and carries the extra fields',
+    fidelity.exportRis.startsWith('TY  - DATA')
+      && fidelity.exportRis.includes('VL  - 2')
+      && fidelity.exportRis.includes('IS  - 4')
+      && fidelity.exportRis.includes('SP  - 10') && fidelity.exportRis.includes('EP  - 20')
+      && fidelity.exportRis.includes('PB  - Data Press')
+      && fidelity.exportRis.includes('ET  - 2')
+      && fidelity.exportRis.includes('CY  - Berlin')
+      && fidelity.exportRis.includes('N1  - Open data')
+      && fidelity.backRis && fidelity.backRis.sources[0] === fidelity.sources[0],
+    JSON.stringify(fidelity));
+  const unknownTypes = await p.evaluate(async () => {
+    const ed = window.ed;
+    const api = ed.getPlugin('citations');
+    const bibSources = api.parseBibTeX('@customtype{x, author = {Doe, Jane}, year = {2020}, title = {Odd entry}}');
+    const ris = api.parseMany('TY  - FOOB\nAU  - Roe, Jane\nPY  - 2021\nTI  - Odd RIS\nER  - ');
+    ed.setHTML('<p>Odd types</p>');
+    const para = ed.editable.querySelector('p');
+    const r = document.createRange();
+    r.selectNodeContents(para);
+    r.collapse(false);
+    ed._setSelectionRange(r);
+    api.citeMany(bibSources.concat(ris.sources));
+    await new Promise((res) => setTimeout(res, 80));
+    return { sources: api.sources().map((s) => s.text), bib: api.exportBibTeX(), ris: api.exportRIS() };
+  });
+  check('unknown BibTeX and RIS types round-trip without becoming misc/GEN',
+    unknownTypes.sources.length === 2
+      && unknownTypes.bib.startsWith('@customtype{ref1,')
+      && unknownTypes.ris.includes('TY  - FOOB')
+      && unknownTypes.ris.includes('TY  - GEN'),
+    JSON.stringify(unknownTypes));
 
   const cited = await p.evaluate(async () => {
     const ed = window.ed;
@@ -358,6 +508,172 @@ try {
     fileCheck.dlgOpen === false && fileCheck.sups === 2 && fileCheck.items === 2
       && JSON.stringify(fileCheck.titles) === JSON.stringify(RIS_SOURCES),
     JSON.stringify(fileCheck));
+
+  // Citation metadata survives a reload through localStorage, and malformed saved data is
+  // ignored without breaking editing or export.
+  const STORAGE_KEY = 'auroradocs:citations:citations-bulk';
+  const PERSIST_BIB = [
+    '@inproceedings{turing1950,',
+    '  author = {Turing, Alan},',
+    '  year = {1950},',
+    '  title = {Computing Machinery},',
+    '  booktitle = {Mind},',
+    '  doi = {10.1000/turing},',
+    '  url = {https://example.org/turing}',
+    '}'
+  ].join('\n');
+  const persisted = await p.evaluate(async ({ bibText, key }) => {
+    const ed = window.ed;
+    const api = ed.getPlugin('citations');
+    localStorage.removeItem(key);
+    const found = api.parseMany(bibText);
+    ed.setHTML('<p>Persist</p>');
+    const para = ed.editable.querySelector('p');
+    const r = document.createRange();
+    r.selectNodeContents(para);
+    r.collapse(false);
+    ed._setSelectionRange(r);
+    api.cite(found.sources[0]);
+    await new Promise((res) => setTimeout(res, 60));
+    const raw = localStorage.getItem(key);
+    return { source: found.sources[0], raw };
+  }, { bibText: PERSIST_BIB, key: STORAGE_KEY });
+  check('imported citation metadata is saved to localStorage in a versioned shape',
+    persisted.source === 'Turing, Alan (1950). Computing Machinery'
+      && typeof persisted.raw === 'string' && persisted.raw.indexOf('10.1000/turing') >= 0
+      && (() => { try { const parsed = JSON.parse(persisted.raw); return parsed.v === 1 && parsed.entries && typeof parsed.entries === 'object'; } catch (e) { return false; } })(),
+    JSON.stringify(persisted));
+
+  await p.reload({ waitUntil: 'load' });
+  await p.waitForFunction(() => window.ready && window.ed && window.ed.getPlugin, null, { timeout: 15000 });
+  const afterReload = await p.evaluate(async (source) => {
+    const ed = window.ed;
+    const api = ed.getPlugin('citations');
+    const para = ed.editable.querySelector('p');
+    const r = document.createRange();
+    r.selectNodeContents(para);
+    r.collapse(false);
+    ed._setSelectionRange(r);
+    api.cite(source);
+    await new Promise((res) => setTimeout(res, 60));
+    return {
+      sources: api.sources().map((s) => s.text),
+      bib: api.exportBibTeX(),
+      ris: api.exportRIS()
+    };
+  }, persisted.source);
+  check('reloaded citations export full BibTeX metadata from storage',
+    JSON.stringify(afterReload.sources) === JSON.stringify([persisted.source])
+      && afterReload.bib.startsWith('@inproceedings{ref1,')
+      && afterReload.bib.indexOf('author = {Turing, Alan}') >= 0
+      && afterReload.bib.indexOf('year = {1950}') >= 0
+      && afterReload.bib.indexOf('journal = {Mind}') >= 0
+      && afterReload.bib.indexOf('doi = {10.1000/turing}') >= 0
+      && afterReload.bib.indexOf('url = {https://example.org/turing}') >= 0,
+    JSON.stringify(afterReload));
+  check('reloaded citations export full RIS metadata from storage',
+    afterReload.ris.startsWith('TY  - CONF')
+      && afterReload.ris.indexOf('AU  - Turing, Alan') >= 0
+      && afterReload.ris.indexOf('PY  - 1950') >= 0
+      && afterReload.ris.indexOf('JO  - Mind') >= 0
+      && afterReload.ris.indexOf('DO  - 10.1000/turing') >= 0
+      && afterReload.ris.indexOf('UR  - https://example.org/turing') >= 0,
+    JSON.stringify(afterReload));
+
+  await p.evaluate((key) => {
+    localStorage.setItem(key, JSON.stringify({
+      'Valid, A (2001). Title': {
+        type: 'article', authors: ['Valid, A', 7], year: '2001', title: 'Title', journal: 'Journal X'
+      },
+      'Broken': 5
+    }));
+  }, STORAGE_KEY);
+  await p.reload({ waitUntil: 'load' });
+  await p.waitForFunction(() => window.ready && window.ed && window.ed.getPlugin, null, { timeout: 15000 });
+  const validated = await p.evaluate(async (source) => {
+    const ed = window.ed;
+    const api = ed.getPlugin('citations');
+    const para = ed.editable.querySelector('p');
+    const r = document.createRange();
+    r.selectNodeContents(para);
+    r.collapse(false);
+    ed._setSelectionRange(r);
+    const cited = api.cite(source);
+    await new Promise((res) => setTimeout(res, 60));
+    return { cited, bib: api.exportBibTeX() };
+  }, 'Valid, A (2001). Title');
+  check('valid stored records load while malformed records are ignored',
+    validated.cited === true && validated.bib.indexOf('journal = {Journal X}') >= 0,
+    JSON.stringify(validated));
+
+  await p.evaluate((key) => localStorage.setItem(key, '{not json'), STORAGE_KEY);
+  await p.reload({ waitUntil: 'load' });
+  await p.waitForFunction(() => window.ready && window.ed && window.ed.getPlugin, null, { timeout: 15000 });
+  const badStorage = await p.evaluate(async () => {
+    const ed = window.ed;
+    const api = ed.getPlugin('citations');
+    const para = ed.editable.querySelector('p');
+    const r = document.createRange();
+    r.selectNodeContents(para);
+    r.collapse(false);
+    ed._setSelectionRange(r);
+    const cited = api.cite('https://example.org/after-bad-storage');
+    localStorage.removeItem('auroradocs:citations:citations-bulk');
+    return { cited, sups: ed.editable.querySelectorAll('sup.ad-cite').length };
+  });
+  check('invalid stored JSON does not break citation editing',
+    badStorage.cited === true && badStorage.sups === 1, JSON.stringify(badStorage));
+
+  // An unknown storage version is ignored, and a quota error while saving does not break editing.
+  await p.evaluate((key) => {
+    localStorage.setItem(key, JSON.stringify({ v: 2, entries: {
+      'Future, A (2030). Entry': { type: 'article', authors: ['Future, A'], year: '2030', title: 'Entry', journal: 'Future Journal' }
+    } }));
+  }, STORAGE_KEY);
+  await p.reload({ waitUntil: 'load' });
+  await p.waitForFunction(() => window.ready && window.ed && window.ed.getPlugin, null, { timeout: 15000 });
+  const unknownVersion = await p.evaluate(async () => {
+    const ed = window.ed;
+    const api = ed.getPlugin('citations');
+    const para = ed.editable.querySelector('p');
+    const r = document.createRange();
+    r.selectNodeContents(para);
+    r.collapse(false);
+    ed._setSelectionRange(r);
+    const cited = api.cite('Future, A (2030). Entry');
+    await new Promise((res) => setTimeout(res, 60));
+    return { cited, bib: api.exportBibTeX() };
+  });
+  check('an unknown storage version is ignored and editing still works',
+    unknownVersion.cited === true && unknownVersion.bib.indexOf('Future Journal') < 0,
+    JSON.stringify(unknownVersion));
+
+  const quota = await p.evaluate(async () => {
+    const ed = window.ed;
+    const api = ed.getPlugin('citations');
+    const found = api.parseMany('@article{quota2024, author = {Quota, Ada}, year = {2024}, title = {Full store}, journal = {Quota Journal}}');
+    const realSet = Storage.prototype.setItem;
+    Storage.prototype.setItem = function () { throw new DOMException('Quota exceeded', 'QuotaExceededError'); };
+    let threw = false;
+    try {
+      ed.setHTML('<p>Quota</p>');
+      const para = ed.editable.querySelector('p');
+      const r = document.createRange();
+      r.selectNodeContents(para);
+      r.collapse(false);
+      ed._setSelectionRange(r);
+      var cited = api.citeMany(found.sources);
+      await new Promise((res) => setTimeout(res, 60));
+    } catch (e) {
+      threw = true;
+    } finally {
+      Storage.prototype.setItem = realSet;
+    }
+    return { threw, cited: typeof cited === 'undefined' ? -1 : cited, bib: api.exportBibTeX(), sups: ed.editable.querySelectorAll('sup.ad-cite').length };
+  });
+  check('a localStorage quota error is ignored without breaking editing or export',
+    quota.threw === false && quota.cited === 1 && quota.sups === 1 && quota.bib.indexOf('journal = {Quota Journal}') >= 0,
+    JSON.stringify(quota));
 
   check('no page errors', errs.length === 0, errs.join(' | '));
   console.log(ok + '/' + total + ' citation bulk checks pass');

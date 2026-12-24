@@ -78,11 +78,13 @@ try {
       line: !!(box && box.querySelector('.ad-signoff-line')),
       img: !!(box && box.querySelector('.ad-signoff-signature')),
       savedImg: /<img[^>]+ad-signoff-signature/.test(saved),
-      cleanImg: /<img[^>]+ad-signoff-signature/.test(clean)
+      cleanImg: /<img[^>]+ad-signoff-signature/.test(clean),
+      stamp: !!(box && box.querySelector('.ad-signoff-signed-at'))
     };
   });
-  check('a sign-off without a signature keeps the existing markup and line',
-    plain.exists && plain.line && !plain.img && !plain.savedImg && !plain.cleanImg, JSON.stringify(plain));
+  check('a sign-off without a signature keeps the existing markup, line and no timestamp',
+    plain.exists && plain.line && !plain.img && !plain.savedImg && !plain.cleanImg
+      && !plain.stamp, JSON.stringify(plain));
 
   const signed = await p.evaluate((dataUrl) => {
     const ed = window.ed;
@@ -90,11 +92,14 @@ try {
     ed.setHTML('<p>Signed.</p>');
     const box = api.insert({ name: 'Ada Lovelace', role: 'Lead engineer', date: '2026-12-21', note: 'Signed.', signature: dataUrl });
     const img = box && box.querySelector('.ad-signoff-signature');
+    const stamp = box && box.querySelector('.ad-signoff-signed-at');
+    const autoAt = stamp ? stamp.getAttribute('datetime') : '';
     const saved = ed.getHTML();
     const clean = AuroraDocs.sanitize(saved);
     ed.setHTML(clean);
     const live = ed.editable.querySelector('.ad-signoff');
     const roundImg = live && live.querySelector('.ad-signoff-signature');
+    const roundStamp = live && live.querySelector('.ad-signoff-signed-at');
     return {
       box: !!box,
       line: !!(box && box.querySelector('.ad-signoff-line')),
@@ -105,16 +110,117 @@ try {
       clean: /<img[^>]+class="ad-signoff-signature"[^>]+src="data:image\/png;base64,/.test(clean),
       roundSrc: roundImg && roundImg.getAttribute('src') === dataUrl,
       roundAlt: roundImg && roundImg.getAttribute('alt'),
-      roundClass: roundImg && roundImg.className
+      roundClass: roundImg && roundImg.className,
+      stamp: !!stamp, autoAt,
+      autoValid: !!autoAt && !isNaN(new Date(autoAt).getTime()),
+      stampText: stamp ? stamp.textContent : '',
+      cleanStamp: /<time[^>]+class="ad-signoff-signed-at"[^>]+datetime="[^"]+"/.test(clean),
+      roundSignedAt: roundStamp ? roundStamp.getAttribute('datetime') : ''
     };
   }, TINY_PNG);
   check('a signature image sits above the line with descriptive alt text',
     signed.box && signed.line && signed.srcOk && signed.alt === 'Signature of Ada Lovelace'
       && /max-width:\s*240px/.test(signed.style || '') && signed.beforeLine,
     JSON.stringify(signed));
-  check('the signature image survives saving, sanitising and loading again',
-    signed.clean && signed.roundSrc && signed.roundAlt === 'Signature of Ada Lovelace' && signed.roundClass === 'ad-signoff-signature',
+  check('a signed block gets an ISO timestamp',
+    signed.stamp && signed.autoValid && signed.autoAt
+      && /Signed at /.test(signed.stampText || ''),
     JSON.stringify(signed));
+  check('the signature image and timestamp survive saving, sanitising and loading again',
+    signed.clean && signed.roundSrc && signed.roundAlt === 'Signature of Ada Lovelace'
+      && signed.roundClass === 'ad-signoff-signature'
+      && signed.cleanStamp && signed.roundSignedAt === signed.autoAt,
+    JSON.stringify(signed));
+
+  const explicit = await p.evaluate((dataUrl) => {
+    const ed = window.ed;
+    const api = ed.getPlugin('sign-off');
+    ed.setHTML('<p>Fixed.</p>');
+    const box = api.insert({ name: 'Fixed', signature: dataUrl, signedAt: '2026-12-23T10:00:00.000Z' });
+    const stamp = box && box.querySelector('.ad-signoff-signed-at');
+    const invalid = api.insert({ name: 'Bad time', signature: dataUrl, signedAt: 'not a time' });
+    return {
+      stamp: stamp ? stamp.getAttribute('datetime') : '',
+      invalid: invalid,
+      count: ed.editable.querySelectorAll('.ad-signoff').length
+    };
+  }, TINY_PNG);
+  check('an explicit ISO signedAt is kept and an invalid time is refused',
+    explicit.stamp === '2026-12-23T10:00:00.000Z'
+      && explicit.invalid === null && explicit.count === 1,
+    JSON.stringify(explicit));
+
+  const localized = await p.evaluate(async (dataUrl) => {
+    const ed = window.ed;
+    const api = ed.getPlugin('sign-off');
+    ed.setHTML('<p>Localized.</p>');
+    const box = api.insert({ name: 'Localized', signature: dataUrl, signedAt: '2026-12-23T12:30:45+02:00' });
+    const stamp = box && box.querySelector('.ad-signoff-signed-at');
+    const iso = stamp ? stamp.getAttribute('datetime') : '';
+    const expectedEn = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+      .format(new Date('2026-12-23T10:30:45.000Z'));
+
+    const host = document.createElement('div');
+    host.id = 'signoff-de-host';
+    document.body.appendChild(host);
+    const de = await AuroraDocs.create(host, {
+      id: 'signoff-de', iconPath: '/icons/', langPath: '/lang/', lang: 'de',
+      plugins: ['sign-off'], initialContent: '<p>Deutsch</p>', title: 'Unterschrift'
+    });
+    await de.ready();
+    const deBox = de.getPlugin('sign-off').insert({
+      name: 'Deutsch', signature: dataUrl, signedAt: '2026-12-23T12:30:45+02:00'
+    });
+    const deStamp = deBox && deBox.querySelector('.ad-signoff-signed-at');
+    const expectedDe = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' })
+      .format(new Date('2026-12-23T10:30:45.000Z'));
+    const result = {
+      iso,
+      enText: stamp ? stamp.textContent : '',
+      expectedEn,
+      deIso: deStamp ? deStamp.getAttribute('datetime') : '',
+      deText: deStamp ? deStamp.textContent : '',
+      expectedDe
+    };
+    de.destroy();
+    host.remove();
+    return result;
+  }, TINY_PNG);
+  check('signedAt is normalized to ISO, shown in the editor language and datetime stays ISO',
+    localized.iso === '2026-12-23T10:30:45.000Z'
+      && localized.enText === 'Signed at ' + localized.expectedEn
+      && localized.deIso === '2026-12-23T10:30:45.000Z'
+      && localized.deText === 'Unterschrieben am ' + localized.expectedDe,
+    JSON.stringify(localized));
+
+  const invalidStamps = await p.evaluate((dataUrl) => {
+    const ed = window.ed;
+    const api = ed.getPlugin('sign-off');
+    ed.setHTML('<p>Invalid stamps.</p>');
+    const notices = [];
+    const notify = ed.notify.bind(ed);
+    ed.notify = function (message, kind) { notices.push({ message: String(message), kind: kind }); return notify(message, kind); };
+    const values = [
+      '2026-12-23',
+      '2026-12-23T10:00:00',
+      '2025-02-29T10:00:00Z',
+      '2026-12-23T24:00:00Z',
+      '2026-12-23T10:00:00+0200',
+      'not a time'
+    ];
+    const results = values.map((signedAt) => api.insert({ name: 'Bad time', signature: dataUrl, signedAt: signedAt }));
+    ed.notify = notify;
+    return {
+      allRefused: results.every((v) => v === null),
+      count: ed.editable.querySelectorAll('.ad-signoff').length,
+      expected: values.length,
+      notices: notices.filter((n) => n.kind === 'error' && /signed-at time is not valid/i.test(n.message)).length
+    };
+  }, TINY_PNG);
+  check('date-only, timezone-less, non-ISO and out-of-range timestamps are refused with a notice',
+    invalidStamps.allRefused && invalidStamps.count === 0
+      && invalidStamps.notices === invalidStamps.expected,
+    JSON.stringify(invalidStamps));
 
   const bad = await p.evaluate(() => {
     const ed = window.ed;
@@ -215,6 +321,8 @@ try {
     ed.setHTML('<p>Preserve.</p>');
     const api = ed.getPlugin('sign-off');
     const box = api.insert({ name: 'Keep Name', signature: dataUrl });
+    const stampBefore = box.querySelector('.ad-signoff-signed-at')
+      ? box.querySelector('.ad-signoff-signed-at').getAttribute('datetime') : '';
     await wait(60);
     const opened = api.edit(box);
     await wait(80);
@@ -226,20 +334,57 @@ try {
     await wait(550);
     const live = ed.editable.querySelector('.ad-signoff');
     const img = live && live.querySelector('.ad-signoff-signature');
+    const stampAfter = live && live.querySelector('.ad-signoff-signed-at')
+      ? live.querySelector('.ad-signoff-signed-at').getAttribute('datetime') : '';
     return {
       opened,
       name: live && live.querySelector('.ad-signoff-name') && live.querySelector('.ad-signoff-name').textContent,
       img: !!img,
       src: img && img.getAttribute('src') && img.getAttribute('src').slice(0, 22),
       alt: img && img.getAttribute('alt'),
+      stampBefore, stampAfter,
       boxes: ed.editable.querySelectorAll('.ad-signoff').length,
       dialogClosed: !document.querySelector('.aurora-dialog-box')
     };
   }, TINY_PNG);
-  check('editing a signed block keeps its signature image when the name changes',
+  check('editing a signed block keeps its signature image and timestamp when the name changes',
     preserved.opened && preserved.name === 'Kept Name' && preserved.img && preserved.src === 'data:image/png;base64,'
-      && preserved.alt === 'Signature of Kept Name' && preserved.boxes === 1 && preserved.dialogClosed,
+      && preserved.alt === 'Signature of Kept Name' && preserved.boxes === 1 && preserved.dialogClosed
+      && !!preserved.stampBefore && preserved.stampAfter === preserved.stampBefore,
     JSON.stringify(preserved));
+
+  const legacy = await p.evaluate(async (dataUrl) => {
+    const ed = window.ed;
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    ed.setHTML('<p>Legacy.</p><div class="ad-signoff">'
+      + '<img class="ad-signoff-signature" src="' + dataUrl + '" alt="Signature of Old Signer">'
+      + '<div class="ad-signoff-line"></div><p class="ad-signoff-name">Old Signer</p></div>');
+    const box = ed.editable.querySelector('.ad-signoff');
+    const api = ed.getPlugin('sign-off');
+    const before = { stamp: !!box.querySelector('.ad-signoff-signed-at') };
+    const opened = api.edit(box);
+    await wait(80);
+    const dlg = document.querySelector('.aurora-dialog-box');
+    const name = dlg && dlg.querySelector('input[aria-label="Name"]');
+    if (name) name.value = 'Renamed Signer';
+    const primary = dlg && dlg.querySelector('.aurora-primary');
+    if (primary) primary.click();
+    await wait(550);
+    const live = ed.editable.querySelector('.ad-signoff');
+    return {
+      opened, before,
+      name: live && live.querySelector('.ad-signoff-name') && live.querySelector('.ad-signoff-name').textContent,
+      img: !!(live && live.querySelector('.ad-signoff-signature')),
+      stamp: !!(live && live.querySelector('.ad-signoff-signed-at')),
+      savedStamp: /ad-signoff-signed-at/.test(ed.getHTML()),
+      boxes: ed.editable.querySelectorAll('.ad-signoff').length
+    };
+  }, TINY_PNG);
+  check('editing a legacy signed block with no timestamp keeps no timestamp',
+    legacy.opened && legacy.before.stamp === false
+      && legacy.name === 'Renamed Signer' && legacy.img && !legacy.stamp && !legacy.savedStamp
+      && legacy.boxes === 1,
+    JSON.stringify(legacy));
 
   const cleared = await p.evaluate(async (dataUrl) => {
     const ed = window.ed;
@@ -263,11 +408,14 @@ try {
       line: !!(live && live.querySelector('.ad-signoff-line')),
       img: !!(live && live.querySelector('.ad-signoff-signature')),
       savedImg: /ad-signoff-signature/.test(ed.getHTML()),
+      stamp: !!(live && live.querySelector('.ad-signoff-signed-at')),
+      savedStamp: /ad-signoff-signed-at/.test(ed.getHTML()),
       dialogClosed: !document.querySelector('.aurora-dialog-box')
     };
   }, TINY_PNG);
-  check('clearing the signature removes the image and keeps the signature line',
-    !cleared.error && cleared.box && cleared.line && !cleared.img && !cleared.savedImg && cleared.dialogClosed,
+  check('clearing the signature removes the image and timestamp but keeps the signature line',
+    !cleared.error && cleared.box && cleared.line && !cleared.img && !cleared.savedImg
+      && !cleared.stamp && !cleared.savedStamp && cleared.dialogClosed,
     JSON.stringify(cleared));
 
   check('no page errors', errs.length === 0, errs.join(' | '));

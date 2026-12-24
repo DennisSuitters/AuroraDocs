@@ -25,10 +25,21 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  * put in the source field for the author to edit. A BibTeX entry with a `date` field but no
  * `year` takes the year of the date. Bulk import reads several BibTeX entries, RIS records or
  * one DOI or URL per line through `parseMany()`, `importMany()` and `citeMany()`. Export writes
- * the cited sources as BibTeX or RIS that `parseMany()` reads back.
+ * the cited sources as BibTeX or RIS that `parseMany()` reads back, including the entry type,
+ * authors, journal, DOI, URL, year, a bounded set of extra bibliographic fields (volume, number,
+ * pages, publisher, edition, address, note) and common LaTeX accent escapes when they were
+ * imported from BibTeX or RIS. Unknown BibTeX entry types and unknown RIS type codes are kept
+ * and written back on export.
  *
  * In the author-date style, three or more names in front of the year read as "Author et al."
  * so the citation stays short; two names keep the first family name.
+ *
+ * Imported metadata is kept in localStorage under `auroradocs:citations:<document key>`
+ * (the editor id when set, else the page path) in the versioned shape `{ v: 1, entries: ... }`.
+ * The earlier flat object shape still loads. Loaded data is validated and capped, unknown versions
+ * are ignored, and storage failures (including a full quota) are ignored, so a reload still
+ * exports full metadata without breaking editing. To clear the saved metadata, remove that
+ * localStorage key (`auroradocs:citations:<document key>`) from the browser storage.
  *
  * Options:
  *   heading: null           heading above the list (default: the translated "References")
@@ -121,6 +132,20 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     }
   };
 
+  var RIS_TO_BIB = {
+    JOUR: 'article', BOOK: 'book', CONF: 'inproceedings', CHAP: 'incollection',
+    THES: 'phdthesis', RPRT: 'techreport', DATA: 'dataset', GEN: 'misc'
+  };
+  var BIB_TO_RIS = {
+    article: 'JOUR', book: 'BOOK', inproceedings: 'CONF', incollection: 'CHAP',
+    phdthesis: 'THES', techreport: 'RPRT', dataset: 'DATA', misc: 'GEN'
+  };
+  // Extra metadata fields kept in a small bounded list, so an imported record can export
+  // the same useful fields without turning localStorage into an unbounded document store.
+  var EXTRA_FIELDS = ['volume', 'number', 'pages', 'publisher', 'edition', 'address', 'note'];
+
+
+
   AuroraDocs.registerPlugin({
     name: 'citations',
     displayName: 'Citations',
@@ -129,6 +154,95 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       var cfg = Object.assign({ heading: null, maxLength: 500, style: 'numbered' }, options || {});
       var t = function (k, vars) { return ed.t(k, vars); };
       var heading = cfg.heading || t('citationList');
+      var STORAGE_MAX_ENTRIES = 200;
+      var STORAGE_MAX_CHARS = 100000;
+      var STORAGE_MAX_FIELD = 2000;
+
+      function storageKey() {
+        var id = (ed.options && ed.options.id) || (ed.root && ed.root.id) || '';
+        if (!id) id = (window.location.pathname || '') + (window.location.search || '');
+        return 'auroradocs:citations:' + (String(id).slice(0, 300) || 'default');
+      }
+
+      function storedText(value) {
+        return typeof value === 'string' ? value.slice(0, STORAGE_MAX_FIELD) : '';
+      }
+
+      /** Loads saved source metadata and drops malformed entries. The old flat shape still loads. */
+      function loadMeta() {
+        var out = {};
+        try {
+          var raw = window.localStorage && window.localStorage.getItem(storageKey());
+          if (!raw || raw.length > STORAGE_MAX_CHARS) return out;
+          var data = JSON.parse(raw);
+          if (!data || typeof data !== 'object' || Array.isArray(data)) return out;
+          var sourceMap = data;
+          if (Object.prototype.hasOwnProperty.call(data, 'v')) {
+            if (data.v !== 1 || !data.entries || typeof data.entries !== 'object' || Array.isArray(data.entries)) return out;
+            sourceMap = data.entries;
+          }
+          var keys = Object.keys(sourceMap);
+          if (keys.length > STORAGE_MAX_ENTRIES) keys = keys.slice(keys.length - STORAGE_MAX_ENTRIES);
+          for (var i = 0; i < keys.length; i++) {
+            var source = keys[i];
+            var rec = sourceMap[source];
+            if (typeof source !== 'string' || !source || source.length > STORAGE_MAX_FIELD) continue;
+            if (!rec || typeof rec !== 'object' || Array.isArray(rec)) continue;
+            var authors = Array.isArray(rec.authors) ? rec.authors.slice(0, 50) : [];
+            for (var j = 0; j < authors.length; j++) authors[j] = storedText(authors[j]);
+            var extras = {};
+            if (rec.extras && typeof rec.extras === 'object' && !Array.isArray(rec.extras)) {
+              EXTRA_FIELDS.forEach(function (name) {
+                var value = storedText(rec.extras[name]);
+                if (value) extras[name] = value;
+              });
+            }
+            var risType = storedText(rec.risType).toUpperCase();
+            if (!/^[A-Z0-9]{2,10}$/.test(risType)) risType = '';
+            out[source] = {
+              type: storedText(rec.type).toLowerCase() || 'misc', authors: authors,
+              year: storedText(rec.year), title: storedText(rec.title),
+              journal: storedText(rec.journal), doi: storedText(rec.doi), url: storedText(rec.url),
+              risType: risType, extras: extras
+            };
+          }
+        } catch (e) { return out; }
+        return out;
+      }
+
+      /** Saves the newest metadata entries in a versioned shape, capped in count and size. */
+      function saveMeta() {
+        try {
+          if (!window.localStorage) return;
+          var keys = Object.keys(metaBySource).slice(-STORAGE_MAX_ENTRIES);
+          var entries;
+          var raw;
+          while (true) {
+            entries = {};
+            for (var i = 0; i < keys.length; i++) entries[keys[i]] = metaBySource[keys[i]];
+            raw = JSON.stringify({ v: 1, entries: entries });
+            if (raw.length <= STORAGE_MAX_CHARS || !keys.length) break;
+            keys.shift();
+          }
+          metaBySource = entries;
+          window.localStorage.setItem(storageKey(), raw);
+        } catch (e) { /* storage is optional; a full or blocked store must not stop editing */ }
+      }
+
+      var metaBySource = loadMeta();
+
+      function remember(source, record) {
+        if (source) {
+          metaBySource[source] = record;
+          saveMeta();
+        }
+        return source;
+      }
+
+      function authorsFromBib(value) {
+        var author = bibAuthors(value);
+        return author ? author.split(/\s+and\s+/i).map(clean).filter(Boolean) : [];
+      }
 
       /** Every citation link in the editable, in document order. */
       function refs() {
@@ -139,15 +253,27 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         return String(text || '').replace(/\s+/g, ' ').trim().slice(0, cfg.maxLength);
       }
 
-      /** Drops BibTeX braces and commands, and trailing punctuation. */
+      /** Drops BibTeX braces and commands, decodes common accents, and trims punctuation. */
       function plain(value) {
         return String(value || '')
+          .replace(/\\ss(?![A-Za-z])/g, 'ss')
+          .replace(/\\['"`^~=.]\s*\{?\s*([A-Za-z])\s*\}?/g, '$1')
           .replace(/\\[a-zA-Z]+/g, '')
           .replace(/[{}]/g, '')
           .replace(/\s+/g, ' ')
           .trim()
           .replace(/[.,;:]+$/, '')
           .trim();
+      }
+
+      /** A bounded object of the extra bibliographic fields found in a record. */
+      function readExtras(read) {
+        var out = {};
+        EXTRA_FIELDS.forEach(function (name) {
+          var value = read(name);
+          if (value) out[name] = value;
+        });
+        return out;
       }
 
       /** One field value from the body of a BibTeX entry, or an empty string. */
@@ -228,10 +354,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         return clean(source);
       }
 
-      /** The inside of every balanced `@type{...}` or `@type(...)` entry in text. */
-      function bibEntryBodies(text) {
+      /** Every balanced `@type{...}` or `@type(...)` entry in text, with its type and body. */
+      function bibEntries(text) {
         var raw = String(text || '');
-        var bodies = [];
+        var entries = [];
         var at = 0;
         while (at < raw.length) {
           var start = raw.indexOf('@', at);
@@ -256,43 +382,66 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             }
           }
           if (end < 0) break;
-          bodies.push(raw.slice(openAt + 1, end));
+          entries.push({ type: type.toLowerCase(), body: raw.slice(openAt + 1, end) });
           at = end + 1;
         }
-        return bodies;
+        return entries;
       }
 
-      /** Every valid BibTeX entry as a source string. */
+      /** Every valid BibTeX entry as a source string; its metadata is kept for export. */
       function parseBibTeX(text) {
         var out = [];
-        var bodies = bibEntryBodies(text);
-        for (var i = 0; i < bodies.length; i++) {
-          var body = bodies[i];
-          var author = bibAuthors(bibField(body, 'author'));
+        var entries = bibEntries(text);
+        for (var i = 0; i < entries.length; i++) {
+          var body = entries[i].body;
+          var authors = authorsFromBib(bibField(body, 'author'));
+          var author = authors.join(' and ');
           var year = bibField(body, 'year') || yearOfDate(bibField(body, 'date'));
           var title = bibField(body, 'title');
+          var journal = bibField(body, 'journal') || bibField(body, 'booktitle') || bibField(body, 'journaltitle');
+          var doi = bibField(body, 'doi');
+          var url = bibField(body, 'url');
+          var extras = readExtras(function (name) { return bibField(body, name); });
           var source = shapedSource(author, year, title);
-          if (source) out.push(source);
+          if (source) {
+            out.push(remember(source, { type: entries[i].type, authors: authors, year: year,
+              title: title, journal: journal, doi: doi, url: url, risType: '', extras: extras }));
+          }
         }
         return out;
       }
 
-      /** Every valid RIS record as a source string. */
+      /** Every valid RIS record as a source string; its metadata is kept for export. */
       function parseRIS(text) {
         var out = [];
         var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
         var rec = null;
         function flush() {
           if (!rec) return;
-          var author = bibAuthors(rec.authors.join(' and '));
-          var year = yearOfDate(rec.year) || (/^(\d{4})/.exec(plain(rec.year)) || [])[1] || '';
+          var authors = authorsFromBib(rec.authors.join(' and '));
+          var author = authors.join(' and ');
+          var year = yearOfDate(rec.year);
           var source = shapedSource(author, year, rec.title);
-          if (source) out.push(source);
+          if (source) {
+            var extras = {};
+            EXTRA_FIELDS.forEach(function (name) { if (rec.extra[name]) extras[name] = clean(rec.extra[name]); });
+            out.push(remember(source, { type: rec.type, authors: authors, year: year,
+              title: clean(rec.title), journal: clean(rec.journal), doi: clean(rec.doi), url: clean(rec.url),
+              risType: rec.risType, extras: extras }));
+          }
           rec = null;
         }
         for (var i = 0; i < lines.length; i++) {
           var line = lines[i];
-          if (/^\s*TY\s{2}-/.test(line)) { flush(); rec = { authors: [], year: '', title: '' }; continue; }
+          if (/^\s*TY\s{2}-/.test(line)) {
+            flush();
+            var ty = /^\s*TY\s{2}-\s?(.*)$/.exec(line);
+            var risType = String(ty ? ty[1] : '').trim().toUpperCase();
+            if (!/^[A-Z0-9]{2,10}$/.test(risType)) risType = '';
+            rec = { type: RIS_TO_BIB[risType] || 'misc', risType: risType, authors: [], year: '', title: '',
+              journal: '', doi: '', url: '', extra: {} };
+            continue;
+          }
           if (/^\s*ER\s{2}-/.test(line)) { flush(); continue; }
           if (!rec) continue;
           var m = /^\s*([A-Z][A-Z0-9])\s{2}-\s?(.*)$/.exec(line);
@@ -303,6 +452,17 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           if (tag === 'AU' || tag === 'A1' || tag === 'A2') rec.authors.push(value);
           else if ((tag === 'PY' || tag === 'Y1' || tag === 'DA') && !rec.year) rec.year = value;
           else if ((tag === 'TI' || tag === 'T1') && !rec.title) rec.title = value;
+          else if ((tag === 'JO' || tag === 'JF' || tag === 'T2') && !rec.journal) rec.journal = value;
+          else if (tag === 'DO' && !rec.doi) rec.doi = value;
+          else if (tag === 'UR' && !rec.url) rec.url = value;
+          else if (tag === 'VL' && !rec.extra.volume) rec.extra.volume = value;
+          else if (tag === 'IS' && !rec.extra.number) rec.extra.number = value;
+          else if (tag === 'PB' && !rec.extra.publisher) rec.extra.publisher = value;
+          else if (tag === 'ET' && !rec.extra.edition) rec.extra.edition = value;
+          else if (tag === 'CY' && !rec.extra.address) rec.extra.address = value;
+          else if (tag === 'N1' && !rec.extra.note) rec.extra.note = value;
+          else if (tag === 'SP' && !rec.extra.pages) rec.extra.pages = value;
+          else if (tag === 'EP' && rec.extra.pages && rec.extra.pages.indexOf('-') < 0) rec.extra.pages += '-' + value;
         }
         flush();
         return out;
@@ -344,18 +504,56 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
       function bibValue(value) { return clean(value).replace(/[{}]/g, ''); }
 
+      /** Full metadata for a cited source, or the parts of its displayed text. */
+      function recordOf(item) {
+        var text = clean(item.text);
+        if (Object.prototype.hasOwnProperty.call(metaBySource, text)) {
+          var known = metaBySource[text];
+          return {
+            type: known.type || 'misc',
+            authors: (known.authors || []).slice(),
+            year: known.year || '',
+            title: known.title || '',
+            journal: known.journal || '',
+            doi: known.doi || '',
+            url: known.url || '',
+            risType: known.risType || '',
+            extras: known.extras && typeof known.extras === 'object' ? known.extras : {}
+          };
+        }
+        var p = sourceParts(text);
+        return {
+          type: 'misc',
+          authors: p.author ? p.author.split(/\s+and\s+/i).map(clean).filter(Boolean) : [],
+          year: p.year,
+          title: p.title,
+          journal: '',
+          doi: '',
+          url: '',
+          risType: '',
+          extras: {}
+        };
+      }
+
       /** The cited sources as BibTeX entries that parseMany() reads back. */
       function exportBibTeX() {
         var items = sources();
         var out = [];
         for (var i = 0; i < items.length; i++) {
-          var p = sourceParts(items[i].text);
+          var rec = recordOf(items[i]);
+          var type = /^[a-z][a-z0-9_-]*$/.test(rec.type) ? rec.type : 'misc';
           var fields = [];
-          if (p.author) fields.push('author = {' + bibValue(p.author) + '}');
-          if (p.year) fields.push('year = {' + p.year + '}');
-          if (p.title) fields.push('title = {' + bibValue(p.title) + '}');
+          if (rec.authors.length) fields.push('author = {' + bibValue(rec.authors.join(' and ')) + '}');
+          if (rec.year) fields.push('year = {' + bibValue(rec.year) + '}');
+          if (rec.title) fields.push('title = {' + bibValue(rec.title) + '}');
+          if (rec.journal) fields.push('journal = {' + bibValue(rec.journal) + '}');
+          if (rec.doi) fields.push('doi = {' + bibValue(rec.doi) + '}');
+          if (rec.url) fields.push('url = {' + bibValue(rec.url) + '}');
+          EXTRA_FIELDS.forEach(function (name) {
+            if (rec.extras && rec.extras[name]) fields.push(name + ' = {' + bibValue(rec.extras[name]) + '}');
+          });
           if (!fields.length) fields.push('title = {' + bibValue(items[i].text) + '}');
-          out.push('@misc{ref' + items[i].n + ',\n  ' + fields.join(',\n  ') + '\n}');
+          out.push('@' + type + '{ref' + items[i].n + ',\n  ' + fields.join(',\n  ') + '\n}');
         }
         return out.length ? out.join('\n\n') + '\n' : '';
       }
@@ -365,17 +563,33 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         var items = sources();
         var out = [];
         for (var i = 0; i < items.length; i++) {
-          var p = sourceParts(items[i].text);
-          var lines = ['TY  - GEN'];
-          if (p.author) {
-            var names = p.author.split(/\s+and\s+/i);
-            for (var k = 0; k < names.length; k++) {
-              if (clean(names[k])) lines.push('AU  - ' + bibValue(names[k]));
-            }
+          var rec = recordOf(items[i]);
+          var risType = /^[A-Z0-9]{2,10}$/.test(rec.risType || '') ? rec.risType
+            : (BIB_TO_RIS[String(rec.type || '').trim().toLowerCase()] || 'GEN');
+          var lines = ['TY  - ' + risType];
+          for (var k = 0; k < rec.authors.length; k++) {
+            if (clean(rec.authors[k])) lines.push('AU  - ' + bibValue(rec.authors[k]));
           }
-          if (p.year) lines.push('PY  - ' + p.year);
-          if (p.title) lines.push('TI  - ' + bibValue(p.title));
-          if (!p.author && !p.year && !p.title) lines.push('TI  - ' + bibValue(items[i].text));
+          if (rec.year) lines.push('PY  - ' + bibValue(rec.year));
+          if (rec.title) lines.push('TI  - ' + bibValue(rec.title));
+          if (rec.journal) lines.push('JO  - ' + bibValue(rec.journal));
+          if (rec.doi) lines.push('DO  - ' + bibValue(rec.doi));
+          if (rec.url) lines.push('UR  - ' + bibValue(rec.url));
+          var extras = rec.extras || {};
+          if (extras.volume) lines.push('VL  - ' + bibValue(extras.volume));
+          if (extras.number) lines.push('IS  - ' + bibValue(extras.number));
+          if (extras.pages) {
+            var range = /^(.+?)-{1,2}(.+)$/.exec(extras.pages);
+            if (range) {
+              lines.push('SP  - ' + bibValue(range[1]));
+              lines.push('EP  - ' + bibValue(range[2]));
+            } else lines.push('SP  - ' + bibValue(extras.pages));
+          }
+          if (extras.publisher) lines.push('PB  - ' + bibValue(extras.publisher));
+          if (extras.edition) lines.push('ET  - ' + bibValue(extras.edition));
+          if (extras.address) lines.push('CY  - ' + bibValue(extras.address));
+          if (extras.note) lines.push('N1  - ' + bibValue(extras.note));
+          if (lines.length === 1) lines.push('TI  - ' + bibValue(items[i].text));
           lines.push('ER  - ');
           out.push(lines.join('\n'));
         }
@@ -691,7 +905,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         file.addEventListener('change', function () {
           var chosen = file.files && file.files[0];
           if (!chosen) return;
-          chosen.text().then(function (text) {
+                      AuroraDocs.dialog.readTextFile(chosen).then(function (text) {
             importBulk(String(text || ''));
           }, function () {
             bulkNote.textContent = t('citationBulkFailed');

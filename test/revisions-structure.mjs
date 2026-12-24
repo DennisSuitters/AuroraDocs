@@ -118,8 +118,9 @@ try {
   const structural = await page.evaluate(async () => {
     const ed = window.__ed;
     const rev = ed.getPlugin('revisions');
+    ed.setHTML('<p>Hello <strong>brave</strong> world</p>');
     const snap = rev.snapshot('bold');
-    ed.setHTML('<h2>Hello there</h2><p>More words</p><p>Extra words</p>');
+    ed.setHTML('<h2>Hello new world</h2><p>More words</p><p>Extra words</p>');
     const result = await rev.compare(snap.id, 'current');
     const panel = document.querySelector('.aurora-rev-diff');
     const cols = panel ? Array.from(panel.querySelectorAll('.aurora-rev-side-body')) : [];
@@ -132,7 +133,11 @@ try {
       ins: panel ? panel.querySelectorAll('.aurora-rev-diff-body ins').length : 0,
       del: panel ? panel.querySelectorAll('.aurora-rev-diff-body del').length : 0,
       before: cols[0] ? cols[0].innerHTML : '',
-      after: cols[1] ? cols[1].innerHTML : ''
+      after: cols[1] ? cols[1].innerHTML : '',
+      beforeText: cols[0] ? cols[0].textContent : '',
+      afterText: cols[1] ? cols[1].textContent : '',
+      sideDel: cols[0] ? cols[0].querySelectorAll('del').length : 0,
+      sideIns: cols[1] ? cols[1].querySelectorAll('ins').length : 0
     };
   });
   const blockTags = (structural.blocks || []).map((c) => c.tag);
@@ -144,8 +149,79 @@ try {
   check('the word diff still reports added words and marks ins in the body',
     structural.added > 0 && structural.ins >= 1, JSON.stringify(structural));
   check('the side-by-side columns show the old paragraph and the new heading',
-    structural.before.indexOf('<p>') >= 0 && structural.after.indexOf('<h2>Hello there</h2>') >= 0,
-    JSON.stringify({ before: structural.before, after: structural.after }));
+    structural.before.indexOf('<p>') >= 0 && structural.beforeText.indexOf('Hello brave world') >= 0
+      && structural.afterText.indexOf('Hello new world') >= 0
+      && structural.after.indexOf('<h2>') >= 0,
+    JSON.stringify({ before: structural.before, after: structural.after, beforeText: structural.beforeText, afterText: structural.afterText }));
+  check('the side-by-side columns mark deleted and added words',
+    structural.sideDel >= 1 && structural.sideIns >= 1
+      && structural.before.indexOf('<del') >= 0 && structural.after.indexOf('<ins') >= 0,
+    JSON.stringify({ sideDel: structural.sideDel, sideIns: structural.sideIns }));
+
+  // 2b. Attribute-only changes are listed even when the text and tags are the same.
+  const attributes = await page.evaluate(async () => {
+    const ed = window.__ed;
+    const rev = ed.getPlugin('revisions');
+    ed.setHTML('<p><img src="/favicon.svg" alt="Old alt"></p><p><a href="https://old.example/">Old link</a></p>');
+    const snap = rev.snapshot('attrs');
+    ed.setHTML('<p><img src="/favicon.svg" alt="New alt"></p><p><a href="https://new.example/">Old link</a></p>');
+    const result = await rev.compare(snap.id, 'current');
+    const panel = document.querySelector('.aurora-rev-diff');
+    return {
+      attributes: result.structure ? result.structure.attributes : null,
+      added: result.added,
+      removed: result.removed,
+      summary: panel && panel.querySelector('.aurora-rev-struct') ? panel.querySelector('.aurora-rev-struct').textContent : ''
+    };
+  });
+  const imgAlt = (attributes.attributes || []).find((a) => a.tag === 'img' && a.attribute === 'alt');
+  const linkHref = (attributes.attributes || []).find((a) => a.tag === 'a' && a.attribute === 'href');
+  check('attribute-only compare lists the changed image alt text',
+    attributes.added === 0 && attributes.removed === 0 && !!imgAlt
+      && imgAlt.before === 'Old alt' && imgAlt.after === 'New alt',
+    JSON.stringify(attributes));
+  check('attribute-only compare lists the changed link address',
+    !!linkHref && linkHref.before === 'https://old.example/' && linkHref.after === 'https://new.example/',
+    JSON.stringify(attributes));
+  check('the structure summary shows the attribute changes',
+    /img alt Old alt\u2192New alt/.test(attributes.summary || '')
+      && /a href https:\/\/old\.example\/\u2192https:\/\/new\.example\//.test(attributes.summary || ''),
+    attributes.summary);
+
+  // 2c. An insertion before existing elements and a deletion do not shift attribute pairing.
+  const aligned = await page.evaluate(async () => {
+    const ed = window.__ed;
+    const rev = ed.getPlugin('revisions');
+    ed.setHTML('<p><img src="/favicon.svg" alt="Old alt"><a href="https://keep.example/">Keep</a><a href="https://gone.example/">Gone</a></p>');
+    const snap = rev.snapshot('aligned');
+    ed.setHTML('<p><img src="/inserted.svg" alt="Inserted"><img src="/favicon.svg" alt="Old alt"><a href="https://keep.example/">Keep</a></p>');
+    const result = await rev.compare(snap.id, 'current');
+    const panel = document.querySelector('.aurora-rev-diff');
+    return {
+      attributes: result.structure ? result.structure.attributes : null,
+      summary: panel && panel.querySelector('.aurora-rev-struct') ? panel.querySelector('.aurora-rev-struct').textContent : ''
+    };
+  });
+  const alignedAttrs = aligned.attributes || [];
+  const insertedSrc = alignedAttrs.find((a) => a.tag === 'img' && a.attribute === 'src' && a.after === '/inserted.svg');
+  const insertedAlt = alignedAttrs.find((a) => a.tag === 'img' && a.attribute === 'alt' && a.after === 'Inserted');
+  const deletedHref = alignedAttrs.find((a) => a.tag === 'a' && a.attribute === 'href' && a.before === 'https://gone.example/');
+  check('an inserted element before existing images and links reports added attributes with null before',
+    !!insertedSrc && insertedSrc.before === null
+      && !!insertedAlt && insertedAlt.before === null
+      && !alignedAttrs.some((a) => a.tag === 'img' && a.before === '/favicon.svg' && a.after === '/inserted.svg')
+      && !alignedAttrs.some((a) => a.tag === 'img' && a.attribute === 'alt' && a.before === 'Old alt' && a.after === 'Inserted')
+      && !alignedAttrs.some((a) => a.tag === 'a' && a.before === 'https://keep.example/' && a.after !== 'https://keep.example/'),
+    JSON.stringify(aligned));
+  check('a deleted element reports removed attributes with null after',
+    !!deletedHref && deletedHref.after === null
+      && !alignedAttrs.some((a) => a.tag === 'a' && a.before === 'https://keep.example/' && a.after === 'https://gone.example/'),
+    JSON.stringify(aligned));
+  check('the structure summary labels added and removed attributes',
+    aligned.summary.includes('img src Added /inserted.svg')
+      && aligned.summary.includes('img alt Added Inserted')
+      && aligned.summary.includes('a href Removed https://gone.example/'),
+    aligned.summary);
 
   // 3. Hostile revision HTML is sanitised before the preview is built, and controls cannot act.
   const evilHTML = '<p>Old <a href="javascript:window.__pwn=3">link</a></p>'
@@ -203,6 +279,79 @@ try {
   check('preview controls are inert and cannot submit or navigate',
     hostile.hasForm && hostile.linkTabindex === '-1' && hostile.buttonDisabled === true,
     JSON.stringify(hostile));
+
+  // 4. Two editors own separate compare panels; Escape and Close keep the right focus.
+  const multi = await page.evaluate(async () => {
+    Array.from(document.querySelectorAll('.aurora-rev-diff')).forEach(function (p) { p.parentNode.removeChild(p); });
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const edA = window.__ed;
+    const revA = edA.getPlugin('revisions');
+    edA.setHTML('<p>Alpha old</p>');
+    const snapA = revA.snapshot('multi-a');
+    edA.setHTML('<p>Alpha new</p>');
+    const triggerA = edA.root.querySelector('[data-cmd="revisions"]');
+    await revA.compare(snapA.id, 'current', triggerA);
+    const panelA = edA.root.querySelector('.aurora-rev-diff');
+
+    const hostB = document.createElement('div');
+    hostB.id = 'revisions-second-editor';
+    document.body.appendChild(hostB);
+    const edB = await AuroraDocs.create(hostB, {
+      id: 'revisions-multi-b', iconPath: '/icons/', langPath: '/lang/', plugins: ['revisions'],
+      initialContent: '<p>Beta old</p>'
+    });
+    const revB = edB.getPlugin('revisions');
+    await revB.ready;
+    edB.setHTML('<p>Beta new</p>');
+    const snapB = revB.snapshot('multi-b');
+    edB.setHTML('<p>Beta even newer</p>');
+    const triggerB = edB.root.querySelector('[data-cmd="revisions"]');
+    await revB.compare(snapB.id, 'current', triggerB);
+    const panelB = edB.root.querySelector('.aurora-rev-diff');
+    const both = {
+      a: !!(panelA && panelA.isConnected), b: !!(panelB && panelB.isConnected),
+      aInA: !!(panelA && panelA.parentNode === edA.root), bInB: !!(panelB && panelB.parentNode === edB.root),
+      count: document.querySelectorAll('.aurora-rev-diff').length,
+      idA: panelA ? panelA.getAttribute('aria-labelledby') : '',
+      idB: panelB ? panelB.getAttribute('aria-labelledby') : ''
+    };
+    const closeB = panelB ? panelB.querySelector('button') : null;
+    if (closeB) closeB.focus();
+    const focusedB = !!(closeB && document.activeElement === closeB);
+    if (closeB) closeB.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    const afterEscape = {
+      bGone: !edB.root.querySelector('.aurora-rev-diff'),
+      aKept: edA.root.querySelector('.aurora-rev-diff') === panelA,
+      focusOnBTrigger: document.activeElement === triggerB
+    };
+    const closeA = panelA ? panelA.querySelector('button') : null;
+    if (closeA) closeA.click();
+    const afterCloseA = {
+      aGone: !edA.root.querySelector('.aurora-rev-diff'),
+      focusOnATrigger: document.activeElement === triggerA
+    };
+    await revB.compare(snapB.id, 'current', triggerB);
+    const panelB2 = edB.root.querySelector('.aurora-rev-diff');
+    await revA.compare(snapA.id, 'current', triggerA);
+    const replaced = {
+      a: !!edA.root.querySelector('.aurora-rev-diff'),
+      bKept: edB.root.querySelector('.aurora-rev-diff') === panelB2,
+      count: document.querySelectorAll('.aurora-rev-diff').length
+    };
+    return { both, focusedB, afterEscape, afterCloseA, replaced };
+  });
+  check('each editor shows its own compare panel with unique labelled-by ids',
+    multi.both.a && multi.both.b && multi.both.aInA && multi.both.bInB && multi.both.count === 2
+      && multi.both.idA && multi.both.idB && multi.both.idA !== multi.both.idB,
+    JSON.stringify(multi.both));
+  check('Escape closes only the focused editor panel and returns focus to its trigger',
+    multi.focusedB && multi.afterEscape.bGone && multi.afterEscape.aKept && multi.afterEscape.focusOnBTrigger,
+    JSON.stringify(multi));
+  check('the Close button removes the panel and returns focus to its trigger',
+    multi.afterCloseA.aGone && multi.afterCloseA.focusOnATrigger, JSON.stringify(multi.afterCloseA));
+  check('a compare in one editor keeps the panel in the other editor',
+    multi.replaced.a && multi.replaced.bKept && multi.replaced.count === 2,
+    JSON.stringify(multi.replaced));
 
   check('no page errors', errors.length === 0, errors.join(' | '));
 } catch (err) {

@@ -250,6 +250,7 @@ export interface AuroraComment {
   id: string;
   text: string;
   author?: string;
+  /** Epoch milliseconds. Import also accepts ISO 8601 strings with a time zone; stored data is validated on load. */
   at?: number;
   resolved?: boolean;
 }
@@ -883,9 +884,17 @@ export interface AuroraRevisionStructureChange {
   after: number;
 }
 
+export interface AuroraRevisionAttributeChange {
+  tag: string;
+  attribute: string;
+  before: string | null;
+  after: string | null;
+}
+
 export interface AuroraRevisionStructure {
   blocks: AuroraRevisionStructureChange[];
   formatting: AuroraRevisionStructureChange[];
+  attributes: AuroraRevisionAttributeChange[];
 }
 
 export interface AuroraRevisionsPluginApi {
@@ -1479,6 +1488,8 @@ export interface AuroraSignOffFields {
   date?: string;
   note?: string;
   signature?: string;
+  /** Full ISO date-time with seconds and a time zone (`Z` or `±hh:mm`); defaults to now when a signature is given. */
+  signedAt?: string;
 }
 
 export interface AuroraSignOffPluginApi {
@@ -1492,6 +1503,7 @@ export interface AuroraCitationSource {
 }
 
 export interface AuroraCitationsPluginApi {
+  /** Imported BibTeX/RIS metadata persists in localStorage across reloads. */
   parse(text: string): { source?: string; error?: true };
   parseBibTeX(text: string): string[];
   parseRIS(text: string): string[];
@@ -1539,6 +1551,8 @@ export interface AuroraDataTablePluginApi {
   build(data: AuroraDataTableData, opts?: AuroraDataTableInsertOptions): HTMLTableElement | null;
   insert(data: string | AuroraDataTableData, opts?: AuroraDataTableInsertOptions): HTMLTableElement | null;
   importText(text: string, opts?: AuroraDataTableInsertOptions): HTMLTableElement | null;
+  /** Refuses rich, merged, styled or extra-attribute tables with a notice instead of losing data. */
+  edit(target?: Element): boolean;
   open(): void;
 }
 
@@ -1557,6 +1571,7 @@ export interface AuroraImageAnnotateFields {
 
 export interface AuroraImageAnnotatePluginApi {
   parseLabels(text: string): AuroraImageAnnotateLabel[];
+  /** Cross-origin http(s) sources require CORS headers because the canvas is read back. */
   build(fields: AuroraImageAnnotateFields): Promise<HTMLElement | null>;
   insert(fields: AuroraImageAnnotateFields): Promise<HTMLElement | null>;
   edit(target?: Element): boolean;
@@ -1582,6 +1597,7 @@ export interface AuroraAudioNotePluginApi {
   clear(): boolean;
   open(): boolean;
   close(): boolean;
+  edit(target?: Element): boolean;
   insert(dataUrl?: string | null, opts?: AuroraAudioNoteInsertOptions): HTMLElement | null;
 }
 
@@ -1991,7 +2007,8 @@ export interface AuroraDocsStatic {
    * The helpers a plugin dialog shares, so a plugin does not copy the field markup or the escaping:
    * `escape` (also `'`), `field` (a labelled field), `input`, `checkbox`, `option`, `select`,
    * `button`, `foot` (the cancel and primary buttons), `clean` (collapsed and trimmed text),
-   * `hint` (a field hint paragraph) and `focus` (focus a control after the dialog opens).
+   * `readTextFile` (read a chosen file as text), `hint` (a field hint paragraph) and `focus`
+   * (focus a control after the dialog opens).
    */
   dialog: {
     escape(value: any): string;
@@ -2003,6 +2020,7 @@ export interface AuroraDocsStatic {
     button(kind: 'primary' | 'secondary', text: string): HTMLButtonElement;
     foot(api: any, text: string, run: () => void): HTMLButtonElement;
     clean(value: any, limit?: number): string;
+    readTextFile(file: Blob): Promise<string>;
     hint(text: string): HTMLElement;
     focus(control: HTMLElement | null, select?: boolean): void;
   };
