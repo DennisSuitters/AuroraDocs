@@ -3,9 +3,9 @@
  * block holds its shape in saved HTML and in email output.
  *
  * Saved markup:
- *   <div class="ad-signoff" style="margin:16px 0;padding:12px 14px;border:1px solid #d0d5dd;…">
+ *   <div class="ad-signoff" style="margin:16px 0;padding:12px 14px;border:1px solid var(--aurora-border, #d0d5dd);…">
  *     <img class="ad-signoff-signature" src="data:image/png;base64,..." alt="Signature of Ada Lovelace" style="…">
- *     <div class="ad-signoff-line" style="width:240px;max-width:100%;height:1px;border:1px solid #333333;…"></div>
+ *     <div class="ad-signoff-line" style="width:240px;max-width:100%;height:1px;border:1px solid var(--aurora-fg, #333333);…"></div>
  *     <p class="ad-signoff-name" style="…">Ada Lovelace</p>
  *     <p class="ad-signoff-role" style="…">Lead engineer</p>
  *     <time class="ad-signoff-date" datetime="2026-12-21" style="…">21 December 2026</time>
@@ -16,7 +16,10 @@
  * The dialog draws or types a signature on a canvas and saves it as a PNG data URL. API callers
  * may pass a PNG, JPEG or WebP data URL; any other scheme or type is refused. A signed block also
  * gets a time.ad-signoff-signed-at with an ISO timestamp, kept on edit and removed with the signature.
- * An older signed block that has no timestamp keeps none when edited without a new signature.
+ * An older signed block that has no timestamp keeps none when edited without a new signature; the
+ * edit dialog offers **Use current time** so it can get one without re-signing. Saved colours use
+ * AuroraDocs theme variables with light fallbacks, so a block follows a dark editor and still
+ * holds its light look on a published page without the editor stylesheet.
  * Callers can pass signedAt to set the timestamp; an empty value keeps no timestamp. The timestamp
  * must be a full ISO date-time with seconds and a timezone (Z or ±hh:mm); it is stored in datetime
  * as ISO and shown in the editor language. Invalid timestamps are refused with a notice.
@@ -64,6 +67,7 @@
       signOffBadSignature: 'The signature image is not valid.',
       signOffBadSignedAt: 'The signed-at time is not valid.',
       signOffSignedAt: 'Signed at {time}',
+      signOffUseNow: 'Use current time',
       signOffNotFound: 'There is no sign-off block here to edit.'
     },
     de: {
@@ -90,6 +94,7 @@
       signOffBadSignature: 'Das Unterschriftsbild ist nicht gültig.',
       signOffBadSignedAt: 'Die Zeit der Unterschrift ist nicht gültig.',
       signOffSignedAt: 'Unterschrieben am {time}',
+      signOffUseNow: 'Aktuelle Zeit verwenden',
       signOffNotFound: 'Hier gibt es keinen Unterschriftsblock zum Bearbeiten.'
     }
   };
@@ -203,7 +208,7 @@
         var display = formatDate(raw, ed.options.lang);
         var date = document.createElement(display ? 'time' : 'span');
         date.className = 'ad-signoff-date';
-        date.setAttribute('style', 'margin:0;color:#555555;font-size:13px;display:block;');
+        date.setAttribute('style', 'margin:0;color:var(--aurora-muted, #555555);font-size:13px;display:block;');
         if (display) {
           date.setAttribute('datetime', raw);
           date.textContent = display;
@@ -231,7 +236,7 @@
         }
         var box = document.createElement('div');
         box.classList.add('ad-signoff');
-        box.setAttribute('style', 'margin:16px 0;padding:12px 14px;border:1px solid #d0d5dd;background-color:#ffffff;max-width:360px;');
+        box.setAttribute('style', 'margin:16px 0;padding:12px 14px;border:1px solid var(--aurora-border, #d0d5dd);background-color:var(--aurora-bg, #ffffff);color:var(--aurora-fg, #1d1f23);max-width:360px;');
         if (signature) {
           var img = document.createElement('img');
           img.className = 'ad-signoff-signature';
@@ -242,11 +247,11 @@
         }
         var line = document.createElement('div');
         line.classList.add('ad-signoff-line');
-        line.setAttribute('style', 'width:240px;max-width:100%;height:1px;border:1px solid #333333;margin:0 0 22px;');
+        line.setAttribute('style', 'width:240px;max-width:100%;height:1px;border:1px solid var(--aurora-fg, #333333);margin:0 0 22px;');
         box.appendChild(line);
         box.appendChild(paragraph('ad-signoff-name', 'margin:0 0 2px;font-weight:700;font-size:16px;', name));
         var role = clean(data.role, 120);
-        if (role) box.appendChild(paragraph('ad-signoff-role', 'margin:0 0 2px;color:#555555;', role));
+        if (role) box.appendChild(paragraph('ad-signoff-role', 'margin:0 0 2px;color:var(--aurora-muted, #555555);', role));
         var date = dateElement(data.date);
         if (date) box.appendChild(date);
         var note = clean(data.note, 500);
@@ -255,7 +260,7 @@
           var stamp = document.createElement('time');
           stamp.className = 'ad-signoff-signed-at';
           stamp.setAttribute('datetime', signedAt);
-          stamp.setAttribute('style', 'margin:8px 0 0;color:#555555;font-size:12px;display:block;');
+          stamp.setAttribute('style', 'margin:8px 0 0;color:var(--aurora-muted, #555555);font-size:12px;display:block;');
           stamp.textContent = t('signOffSignedAt', { time: formatSignedAt(signedAt, ed.options.lang) });
           box.appendChild(stamp);
         }
@@ -343,7 +348,7 @@
         canvas.className = 'ad-signoff-signature-canvas';
         canvas.setAttribute('role', 'img');
         canvas.setAttribute('aria-label', t('signOffSignaturePad'));
-        canvas.setAttribute('style', 'display:block;width:300px;max-width:100%;height:auto;border:1px dashed #b8c0cc;background-color:#ffffff;touch-action:none;cursor:crosshair;');
+        canvas.setAttribute('style', 'display:block;width:300px;max-width:100%;height:auto;border:1px dashed var(--aurora-border, #b8c0cc);background-color:#ffffff;touch-action:none;cursor:crosshair;');
         var ctx = null;
         try { ctx = canvas.getContext('2d'); } catch (e) { ctx = null; }
         var pen = false;
@@ -354,6 +359,13 @@
           'aria-label': t('signOffSignatureType'), placeholder: t('signOffSignatureTypeHint')
         });
         var clearBtn = kit.button('secondary', t('signOffSignatureClear'));
+        var useNow = false;
+        var nowBtn = null;
+        if (target && initial && initial.signature && !initial.signedAt) {
+          nowBtn = kit.button('secondary', t('signOffUseNow'));
+          nowBtn.classList.add('ad-signoff-use-now');
+          nowBtn.addEventListener('click', function () { useNow = true; });
+        }
 
         function pointOf(e) {
           var r = canvas.getBoundingClientRect();
@@ -480,6 +492,7 @@
         wrap.appendChild(canvas);
         wrap.appendChild(typed);
         wrap.appendChild(clearBtn);
+        if (nowBtn) wrap.appendChild(nowBtn);
         api.body.appendChild(kit.field(t('signOffName'), name));
         api.body.appendChild(hint);
         api.body.appendChild(kit.field(t('signOffRole'), role));
@@ -492,7 +505,8 @@
           if (signature === null) { ed.notify(t('signOffBadSignature'), 'error'); return; }
           var sameSignature = !!(signature && initial && signature === initial.signature);
           var fields = { name: name.value, role: role.value, date: date.value, note: note.value, signature: signature };
-          if (sameSignature) fields.signedAt = initial.signedAt;
+          if (useNow) fields.signedAt = new Date().toISOString();
+          else if (sameSignature) fields.signedAt = initial.signedAt;
           api.close();
           if (target && signOffAt(target) === target) replace(target, fields);
           else insert(fields);

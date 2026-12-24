@@ -1,7 +1,10 @@
 // Browser checks for toolbar icon visibility in the three built-in themes and for right-to-left
 // mirroring of directional action icons. Runs standalone: it starts a local static server when
 // AD_BASE is not set.
+import fs from 'node:fs';
 import { launchBrowser, startServer } from './lib/browser.mjs';
+
+const mirrorIcons = JSON.parse(fs.readFileSync(new URL('../icons/names.json', import.meta.url), 'utf8')).mirror || [];
 
 let ok = 0, total = 0;
 const check = (name, pass, detail) => {
@@ -107,8 +110,10 @@ try {
       JSON.stringify({ count: report.count, failures: report.failures.slice(0, 10) }));
   }
 
-  // Directional icons mirror for right-to-left pages and editors; non-directional icons do not.
-  const rtl = await page.evaluate(async () => {
+  // Every icon flagged in icons/names.json mirrors for right-to-left pages and editors;
+  // unflagged icons do not.
+  const mirroredCommands = mirrorIcons.length ? mirrorIcons : ['undo', 'redo', 'indent', 'outdent'];
+  const rtl = await page.evaluate(async (flagged) => {
     const ed = window.auroraEditors.top;
     ed.setTheme('light');
     await new Promise((resolve) => setTimeout(resolve, 120));
@@ -117,29 +122,38 @@ try {
       if (!svg) return null;
       return { mirror: svg.getAttribute('data-mirror'), transform: getComputedStyle(svg).transform };
     };
-    const ltr = { undo: read('undo'), bold: read('bold') };
+    const readAll = () => {
+      const out = {};
+      flagged.forEach((cmd) => { out[cmd] = read(cmd); });
+      out.bold = read('bold');
+      return out;
+    };
+    const ltr = readAll();
     ed.root.setAttribute('dir', 'rtl');
     await new Promise((resolve) => setTimeout(resolve, 80));
-    const editorRtl = { undo: read('undo'), redo: read('redo'), indent: read('indent'), bold: read('bold') };
+    const editorRtl = readAll();
     ed.root.removeAttribute('dir');
     document.documentElement.setAttribute('dir', 'rtl');
     await new Promise((resolve) => setTimeout(resolve, 80));
-    const pageRtl = { undo: read('undo'), bold: read('bold') };
+    const pageRtl = readAll();
     document.documentElement.removeAttribute('dir');
-    return { ltr, editorRtl, pageRtl };
-  });
+    return { ltr, editorRtl, pageRtl, flagged };
+  }, mirroredCommands);
   const flipped = (item) => item && item.mirror === 'true' && /^matrix\(-1,\s*0,\s*0,\s*1,\s*0,\s*0\)$/.test(item.transform);
+  const upright = (item) => item && item.mirror === 'true' && item.transform === 'none';
+  const allFound = (map) => rtl.flagged.every((cmd) => map[cmd]);
   check('directional icons do not mirror in a left-to-right editor',
-    rtl.ltr.undo && rtl.ltr.undo.mirror === 'true' && rtl.ltr.undo.transform === 'none'
+    allFound(rtl.ltr) && rtl.flagged.every((cmd) => upright(rtl.ltr[cmd]))
       && rtl.ltr.bold && rtl.ltr.bold.mirror === null && rtl.ltr.bold.transform === 'none',
     JSON.stringify(rtl.ltr));
-  check('undo, redo and indent mirror in a right-to-left editor while bold stays upright',
-    flipped(rtl.editorRtl.undo) && flipped(rtl.editorRtl.redo) && flipped(rtl.editorRtl.indent)
+  check('every icon in the mirror manifest mirrors in a right-to-left editor while bold stays upright',
+    allFound(rtl.editorRtl) && rtl.flagged.every((cmd) => flipped(rtl.editorRtl[cmd]))
       && rtl.editorRtl.bold && rtl.editorRtl.bold.mirror === null && rtl.editorRtl.bold.transform === 'none',
-    JSON.stringify(rtl.editorRtl));
-  check('directional icons mirror when the page is right-to-left',
-    flipped(rtl.pageRtl.undo) && rtl.pageRtl.bold && rtl.pageRtl.bold.transform === 'none',
-    JSON.stringify(rtl.pageRtl));
+    JSON.stringify({ flagged: rtl.flagged, editorRtl: rtl.editorRtl }));
+  check('every icon in the mirror manifest mirrors when the page is right-to-left',
+    allFound(rtl.pageRtl) && rtl.flagged.every((cmd) => flipped(rtl.pageRtl[cmd]))
+      && rtl.pageRtl.bold && rtl.pageRtl.bold.mirror === null && rtl.pageRtl.bold.transform === 'none',
+    JSON.stringify({ flagged: rtl.flagged, pageRtl: rtl.pageRtl }));
   check('the theme and mirroring checks raise no page error', errors.length === 0, errors.join(' | '));
 } finally {
   if (browser) await browser.close();

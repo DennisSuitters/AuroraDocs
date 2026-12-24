@@ -71,6 +71,8 @@ for (const file of files) {
   if (!/aria-hidden="true"/.test(root)) problems.push(where + 'missing aria-hidden');
   if (!/currentColor/.test(text)) problems.push(where + 'does not inherit currentColor');
   if (!/xmlns="http:\/\/www\.w3\.org\/2000\/svg"/.test(root)) problems.push(where + 'missing SVG namespace');
+  const mirrorAttr = (root.match(/\sdata-mirror="([^"]*)"/) || [])[1];
+  if (mirrorAttr !== undefined && mirrorAttr !== 'true') problems.push(where + 'data-mirror must be "true"');
   if (/<script\b/i.test(text) || /\son[a-z]+\s*=/i.test(root + text.slice(root.length))) problems.push(where + 'contains script or an event handler');
   // Two icons drawn from the same geometry are the same picture, whatever their file names say.
   const body = normalise(text.slice(text.indexOf('>') + 1, text.lastIndexOf('</svg>')));
@@ -79,6 +81,16 @@ for (const file of files) {
   else fingerprints.set(body, file);
 }
 check('every icon file follows the 24 px, currentColor, script-free contract', problems.length === 0, problems.join(' | '));
+
+const flaggedMirror = new Set(files.filter((file) => {
+  const root = fs.readFileSync(path.join(ICONS, file), 'utf8').split('>')[0];
+  return /\sdata-mirror="true"/.test(root);
+}).map((file) => file.slice(0, -4)));
+const sourceMirror = allIcons.filter((name) => flaggedMirror.has(name));
+check('the mirror manifest lists every icon marked data-mirror in icon order',
+  Array.isArray(manifest.mirror) && JSON.stringify(manifest.mirror) === JSON.stringify(sourceMirror)
+    && ['undo', 'redo', 'indent', 'outdent'].every((name) => sourceMirror.includes(name)),
+  JSON.stringify({ manifest: manifest.mirror, source: sourceMirror }));
 
 // The transports: the sprite must be the same artwork, the inline map the same again. A sprite
 // built from stale files ships the wrong toolbar while every per-file check still passes.
@@ -105,6 +117,12 @@ if (symbols.size) {
   });
   check('every sprite symbol draws exactly its icon file', drifted.length === 0,
     drifted.map((name) => name + ': sprite is stale').join(', '));
+  const spriteMirrorProblems = allIcons.filter((name) => {
+    const symbol = symbols.get(name);
+    return ((symbol && symbol.attrs['data-mirror']) === 'true') !== sourceMirror.includes(name);
+  });
+  check('every mirror flag ships in the sprite and no other symbol carries it',
+    spriteMirrorProblems.length === 0, spriteMirrorProblems.join(', '));
 }
 
 // The offline app shell precaches the sprite, so the first visit with no network still draws a bar.
@@ -141,6 +159,12 @@ try {
         || paintOf(attrsOf(inlineOpen(name))) !== file.paint;
     });
     check('every inline icon draws exactly its icon file, with its root paint', inlineDrift.length === 0, inlineDrift.join(', '));
+    const inlineMirrorProblems = allIcons.filter((name) => {
+      const marked = /\sdata-mirror="true"/.test(inlineOpen(name));
+      return marked !== sourceMirror.includes(name);
+    });
+    check('the inline map keeps data-mirror only on the flagged icons',
+      inlineMirrorProblems.length === 0, inlineMirrorProblems.join(', '));
   }
 
   // Every icon file, not only the names the editor lists: the plugin icons now travel in the same

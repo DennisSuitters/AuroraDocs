@@ -109,6 +109,43 @@ try {
       && panel.insertDisabled === true,
     JSON.stringify(panel));
 
+  // The control panel is editor chrome and follows the editor theme instead of staying white.
+  const panelTheme = await p.evaluate(async () => {
+    const ed = window.ed;
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const read = () => {
+      const el = ed.root.querySelector('.ad-dictation-panel');
+      const root = getComputedStyle(ed.root);
+      const box = getComputedStyle(el);
+      const status = getComputedStyle(el.querySelector('.ad-dictation-status'));
+      const preview = getComputedStyle(el.querySelector('.ad-dictation-preview'));
+      return {
+        bg: box.backgroundColor, rootBg: root.backgroundColor,
+        fg: box.color, rootFg: root.color,
+        border: box.borderTopColor, rootBorder: root.borderTopColor,
+        status: status.color, preview: preview.color,
+        usesVar: /var\(--aurora-bg/.test(el.getAttribute('style') || '')
+      };
+    };
+    ed.setTheme('dark');
+    await wait(50);
+    const dark = read();
+    ed.setTheme('light');
+    await wait(50);
+    const light = read();
+    return { dark, light };
+  });
+  check('the dictation panel follows the dark and light editor themes',
+    panelTheme.dark.usesVar && panelTheme.dark.bg === panelTheme.dark.rootBg
+      && panelTheme.dark.bg !== 'rgb(255, 255, 255)'
+      && panelTheme.dark.fg === panelTheme.dark.rootFg
+      && panelTheme.dark.border === panelTheme.dark.rootBorder
+      && panelTheme.dark.status !== panelTheme.light.status
+      && panelTheme.light.bg === panelTheme.light.rootBg
+      && panelTheme.light.bg === 'rgb(255, 255, 255)'
+      && panelTheme.light.fg === panelTheme.light.rootFg,
+    JSON.stringify(panelTheme));
+
   // 3. Install a stub speech engine and drive Start, interim and final results.
   const listening = await p.evaluate(() => {
     const ed = window.ed;

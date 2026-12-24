@@ -210,7 +210,7 @@ try {
     await new Promise((r) => setTimeout(r, 80));
     const dlg = document.querySelector('dialog[open]');
     if (!dlg) return { opened, error: 'no dialog' };
-    const inputs = dlg.querySelectorAll('.aurora-dialog-body input');
+    const inputs = dlg.querySelectorAll('.aurora-dialog-body input[type="text"]');
     const area = dlg.querySelector('.aurora-dialog-body textarea');
     const before = {
       src: inputs[0] ? inputs[0].value : '',
@@ -563,7 +563,7 @@ try {
     await new Promise((r) => setTimeout(r, 80));
     const dlg = document.querySelector('dialog[open]');
     if (!dlg) return { error: 'no dialog' };
-    const inputs = dlg.querySelectorAll('.aurora-dialog-body input');
+    const inputs = dlg.querySelectorAll('.aurora-dialog-body input[type="text"]');
     const area = dlg.querySelector('.aurora-dialog-body textarea');
     inputs[0].value = imageSrc;
     inputs[1].value = 'Second picture';
@@ -591,6 +591,108 @@ try {
       && modalInsert.caption === 'From dialog' && modalInsert.alt === 'Second picture'
       && modalInsert.png && modalInsert.dialogClosed,
     JSON.stringify(modalInsert));
+
+  // The source row matches the core image dialog: Upload and Files (AuroraFM).
+  const picker = await p.evaluate(async (imageSrc) => {
+    const ed = window.ed;
+    const api = ed.getPlugin('image-annotate');
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    ed.setHTML('<p>Picker start</p>');
+    const para = ed.editable.querySelector('p');
+    const range = document.createRange();
+    range.selectNodeContents(para);
+    range.collapse(false);
+    ed._setSelectionRange(range);
+    api.open();
+    await wait(80);
+    const dlg = document.querySelector('dialog[open]');
+    if (!dlg) return { error: 'no dialog' };
+    const body = dlg.querySelector('.aurora-dialog-body');
+    const srcInput = body.querySelector('input[type="text"][aria-label="Image address"]');
+    const altInput = body.querySelector('input[type="text"][aria-label="Alternative text"]');
+    const area = body.querySelector('textarea');
+    const fileInput = body.querySelector('input[type="file"]');
+    const buttons = [...body.querySelectorAll('button')];
+    const upload = buttons.find((b) => b.textContent.trim() === 'Upload');
+    const files = buttons.find((b) => b.textContent.trim() === 'Files');
+    const row = srcInput ? srcInput.closest('.aurora-field-row') : null;
+    const controls = {
+      srcInput: !!srcInput, altInput: !!altInput, area: !!area,
+      upload: !!upload, files: !!files,
+      fileAccept: fileInput ? fileInput.getAttribute('accept') : '',
+      rowHasAll: !!(row && srcInput && upload && files && row.contains(srcInput) && row.contains(upload) && row.contains(files))
+    };
+    const realFm = window.AuroraFM;
+    const realOpenFm = ed.openFileManager;
+    const calls = [];
+    let fmMode = '';
+    const pickedAsset = { type: 'image', provider: 'local', filename: 'picked.svg', title: 'Picked title', alt: 'Picked image alt', src: imageSrc };
+    window.AuroraFM = {
+      open: function (opts) {
+        calls.push(opts || {});
+        return Promise.resolve(pickedAsset);
+      }
+    };
+    ed.openFileManager = function (opts) {
+      fmMode = opts && opts.mode;
+      return realOpenFm.call(ed, opts);
+    };
+    let picked;
+    try {
+      if (files) files.click();
+      await wait(120);
+      const preview = dlg.querySelector('.ad-annotate-preview-img');
+      picked = {
+        fmMode,
+        openCalls: calls.length,
+        accept: calls[0] ? calls[0].accept : '',
+        source: srcInput ? srcInput.value : '',
+        alt: altInput ? altInput.value : '',
+        previewLoaded: !!(preview && !preview.hidden && preview.complete && preview.naturalWidth > 0),
+        dialogOpen: !!document.querySelector('dialog[open]')
+      };
+      if (area) {
+        area.value = '50,50,Picked pin';
+        area.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      dlg.querySelector('.aurora-dialog-foot .aurora-primary').click();
+      for (let i = 0; i < 40; i++) {
+        await wait(50);
+        if (ed.editable.querySelector('.ad-annotate-labels li') &&
+          ed.editable.querySelector('.ad-annotate-labels li').textContent === 'Picked pin') break;
+      }
+      await wait(350);
+    } finally {
+      if (realFm === undefined) delete window.AuroraFM;
+      else window.AuroraFM = realFm;
+      ed.openFileManager = realOpenFm;
+    }
+    const fig = ed.editable.querySelector('.ad-annotate');
+    return {
+      controls, picked,
+      inserted: {
+        count: ed.editable.querySelectorAll('.ad-annotate').length,
+        labels: fig ? [...fig.querySelectorAll('.ad-annotate-labels li')].map((li) => li.textContent) : [],
+        alt: fig && fig.querySelector('img') ? fig.querySelector('img').getAttribute('alt') : '',
+        source: fig && fig.querySelector('.ad-annotate-source') ? fig.querySelector('.ad-annotate-source').textContent : '',
+        png: !!(fig && /^data:image\/png;base64,/.test((fig.querySelector('img') || {}).getAttribute('src') || '')),
+        dialogClosed: !document.querySelector('dialog[open]')
+      }
+    };
+  }, src);
+  check('the source row has Upload and Files controls, and Files opens AuroraFM in image mode',
+    picker.controls && picker.controls.rowHasAll && picker.controls.fileAccept === 'image/*'
+      && picker.picked && picker.picked.fmMode === 'image' && picker.picked.openCalls === 1
+      && picker.picked.accept === 'image/*' && picker.picked.source === src
+      && picker.picked.alt === 'Picked image alt' && picker.picked.previewLoaded
+      && picker.picked.dialogOpen,
+    JSON.stringify({ controls: picker.controls, picked: picker.picked }));
+  check('a figure inserted from the AuroraFM picker keeps the picked source and alt',
+    picker.inserted && picker.inserted.count === 1
+      && JSON.stringify(picker.inserted.labels) === JSON.stringify(['Picked pin'])
+      && picker.inserted.alt === 'Picked image alt' && picker.inserted.source === src
+      && picker.inserted.png && picker.inserted.dialogClosed,
+    JSON.stringify(picker.inserted));
 
   check('no page errors', errs.length === 0, errs.join(' | '));
 } finally {

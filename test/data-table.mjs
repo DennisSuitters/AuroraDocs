@@ -78,7 +78,7 @@ try {
     return {
       api: !!ed.getPlugin('data-table'),
       command: ed.hasCommand('dataTable'),
-      methods: ['parseCSV', 'parseJSON', 'parse', 'build', 'insert', 'importText', 'edit', 'open']
+      methods: ['parseCSV', 'parseJSON', 'parse', 'build', 'insert', 'importText', 'toCSV', 'flatten', 'edit', 'open']
         .filter((name) => typeof ed.getPlugin('data-table')[name] !== 'function')
     };
   });
@@ -328,7 +328,36 @@ try {
       && edited.rows === 'Ada|11/Grace|22' && edited.className === 'ad-data-table',
     JSON.stringify(edited));
 
-  // Rich or merged tables must not be flattened into CSV by the edit dialog.
+  // toCSV() reads any table in DOM order with proper quoting and cell text.
+  const csvApi = await p.evaluate(async () => {
+    const ed = window.ed;
+    const api = ed.getPlugin('data-table');
+    ed.setHTML('<p>Csv</p>');
+    ed.editable.insertAdjacentHTML('beforeend', '<table class="ad-data-table wide"><caption><em>Cap</em></caption>'
+      + '<thead><tr><th>A</th><th>B, "q"</th></tr></thead>'
+      + '<tbody><tr><td><strong>bold</strong>, x</td><td>plain "quote"</td></tr>'
+      + '<tr><td>line 1\nline 2</td><td>last</td></tr></tbody>'
+      + '<tfoot><tr><td>sum</td><td>1</td></tr></tfoot></table>');
+    const table = ed.editable.querySelector('table');
+    const csv = api.toCSV(table);
+    const inside = api.toCSV(table.querySelector('strong'));
+    const notTable = api.toCSV(document.body);
+    const cell = table.querySelector('td');
+    const r = document.createRange();
+    r.selectNodeContents(cell);
+    r.collapse(true);
+    ed._setSelectionRange(r);
+    const atCaret = api.toCSV();
+    return { csv, inside, notTable, atCaret };
+  });
+  const expectedCsv = 'A,"B, ""q"""\n"bold, x","plain ""quote"""\n"line 1\nline 2",last\nsum,1';
+  check('toCSV reads DOM rows with quoted commas, quotes and line breaks',
+    csvApi.csv === expectedCsv && csvApi.inside === expectedCsv && csvApi.atCaret === expectedCsv,
+    JSON.stringify(csvApi));
+  check('toCSV returns empty text for a target outside the editor',
+    csvApi.notTable === '', JSON.stringify(csvApi.notTable));
+
+  // Rich or merged tables open a safe fallback dialog. Cancel alone leaves them untouched.
   const complexCases = await p.evaluate(async () => {
     const ed = window.ed;
     const api = ed.getPlugin('data-table');
@@ -343,26 +372,33 @@ try {
     ];
     const results = [];
     for (const item of cases) {
+      const wait = (ms) => new Promise((res) => setTimeout(res, ms));
       ed.setHTML('<p>Complex</p>');
       ed.editable.insertAdjacentHTML('beforeend', item.html);
       const table = ed.editable.querySelector('table.ad-data-table');
       const before = table.outerHTML;
-      const calls = [];
-      const origNotify = ed.notify;
-      ed.notify = function (msg, kind) {
-        calls.push({ msg: String(msg == null ? '' : msg), kind: kind || '' });
-        return origNotify.apply(ed, arguments);
-      };
-      let opened;
-      try { opened = api.edit(table); } finally { ed.notify = origNotify; }
-      await new Promise((res) => setTimeout(res, 40));
+      const opened = api.edit(table);
+      await wait(80);
+      const dlg = document.querySelector('dialog[open]');
+      const buttons = dlg ? [...dlg.querySelectorAll('button')].map((b) => b.textContent.trim()) : [];
+      const hint = dlg ? (dlg.querySelector('.aurora-field-hint') || {}).textContent || '' : '';
       const live = ed.editable.querySelector('table.ad-data-table');
-      results.push({
+      const info = {
         name: item.name,
         opened,
-        dialogOpen: !!document.querySelector('dialog[open]'),
-        unchanged: !!live && live === table && live.outerHTML === before,
-        calls
+        dialogOpen: !!dlg,
+        fallbackControls: buttons.includes('Cancel') && buttons.includes('Copy CSV')
+          && buttons.includes('Replace with plain table') && /cannot keep/.test(hint),
+        unchangedWhileOpen: !!live && live === table && live.outerHTML === before
+      };
+      const cancel = dlg ? [...dlg.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Cancel') : null;
+      if (cancel) cancel.click();
+      await wait(300);
+      const after = ed.editable.querySelector('table.ad-data-table');
+      results.push({
+        ...info,
+        dialogClosed: !document.querySelector('dialog[open]'),
+        unchanged: !!after && after === table && after.outerHTML === before
       });
     }
     ed.setHTML('<p>Simple</p>');
@@ -379,18 +415,127 @@ try {
     if (simpleDialog) simpleDialog.close();
     return { results, simpleResult };
   });
-  const complexExpected = 'This table has merged cells, rich content, or extra formatting or attributes. Edit it directly in the document.';
   for (const item of complexCases.results) {
-    check('editing a ' + item.name + ' table is refused without changing the table',
-      item.opened === false && item.dialogOpen === false && item.unchanged === true
-        && item.calls.length === 1 && item.calls[0].kind === 'error'
-        && item.calls[0].msg === complexExpected,
+    check('editing a ' + item.name + ' table opens the safe fallback without changing it',
+      item.opened === true && item.dialogOpen === true && item.fallbackControls === true
+        && item.unchangedWhileOpen === true && item.dialogClosed === true && item.unchanged === true,
       JSON.stringify(item));
   }
   check('a plain data table still opens in the edit dialog',
     complexCases.simpleResult.opened === true && complexCases.simpleResult.dialogOpen === true
       && complexCases.simpleResult.prefill === 'Name,Score\nAda,10',
     JSON.stringify(complexCases.simpleResult));
+
+  // Copy CSV in the fallback dialog copies the table text and reports a status.
+  const copyCsv = await p.evaluate(async () => {
+    const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+    const ed = window.ed;
+    const api = ed.getPlugin('data-table');
+    ed.setHTML('<p>Copy</p>');
+    ed.editable.insertAdjacentHTML('beforeend', '<table class="ad-data-table"><caption><em>Cap</em></caption>'
+      + '<thead><tr><th>A</th><th>B, "q"</th></tr></thead>'
+      + '<tbody><tr><td><strong>bold</strong>, x</td><td>plain</td></tr></tbody></table>');
+    const table = ed.editable.querySelector('table');
+    const before = table.outerHTML;
+    const opened = api.edit(table);
+    await wait(80);
+    const dlg = document.querySelector('dialog[open]');
+    if (!dlg) return { opened, error: 'no fallback dialog' };
+    let copied = null;
+    const own = Object.prototype.hasOwnProperty.call(navigator, 'clipboard');
+    const desc = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    try {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: function (text) { copied = text; return Promise.resolve(); } }
+      });
+      const copyBtn = [...dlg.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Copy CSV');
+      copyBtn.click();
+      await wait(80);
+      const status = dlg.querySelector('.ad-data-table-status');
+      const result = {
+        opened,
+        dialogOpen: !!document.querySelector('dialog[open]'),
+        copied,
+        csv: api.toCSV(table),
+        status: status ? status.textContent.trim() : '',
+        role: status ? status.getAttribute('role') : '',
+        unchanged: ed.editable.querySelector('table').outerHTML === before
+      };
+      const cancel = [...dlg.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Cancel');
+      if (cancel) cancel.click();
+      await wait(300);
+      return { ...result, dialogClosed: !document.querySelector('dialog[open]') };
+    } finally {
+      if (own) Object.defineProperty(navigator, 'clipboard', desc);
+      else delete navigator.clipboard;
+    }
+  });
+  check('Copy CSV copies the table as CSV and shows a polite status without closing',
+    copyCsv.opened === true && copyCsv.dialogOpen === true && copyCsv.dialogClosed === true
+      && copyCsv.copied === copyCsv.csv && copyCsv.csv === 'A,"B, ""q"""\n"bold, x",plain'
+      && copyCsv.status === 'CSV copied.' && copyCsv.role === 'status' && copyCsv.unchanged === true,
+    JSON.stringify(copyCsv));
+
+  // Replace with plain table flattens only on request, in one undo step.
+  const replacePlain = await p.evaluate(async () => {
+    const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+    const ed = window.ed;
+    const api = ed.getPlugin('data-table');
+    ed.setHTML('<p>Before</p>');
+    ed.editable.insertAdjacentHTML('beforeend', '<table class="ad-data-table wide"><caption><em>Cap</em></caption>'
+      + '<thead><tr><th>A</th><th>B</th></tr></thead>'
+      + '<tbody><tr><td><strong>bold</strong></td><td colspan="2">merged</td></tr>'
+      + '<tr><td>x</td><td>y</td></tr></tbody>'
+      + '<tfoot><tr><td>sum</td><td>1</td></tr></tfoot></table>');
+    const table = ed.editable.querySelector('table');
+    const opened = api.edit(table);
+    await wait(80);
+    const dlg = document.querySelector('dialog[open]');
+    if (!dlg) return { opened, error: 'no fallback dialog' };
+    const replaceBtn = [...dlg.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Replace with plain table');
+    const focusedInDialog = dlg.contains(document.activeElement);
+    replaceBtn.click();
+    await wait(300);
+    const flat = ed.editable.querySelector('table');
+    const flatInfo = flat ? {
+      sameNode: flat === table,
+      className: flat.className,
+      caption: flat.querySelector('caption') ? flat.querySelector('caption').textContent : '',
+      headers: [...flat.querySelectorAll('thead th')].map((th) => th.textContent + ':' + th.getAttribute('scope')),
+      rows: [...flat.querySelectorAll('tbody tr')].map((tr) =>
+        [...tr.querySelectorAll('td')].map((td) => td.textContent).join('|')),
+      richGone: !flat.querySelector('strong,em,tfoot,[colspan]'),
+      count: ed.editable.querySelectorAll('table').length
+    } : null;
+    ed.undo();
+    await wait(100);
+    const restored = ed.editable.querySelector('table');
+    const undoInfo = restored ? {
+      rich: !!restored.querySelector('strong'),
+      merged: !!restored.querySelector('tbody td[colspan="2"]'),
+      tfoot: !!restored.querySelector('tfoot'),
+      richCaption: !!restored.querySelector('caption em'),
+      extraClass: /\bwide\b/.test(restored.className),
+      count: ed.editable.querySelectorAll('table').length
+    } : null;
+
+    return { opened, focusedInDialog, dialogClosed: !document.querySelector('dialog[open]'), flatInfo, undoInfo };
+  });
+  check('Replace with plain table creates a flat accessible table and closes the dialog',
+    replacePlain.opened === true && replacePlain.focusedInDialog === true
+      && replacePlain.dialogClosed === true && replacePlain.flatInfo
+      && replacePlain.flatInfo.sameNode === false && replacePlain.flatInfo.className === 'ad-data-table'
+      && replacePlain.flatInfo.caption === 'Cap'
+      && JSON.stringify(replacePlain.flatInfo.headers) === JSON.stringify(['A:col', 'B:col'])
+      && JSON.stringify(replacePlain.flatInfo.rows) === JSON.stringify(['bold|merged', 'x|y', 'sum|1'])
+      && replacePlain.flatInfo.richGone === true && replacePlain.flatInfo.count === 1,
+    JSON.stringify(replacePlain));
+  check('Undo restores the original complex table after flattening',
+    replacePlain.undoInfo && replacePlain.undoInfo.rich === true && replacePlain.undoInfo.merged === true
+      && replacePlain.undoInfo.tfoot === true && replacePlain.undoInfo.richCaption === true
+      && replacePlain.undoInfo.extraClass === true && replacePlain.undoInfo.count === 1,
+    JSON.stringify(replacePlain.undoInfo));
 
   check('no page errors', errs.length === 0, errs.join(' | '));
 } finally {

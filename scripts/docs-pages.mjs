@@ -35,6 +35,8 @@ export const DOC_PAGES = [
   { target: 'changelog.html', source: 'CHANGELOG.md', title: 'Changelog', label: 'Changelog', menu: 'More' },
   { target: 'security.html', source: 'SECURITY-NOTES.md', title: 'Security notes', label: 'Security', menu: 'More' },
   { target: 'developing.html', source: 'docs/DEVELOPING.md', title: 'Developing AuroraDocs', label: 'Developing', menu: 'More', tableNote: 'this page' },
+  { target: 'icons.html', title: 'Icons', label: 'Icons', menu: 'More', from: '`icons/names.json` and `icons/*.svg`', note: 'the full icon set',
+    description: 'Browse every editor and plugin icon, its name, owner and right-to-left mirror flag.' },
   { target: 'search.html', title: 'Search', label: 'Search', from: 'the search index collected while building the other pages',
     description: 'Search every section of the AuroraDocs documentation in the browser, with no request.' }
 ];

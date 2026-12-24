@@ -26,9 +26,24 @@ rebuild; the per-file SVGs stay the fallback when the sprite is missing.
 **Icon authoring contract.** An icon is `icons/<name>.svg` with a `0 0 24 24` viewBox,
 `aria-hidden="true"`, `currentColor` paint and no scripts or handlers. Put shared paint on the
 root `<svg>` (such as `fill`, `stroke` and `stroke-width`); the generator copies root attributes
-into both the sprite and inline map. Do not paint icons from CSS on the outer `<svg>`. Run
-`node scripts/build-icons.mjs` after a change, then `node test/icon-set.mjs` and
-`node test/icon-theme.mjs`.
+into both the sprite and inline map. Do not paint icons from CSS on the outer `<svg>`. A
+directional icon that should mirror in right-to-left pages adds `data-mirror="true"` on the root;
+the generator keeps the attribute in the sprite and inline map and lists the name under `mirror`
+in `icons/names.json`. Run `node scripts/build-icons.mjs` after a change, then
+`node test/icon-set.mjs` and `node test/icon-theme.mjs`. The generated [Icons](../icons.html) gallery
+shows the whole set with owner and mirror flags.
+
+**Plugin demos and browser tests.** `scripts/plugin-demos.mjs` holds each plugin page's demo
+entry: `html`, `options`, `setup` (a button and its code), `focus`, `interact` (the toolbar command
+`test/plugin-demo-flows.mjs` clicks), `skip` and `loadByName`. `node build-docs.mjs` writes the
+demo into `plugins/<name>/index.html` and exposes the editor as `window.adDemoEditor`. New demo
+flows go in `test/plugin-demo-flows.mjs`, which checks light, dark and high-contrast themes,
+360 px and right-to-left layouts, keyboard use and axe results. Focused browser checks use
+`test/lib/browser.mjs`: `launchBrowser()` finds CHROME or the usual Linux path, `startServer()`
+serves the repository on a free loopback port (or uses `AD_BASE`), `openPage()` makes a fresh
+context and records page errors and failed local requests, `openStandalone()` starts a server and
+browser for one check and returns a `close()` function, and `createChecker()` prints PASS/FAIL
+lines and returns an exit status.
 
 **Environment.** Node ≥ 22 (`.nvmrc` pins 22.23.5, the version `size-baseline.json` was measured
 with; playwright-core 1.65 needs ≥ 20, the jsdom checks need ≥ 22; `AURORA_NODE=/path/to/node22`
@@ -95,7 +110,7 @@ check; `test/workflows.mjs` asserts the CI levers and the summary step.
 
 `npm run docs` runs `node build-docs.mjs` and writes the documentation as HTML **into the project
 root**, beside the files the pages describe. A build whose inputs are unchanged prints
-`build-docs: inputs unchanged; 75 pages are current.` and renders no page again; it still writes the
+`build-docs: inputs unchanged; <count> pages are current.` and renders no page again; it still writes the
 three host files below. The stamp records the origin too, so a build for another address renders the
 pages again. `--force` (or `AD_DOCS_FORCE=1`) rebuilds anyway, and a page older than its sources is
 rebuilt. There is no separate output folder and no documentation
@@ -153,6 +168,7 @@ refuses a manifest with a repeated target, a missing source, or an old address t
 | `changelog.html` | `CHANGELOG.md` |
 | `security.html` | `SECURITY-NOTES.md` |
 | `developing.html` | `docs/DEVELOPING.md` (this page) |
+| `icons.html` | `icons/names.json` and `icons/*.svg` |
 | `search.html` | the search index collected while building the other pages |
 | `plugins/<name>/index.html` | `plugins/manifest.json` and the plugin's own files |
 

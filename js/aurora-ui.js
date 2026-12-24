@@ -41,9 +41,6 @@
     return String(name).replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
   }
 
-  // Left-to-right action icons that point the other way in a right-to-left editor or page.
-  var MIRROR_ICONS = { undo: true, redo: true, indent: true, outdent: true };
-
   P._iconNode = function (name) {
     var url = iconKey(name);
     var svg = cleanSVG(this._icons[url]);
@@ -54,7 +51,7 @@
       var el = tpl.content.querySelector('svg');
       if (el) {
         el.setAttribute('focusable', 'false');
-        if (MIRROR_ICONS[url]) el.setAttribute('data-mirror', 'true');
+        if (el.getAttribute('data-mirror') === 'true') el.setAttribute('data-mirror', 'true');
         span.appendChild(document.importNode(el, true));
         return span;
       }
@@ -1493,8 +1490,14 @@
       }
       btn.addEventListener('mousedown', function (e) { e.preventDefault(); }); // keep the selection
       btn.addEventListener('click', function (e) {
+        var modalsBefore = self._modals ? self._modals.length : 0;
+        var popBefore = self._openPopover;
         self._runCommand(cmd, btn);
-        if (e.detail === 0) self._returnToolbarFocus();
+        // A keyboard click returns focus to the text only when the command left no dialog or
+        // popover open. Checking after the timeout let a quickly closed dialog lose focus later.
+        var openedModal = (self._modals ? self._modals.length : 0) !== modalsBefore;
+        var openedPopover = self._openPopover !== popBefore;
+        if (e.detail === 0 && !openedModal && !openedPopover) self._returnToolbarFocus();
       });
       return btn;
     }
@@ -2009,6 +2012,10 @@
       this.notify(this.t('notInCodeView'), 'error');
       return;
     }
+    // Remember the control before restoring the caret: _restoreRange focuses the editable, and
+    // a dialog opened by this command should return focus to the control that started it.
+    var prevTrigger = this._commandTrigger;
+    if (btn && btn.nodeType === 1 && btn !== this.editable) this._commandTrigger = btn;
     this._restoreRange();
     // A command that only has a popover (such as Emoji) opens it, anchored to the button that
     // triggered it. Without this, choosing it from a menu did nothing.
@@ -2017,6 +2024,7 @@
       var content = cmd.popover.call(cmd, this, anchor);
       if (content) this._openPopover_(anchor, content, cmd);
       this._updateButtonStates();
+      this._commandTrigger = prevTrigger;
       return;
     }
     try {
@@ -2025,6 +2033,8 @@
       console.error('AuroraDocs command "' + cmd.name + '" failed:', err);
       this._flashCommandError(btn);
       this.notify(String(err && err.message || err), 'error');
+    } finally {
+      this._commandTrigger = prevTrigger;
     }
     this._updateButtonStates();
     // A phone folds its fullscreen toolbar again once the command has run.

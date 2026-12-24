@@ -7176,9 +7176,6 @@
     return String(name).replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
   }
 
-  // Left-to-right action icons that point the other way in a right-to-left editor or page.
-  var MIRROR_ICONS = { undo: true, redo: true, indent: true, outdent: true };
-
   P._iconNode = function (name) {
     var url = iconKey(name);
     var svg = cleanSVG(this._icons[url]);
@@ -7189,7 +7186,7 @@
       var el = tpl.content.querySelector('svg');
       if (el) {
         el.setAttribute('focusable', 'false');
-        if (MIRROR_ICONS[url]) el.setAttribute('data-mirror', 'true');
+        if (el.getAttribute('data-mirror') === 'true') el.setAttribute('data-mirror', 'true');
         span.appendChild(document.importNode(el, true));
         return span;
       }
@@ -8628,8 +8625,14 @@
       }
       btn.addEventListener('mousedown', function (e) { e.preventDefault(); }); // keep the selection
       btn.addEventListener('click', function (e) {
+        var modalsBefore = self._modals ? self._modals.length : 0;
+        var popBefore = self._openPopover;
         self._runCommand(cmd, btn);
-        if (e.detail === 0) self._returnToolbarFocus();
+        // A keyboard click returns focus to the text only when the command left no dialog or
+        // popover open. Checking after the timeout let a quickly closed dialog lose focus later.
+        var openedModal = (self._modals ? self._modals.length : 0) !== modalsBefore;
+        var openedPopover = self._openPopover !== popBefore;
+        if (e.detail === 0 && !openedModal && !openedPopover) self._returnToolbarFocus();
       });
       return btn;
     }
@@ -9144,6 +9147,10 @@
       this.notify(this.t('notInCodeView'), 'error');
       return;
     }
+    // Remember the control before restoring the caret: _restoreRange focuses the editable, and
+    // a dialog opened by this command should return focus to the control that started it.
+    var prevTrigger = this._commandTrigger;
+    if (btn && btn.nodeType === 1 && btn !== this.editable) this._commandTrigger = btn;
     this._restoreRange();
     // A command that only has a popover (such as Emoji) opens it, anchored to the button that
     // triggered it. Without this, choosing it from a menu did nothing.
@@ -9152,6 +9159,7 @@
       var content = cmd.popover.call(cmd, this, anchor);
       if (content) this._openPopover_(anchor, content, cmd);
       this._updateButtonStates();
+      this._commandTrigger = prevTrigger;
       return;
     }
     try {
@@ -9160,6 +9168,8 @@
       console.error('AuroraDocs command "' + cmd.name + '" failed:', err);
       this._flashCommandError(btn);
       this.notify(String(err && err.message || err), 'error');
+    } finally {
+      this._commandTrigger = prevTrigger;
     }
     this._updateButtonStates();
     // A phone folds its fullscreen toolbar again once the command has run.
@@ -10403,6 +10413,25 @@
   var global = window;
   var seq = 0;   // unique ids across editors on one page, for titles and AuroraBox templates
 
+  /** The control that opened the dialog, if it is still a useful focus target. */
+  function activeOpener(self) {
+    var a = self && self._commandTrigger && self._commandTrigger.isConnected
+      ? self._commandTrigger : document.activeElement;
+    if (!a || a.nodeType !== 1 || a === document.body || a === document.documentElement) return null;
+    if (a.closest && a.closest('dialog[open], .aurorabox')) return null;
+    return a;
+  }
+  function restoreFocus(self, opener) {
+    try {
+      if (opener && opener.isConnected && typeof opener.focus === 'function'
+          && opener.getClientRects().length) {
+        opener.focus({ preventScroll: true });
+        if (document.activeElement === opener) return;
+      }
+    } catch (e) { /* fall back to the editor */ }
+    if (self.editable && !self._destroyed) self.editable.focus({ preventScroll: true });
+  }
+
   /** Which engine a dialog uses: 'aurorabox' when AuroraBox is loaded and not forced off. */
   function useAuroraBox(self, dcfg) {
     var engine = (dcfg && dcfg.engine) || (self.options.dialog && self.options.dialog.engine) || 'auto';
@@ -10480,6 +10509,7 @@
   /** Native engine: a <dialog> under document.body, opened with showModal(). */
   P._openNativeModal = function (type, opts, builder, dcfg) {
     var self = this;
+    var opener = activeOpener(self);
     var saved = this._currentRange();
     // Dialogs live under document.body, outside the editor root, so they carry the
     // editor's theme class themselves; otherwise the theme variables are undefined.
@@ -10504,7 +10534,7 @@
     builder.call(this, api, opts);
     var fieldObserver = markDialogFields(body);
     document.body.appendChild(dlg.dlg);
-    this._modals.push({ kind: 'native', dlg: dlg.dlg, close: api.close, range: saved ? saved.cloneRange() : null, opts: opts, fieldObserver: fieldObserver });
+    this._modals.push({ kind: 'native', dlg: dlg.dlg, close: api.close, range: saved ? saved.cloneRange() : null, opts: opts, fieldObserver: fieldObserver, opener: opener });
     if (this._toastModalHold) this._toastModalHold();
     dlg.dlg.showModal();
     var focusTarget = body.querySelector('input,select,textarea,button');
@@ -10522,11 +10552,12 @@
   P._openModalInAuroraBox = function (type, opts, builder, dcfg) {
     var self = this;
     var AB = global.AuroraBox;
+    var opener = activeOpener(self);
     var saved = this._currentRange();
     var shellId = this.ns + '-abmodal-' + (++seq);
     var shell = buildShell(this, type, opts, dcfg, 'div', { id: shellId, role: 'dialog', 'aria-modal': 'true' });
     var dlg = shell.dlg, body = shell.body, foot = shell.foot;
-    var entry = { kind: 'box', dlg: dlg, levelDlg: null, close: null, range: saved ? saved.cloneRange() : null, opts: opts, opened: false, done: false };
+    var entry = { kind: 'box', dlg: dlg, levelDlg: null, close: null, range: saved ? saved.cloneRange() : null, opts: opts, opened: false, done: false, opener: opener };
     var result;
     // AuroraBox writes its deep-link hash for inline panels (its current build does not
     // honour hash: '' for inline opens), so the page's own hash is remembered and restored.
@@ -10552,7 +10583,7 @@
       if (self._toastModalHold) self._toastModalHold();
       if (entry.range) self._savedRange = entry.range;
       if (opts && typeof opts.onClose === 'function') opts.onClose.call(self, result);
-      if (self.editable && !self._destroyed) self.editable.focus({ preventScroll: true });
+      restoreFocus(self, entry.opener);
     }
     // AuroraBox v1.2 stacks dialogs — one <dialog> element per stack level — and
     // dispatches aurorabox:closed on the dialog element that closed, AFTER emptying
@@ -10655,16 +10686,22 @@
   P._removeModal = function (dlg) {
     if (dlg) dlg._finished = true;
     var idx = -1;
+    var opener = null;
+    var removed = false;
     for (var i = 0; i < this._modals.length; i++) if (this._modals[i].dlg === dlg) idx = i;
     if (idx >= 0) {
       var entry = this._modals.splice(idx, 1)[0];
+      removed = true;
+      opener = entry.opener;
       if (this._toastModalHold) this._toastModalHold();
       if (entry.fieldObserver) { entry.fieldObserver.disconnect(); entry.fieldObserver = null; }
       if (entry.range) this._savedRange = entry.range;
       if (entry.opts && typeof entry.opts.onClose === 'function') entry.opts.onClose.call(this, dlg._result);
     }
     if (dlg && dlg.parentNode) dlg.parentNode.removeChild(dlg);
-    if (this.editable && !this._destroyed) this.editable.focus({ preventScroll: true });
+    // dlg.close() can fire the native close event after _removeModal has already torn this
+    // dialog down; only the call that owned the entry may move focus.
+    if (removed) restoreFocus(this, opener);
   };
 
   P.closeModals = function () {
@@ -19605,7 +19642,8 @@
  * deleted element have null on the missing side. A formatting-only change therefore still names the
  * changed formatting tag when the word diff has the same text. The comparison panel shows the word
  * diff, the structure summary and a read-only side-by-side view of the sanitised HTML of both
- * versions, with changed words marked as ins and del. Each editor owns its own panel; Escape or the
+ * versions, with changed words marked as ins and del. Panel colours use the editor's theme
+ * variables with light fallbacks. Each editor owns its own panel; Escape or the
  * Close button removes it and returns focus to the button that opened it.
  */
 (function (AuroraDocs) {
@@ -19997,8 +20035,8 @@
             if (tok.flag === 'add' || tok.flag === 'del') {
               var mark = document.createElement(tok.flag === 'add' ? 'ins' : 'del');
               mark.setAttribute('style', tok.flag === 'add'
-                ? 'background-color:#dcfce7;color:#14532d;text-decoration:none;'
-                : 'background-color:#fee2e2;color:#7f1d1d;text-decoration:line-through;');
+                ? 'background-color:var(--aurora-diff-add-bg, #dcfce7);color:var(--aurora-diff-add-fg, #14532d);text-decoration:none;'
+                : 'background-color:var(--aurora-diff-del-bg, #fee2e2);color:var(--aurora-diff-del-fg, #7f1d1d);text-decoration:line-through;');
               mark.textContent = tok.word;
               frag.appendChild(mark);
             } else {
@@ -20074,7 +20112,7 @@
           [ed.t('revAfter'), pair[1], marks.after]
         ].forEach(function (item) {
           var col = AuroraDocs.make('div', { class: 'aurora-rev-side-col' });
-          col.setAttribute('style', 'flex:1 1 0;min-width:0;border:1px solid #d0d5dd;border-radius:6px;background-color:#ffffff;color:#111111;padding:8px;overflow:auto;max-height:220px;');
+          col.setAttribute('style', 'flex:1 1 0;min-width:0;border:1px solid var(--aurora-border, #d0d5dd);border-radius:6px;background-color:var(--aurora-bg, #ffffff);color:var(--aurora-fg, #111111);padding:8px;overflow:auto;max-height:220px;');
           col.appendChild(AuroraDocs.make('div', {
             class: 'aurora-rev-side-title',
             text: item[0]
@@ -33229,8 +33267,9 @@
  * (the editor id when set, else the page path) in the versioned shape `{ v: 1, entries: ... }`.
  * The earlier flat object shape still loads. Loaded data is validated and capped, unknown versions
  * are ignored, and storage failures (including a full quota) are ignored, so a reload still
- * exports full metadata without breaking editing. To clear the saved metadata, remove that
- * localStorage key (`auroradocs:citations:<document key>`) from the browser storage.
+ * exports full metadata without breaking editing. The dialog's **Clear saved metadata** button
+ * and `clearSavedMetadata()` remove that localStorage key and the in-memory metadata, so exports
+ * fall back to parsing the cited source text. The citations in the document stay unchanged.
  *
  * Options:
  *   heading: null           heading above the list (default: the translated "References")
@@ -33253,6 +33292,7 @@
  *   importMany(text, locator) parses and cites all sources; returns the count
  *   exportBibTeX()           the cited sources as BibTeX text
  *   exportRIS()              the cited sources as RIS text
+ *   clearSavedMetadata()     removes saved and in-memory metadata; returns the entry count cleared
  *   rebuild()                rebuilds numbering and the reference list
  */
 (function (AuroraDocs) {
@@ -33288,7 +33328,10 @@
       citationCopiedBib: 'BibTeX copied.',
       citationCopiedRis: 'RIS copied.',
       citationNoSources: 'There are no sources to export yet.',
-      citationCopyFailed: 'Could not copy the sources.'
+      citationCopyFailed: 'Could not copy the sources.',
+      citationClearSaved: 'Clear saved metadata',
+      citationClearSavedDone: 'Saved citation metadata cleared.',
+      citationClearFailed: 'Saved citation metadata could not be cleared.'
     },
     de: {
       citations: 'Quellenangabe', citationsTitle: 'Quellenangaben',
@@ -33319,7 +33362,10 @@
       citationCopiedBib: 'BibTeX kopiert.',
       citationCopiedRis: 'RIS kopiert.',
       citationNoSources: 'Es gibt noch keine Quellen zum Exportieren.',
-      citationCopyFailed: 'Die Quellen konnten nicht kopiert werden.'
+      citationCopyFailed: 'Die Quellen konnten nicht kopiert werden.',
+      citationClearSaved: 'Gespeicherte Metadaten löschen',
+      citationClearSavedDone: 'Gespeicherte Quellenmetadaten gelöscht.',
+      citationClearFailed: 'Gespeicherte Quellenmetadaten konnten nicht gelöscht werden.'
     }
   };
 
@@ -33421,6 +33467,25 @@
       }
 
       var metaBySource = loadMeta();
+
+      /** True when this document has a saved metadata value, including one loadMeta() ignored. */
+      function hasSavedMetadata() {
+        try {
+          return !!(window.localStorage && window.localStorage.getItem(storageKey()));
+        } catch (e) {
+          return false;
+        }
+      }
+
+      /** Removes the saved metadata key and drops the in-memory map; citations themselves stay. */
+      function clearSavedMetadata() {
+        var count = Object.keys(metaBySource).length;
+        metaBySource = {};
+        try {
+          if (window.localStorage) window.localStorage.removeItem(storageKey());
+        } catch (e) { /* storage is optional; clearing memory still works */ }
+        return count;
+      }
 
       function remember(source, record) {
         if (source) {
@@ -34054,6 +34119,36 @@
         bulkNote.className = 'aurora-hint';
         bulkNote.setAttribute('role', 'status');
         bulk.appendChild(bulkNote);
+        var clearSaved = null;
+        var clearNote = null;
+        if (hasSavedMetadata() || Object.keys(metaBySource).length) {
+          var metaRow = document.createElement('div');
+          metaRow.className = 'aurora-field-row ad-citation-meta';
+          metaRow.setAttribute('style', 'flex-wrap:wrap;align-items:center;');
+          clearSaved = kit.button('secondary', t('citationClearSaved'));
+          clearNote = document.createElement('p');
+          clearNote.className = 'aurora-hint';
+          clearNote.setAttribute('role', 'status');
+          metaRow.appendChild(clearSaved);
+          metaRow.appendChild(clearNote);
+          bulk.appendChild(metaRow);
+          clearSaved.addEventListener('click', function () {
+            clearSavedMetadata();
+            var stillSaved = false;
+            try {
+              stillSaved = !!(window.localStorage && window.localStorage.getItem(storageKey()));
+            } catch (e) {
+              stillSaved = true;
+            }
+            if (stillSaved) {
+              clearNote.textContent = t('citationClearFailed');
+            } else {
+              clearNote.textContent = t('citationClearSavedDone');
+              clearSaved.disabled = true;
+              clearSaved.hidden = true;
+            }
+          });
+        }
         dlg.body.appendChild(bulk);
 
         function importBulk(text) {
@@ -34178,6 +34273,7 @@
         importMany: importMany,
         exportBibTeX: exportBibTeX,
         exportRIS: exportRIS,
+        clearSavedMetadata: clearSavedMetadata,
         rebuild: rebuild
       };
     }
@@ -42358,9 +42454,9 @@
  * block holds its shape in saved HTML and in email output.
  *
  * Saved markup:
- *   <div class="ad-signoff" style="margin:16px 0;padding:12px 14px;border:1px solid #d0d5dd;…">
+ *   <div class="ad-signoff" style="margin:16px 0;padding:12px 14px;border:1px solid var(--aurora-border, #d0d5dd);…">
  *     <img class="ad-signoff-signature" src="data:image/png;base64,..." alt="Signature of Ada Lovelace" style="…">
- *     <div class="ad-signoff-line" style="width:240px;max-width:100%;height:1px;border:1px solid #333333;…"></div>
+ *     <div class="ad-signoff-line" style="width:240px;max-width:100%;height:1px;border:1px solid var(--aurora-fg, #333333);…"></div>
  *     <p class="ad-signoff-name" style="…">Ada Lovelace</p>
  *     <p class="ad-signoff-role" style="…">Lead engineer</p>
  *     <time class="ad-signoff-date" datetime="2026-12-21" style="…">21 December 2026</time>
@@ -42371,7 +42467,10 @@
  * The dialog draws or types a signature on a canvas and saves it as a PNG data URL. API callers
  * may pass a PNG, JPEG or WebP data URL; any other scheme or type is refused. A signed block also
  * gets a time.ad-signoff-signed-at with an ISO timestamp, kept on edit and removed with the signature.
- * An older signed block that has no timestamp keeps none when edited without a new signature.
+ * An older signed block that has no timestamp keeps none when edited without a new signature; the
+ * edit dialog offers **Use current time** so it can get one without re-signing. Saved colours use
+ * AuroraDocs theme variables with light fallbacks, so a block follows a dark editor and still
+ * holds its light look on a published page without the editor stylesheet.
  * Callers can pass signedAt to set the timestamp; an empty value keeps no timestamp. The timestamp
  * must be a full ISO date-time with seconds and a timezone (Z or ±hh:mm); it is stored in datetime
  * as ISO and shown in the editor language. Invalid timestamps are refused with a notice.
@@ -42419,6 +42518,7 @@
       signOffBadSignature: 'The signature image is not valid.',
       signOffBadSignedAt: 'The signed-at time is not valid.',
       signOffSignedAt: 'Signed at {time}',
+      signOffUseNow: 'Use current time',
       signOffNotFound: 'There is no sign-off block here to edit.'
     },
     de: {
@@ -42445,6 +42545,7 @@
       signOffBadSignature: 'Das Unterschriftsbild ist nicht gültig.',
       signOffBadSignedAt: 'Die Zeit der Unterschrift ist nicht gültig.',
       signOffSignedAt: 'Unterschrieben am {time}',
+      signOffUseNow: 'Aktuelle Zeit verwenden',
       signOffNotFound: 'Hier gibt es keinen Unterschriftsblock zum Bearbeiten.'
     }
   };
@@ -42558,7 +42659,7 @@
         var display = formatDate(raw, ed.options.lang);
         var date = document.createElement(display ? 'time' : 'span');
         date.className = 'ad-signoff-date';
-        date.setAttribute('style', 'margin:0;color:#555555;font-size:13px;display:block;');
+        date.setAttribute('style', 'margin:0;color:var(--aurora-muted, #555555);font-size:13px;display:block;');
         if (display) {
           date.setAttribute('datetime', raw);
           date.textContent = display;
@@ -42586,7 +42687,7 @@
         }
         var box = document.createElement('div');
         box.classList.add('ad-signoff');
-        box.setAttribute('style', 'margin:16px 0;padding:12px 14px;border:1px solid #d0d5dd;background-color:#ffffff;max-width:360px;');
+        box.setAttribute('style', 'margin:16px 0;padding:12px 14px;border:1px solid var(--aurora-border, #d0d5dd);background-color:var(--aurora-bg, #ffffff);color:var(--aurora-fg, #1d1f23);max-width:360px;');
         if (signature) {
           var img = document.createElement('img');
           img.className = 'ad-signoff-signature';
@@ -42597,11 +42698,11 @@
         }
         var line = document.createElement('div');
         line.classList.add('ad-signoff-line');
-        line.setAttribute('style', 'width:240px;max-width:100%;height:1px;border:1px solid #333333;margin:0 0 22px;');
+        line.setAttribute('style', 'width:240px;max-width:100%;height:1px;border:1px solid var(--aurora-fg, #333333);margin:0 0 22px;');
         box.appendChild(line);
         box.appendChild(paragraph('ad-signoff-name', 'margin:0 0 2px;font-weight:700;font-size:16px;', name));
         var role = clean(data.role, 120);
-        if (role) box.appendChild(paragraph('ad-signoff-role', 'margin:0 0 2px;color:#555555;', role));
+        if (role) box.appendChild(paragraph('ad-signoff-role', 'margin:0 0 2px;color:var(--aurora-muted, #555555);', role));
         var date = dateElement(data.date);
         if (date) box.appendChild(date);
         var note = clean(data.note, 500);
@@ -42610,7 +42711,7 @@
           var stamp = document.createElement('time');
           stamp.className = 'ad-signoff-signed-at';
           stamp.setAttribute('datetime', signedAt);
-          stamp.setAttribute('style', 'margin:8px 0 0;color:#555555;font-size:12px;display:block;');
+          stamp.setAttribute('style', 'margin:8px 0 0;color:var(--aurora-muted, #555555);font-size:12px;display:block;');
           stamp.textContent = t('signOffSignedAt', { time: formatSignedAt(signedAt, ed.options.lang) });
           box.appendChild(stamp);
         }
@@ -42698,7 +42799,7 @@
         canvas.className = 'ad-signoff-signature-canvas';
         canvas.setAttribute('role', 'img');
         canvas.setAttribute('aria-label', t('signOffSignaturePad'));
-        canvas.setAttribute('style', 'display:block;width:300px;max-width:100%;height:auto;border:1px dashed #b8c0cc;background-color:#ffffff;touch-action:none;cursor:crosshair;');
+        canvas.setAttribute('style', 'display:block;width:300px;max-width:100%;height:auto;border:1px dashed var(--aurora-border, #b8c0cc);background-color:#ffffff;touch-action:none;cursor:crosshair;');
         var ctx = null;
         try { ctx = canvas.getContext('2d'); } catch (e) { ctx = null; }
         var pen = false;
@@ -42709,6 +42810,13 @@
           'aria-label': t('signOffSignatureType'), placeholder: t('signOffSignatureTypeHint')
         });
         var clearBtn = kit.button('secondary', t('signOffSignatureClear'));
+        var useNow = false;
+        var nowBtn = null;
+        if (target && initial && initial.signature && !initial.signedAt) {
+          nowBtn = kit.button('secondary', t('signOffUseNow'));
+          nowBtn.classList.add('ad-signoff-use-now');
+          nowBtn.addEventListener('click', function () { useNow = true; });
+        }
 
         function pointOf(e) {
           var r = canvas.getBoundingClientRect();
@@ -42835,6 +42943,7 @@
         wrap.appendChild(canvas);
         wrap.appendChild(typed);
         wrap.appendChild(clearBtn);
+        if (nowBtn) wrap.appendChild(nowBtn);
         api.body.appendChild(kit.field(t('signOffName'), name));
         api.body.appendChild(hint);
         api.body.appendChild(kit.field(t('signOffRole'), role));
@@ -42847,7 +42956,8 @@
           if (signature === null) { ed.notify(t('signOffBadSignature'), 'error'); return; }
           var sameSignature = !!(signature && initial && signature === initial.signature);
           var fields = { name: name.value, role: role.value, date: date.value, note: note.value, signature: signature };
-          if (sameSignature) fields.signedAt = initial.signedAt;
+          if (useNow) fields.signedAt = new Date().toISOString();
+          else if (sameSignature) fields.signedAt = initial.signedAt;
           api.close();
           if (target && signOffAt(target) === target) replace(target, fields);
           else insert(fields);
@@ -43534,7 +43644,7 @@
         panel.className = 'ad-dictation-panel';
         panel.setAttribute('role', 'region');
         panel.setAttribute('aria-label', t('dictationPanel'));
-        panel.setAttribute('style', 'margin:8px 0 0;padding:8px 10px;border:1px solid #d0d5dd;background-color:#ffffff;font-size:13px;');
+        panel.setAttribute('style', 'margin:8px 0 0;padding:8px 10px;border:1px solid var(--aurora-border, #d0d5dd);background-color:var(--aurora-bg, #ffffff);color:var(--aurora-fg, #1d1f23);font-size:13px;');
 
         var row = document.createElement('div');
         row.setAttribute('style', 'display:inline-block;');
@@ -43567,13 +43677,13 @@
         statusEl = document.createElement('span');
         statusEl.className = 'ad-dictation-status';
         statusEl.setAttribute('role', 'status');
-        statusEl.setAttribute('style', 'display:inline-block;margin-left:10px;color:#555555;');
+        statusEl.setAttribute('style', 'display:inline-block;margin-left:10px;color:var(--aurora-muted, #555555);');
         panel.appendChild(statusEl);
 
         previewEl = document.createElement('div');
         previewEl.className = 'ad-dictation-preview';
         previewEl.setAttribute('aria-label', t('dictationTranscript'));
-        previewEl.setAttribute('style', 'margin-top:6px;color:#333333;white-space:pre-wrap;');
+        previewEl.setAttribute('style', 'margin-top:6px;color:var(--aurora-fg, #333333);white-space:pre-wrap;');
         previewEl.hidden = true;
         panel.appendChild(previewEl);
 
@@ -43638,9 +43748,12 @@
  *   build(data, opts)       HTMLTableElement for parsed data, or null
  *   insert(data, opts)      inserts at the caret in one undo step; returns the table or null
  *   importText(text, opts)  parse and insert; returns the table or null
- *   edit(target?)           opens an existing .ad-data-table for editing; returns true or false
- *                           (rich, merged or styled tables are refused so their content and
- *                           extra attributes are not lost)
+ *   toCSV(target?)          CSV text for any existing table in the editor, or ''
+ *   flatten(target?)        explicitly replaces a table with a plain .ad-data-table built from
+ *                           its text, caption and header; one undo step; returns it or null
+ *   edit(target?)           opens an existing .ad-data-table for editing, or opens the safe
+ *                           fallback dialog for a rich, merged or styled table (returns true
+ *                           when a dialog opens, false when no table is found)
  *   open()                  opens the import dialog
  */
 (function (AuroraDocs) {
@@ -43664,7 +43777,12 @@
       dataTableInserted: 'Data table inserted',
       dataTableUpdated: 'Data table updated',
       dataTableNotFound: 'There is no data table here to edit.',
-      dataTableComplex: 'This table has merged cells, rich content, or extra formatting or attributes. Edit it directly in the document.',
+      dataTableComplex: 'This table has merged cells, rich content, or extra formatting or attributes. The plain table editor cannot keep those, but you can make a plain copy or copy its CSV.',
+      dataTableFallbackTitle: 'Complex table cannot be edited safely',
+      dataTableCopyCsv: 'Copy CSV',
+      dataTableReplacePlain: 'Replace with plain table',
+      dataTableCsvCopied: 'CSV copied.',
+      dataTableCsvCopyFailed: 'Could not copy the CSV.',
       dataTableEmpty: 'Paste CSV or JSON text, or choose a file.',
       dataTableInvalid: 'That text is not a valid CSV or JSON table.',
       dataTableTooMany: 'The table is limited to %1 rows and %2 columns.',
@@ -43684,7 +43802,12 @@
       dataTableInserted: 'Datentabelle eingefügt',
       dataTableUpdated: 'Datentabelle aktualisiert',
       dataTableNotFound: 'Hier gibt es keine Datentabelle zum Bearbeiten.',
-      dataTableComplex: 'Diese Tabelle enthält verbundene Zellen, formatierte Inhalte oder zusätzliche Formatierungen oder Attribute. Bearbeiten Sie sie direkt im Dokument.',
+      dataTableComplex: 'Diese Tabelle enthält verbundene Zellen, formatierte Inhalte oder zusätzliche Formatierungen oder Attribute. Der einfache Tabelleneditor kann diese nicht behalten, aber Sie können eine einfache Kopie erstellen oder die CSV kopieren.',
+      dataTableFallbackTitle: 'Komplexe Tabelle kann nicht sicher bearbeitet werden',
+      dataTableCopyCsv: 'CSV kopieren',
+      dataTableReplacePlain: 'Durch einfache Tabelle ersetzen',
+      dataTableCsvCopied: 'CSV kopiert.',
+      dataTableCsvCopyFailed: 'Die CSV konnte nicht kopiert werden.',
       dataTableEmpty: 'CSV- oder JSON-Text einfügen oder eine Datei wählen.',
       dataTableInvalid: 'Dieser Text ist keine gültige CSV- oder JSON-Tabelle.',
       dataTableTooMany: 'Die Tabelle ist auf %1 Zeilen und %2 Spalten begrenzt.',
@@ -43999,8 +44122,83 @@
         return { text: lines.join('\n'), caption: caption, header: header };
       }
 
+      /** Any table inside this editor that contains node, or null. */
+      function findAnyTable(node) {
+        var el = node && node.nodeType === 3 ? node.parentNode : node;
+        if (!el || !el.closest) return null;
+        var table = el.tagName === 'TABLE' ? el : el.closest('table');
+        return table && ed.editable.contains(table) ? table : null;
+      }
+
+      /** The table under an explicit target, or the table at the caret. */
+      function resolveTable(target) {
+        if (target) return findAnyTable(target);
+        return AuroraDocs.dialog.atCaret(ed, 'table') || tableAtCaret();
+      }
+
+      /** Plain text of a cell, keeping its words and internal line breaks. */
+      function cellText(cell) {
+        return String(cell && cell.textContent != null ? cell.textContent : '')
+          .replace(/\r\n?/g, '\n').trim();
+      }
+
+      /** Every row of a table in DOM order, including thead, tbody and tfoot rows. */
+      function extractRows(table) {
+        var out = [];
+        var trs = table.querySelectorAll('tr');
+        for (var i = 0; i < trs.length; i++) {
+          var tr = trs[i];
+          if (tr.closest('table') !== table) continue;
+          var cells = [];
+          for (var j = 0; j < tr.children.length; j++) {
+            var cell = tr.children[j];
+            if (cell.tagName === 'TH' || cell.tagName === 'TD') cells.push(cellText(cell));
+          }
+          if (cells.length) out.push(cells);
+        }
+        return out;
+      }
+
+      /** CSV text for a table, or '' when there is no table at the target or caret. */
+      function toCSV(target) {
+        var table = resolveTable(target);
+        if (!table) return '';
+        return extractRows(table).map(function (row) {
+          return row.map(csvCell).join(',');
+        }).join('\n');
+      }
+
+      /** Copies text with the Clipboard API, then a temporary textarea fallback. */
+      function copyText(text) {
+        function fallback() {
+          var area = document.createElement('textarea');
+          area.value = text;
+          area.setAttribute('readonly', '');
+          area.setAttribute('aria-hidden', 'true');
+          area.style.position = 'fixed';
+          area.style.left = '-9999px';
+          document.body.appendChild(area);
+          var ok = false;
+          try {
+            area.select();
+            ok = typeof document.execCommand === 'function' && document.execCommand('copy');
+          } catch (e) { ok = false; }
+          if (area.parentNode) area.parentNode.removeChild(area);
+          return !!ok;
+        }
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          try {
+            return Promise.resolve(navigator.clipboard.writeText(String(text)))
+              .then(function () { return true; }, fallback);
+          } catch (e) {
+            return Promise.resolve(fallback());
+          }
+        }
+        return Promise.resolve(fallback());
+      }
+
       function place(table, oldTable) {
-        if (oldTable && findTable(oldTable) === oldTable && ed.editable.contains(oldTable)) {
+        if (oldTable && oldTable.nodeName === 'TABLE' && ed.editable.contains(oldTable)) {
           if (ed._pushHistory) ed._pushHistory();
           oldTable.parentNode.replaceChild(table, oldTable);
           ed.afterEdit();
@@ -44012,6 +44210,42 @@
         ed.afterEdit();
         ed.notify(t('dataTableInserted'), 'ok', 1500);
         return table;
+      }
+
+      /** Explicitly replaces a table with a plain .ad-data-table built from its text. */
+      function flatten(target) {
+        var table = resolveTable(target);
+        if (!table) {
+          ed.notify(t('dataTableNotFound'), 'error');
+          return null;
+        }
+        var rows = extractRows(table);
+        if (!rows.length) {
+          ed.notify(t('dataTableInvalid'), 'error');
+          return null;
+        }
+        var header = !!table.querySelector('thead');
+        var width = 0;
+        rows.forEach(function (row) { if (row.length > width) width = row.length; });
+        var columns = [];
+        var dataRows = [];
+        if (header) {
+          columns = rows[0].slice();
+          for (var c = 0; c < width; c++) if (columns[c] == null) columns[c] = '';
+          dataRows = rows.slice(1);
+        } else {
+          for (var c2 = 0; c2 < width; c2++) columns.push('');
+          dataRows = rows.slice();
+        }
+        var captionEl = table.querySelector('caption');
+        var caption = captionEl ? cleanCell(captionEl.textContent, defaults) : '';
+        var flat = build({ columns: columns, rows: dataRows, header: header },
+          { caption: caption, header: header });
+        if (!flat) {
+          ed.notify(t('dataTableInvalid'), 'error');
+          return null;
+        }
+        return place(flat, table);
       }
 
       function insert(data, opts) {
@@ -44039,12 +44273,55 @@
           return false;
         }
         if (isComplexTable(table)) {
-          ed.notify(t('dataTableComplex'), 'error');
-          return false;
+          ed.openModal('data-table-fallback', { title: 'dataTableFallbackTitle', table: table });
+          return true;
         }
         ed.openModal('data-table', { title: 'dataTableEditTitle', table: table });
         return true;
       }
+
+      // Rich, merged or extra-styled tables are never flattened automatically. This dialog
+      // explains the limit and offers explicit choices, so the original table stays untouched
+      // unless the user chooses to replace it.
+      ed.registerModal('data-table-fallback', function (dlg, opts) {
+        var kit = AuroraDocs.dialog;
+        var table = opts && opts.table ? findAnyTable(opts.table) : null;
+        if (!table) {
+          dlg.close();
+          return;
+        }
+        var hint = kit.hint(t('dataTableComplex'));
+        var status = document.createElement('p');
+        status.className = 'aurora-field-hint ad-data-table-status';
+        status.setAttribute('role', 'status');
+        status.setAttribute('aria-live', 'polite');
+        dlg.body.appendChild(hint);
+        dlg.body.appendChild(status);
+
+        var cancel = kit.button('secondary', t('cancel'));
+        cancel.addEventListener('click', function () { dlg.close(); });
+        var copy = kit.button('secondary', t('dataTableCopyCsv'));
+        copy.classList.add('ad-data-table-copy');
+        copy.addEventListener('click', function () {
+          var csv = toCSV(table);
+          copy.disabled = true;
+          copyText(csv).then(function (ok) {
+            copy.disabled = false;
+            status.textContent = ok ? t('dataTableCsvCopied') : t('dataTableCsvCopyFailed');
+            if (!ok) ed.notify(t('dataTableCsvCopyFailed'), 'error');
+          });
+        });
+        var replace = kit.button('primary', t('dataTableReplacePlain'));
+        replace.classList.add('ad-data-table-replace');
+        replace.addEventListener('click', function () {
+          dlg.close();
+          flatten(table);
+        });
+        dlg.foot.appendChild(cancel);
+        dlg.foot.appendChild(copy);
+        dlg.foot.appendChild(replace);
+        kit.focus(copy);
+      });
 
       ed.registerModal('data-table', function (dlg, opts) {
         var kit = AuroraDocs.dialog;
@@ -44156,6 +44433,8 @@
         build: build,
         insert: insert,
         importText: importText,
+        toCSV: toCSV,
+        flatten: flatten,
         edit: edit,
         open: function () { ed.openModal('data-table', { title: 'dataTableTitle' }); }
       };
@@ -44213,7 +44492,7 @@
       annotateTitle: 'Annotate image',
       annotateEditTitle: 'Edit image annotations',
       annotateSrc: 'Image address',
-      annotateSrcHint: 'Use an image address, a relative path or a data URL. Remote images must allow CORS.',
+      annotateSrcHint: 'Upload a local image, choose one with Files, or enter an image address, a relative path or a data URL. Remote images must allow CORS.',
       annotateAlt: 'Alternative text',
       annotateAltHint: 'Say what the picture shows for readers who cannot see it.',
       annotateLabels: 'Labels',
@@ -44241,7 +44520,7 @@
       annotateTitle: 'Bild beschriften',
       annotateEditTitle: 'Bildbeschriftungen bearbeiten',
       annotateSrc: 'Bildadresse',
-      annotateSrcHint: 'Verwenden Sie eine Bildadresse, einen relativen Pfad oder eine Daten-URL. Bilder von anderen Servern müssen CORS erlauben.',
+      annotateSrcHint: 'Laden Sie ein lokales Bild hoch, wählen Sie eines über die Schaltfläche „Dateien“ oder geben Sie eine Bildadresse, einen relativen Pfad oder eine Daten-URL ein. Bilder von anderen Servern müssen CORS erlauben.',
       annotateAlt: 'Alternativtext',
       annotateAltHint: 'Beschreiben Sie, was das Bild zeigt, für Leser, die es nicht sehen können.',
       annotateLabels: 'Beschriftungen',
@@ -44555,6 +44834,33 @@
         }
         var src = kit.input('text', initial.src, { 'aria-label': t('annotateSrc'), placeholder: 'https://…' });
         var alt = kit.input('text', initial.alt, { 'aria-label': t('annotateAlt') });
+        function applyPickedSource(url, asset) {
+          var value = D.trim(url);
+          if (!value) return;
+          src.value = value;
+          if (!D.trim(alt.value) && asset && typeof asset === 'object') {
+            var pickedAlt = D.clean(asset.alt || asset.title || '', 500);
+            if (pickedAlt) alt.value = pickedAlt;
+          }
+          clearTimeout(previewTimer);
+          loadPreview();
+        }
+        var sourceRow = document.createElement('div');
+        sourceRow.className = 'aurora-field-row';
+        sourceRow.appendChild(src);
+        sourceRow.appendChild(ed.fileUploadButton('image', function (url, asset) {
+          applyPickedSource(url, asset);
+        }));
+        var filesBtn = document.createElement('button');
+        filesBtn.type = 'button';
+        filesBtn.textContent = t('files');
+        filesBtn.addEventListener('click', function () {
+          ed.openFileManager({
+            mode: 'image',
+            onPick: function (url, asset) { applyPickedSource(url, asset); }
+          });
+        });
+        sourceRow.appendChild(filesBtn);
         var labels = document.createElement('textarea');
         labels.rows = 4;
         labels.setAttribute('aria-label', t('annotateLabels'));
@@ -44584,7 +44890,7 @@
         liveEl.setAttribute('aria-atomic', 'true');
         liveEl.setAttribute('style', 'position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0;');
 
-        api.body.appendChild(kit.field(t('annotateSrc'), src));
+        api.body.appendChild(kit.field(t('annotateSrc'), sourceRow));
         api.body.appendChild(kit.hint(t('annotateSrcHint')));
         api.body.appendChild(kit.field(t('annotateAlt'), alt));
         api.body.appendChild(kit.hint(t('annotateAltHint')));
@@ -44844,7 +45150,8 @@
  *     <div class="ad-audio-transcript">Optional transcript</div>
  *   </figure>
  *
- * Options: none.
+ * Options (pluginOptions['audio-note']):
+ *   documentLimitBytes       warning threshold for the whole document HTML (default 3 MB)
  *
  * Public API (editor.getPlugin('audio-note')):
  *   supported()               true when getUserMedia and MediaRecorder exist
@@ -44858,6 +45165,7 @@
  *   edit(target?)             opens an existing .ad-audio-note for editing; returns true or false
  *   insert(dataUrl?, opts?)   inserts a figure at the caret; opts: { caption, transcript };
  *                             returns the figure or null
+ *   documentSize()            approximate document size: { bytes, audioBytes, limit, over }
  */
 (function (AuroraDocs) {
   'use strict';
@@ -44867,6 +45175,7 @@
   var MAX_TRANSCRIPT = 5000;
   var LIMIT_BYTES = Math.floor((MAX_DATA_URL - 128) * 3 / 4);
   var NEAR_LIMIT_BYTES = Math.floor(LIMIT_BYTES * 0.8);
+  var DEFAULT_DOCUMENT_LIMIT = 3 * 1024 * 1024;
 
   var strings = {
     en: {
@@ -44898,7 +45207,11 @@
       audioTooLong: 'The recording is too large to insert.',
       audioEmpty: 'Record a voice note first.',
       audioAdded: 'Audio note inserted.',
-      audioInvalid: 'That audio address is not allowed.'
+      audioInvalid: 'That audio address is not allowed.',
+      audioSizeLine: 'Audio in this document: {size} of {limit}.',
+      audioSizeNear: 'Audio in this document: {size}, near the {limit} warning limit.',
+      audioSizeOver: 'Audio in this document: {size}, over the {limit} warning limit. Use an audio address or a shorter recording.',
+      audioDocumentLarge: 'Audio note saved, but this document is about {size} and is over the {limit} size warning limit. Large data URLs can make autosave or browser storage fail.'
     },
     de: {
       audioNote: 'Audionotiz',
@@ -44929,9 +45242,36 @@
       audioTooLong: 'Die Aufnahme ist zu groß zum Einfügen.',
       audioEmpty: 'Bitte zuerst eine Sprachnotiz aufnehmen.',
       audioAdded: 'Audionotiz eingefügt.',
-      audioInvalid: 'Diese Audio-Adresse ist nicht erlaubt.'
+      audioInvalid: 'Diese Audio-Adresse ist nicht erlaubt.',
+      audioSizeLine: 'Audio in diesem Dokument: {size} von {limit}.',
+      audioSizeNear: 'Audio in diesem Dokument: {size}, nahe der Warnschwelle von {limit}.',
+      audioSizeOver: 'Audio in diesem Dokument: {size}, über der Warnschwelle von {limit}. Verwenden Sie eine Audio-Adresse oder eine kürzere Aufnahme.',
+      audioDocumentLarge: 'Audionotiz gespeichert, aber dieses Dokument ist etwa {size} groß und überschreitet die Größenschwelle von {limit}. Große Daten-URLs können automatisches Speichern oder Browserspeicher scheitern lassen.'
     }
   };
+
+  function byteLength(text) {
+    var value = String(text == null ? '' : text);
+    return typeof TextEncoder === 'function' ? new TextEncoder().encode(value).length : value.length;
+  }
+
+  function formatBytes(bytes) {
+    var n = Math.max(0, Number(bytes) || 0);
+    if (n >= 1024 * 1024) return (Math.round(n / (1024 * 1024) * 10) / 10) + ' MB';
+    if (n >= 1024) return Math.round(n / 1024) + ' KB';
+    return n + ' B';
+  }
+
+  function audioDataBytes(src) {
+    return /^data:audio\//i.test(String(src || '')) ? byteLength(src) : 0;
+  }
+
+  function readDocumentLimit(options) {
+    var opts = options && typeof options === 'object' ? options : {};
+    var value = Number(opts.documentLimitBytes);
+    if (!isFinite(value) || value <= 0) return DEFAULT_DOCUMENT_LIMIT;
+    return Math.floor(value);
+  }
 
   function clean(value, limit) {
     var out = String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
@@ -44975,9 +45315,10 @@
     displayName: 'Audio note',
     strings: strings,
 
-    init: function (ed) {
-      var t = function (key) { return ed.t(key); };
+    init: function (ed, options) {
+      var t = function (key, vars) { return ed.t(key, vars); };
       var kit = AuroraDocs.dialog;
+      var documentLimitBytes = readDocumentLimit(options);
       var stateName = 'idle';
       var lastError = 'audioFailed';
       var recordedDataUrl = null;
@@ -45006,6 +45347,8 @@
       var capturedBytes = 0;
       var lastReadyKey = 'audioReady';
       var limitReached = false;
+      var sizeEl = null;
+      var editingOldFigure = null;
 
       function formatTime(ms) {
         var total = Math.max(0, Math.floor(ms / 1000));
@@ -45096,6 +45439,42 @@
         recordedBytes = 0;
       }
 
+      function documentSize() {
+        var html = ed.editable ? String(ed.editable.innerHTML || '') : '';
+        var audioBytes = 0;
+        if (ed.editable) {
+          Array.prototype.forEach.call(ed.editable.querySelectorAll('audio'), function (audio) {
+            audioBytes += audioDataBytes(audio.getAttribute('src') || '');
+          });
+        }
+        var bytes = byteLength(html);
+        return { bytes: bytes, audioBytes: audioBytes, limit: documentLimitBytes, over: bytes > documentLimitBytes };
+      }
+
+      function estimateDocumentSize(src) {
+        var info = documentSize();
+        var oldSrc = editingOldFigure ? readFigure(editingOldFigure).src : '';
+        var audioBytes = Math.max(0, info.audioBytes - audioDataBytes(oldSrc)) + audioDataBytes(src);
+        var bytes = Math.max(0, info.bytes - info.audioBytes) + audioBytes;
+        return { bytes: bytes, audioBytes: audioBytes, limit: info.limit, over: bytes > info.limit };
+      }
+
+      function updateDocumentSize(src) {
+        if (!sizeEl) return;
+        var estimate = estimateDocumentSize(src);
+        if (!estimate.audioBytes) {
+          sizeEl.hidden = true;
+          sizeEl.textContent = '';
+          sizeEl.removeAttribute('data-state');
+          return;
+        }
+        var near = !estimate.over && estimate.bytes >= estimate.limit * 0.8;
+        var vars = { size: formatBytes(estimate.bytes), limit: formatBytes(estimate.limit) };
+        sizeEl.hidden = false;
+        sizeEl.setAttribute('data-state', estimate.over ? 'over' : near ? 'near' : 'ok');
+        sizeEl.textContent = t(estimate.over ? 'audioSizeOver' : near ? 'audioSizeNear' : 'audioSizeLine', vars);
+      }
+
       function updateUI() {
         var recording = stateName === 'recording';
         var src = currentSource();
@@ -45129,6 +45508,7 @@
             previewEl.hidden = true;
           }
         }
+        updateDocumentSize(src);
       }
 
       function setState(name, errorKey) {
@@ -45359,17 +45739,30 @@
         return figure;
       }
 
+      function warnIfDocumentLarge(figure) {
+        var audio = figure && figure.querySelector('audio');
+        if (!audio || !/^data:audio\//i.test(audio.getAttribute('src') || '')) return;
+        var info = documentSize();
+        if (!info.over) return;
+        ed.notify(t('audioDocumentLarge', {
+          size: formatBytes(info.bytes),
+          limit: formatBytes(info.limit)
+        }), 'error', 6000);
+      }
+
       function place(figure, oldFigure) {
         if (oldFigure && findNote(oldFigure) === oldFigure && ed.editable.contains(oldFigure)) {
           if (ed._pushHistory) ed._pushHistory();
           oldFigure.parentNode.replaceChild(figure, oldFigure);
           ed.afterEdit();
           ed.notify(t('audioUpdated'), 'ok', 1500);
+          warnIfDocumentLarge(figure);
           return figure;
         }
         if (ed._restoreRange) ed._restoreRange();
         ed.insertNode(figure);
         ed.notify(t('audioAdded'), 'ok', 1500);
+        warnIfDocumentLarge(figure);
         return figure;
       }
 
@@ -45396,10 +45789,12 @@
         lastError = 'audioFailed';
         stateName = 'idle';
         lastReadyKey = 'audioReady';
+        editingOldFigure = null;
         if (sourceEl) sourceEl.value = '';
         if (fileEl) fileEl.value = '';
         recordBtn = null;
         statusEl = null;
+        sizeEl = null;
         insertBtn = null;
         clearBtn = null;
         previewEl = null;
@@ -45444,6 +45839,7 @@
 
       ed.registerModal('audio-note', function (dlg, opts) {
         var oldFigure = opts && opts.figure ? findNote(opts.figure) : null;
+        editingOldFigure = oldFigure;
         var initial = oldFigure ? readFigure(oldFigure) : null;
         lastReadyKey = initial ? '' : 'audioReady';
         stateName = initial ? 'ready' : 'idle';
@@ -45452,6 +45848,12 @@
         statusEl.className = 'aurora-field-hint ad-audio-status';
         statusEl.setAttribute('role', 'status');
         dlg.body.appendChild(statusEl);
+
+        sizeEl = document.createElement('p');
+        sizeEl.className = 'aurora-field-hint ad-audio-size';
+        sizeEl.setAttribute('aria-live', 'polite');
+        sizeEl.hidden = true;
+        dlg.body.appendChild(sizeEl);
 
         var row = document.createElement('div');
         row.className = 'aurora-field-row';
@@ -45564,7 +45966,8 @@
         open: open,
         close: close,
         edit: edit,
-        insert: insert
+        insert: insert,
+        documentSize: documentSize
       };
     }
   });

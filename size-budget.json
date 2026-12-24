@@ -327,7 +327,7 @@
         ]
       },
       "brotli": {
-        "ceiling": 92.5,
+        "ceiling": 93.6,
         "floor": 0.2,
         "history": [
           {
@@ -610,11 +610,17 @@
             "ceiling": 92.5,
             "measured": 91.76,
             "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 93.6,
+            "measured": 92.5,
+            "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
           }
         ]
       },
       "raw": {
-        "ceiling": 383.2,
+        "ceiling": 384.2,
         "floor": 2,
         "history": [
           {
@@ -1077,6 +1083,12 @@
             "ceiling": 383.2,
             "measured": 380.61,
             "reason": "the print paginator re-layouts pages when images load late"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 384.2,
+            "measured": 381.3,
+            "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
           }
         ]
       },
@@ -1688,7 +1700,7 @@
         ]
       },
       "brotli": {
-        "ceiling": 89.1,
+        "ceiling": 90.1,
         "floor": 0.5,
         "history": [
           {
@@ -1947,11 +1959,17 @@
             "ceiling": 89.1,
             "measured": 88.3,
             "reason": "auto theme follows the system colour scheme so plugin demo pages need no inline theme script"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 90.1,
+            "measured": 88.7,
+            "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
           }
         ]
       },
       "raw": {
-        "ceiling": 365.1,
+        "ceiling": 366.2,
         "floor": 1.5,
         "history": [
           {
@@ -2408,11 +2426,17 @@
             "ceiling": 365.1,
             "measured": 363.1,
             "reason": "the print paginator re-layouts pages when images load late"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 366.2,
+            "measured": 363.8,
+            "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 96.8,
+        "ceiling": 97.75,
         "floor": 0.75,
         "history": [
           {
@@ -2671,6 +2695,12 @@
             "ceiling": 96.8,
             "measured": 95.51,
             "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 97.75,
+            "measured": 96.1,
+            "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
           }
         ]
       }
@@ -2678,7 +2708,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 314.3,
+        "ceiling": 316.2,
         "floor": 2,
         "history": [
           {
@@ -3129,11 +3159,17 @@
             "ceiling": 314.3,
             "measured": 311.73,
             "reason": "the print paginator re-layouts pages when images load late"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 316.2,
+            "measured": 313.3,
+            "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
           }
         ]
       },
       "brotli": {
-        "ceiling": 249.5,
+        "ceiling": 251.2,
         "floor": 2,
         "history": [
           {
@@ -3560,11 +3596,17 @@
             "ceiling": 249.5,
             "measured": 246.99,
             "reason": "the print paginator re-layouts pages when images load late"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 251.2,
+            "measured": 248.3,
+            "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
           }
         ]
       },
       "raw": {
-        "ceiling": 1059,
+        "ceiling": 1065.4,
         "floor": 4,
         "history": [
           {
@@ -4195,11 +4237,17 @@
             "ceiling": 1059,
             "measured": 1054.47,
             "reason": "the print paginator re-layouts pages when images load late"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 1065.4,
+            "measured": 1060.5,
+            "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 271.8,
+        "ceiling": 273.9,
         "floor": 2,
         "history": [
           {
@@ -4602,6 +4650,12 @@
             "ceiling": 271.8,
             "measured": 269.34,
             "reason": "auto theme follows the system colour scheme so plugin demo pages need no inline theme script"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 273.9,
+            "measured": 271,
+            "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
           }
         ]
       }
@@ -4811,7 +4865,7 @@
         ]
       },
       "raw": {
-        "ceiling": 126.3,
+        "ceiling": 127.3,
         "floor": 1,
         "history": [
           {
@@ -5052,11 +5106,17 @@
             "ceiling": 126.3,
             "measured": 124.85,
             "reason": "the seven writing plugin follow-ups grew the bundled release artifacts"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 127.3,
+            "measured": 125.4,
+            "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 18.6,
+        "ceiling": 19.6,
         "floor": 0.4,
         "history": [
           {
@@ -5135,6 +5195,12 @@
             "ceiling": 18.6,
             "measured": 17.3,
             "reason": "the seven new authoring plugins, their responsive styles and docs, and the print-layout and gallery fixes"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 19.6,
+            "measured": 18.3,
+            "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
           }
         ]
       }
@@ -5142,7 +5208,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 195.4,
+        "ceiling": 196.4,
         "floor": 1,
         "history": [
           {
@@ -5527,11 +5593,17 @@
             "ceiling": 195.4,
             "measured": 193.8,
             "reason": "the print paginator re-layouts pages when images load late"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 196.4,
+            "measured": 194.5,
+            "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
           }
         ]
       },
       "brotli": {
-        "ceiling": 158.2,
+        "ceiling": 159.1,
         "floor": 1,
         "history": [
           {
@@ -5892,11 +5964,17 @@
             "ceiling": 158.2,
             "measured": 156.69,
             "reason": "the print paginator re-layouts pages when images load late"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 159.1,
+            "measured": 157.2,
+            "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
           }
         ]
       },
       "raw": {
-        "ceiling": 715.7,
+        "ceiling": 718.2,
         "floor": 2,
         "history": [
           {
@@ -6479,11 +6557,17 @@
             "ceiling": 715.7,
             "measured": 713.13,
             "reason": "the print paginator re-layouts pages when images load late"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 718.2,
+            "measured": 715.3,
+            "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 173.2,
+        "ceiling": 174.1,
         "floor": 1,
         "history": [
           {
@@ -6862,6 +6946,12 @@
             "ceiling": 173.2,
             "measured": 171.68,
             "reason": "the print paginator re-layouts pages when images load late"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 174.1,
+            "measured": 172.2,
+            "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
           }
         ]
       }
@@ -6869,7 +6959,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 195.3,
+        "ceiling": 196.4,
         "floor": 1,
         "history": [
           {
@@ -7248,6 +7338,12 @@
             "ceiling": 195.3,
             "measured": 193.79,
             "reason": "the print paginator re-layouts pages when images load late"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 196.4,
+            "measured": 194.5,
+            "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
           }
         ]
       },
@@ -7623,7 +7719,7 @@
         ]
       },
       "raw": {
-        "ceiling": 715.6,
+        "ceiling": 718.1,
         "floor": 2,
         "history": [
           {
@@ -8224,6 +8320,12 @@
             "ceiling": 715.6,
             "measured": 713.08,
             "reason": "the print paginator re-layouts pages when images load late"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 718.1,
+            "measured": 715.2,
+            "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
           }
         ]
       },
@@ -8614,7 +8716,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 187.5,
+        "ceiling": 188.5,
         "floor": 1,
         "history": [
           {
@@ -8999,6 +9101,12 @@
             "ceiling": 187.5,
             "measured": 185.94,
             "reason": "the print paginator re-layouts pages when images load late"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 188.5,
+            "measured": 186.6,
+            "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
           }
         ]
       },
@@ -9380,7 +9488,7 @@
         ]
       },
       "raw": {
-        "ceiling": 682.1,
+        "ceiling": 684.6,
         "floor": 2,
         "history": [
           {
@@ -9987,11 +10095,17 @@
             "ceiling": 682.1,
             "measured": 679.53,
             "reason": "the print paginator re-layouts pages when images load late"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 684.6,
+            "measured": 681.7,
+            "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 166.3,
+        "ceiling": 167.2,
         "floor": 1,
         "history": [
           {
@@ -10382,6 +10496,12 @@
             "ceiling": 166.3,
             "measured": 164.8,
             "reason": "the print paginator re-layouts pages when images load late"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 167.2,
+            "measured": 165.3,
+            "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
           }
         ]
       }
@@ -10389,7 +10509,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 531.4,
+        "ceiling": 534.5,
         "floor": 2,
         "history": [
           {
@@ -10960,11 +11080,17 @@
             "ceiling": 531.4,
             "measured": 528.87,
             "reason": "the print paginator re-layouts pages when images load late"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 534.5,
+            "measured": 531.6,
+            "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
           }
         ]
       },
       "brotli": {
-        "ceiling": 404.3,
+        "ceiling": 407.4,
         "floor": 2,
         "history": [
           {
@@ -11535,11 +11661,17 @@
             "ceiling": 404.3,
             "measured": 401.85,
             "reason": "follow-up plugin logic, icons, shared text reader and icon mirroring"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 407.4,
+            "measured": 404.5,
+            "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
           }
         ]
       },
       "raw": {
-        "ceiling": 2047.3,
+        "ceiling": 2060.1,
         "floor": 4,
         "history": [
           {
@@ -12332,11 +12464,17 @@
             "ceiling": 2047.3,
             "measured": 2042.76,
             "reason": "the print paginator re-layouts pages when images load late"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 2060.1,
+            "measured": 2055.2,
+            "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 447.2,
+        "ceiling": 449.9,
         "floor": 2,
         "history": [
           {
@@ -12883,6 +13021,12 @@
             "ceiling": 447.2,
             "measured": 444.64,
             "reason": "the print paginator re-layouts pages when images load late"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 449.9,
+            "measured": 447,
+            "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
           }
         ]
       }
@@ -13623,7 +13767,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 133.1,
+        "ceiling": 134.3,
         "floor": 1.5,
         "history": [
           {
@@ -13948,6 +14092,12 @@
             "ceiling": 133.1,
             "measured": 131.17,
             "reason": "auto theme follows the system colour scheme so plugin demo pages need no inline theme script"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 134.3,
+            "measured": 131.9,
+            "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
           }
         ]
       },
@@ -14258,7 +14408,7 @@
       },
       "maxFiles": 2,
       "wire": {
-        "ceiling": 132.3,
+        "ceiling": 133.4,
         "floor": 0.1,
         "history": [
           {
@@ -14452,6 +14602,12 @@
             "ceiling": 132.3,
             "measured": 131.76,
             "reason": "auto theme follows the system colour scheme so plugin demo pages need no inline theme script"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 133.4,
+            "measured": 132.4,
+            "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
           }
         ]
       }
@@ -15981,7 +16137,7 @@
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 254.3,
+          "ceiling": 258,
           "floor": 0.5,
           "history": [
             {
@@ -16619,13 +16775,19 @@
               "ceiling": 254.3,
               "measured": 253.35,
               "reason": "the file size table lists the new print paginator ceiling history"
+            },
+            {
+              "date": "2026-12-24",
+              "ceiling": 258,
+              "measured": 256.6,
+              "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
             }
           ]
         }
       },
       "theming.html": {
         "htmlKB": {
-          "ceiling": 34.1,
+          "ceiling": 35.9,
           "floor": 0.3,
           "history": [
             {
@@ -16717,6 +16879,12 @@
               "ceiling": 34.1,
               "measured": 33.73,
               "reason": "the emoji picker sticky-header property row in the theming table"
+            },
+            {
+              "date": "2026-12-24",
+              "ceiling": 35.9,
+              "measured": 34.7,
+              "reason": "the revisions diff theme tokens are documented on the theming page"
             }
           ]
         }
@@ -16915,6 +17083,20 @@
               "ceiling": 57.6,
               "measured": 56.4,
               "reason": "five new dialog buttons grew the dialogs example page"
+            }
+          ]
+        }
+      },
+      "icons.html": {
+        "htmlKB": {
+          "ceiling": 45,
+          "floor": 0.2,
+          "history": [
+            {
+              "date": "2026-12-24",
+              "ceiling": 45,
+              "measured": 41.7,
+              "reason": "the generated icon gallery lists every editor and plugin icon with owner and mirror flag"
             }
           ]
         }
@@ -17770,7 +17952,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 347.2,
+          "ceiling": 349.6,
           "floor": 0.5,
           "history": [
             {
@@ -18582,6 +18764,12 @@
               "ceiling": 347.2,
               "measured": 346.31,
               "reason": "follow-up changelog bullets split into short items"
+            },
+            {
+              "date": "2026-12-24",
+              "ceiling": 349.6,
+              "measured": 348.2,
+              "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
             }
           ]
         }
@@ -18632,7 +18820,7 @@
       },
       "developing.html": {
         "htmlKB": {
-          "ceiling": 43.2,
+          "ceiling": 44.7,
           "floor": 0.5,
           "history": [
             {
@@ -18754,6 +18942,12 @@
               "ceiling": 43.2,
               "measured": 42.39,
               "reason": "icon authoring contract section"
+            },
+            {
+              "date": "2026-12-24",
+              "ceiling": 44.7,
+              "measured": 43.3,
+              "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
             }
           ]
         }
@@ -18930,7 +19124,7 @@
       },
       "plugin-reference.html": {
         "htmlKB": {
-          "ceiling": 198.3,
+          "ceiling": 199.7,
           "floor": 0.5,
           "history": [
             {
@@ -19214,6 +19408,12 @@
               "ceiling": 198.3,
               "measured": 197.43,
               "reason": "follow-up docs for plugins, storage, compare and icons"
+            },
+            {
+              "date": "2026-12-24",
+              "ceiling": 199.7,
+              "measured": 198.3,
+              "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
             }
           ]
         }
@@ -19823,7 +20023,7 @@
     },
     "docs/PLUGIN-REFERENCE.md": {
       "raw": {
-        "ceiling": 150.9,
+        "ceiling": 152.2,
         "floor": 1.5,
         "history": [
           {
@@ -20071,18 +20271,24 @@
             "ceiling": 150.9,
             "measured": 148.98,
             "reason": "follow-up docs for plugins, storage, compare and icons"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 152.2,
+            "measured": 149.8,
+            "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
           }
         ]
       }
     }
   },
   "plugins": {
-    "$comment": "The forms plugin carries a builder, an element editor, validation, conditional fields and draft storage, at 44.3 KB minified. The totals include the standalone forms-runtime module that published pages use without the editor. The total moved to 268 KB minified and 85.5 KB brotli for the picker and first export, then to 280 KB and 88.5 KB for the export rewrite for the template picker's search, thumbnail preview, alt wiring, localised labels and the email export with its copy dialog, and to 288 KB and 91 KB for the export's brand palette, layout chooser, multipart `.eml`, image-blocked preview and CSV download, to 360 KB and 116 KB for the eight CMS follow-up plugins, to 366 KB and 117 KB for their revision data, review lock, redirect rules, index link check, term list, compare and server search, and to 367 KB for the picker row guard, the tag and term limits and the notice that carries no token. The checklist plugin takes the set to 370 KB and 118 KB brotli, and the publish queue's wrapped rows and themed Due mark to 371 KB. The queue's refresh, group headings, page links, relative times, filter, copy button, skip notes and notice safeguards take it to 379 KB and 120 KB brotli, and its settled lists, confirmed notice and badge work to 381 KB and 121 KB, and the host loop, details, clock, focus and cap checks to 387 KB and 123 KB, and to 466 KB and 148 KB brotli for the twelve authoring plugins: version compare, cross-references, citations, merge fields, EPUB and ODT export, callouts, collapsible sections, charts, glossary, code highlighting, document properties and style check. The authoring follow-ups take the set to 470 KB minified and 151 KB brotli for CSV charts, imported citations, the merged check report, first-use glossary terms and export metadata, and to 475 KB and 153 KB for the lorem ipsum plugin, the style check plural strings and the table evidence in the accessibility report. The authoring follow-ups take it to 492 KB minified and 158 KB brotli: citation locators and `et al.`, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel and the folded email note. The footnote editing and searchable named emoji picker take the set to 531 KB minified and 170 KB brotli. The footnote follow-ups take the set to 534 KB minified and 171 KB brotli, and the emoji and footnote follow-up batch to 535 KB minified and 171 KB brotli. The footnote draft identity, restored-draft hint and reference-focus batch takes the set to 537 KB minified and 172 KB brotli. The seven new plugins (watermark, QR code, timeline, reading time, text to speech, sign-off and table of authorities) take the set to 571 KB minified and 184 KB brotli. Their follow-ups take the set to 595 KB minified and 192 KB brotli: watermark options, QR levels and in-place edit, semantic timeline, reading-time stop and wording, speech chunks and voices, sign-off ISO dates and stale authority rebuild. The four new plugins (dictation, data table, image annotation and audio note) and the five plugin improvements (contrast check, bulk citations, structure diff, review export, sign-off signatures) take the set to 650 KB minified and 210 KB brotli. The plugin follow-up batch takes the set to 660 KB minified and 215 KB brotli. The total minified cap moved to 662 KB for the icon paint fix and plugin follow-ups, and to 667 KB for the second follow-up batch: shared helpers, storage fidelity, compare scoping, pin announcements and edit recording.",
+    "$comment": "The forms plugin carries a builder, an element editor, validation, conditional fields and draft storage, at 44.3 KB minified. The totals include the standalone forms-runtime module that published pages use without the editor. The total moved to 268 KB minified and 85.5 KB brotli for the picker and first export, then to 280 KB and 88.5 KB for the export rewrite for the template picker's search, thumbnail preview, alt wiring, localised labels and the email export with its copy dialog, and to 288 KB and 91 KB for the export's brand palette, layout chooser, multipart `.eml`, image-blocked preview and CSV download, to 360 KB and 116 KB for the eight CMS follow-up plugins, to 366 KB and 117 KB for their revision data, review lock, redirect rules, index link check, term list, compare and server search, and to 367 KB for the picker row guard, the tag and term limits and the notice that carries no token. The checklist plugin takes the set to 370 KB and 118 KB brotli, and the publish queue's wrapped rows and themed Due mark to 371 KB. The queue's refresh, group headings, page links, relative times, filter, copy button, skip notes and notice safeguards take it to 379 KB and 120 KB brotli, and its settled lists, confirmed notice and badge work to 381 KB and 121 KB, and the host loop, details, clock, focus and cap checks to 387 KB and 123 KB, and to 466 KB and 148 KB brotli for the twelve authoring plugins: version compare, cross-references, citations, merge fields, EPUB and ODT export, callouts, collapsible sections, charts, glossary, code highlighting, document properties and style check. The authoring follow-ups take the set to 470 KB minified and 151 KB brotli for CSV charts, imported citations, the merged check report, first-use glossary terms and export metadata, and to 475 KB and 153 KB for the lorem ipsum plugin, the style check plural strings and the table evidence in the accessibility report. The authoring follow-ups take it to 492 KB minified and 158 KB brotli: citation locators and `et al.`, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel and the folded email note. The footnote editing and searchable named emoji picker take the set to 531 KB minified and 170 KB brotli. The footnote follow-ups take the set to 534 KB minified and 171 KB brotli, and the emoji and footnote follow-up batch to 535 KB minified and 171 KB brotli. The footnote draft identity, restored-draft hint and reference-focus batch takes the set to 537 KB minified and 172 KB brotli. The seven new plugins (watermark, QR code, timeline, reading time, text to speech, sign-off and table of authorities) take the set to 571 KB minified and 184 KB brotli. Their follow-ups take the set to 595 KB minified and 192 KB brotli: watermark options, QR levels and in-place edit, semantic timeline, reading-time stop and wording, speech chunks and voices, sign-off ISO dates and stale authority rebuild. The four new plugins (dictation, data table, image annotation and audio note) and the five plugin improvements (contrast check, bulk citations, structure diff, review export, sign-off signatures) take the set to 650 KB minified and 210 KB brotli. The plugin follow-up batch takes the set to 660 KB minified and 215 KB brotli. The total minified cap moved to 662 KB for the icon paint fix and plugin follow-ups, and to 667 KB for the second follow-up batch: shared helpers, storage fidelity, compare scoping, pin announcements and edit recording. The plugin follow-up batch (theme-safe UI, image upload, audio note size controls, data-table fallback, citations metadata clearing and mirror metadata) takes the set to 671.2 KB minified and 215.2 KB brotli; the totals move to 675 KB minified and 217 KB brotli.",
     "maxEachKB": 47,
     "growthKB": 2,
     "maxEachBrotliKB": 12.5,
-    "totalMinifiedKB": 667,
-    "totalBrotliKB": 215
+    "totalMinifiedKB": 675,
+    "totalBrotliKB": 217
   },
   "pack": {
     "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups, and to 445 files for the lorem ipsum plugin, its icon and its page. It moved to 11.8 MB for the toast live region, its check and the theme tokens, to 11.9 MB when the toast project moved to vendors/aurora-toasts (its script, stylesheet, types, module entry, manifest and README are shipped with the package), and to 455 files for the authoring follow-ups: citation locators, a chart that can be edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel, the folded email note, the example page with every dialog and the two checks for a narrow screen and a phone. It moved to 12.1 MB for the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified standalone files, to 12.2 MB for the Toasts 1.2.0 integration, to 12.4 MB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 12.5 MB and 480 files for the seven new authoring plugins and their documentation, and to 12.6 MB for the print document paginator that shows page numbers in Chrome. It moved to 13.2 MB for the expanded emoji picker with skin tones and keywords and for the footnote follow-ups. It moved to 13.8 MB and 492 files for the seven new plugins, their source, minified, ES module and stylesheet files, and to 14.0 MB for their follow-ups: watermark options, QR levels and in-place edit, semantic timeline, reading-time stop and wording, speech chunks and voices, sign-off ISO dates and stale authority rebuild. It moved to 15 MB and 510 files for the four new plugins (dictation, data table, image annotation and audio note), their source, minified, ES module and documentation files, and the five plugin improvements.",
@@ -20106,10 +20312,10 @@
   },
   "requestOverheadBytes": 300,
   "duplicates": {
-    "maxTotalBytes": 32000,
+    "maxTotalBytes": 33000,
     "maxRunTokens": 90,
     "maxPairBytes": 300,
-    "$comment": "Total shared bytes between any two files. Raised from 15500 B to 18500 B for the three CMS plugins, which share panel and dialog scaffolding. The eight CMS follow-up plugins repeated that pattern, which first needed 36500 B; the `content-index` module now holds the index loading, validation, element, search and single-select picker code they shared, so the cap is back to 28000 B and the original 90-token run. The CMS follow-ups then copied the escaping helper, the index row read and the index fetch, which took the total to 29000 B. The core now exposes one `escapeText`, `content-index` one `rows`, and link-check reads the index through `content-index.load`, so those copies are gone and the total is back under 28000 B. The remaining shared bytes are small generic dialog runs across the older plugin set, not the repeated page-index code. The twelve authoring plugins repeat the escaping helper and the labelled-dialog scaffolding, which took the total to 41000 B and the longest run to 100 tokens. The plugins now call one kit instead: `AuroraDocs.dialog` holds `escape`, `field`, `input`, `checkbox`, `option`, `select`, `button` and `foot` beside the dialogs that use them, and `AuroraDocs.fetchJson` holds the JSON read the dialog plugins shared. Those copies are gone, so the cap is back to 28000 B and the 90-token run. The four new plugins (dictation, data table, image annotation and audio note) and the five plugin improvement patches add small generic dialog and registration runs, taking the total to 32000 B while the longest run stays under 90 tokens and the largest pair stays under 300 B."
+    "$comment": "Total shared bytes between any two files. Raised from 15500 B to 18500 B for the three CMS plugins, which share panel and dialog scaffolding. The eight CMS follow-up plugins repeated that pattern, which first needed 36500 B; the `content-index` module now holds the index loading, validation, element, search and single-select picker code they shared, so the cap is back to 28000 B and the original 90-token run. The CMS follow-ups then copied the escaping helper, the index row read and the index fetch, which took the total to 29000 B. The core now exposes one `escapeText`, `content-index` one `rows`, and link-check reads the index through `content-index.load`, so those copies are gone and the total is back under 28000 B. The remaining shared bytes are small generic dialog runs across the older plugin set, not the repeated page-index code. The twelve authoring plugins repeat the escaping helper and the labelled-dialog scaffolding, which took the total to 41000 B and the longest run to 100 tokens. The plugins now call one kit instead: `AuroraDocs.dialog` holds `escape`, `field`, `input`, `checkbox`, `option`, `select`, `button` and `foot` beside the dialogs that use them, and `AuroraDocs.fetchJson` holds the JSON read the dialog plugins shared. Those copies are gone, so the cap is back to 28000 B and the 90-token run. The four new plugins (dictation, data table, image annotation and audio note) and the five plugin improvement patches add small generic dialog and registration runs, taking the total to 32000 B while the longest run stays under 90 tokens and the largest pair stays under 300 B. The plugin follow-up batch adds short theme-fallback and dialog runs across the edited plugins, taking the shared total to 32354 B while the longest run stays under 90 tokens and the largest pair stays under 300 B, so the total moves to 33000 B."
   },
   "runtime": {
     "startupMaxRequests": 110,

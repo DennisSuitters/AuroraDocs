@@ -148,10 +148,10 @@ instead of the `js/aurora-*.js` list above, then add the plugins you use. See [B
 
 Two more bundles cover the common cases:
 
-- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (1050.5 KB, 310.5 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
+- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (1059.8 KB, 313.2 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
   [builder.html](builder.html) shows the real size of each plugin and copies the script tags for
   just the set you choose.
-- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (363.1 KB, 106.9 KB gzip, against 111.5 KB for the full core). Tables already in the content still load, sanitise
+- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (363.8 KB, 107.1 KB gzip, against 111.7 KB for the full core). Tables already in the content still load, sanitise
   and save; the table button and dialog are simply absent.
 
 ### Loading plugins without script tags
@@ -310,7 +310,8 @@ pages. There is no online documentation site.
 `cms-operations.html` (the run and publish jobs),
 `examples.html` (the gallery of the example pages), `builder.html`, `save.html`, `frameworks.html`,
 `compatibility.html`, `troubleshooting.html`, `a11y.html`, `a11y-statement.html`, `migrating.html`,
-`translating.html`, `changelog.html`, `security.html`, `developing.html`, `search.html`. Every page carries the same navigation, an "On this page" list and previous/next
+`translating.html`, `changelog.html`, `security.html`, `developing.html`,
+`icons.html` (the full icon set), `search.html`. Every page carries the same navigation, an "On this page" list and previous/next
 links, so the set is cross-linked, and `index.html` (the demo editor) links into it. The search page
 filters an index of every heading in the browser; nothing is sent anywhere. The pages reference `css/`, `js/`, `dist/`, `examples/`, `docs/` and `vendor/` in place, so there is nothing to copy and no bundled web
 server: open `docs.html` through your existing Apache 2 and PHP setup, for example

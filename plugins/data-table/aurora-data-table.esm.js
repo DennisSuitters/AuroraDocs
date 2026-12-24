@@ -22,9 +22,12 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  *   build(data, opts)       HTMLTableElement for parsed data, or null
  *   insert(data, opts)      inserts at the caret in one undo step; returns the table or null
  *   importText(text, opts)  parse and insert; returns the table or null
- *   edit(target?)           opens an existing .ad-data-table for editing; returns true or false
- *                           (rich, merged or styled tables are refused so their content and
- *                           extra attributes are not lost)
+ *   toCSV(target?)          CSV text for any existing table in the editor, or ''
+ *   flatten(target?)        explicitly replaces a table with a plain .ad-data-table built from
+ *                           its text, caption and header; one undo step; returns it or null
+ *   edit(target?)           opens an existing .ad-data-table for editing, or opens the safe
+ *                           fallback dialog for a rich, merged or styled table (returns true
+ *                           when a dialog opens, false when no table is found)
  *   open()                  opens the import dialog
  */
 (function (AuroraDocs) {
@@ -48,7 +51,12 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       dataTableInserted: 'Data table inserted',
       dataTableUpdated: 'Data table updated',
       dataTableNotFound: 'There is no data table here to edit.',
-      dataTableComplex: 'This table has merged cells, rich content, or extra formatting or attributes. Edit it directly in the document.',
+      dataTableComplex: 'This table has merged cells, rich content, or extra formatting or attributes. The plain table editor cannot keep those, but you can make a plain copy or copy its CSV.',
+      dataTableFallbackTitle: 'Complex table cannot be edited safely',
+      dataTableCopyCsv: 'Copy CSV',
+      dataTableReplacePlain: 'Replace with plain table',
+      dataTableCsvCopied: 'CSV copied.',
+      dataTableCsvCopyFailed: 'Could not copy the CSV.',
       dataTableEmpty: 'Paste CSV or JSON text, or choose a file.',
       dataTableInvalid: 'That text is not a valid CSV or JSON table.',
       dataTableTooMany: 'The table is limited to %1 rows and %2 columns.',
@@ -68,7 +76,12 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       dataTableInserted: 'Datentabelle eingefügt',
       dataTableUpdated: 'Datentabelle aktualisiert',
       dataTableNotFound: 'Hier gibt es keine Datentabelle zum Bearbeiten.',
-      dataTableComplex: 'Diese Tabelle enthält verbundene Zellen, formatierte Inhalte oder zusätzliche Formatierungen oder Attribute. Bearbeiten Sie sie direkt im Dokument.',
+      dataTableComplex: 'Diese Tabelle enthält verbundene Zellen, formatierte Inhalte oder zusätzliche Formatierungen oder Attribute. Der einfache Tabelleneditor kann diese nicht behalten, aber Sie können eine einfache Kopie erstellen oder die CSV kopieren.',
+      dataTableFallbackTitle: 'Komplexe Tabelle kann nicht sicher bearbeitet werden',
+      dataTableCopyCsv: 'CSV kopieren',
+      dataTableReplacePlain: 'Durch einfache Tabelle ersetzen',
+      dataTableCsvCopied: 'CSV kopiert.',
+      dataTableCsvCopyFailed: 'Die CSV konnte nicht kopiert werden.',
       dataTableEmpty: 'CSV- oder JSON-Text einfügen oder eine Datei wählen.',
       dataTableInvalid: 'Dieser Text ist keine gültige CSV- oder JSON-Tabelle.',
       dataTableTooMany: 'Die Tabelle ist auf %1 Zeilen und %2 Spalten begrenzt.',
@@ -383,8 +396,83 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         return { text: lines.join('\n'), caption: caption, header: header };
       }
 
+      /** Any table inside this editor that contains node, or null. */
+      function findAnyTable(node) {
+        var el = node && node.nodeType === 3 ? node.parentNode : node;
+        if (!el || !el.closest) return null;
+        var table = el.tagName === 'TABLE' ? el : el.closest('table');
+        return table && ed.editable.contains(table) ? table : null;
+      }
+
+      /** The table under an explicit target, or the table at the caret. */
+      function resolveTable(target) {
+        if (target) return findAnyTable(target);
+        return AuroraDocs.dialog.atCaret(ed, 'table') || tableAtCaret();
+      }
+
+      /** Plain text of a cell, keeping its words and internal line breaks. */
+      function cellText(cell) {
+        return String(cell && cell.textContent != null ? cell.textContent : '')
+          .replace(/\r\n?/g, '\n').trim();
+      }
+
+      /** Every row of a table in DOM order, including thead, tbody and tfoot rows. */
+      function extractRows(table) {
+        var out = [];
+        var trs = table.querySelectorAll('tr');
+        for (var i = 0; i < trs.length; i++) {
+          var tr = trs[i];
+          if (tr.closest('table') !== table) continue;
+          var cells = [];
+          for (var j = 0; j < tr.children.length; j++) {
+            var cell = tr.children[j];
+            if (cell.tagName === 'TH' || cell.tagName === 'TD') cells.push(cellText(cell));
+          }
+          if (cells.length) out.push(cells);
+        }
+        return out;
+      }
+
+      /** CSV text for a table, or '' when there is no table at the target or caret. */
+      function toCSV(target) {
+        var table = resolveTable(target);
+        if (!table) return '';
+        return extractRows(table).map(function (row) {
+          return row.map(csvCell).join(',');
+        }).join('\n');
+      }
+
+      /** Copies text with the Clipboard API, then a temporary textarea fallback. */
+      function copyText(text) {
+        function fallback() {
+          var area = document.createElement('textarea');
+          area.value = text;
+          area.setAttribute('readonly', '');
+          area.setAttribute('aria-hidden', 'true');
+          area.style.position = 'fixed';
+          area.style.left = '-9999px';
+          document.body.appendChild(area);
+          var ok = false;
+          try {
+            area.select();
+            ok = typeof document.execCommand === 'function' && document.execCommand('copy');
+          } catch (e) { ok = false; }
+          if (area.parentNode) area.parentNode.removeChild(area);
+          return !!ok;
+        }
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          try {
+            return Promise.resolve(navigator.clipboard.writeText(String(text)))
+              .then(function () { return true; }, fallback);
+          } catch (e) {
+            return Promise.resolve(fallback());
+          }
+        }
+        return Promise.resolve(fallback());
+      }
+
       function place(table, oldTable) {
-        if (oldTable && findTable(oldTable) === oldTable && ed.editable.contains(oldTable)) {
+        if (oldTable && oldTable.nodeName === 'TABLE' && ed.editable.contains(oldTable)) {
           if (ed._pushHistory) ed._pushHistory();
           oldTable.parentNode.replaceChild(table, oldTable);
           ed.afterEdit();
@@ -396,6 +484,42 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         ed.afterEdit();
         ed.notify(t('dataTableInserted'), 'ok', 1500);
         return table;
+      }
+
+      /** Explicitly replaces a table with a plain .ad-data-table built from its text. */
+      function flatten(target) {
+        var table = resolveTable(target);
+        if (!table) {
+          ed.notify(t('dataTableNotFound'), 'error');
+          return null;
+        }
+        var rows = extractRows(table);
+        if (!rows.length) {
+          ed.notify(t('dataTableInvalid'), 'error');
+          return null;
+        }
+        var header = !!table.querySelector('thead');
+        var width = 0;
+        rows.forEach(function (row) { if (row.length > width) width = row.length; });
+        var columns = [];
+        var dataRows = [];
+        if (header) {
+          columns = rows[0].slice();
+          for (var c = 0; c < width; c++) if (columns[c] == null) columns[c] = '';
+          dataRows = rows.slice(1);
+        } else {
+          for (var c2 = 0; c2 < width; c2++) columns.push('');
+          dataRows = rows.slice();
+        }
+        var captionEl = table.querySelector('caption');
+        var caption = captionEl ? cleanCell(captionEl.textContent, defaults) : '';
+        var flat = build({ columns: columns, rows: dataRows, header: header },
+          { caption: caption, header: header });
+        if (!flat) {
+          ed.notify(t('dataTableInvalid'), 'error');
+          return null;
+        }
+        return place(flat, table);
       }
 
       function insert(data, opts) {
@@ -423,12 +547,55 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           return false;
         }
         if (isComplexTable(table)) {
-          ed.notify(t('dataTableComplex'), 'error');
-          return false;
+          ed.openModal('data-table-fallback', { title: 'dataTableFallbackTitle', table: table });
+          return true;
         }
         ed.openModal('data-table', { title: 'dataTableEditTitle', table: table });
         return true;
       }
+
+      // Rich, merged or extra-styled tables are never flattened automatically. This dialog
+      // explains the limit and offers explicit choices, so the original table stays untouched
+      // unless the user chooses to replace it.
+      ed.registerModal('data-table-fallback', function (dlg, opts) {
+        var kit = AuroraDocs.dialog;
+        var table = opts && opts.table ? findAnyTable(opts.table) : null;
+        if (!table) {
+          dlg.close();
+          return;
+        }
+        var hint = kit.hint(t('dataTableComplex'));
+        var status = document.createElement('p');
+        status.className = 'aurora-field-hint ad-data-table-status';
+        status.setAttribute('role', 'status');
+        status.setAttribute('aria-live', 'polite');
+        dlg.body.appendChild(hint);
+        dlg.body.appendChild(status);
+
+        var cancel = kit.button('secondary', t('cancel'));
+        cancel.addEventListener('click', function () { dlg.close(); });
+        var copy = kit.button('secondary', t('dataTableCopyCsv'));
+        copy.classList.add('ad-data-table-copy');
+        copy.addEventListener('click', function () {
+          var csv = toCSV(table);
+          copy.disabled = true;
+          copyText(csv).then(function (ok) {
+            copy.disabled = false;
+            status.textContent = ok ? t('dataTableCsvCopied') : t('dataTableCsvCopyFailed');
+            if (!ok) ed.notify(t('dataTableCsvCopyFailed'), 'error');
+          });
+        });
+        var replace = kit.button('primary', t('dataTableReplacePlain'));
+        replace.classList.add('ad-data-table-replace');
+        replace.addEventListener('click', function () {
+          dlg.close();
+          flatten(table);
+        });
+        dlg.foot.appendChild(cancel);
+        dlg.foot.appendChild(copy);
+        dlg.foot.appendChild(replace);
+        kit.focus(copy);
+      });
 
       ed.registerModal('data-table', function (dlg, opts) {
         var kit = AuroraDocs.dialog;
@@ -540,6 +707,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         build: build,
         insert: insert,
         importText: importText,
+        toCSV: toCSV,
+        flatten: flatten,
         edit: edit,
         open: function () { ed.openModal('data-table', { title: 'dataTableTitle' }); }
       };

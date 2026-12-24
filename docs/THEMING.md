@@ -154,6 +154,17 @@ with the timer and hides under reduced motion.
 `styles` does not beat those per-type rules. To recolour outlines, target the same selectors in your
 own stylesheet.
 
+## Revisions diff
+
+These tokens colour the added and removed words in the Revisions compare view.
+
+| Token | Controls | Default |
+| --- | --- | --- |
+| `--aurora-diff-add-bg` | Background of added words | `#dcfce7` (dark `#14351f`, HC `#e6ffe6`) |
+| `--aurora-diff-add-fg` | Text of added words | `#14532d` (dark `#b7f7c8`, HC `#000000`) |
+| `--aurora-diff-del-bg` | Background of removed words | `#fee2e2` (dark `#421b1b`, HC `#ffe6e6`) |
+| `--aurora-diff-del-fg` | Text of removed words | `#7f1d1d` (dark `#ffc7c7`, HC `#000000`) |
+
 ## Typography and layout
 
 | Variable | What it controls | Default |

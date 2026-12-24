@@ -271,7 +271,7 @@
         panel.className = 'ad-dictation-panel';
         panel.setAttribute('role', 'region');
         panel.setAttribute('aria-label', t('dictationPanel'));
-        panel.setAttribute('style', 'margin:8px 0 0;padding:8px 10px;border:1px solid #d0d5dd;background-color:#ffffff;font-size:13px;');
+        panel.setAttribute('style', 'margin:8px 0 0;padding:8px 10px;border:1px solid var(--aurora-border, #d0d5dd);background-color:var(--aurora-bg, #ffffff);color:var(--aurora-fg, #1d1f23);font-size:13px;');
 
         var row = document.createElement('div');
         row.setAttribute('style', 'display:inline-block;');
@@ -304,13 +304,13 @@
         statusEl = document.createElement('span');
         statusEl.className = 'ad-dictation-status';
         statusEl.setAttribute('role', 'status');
-        statusEl.setAttribute('style', 'display:inline-block;margin-left:10px;color:#555555;');
+        statusEl.setAttribute('style', 'display:inline-block;margin-left:10px;color:var(--aurora-muted, #555555);');
         panel.appendChild(statusEl);
 
         previewEl = document.createElement('div');
         previewEl.className = 'ad-dictation-preview';
         previewEl.setAttribute('aria-label', t('dictationTranscript'));
-        previewEl.setAttribute('style', 'margin-top:6px;color:#333333;white-space:pre-wrap;');
+        previewEl.setAttribute('style', 'margin-top:6px;color:var(--aurora-fg, #333333);white-space:pre-wrap;');
         previewEl.hidden = true;
         panel.appendChild(previewEl);
 

@@ -10,79 +10,79 @@
   },
   "artifacts": {
     "dist/auroradocs.min.js": {
-      "raw": 389741,
-      "gzip": 114185,
-      "gzip6": 114584,
-      "brotli": 94403,
-      "brotli9": 102349
+      "raw": 390427,
+      "gzip": 114421,
+      "gzip6": 114827,
+      "brotli": 94673,
+      "brotli9": 102524
     },
     "dist/auroradocs.lite.min.js": {
-      "raw": 371811,
-      "gzip": 109460,
-      "gzip6": 109832,
-      "brotli": 90622,
-      "brotli9": 98278
+      "raw": 372497,
+      "gzip": 109706,
+      "gzip6": 110081,
+      "brotli": 90789,
+      "brotli9": 98432
     },
     "dist/auroradocs.full.min.js": {
-      "raw": 1075736,
-      "gzip": 317945,
-      "gzip6": 318957,
-      "brotli": 251968,
-      "brotli9": 273749
+      "raw": 1085283,
+      "gzip": 320696,
+      "gzip6": 321721,
+      "brotli": 254258,
+      "brotli9": 276072
     },
     "dist/auroradocs.min.css": {
-      "raw": 127887,
-      "gzip": 20432,
-      "gzip6": 20664,
-      "brotli": 17348,
-      "brotli9": 18578
+      "raw": 128402,
+      "gzip": 20567,
+      "gzip6": 20799,
+      "brotli": 17497,
+      "brotli9": 18691
     },
     "dist/auroradocs.js": {
-      "raw": 730242,
-      "gzip": 198454,
-      "gzip6": 199130,
-      "brotli": 160447,
-      "brotli9": 175797
+      "raw": 732137,
+      "gzip": 199020,
+      "gzip6": 199673,
+      "brotli": 160891,
+      "brotli9": 176246
     },
     "dist/auroradocs.esm.js": {
-      "raw": 730189,
-      "gzip": 198445,
-      "gzip6": 199120,
-      "brotli": 160485,
-      "brotli9": 175734
+      "raw": 732084,
+      "gzip": 199012,
+      "gzip6": 199665,
+      "brotli": 160913,
+      "brotli9": 176177
     },
     "dist/auroradocs.lite.js": {
-      "raw": 695839,
-      "gzip": 190400,
-      "gzip6": 191003,
-      "brotli": 154138,
-      "brotli9": 168752
+      "raw": 697734,
+      "gzip": 190937,
+      "gzip6": 191525,
+      "brotli": 154535,
+      "brotli9": 169193
     },
     "dist/auroradocs.full.js": {
-      "raw": 2083742,
-      "gzip": 539475,
-      "gzip6": 541835,
-      "brotli": 410511,
-      "brotli9": 453751
+      "raw": 2103037,
+      "gzip": 544072,
+      "gzip6": 546401,
+      "brotli": 414015,
+      "brotli9": 457437
     }
   },
   "modules": {
-    "js/auroradocs.js": 23226,
-    "js/aurora-sanitize.js": 2729,
-    "js/aurora-format.js": 2745,
-    "js/aurora-tables.js": 3345,
-    "js/aurora-col-resize.js": 841,
-    "js/aurora-search.js": 1546,
-    "js/aurora-wordcount.js": 291,
-    "js/aurora-image-resize.js": 1395,
-    "js/aurora-image-slots.js": 825,
-    "js/aurora-alt-prompt.js": 549,
-    "js/aurora-ui.js": 18857,
-    "js/aurora-modals.js": 7779,
-    "js/aurora-commands.js": 1189,
-    "js/aurora-extras.js": 22972,
-    "js/aurora-field.js": 540,
-    "js/aurora-diff.js": 479
+    "js/auroradocs.js": 23167,
+    "js/aurora-sanitize.js": 2707,
+    "js/aurora-format.js": 2744,
+    "js/aurora-tables.js": 3269,
+    "js/aurora-col-resize.js": 842,
+    "js/aurora-search.js": 1487,
+    "js/aurora-wordcount.js": 174,
+    "js/aurora-image-resize.js": 1494,
+    "js/aurora-image-slots.js": 784,
+    "js/aurora-alt-prompt.js": 478,
+    "js/aurora-ui.js": 18751,
+    "js/aurora-modals.js": 7783,
+    "js/aurora-commands.js": 1107,
+    "js/aurora-extras.js": 22860,
+    "js/aurora-field.js": 535,
+    "js/aurora-diff.js": 463
   },
   "plugins": {
     "a11y-check/aurora-a11y-check.js": {
@@ -96,9 +96,9 @@
       "brotli": 1631
     },
     "audio-note/aurora-audio-note.js": {
-      "minified": 12356,
-      "gzip": 4428,
-      "brotli": 3969
+      "minified": 15018,
+      "gzip": 5295,
+      "brotli": 4765
     },
     "blocks/aurora-blocks.js": {
       "minified": 1697,
@@ -126,9 +126,9 @@
       "brotli": 1132
     },
     "citations/aurora-citations.js": {
-      "minified": 18927,
-      "gzip": 6785,
-      "brotli": 6139
+      "minified": 20169,
+      "gzip": 7105,
+      "brotli": 6418
     },
     "class-menu/aurora-class-menu.js": {
       "minified": 1181,
@@ -181,14 +181,14 @@
       "brotli": 1848
     },
     "data-table/aurora-data-table.js": {
-      "minified": 11814,
-      "gzip": 3998,
-      "brotli": 3617
+      "minified": 15347,
+      "gzip": 5025,
+      "brotli": 4529
     },
     "dictation/aurora-dictation.js": {
-      "minified": 5854,
-      "gzip": 2137,
-      "brotli": 1850
+      "minified": 5965,
+      "gzip": 2176,
+      "brotli": 1889
     },
     "direction/aurora-direction.js": {
       "minified": 1773,
@@ -251,9 +251,9 @@
       "brotli": 2112
     },
     "image-annotate/aurora-image-annotate.js": {
-      "minified": 14942,
-      "gzip": 5224,
-      "brotli": 4616
+      "minified": 15609,
+      "gzip": 5477,
+      "brotli": 4841
     },
     "limit/aurora-limit.js": {
       "minified": 2170,
@@ -361,9 +361,9 @@
       "brotli": 1893
     },
     "revisions/aurora-revisions.js": {
-      "minified": 13327,
-      "gzip": 4901,
-      "brotli": 4377
+      "minified": 13493,
+      "gzip": 4942,
+      "brotli": 4420
     },
     "seo/aurora-seo.js": {
       "minified": 7402,
@@ -371,9 +371,9 @@
       "brotli": 2829
     },
     "sign-off/aurora-sign-off.js": {
-      "minified": 11445,
-      "gzip": 4215,
-      "brotli": 3785
+      "minified": 11925,
+      "gzip": 4350,
+      "brotli": 3902
     },
     "sitemap/aurora-sitemap.js": {
       "minified": 6507,
@@ -484,25 +484,25 @@
   "pages": {
     "playground.html": {
       "files": 35,
-      "raw": 781786,
-      "gzip": 231308,
-      "brotli": 197348
+      "raw": 783153,
+      "gzip": 231720,
+      "brotli": 197810
     }
   },
   "configs": {
     "core": {
       "files": 2,
-      "raw": 517628,
-      "gzip": 134617,
-      "brotli": 111751,
-      "wire": 135217
+      "raw": 518829,
+      "gzip": 134988,
+      "brotli": 112170,
+      "wire": 135588
     },
     "common": {
       "files": 9,
-      "raw": 647154,
-      "gzip": 178506,
-      "brotli": 150872,
-      "wire": 181206
+      "raw": 648521,
+      "gzip": 178918,
+      "brotli": 151334,
+      "wire": 181618
     }
   }
 }

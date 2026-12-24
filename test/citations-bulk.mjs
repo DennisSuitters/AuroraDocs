@@ -675,6 +675,84 @@ try {
     quota.threw === false && quota.cited === 1 && quota.sups === 1 && quota.bib.indexOf('journal = {Quota Journal}') >= 0,
     JSON.stringify(quota));
 
+  // Clear saved metadata from the dialog: the key goes, citations stay and exports use source text.
+  await p.evaluate((key) => localStorage.removeItem(key), STORAGE_KEY);
+  await p.reload({ waitUntil: 'load' });
+  await p.waitForFunction(() => window.ready && window.ed && window.ed.getPlugin, null, { timeout: 15000 });
+  const clearDialog = await p.evaluate(async ({ bibText, key }) => {
+    const ed = window.ed;
+    const api = ed.getPlugin('citations');
+    ed.setHTML('<p>Clear me</p>');
+    const para = ed.editable.querySelector('p');
+    const r = document.createRange();
+    r.selectNodeContents(para);
+    r.collapse(false);
+    ed._setSelectionRange(r);
+    api.importMany(bibText);
+    await new Promise((res) => setTimeout(res, 80));
+    const button = ed.editable.parentNode.querySelector('[data-cmd="citations"]')
+      || document.querySelector('[data-cmd="citations"]');
+    if (!button) return { error: 'no citations button' };
+    button.click();
+    await new Promise((res) => setTimeout(res, 250));
+    const dlg = document.querySelector('dialog[open]');
+    if (!dlg) return { error: 'no dialog opened' };
+    const clearBtn = [...dlg.querySelectorAll('button')]
+      .find((b) => b.textContent.trim() === 'Clear saved metadata');
+    const before = {
+      keyPresent: localStorage.getItem(key) !== null,
+      buttonPresent: !!clearBtn,
+      sups: ed.editable.querySelectorAll('sup.ad-cite > a').length,
+      titles: [...ed.editable.querySelectorAll('sup.ad-cite > a')].map((a) => a.getAttribute('title'))
+    };
+    if (clearBtn) clearBtn.click();
+    await new Promise((res) => setTimeout(res, 80));
+    const note = dlg.querySelector('.ad-citation-meta [role="status"]');
+    return {
+      before,
+      keyAfter: localStorage.getItem(key),
+      dialogOpen: !!document.querySelector('dialog[open]'),
+      buttonHidden: !!clearBtn && clearBtn.hidden === true && clearBtn.disabled === true,
+      note: note ? note.textContent.trim() : '',
+      sups: ed.editable.querySelectorAll('sup.ad-cite > a').length,
+      titles: [...ed.editable.querySelectorAll('sup.ad-cite > a')].map((a) => a.getAttribute('title')),
+      refs: ed.editable.querySelectorAll('div.ad-refs li').length,
+      bib: api.exportBibTeX(),
+      ris: api.exportRIS()
+    };
+  }, { bibText: PERSIST_BIB, key: STORAGE_KEY });
+  check('the citations dialog clears saved metadata and keeps citations in the document',
+    clearDialog.before && clearDialog.before.keyPresent && clearDialog.before.buttonPresent
+      && clearDialog.before.sups === 1 && clearDialog.keyAfter === null
+      && clearDialog.dialogOpen === true && clearDialog.buttonHidden === true
+      && clearDialog.note === 'Saved citation metadata cleared.' && clearDialog.sups === 1
+      && clearDialog.titles && clearDialog.titles[0] === 'Turing, Alan (1950). Computing Machinery'
+      && clearDialog.refs === 1,
+    JSON.stringify(clearDialog));
+  check('after clearing metadata, exports fall back to the cited source text',
+    clearDialog.bib.startsWith('@misc{ref1,') && clearDialog.bib.indexOf('author = {Turing, Alan}') >= 0
+      && clearDialog.bib.indexOf('year = {1950}') >= 0 && clearDialog.bib.indexOf('journal = {Mind}') < 0
+      && clearDialog.bib.indexOf('doi = {10.1000/turing}') < 0
+      && clearDialog.ris.startsWith('TY  - GEN') && clearDialog.ris.indexOf('JO  - Mind') < 0
+      && clearDialog.ris.indexOf('DO  - 10.1000/turing') < 0,
+    JSON.stringify({ bib: clearDialog.bib, ris: clearDialog.ris }));
+
+  // Direct API: returns the entry count and is safe when already empty.
+  const clearApi = await p.evaluate(({ bibText, key }) => {
+    localStorage.removeItem(key);
+    const api = window.ed.getPlugin('citations');
+    const found = api.parseMany(bibText);
+    const savedBefore = localStorage.getItem(key) !== null;
+    const cleared = api.clearSavedMetadata();
+    const keyAfter = localStorage.getItem(key);
+    const again = api.clearSavedMetadata();
+    return { sourceCount: found.sources ? found.sources.length : -1, savedBefore, cleared, keyAfter, again };
+  }, { bibText: BIB_TEXT, key: STORAGE_KEY });
+  check('clearSavedMetadata returns the number of cleared entries and removes the saved key',
+    clearApi.savedBefore === true && clearApi.sourceCount === 2 && clearApi.cleared === 2
+      && clearApi.keyAfter === null && clearApi.again === 0,
+    JSON.stringify(clearApi));
+
   check('no page errors', errs.length === 0, errs.join(' | '));
   console.log(ok + '/' + total + ' citation bulk checks pass');
 } finally {

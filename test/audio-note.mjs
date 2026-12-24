@@ -73,7 +73,7 @@ try {
     const api = ed.getPlugin('audio-note');
     return {
       api: !!api,
-      methods: api ? ['supported', 'start', 'stop', 'state', 'recorded', 'clear', 'open', 'close', 'edit', 'insert']
+      methods: api ? ['supported', 'start', 'stop', 'state', 'recorded', 'clear', 'open', 'close', 'edit', 'insert', 'documentSize']
         .filter((name) => typeof api[name] !== 'function') : [],
       command: ed.hasCommand('audioNote'),
       state: api.state(),
@@ -759,6 +759,86 @@ try {
       && fileDialog.hasData && fileDialog.count === 1
       && fileDialog.src.indexOf('data:audio/webm;base64,') === 0 && fileDialog.dialogClosed,
     JSON.stringify(fileDialog));
+
+  // Document size reporting: current HTML bytes, embedded audio bytes, limit and over flag.
+  const docSize = await p.evaluate(async () => {
+    const ed = window.ed;
+    const api = ed.getPlugin('audio-note');
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const info = api.documentSize();
+    const fig = ed.editable.querySelector('figure.ad-audio-note');
+    const opened = api.edit(fig);
+    await wait(80);
+    const dlg = document.querySelector('dialog[open]');
+    const sizeEl = dlg ? dlg.querySelector('.ad-audio-size') : null;
+    const text = sizeEl ? sizeEl.textContent.trim() : '';
+    const visible = !!(sizeEl && sizeEl.getClientRects().length);
+    api.close();
+    await wait(80);
+    return {
+      info, opened, text, visible,
+      dialogClosed: !document.querySelector('dialog[open]')
+    };
+  });
+  check('documentSize() reports the document, embedded audio, limit and over state',
+    docSize.info && docSize.info.bytes >= docSize.info.audioBytes
+      && docSize.info.audioBytes > 0 && docSize.info.limit === 3 * 1024 * 1024
+      && docSize.info.over === false,
+    JSON.stringify(docSize));
+  check('the dialog shows the embedded audio size line for a note',
+    docSize.opened && docSize.visible && /Audio in this document/.test(docSize.text || '')
+      && /3 MB/.test(docSize.text || '') && docSize.dialogClosed,
+    JSON.stringify(docSize));
+
+  // A small configured document limit warns without refusing the insert.
+  const smallLimit = await p.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const host = document.createElement('div');
+    host.id = 'audio-small-host';
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, {
+      id: 'audio-note-small', iconPath: '/icons/', langPath: '/lang/',
+      plugins: ['audio-note'], pluginOptions: { 'audio-note': { documentLimitBytes: 1024 } },
+      initialContent: '<p>Small limit</p>'
+    });
+    const api = ed.getPlugin('audio-note');
+    const origNotify = ed.notify;
+    const calls = [];
+    ed.notify = function (msg, kind, timeout) {
+      calls.push({ msg: String(msg == null ? '' : msg), kind: kind || '' });
+      return origNotify.apply(ed, arguments);
+    };
+    const before = api.documentSize();
+    const src = 'data:audio/webm;base64,' + 'A'.repeat(1800);
+    const fig = api.insert(src, { caption: 'Large note' });
+    const after = api.documentSize();
+    const count = ed.editable.querySelectorAll('figure.ad-audio-note').length;
+    const opened = api.edit(fig);
+    await wait(80);
+    const dlg = document.querySelector('dialog[open]');
+    const sizeEl = dlg ? dlg.querySelector('.ad-audio-size') : null;
+    const sizeText = sizeEl ? sizeEl.textContent.trim() : '';
+    const sizeVisible = !!(sizeEl && sizeEl.getClientRects().length);
+    const sizeState = sizeEl ? sizeEl.getAttribute('data-state') : '';
+    api.close();
+    await wait(80);
+    const result = {
+      before, after, inserted: !!fig, count, calls, opened, sizeText, sizeVisible, sizeState,
+      warning: calls.filter((call) => /size warning limit/.test(call.msg)).map((call) => call.msg)
+    };
+    ed.destroy();
+    host.remove();
+    return result;
+  });
+  check('crossing a configured document limit warns, inserts the note and the dialog explains the limit',
+    smallLimit.inserted && smallLimit.count === 1 && smallLimit.after.over === true
+      && smallLimit.after.limit === 1024 && smallLimit.before.over === false
+      && smallLimit.after.audioBytes >= 1800 && smallLimit.after.bytes > 1024
+      && smallLimit.warning.length === 1
+      && /over the 1 KB size warning limit/.test(smallLimit.warning[0])
+      && smallLimit.opened && smallLimit.sizeVisible && smallLimit.sizeState === 'over'
+      && /over the 1 KB warning limit/.test(smallLimit.sizeText || ''),
+    JSON.stringify(smallLimit));
 
   // Microphone denied.
   const denied = await p.evaluate(async () => {

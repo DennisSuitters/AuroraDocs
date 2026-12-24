@@ -301,6 +301,10 @@ export interface AuroraDataTableOptions {
   maxCellLength?: number;
 }
 
+export interface AuroraAudioNoteOptions {
+  documentLimitBytes?: number;
+}
+
 export interface AuroraMarkdownPluginOptions {
   liveConvert?: boolean;
   allowHtml?: boolean;
@@ -411,6 +415,7 @@ export interface AuroraPluginOptions {
   citations?: AuroraCitationsPluginOptions;
   'a11y-check'?: AuroraA11yCheckPluginOptions;
   'data-table'?: AuroraDataTableOptions;
+  'audio-note'?: AuroraAudioNoteOptions;
   markdown?: AuroraMarkdownPluginOptions;
   docx?: AuroraDocxPluginOptions;
   collab?: AuroraCollabPluginOptions;
@@ -1514,6 +1519,7 @@ export interface AuroraCitationsPluginApi {
   importMany(text: string, locator?: string): number;
   exportBibTeX(): string;
   exportRIS(): string;
+  clearSavedMetadata(): number;
   rebuild(): void;
 }
 
@@ -1551,7 +1557,8 @@ export interface AuroraDataTablePluginApi {
   build(data: AuroraDataTableData, opts?: AuroraDataTableInsertOptions): HTMLTableElement | null;
   insert(data: string | AuroraDataTableData, opts?: AuroraDataTableInsertOptions): HTMLTableElement | null;
   importText(text: string, opts?: AuroraDataTableInsertOptions): HTMLTableElement | null;
-  /** Refuses rich, merged, styled or extra-attribute tables with a notice instead of losing data. */
+  toCSV(target?: Element): string;
+  flatten(target?: Element): HTMLTableElement | null;
   edit(target?: Element): boolean;
   open(): void;
 }
@@ -1588,6 +1595,13 @@ export interface AuroraAudioNoteRecording {
   bytes: number;
 }
 
+export interface AuroraAudioNoteDocumentSize {
+  bytes: number;
+  audioBytes: number;
+  limit: number;
+  over: boolean;
+}
+
 export interface AuroraAudioNotePluginApi {
   supported(): boolean;
   start(): Promise<boolean>;
@@ -1599,6 +1613,7 @@ export interface AuroraAudioNotePluginApi {
   close(): boolean;
   edit(target?: Element): boolean;
   insert(dataUrl?: string | null, opts?: AuroraAudioNoteInsertOptions): HTMLElement | null;
+  documentSize(): AuroraAudioNoteDocumentSize;
 }
 
 export interface AuroraAuthorityEntry {

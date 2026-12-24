@@ -45,7 +45,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  * deleted element have null on the missing side. A formatting-only change therefore still names the
  * changed formatting tag when the word diff has the same text. The comparison panel shows the word
  * diff, the structure summary and a read-only side-by-side view of the sanitised HTML of both
- * versions, with changed words marked as ins and del. Each editor owns its own panel; Escape or the
+ * versions, with changed words marked as ins and del. Panel colours use the editor's theme
+ * variables with light fallbacks. Each editor owns its own panel; Escape or the
  * Close button removes it and returns focus to the button that opened it.
  */
 (function (AuroraDocs) {
@@ -437,8 +438,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             if (tok.flag === 'add' || tok.flag === 'del') {
               var mark = document.createElement(tok.flag === 'add' ? 'ins' : 'del');
               mark.setAttribute('style', tok.flag === 'add'
-                ? 'background-color:#dcfce7;color:#14532d;text-decoration:none;'
-                : 'background-color:#fee2e2;color:#7f1d1d;text-decoration:line-through;');
+                ? 'background-color:var(--aurora-diff-add-bg, #dcfce7);color:var(--aurora-diff-add-fg, #14532d);text-decoration:none;'
+                : 'background-color:var(--aurora-diff-del-bg, #fee2e2);color:var(--aurora-diff-del-fg, #7f1d1d);text-decoration:line-through;');
               mark.textContent = tok.word;
               frag.appendChild(mark);
             } else {
@@ -514,7 +515,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           [ed.t('revAfter'), pair[1], marks.after]
         ].forEach(function (item) {
           var col = AuroraDocs.make('div', { class: 'aurora-rev-side-col' });
-          col.setAttribute('style', 'flex:1 1 0;min-width:0;border:1px solid #d0d5dd;border-radius:6px;background-color:#ffffff;color:#111111;padding:8px;overflow:auto;max-height:220px;');
+          col.setAttribute('style', 'flex:1 1 0;min-width:0;border:1px solid var(--aurora-border, #d0d5dd);border-radius:6px;background-color:var(--aurora-bg, #ffffff);color:var(--aurora-fg, #111111);padding:8px;overflow:auto;max-height:220px;');
           col.appendChild(AuroraDocs.make('div', {
             class: 'aurora-rev-side-title',
             text: item[0]
