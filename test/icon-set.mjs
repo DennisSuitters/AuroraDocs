@@ -46,10 +46,16 @@ check('every icon the editor can draw has a file',
   iconNames.filter((name) => !fs.existsSync(path.join(ICONS, name + '.svg'))).join(', '));
 check('the table actions are the documented 14', tableIcons.length === 14 && manifest.table === 14, tableIcons.join(', '));
 
+const attrsOf = (tag) => Object.fromEntries([...tag.matchAll(/([\w:-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+const paintOf = (attrs) => {
+  const out = { ...attrs };
+  for (const key of ['id', 'xmlns', 'viewBox', 'width', 'height', 'aria-hidden', 'focusable']) delete out[key];
+  return JSON.stringify(Object.keys(out).sort().map((key) => [key, out[key]]));
+};
 const iconBody = (name) => {
   const text = fs.readFileSync(path.join(ICONS, name + '.svg'), 'utf8');
   const open = text.slice(0, text.indexOf('>') + 1);
-  return { text, open, body: normalise(text.slice(text.indexOf('>') + 1, text.lastIndexOf('</svg>'))) };
+  return { text, open, body: normalise(text.slice(text.indexOf('>') + 1, text.lastIndexOf('</svg>'))), paint: paintOf(attrsOf(open)) };
 };
 
 const problems = [];
@@ -77,21 +83,25 @@ check('every icon file follows the 24 px, currentColor, script-free contract', p
 // The transports: the sprite must be the same artwork, the inline map the same again. A sprite
 // built from stale files ships the wrong toolbar while every per-file check still passes.
 const spriteText = fs.readFileSync(path.join(ICONS, 'sprite.svg'), 'utf8');
-const symbols = new Map([...spriteText.matchAll(/<symbol id="ad-([^"]+)" viewBox="([^"]+)">([\s\S]*?)<\/symbol>/g)]
-  .map((m) => [m[1], { viewBox: m[2], body: normalise(m[3]) }]));
+const symbols = new Map([...spriteText.matchAll(/<symbol id="ad-([^"]+)"([^>]*)>([\s\S]*?)<\/symbol>/g)]
+  .map((m) => {
+    const attrs = attrsOf(' ' + m[2]);
+    return [m[1], { attrs, viewBox: attrs.viewBox || '', paint: paintOf(attrs), body: normalise(m[3]) }];
+  }));
 check('the sprite carries one symbol per icon and nothing else',
   symbols.size === allIcons.length && allIcons.every((name) => symbols.has(name)),
   JSON.stringify({ symbols: symbols.size, missing: allIcons.filter((n) => !symbols.has(n)), extra: [...symbols.keys()].filter((n) => !allIcons.includes(n)) }));
 check('every icon file ships in the sprite',
   files.length === allIcons.length && files.every((file) => symbols.has(file.slice(0, -4))),
   JSON.stringify({ files: files.length, symbols: symbols.size }));
+
 if (symbols.size) {
   const drifted = allIcons.filter((name) => {
     const symbol = symbols.get(name);
     const file = iconBody(name);
     if (!symbol) return false;
     const fileViewBox = (file.open.match(/viewBox="([^"]+)"/) || [])[1];
-    return symbol.body !== file.body || symbol.viewBox !== fileViewBox;
+    return symbol.body !== file.body || symbol.viewBox !== fileViewBox || symbol.paint !== file.paint;
   });
   check('every sprite symbol draws exactly its icon file', drifted.length === 0,
     drifted.map((name) => name + ': sprite is stale').join(', '));
@@ -106,24 +116,31 @@ const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bi
 try {
   const p = await b.newPage();
   await p.setContent('<!doctype html><html lang="en"><body></body></html>');
-
   // icons/inline.js is what a host with no icons folder (file://, a strict CSP, a bundler shipping
   // only dist/) relies on, so it has to carry the same set.
   await p.evaluate(() => { window.AuroraDocs = {}; });
   await p.addScriptTag({ path: path.join(ICONS, 'inline.js') });
   const inline = await p.evaluate(() => {
     const map = window.AuroraDocs && window.AuroraDocs.inlineIcons;
-    return map ? Object.keys(map).map((name) => ({ name, markup: map[name] })) : null;
+    return map ? { ...map } : null;
   });
   check('the inline map is self-registering on AuroraDocs', !!inline, inline === null ? 'AuroraDocs.inlineIcons missing' : '');
   if (inline) {
-    const inlineNames = inline.map((entry) => entry.name);
+    const inlineNames = Object.keys(inline);
     check('the inline map covers every icon with SVG markup',
-      allIcons.every((name) => inlineNames.includes(name)) && inline.every((entry) => /^<svg[\s>]/.test(entry.markup) && /<\/svg>$/.test(entry.markup)),
+      allIcons.every((name) => inlineNames.includes(name)) && inlineNames.every((name) => /^<svg[\s>]/.test(inline[name]) && /<\/svg>$/.test(inline[name])),
       JSON.stringify(allIcons.filter((n) => !inlineNames.includes(n))));
-    const inlineDrift = inline.filter((entry) => allIcons.includes(entry.name)
-      && normalise(entry.markup.slice(entry.markup.indexOf('>') + 1).replace(/<\/svg>$/, '')) !== iconBody(entry.name).body);
-    check('every inline icon draws exactly its icon file', inlineDrift.length === 0, inlineDrift.map((e) => e.name).join(', '));
+    const inlineOpen = (name) => inline[name].slice(0, inline[name].indexOf('>') + 1);
+    const inlineDrift = allIcons.filter((name) => {
+      if (!inline[name]) return false;
+      const file = iconBody(name);
+      const markup = inline[name];
+      const body = normalise(markup.slice(markup.indexOf('>') + 1).replace(/<\/svg>$/, ''));
+      const viewBox = (inlineOpen(name).match(/viewBox="([^"]+)"/) || [])[1];
+      return body !== file.body || viewBox !== (file.open.match(/viewBox="([^"]+)"/) || [])[1]
+        || paintOf(attrsOf(inlineOpen(name))) !== file.paint;
+    });
+    check('every inline icon draws exactly its icon file, with its root paint', inlineDrift.length === 0, inlineDrift.join(', '));
   }
 
   // Every icon file, not only the names the editor lists: the plugin icons now travel in the same
@@ -158,9 +175,9 @@ try {
   check('toolbar button CSS keeps each icon\'s own fill and stroke',
     paintDrift.length === 0, paintDrift.slice(0, 8).join(' | '));
 
-  const rendered = await p.evaluate(async ({ sources: list, sizes }) => {
+  const rendered = await p.evaluate(async ({ sources, sizes }) => {
     const out = [];
-    for (const source of list) {
+    for (const source of sources) {
       const paints = source.replace(/currentColor/g, '#000');
       const entry = { ink: {}, shape: '' };
       for (const size of sizes) {

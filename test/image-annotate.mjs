@@ -54,10 +54,27 @@ const server = http.createServer((req, res) => {
   res.end(fs.readFileSync(file));
 });
 
+const corsSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60">'
+  + '<rect width="120" height="60" fill="#cc3366"/></svg>';
+const corsServer = http.createServer((req, res) => {
+  const pathname = new URL(req.url, 'http://127.0.0.1').pathname;
+  if (pathname !== '/cors.svg' && pathname !== '/nocors.svg') {
+    res.writeHead(404, { 'content-type': 'text/plain' });
+    res.end('not found');
+    return;
+  }
+  const headers = { 'content-type': MIME['.svg'], 'cache-control': 'no-store' };
+  if (pathname === '/cors.svg') headers['access-control-allow-origin'] = '*';
+  res.writeHead(200, headers);
+  res.end(corsSvg);
+});
+
 let browser = null;
 try {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise((resolve) => corsServer.listen(0, '127.0.0.1', resolve));
   const base = 'http://127.0.0.1:' + server.address().port;
+  const corsBase = 'http://127.0.0.1:' + corsServer.address().port;
   browser = await chromium.launch({
     executablePath: process.env.CHROME || '/usr/bin/google-chrome',
     args: ['--no-sandbox']
@@ -243,6 +260,91 @@ try {
       && edited.after.caption === 'Figure 2' && edited.after.alt === 'Blue rectangle'
       && edited.after.source === src && edited.after.dialogClosed,
     JSON.stringify(edited));
+
+  // The dialog preview places pins by clicks and drags and keeps the text list in sync.
+  const interactive = await p.evaluate(async () => {
+    const ed = window.ed;
+    const api = ed.getPlugin('image-annotate');
+    const fig = ed.editable.querySelector('.ad-annotate');
+    const opened = api.edit(fig);
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    let ready = false;
+    for (let i = 0; i < 40; i++) {
+      await wait(50);
+      const img = document.querySelector('dialog[open] .ad-annotate-preview-img');
+      const wrap = document.querySelector('dialog[open] .ad-annotate-preview');
+      if (img && img.complete && img.naturalWidth > 0 && wrap && wrap.getBoundingClientRect().width > 0) {
+        ready = true;
+        break;
+      }
+    }
+    const dlg = document.querySelector('dialog[open]');
+    if (!dlg || !ready) return { opened, ready, error: 'preview not ready', hasDialog: !!dlg };
+    const img = dlg.querySelector('.ad-annotate-preview-img');
+    const area = dlg.querySelector('textarea');
+    const beforePins = dlg.querySelectorAll('.ad-annotate-pin').length;
+    const rect = img.getBoundingClientRect();
+    const pin = dlg.querySelector('.ad-annotate-pin');
+    pin.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, cancelable: true, button: 0, pointerId: 7, pointerType: 'mouse',
+      clientX: rect.left + rect.width * 0.7, clientY: rect.top + rect.height * 0.3
+    }));
+    document.dispatchEvent(new PointerEvent('pointermove', {
+      bubbles: true, cancelable: true, pointerId: 7, pointerType: 'mouse',
+      clientX: rect.left + rect.width * 0.2, clientY: rect.top + rect.height * 0.8
+    }));
+    document.dispatchEvent(new PointerEvent('pointerup', {
+      bubbles: true, cancelable: true, pointerId: 7, pointerType: 'mouse',
+      clientX: rect.left + rect.width * 0.2, clientY: rect.top + rect.height * 0.8
+    }));
+    const afterDrag = area.value;
+    img.dispatchEvent(new MouseEvent('click', {
+      bubbles: true, cancelable: true,
+      clientX: rect.left + rect.width * 0.5, clientY: rect.top + rect.height * 0.5
+    }));
+    const afterClick = area.value;
+    const clickLines = afterClick.split('\n');
+    const clickParts = (clickLines[1] || '').split(',');
+    const clickX = Number(clickParts[0]);
+    const clickY = Number(clickParts[1]);
+    const clickText = clickParts[2] || '';
+    const clickGeo = clickParts[0] + ',' + clickParts[1];
+    const pinsAfterClick = dlg.querySelectorAll('.ad-annotate-pin').length;
+    const secondPin = dlg.querySelectorAll('.ad-annotate-pin')[1] || null;
+    const pinText = secondPin ? secondPin.textContent : '';
+    const pinLabel = secondPin ? secondPin.getAttribute('aria-label') : '';
+    dlg.querySelector('.aurora-dialog-foot .aurora-primary').click();
+    for (let i = 0; i < 40; i++) {
+      await wait(50);
+      if (ed.editable.querySelectorAll('.ad-annotate-labels li').length === 2) break;
+    }
+    await wait(350);
+    const live = ed.editable.querySelector('.ad-annotate');
+    return {
+      opened, ready, beforePins, afterDrag, afterClick, clickX, clickY, clickText, clickGeo,
+      firstClickLine: clickLines[0] || '', pinsAfterClick, pinText, pinLabel,
+      count: ed.editable.querySelectorAll('.ad-annotate').length,
+      labels: live ? [...live.querySelectorAll('.ad-annotate-labels li')].map((li) => li.textContent) : [],
+      geometry: live && live.querySelector('.ad-annotate-geometry') ? live.querySelector('.ad-annotate-geometry').textContent : '',
+      dialogClosed: !document.querySelector('dialog[open]')
+    };
+  });
+  check('the dialog preview shows pins, drags a pin and adds a pin on click',
+    interactive.opened && interactive.ready && interactive.beforePins === 1
+      && interactive.afterDrag === '20,80,New label'
+      && interactive.firstClickLine === '20,80,New label'
+      && interactive.clickText === 'Label 2'
+      && interactive.clickX >= 48 && interactive.clickX <= 52
+      && interactive.clickY >= 47 && interactive.clickY <= 52
+      && interactive.pinsAfterClick === 2 && interactive.pinText === '2'
+      && /Label 2: Label 2/.test(interactive.pinLabel || ''),
+    JSON.stringify(interactive));
+  check('saving click and drag positions keeps both labels and their geometry',
+    interactive.count === 1 && interactive.dialogClosed
+      && JSON.stringify(interactive.labels) === JSON.stringify(['New label', 'Label 2'])
+      && interactive.geometry.indexOf('20,80\n') === 0
+      && interactive.geometry.split('\n')[1] === interactive.clickGeo,
+    JSON.stringify(interactive));
   check('an edit is one undo step and redo brings it back',
     edited.undo && edited.undo.count === 1
       && JSON.stringify(edited.undo.labels) === JSON.stringify(['Centre', 'Left side'])
@@ -264,7 +366,170 @@ try {
     return { opened: !!dlg, value };
   });
   check('double-click opens the edit dialog with the saved labels',
-    dbl.opened && dbl.value === '70,30,New label', JSON.stringify(dbl));
+    dbl.opened && dbl.value === interactive.afterClick, JSON.stringify(dbl));
+
+  // Keyboard pins: arrows move, Shift moves by 5%, Delete/Backspace remove with focus restore.
+  const keyboard = await p.evaluate(async () => {
+    const ed = window.ed;
+    const api = ed.getPlugin('image-annotate');
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const fig = ed.editable.querySelector('.ad-annotate');
+    const opened = api.edit(fig);
+    let ready = false;
+    for (let i = 0; i < 40; i++) {
+      await wait(50);
+      const img = document.querySelector('dialog[open] .ad-annotate-preview-img');
+      if (img && img.complete && img.naturalWidth > 0
+        && document.querySelectorAll('dialog[open] .ad-annotate-pin').length === 2) {
+        ready = true;
+        break;
+      }
+    }
+    const dlg = document.querySelector('dialog[open]');
+    if (!dlg || !ready) return { opened, ready, error: 'preview not ready', hasDialog: !!dlg };
+    const area = dlg.querySelector('.aurora-dialog-body textarea');
+    area.value = '10,20,A\n30,40,B\n50,60,C';
+    area.dispatchEvent(new Event('input', { bubbles: true }));
+    const first = dlg.querySelector('.ad-annotate-pin');
+    first.focus();
+    const focusable = document.activeElement === first;
+    first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', shiftKey: true, bubbles: true, cancelable: true }));
+    const liveEl = dlg.querySelector('.ad-annotate-live');
+    const afterMove = {
+      value: area.value,
+      left: first.style.left,
+      top: first.style.top,
+      focused: document.activeElement === first,
+      aria: first.getAttribute('aria-label'),
+      live: liveEl ? liveEl.textContent : '',
+      liveRole: liveEl ? liveEl.getAttribute('role') : '',
+      liveMode: liveEl ? liveEl.getAttribute('aria-live') : ''
+    };
+    dlg.querySelector('.aurora-dialog-foot .aurora-primary').click();
+    for (let i = 0; i < 40; i++) {
+      await wait(50);
+      const geo = ed.editable.querySelector('.ad-annotate-geometry');
+      if (geo && geo.textContent.indexOf('11,25\n') === 0) break;
+    }
+    await wait(350);
+    const live = ed.editable.querySelector('.ad-annotate');
+    const saved = {
+      geometry: live && live.querySelector('.ad-annotate-geometry') ? live.querySelector('.ad-annotate-geometry').textContent : '',
+      labels: live ? [...live.querySelectorAll('.ad-annotate-labels li')].map((li) => li.textContent) : [],
+      closed: !document.querySelector('dialog[open]')
+    };
+
+    api.edit(live);
+    let ready2 = false;
+    for (let i = 0; i < 40; i++) {
+      await wait(50);
+      const img = document.querySelector('dialog[open] .ad-annotate-preview-img');
+      if (img && img.complete && img.naturalWidth > 0
+        && document.querySelectorAll('dialog[open] .ad-annotate-pin').length === 3) {
+        ready2 = true;
+        break;
+      }
+    }
+    const dlg2 = document.querySelector('dialog[open]');
+    if (!dlg2 || !ready2) {
+      if (dlg2) dlg2.querySelector('.aurora-close') && dlg2.querySelector('.aurora-close').click();
+      ed.closeModals();
+      return { opened, ready, focusable, afterMove, saved, ready2, error: 'second preview not ready' };
+    }
+    const area2 = dlg2.querySelector('.aurora-dialog-body textarea');
+    const pins = () => [...dlg2.querySelectorAll('.ad-annotate-pin')];
+    const press = (el, key) => el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    const last = pins()[2];
+    last.focus();
+    press(last, 'Delete');
+    const liveEl2 = dlg2.querySelector('.ad-annotate-live');
+    const afterLastDelete = {
+      count: pins().length,
+      value: area2.value,
+      activeIndex: pins().indexOf(document.activeElement),
+      live: liveEl2 ? liveEl2.textContent : ''
+    };
+    const firstPin = pins()[0];
+    firstPin.focus();
+    press(firstPin, 'Backspace');
+    const afterFirstBackspace = {
+      count: pins().length,
+      value: area2.value,
+      activeIndex: pins().indexOf(document.activeElement)
+    };
+    press(document.activeElement, 'Delete');
+    const afterAllDeleted = {
+      count: pins().length,
+      value: area2.value,
+      activeIsArea: document.activeElement === area2,
+      activeTag: document.activeElement ? document.activeElement.tagName : ''
+    };
+    dlg2.querySelector('.aurora-close').click();
+    await wait(250);
+    ed.closeModals();
+    return { opened, ready, focusable, afterMove, saved, afterLastDelete, afterFirstBackspace, afterAllDeleted };
+  });
+  check('focused pins move with arrow keys and Shift arrows and save their new position',
+    keyboard.opened && keyboard.ready && keyboard.focusable
+      && keyboard.afterMove && keyboard.afterMove.value === '11,25,A\n30,40,B\n50,60,C'
+      && keyboard.afterMove.left === '11%' && keyboard.afterMove.top === '25%'
+      && keyboard.afterMove.focused
+      && keyboard.saved && keyboard.saved.closed
+      && keyboard.saved.geometry.indexOf('11,25\n30,40\n50,60') === 0
+      && JSON.stringify(keyboard.saved.labels) === JSON.stringify(['A', 'B', 'C']),
+    JSON.stringify(keyboard));
+  check('pin movement updates its aria-label and announces the new position in a polite live region',
+    keyboard.afterMove && /Label 1: A at 11%, 25%/.test(keyboard.afterMove.aria || '')
+      && keyboard.afterMove.liveRole === 'status' && keyboard.afterMove.liveMode === 'polite'
+      && /Label 1: A moved to 11%, 25%\./.test(keyboard.afterMove.live || ''),
+    JSON.stringify(keyboard.afterMove));
+  check('deleting a pin announces its label in the live region',
+    keyboard.afterLastDelete && /Label 3: C removed\./.test(keyboard.afterLastDelete.live || ''),
+    JSON.stringify(keyboard.afterLastDelete));
+  check('Delete and Backspace remove pins and restore focus to next, previous or the label field',
+    keyboard.afterLastDelete && keyboard.afterLastDelete.count === 2
+      && keyboard.afterLastDelete.value === '11,25,A\n30,40,B'
+      && keyboard.afterLastDelete.activeIndex === 1
+      && keyboard.afterFirstBackspace && keyboard.afterFirstBackspace.count === 1
+      && keyboard.afterFirstBackspace.value === '30,40,B'
+      && keyboard.afterFirstBackspace.activeIndex === 0
+      && keyboard.afterAllDeleted && keyboard.afterAllDeleted.count === 0
+      && keyboard.afterAllDeleted.value === ''
+      && keyboard.afterAllDeleted.activeIsArea && keyboard.afterAllDeleted.activeTag === 'TEXTAREA',
+    JSON.stringify(keyboard));
+
+  // Cross-origin images need CORS headers; the same test serves one image with and one without.
+  const cors = await p.evaluate(async ({ corsSrc, noCorsSrc }) => {
+    const ed = window.ed;
+    const api = ed.getPlugin('image-annotate');
+    ed.setHTML('<p>CORS start</p>');
+    const para = ed.editable.querySelector('p');
+    const range = document.createRange();
+    range.selectNodeContents(para);
+    range.collapse(false);
+    ed._setSelectionRange(range);
+    const before = ed.editable.querySelectorAll('.ad-annotate').length;
+    const good = await api.insert({ src: corsSrc, alt: 'Cross origin image', labels: '50,50,Remote' });
+    const afterGood = ed.editable.querySelectorAll('.ad-annotate').length;
+    const bad = await api.insert({ src: noCorsSrc, alt: 'Blocked image', labels: '50,50,Blocked' });
+    const afterBad = ed.editable.querySelectorAll('.ad-annotate').length;
+    const notice = (document.querySelector('.aurora-left') || {}).textContent || '';
+    const live = ed.editable.querySelector('.ad-annotate');
+    return {
+      before, good: !!good, afterGood,
+      png: !!(live && /^data:image\/png;base64,/.test((live.querySelector('img') || {}).getAttribute('src') || '')),
+      source: live && live.querySelector('.ad-annotate-source') ? live.querySelector('.ad-annotate-source').textContent : '',
+      bad: bad === null, afterBad, notice
+    };
+  }, { corsSrc: corsBase + '/cors.svg', noCorsSrc: corsBase + '/nocors.svg' });
+  check('a cross-origin image with CORS headers can be annotated and inserted',
+    cors.before === 0 && cors.good && cors.afterGood === 1 && cors.png
+      && cors.source === corsBase + '/cors.svg',
+    JSON.stringify(cors));
+  check('a cross-origin image without CORS headers fails cleanly with a notice',
+    cors.bad && cors.afterBad === 1 && /could not be loaded/i.test(cors.notice || ''),
+    JSON.stringify(cors));
 
   // Invalid input and failed images are refused without adding a figure.
   const rejected = await p.evaluate(async (imageSrc) => {
@@ -331,6 +596,7 @@ try {
 } finally {
   if (browser) await browser.close();
   await new Promise((resolve) => server.close(resolve));
+  if (corsServer.listening) await new Promise((resolve) => corsServer.close(resolve));
 }
 
 console.log(ok + '/' + total + ' image-annotate checks pass');

@@ -60,9 +60,18 @@
     for (var i = 0; i < symbols.length; i++) {
       var id = (symbols[i].getAttribute('id') || '').replace(/^ad-/, '');
       if (!id) continue;
-      var viewBox = symbols[i].getAttribute('viewBox') || '0 0 24 24';
-      out[id] = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + viewBox + '" aria-hidden="true">'
-        + symbols[i].innerHTML + '</svg>';
+      // Carry the symbol's root presentation attributes (fill, stroke, stroke-width …) onto the
+      // inline <svg>. Stroke-only icons put fill="none" stroke="currentColor" on their root,
+      // so omitting them makes every line a zero-area filled shape: a blank toolbar icon.
+      var rootAttrs = ['xmlns="http://www.w3.org/2000/svg"', 'viewBox="'
+        + (symbols[i].getAttribute('viewBox') || '0 0 24 24') + '"', 'aria-hidden="true"'];
+      for (var a = 0; a < symbols[i].attributes.length; a++) {
+        var attr = symbols[i].attributes[a];
+        if (/^(?:id|viewBox|xmlns|aria-hidden|focusable)$/i.test(attr.name)) continue;
+        rootAttrs.push(attr.name + '="' + String(attr.value).replace(/&/g, '&amp;')
+          .replace(/"/g, '&quot;').replace(/</g, '&lt;') + '"');
+      }
+      out[id] = '<svg ' + rootAttrs.join(' ') + '>' + symbols[i].innerHTML + '</svg>';
     }
     return out;
   }
@@ -259,7 +268,7 @@
     lang: 'en',                 // loads <langPath><lang>.json
     langPath: 'lang/',
     strings: null,              // inline string overrides {key: text}
-    theme: 'light',             // 'light' | 'dark' | 'hc' (high contrast) | 'custom' | 'auto' (follows data-theme on <body>)
+    theme: 'light',             // 'light' | 'dark' | 'hc' (high contrast) | 'custom' | 'auto' (follows data-theme on <body>, or the system colour scheme when absent)
     styles: null,              // CSS variables for the custom theme, e.g. {'--aurora-accent': '#0a0'}
     placement: 'top',           // toolbar: 'top' | 'bottom' | 'left' | 'right'
     autoHideToolbar: false,     // hide the toolbar until the editor is focused or hovered; a pin button keeps it open
@@ -954,10 +963,12 @@
     return 'light';                 // '', 'light' and anything unknown
   }
 
-  /** The page theme from data-theme on <body>; an empty or missing value is light. */
+  /** The page theme from data-theme on <body>; without it, the system colour scheme decides. */
   AuroraDocs.pageTheme = function () {
     var b = global.document && global.document.body;
-    return normalizePageAttr(b ? b.getAttribute('data-theme') : '');
+    var attr = b ? b.getAttribute('data-theme') : '';
+    if (attr !== null && attr !== undefined && String(attr).trim() !== '') return normalizePageAttr(attr);
+    return global.matchMedia && global.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   };
   function normalizePageAttr(v) {
     v = v === null || v === undefined ? '' : String(v).trim().toLowerCase();
@@ -1409,6 +1420,12 @@
     this._closeContextMenu();
     document.removeEventListener('selectionchange', this._onSelectionChange);
     if (this._pageThemeObserver) { this._pageThemeObserver.disconnect(); this._pageThemeObserver = null; }
+    if (this._pageThemeMedia) {
+      var media = this._pageThemeMedia;
+      this._pageThemeMedia = null;
+      if (media.mq.removeEventListener) media.mq.removeEventListener('change', media.fn);
+      else if (media.mq.removeListener) media.mq.removeListener(media.fn);
+    }
     // The resize listener is on window and the notice/history timers outlive the root element,
     // so both have to be released here or a destroyed editor keeps running in the page.
     if (this._resizeHandler) { window.removeEventListener('resize', this._resizeHandler); this._resizeHandler = null; }
@@ -2760,15 +2777,24 @@
     return s;
   };
 
-  /** Watches data-theme on <body> so a theme: 'auto' editor follows the page live. */
+  /** Watches data-theme on <body> and the system colour scheme so a theme: 'auto' editor follows live. */
   AuroraDocs.prototype._watchPageTheme = function () {
-    if (this._pageThemeObserver || !global.MutationObserver || !global.document || !global.document.body) return;
+    if (!global.document || !global.document.body) return;
     var self = this;
-    this._pageThemeObserver = new global.MutationObserver(function () {
+    function follow() {
       // Only while the editor still follows the page; setTheme(<name>) opts out.
       if (self.options.theme === 'auto') self.setTheme('auto');
-    });
-    this._pageThemeObserver.observe(global.document.body, { attributes: true, attributeFilter: ['data-theme'] });
+    }
+    if (!this._pageThemeObserver && global.MutationObserver) {
+      this._pageThemeObserver = new global.MutationObserver(follow);
+      this._pageThemeObserver.observe(global.document.body, { attributes: true, attributeFilter: ['data-theme'] });
+    }
+    if (!this._pageThemeMedia && global.matchMedia) {
+      var mq = global.matchMedia('(prefers-color-scheme: dark)');
+      if (mq.addEventListener) mq.addEventListener('change', follow);
+      else if (mq.addListener) mq.addListener(follow);
+      this._pageThemeMedia = { mq: mq, fn: follow };
+    }
   };
 
   AuroraDocs.prototype.setTheme = function (theme, styles) {

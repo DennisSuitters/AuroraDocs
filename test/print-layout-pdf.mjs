@@ -119,6 +119,7 @@ try {
   await p.emulateMedia({ media: 'print' });
   await p.addScriptTag({ content: runPager(p, out.pager) });
   await p.evaluate(() => window.dispatchEvent(new Event('load')));
+  await p.waitForFunction(() => [...document.images].every((img) => img.complete), null, { timeout: 5000 }).catch(() => {});
   await p.waitForTimeout(120);
   const printed = await p.evaluate(() => {
     const top = document.querySelector('.running-top');

@@ -14,7 +14,12 @@
  *
  * The signature image is optional: without one the saved markup is unchanged and the line is kept.
  * The dialog draws or types a signature on a canvas and saves it as a PNG data URL. API callers
- * may pass a PNG, JPEG or WebP data URL; any other scheme or type is refused.
+ * may pass a PNG, JPEG or WebP data URL; any other scheme or type is refused. A signed block also
+ * gets a time.ad-signoff-signed-at with an ISO timestamp, kept on edit and removed with the signature.
+ * An older signed block that has no timestamp keeps none when edited without a new signature.
+ * Callers can pass signedAt to set the timestamp; an empty value keeps no timestamp. The timestamp
+ * must be a full ISO date-time with seconds and a timezone (Z or ±hh:mm); it is stored in datetime
+ * as ISO and shown in the editor language. Invalid timestamps are refused with a notice.
  *
  * An ISO date YYYY-MM-DD is shown in the editor language in a time element and kept in datetime.
  * Free text stays as written in a plain span and carries no datetime.
@@ -22,8 +27,9 @@
  * Options: none.
  *
  * Public API (editor.getPlugin('sign-off')):
- *   insert(fields)     inserts a block at the caret; fields: { name, role, date, note, signature };
+ *   insert(fields)     inserts a block at the caret; fields: { name, role, date, note, signature, signedAt };
  *                      name is required; signature is an optional png/jpeg/webp data URL;
+ *                      signedAt is an optional ISO timestamp for a signed block;
  *                      returns the element or null
  *   edit(target?)      opens an existing .ad-signoff in the dialog; the one at the caret by default
  */
@@ -56,6 +62,8 @@
       signOffUpdated: 'Sign-off block updated',
       signOffAsk: 'Enter a name for the sign-off.',
       signOffBadSignature: 'The signature image is not valid.',
+      signOffBadSignedAt: 'The signed-at time is not valid.',
+      signOffSignedAt: 'Signed at {time}',
       signOffNotFound: 'There is no sign-off block here to edit.'
     },
     de: {
@@ -80,6 +88,8 @@
       signOffUpdated: 'Unterschriftsblock aktualisiert',
       signOffAsk: 'Bitte einen Namen für den Unterschriftsblock eingeben.',
       signOffBadSignature: 'Das Unterschriftsbild ist nicht gültig.',
+      signOffBadSignedAt: 'Die Zeit der Unterschrift ist nicht gültig.',
+      signOffSignedAt: 'Unterschrieben am {time}',
       signOffNotFound: 'Hier gibt es keinen Unterschriftsblock zum Bearbeiten.'
     }
   };
@@ -99,6 +109,33 @@
     if (text.length > MAX_SIGNATURE) return null;
     if (!/^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(text)) return null;
     return text.replace(/\s+/g, '');
+  }
+
+  function timestampValue(value) {
+    if (value == null) return '';
+    var text = String(value).trim();
+    if (!text) return '';
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|([+-])(\d{2}):(\d{2}))$/.exec(text);
+    if (!m) return null;
+    var year = Number(m[1]), month = Number(m[2]), day = Number(m[3]);
+    var hour = Number(m[4]), minute = Number(m[5]), second = Number(m[6]);
+    var millis = m[7] ? Number((m[7] + '000').slice(0, 3)) : 0;
+    if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) return null;
+    var zoneHour = 0, zoneMinute = 0;
+    if (m[8] !== 'Z') {
+      zoneHour = Number(m[10]);
+      zoneMinute = Number(m[11]);
+      if (zoneHour > 23 || zoneMinute > 59) return null;
+    }
+    var date = new Date(0);
+    date.setUTCFullYear(year, month - 1, day);
+    date.setUTCHours(hour, minute, second, millis);
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+    if (m[8] !== 'Z') {
+      var offset = (zoneHour * 60 + zoneMinute) * (m[9] === '+' ? 1 : -1);
+      date = new Date(date.getTime() - offset * 60000);
+    }
+    return date.toISOString();
   }
 
   function isoParts(value) {
@@ -129,6 +166,18 @@
       }).format(parsed.date);
     } catch (e) {
       return parsed.iso;
+    }
+  }
+
+  function formatSignedAt(value, lang) {
+    var date = new Date(value);
+    if (isNaN(date.getTime())) return String(value);
+    try {
+      return new Intl.DateTimeFormat(localeFor(lang), {
+        dateStyle: 'medium', timeStyle: 'short'
+      }).format(date);
+    } catch (e) {
+      return String(value);
     }
   }
 
@@ -170,6 +219,16 @@
         if (!name) { ed.notify(t('signOffAsk'), 'error'); return null; }
         var signature = signatureValue(data.signature);
         if (signature === null) { ed.notify(t('signOffBadSignature'), 'error'); return null; }
+        var signedAt = '';
+        if (signature) {
+          if (Object.prototype.hasOwnProperty.call(data, 'signedAt')) {
+            var held = data.signedAt == null ? '' : String(data.signedAt).trim();
+            signedAt = held ? timestampValue(held) : '';
+          } else {
+            signedAt = new Date().toISOString();
+          }
+          if (signedAt === null) { ed.notify(t('signOffBadSignedAt'), 'error'); return null; }
+        }
         var box = document.createElement('div');
         box.classList.add('ad-signoff');
         box.setAttribute('style', 'margin:16px 0;padding:12px 14px;border:1px solid #d0d5dd;background-color:#ffffff;max-width:360px;');
@@ -192,6 +251,14 @@
         if (date) box.appendChild(date);
         var note = clean(data.note, 500);
         if (note) box.appendChild(paragraph('ad-signoff-note', 'margin:8px 0 0;font-size:13px;', note));
+        if (signature && signedAt) {
+          var stamp = document.createElement('time');
+          stamp.className = 'ad-signoff-signed-at';
+          stamp.setAttribute('datetime', signedAt);
+          stamp.setAttribute('style', 'margin:8px 0 0;color:#555555;font-size:12px;display:block;');
+          stamp.textContent = t('signOffSignedAt', { time: formatSignedAt(signedAt, ed.options.lang) });
+          box.appendChild(stamp);
+        }
         return box;
       }
 
@@ -211,12 +278,14 @@
         var dateEl = box.querySelector('.ad-signoff-date');
         var noteEl = box.querySelector('.ad-signoff-note');
         var sigEl = box.querySelector('.ad-signoff-signature');
+        var signedEl = box.querySelector('.ad-signoff-signed-at');
         return {
           name: nameEl ? D.trim(nameEl.textContent) : '',
           role: roleEl ? D.trim(roleEl.textContent) : '',
           date: dateEl ? D.trim(dateEl.getAttribute('datetime') || dateEl.textContent) : '',
           note: noteEl ? D.trim(noteEl.textContent) : '',
-          signature: sigEl ? D.trim(sigEl.getAttribute('src')) : ''
+          signature: sigEl ? D.trim(sigEl.getAttribute('src')) : '',
+          signedAt: signedEl ? D.trim(signedEl.getAttribute('datetime') || '') : ''
         };
       }
 
@@ -401,10 +470,10 @@
         }
 
         function signatureForSubmit() {
+          if (!sigEdited && existingSig) return existingSig;
           if (hasInk && ctx) {
             try { return canvas.toDataURL('image/png'); } catch (e) { return null; }
           }
-          if (!sigEdited && existingSig) return existingSig;
           return '';
         }
 
@@ -421,7 +490,9 @@
           if (!name.value.trim()) { ed.notify(t('signOffAsk'), 'error'); name.focus(); return; }
           var signature = signatureForSubmit();
           if (signature === null) { ed.notify(t('signOffBadSignature'), 'error'); return; }
+          var sameSignature = !!(signature && initial && signature === initial.signature);
           var fields = { name: name.value, role: role.value, date: date.value, note: note.value, signature: signature };
+          if (sameSignature) fields.signedAt = initial.signedAt;
           api.close();
           if (target && signOffAt(target) === target) replace(target, fields);
           else insert(fields);
@@ -432,7 +503,7 @@
       D.dblclick(ed, '.ad-signoff', openDialog);
 
       ed.addCommand({
-        name: 'signOff', group: 'insert', type: 'button', label: 'signOff', icon: 'document-properties',
+        name: 'signOff', group: 'insert', type: 'button', label: 'signOff', icon: 'sign-off',
         run: function (editor) {
           var target = signOffAtCaret(editor || ed);
           if (target) openDialog(target);

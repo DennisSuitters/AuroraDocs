@@ -1,10 +1,14 @@
 /* Plugin: audio note. Records a short voice note with the browser microphone and inserts it at the
  * caret as a saved figure with a player, an optional caption and an optional transcript. The
  * recording is stored as a data URL so the saved HTML has no server beside it. Recordings and data
- * URLs larger than about 1.5 MB are refused.
+ * URLs larger than about 1.5 MB are refused. A live capture that reaches the size limit stops
+ * automatically and stays ready to insert. An existing note can be edited: record a replacement or
+ * use a new audio address or file in the edit dialog.
  *
- * Dialog: Record/Stop, Clear, a small player preview, Caption and Transcript fields. Insert is
- * enabled once a recording is ready. The dialog is editor chrome and is never saved.
+ * Dialog: Record/Stop, Clear, a small player preview, Caption and Transcript fields, and an audio
+ * address or file upload field for a note that lives on a server or as a file. A live timer shows
+ * the recording length and warns near the size limit. Insert is enabled once a recording, address
+ * or file is ready. The dialog is editor chrome and is never saved.
  *
  * Saved markup:
  *   <figure class="ad-audio-note">
@@ -24,6 +28,7 @@
  *   clear()                   drops the recording and cancels an active one
  *   open()                    opens the record dialog
  *   close()                   closes the dialog, cancels capture and drops the recording
+ *   edit(target?)             opens an existing .ad-audio-note for editing; returns true or false
  *   insert(dataUrl?, opts?)   inserts a figure at the caret; opts: { caption, transcript };
  *                             returns the figure or null
  */
@@ -33,16 +38,29 @@
   var MAX_DATA_URL = 1536 * 1024;
   var MAX_CAPTION = 200;
   var MAX_TRANSCRIPT = 5000;
+  var LIMIT_BYTES = Math.floor((MAX_DATA_URL - 128) * 3 / 4);
+  var NEAR_LIMIT_BYTES = Math.floor(LIMIT_BYTES * 0.8);
 
   var strings = {
     en: {
       audioNote: 'Audio note',
       audioTitle: 'Insert audio note',
-      audioHint: 'Record a short voice note with your microphone. The recording is saved as a data URL in the document.',
+      audioEditTitle: 'Edit audio note',
+      audioHint: 'Record a short voice note with your microphone, or use an audio address or file below. A recording is saved as a data URL in the document.',
+      audioEditHint: 'Record a replacement, or change the audio address, file, caption or transcript, then save the audio note.',
+      audioSource: 'Audio address (optional)',
+      audioSourceHint: 'Paste an audio address, or choose an audio file below. A chosen file replaces the address.',
+      audioFile: 'Choose an audio file',
+      audioFileReady: 'Audio file ready. Add a caption or insert it.',
       audioRecord: 'Record',
       audioStop: 'Stop',
       audioClear: 'Clear',
       audioInsert: 'Insert audio note',
+      audioUpdate: 'Save audio note',
+      audioUpdated: 'Audio note updated.',
+      audioNotFound: 'There is no audio note here to edit.',
+      audioNearLimit: 'The recording is near the size limit. Stop soon.',
+      audioLimitReached: 'The size limit was reached. Recording stopped and is ready to insert.',
       audioCaption: 'Caption (optional)',
       audioTranscript: 'Transcript (optional)',
       audioIdle: 'Ready to record.',
@@ -58,11 +76,22 @@
     de: {
       audioNote: 'Audionotiz',
       audioTitle: 'Audionotiz einfügen',
-      audioHint: 'Nimm eine kurze Sprachnotiz mit dem Mikrofon auf. Die Aufnahme wird als Daten-URL im Dokument gespeichert.',
+      audioEditTitle: 'Audionotiz bearbeiten',
+      audioHint: 'Nimm eine kurze Sprachnotiz mit dem Mikrofon auf oder verwende unten eine Audio-Adresse oder Datei. Eine Aufnahme wird als Daten-URL im Dokument gespeichert.',
+      audioEditHint: 'Neue Aufnahme erstellen oder Audio-Adresse, Datei, Beschriftung oder Transkript ändern und die Audionotiz speichern.',
+      audioSource: 'Audio-Adresse (optional)',
+      audioSourceHint: 'Audio-Adresse einfügen oder unten eine Audiodatei wählen. Eine gewählte Datei ersetzt die Adresse.',
+      audioFile: 'Audiodatei wählen',
+      audioFileReady: 'Audiodatei fertig. Beschrifte sie oder füge sie ein.',
       audioRecord: 'Aufnehmen',
       audioStop: 'Stopp',
       audioClear: 'Leeren',
       audioInsert: 'Audionotiz einfügen',
+      audioUpdate: 'Audionotiz speichern',
+      audioUpdated: 'Audionotiz aktualisiert.',
+      audioNotFound: 'Hier gibt es keine Audionotiz zum Bearbeiten.',
+      audioNearLimit: 'Die Aufnahme nähert sich der Größenbegrenzung. Bald stoppen.',
+      audioLimitReached: 'Die Größenbegrenzung wurde erreicht. Die Aufnahme wurde gestoppt und ist bereit zum Einfügen.',
       audioCaption: 'Beschriftung (optional)',
       audioTranscript: 'Transkript (optional)',
       audioIdle: 'Bereit zur Aufnahme.',
@@ -143,6 +172,56 @@
       var previewEl = null;
       var captionEl = null;
       var transcriptEl = null;
+      var sourceEl = null;
+      var fileEl = null;
+      var timerId = null;
+      var recordStart = 0;
+      var capturedBytes = 0;
+      var lastReadyKey = 'audioReady';
+      var limitReached = false;
+
+      function formatTime(ms) {
+        var total = Math.max(0, Math.floor(ms / 1000));
+        var minutes = Math.floor(total / 60);
+        var seconds = total % 60;
+        return minutes + ':' + (seconds < 10 ? '0' : '') + seconds;
+      }
+
+      function stopTimer() {
+        if (timerId !== null) {
+          clearInterval(timerId);
+          timerId = null;
+        }
+      }
+
+      function startTimer() {
+        stopTimer();
+        recordStart = Date.now();
+        timerId = setInterval(updateUI, 1000);
+      }
+
+      function currentSource() {
+        return (sourceEl ? String(sourceEl.value || '').trim() : '') || recordedDataUrl || '';
+      }
+
+      function findNote(node) {
+        return kit.at(ed.editable, '.ad-audio-note', node);
+      }
+
+      function noteAtCaret() {
+        return kit.atCaret(ed, '.ad-audio-note');
+      }
+
+      function readFigure(figure) {
+        var audio = figure.querySelector('audio');
+        var cap = figure.querySelector('figcaption');
+        var tr = figure.querySelector('.ad-audio-transcript');
+        return {
+          src: audio ? String(audio.getAttribute('src') || '').trim() : '',
+          caption: cap ? clean(cap.textContent, MAX_CAPTION) : '',
+          transcript: tr ? String(tr.textContent || '').trim() : ''
+        };
+      }
 
       function supported() {
         return !!(typeof navigator !== 'undefined' && navigator.mediaDevices
@@ -169,10 +248,14 @@
             if (rec.state !== 'inactive' && typeof rec.stop === 'function') rec.stop();
           } catch (e) { /* already stopped */ }
         }
+        stopTimer();
+        recordStart = 0;
+        capturedBytes = 0;
         stopStream(mediaStream);
         mediaStream = null;
         chunks = [];
         stopping = false;
+        limitReached = false;
         if (stopResolve) {
           var resolve = stopResolve;
           stopResolve = null;
@@ -188,22 +271,31 @@
 
       function updateUI() {
         var recording = stateName === 'recording';
+        var src = currentSource();
         if (recordBtn) {
           recordBtn.textContent = recording ? t('audioStop') : t('audioRecord');
           recordBtn.disabled = !supported() || stopping;
         }
+        if (sourceEl) sourceEl.disabled = recording || stopping;
+        if (fileEl) fileEl.disabled = recording || stopping;
         if (statusEl) {
-          var key = stateName === 'recording' ? 'audioRecording'
-            : stateName === 'ready' ? 'audioReady'
+          if (recording) {
+            var elapsed = recordStart ? Date.now() - recordStart : 0;
+            var line = t('audioRecording') + ' ' + formatTime(elapsed);
+            if (capturedBytes > 0 && capturedBytes >= NEAR_LIMIT_BYTES) line += ' ' + t('audioNearLimit');
+            statusEl.textContent = line;
+          } else {
+            var key = stateName === 'ready' ? lastReadyKey
               : stateName === 'error' ? lastError : 'audioIdle';
-          if (stateName === 'idle' && !supported()) key = 'audioUnsupported';
-          statusEl.textContent = t(key);
+            if (stateName === 'idle' && !supported()) key = 'audioUnsupported';
+            statusEl.textContent = key ? t(key) : '';
+          }
         }
-        if (insertBtn) insertBtn.disabled = !recordedDataUrl;
-        if (clearBtn) clearBtn.disabled = !recordedDataUrl && !recording;
+        if (insertBtn) insertBtn.disabled = !src;
+        if (clearBtn) clearBtn.disabled = !src && !recording;
         if (previewEl) {
-          if (recordedDataUrl) {
-            if (previewEl.getAttribute('src') !== recordedDataUrl) previewEl.setAttribute('src', recordedDataUrl);
+          if (src) {
+            if (previewEl.getAttribute('src') !== src) previewEl.setAttribute('src', src);
             previewEl.hidden = false;
           } else {
             previewEl.removeAttribute('src');
@@ -216,10 +308,16 @@
         stateName = name;
         if (errorKey) lastError = errorKey;
         if (name !== 'error') lastError = 'audioFailed';
+        if (name !== 'recording') stopTimer();
         updateUI();
       }
 
       function finishRecording() {
+        stopTimer();
+        recordStart = 0;
+        capturedBytes = 0;
+        var limitWasHit = limitReached;
+        limitReached = false;
         var mime = (recorder && recorder.mimeType) || (chunks[0] && chunks[0].type) || 'audio/webm';
         var list = chunks;
         chunks = [];
@@ -253,6 +351,7 @@
           }
           recordedDataUrl = dataUrl;
           recordedBytes = blob.size;
+          lastReadyKey = limitWasHit ? 'audioLimitReached' : 'audioReady';
           setState('ready');
           if (resolve) resolve({ dataUrl: dataUrl, bytes: blob.size });
         }, function () {
@@ -261,6 +360,29 @@
           ed.notify(t('audioFailed'), 'error');
           if (resolve) resolve(null);
         });
+      }
+
+      /** Stops capture when the size limit is reached and keeps the accepted data ready. */
+      function stopAtLimit() {
+        limitReached = true;
+        lastReadyKey = 'audioLimitReached';
+        if (stopping) {
+          updateUI();
+          return;
+        }
+        stopping = true;
+        updateUI();
+        var rec = recorder;
+        if (!rec) {
+          finishRecording();
+          return;
+        }
+        try {
+          if (rec.state !== 'inactive' && typeof rec.stop === 'function') rec.stop();
+          else finishRecording();
+        } catch (e) {
+          finishRecording();
+        }
       }
 
       function start() {
@@ -291,9 +413,33 @@
             return false;
           }
           chunks = [];
+          capturedBytes = 0;
+          limitReached = false;
+          if (sourceEl) sourceEl.value = '';
+          if (fileEl) fileEl.value = '';
           stopPromise = new Promise(function (resolve) { stopResolve = resolve; });
           recorder.ondataavailable = function (event) {
-            if (event && event.data && (typeof event.data.size !== 'number' || event.data.size > 0)) chunks.push(event.data);
+            if (limitReached || !event || !event.data) return;
+            var data = event.data;
+            var size = data.size;
+            if (typeof size !== 'number') {
+              if (size > 0) {
+                chunks.push(data);
+                updateUI();
+              }
+              return;
+            }
+            if (size <= 0) return;
+            var room = LIMIT_BYTES - capturedBytes;
+            if (size <= room) {
+              chunks.push(data);
+              capturedBytes += size;
+            } else if (room > 0 && typeof data.slice === 'function') {
+              chunks.push(data.slice(0, room));
+              capturedBytes += room;
+            }
+            updateUI();
+            if (capturedBytes >= LIMIT_BYTES || size > room) stopAtLimit();
           };
           recorder.onstop = finishRecording;
           recorder.onerror = function () {
@@ -303,7 +449,7 @@
             ed.notify(t('audioFailed'), 'error');
           };
           try {
-            recorder.start();
+            recorder.start(1000);
           } catch (e) {
             dropCapture();
             clearStored();
@@ -311,6 +457,7 @@
             ed.notify(t('audioFailed'), 'error');
             return false;
           }
+          startTimer();
           setState('recording');
           return true;
         }, function () {
@@ -347,13 +494,14 @@
         runSeq++;
         dropCapture();
         clearStored();
+        if (sourceEl) sourceEl.value = '';
+        if (fileEl) fileEl.value = '';
+        lastReadyKey = 'audioReady';
         setState('idle');
         return true;
       }
 
-      function insert(dataUrl, opts) {
-        var options = opts && typeof opts === 'object' ? opts : {};
-        var src = dataUrl == null ? recordedDataUrl : String(dataUrl);
+      function figureValue(src, options) {
         if (!src) {
           ed.notify(t('audioEmpty'), 'error');
           return null;
@@ -381,19 +529,48 @@
           body.textContent = transcript;
           figure.appendChild(body);
         }
-        ed._restoreRange();
+        return figure;
+      }
+
+      function place(figure, oldFigure) {
+        if (oldFigure && findNote(oldFigure) === oldFigure && ed.editable.contains(oldFigure)) {
+          if (ed._pushHistory) ed._pushHistory();
+          oldFigure.parentNode.replaceChild(figure, oldFigure);
+          ed.afterEdit();
+          ed.notify(t('audioUpdated'), 'ok', 1500);
+          return figure;
+        }
+        if (ed._restoreRange) ed._restoreRange();
         ed.insertNode(figure);
         ed.notify(t('audioAdded'), 'ok', 1500);
         return figure;
+      }
+
+      function insert(dataUrl, opts) {
+        var options = opts && typeof opts === 'object' ? opts : {};
+        var src = dataUrl == null ? recordedDataUrl : String(dataUrl);
+        var figure = figureValue(src, options);
+        return figure ? place(figure, null) : null;
+      }
+
+      function edit(target) {
+        var figure = target ? findNote(target) : noteAtCaret();
+        if (!figure) {
+          ed.notify(t('audioNotFound'), 'error');
+          return false;
+        }
+        return openModalFor(figure);
       }
 
       function reset() {
         runSeq++;
         dropCapture();
         clearStored();
-        stopping = false;
         lastError = 'audioFailed';
         stateName = 'idle';
+        lastReadyKey = 'audioReady';
+        if (sourceEl) sourceEl.value = '';
+        if (fileEl) fileEl.value = '';
         recordBtn = null;
         statusEl = null;
         insertBtn = null;
@@ -401,6 +578,8 @@
         previewEl = null;
         captionEl = null;
         transcriptEl = null;
+        sourceEl = null;
+        fileEl = null;
       }
 
       function onModalClose() {
@@ -409,14 +588,20 @@
         reset();
       }
 
-      function open() {
+      function openModalFor(figure) {
         if (modalOpen) return true;
-        var api = ed.openModal('audio-note', { title: 'audioTitle', onClose: onModalClose });
+        var api = ed.openModal('audio-note', figure
+          ? { title: 'audioEditTitle', onClose: onModalClose, figure: figure }
+          : { title: 'audioTitle', onClose: onModalClose });
         if (!api) return false;
         modalOpen = true;
         openApi = api;
         updateUI();
         return true;
+      }
+
+      function open() {
+        return openModalFor(null);
       }
 
       function close() {
@@ -430,8 +615,12 @@
         return true;
       }
 
-      ed.registerModal('audio-note', function (dlg) {
-        dlg.body.appendChild(kit.hint(t('audioHint')));
+      ed.registerModal('audio-note', function (dlg, opts) {
+        var oldFigure = opts && opts.figure ? findNote(opts.figure) : null;
+        var initial = oldFigure ? readFigure(oldFigure) : null;
+        lastReadyKey = initial ? '' : 'audioReady';
+        stateName = initial ? 'ready' : 'idle';
+        dlg.body.appendChild(kit.hint(t(initial ? 'audioEditHint' : 'audioHint')));
         statusEl = document.createElement('p');
         statusEl.className = 'aurora-field-hint ad-audio-status';
         statusEl.setAttribute('role', 'status');
@@ -456,29 +645,80 @@
         previewEl.setAttribute('style', 'display:block;width:100%;margin:6px 0;');
         dlg.body.appendChild(previewEl);
 
-        captionEl = kit.input('text', '', { 'aria-label': t('audioCaption') });
+        captionEl = kit.input('text', initial ? initial.caption : '', { 'aria-label': t('audioCaption') });
         dlg.body.appendChild(kit.field(t('audioCaption'), captionEl));
 
         transcriptEl = document.createElement('textarea');
         transcriptEl.rows = 3;
         transcriptEl.setAttribute('aria-label', t('audioTranscript'));
+        if (initial) transcriptEl.value = initial.transcript;
         dlg.body.appendChild(kit.field(t('audioTranscript'), transcriptEl));
 
-        insertBtn = kit.foot(dlg, t('audioInsert'), function () {
-          if (!recordedDataUrl) {
+        sourceEl = kit.input('text', initial ? initial.src : '', { 'aria-label': t('audioSource'), placeholder: 'https://…' });
+        dlg.body.appendChild(kit.field(t('audioSource'), sourceEl));
+        dlg.body.appendChild(kit.hint(t('audioSourceHint')));
+        sourceEl.addEventListener('input', function () { updateUI(); });
+
+        fileEl = document.createElement('input');
+        fileEl.type = 'file';
+        fileEl.accept = 'audio/*';
+        fileEl.setAttribute('aria-label', t('audioFile'));
+        dlg.body.appendChild(kit.field(t('audioFile'), fileEl));
+        fileEl.addEventListener('change', function () {
+          var chosen = fileEl.files && fileEl.files[0];
+          if (!chosen || stateName === 'recording') return;
+          if (typeof chosen.size === 'number' && chosen.size > LIMIT_BYTES) {
+            ed.notify(t('audioTooLong'), 'error');
+            fileEl.value = '';
+            return;
+          }
+          readBlob(chosen).then(function (dataUrl) {
+            if (!dataUrl || dataUrl.length > MAX_DATA_URL) {
+              ed.notify(t('audioTooLong'), 'error');
+              fileEl.value = '';
+              return;
+            }
+            recordedDataUrl = dataUrl;
+            recordedBytes = typeof chosen.size === 'number' ? chosen.size : 0;
+            if (sourceEl) sourceEl.value = '';
+            lastReadyKey = 'audioFileReady';
+            setState('ready');
+          }, function () {
+            ed.notify(t('audioFailed'), 'error');
+            fileEl.value = '';
+          });
+        });
+
+        insertBtn = kit.foot(dlg, initial ? t('audioUpdate') : t('audioInsert'), function () {
+          var src = currentSource();
+          if (!src) {
             ed.notify(t('audioEmpty'), 'error');
             return;
           }
-          var figure = insert(recordedDataUrl, { caption: captionEl.value, transcript: transcriptEl.value });
-          if (figure) dlg.close();
+          var options = { caption: captionEl.value, transcript: transcriptEl.value };
+          if (initial) {
+            var figure = figureValue(src, options);
+            if (!figure) return;
+            dlg.close();
+            place(figure, oldFigure);
+          } else {
+            var added = insert(src, options);
+            if (added) dlg.close();
+          }
         });
         updateUI();
       });
 
       ed.addCommand({
-        name: 'audioNote', group: 'insert', type: 'button', label: 'audioNote', icon: 'audio',
-        run: function () { open(); }
+        name: 'audioNote', group: 'insert', type: 'button', label: 'audioNote', icon: 'audio-note',
+        run: function () {
+          var figure = noteAtCaret();
+          if (figure) edit(figure);
+          else open();
+        }
       });
+
+      kit.dblclick(ed, '.ad-audio-note', edit);
 
       ed.on('destroy', function () {
         destroyed = true;
@@ -496,6 +736,7 @@
         clear: clear,
         open: open,
         close: close,
+        edit: edit,
         insert: insert
       };
     }

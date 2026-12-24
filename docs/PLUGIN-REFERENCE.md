@@ -807,12 +807,15 @@ pluginOptions: {
 ```
 
 Methods: `add(text)`, `list()`, `remove(id)`, `resolve(id)`, `count()`, `summary()`,
-  `exportMarkdown()`, `exportJSON()` and `download(filename?)`. Removing a comment removes its
-  anchor and keeps the text it marked. `summary()` returns `{ docId, total, open, resolved,
-  comments }`, where each comment includes the quoted anchor text as `quote`. `exportMarkdown()`
-  returns a Markdown review summary (or `''` when there are no comments), `exportJSON()` returns
-  pretty JSON of the summary, and `download(filename?)` saves the Markdown as a file. The comments
-  popover adds **Copy summary** and **Export .md** buttons when comments exist.
+  `exportMarkdown()`, `exportJSON()` and `download(filename?)`. Removing a
+  comment removes its anchor and keeps the text it marked. `summary()` returns `{ docId, total,
+  open, resolved, comments }`, where each comment includes the quoted anchor text as `quote`.
+  `exportMarkdown()` returns a Markdown review summary with ISO timestamps (or `''` when there are
+  no comments), `exportJSON()` returns pretty JSON of the summary, and `download(filename?)` saves
+  the Markdown as a file. The comments popover adds **Copy summary** and **Export .md** buttons,
+  disabled when there are no comments. Comments loaded from a storage adapter are validated:
+  invalid IDs are skipped, text and author are cleaned, and a missing or invalid time becomes the
+  current time.
 
 ### Character limit plugin
 
@@ -1370,14 +1373,20 @@ The revisions panel has a **Compare** button on each revision. It compares that 
 
 The comparison is word by word on the text. A change that is only formatting (bold, italic, a link's
   address) does not appear in the word diff, because the words are the same; the panel also lists
-  the changed block and formatting tag counts, and shows a read-only side-by-side view of the
-  sanitised HTML of both versions. The panel never runs revision markup as script.
+  the changed block and formatting tag counts and attribute changes, and shows a read-only
+  side-by-side view of the sanitised HTML of both versions, with deleted and added words marked.
+  The panel never runs revision markup as script. Each editor keeps its own compare panel;
+  Escape or the close button closes it and returns focus to the button that opened it.
 
 Programmatic use: `editor.getPlugin('revisions').compare(aId, bId)`, where either id can be
   `'current'`. It works in local mode and in server mode (it uses the same `get` request as
   Restore). Each comparison is shown in the panel and resolves to `{ segments, added, removed,
   structure }`, where `structure` has changed `blocks` and `formatting` tags as
-  `{ tag, before, after }` entries.
+  `{ tag, before, after }` entries and changed attributes such as image alt text or link addresses
+  as `attributes: [{ tag, attribute, before, after }]`. Elements are aligned by id or a stable
+  identity attribute (image source, link address, audio/video source or time date) in document
+  order, so an insertion or deletion does not shift later elements. Attributes of an inserted or
+  deleted element have `null` on the missing side.
 
 ### Text direction plugin
 
@@ -1987,7 +1996,16 @@ Bulk import and export: paste several BibTeX entries or RIS records in the **Pas
   `parseBibTeX(text)`, `parseRIS(text)` and `parseMany(text)` (returning source strings or
   `{ sources }` / `{ error: true }`), `citeMany(list, locator)` and `importMany(text, locator)`
   (which cite all sources in one undo step), and `exportBibTeX()` and `exportRIS()` for the
-  current sources.
+  current sources. Imported BibTeX and RIS metadata is kept in `localStorage` under
+  `auroradocs:citations:<document key>` (the editor id when set, otherwise the page path): entry
+  type, authors, journal, DOI, URL, year and a bounded set of extra fields (volume, number, pages,
+  publisher, edition, address and note). Unknown BibTeX and RIS entry types are kept and exported
+  back, and common LaTeX accents are decoded, so an exported file keeps the record, reads back to
+  the same source, and survives a reload. Saved metadata uses a versioned shape (`{ v: 1,
+  entries }`); older flat data is still loaded. Loaded metadata is validated and capped, and
+  storage quota failures are ignored so editing still works when storage is unavailable. To clear
+  saved citation metadata for a document, remove its `auroradocs:citations:<document key>` key
+  from `localStorage`.
 
 ## Merge fields plugin
 
@@ -2319,11 +2337,18 @@ Each finding also has an **Ignore** button. An ignored wording leaves the report
   stays as written without `datetime`. The dialog starts with today's date and has a signature pad
   to draw a signature or a text box to type one; the signature is saved as a PNG data URL above
   the line with descriptive alt text. API callers may pass a PNG, JPEG or WebP data URL as
-  `signature` (up to 512 KB); without one the markup is unchanged. A double-click, the Sign-off
-  command at the caret or `edit(target?)` opens an existing block for in-place editing in one undo
-  step. The plugin has no options under `pluginOptions`. `getPlugin('sign-off')` exposes
-  `insert({ name, role, date, note, signature })` and `edit(target?)`; `insert` returns the inserted
-  element or `null` when the name is empty or the signature is invalid.
+  `signature` (up to 512 KB); without one the markup is unchanged. A signed block also gets a
+  `<time class="ad-signoff-signed-at" datetime="ISO">` timestamp, removed when the signature is
+  cleared and kept when the block is edited without changing the signature. An older signed block
+  that has no timestamp keeps none when edited without a new signature. API callers may pass an
+  ISO `signedAt` string; it must be a full date-time with seconds and a time zone (`Z` or `±hh:mm`)
+  and a valid calendar date, and it is stored in `datetime` as ISO while shown in the editor
+  language. Invalid timestamps are refused with a notice. Without `signedAt` the current time is
+  used. A double-click, the Sign-off command at the caret or `edit(target?)` opens an existing block
+  for in-place editing in one undo step.
+  The plugin has no options under `pluginOptions`. `getPlugin('sign-off')` exposes
+  `insert({ name, role, date, note, signature, signedAt })` and `edit(target?)`; `insert` returns
+  the inserted element or `null` when the name, signature or timestamp is invalid.
 
 ## Table of authorities plugin
 
@@ -2341,12 +2366,15 @@ Each finding also has an **Ignore** button. An ignored wording leaves the report
 
 `plugins/dictation/aurora-dictation.js` adds **Dictation**, which turns speech into text with the
   browser's Web Speech API (`SpeechRecognition` or `webkitSpeechRecognition`). A small control panel
-  under the editor has Start, Stop and Insert controls, a status line and a live preview; the panel
-  is editor chrome and is never saved. The recognition language follows the editor language
+  under the editor has Start, Stop, Insert and Close controls, a status line and a live preview; the
+  panel is editor chrome and is never saved. The recognition language follows the editor language
   (`en-US` or `de-DE`, or the editor tag). Final phrases are collected in order and interim words
-  show in the preview. **Insert** puts the transcript (or text passed to `insert(text?)`) at the
-  caret as plain text in one undo step, clears the transcript and returns `true`; it returns `false`
-  when there is nothing to insert. The plugin has no options under `pluginOptions`.
+  show in the preview; pending interim words move into the transcript when Stop runs or the speech
+  engine ends. The result readers accept both array-like and `item()` list shapes and ignore a
+  missing or negative `resultIndex`. **Insert** puts the transcript (or text passed to
+  `insert(text?)`) at the caret as plain text in one undo step, clears the transcript and returns
+  `true`; it returns `false` when there is nothing to insert. The plugin has no options under
+  `pluginOptions`.
   `getPlugin('dictation')` exposes `open()`, `close()`, `start()`, `stop()`, `supported()`,
   `state()` (`'idle'` or `'listening'`), `transcript()`, `clearTranscript()` and `insert(text?)`.
 
@@ -2359,36 +2387,54 @@ Each finding also has an **Ignore** button. An ignored wording leaves the report
   has an optional caption, a `<thead>` with `<th scope="col">` cells when the header option is on,
   and `<tbody>` cells; all cell text is escaped. Options under `pluginOptions['data-table']`:
   `header` (`true`), `delimiter` (`'auto'`, `','`, `';'` or `'\t'`), `maxRows` (`200`),
-  `maxColumns` (`20`) and `maxCellLength` (`1000`). `getPlugin('data-table')` exposes
+  `maxColumns` (`20`) and `maxCellLength` (`1000`).
+  Inserted tables have the `ad-data-table` class; a double-click, the command at the caret or
+  `edit(target?)` opens the dialog prefilled for in-place editing in one undo step. Editing a table
+  with merged cells, rich cell content, a footer, multiple header or body rows, multiple or rich
+  captions, or extra styling/attributes on the table, rows or cells is refused with a notice so
+  its content and attributes are not lost; edit those tables directly in the document. File reading
+  uses the shared `AuroraDocs.dialog.readTextFile` helper (backed by `FileReader`).
+  `getPlugin('data-table')` exposes
   `parseCSV(text, opts)`, `parseJSON(text, opts)`, `parse(text, opts)`, `build(data, opts)`,
-  `insert(data, opts)`, `importText(text, opts)` and `open()`. Parse results are
+  `insert(data, opts)`, `importText(text, opts)`, `edit(target?)` and `open()`. Parse results are
   `{ columns, rows, header }` or `{ error: true, code }`.
 
 ## Image annotation plugin
 
 `plugins/image-annotate/aurora-image-annotate.js` adds **Image annotations**, which places numbered
   callouts on a picture. The dialog takes an image address, alternative text (required), labels as
-  one `x,y,text` line each with `x` and `y` from 0 to 100 (up to 20), and an optional caption. The
-  plugin draws the image and numbered pins into a new PNG with a canvas at up to 800 pixels wide,
-  so the saved `<figure class="ad-annotate">` keeps its pins in saved pages, print and email
-  without position styles. The figure also has an accessible `<figcaption>` with the caption and a
-  linked list of labels, plus hidden spans with the original image address and geometry so the
-  command, a double-click or `edit(target?)` can edit the figure in place in one undo step. Remote
-  cross-origin pictures that taint the canvas and pictures that cannot load are refused with a
-  notice. The plugin has no options under `pluginOptions`. `getPlugin('image-annotate')` exposes
-  `parseLabels(text)`, `build(fields)`, `insert(fields)`, `edit(target?)` and `open(target?)`, where
-  `fields` is `{ src, alt, labels, caption }`.
+  one `x,y,text` line each with `x` and `y` from 0 to 100 (up to 20), and an optional caption. A
+  preview shows the image with numbered pins: click the image to add a pin, drag a pin to move it,
+  focus a pin and use the arrow keys to move it (Shift moves 5%), press Delete or Backspace to remove
+  it, or edit the `x,y,text` list directly. Each pin's accessible label includes its current
+  position, and a polite live region announces a pin added, moved or removed with its label and
+  percentage position. The plugin draws the image and numbered pins into a new
+  PNG with a canvas at up to 800 pixels wide, so the saved `<figure class="ad-annotate">` keeps its
+  pins in saved pages, print and email without position styles. The figure also has an accessible
+  `<figcaption>` with the caption and a linked list of labels, plus hidden spans with the original
+  image address and geometry so the command, a double-click or `edit(target?)` can edit the figure
+  in place in one undo step. Cross-origin http(s) images are loaded with CORS enabled, so their
+  server must send CORS headers; pictures that cannot load are refused with a notice. The plugin
+  has no options under `pluginOptions`. `getPlugin('image-annotate')` exposes `parseLabels(text)`,
+  `build(fields)`, `insert(fields)`, `edit(target?)` and `open(target?)`, where `fields` is
+  `{ src, alt, labels, caption }`.
 
 ## Audio note plugin
 
 `plugins/audio-note/aurora-audio-note.js` adds **Audio note**, which records a short voice note with
   `getUserMedia` and `MediaRecorder` and inserts it as a saved `<figure class="ad-audio-note">`
   with an `<audio controls>` player and optional caption and transcript. The recording is saved as a
-  `data:audio/...` URL so the page needs no server; recordings larger than about 1.5 MB are refused.
-  The dialog has Record/Stop, Clear, a preview player, Caption and Transcript fields, and Insert is
-  enabled once a recording is ready. The plugin notifies when recording is unsupported, when the
-  microphone cannot be opened, when the recording is too large, or when the audio source is not a
-  `data:audio/`, HTTP(S) or relative address. The plugin has no options under `pluginOptions`.
-  `getPlugin('audio-note')` exposes `supported()`, `start()`, `stop()`, `state()`, `recorded()`,
-  `clear()`, `open()`, `close()` and `insert(dataUrl?, opts?)`; `stop()` resolves to
-  `{ dataUrl, bytes }` or `null`, and `insert` accepts `{ caption, transcript }` as options.
+  `data:audio/...` URL so the page needs no server; recordings larger than about 1.5 MB are refused,
+  and a live capture that reaches the size limit stops automatically and stays ready to insert.
+  The dialog has Record/Stop, Clear, a preview player, Caption and Transcript fields, an audio
+  address field and an audio file chooser, so a note can also use a URL or uploaded file instead of
+  a data URL. A live timer shows the recording length and a size warning appears when the capture
+  nears the limit. Insert is enabled once a recording, address or file is ready. A double-click,
+  the command at the caret or `edit(target?)` edits an existing note in place in one undo step; the
+  edit dialog also shows Record and has the prefilled audio address field and file picker, so a
+  note can replace its source by recording, address or file. The plugin notifies when recording is unsupported, when the microphone cannot be opened,
+  when the recording is too large, or when the audio source is not a `data:audio/`, HTTP(S) or
+  relative address. The plugin has no options under `pluginOptions`. `getPlugin('audio-note')` exposes
+  `supported()`, `start()`, `stop()`, `state()`, `recorded()`, `clear()`, `open()`, `close()`,
+  `edit(target?)` and `insert(dataUrl?, opts?)`; `stop()` resolves to `{ dataUrl, bytes }` or
+  `null`, and `insert` accepts `{ caption, transcript }` as options.

@@ -1,10 +1,11 @@
-// AuroraDocs page theme: data-theme on <body> (empty = light), theme: 'auto' follows it
+// AuroraDocs page theme: data-theme on <body> (empty follows the system scheme), theme: 'auto' follows it
 // live, an explicit theme does not, and hc is a built-in editor theme.
 // Run from test/run-all.sh, which serves the project on port 8765.
-import { chromium } from 'playwright-core';
-const BASE = process.env.AD_BASE || 'http://127.0.0.1:8765';
+import { launchBrowser, startServer } from './lib/browser.mjs';
+const server = await startServer();
+const BASE = server.base;
 const URL = `${BASE}/index.html`;
-const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/chromium', args: ['--no-sandbox'] });
+const b = await launchBrowser();
 const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
 const errs = []; p.on('pageerror', e => errs.push(e.message));
 let ok = true; const note = (n, pass, x = '') => { if (!pass) ok = false; console.log((pass ? 'PASS' : 'FAIL') + '  ' + n + (x ? '  ' + x : '')); };
@@ -94,4 +95,5 @@ note('the theme toggle cycles dark, hc, light', JSON.stringify(cycle) === JSON.s
 
 note('no page errors', errs.length === 0, errs.join(' | '));
 await b.close();
+await server.close();
 process.exit(ok ? 0 : 1);

@@ -528,6 +528,8 @@ run citations-bulk       node citations-bulk.mjs
 run revisions-structure  node revisions-structure.mjs
 run comments-summary     node comments-summary.mjs
 run sign-off-signature   node sign-off-signature.mjs
+run plugin-demo-flows    node plugin-demo-flows.mjs
+run icon-theme           node icon-theme.mjs
 run gate-parity          node gate-parity.mjs
 run cross-browser       node cross-browser.mjs
 run plugin-esm           node ../scripts/plugin-esm.mjs --check

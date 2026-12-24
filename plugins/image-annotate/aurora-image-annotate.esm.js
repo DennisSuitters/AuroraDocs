@@ -23,7 +23,12 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  *
  * The hidden source and geometry spans keep the original image address and the label positions,
  * so the command or a double-click edits the figure in place. The picture is scaled down to at most
- * 800 pixels wide; labels are given as percentages, from 0 to 100.
+ * 800 pixels wide; labels are given as percentages, from 0 to 100. The dialog shows a preview of
+ * the image with numbered pins: click the image to add a pin, drag a pin to move it, use the
+ * arrow keys on a focused pin (Shift moves 5%) and Delete or Backspace to remove it, or edit the
+ * x,y,text list directly. Each pin names its position, and a polite live region announces pins
+ * that are added, moved or removed. Cross-origin http(s) images are loaded with
+ * crossOrigin='anonymous', so their server must send CORS headers or the image cannot be used.
  *
  * Options: none.
  *
@@ -47,11 +52,17 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       annotateTitle: 'Annotate image',
       annotateEditTitle: 'Edit image annotations',
       annotateSrc: 'Image address',
-      annotateSrcHint: 'Use an image address, a relative path or a data URL.',
+      annotateSrcHint: 'Use an image address, a relative path or a data URL. Remote images must allow CORS.',
       annotateAlt: 'Alternative text',
       annotateAltHint: 'Say what the picture shows for readers who cannot see it.',
       annotateLabels: 'Labels',
-      annotateLabelsHint: 'One label per line as x,y,text with x and y from 0 to 100. For example: 50,40,Engine.',
+      annotateLabelsHint: 'One label per line as x,y,text with x and y from 0 to 100. For example: 50,40,Engine. Click the image to add a pin, drag a pin to move it, or focus a pin and use the arrow keys (Shift moves 5%). Press Delete to remove a pin.',
+      annotateNewLabel: 'Label %1',
+      annotatePinLabel: 'Label %1: %2',
+      annotatePinPosition: 'at %1%, %2%',
+      annotatePinMoved: 'Label %1: %2 moved to %3%, %4%.',
+      annotatePinAdded: 'Label %1: %2 added at %3%, %4%.',
+      annotatePinRemoved: 'Label %1: %2 removed.',
       annotateCaption: 'Caption (optional)',
       annotateInsert: 'Insert annotations',
       annotateUpdate: 'Save annotations',
@@ -69,11 +80,17 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       annotateTitle: 'Bild beschriften',
       annotateEditTitle: 'Bildbeschriftungen bearbeiten',
       annotateSrc: 'Bildadresse',
-      annotateSrcHint: 'Verwenden Sie eine Bildadresse, einen relativen Pfad oder eine Daten-URL.',
+      annotateSrcHint: 'Verwenden Sie eine Bildadresse, einen relativen Pfad oder eine Daten-URL. Bilder von anderen Servern müssen CORS erlauben.',
       annotateAlt: 'Alternativtext',
       annotateAltHint: 'Beschreiben Sie, was das Bild zeigt, für Leser, die es nicht sehen können.',
       annotateLabels: 'Beschriftungen',
-      annotateLabelsHint: 'Eine Beschriftung pro Zeile als x,y,Text mit x und y von 0 bis 100. Zum Beispiel: 50,40,Motor.',
+      annotateLabelsHint: 'Eine Beschriftung pro Zeile als x,y,Text mit x und y von 0 bis 100. Zum Beispiel: 50,40,Motor. Klicken Sie auf das Bild, um eine Beschriftung hinzuzufügen, ziehen Sie eine Beschriftung, oder wählen Sie eine Beschriftung und verwenden Sie die Pfeiltasten (Umschalt verschiebt um 5 %). Drücken Sie Entf, um eine Beschriftung zu entfernen.',
+      annotateNewLabel: 'Beschriftung %1',
+      annotatePinLabel: 'Beschriftung %1: %2',
+      annotatePinPosition: 'bei %1 %, %2 %',
+      annotatePinMoved: 'Beschriftung %1: %2 verschoben auf %3 %, %4 %.',
+      annotatePinAdded: 'Beschriftung %1: %2 hinzugefügt bei %3 %, %4 %.',
+      annotatePinRemoved: 'Beschriftung %1: %2 entfernt.',
       annotateCaption: 'Bildunterschrift (optional)',
       annotateInsert: 'Beschriftungen einfügen',
       annotateUpdate: 'Beschriftungen speichern',
@@ -144,9 +161,19 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     return out;
   }
 
+  function needsCors(src) {
+    if (!/^https?:\/\//i.test(src)) return false;
+    try {
+      return new URL(src, window.location.href).origin !== window.location.origin;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function loadImage(src) {
     return new Promise(function (resolve) {
       var image = new Image();
+      if (needsCors(src)) image.crossOrigin = 'anonymous';
       image.onload = function () { resolve(image); };
       image.onerror = function () { resolve(null); };
       try {
@@ -376,13 +403,207 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         }).join('\n');
         var caption = kit.input('text', initial.caption, { 'aria-label': t('annotateCaption') });
 
+        var previewWrap = document.createElement('div');
+        previewWrap.className = 'ad-annotate-preview';
+        previewWrap.setAttribute('style', 'position:relative;display:none;max-width:100%;margin:6px 0;line-height:0;user-select:none;touch-action:none;');
+        var previewImg = document.createElement('img');
+        previewImg.className = 'ad-annotate-preview-img';
+        previewImg.setAttribute('alt', '');
+        previewImg.setAttribute('style', 'display:block;max-width:100%;max-height:220px;width:auto;height:auto;');
+        previewImg.hidden = true;
+        var pinLayer = document.createElement('div');
+        pinLayer.className = 'ad-annotate-pins';
+        pinLayer.setAttribute('style', 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;');
+        previewWrap.appendChild(previewImg);
+        previewWrap.appendChild(pinLayer);
+        var liveEl = document.createElement('p');
+        liveEl.className = 'ad-annotate-live';
+        liveEl.setAttribute('role', 'status');
+        liveEl.setAttribute('aria-live', 'polite');
+        liveEl.setAttribute('aria-atomic', 'true');
+        liveEl.setAttribute('style', 'position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0;');
+
         api.body.appendChild(kit.field(t('annotateSrc'), src));
         api.body.appendChild(kit.hint(t('annotateSrcHint')));
         api.body.appendChild(kit.field(t('annotateAlt'), alt));
         api.body.appendChild(kit.hint(t('annotateAltHint')));
         api.body.appendChild(kit.field(t('annotateLabels'), labels));
         api.body.appendChild(kit.hint(t('annotateLabelsHint')));
+        api.body.appendChild(previewWrap);
         api.body.appendChild(kit.field(t('annotateCaption'), caption));
+        api.body.appendChild(liveEl);
+
+        var currentLabels = parseLabels(labels.value);
+        var previewLoaded = false;
+        var previewSeq = 0;
+        var previewTimer = null;
+
+        function roundCoord(value) {
+          return Math.round(Math.max(0, Math.min(100, value)) * 10) / 10;
+        }
+
+        function labelsText(list) {
+          return list.map(function (label) { return label.x + ',' + label.y + ',' + label.text; }).join('\n');
+        }
+
+        function fillPin(key, label, index) {
+          var values = [String(index + 1), label.text, String(label.x), String(label.y)];
+          return t(key).replace(/%([1-4])/g, function (match, n) { return values[Number(n) - 1]; });
+        }
+
+        function pinDescription(label, index) {
+          return t('annotatePinLabel').replace('%1', String(index + 1)).replace('%2', label.text)
+            + ' ' + t('annotatePinPosition').replace('%1', String(label.x)).replace('%2', String(label.y));
+        }
+
+        function announcePin(key, label, index) {
+          liveEl.textContent = fillPin(key, label, index);
+        }
+
+        function pointFromEvent(e) {
+          var rect = previewImg.getBoundingClientRect();
+          if (!rect.width || !rect.height) return null;
+          return {
+            x: roundCoord(((e.clientX - rect.left) / rect.width) * 100),
+            y: roundCoord(((e.clientY - rect.top) / rect.height) * 100)
+          };
+        }
+
+        function renderPins() {
+          while (pinLayer.firstChild) pinLayer.removeChild(pinLayer.firstChild);
+          if (!previewLoaded) return;
+          currentLabels.forEach(function (label, i) {
+            var pin = document.createElement('button');
+            pin.type = 'button';
+            pin.className = 'ad-annotate-pin';
+            pin.textContent = String(i + 1);
+            pin.setAttribute('style', 'position:absolute;left:' + label.x + '%;top:' + label.y + '%;transform:translate(-50%,-50%);width:24px;height:24px;border-radius:50%;border:2px solid #ffffff;background-color:#c92a2a;color:#ffffff;font:700 12px/20px Arial,sans-serif;padding:0;text-align:center;cursor:grab;pointer-events:auto;');
+            pin.setAttribute('aria-label', pinDescription(label, i));
+            pin.addEventListener('pointerdown', function (e) { beginDrag(e, i); });
+            pin.addEventListener('keydown', function (e) { movePin(e, i); });
+            pin.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); });
+            pinLayer.appendChild(pin);
+          });
+        }
+
+        function movePin(e, index) {
+          var label = currentLabels[index];
+          if (!label) return;
+          var key = e.key;
+          if (key === 'Delete' || key === 'Backspace') {
+            e.preventDefault();
+            e.stopPropagation();
+            var removed = currentLabels.splice(index, 1)[0];
+            labels.value = labelsText(currentLabels);
+            renderPins();
+            if (removed) announcePin('annotatePinRemoved', removed, index);
+            var pins = pinLayer.children;
+            if (!pins.length) labels.focus();
+            else (pins[index] || pins[pins.length - 1]).focus();
+            return;
+          }
+          var step = e.shiftKey ? 5 : 1;
+          var dx = 0;
+          var dy = 0;
+          if (key === 'ArrowLeft') dx = -step;
+          else if (key === 'ArrowRight') dx = step;
+          else if (key === 'ArrowUp') dy = -step;
+          else if (key === 'ArrowDown') dy = step;
+          else return;
+          e.preventDefault();
+          e.stopPropagation();
+          label.x = roundCoord(label.x + dx);
+          label.y = roundCoord(label.y + dy);
+          var pin = pinLayer.children[index];
+          if (pin) {
+            pin.style.left = label.x + '%';
+            pin.style.top = label.y + '%';
+            pin.setAttribute('aria-label', pinDescription(label, index));
+          }
+          labels.value = labelsText(currentLabels);
+          announcePin('annotatePinMoved', label, index);
+        }
+
+        function beginDrag(e, index) {
+          if (e.button !== undefined && e.button !== 0 && e.pointerType !== 'touch') return;
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.currentTarget && typeof e.currentTarget.focus === 'function') e.currentTarget.focus();
+          var pointerId = e.pointerId;
+          var moved = false;
+          function move(ev) {
+            if (pointerId !== undefined && ev.pointerId !== undefined && ev.pointerId !== pointerId) return;
+            var point = pointFromEvent(ev);
+            var label = currentLabels[index];
+            if (!point || !label) return;
+            label.x = point.x;
+            label.y = point.y;
+            moved = true;
+            var pin = pinLayer.children[index];
+            if (pin) {
+              pin.style.left = point.x + '%';
+              pin.style.top = point.y + '%';
+              pin.setAttribute('aria-label', pinDescription(label, index));
+            }
+            labels.value = labelsText(currentLabels);
+          }
+          function end() {
+            document.removeEventListener('pointermove', move);
+            document.removeEventListener('pointerup', end);
+            document.removeEventListener('pointercancel', end);
+            if (moved && currentLabels[index]) announcePin('annotatePinMoved', currentLabels[index], index);
+          }
+          document.addEventListener('pointermove', move);
+          document.addEventListener('pointerup', end);
+          document.addEventListener('pointercancel', end);
+        }
+
+        function loadPreview() {
+          var value = D.trim(src.value);
+          var seq = ++previewSeq;
+          previewLoaded = false;
+          previewWrap.style.display = 'none';
+          previewImg.hidden = true;
+          previewImg.removeAttribute('src');
+          renderPins();
+          if (!value || !allowedSrc(value)) return;
+          loadImage(value).then(function (image) {
+            if (seq !== previewSeq || !image) return;
+            previewImg.src = value;
+            previewImg.hidden = false;
+            previewWrap.style.display = 'inline-block';
+            previewLoaded = true;
+            renderPins();
+          });
+        }
+
+        previewImg.addEventListener('click', function (e) {
+          if (!previewLoaded || currentLabels.length >= MAX_LABELS) return;
+          var point = pointFromEvent(e);
+          if (!point) return;
+          var added = {
+            x: point.x,
+            y: point.y,
+            text: t('annotateNewLabel').replace('%1', String(currentLabels.length + 1))
+          };
+          currentLabels.push(added);
+          labels.value = labelsText(currentLabels);
+          renderPins();
+          announcePin('annotatePinAdded', added, currentLabels.length - 1);
+        });
+
+        labels.addEventListener('input', function () {
+          currentLabels = parseLabels(labels.value);
+          renderPins();
+        });
+        src.addEventListener('input', function () {
+          clearTimeout(previewTimer);
+          previewTimer = setTimeout(loadPreview, 180);
+        });
+        src.addEventListener('change', function () {
+          clearTimeout(previewTimer);
+          loadPreview();
+        });
 
         var submitting = false;
         kit.foot(api, oldFigure ? t('annotateUpdate') : t('annotateInsert'), function () {
@@ -413,6 +634,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             place(figure, oldFigure);
           });
         });
+        loadPreview();
         kit.focus(src);
       });
 
@@ -423,7 +645,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         group: 'insert',
         type: 'button',
         label: 'imageAnnotate',
-        icon: 'image',
+        icon: 'image-annotate',
         run: function () {
           open();
         }

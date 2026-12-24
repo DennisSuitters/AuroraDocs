@@ -16,6 +16,9 @@
  *   build(data, opts)       HTMLTableElement for parsed data, or null
  *   insert(data, opts)      inserts at the caret in one undo step; returns the table or null
  *   importText(text, opts)  parse and insert; returns the table or null
+ *   edit(target?)           opens an existing .ad-data-table for editing; returns true or false
+ *                           (rich, merged or styled tables are refused so their content and
+ *                           extra attributes are not lost)
  *   open()                  opens the import dialog
  */
 (function (AuroraDocs) {
@@ -28,13 +31,18 @@
     en: {
       dataTable: 'Data table',
       dataTableTitle: 'Insert data table',
+      dataTableEditTitle: 'Edit data table',
       dataTablePasteLabel: 'Paste CSV or JSON',
       dataTablePasteHint: 'Paste rows here, or choose a CSV or JSON file below.',
       dataTableFileLabel: 'Choose a CSV or JSON file',
       dataTableCaption: 'Caption (optional)',
       dataTableHeader: 'First row is a header',
       dataTableInsert: 'Insert table',
+      dataTableUpdate: 'Save table',
       dataTableInserted: 'Data table inserted',
+      dataTableUpdated: 'Data table updated',
+      dataTableNotFound: 'There is no data table here to edit.',
+      dataTableComplex: 'This table has merged cells, rich content, or extra formatting or attributes. Edit it directly in the document.',
       dataTableEmpty: 'Paste CSV or JSON text, or choose a file.',
       dataTableInvalid: 'That text is not a valid CSV or JSON table.',
       dataTableTooMany: 'The table is limited to %1 rows and %2 columns.',
@@ -43,13 +51,18 @@
     de: {
       dataTable: 'Datentabelle',
       dataTableTitle: 'Datentabelle einfügen',
+      dataTableEditTitle: 'Datentabelle bearbeiten',
       dataTablePasteLabel: 'CSV oder JSON einfügen',
       dataTablePasteHint: 'Zeilen hier einfügen oder unten eine CSV- oder JSON-Datei wählen.',
       dataTableFileLabel: 'CSV- oder JSON-Datei wählen',
       dataTableCaption: 'Beschriftung (optional)',
       dataTableHeader: 'Erste Zeile ist eine Kopfzeile',
       dataTableInsert: 'Tabelle einfügen',
+      dataTableUpdate: 'Tabelle speichern',
       dataTableInserted: 'Datentabelle eingefügt',
+      dataTableUpdated: 'Datentabelle aktualisiert',
+      dataTableNotFound: 'Hier gibt es keine Datentabelle zum Bearbeiten.',
+      dataTableComplex: 'Diese Tabelle enthält verbundene Zellen, formatierte Inhalte oder zusätzliche Formatierungen oder Attribute. Bearbeiten Sie sie direkt im Dokument.',
       dataTableEmpty: 'CSV- oder JSON-Text einfügen oder eine Datei wählen.',
       dataTableInvalid: 'Dieser Text ist keine gültige CSV- oder JSON-Tabelle.',
       dataTableTooMany: 'Die Tabelle ist auf %1 Zeilen und %2 Spalten begrenzt.',
@@ -59,6 +72,11 @@
 
   function fill(s, a, b) {
     return s.replace('%1', String(a)).replace('%2', String(b));
+  }
+
+  function csvCell(value) {
+    var text = String(value == null ? '' : value);
+    return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
   }
 
   function config(opts) {
@@ -250,6 +268,7 @@
         data.rows.forEach(function (cells) { if (cells.length > width) width = cells.length; });
         if (!width && !data.rows.length) return null;
         var table = document.createElement('table');
+        table.className = 'ad-data-table';
         var caption = opts && opts.caption != null ? cleanCell(opts.caption, cfg) : '';
         if (caption) {
           var cap = document.createElement('caption');
@@ -282,6 +301,97 @@
         return table;
       }
 
+      function findTable(node) {
+        return AuroraDocs.dialog.at(ed.editable, '.ad-data-table', node);
+      }
+
+      function tableAtCaret() {
+        return AuroraDocs.dialog.atCaret(ed, '.ad-data-table');
+      }
+
+      /** True when an element carries an attribute the plugin's own markup never writes. */
+      function hasExtraAttr(el, allowed) {
+        var attrs = el.attributes;
+        for (var i = 0; i < attrs.length; i++) {
+          var name = attrs[i].name;
+          if (!Object.prototype.hasOwnProperty.call(allowed, name)) return true;
+          if (allowed[name] !== null && attrs[i].value !== allowed[name]) return true;
+        }
+        return false;
+      }
+
+      /** True when flattening the table to CSV would lose structure, formatting or attributes. */
+      function isComplexTable(table) {
+        if (!table || !table.querySelector) return false;
+        if (table.querySelector('tfoot, colgroup, col')) return true;
+        if (table.querySelectorAll('thead tr').length > 1) return true;
+        if (table.querySelectorAll('tbody').length > 1) return true;
+        if (table.querySelectorAll('caption').length > 1) return true;
+        if (table.querySelector('caption *')) return true;
+        if (hasExtraAttr(table, { class: 'ad-data-table' })) return true;
+        var captions = table.querySelectorAll('caption');
+        for (var c = 0; c < captions.length; c++) {
+          if (hasExtraAttr(captions[c], {})) return true;
+        }
+        var groups = table.querySelectorAll('thead, tbody, tr');
+        for (var g = 0; g < groups.length; g++) {
+          if (hasExtraAttr(groups[g], {})) return true;
+        }
+        var headerCells = table.querySelectorAll('thead th');
+        for (var h = 0; h < headerCells.length; h++) {
+          if (hasExtraAttr(headerCells[h], { scope: 'col' })) return true;
+        }
+        var cells = table.querySelectorAll('td, th');
+        for (var i = 0; i < cells.length; i++) {
+          var cell = cells[i];
+          if (cell.children && cell.children.length) return true;
+          if (cell.tagName === 'TH' && !cell.closest('thead')) return true;
+          if (cell.tagName === 'TD' && cell.closest('thead')) return true;
+          if (cell.tagName !== 'TH' && hasExtraAttr(cell, {})) return true;
+          var cs = cell.getAttribute('colspan');
+          var rs = cell.getAttribute('rowspan');
+          if (cs !== null && parseInt(cs, 10) !== 1) return true;
+          if (rs !== null && parseInt(rs, 10) !== 1) return true;
+        }
+        return false;
+      }
+
+      /** Reads the rows, columns, caption and header flag of an existing table. */
+      function tableData(table) {
+        var captionEl = table.querySelector('caption');
+        var caption = captionEl ? captionEl.textContent : '';
+        var headRow = table.querySelector('thead tr');
+        var header = !!headRow;
+        var columns = header ? Array.prototype.map.call(headRow.querySelectorAll('th,td'), function (c) {
+          return c.textContent || '';
+        }) : [];
+        var trs = header ? table.querySelectorAll('tbody tr') : table.querySelectorAll('tr');
+        var rows = Array.prototype.map.call(trs, function (tr) {
+          return Array.prototype.map.call(tr.querySelectorAll('td,th'), function (c) {
+            return c.textContent || '';
+          });
+        });
+        var lines = [];
+        if (header) lines.push(columns.map(csvCell).join(','));
+        rows.forEach(function (row) { lines.push(row.map(csvCell).join(',')); });
+        return { text: lines.join('\n'), caption: caption, header: header };
+      }
+
+      function place(table, oldTable) {
+        if (oldTable && findTable(oldTable) === oldTable && ed.editable.contains(oldTable)) {
+          if (ed._pushHistory) ed._pushHistory();
+          oldTable.parentNode.replaceChild(table, oldTable);
+          ed.afterEdit();
+          ed.notify(t('dataTableUpdated'), 'ok', 1500);
+          return table;
+        }
+        if (ed._restoreRange) ed._restoreRange();
+        ed.insertNode(table);
+        ed.afterEdit();
+        ed.notify(t('dataTableInserted'), 'ok', 1500);
+        return table;
+      }
+
       function insert(data, opts) {
         var parsed = typeof data === 'string' ? parse(data, opts || defaults) : data;
         if (!parsed || parsed.error) {
@@ -293,19 +403,31 @@
           ed.notify(t('dataTableInvalid'), 'error');
           return null;
         }
-        if (ed._restoreRange) ed._restoreRange();
-        ed.insertNode(table);
-        ed.afterEdit();
-        ed.notify(t('dataTableInserted'), 'ok', 1500);
-        return table;
+        return place(table, null);
       }
 
       function importText(text, opts) {
         return insert(text, opts);
       }
 
-      ed.registerModal('data-table', function (dlg) {
+      function edit(target) {
+        var table = target ? findTable(target) : tableAtCaret();
+        if (!table) {
+          ed.notify(t('dataTableNotFound'), 'error');
+          return false;
+        }
+        if (isComplexTable(table)) {
+          ed.notify(t('dataTableComplex'), 'error');
+          return false;
+        }
+        ed.openModal('data-table', { title: 'dataTableEditTitle', table: table });
+        return true;
+      }
+
+      ed.registerModal('data-table', function (dlg, opts) {
         var kit = AuroraDocs.dialog;
+        var editing = opts && opts.table ? findTable(opts.table) : null;
+        var initial = editing ? tableData(editing) : null;
         var prefix = 'ad-data-table-' + (++uid);
         var file = document.createElement('input');
         file.type = 'file';
@@ -314,6 +436,7 @@
         var paste = document.createElement('textarea');
         paste.rows = 7;
         paste.setAttribute('placeholder', t('dataTablePasteHint'));
+        paste.value = initial ? initial.text : '';
         var hint = kit.hint(t('dataTablePasteHint'));
         hint.id = prefix + '-hint';
         paste.setAttribute('aria-describedby', hint.id);
@@ -322,8 +445,13 @@
         error.id = prefix + '-error';
         error.setAttribute('role', 'alert');
         error.hidden = true;
-        var caption = kit.input('text', '', { placeholder: t('dataTableCaption') });
-        var header = kit.checkbox(t('dataTableHeader'), defaults.header);
+        var caption = kit.input('text', initial ? initial.caption : '', { placeholder: t('dataTableCaption') });
+        var header = kit.checkbox(t('dataTableHeader'), initial ? initial.header : defaults.header);
+
+        function parseCurrent() {
+          return parse(paste.value, { header: header.input.checked, delimiter: defaults.delimiter,
+            maxRows: defaults.maxRows, maxColumns: defaults.maxColumns, maxCellLength: defaults.maxCellLength });
+        }
 
         function clearError() {
           error.hidden = true;
@@ -349,7 +477,7 @@
         file.addEventListener('change', function () {
           var chosen = file.files && file.files[0];
           if (!chosen) return;
-          chosen.text().then(function (text) {
+          kit.readTextFile(chosen).then(function (text) {
             paste.value = String(text || '');
             clearError();
             kit.focus(paste);
@@ -359,21 +487,27 @@
         });
         paste.addEventListener('input', clearError);
 
-        kit.foot(dlg, t('dataTableInsert'), function () {
+        kit.foot(dlg, editing ? t('dataTableUpdate') : t('dataTableInsert'), function () {
           if (!paste.value.trim()) {
             showError(t('dataTableEmpty'));
             kit.focus(paste);
             return;
           }
-          var parsed = parse(paste.value, { header: header.input.checked, delimiter: defaults.delimiter,
-            maxRows: defaults.maxRows, maxColumns: defaults.maxColumns, maxCellLength: defaults.maxCellLength });
+          var parsed = parseCurrent();
           if (parsed.error) {
             showError(messageFor(parsed));
             kit.focus(paste);
             return;
           }
+          var options = { caption: caption.value, header: header.input.checked };
+          var table = build(parsed, options);
+          if (!table) {
+            showError(t('dataTableInvalid'));
+            kit.focus(paste);
+            return;
+          }
           dlg.close();
-          insert(parsed, { caption: caption.value, header: header.input.checked });
+          place(table, editing);
         });
         kit.focus(paste);
       });
@@ -383,11 +517,15 @@
         group: 'insert',
         type: 'button',
         label: 'dataTable',
-        icon: 'table',
+        icon: 'data-table',
         run: function () {
-          ed.openModal('data-table', { title: 'dataTableTitle' });
+          var table = tableAtCaret();
+          if (table) edit(table);
+          else ed.openModal('data-table', { title: 'dataTableTitle' });
         }
       });
+
+      AuroraDocs.dialog.dblclick(ed, '.ad-data-table', edit);
 
       return {
         parseCSV: parseCSV,
@@ -396,6 +534,7 @@
         build: build,
         insert: insert,
         importText: importText,
+        edit: edit,
         open: function () { ed.openModal('data-table', { title: 'dataTableTitle' }); }
       };
     }

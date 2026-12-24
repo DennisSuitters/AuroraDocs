@@ -113,7 +113,7 @@ export const DEMOS = {
   },
   comments: {
     html: '<h2>Comments</h2><p>Select a sentence, add a comment, and it stays attached to that range ' +
-      'as the text moves.</p>',
+      'as the text moves. The comments panel copies a Markdown summary or exports it to a file.</p>',
     interact: 'comment',
   },
   'track-changes': {
@@ -161,8 +161,8 @@ export const DEMOS = {
   },
   'a11y-check': {
     html: '<h2>Accessibility check</h2><p>Run the check on this page. It reports the problems it ' +
-      'finds in the document, the way the tests report them.</p><p><img src="../../favicon.svg" ' +
-      'width="32" height="32" alt="The AuroraDocs logo"></p>',
+      'finds in the document, the way the tests report them.</p><p><img ' +
+      'src="../../favicon.svg" width="32" height="32" alt="The AuroraDocs logo"></p>',
     interact: 'a11yCheck',
   },
   footnotes: {
@@ -261,7 +261,8 @@ export const DEMOS = {
   },
   citations: {
     html: '<h2>Citations</h2><p>Add a source, then cite it. The reference list at the end of the ' +
-      'document follows the citations.</p>',
+      'document follows the citations. Paste BibTeX or RIS to import several sources, copy them back ' +
+      'out as BibTeX or RIS, and keep imported metadata across a reload.</p>',
     interact: 'citations',
   },
   'merge-fields': {
@@ -395,8 +396,9 @@ export const DEMOS = {
     interact: 'readAloud',
   },
   'sign-off': {
-    html: '<h2>Sign-off</h2><p>Open the Sign-off dialog to add a signature line, name, role, date and ' +
-      'optional note at the caret.</p>',
+    html: '<h2>Sign-off</h2><p>Open the Sign-off dialog to add a signature line, name, role, date, ' +
+      'optional note and signed timestamp at the caret. A full ISO timestamp is validated and shown ' +
+      'in the editor language while its machine-readable datetime stays ISO.</p>',
     interact: 'signOff',
   },
   'table-of-authorities': {
@@ -405,6 +407,47 @@ export const DEMOS = {
       '<p><span class="ad-authority">Miranda v. Arizona, 384 U.S. 436 (1966)</span> is one ' +
       'example authority.</p>',
     interact: 'tableOfAuthorities',
+  },
+  dictation: {
+    html: '<h2>Dictation</h2><p>Use the Dictation button to open a small control panel under the editor. ' +
+      'Start listening, speak, and put the transcript at the caret as plain text in one undo step. ' +
+      'Undo removes the whole inserted phrase and Redo puts it back. The browser must provide a ' +
+      'speech recognition engine.</p>',
+    interact: 'dictate',
+  },
+  'data-table': {
+    html: '<h2>Data tables</h2><p>Open the Data table dialog to paste CSV or JSON, or choose a file. ' +
+      'A double-click on an inserted table opens it for editing. ' +
+      'Tables with merged cells, rich content or extra formatting or attributes are left in place and ' +
+      'refused for flat editing so no content is lost.</p>' +
+      '<table class="ad-data-table"><caption>Quarterly totals</caption>' +
+      '<thead><tr><th scope="col">Quarter</th><th scope="col">Total</th></tr></thead>' +
+      '<tbody><tr><td>Q1</td><td>120</td></tr><tr><td>Q2</td><td>140</td></tr></tbody></table>',
+    interact: 'dataTable',
+  },
+  'image-annotate': {
+    html: '<h2>Image annotations</h2><p>Open the dialog to add numbered pins to a picture. Click the ' +
+      'preview to add a pin or drag it to a new place, focus a pin and use the arrow keys to move it ' +
+      '(Shift moves 5%), press Delete to remove it, or edit the label list. Remote images must allow ' +
+      'CORS. Double-click the sample below to edit its pins.</p>' +
+      '<figure class="ad-annotate"><img class="ad-annotate-img" src="content/annotated-sample.svg" ' +
+      'alt="The AuroraDocs logo" width="96" height="96">' +
+      '<figcaption><span class="ad-annotate-source" aria-hidden="true" style="display:none;">' +
+      '../../favicon.svg</span><span class="ad-annotate-geometry" aria-hidden="true" ' +
+      'style="display:none;">50,50</span>' +
+      '<span class="ad-annotate-caption">A sample annotation. Double-click it to edit its pins.</span>' +
+      '<ol class="ad-annotate-labels"><li>Logo</li></ol></figcaption></figure>',
+    interact: 'imageAnnotate',
+  },
+  'audio-note': {
+    html: '<h2>Audio notes</h2><p>Open the Audio note dialog to record a short voice note, or paste an ' +
+      'audio address or choose a file. A live timer and size warning help keep the recording short; ' +
+      'capture stops automatically at the size limit. Double-click the sample below to edit it and ' +
+      'replace its source with a new address or file.</p>' +
+      '<figure class="ad-audio-note"><audio controls src="../media-files/content/tone.wav">' +
+      '</audio><figcaption>Sample note. Double-click to edit and replace its source.</figcaption>' +
+      '</figure>',
+    interact: 'audioNote',
   },
 };
 

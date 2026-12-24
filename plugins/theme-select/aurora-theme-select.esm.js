@@ -94,7 +94,12 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         var btn = ed.root.querySelector('button[data-cmd="theme-select"]');
         var t = byId[currentId];
         if (el && t) el.textContent = t.label;
-        if (btn && t) btn.setAttribute('aria-label', ed.t('themeLabel') + ': ' + t.label);
+        // The editor's theme can be 'auto' or a custom theme that is not in this list. Keep the
+        // visible label in the accessible name so label-in-name checks still pass.
+        if (btn) {
+          var label = t ? t.label : (el && el.textContent ? el.textContent : ed.t('themeDefault'));
+          btn.setAttribute('aria-label', ed.t('themeLabel') + ': ' + label);
+        }
       }
 
       ed.on('ready', function () {

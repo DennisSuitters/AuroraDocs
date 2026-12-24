@@ -78,7 +78,7 @@ try {
     return {
       api: !!ed.getPlugin('data-table'),
       command: ed.hasCommand('dataTable'),
-      methods: ['parseCSV', 'parseJSON', 'parse', 'build', 'insert', 'importText', 'open']
+      methods: ['parseCSV', 'parseJSON', 'parse', 'build', 'insert', 'importText', 'edit', 'open']
         .filter((name) => typeof ed.getPlugin('data-table')[name] !== 'function')
     };
   });
@@ -291,6 +291,106 @@ try {
     !jsonInserted.dialogOpen && jsonInserted.thead === 0 && jsonInserted.rows === 2
       && jsonInserted.cells === 'A|B|1|2',
     JSON.stringify(jsonInserted));
+
+  // Re-open the dialog from an inserted table, see the preview, and save in place.
+  const edited = await p.evaluate(async () => {
+    const ed = window.ed;
+    const api = ed.getPlugin('data-table');
+    const table = ed.editable.querySelector('table');
+    const opened = api.edit(table);
+    await new Promise((r) => setTimeout(r, 80));
+    const dlg = document.querySelector('dialog[open]');
+    if (!dlg) return { opened, error: 'no dialog' };
+    const area = dlg.querySelector('textarea');
+    const caption = dlg.querySelector('input[type="text"]');
+    const header = dlg.querySelector('input[type="checkbox"]');
+    const before = { text: area.value, caption: caption.value, header: header.checked };
+    area.value = 'Ada,11\nGrace,22';
+    caption.value = 'Updated scores';
+    dlg.querySelector('.aurora-primary').click();
+    await new Promise((r) => setTimeout(r, 350));
+    const live = ed.editable.querySelector('table');
+    return {
+      opened, before,
+      count: ed.editable.querySelectorAll('table').length,
+      dialogOpen: !!document.querySelector('dialog[open]'),
+      caption: live && live.querySelector('caption') ? live.querySelector('caption').textContent : '',
+      rows: live ? [...live.querySelectorAll('tbody tr')].map((tr) =>
+        [...tr.querySelectorAll('td')].map((td) => td.textContent).join('|')).join('/') : '',
+      className: live ? live.className : ''
+    };
+  });
+  check('editing an inserted table prefills the dialog',
+    edited.opened && edited.before.text === 'A,B\n1,2' && edited.before.header === false,
+    JSON.stringify(edited));
+  check('saving an edited table replaces it in place in one table',
+    !edited.dialogOpen && edited.count === 1 && edited.caption === 'Updated scores'
+      && edited.rows === 'Ada|11/Grace|22' && edited.className === 'ad-data-table',
+    JSON.stringify(edited));
+
+  // Rich or merged tables must not be flattened into CSV by the edit dialog.
+  const complexCases = await p.evaluate(async () => {
+    const ed = window.ed;
+    const api = ed.getPlugin('data-table');
+    const cases = [
+      { name: 'rich cell', html: '<table class="ad-data-table"><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td><strong>bold</strong></td><td>plain</td></tr></tbody></table>' },
+      { name: 'colspan', html: '<table class="ad-data-table"><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td colspan="2">merged</td></tr></tbody></table>' },
+      { name: 'tfoot', html: '<table class="ad-data-table"><thead><tr><th>A</th></tr></thead><tbody><tr><td>x</td></tr></tbody><tfoot><tr><td>sum</td></tr></tfoot></table>' },
+      { name: 'rich caption', html: '<table class="ad-data-table"><caption><em>Cap</em></caption><thead><tr><th>A</th></tr></thead><tbody><tr><td>x</td></tr></tbody></table>' },
+      { name: 'styled cell', html: '<table class="ad-data-table"><thead><tr><th scope="col">A</th></tr></thead><tbody><tr><td style="color: red">x</td></tr></tbody></table>' },
+      { name: 'extra table class', html: '<table class="ad-data-table wide"><thead><tr><th scope="col">A</th></tr></thead><tbody><tr><td>x</td></tr></tbody></table>' },
+      { name: 'row header', html: '<table class="ad-data-table"><thead><tr><th scope="col">A</th></tr></thead><tbody><tr><th scope="row">x</th></tr></tbody></table>' }
+    ];
+    const results = [];
+    for (const item of cases) {
+      ed.setHTML('<p>Complex</p>');
+      ed.editable.insertAdjacentHTML('beforeend', item.html);
+      const table = ed.editable.querySelector('table.ad-data-table');
+      const before = table.outerHTML;
+      const calls = [];
+      const origNotify = ed.notify;
+      ed.notify = function (msg, kind) {
+        calls.push({ msg: String(msg == null ? '' : msg), kind: kind || '' });
+        return origNotify.apply(ed, arguments);
+      };
+      let opened;
+      try { opened = api.edit(table); } finally { ed.notify = origNotify; }
+      await new Promise((res) => setTimeout(res, 40));
+      const live = ed.editable.querySelector('table.ad-data-table');
+      results.push({
+        name: item.name,
+        opened,
+        dialogOpen: !!document.querySelector('dialog[open]'),
+        unchanged: !!live && live === table && live.outerHTML === before,
+        calls
+      });
+    }
+    ed.setHTML('<p>Simple</p>');
+    const simple = api.build(api.parse('Name,Score\nAda,10'), { caption: 'Plain' });
+    ed.editable.appendChild(simple);
+    const simpleOpened = api.edit(simple);
+    await new Promise((res) => setTimeout(res, 80));
+    const simpleDialog = document.querySelector('dialog[open]');
+    const simpleResult = {
+      opened: simpleOpened,
+      dialogOpen: !!simpleDialog,
+      prefill: simpleDialog ? simpleDialog.querySelector('textarea').value : ''
+    };
+    if (simpleDialog) simpleDialog.close();
+    return { results, simpleResult };
+  });
+  const complexExpected = 'This table has merged cells, rich content, or extra formatting or attributes. Edit it directly in the document.';
+  for (const item of complexCases.results) {
+    check('editing a ' + item.name + ' table is refused without changing the table',
+      item.opened === false && item.dialogOpen === false && item.unchanged === true
+        && item.calls.length === 1 && item.calls[0].kind === 'error'
+        && item.calls[0].msg === complexExpected,
+      JSON.stringify(item));
+  }
+  check('a plain data table still opens in the edit dialog',
+    complexCases.simpleResult.opened === true && complexCases.simpleResult.dialogOpen === true
+      && complexCases.simpleResult.prefill === 'Name,Score\nAda,10',
+    JSON.stringify(complexCases.simpleResult));
 
   check('no page errors', errs.length === 0, errs.join(' | '));
 } finally {

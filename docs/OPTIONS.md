@@ -20,7 +20,7 @@ const editor = await AuroraDocs.create('#editor', {
 | `lang` | `'en'` | Language code. Loads `<langPath><lang>.json`; English is built in. The file is fetched once per `langPath` + `lang` on the page and shared by every editor that asks for it. |
 | `langPath` | `'lang/'` | Folder containing language JSON files. |
 | `strings` | `null` | Inline string overrides, `{ key: 'text' }`. |
-| `theme` | `'light'` | `'light'`, `'dark'`, `'hc'`, `'custom'` or `'auto'` (follows `data-theme` on `<body>` live). |
+| `theme` | `'light'` | `'light'`, `'dark'`, `'hc'`, `'custom'` or `'auto'` (follows `data-theme` on `<body>` live, or the system colour scheme when `data-theme` is absent). |
 | `styles` | `null` | CSS variables for the custom theme, e.g. `{ '--aurora-accent': '#0a0' }`. |
 | `initialContent` | `null` | HTML used instead of the container's own content. Wins over a textarea value. |
 | `title` | `null` | Document title for print headers, PDF metadata and PDF bookmarks; falls back to `id`. |
