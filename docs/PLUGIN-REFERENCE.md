@@ -1376,7 +1376,8 @@ The comparison is word by word on the text. A change that is only formatting (bo
   the changed block and formatting tag counts and attribute changes, and shows a read-only
   side-by-side view of the sanitised HTML of both versions, with deleted and added words marked.
   The panel never runs revision markup as script. Each editor keeps its own compare panel;
-  Escape or the close button closes it and returns focus to the button that opened it.
+  Escape or the close button closes it and returns focus to the button that opened it. The panel
+  and its added/removed highlights follow the light, dark and high-contrast theme variables.
 
 Programmatic use: `editor.getPlugin('revisions').compare(aId, bId)`, where either id can be
   `'current'`. It works in local mode and in server mode (it uses the same `get` request as
@@ -2003,9 +2004,12 @@ Bulk import and export: paste several BibTeX entries or RIS records in the **Pas
   back, and common LaTeX accents are decoded, so an exported file keeps the record, reads back to
   the same source, and survives a reload. Saved metadata uses a versioned shape (`{ v: 1,
   entries }`); older flat data is still loaded. Loaded metadata is validated and capped, and
-  storage quota failures are ignored so editing still works when storage is unavailable. To clear
-  saved citation metadata for a document, remove its `auroradocs:citations:<document key>` key
-  from `localStorage`.
+  storage quota failures are ignored so editing still works when storage is unavailable. When
+  saved or in-memory metadata exists, the dialog shows **Clear saved metadata**. Clicking it, or
+  calling `clearSavedMetadata()`, removes the `auroradocs:citations:<document key>` key from
+  `localStorage` and clears the in-memory metadata; the citations stay in the document and
+  exports fall back to their source text. `clearSavedMetadata()` returns the number of entries
+  cleared, or 0 when there are none.
 
 ## Merge fields plugin
 
@@ -2331,8 +2335,9 @@ Each finding also has an **Ignore** button. An ignored wording leaves the report
 
 `plugins/sign-off/aurora-sign-off.js` adds **Sign-off**, which inserts a signature block at the
   caret with a signature line, name, role, date, optional note and optional signature image. The
-  name is required. The block uses `ad-signoff` and inline sanitised styles, so it holds its shape
-  in saved HTML and email output. An ISO `YYYY-MM-DD` date is a `time.ad-signoff-date` element
+  name is required. The block uses `ad-signoff` and inline sanitised styles with theme
+  variables and light fallbacks, so it follows a dark or high-contrast editor and still holds its
+  light shape in saved HTML and email output. An ISO `YYYY-MM-DD` date is a `time.ad-signoff-date` element
   shown in the editor language with `datetime`; free text is a plain `span.ad-signoff-date` that
   stays as written without `datetime`. The dialog starts with today's date and has a signature pad
   to draw a signature or a text box to type one; the signature is saved as a PNG data URL above
@@ -2340,7 +2345,8 @@ Each finding also has an **Ignore** button. An ignored wording leaves the report
   `signature` (up to 512 KB); without one the markup is unchanged. A signed block also gets a
   `<time class="ad-signoff-signed-at" datetime="ISO">` timestamp, removed when the signature is
   cleared and kept when the block is edited without changing the signature. An older signed block
-  that has no timestamp keeps none when edited without a new signature. API callers may pass an
+  that has no timestamp keeps none when edited without a new signature, or gets one from the edit
+  dialog's **Use current time** button. API callers may pass an
   ISO `signedAt` string; it must be a full date-time with seconds and a time zone (`Z` or `±hh:mm`)
   and a valid calendar date, and it is stored in `datetime` as ISO while shown in the editor
   language. Invalid timestamps are refused with a notice. Without `signedAt` the current time is
@@ -2367,7 +2373,8 @@ Each finding also has an **Ignore** button. An ignored wording leaves the report
 `plugins/dictation/aurora-dictation.js` adds **Dictation**, which turns speech into text with the
   browser's Web Speech API (`SpeechRecognition` or `webkitSpeechRecognition`). A small control panel
   under the editor has Start, Stop, Insert and Close controls, a status line and a live preview; the
-  panel is editor chrome and is never saved. The recognition language follows the editor language
+  panel is editor chrome and is never saved; its colours follow the editor theme variables with
+  light fallbacks. The recognition language follows the editor language
   (`en-US` or `de-DE`, or the editor tag). Final phrases are collected in order and interim words
   show in the preview; pending interim words move into the transcript when Stop runs or the speech
   engine ends. The result readers accept both array-like and `item()` list shapes and ignore a
@@ -2389,28 +2396,38 @@ Each finding also has an **Ignore** button. An ignored wording leaves the report
   `header` (`true`), `delimiter` (`'auto'`, `','`, `';'` or `'\t'`), `maxRows` (`200`),
   `maxColumns` (`20`) and `maxCellLength` (`1000`).
   Inserted tables have the `ad-data-table` class; a double-click, the command at the caret or
-  `edit(target?)` opens the dialog prefilled for in-place editing in one undo step. Editing a table
-  with merged cells, rich cell content, a footer, multiple header or body rows, multiple or rich
-  captions, or extra styling/attributes on the table, rows or cells is refused with a notice so
-  its content and attributes are not lost; edit those tables directly in the document. File reading
-  uses the shared `AuroraDocs.dialog.readTextFile` helper (backed by `FileReader`).
+  `edit(target?)` opens the dialog prefilled for in-place editing in one undo step. A table with
+  merged cells, rich cell content, a footer, multiple header or body rows, multiple or rich
+  captions, or extra styling/attributes on the table, rows or cells opens a safe fallback dialog
+  instead of being flattened silently. **Copy CSV** copies its rows as CSV text; **Replace with
+  plain table** explicitly replaces it with a flat accessible table built from its text, caption
+  and header in one undo step; **Cancel** or closing the dialog leaves the original table
+  unchanged. `toCSV(target?)` returns the table's rows as CSV text without changing the document,
+  and `flatten(target?)` replaces a table with a plain `.ad-data-table` in one undo step. File
+  reading uses the shared `AuroraDocs.dialog.readTextFile` helper (backed by `FileReader`).
   `getPlugin('data-table')` exposes
   `parseCSV(text, opts)`, `parseJSON(text, opts)`, `parse(text, opts)`, `build(data, opts)`,
-  `insert(data, opts)`, `importText(text, opts)`, `edit(target?)` and `open()`. Parse results are
+  `insert(data, opts)`, `importText(text, opts)`, `toCSV(target?)`, `flatten(target?)`,
+  `edit(target?)` and `open()`. Parse results are
   `{ columns, rows, header }` or `{ error: true, code }`.
 
 ## Image annotation plugin
 
 `plugins/image-annotate/aurora-image-annotate.js` adds **Image annotations**, which places numbered
-  callouts on a picture. The dialog takes an image address, alternative text (required), labels as
-  one `x,y,text` line each with `x` and `y` from 0 to 100 (up to 20), and an optional caption. A
+  callouts on a picture. The dialog takes an image address or data URL, alternative text
+  (required), labels as one `x,y,text` line each with `x` and `y` from 0 to 100 (up to 20), and an
+  optional caption. The source row also has **Upload** (the editor's image upload to the AuroraFM
+  backend) and **Files** (`editor.openFileManager({ mode: 'image', ... })`, the AuroraFM picker
+  when AuroraFM is loaded). A chosen or uploaded image fills the source field, refreshes the
+  preview and, when alternative text is empty, takes the asset's `alt` or `title`. A
   preview shows the image with numbered pins: click the image to add a pin, drag a pin to move it,
   focus a pin and use the arrow keys to move it (Shift moves 5%), press Delete or Backspace to remove
   it, or edit the `x,y,text` list directly. Each pin's accessible label includes its current
   position, and a polite live region announces a pin added, moved or removed with its label and
   percentage position. The plugin draws the image and numbered pins into a new
   PNG with a canvas at up to 800 pixels wide, so the saved `<figure class="ad-annotate">` keeps its
-  pins in saved pages, print and email without position styles. The figure also has an accessible
+  pins in saved pages, print and email without position styles. Its figure, image and caption
+  carry inline styles, and the demo sample uses the same layout. The figure also has an accessible
   `<figcaption>` with the caption and a linked list of labels, plus hidden spans with the original
   image address and geometry so the command, a double-click or `edit(target?)` can edit the figure
   in place in one undo step. Cross-origin http(s) images are loaded with CORS enabled, so their
@@ -2429,12 +2446,17 @@ Each finding also has an **Ignore** button. An ignored wording leaves the report
   The dialog has Record/Stop, Clear, a preview player, Caption and Transcript fields, an audio
   address field and an audio file chooser, so a note can also use a URL or uploaded file instead of
   a data URL. A live timer shows the recording length and a size warning appears when the capture
-  nears the limit. Insert is enabled once a recording, address or file is ready. A double-click,
+  nears the limit. A document-size line shows the embedded audio and warns when the document nears
+  or passes the warning limit; the limit defaults to 3 MB and can be set with
+  `pluginOptions['audio-note'].documentLimitBytes`. Inserting or updating a data-URL note over the
+  limit still succeeds and shows a warning notice about autosave and browser storage. Insert is
+  enabled once a recording, address or file is ready. A double-click,
   the command at the caret or `edit(target?)` edits an existing note in place in one undo step; the
   edit dialog also shows Record and has the prefilled audio address field and file picker, so a
   note can replace its source by recording, address or file. The plugin notifies when recording is unsupported, when the microphone cannot be opened,
   when the recording is too large, or when the audio source is not a `data:audio/`, HTTP(S) or
-  relative address. The plugin has no options under `pluginOptions`. `getPlugin('audio-note')` exposes
+  relative address. `getPlugin('audio-note')` exposes
   `supported()`, `start()`, `stop()`, `state()`, `recorded()`, `clear()`, `open()`, `close()`,
-  `edit(target?)` and `insert(dataUrl?, opts?)`; `stop()` resolves to `{ dataUrl, bytes }` or
-  `null`, and `insert` accepts `{ caption, transcript }` as options.
+  `edit(target?)`, `insert(dataUrl?, opts?)` and `documentSize()`, which returns `{ bytes,
+  audioBytes, limit, over }`; `stop()` resolves to `{ dataUrl, bytes }` or `null`, and `insert`
+  accepts `{ caption, transcript }` as options.

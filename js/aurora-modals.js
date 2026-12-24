@@ -11,6 +11,25 @@
   var global = window;
   var seq = 0;   // unique ids across editors on one page, for titles and AuroraBox templates
 
+  /** The control that opened the dialog, if it is still a useful focus target. */
+  function activeOpener(self) {
+    var a = self && self._commandTrigger && self._commandTrigger.isConnected
+      ? self._commandTrigger : document.activeElement;
+    if (!a || a.nodeType !== 1 || a === document.body || a === document.documentElement) return null;
+    if (a.closest && a.closest('dialog[open], .aurorabox')) return null;
+    return a;
+  }
+  function restoreFocus(self, opener) {
+    try {
+      if (opener && opener.isConnected && typeof opener.focus === 'function'
+          && opener.getClientRects().length) {
+        opener.focus({ preventScroll: true });
+        if (document.activeElement === opener) return;
+      }
+    } catch (e) { /* fall back to the editor */ }
+    if (self.editable && !self._destroyed) self.editable.focus({ preventScroll: true });
+  }
+
   /** Which engine a dialog uses: 'aurorabox' when AuroraBox is loaded and not forced off. */
   function useAuroraBox(self, dcfg) {
     var engine = (dcfg && dcfg.engine) || (self.options.dialog && self.options.dialog.engine) || 'auto';
@@ -88,6 +107,7 @@
   /** Native engine: a <dialog> under document.body, opened with showModal(). */
   P._openNativeModal = function (type, opts, builder, dcfg) {
     var self = this;
+    var opener = activeOpener(self);
     var saved = this._currentRange();
     // Dialogs live under document.body, outside the editor root, so they carry the
     // editor's theme class themselves; otherwise the theme variables are undefined.
@@ -112,7 +132,7 @@
     builder.call(this, api, opts);
     var fieldObserver = markDialogFields(body);
     document.body.appendChild(dlg.dlg);
-    this._modals.push({ kind: 'native', dlg: dlg.dlg, close: api.close, range: saved ? saved.cloneRange() : null, opts: opts, fieldObserver: fieldObserver });
+    this._modals.push({ kind: 'native', dlg: dlg.dlg, close: api.close, range: saved ? saved.cloneRange() : null, opts: opts, fieldObserver: fieldObserver, opener: opener });
     if (this._toastModalHold) this._toastModalHold();
     dlg.dlg.showModal();
     var focusTarget = body.querySelector('input,select,textarea,button');
@@ -130,11 +150,12 @@
   P._openModalInAuroraBox = function (type, opts, builder, dcfg) {
     var self = this;
     var AB = global.AuroraBox;
+    var opener = activeOpener(self);
     var saved = this._currentRange();
     var shellId = this.ns + '-abmodal-' + (++seq);
     var shell = buildShell(this, type, opts, dcfg, 'div', { id: shellId, role: 'dialog', 'aria-modal': 'true' });
     var dlg = shell.dlg, body = shell.body, foot = shell.foot;
-    var entry = { kind: 'box', dlg: dlg, levelDlg: null, close: null, range: saved ? saved.cloneRange() : null, opts: opts, opened: false, done: false };
+    var entry = { kind: 'box', dlg: dlg, levelDlg: null, close: null, range: saved ? saved.cloneRange() : null, opts: opts, opened: false, done: false, opener: opener };
     var result;
     // AuroraBox writes its deep-link hash for inline panels (its current build does not
     // honour hash: '' for inline opens), so the page's own hash is remembered and restored.
@@ -160,7 +181,7 @@
       if (self._toastModalHold) self._toastModalHold();
       if (entry.range) self._savedRange = entry.range;
       if (opts && typeof opts.onClose === 'function') opts.onClose.call(self, result);
-      if (self.editable && !self._destroyed) self.editable.focus({ preventScroll: true });
+      restoreFocus(self, entry.opener);
     }
     // AuroraBox v1.2 stacks dialogs — one <dialog> element per stack level — and
     // dispatches aurorabox:closed on the dialog element that closed, AFTER emptying
@@ -263,16 +284,22 @@
   P._removeModal = function (dlg) {
     if (dlg) dlg._finished = true;
     var idx = -1;
+    var opener = null;
+    var removed = false;
     for (var i = 0; i < this._modals.length; i++) if (this._modals[i].dlg === dlg) idx = i;
     if (idx >= 0) {
       var entry = this._modals.splice(idx, 1)[0];
+      removed = true;
+      opener = entry.opener;
       if (this._toastModalHold) this._toastModalHold();
       if (entry.fieldObserver) { entry.fieldObserver.disconnect(); entry.fieldObserver = null; }
       if (entry.range) this._savedRange = entry.range;
       if (entry.opts && typeof entry.opts.onClose === 'function') entry.opts.onClose.call(this, dlg._result);
     }
     if (dlg && dlg.parentNode) dlg.parentNode.removeChild(dlg);
-    if (this.editable && !this._destroyed) this.editable.focus({ preventScroll: true });
+    // dlg.close() can fire the native close event after _removeModal has already torn this
+    // dialog down; only the call that owned the entry may move focus.
+    if (removed) restoreFocus(this, opener);
   };
 
   P.closeModals = function () {

@@ -132,6 +132,47 @@ try {
       && signed.cleanStamp && signed.roundSignedAt === signed.autoAt,
     JSON.stringify(signed));
 
+  const themed = await p.evaluate(async (dataUrl) => {
+    const ed = window.ed;
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    ed.setTheme('dark');
+    ed.setHTML('<p>Themed.</p>');
+    const api = ed.getPlugin('sign-off');
+    const box = api.insert({ name: 'Dark User', role: 'Reviewer', date: '2026-12-21', signature: dataUrl });
+    await wait(50);
+    const rootStyle = getComputedStyle(ed.root);
+    const boxStyle = getComputedStyle(box);
+    const roleStyle = getComputedStyle(box.querySelector('.ad-signoff-role'));
+    const stampStyle = getComputedStyle(box.querySelector('.ad-signoff-signed-at'));
+    const lineStyle = getComputedStyle(box.querySelector('.ad-signoff-line'));
+    const saved = ed.getHTML();
+    const clean = AuroraDocs.sanitize(saved);
+    const stand = document.createElement('div');
+    document.body.appendChild(stand);
+    stand.innerHTML = clean;
+    const outside = stand.querySelector('.ad-signoff');
+    const outsideStyle = getComputedStyle(outside);
+    const result = {
+      rootBg: rootStyle.backgroundColor, boxBg: boxStyle.backgroundColor,
+      rootFg: rootStyle.color, boxFg: boxStyle.color,
+      role: roleStyle.color, stamp: stampStyle.color, line: lineStyle.borderTopColor,
+      savedVar: /var\(--aurora-bg, #ffffff\)/.test(saved),
+      cleanVar: /var\(--aurora-bg, #ffffff\)/.test(clean),
+      outsideBg: outsideStyle.backgroundColor, outsideFg: outsideStyle.color
+    };
+    stand.parentNode.removeChild(stand);
+    ed.setTheme('light');
+    return result;
+  }, TINY_PNG);
+  check('a sign-off block follows the dark editor theme and keeps light fallbacks outside it',
+    themed.boxBg === themed.rootBg && themed.boxBg !== 'rgb(255, 255, 255)'
+      && themed.boxFg === themed.rootFg
+      && themed.role === themed.stamp && themed.role !== 'rgb(85, 85, 85)'
+      && themed.line === themed.rootFg
+      && themed.savedVar && themed.cleanVar
+      && themed.outsideBg === 'rgb(255, 255, 255)' && themed.outsideFg === 'rgb(29, 31, 35)',
+    JSON.stringify(themed));
+
   const explicit = await p.evaluate((dataUrl) => {
     const ed = window.ed;
     const api = ed.getPlugin('sign-off');
@@ -385,6 +426,47 @@ try {
       && legacy.name === 'Renamed Signer' && legacy.img && !legacy.stamp && !legacy.savedStamp
       && legacy.boxes === 1,
     JSON.stringify(legacy));
+
+  const useNow = await p.evaluate(async (dataUrl) => {
+    const ed = window.ed;
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    ed.setHTML('<p>Legacy time.</p><div class="ad-signoff">'
+      + '<img class="ad-signoff-signature" src="' + dataUrl + '" alt="Signature of Old Signer">'
+      + '<div class="ad-signoff-line"></div><p class="ad-signoff-name">Old Signer</p></div>');
+    const box = ed.editable.querySelector('.ad-signoff');
+    const api = ed.getPlugin('sign-off');
+    const beforeStamp = !!box.querySelector('.ad-signoff-signed-at');
+    const opened = api.edit(box);
+    await wait(80);
+    const dlg = document.querySelector('.aurora-dialog-box');
+    const nowBtn = dlg && Array.from(dlg.querySelectorAll('button')).find((b) => /Use current time/.test(b.textContent));
+    if (nowBtn) nowBtn.click();
+    const primary = dlg && dlg.querySelector('.aurora-primary');
+    if (primary) primary.click();
+    await wait(550);
+    const live = ed.editable.querySelector('.ad-signoff');
+    const stamp = live && live.querySelector('.ad-signoff-signed-at');
+    const iso = stamp ? stamp.getAttribute('datetime') : '';
+    const dt = iso ? new Date(iso) : null;
+    return {
+      opened, beforeStamp,
+      buttonFound: !!nowBtn,
+      buttonClass: nowBtn ? nowBtn.className : '',
+      dialogClosed: !document.querySelector('.aurora-dialog-box'),
+      stampFound: !!stamp,
+      iso,
+      valid: !!dt && !isNaN(dt.getTime())
+        && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(iso),
+      text: stamp ? stamp.textContent : '',
+      boxes: ed.editable.querySelectorAll('.ad-signoff').length
+    };
+  }, TINY_PNG);
+  check('Use current time adds a timestamp to an older signed block without re-signing',
+    useNow.opened && useNow.beforeStamp === false && useNow.buttonFound
+      && /ad-signoff-use-now/.test(useNow.buttonClass) && useNow.dialogClosed
+      && useNow.stampFound && useNow.valid && /^Signed at /.test(useNow.text || '')
+      && useNow.boxes === 1,
+    JSON.stringify(useNow));
 
   const cleared = await p.evaluate(async (dataUrl) => {
     const ed = window.ed;

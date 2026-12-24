@@ -156,7 +156,7 @@ try {
   }
 
   // Keyboard: focus enters the dialog, Tab stays inside, Escape closes it and returns the focus
-  // to the editor.
+  // to the control that opened it.
   await openPage('en');
   await p.evaluate(() => document.documentElement.removeAttribute('dir'));
   await p.setViewportSize({ width: 1280, height: 900 });
@@ -185,8 +185,11 @@ try {
     await p.keyboard.press('Escape');
     const closed = await p.waitForFunction(() => !document.querySelector('dialog[open]'),
       null, { timeout: 3000 }).then(() => true).catch(() => false);
-    const returned = await p.evaluate(() => window.ed.root.contains(document.activeElement));
-    check('keyboard ' + cmd + ' opens with focus, Tabs inside and Escape returns focus to the editor',
+    const returned = await p.evaluate((name) => {
+      const trigger = document.querySelector('#dialogs [data-cmd="' + name + '"]');
+      return !!trigger && document.activeElement === trigger;
+    }, cmd);
+    check('keyboard ' + cmd + ' opens with focus, Tabs inside and Escape returns focus to the trigger',
       opened.open && opened.inside && afterTab && closed && returned,
       JSON.stringify({ opened, afterTab, closed, returned }));
   }

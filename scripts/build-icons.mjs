@@ -16,8 +16,10 @@
  *
  * The per-file SVGs stay the source of truth and stay usable: the loader falls back to them when the
  * sprite is missing, disabled or older than the set. Root paint attributes travel with each icon,
- * because stroke-only artwork sets fill="none" and stroke="currentColor" on its root. Artwork
- * changes are a rebuild, like js/.
+ * because stroke-only artwork sets fill="none" and stroke="currentColor" on its root. A root
+ * `data-mirror="true"` is metadata for right-to-left mirroring: it travels with the icon so its
+ * sprite symbol, inline copy and file fallback all carry the flag, and the names manifest lists
+ * every flagged icon in `mirror`. Artwork changes are a rebuild, like js/.
  *
  *   node scripts/build-icons.mjs            write the three files
  *   node scripts/build-icons.mjs --check    fail when they are out of date
@@ -33,7 +35,8 @@ const GENERATED = ['sprite.svg', 'names.json', 'inline.js'];
 // Paint on the root is part of the picture: stroke-only icons set fill="none" and
 // stroke="currentColor" there, so dropping those attributes turns every line blank. Every root
 // attribute except transport metadata travels to both symbols and inline icons, so a new root
-// presentation attribute (fill-rule, opacity, stroke-dasharray …) cannot be dropped silently.
+// presentation attribute (fill-rule, opacity, stroke-dasharray …) or state metadata such as
+// data-mirror cannot be dropped silently.
 const ROOT_META = new Set(['xmlns', 'viewBox', 'width', 'height', 'aria-hidden', 'focusable', 'id']);
 
 /** The root attributes that travel with an icon, in source order, minus transport metadata. */
@@ -71,7 +74,7 @@ function readIcon(name) {
     .replace(/\s*\n\s*/g, ' ')
     .trim();
   if (!body) throw new Error('build-icons: icons/' + name + '.svg draws nothing');
-  return { viewBox, paint, body };
+  return { viewBox, paint, mirror: /\sdata-mirror="true"/.test(open[0]), body };
 }
 
 /** Artwork the editor does not name itself (plugin commands): every other SVG in icons/. */
@@ -96,7 +99,8 @@ function render(names, extras) {
     table: names.filter((name) => name.indexOf('table-') === 0).length,
     sprite: 'icons/sprite.svg',
     names,
-    extra: extras
+    extra: extras,
+    mirror: icons.filter((icon) => icon.mirror).map((icon) => icon.name)
   }, null, 2) + '\n';
 
   // The inline map is the same markup the loader would have fetched, so an editor with no icon

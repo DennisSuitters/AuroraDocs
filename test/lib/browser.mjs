@@ -122,6 +122,30 @@ export async function openPage(browser, base, pathname, options = {}) {
   return { context, page, errors, failed };
 }
 
+/** Starts a server and browser for one standalone check, opens the page and returns close(). */
+export async function openStandalone(pathname, options = {}) {
+  const server = await startServer();
+  const browser = await launchBrowser();
+  let context;
+  const shutdown = async () => {
+    try { if (context) await context.close(); } finally {
+      try { await browser.close(); } finally { await server.close(); }
+    }
+  };
+  try {
+    const opened = await openPage(browser, server.base, pathname, options);
+    context = opened.context;
+    let closing = null;
+    return {
+      page: opened.page, errors: opened.errors, failed: opened.failed, base: server.base,
+      close: () => closing || (closing = shutdown())
+    };
+  } catch (err) {
+    await shutdown();
+    throw err;
+  }
+}
+
 /** A small PASS/FAIL counter with an exit-code-friendly summary. */
 export function createChecker() {
   let passed = 0;

@@ -54,6 +54,10 @@ const pageHtml = '<!doctype html><html lang="en"><head><meta charset="utf-8"><ti
   + '<script src="/plugins/text-to-speech/aurora-text-to-speech.min.js"></script>'
   + '<script src="/plugins/sign-off/aurora-sign-off.min.js"></script>'
   + '<script src="/plugins/table-of-authorities/aurora-table-of-authorities.min.js"></script>'
+  + '<script src="/plugins/dictation/aurora-dictation.min.js"></script>'
+  + '<script src="/plugins/data-table/aurora-data-table.min.js"></script>'
+  + '<script src="/plugins/image-annotate/aurora-image-annotate.min.js"></script>'
+  + '<script src="/plugins/audio-note/aurora-audio-note.min.js"></script>'
   + '</body></html>';
 
 const p = await browser.newPage({ viewport: { width: 1000, height: 700 } });
@@ -394,7 +398,8 @@ await p.evaluate(async () => {
     const ed = await AuroraDocs.create('#xb-new-tools', {
       id: 'xb-new-tools', iconPath: '/icons/', langPath: '/lang/', title: 'Cross browser tools',
       plugins: ['special-chars', 'tabs', 'document-index', 'table-of-figures', 'gallery', 'anchors', 'print-layout',
-        'watermark', 'qr-code', 'timeline', 'reading-time', 'text-to-speech', 'sign-off', 'table-of-authorities'],
+        'watermark', 'qr-code', 'timeline', 'reading-time', 'text-to-speech', 'sign-off', 'table-of-authorities',
+        'dictation', 'data-table', 'image-annotate', 'audio-note'],
       pluginOptions: { gallery: { index: 'plugins/media-library/content/index.json', items: [
         { id: 'teal', name: 'Teal', src: 'shape-teal.svg', alt: 'Teal alt', caption: 'Teal caption', width: 320, height: 200 }
       ] } },
@@ -456,6 +461,127 @@ await p.evaluate(async () => {
       && !/ad-reading-time/.test(newSaved.html) && !/ad-tts-panel/.test(newSaved.html),
     newSaved.html.slice(0, 600));
 
+  // The four newer plugins without microphone or speech hardware: APIs, commands, dialogs and
+  // document output must work on every engine. Dictation only opens its panel; Audio note uses
+  // an address instead of a microphone.
+  const contentTools = await p.evaluate(async () => {
+    const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+    const ed = window.edNew;
+    const caret = () => {
+      const para = ed.editable.querySelector('#end');
+      const r = document.createRange();
+      r.selectNodeContents(para);
+      r.collapse(false);
+      ed._setSelectionRange(r);
+    };
+    const dictation = ed.getPlugin('dictation');
+    const dataTable = ed.getPlugin('data-table');
+    const annotate = ed.getPlugin('image-annotate');
+    const audio = ed.getPlugin('audio-note');
+    const apis = {
+      dictation: ['open', 'close', 'supported', 'state', 'insert'].every((k) => typeof dictation[k] === 'function'),
+      dataTable: ['parseCSV', 'insert', 'toCSV', 'flatten'].every((k) => typeof dataTable[k] === 'function'),
+      annotate: ['parseLabels', 'build', 'insert', 'open'].every((k) => typeof annotate[k] === 'function'),
+      audio: ['open', 'insert', 'documentSize'].every((k) => typeof audio[k] === 'function'),
+      commands: ['dictate', 'dataTable', 'imageAnnotate', 'audioNote'].every((k) => ed.hasCommand(k))
+    };
+
+    caret();
+    const table = dataTable.insert('Name,Score\nAda,10\nGrace,20', { caption: 'Scores' });
+    const tableResult = {
+      built: !!table,
+      caption: table && table.querySelector('caption') ? table.querySelector('caption').textContent : '',
+      headers: table ? [...table.querySelectorAll('thead th')].map((c) => c.textContent) : [],
+      rows: table ? [...table.querySelectorAll('tbody tr')].map((tr) =>
+        [...tr.querySelectorAll('td')].map((td) => td.textContent).join('|')) : [],
+      csv: table ? dataTable.toCSV(table) : ''
+    };
+
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30">'
+      + '<rect width="40" height="30" fill="#4f46e5"/></svg>';
+    const imgSrc = 'data:image/svg+xml;base64,' + btoa(svg);
+    caret();
+    const figure = await annotate.insert({
+      src: imgSrc, alt: 'Cross image', labels: [{ x: 50, y: 50, text: 'Pin' }], caption: 'Cross caption'
+    });
+    const annotateResult = {
+      built: !!figure && figure.classList.contains('ad-annotate'),
+      png: !!(figure && /^data:image\/png;base64,/.test(figure.querySelector('img') ? figure.querySelector('img').getAttribute('src') : '')),
+      labels: figure ? [...figure.querySelectorAll('.ad-annotate-labels li')].map((li) => li.textContent) : [],
+      caption: figure && figure.querySelector('.ad-annotate-caption') ? figure.querySelector('.ad-annotate-caption').textContent : '',
+      opened: figure ? annotate.open(figure) : false
+    };
+    await sleep(80);
+    annotateResult.dialogOpen = !!document.querySelector('dialog[open]');
+    ed.closeModals();
+    for (let i = 0; i < 15 && document.querySelector('dialog[open]'); i++) await sleep(20);
+
+    caret();
+    const audioOpened = audio.open();
+    await sleep(80);
+    const audioDlg = document.querySelector('dialog[open]');
+    const audioInputs = audioDlg ? [...audioDlg.querySelectorAll('input[type="text"]')] : [];
+    const source = audioInputs.find((el) => /audio address/i.test(el.getAttribute('aria-label') || ''))
+      || audioInputs[audioInputs.length - 1];
+    const record = audioDlg ? [...audioDlg.querySelectorAll('button')]
+      .find((b) => /^Record$|^Stop$/.test((b.textContent || '').trim())) : null;
+    const recordVisible = !!(record && record.getBoundingClientRect().height > 0);
+    if (source) {
+      source.value = 'https://example.org/cross-note.mp3';
+      source.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    const primary = audioDlg ? audioDlg.querySelector('.aurora-primary') : null;
+    const insertDisabled = primary ? primary.disabled : true;
+    if (primary && !primary.disabled) primary.click();
+    for (let i = 0; i < 30 && document.querySelector('dialog[open]'); i++) await sleep(30);
+    const audioFigure = ed.editable.querySelector('figure.ad-audio-note');
+    const audioResult = {
+      opened: audioOpened && !!audioDlg,
+      recordVisible: recordVisible,
+      insertEnabled: !insertDisabled,
+      dialogClosed: !document.querySelector('dialog[open]'),
+      src: audioFigure && audioFigure.querySelector('audio') ? audioFigure.querySelector('audio').getAttribute('src') : ''
+    };
+
+    const dictationOpened = dictation.open();
+    await sleep(40);
+    const panel = document.querySelector('.ad-dictation-panel');
+    const panelRect = panel ? panel.getBoundingClientRect() : null;
+    const panelButtons = panel ? [...panel.querySelectorAll('button')].map((b) => (b.textContent || '').trim()) : [];
+    const dictationResult = {
+      opened: dictationOpened,
+      visible: !!(panel && panel.getClientRects().length && panelRect.width > 0 && panelRect.height > 0),
+      buttons: panelButtons,
+      closed: dictation.close() === false && !document.querySelector('.ad-dictation-panel')
+    };
+
+    return { apis, tableResult, annotateResult, audioResult, dictationResult };
+  });
+  check('the four newer plugin APIs and commands exist on this engine',
+    Object.values(contentTools.apis).every(Boolean), JSON.stringify(contentTools.apis));
+  check('data-table parses, inserts and exports CSV on this engine',
+    contentTools.tableResult.built && contentTools.tableResult.caption === 'Scores'
+      && JSON.stringify(contentTools.tableResult.headers) === JSON.stringify(['Name', 'Score'])
+      && JSON.stringify(contentTools.tableResult.rows) === JSON.stringify(['Ada|10', 'Grace|20'])
+      && contentTools.tableResult.csv === 'Name,Score\nAda,10\nGrace,20',
+    JSON.stringify(contentTools.tableResult));
+  check('image-annotate bakes a canvas PNG figure and opens its dialog on this engine',
+    contentTools.annotateResult.built && contentTools.annotateResult.png
+      && JSON.stringify(contentTools.annotateResult.labels) === JSON.stringify(['Pin'])
+      && contentTools.annotateResult.caption === 'Cross caption'
+      && contentTools.annotateResult.opened && contentTools.annotateResult.dialogOpen,
+    JSON.stringify(contentTools.annotateResult));
+  check('audio-note inserts a linked note from its dialog without a microphone on this engine',
+    contentTools.audioResult.opened && contentTools.audioResult.recordVisible
+      && contentTools.audioResult.insertEnabled && contentTools.audioResult.dialogClosed
+      && contentTools.audioResult.src === 'https://example.org/cross-note.mp3',
+    JSON.stringify(contentTools.audioResult));
+  check('dictation opens and closes its panel without a speech engine on this engine',
+    contentTools.dictationResult.opened && contentTools.dictationResult.visible
+      && contentTools.dictationResult.closed
+      && ['Start', 'Stop', 'Insert text', 'Close'].every((t) => contentTools.dictationResult.buttons.includes(t)),
+    JSON.stringify(contentTools.dictationResult));
+
   const modalSpecs = [
     ['special-chars', 'specialCharsTitle'],
     ['document-index', 'documentIndexTitle'],
@@ -466,9 +592,13 @@ await p.evaluate(async () => {
     ['qr-code', 'qrTitle'],
     ['timeline', 'timelineTitle'],
     ['sign-off', 'signOffTitle'],
-    ['table-of-authorities', 'toaTitle']
+    ['table-of-authorities', 'toaTitle'],
+    ['data-table', 'dataTableTitle'],
+    ['image-annotate', 'annotateTitle'],
+    ['audio-note', 'audioTitle']
   ];
   const dialogFails = [];
+  const panelFails = [];
   for (const width of [360, 1200]) {
     await p.setViewportSize({ width, height: width === 360 ? 640 : 800 });
     for (const [kind, titleKey] of modalSpecs) {
@@ -486,6 +616,11 @@ await p.evaluate(async () => {
         await sleep(50);
         const dlg = document.querySelector('dialog[open]');
         if (!dlg) return { error: 'no dialog opened' };
+        // Hidden file inputs are opacity:0/1px visually hidden, but WebKit still counts their
+        // intrinsic file-picker text in an ancestor's scrollWidth. Ignore them for the visual fit.
+        const hiddenFiles = [...dlg.querySelectorAll('.aurora-hidden-file')];
+        const hiddenDisplay = hiddenFiles.map((el) => el.style.display);
+        hiddenFiles.forEach((el) => { el.style.display = 'none'; });
         const box = dlg.querySelector('.aurora-dialog-box') || dlg;
         const rect = box.getBoundingClientRect();
         const body = dlg.querySelector('.aurora-dialog-body');
@@ -510,7 +645,7 @@ await p.evaluate(async () => {
         });
         const closes = [...dlg.querySelectorAll('.ab-close, .aurora-close')].filter(visible).length;
         const head = dlg.querySelector('.aurora-dialog-title, h1, h2, h3');
-        return {
+        const result = {
           title: head ? head.textContent.trim() : '',
           left: Math.round(rect.left), right: Math.round(rect.right), vw: window.innerWidth,
           boxOverflow: box.scrollWidth - box.clientWidth,
@@ -519,16 +654,49 @@ await p.evaluate(async () => {
           unlabeled, buttonsInside, closes,
           focusInside: dlg.contains(document.activeElement)
         };
+        hiddenFiles.forEach((el, i) => { el.style.display = hiddenDisplay[i]; });
+        return result;
       }, { kind, titleKey });
       const pass = !r.error && !!r.title && r.left >= -1 && r.right <= r.vw + 1
         && r.boxOverflow <= 1 && r.bodyOverflow <= 1 && r.footOverflow <= 1
         && r.unlabeled === 0 && r.buttonsInside && r.closes === 1 && r.focusInside;
       if (!pass) dialogFails.push({ width, kind, r });
     }
+
+    const panelFit = await p.evaluate(async () => {
+      const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+      const ed = window.edNew;
+      const api = ed.getPlugin('dictation');
+      api.close();
+      api.open();
+      await sleep(40);
+      const panel = document.querySelector('.ad-dictation-panel');
+      if (!panel) return { error: 'no panel' };
+      const rect = panel.getBoundingClientRect();
+      const buttons = [...panel.querySelectorAll('button')];
+      const inside = buttons.every((b) => {
+        const r = b.getBoundingClientRect();
+        return r.left >= -1 && r.right <= window.innerWidth + 1;
+      });
+      const out = {
+        left: Math.round(rect.left), right: Math.round(rect.right), vw: window.innerWidth,
+        overflow: panel.scrollWidth - panel.clientWidth,
+        buttonsInside: inside, buttons: buttons.length,
+        visible: rect.width > 0 && rect.height > 0
+      };
+      api.close();
+      return out;
+    });
+    if (panelFit.error || !panelFit.visible || panelFit.left < -1 || panelFit.right > panelFit.vw + 1
+      || panelFit.overflow > 1 || !panelFit.buttonsInside || panelFit.buttons !== 4) {
+      panelFails.push({ width, r: panelFit });
+    }
   }
   await p.evaluate(() => window.edNew.closeModals());
-  check('the ten authoring dialogs open and fit at 360 px and desktop width', dialogFails.length === 0,
-    JSON.stringify(dialogFails).slice(0, 1000));
+  check('the ' + modalSpecs.length + ' authoring dialogs open and fit at 360 px and desktop width',
+    dialogFails.length === 0, JSON.stringify(dialogFails).slice(0, 1000));
+  check('the dictation panel fits at 360 px and desktop width',
+    panelFails.length === 0, JSON.stringify(panelFails).slice(0, 1000));
 
   const printDoc = await p.evaluate(() => {
     const ed = window.edNew;

@@ -17,7 +17,8 @@
  *     <div class="ad-audio-transcript">Optional transcript</div>
  *   </figure>
  *
- * Options: none.
+ * Options (pluginOptions['audio-note']):
+ *   documentLimitBytes       warning threshold for the whole document HTML (default 3 MB)
  *
  * Public API (editor.getPlugin('audio-note')):
  *   supported()               true when getUserMedia and MediaRecorder exist
@@ -31,6 +32,7 @@
  *   edit(target?)             opens an existing .ad-audio-note for editing; returns true or false
  *   insert(dataUrl?, opts?)   inserts a figure at the caret; opts: { caption, transcript };
  *                             returns the figure or null
+ *   documentSize()            approximate document size: { bytes, audioBytes, limit, over }
  */
 (function (AuroraDocs) {
   'use strict';
@@ -40,6 +42,7 @@
   var MAX_TRANSCRIPT = 5000;
   var LIMIT_BYTES = Math.floor((MAX_DATA_URL - 128) * 3 / 4);
   var NEAR_LIMIT_BYTES = Math.floor(LIMIT_BYTES * 0.8);
+  var DEFAULT_DOCUMENT_LIMIT = 3 * 1024 * 1024;
 
   var strings = {
     en: {
@@ -71,7 +74,11 @@
       audioTooLong: 'The recording is too large to insert.',
       audioEmpty: 'Record a voice note first.',
       audioAdded: 'Audio note inserted.',
-      audioInvalid: 'That audio address is not allowed.'
+      audioInvalid: 'That audio address is not allowed.',
+      audioSizeLine: 'Audio in this document: {size} of {limit}.',
+      audioSizeNear: 'Audio in this document: {size}, near the {limit} warning limit.',
+      audioSizeOver: 'Audio in this document: {size}, over the {limit} warning limit. Use an audio address or a shorter recording.',
+      audioDocumentLarge: 'Audio note saved, but this document is about {size} and is over the {limit} size warning limit. Large data URLs can make autosave or browser storage fail.'
     },
     de: {
       audioNote: 'Audionotiz',
@@ -102,9 +109,36 @@
       audioTooLong: 'Die Aufnahme ist zu groß zum Einfügen.',
       audioEmpty: 'Bitte zuerst eine Sprachnotiz aufnehmen.',
       audioAdded: 'Audionotiz eingefügt.',
-      audioInvalid: 'Diese Audio-Adresse ist nicht erlaubt.'
+      audioInvalid: 'Diese Audio-Adresse ist nicht erlaubt.',
+      audioSizeLine: 'Audio in diesem Dokument: {size} von {limit}.',
+      audioSizeNear: 'Audio in diesem Dokument: {size}, nahe der Warnschwelle von {limit}.',
+      audioSizeOver: 'Audio in diesem Dokument: {size}, über der Warnschwelle von {limit}. Verwenden Sie eine Audio-Adresse oder eine kürzere Aufnahme.',
+      audioDocumentLarge: 'Audionotiz gespeichert, aber dieses Dokument ist etwa {size} groß und überschreitet die Größenschwelle von {limit}. Große Daten-URLs können automatisches Speichern oder Browserspeicher scheitern lassen.'
     }
   };
+
+  function byteLength(text) {
+    var value = String(text == null ? '' : text);
+    return typeof TextEncoder === 'function' ? new TextEncoder().encode(value).length : value.length;
+  }
+
+  function formatBytes(bytes) {
+    var n = Math.max(0, Number(bytes) || 0);
+    if (n >= 1024 * 1024) return (Math.round(n / (1024 * 1024) * 10) / 10) + ' MB';
+    if (n >= 1024) return Math.round(n / 1024) + ' KB';
+    return n + ' B';
+  }
+
+  function audioDataBytes(src) {
+    return /^data:audio\//i.test(String(src || '')) ? byteLength(src) : 0;
+  }
+
+  function readDocumentLimit(options) {
+    var opts = options && typeof options === 'object' ? options : {};
+    var value = Number(opts.documentLimitBytes);
+    if (!isFinite(value) || value <= 0) return DEFAULT_DOCUMENT_LIMIT;
+    return Math.floor(value);
+  }
 
   function clean(value, limit) {
     var out = String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
@@ -148,9 +182,10 @@
     displayName: 'Audio note',
     strings: strings,
 
-    init: function (ed) {
-      var t = function (key) { return ed.t(key); };
+    init: function (ed, options) {
+      var t = function (key, vars) { return ed.t(key, vars); };
       var kit = AuroraDocs.dialog;
+      var documentLimitBytes = readDocumentLimit(options);
       var stateName = 'idle';
       var lastError = 'audioFailed';
       var recordedDataUrl = null;
@@ -179,6 +214,8 @@
       var capturedBytes = 0;
       var lastReadyKey = 'audioReady';
       var limitReached = false;
+      var sizeEl = null;
+      var editingOldFigure = null;
 
       function formatTime(ms) {
         var total = Math.max(0, Math.floor(ms / 1000));
@@ -269,6 +306,42 @@
         recordedBytes = 0;
       }
 
+      function documentSize() {
+        var html = ed.editable ? String(ed.editable.innerHTML || '') : '';
+        var audioBytes = 0;
+        if (ed.editable) {
+          Array.prototype.forEach.call(ed.editable.querySelectorAll('audio'), function (audio) {
+            audioBytes += audioDataBytes(audio.getAttribute('src') || '');
+          });
+        }
+        var bytes = byteLength(html);
+        return { bytes: bytes, audioBytes: audioBytes, limit: documentLimitBytes, over: bytes > documentLimitBytes };
+      }
+
+      function estimateDocumentSize(src) {
+        var info = documentSize();
+        var oldSrc = editingOldFigure ? readFigure(editingOldFigure).src : '';
+        var audioBytes = Math.max(0, info.audioBytes - audioDataBytes(oldSrc)) + audioDataBytes(src);
+        var bytes = Math.max(0, info.bytes - info.audioBytes) + audioBytes;
+        return { bytes: bytes, audioBytes: audioBytes, limit: info.limit, over: bytes > info.limit };
+      }
+
+      function updateDocumentSize(src) {
+        if (!sizeEl) return;
+        var estimate = estimateDocumentSize(src);
+        if (!estimate.audioBytes) {
+          sizeEl.hidden = true;
+          sizeEl.textContent = '';
+          sizeEl.removeAttribute('data-state');
+          return;
+        }
+        var near = !estimate.over && estimate.bytes >= estimate.limit * 0.8;
+        var vars = { size: formatBytes(estimate.bytes), limit: formatBytes(estimate.limit) };
+        sizeEl.hidden = false;
+        sizeEl.setAttribute('data-state', estimate.over ? 'over' : near ? 'near' : 'ok');
+        sizeEl.textContent = t(estimate.over ? 'audioSizeOver' : near ? 'audioSizeNear' : 'audioSizeLine', vars);
+      }
+
       function updateUI() {
         var recording = stateName === 'recording';
         var src = currentSource();
@@ -302,6 +375,7 @@
             previewEl.hidden = true;
           }
         }
+        updateDocumentSize(src);
       }
 
       function setState(name, errorKey) {
@@ -532,17 +606,30 @@
         return figure;
       }
 
+      function warnIfDocumentLarge(figure) {
+        var audio = figure && figure.querySelector('audio');
+        if (!audio || !/^data:audio\//i.test(audio.getAttribute('src') || '')) return;
+        var info = documentSize();
+        if (!info.over) return;
+        ed.notify(t('audioDocumentLarge', {
+          size: formatBytes(info.bytes),
+          limit: formatBytes(info.limit)
+        }), 'error', 6000);
+      }
+
       function place(figure, oldFigure) {
         if (oldFigure && findNote(oldFigure) === oldFigure && ed.editable.contains(oldFigure)) {
           if (ed._pushHistory) ed._pushHistory();
           oldFigure.parentNode.replaceChild(figure, oldFigure);
           ed.afterEdit();
           ed.notify(t('audioUpdated'), 'ok', 1500);
+          warnIfDocumentLarge(figure);
           return figure;
         }
         if (ed._restoreRange) ed._restoreRange();
         ed.insertNode(figure);
         ed.notify(t('audioAdded'), 'ok', 1500);
+        warnIfDocumentLarge(figure);
         return figure;
       }
 
@@ -569,10 +656,12 @@
         lastError = 'audioFailed';
         stateName = 'idle';
         lastReadyKey = 'audioReady';
+        editingOldFigure = null;
         if (sourceEl) sourceEl.value = '';
         if (fileEl) fileEl.value = '';
         recordBtn = null;
         statusEl = null;
+        sizeEl = null;
         insertBtn = null;
         clearBtn = null;
         previewEl = null;
@@ -617,6 +706,7 @@
 
       ed.registerModal('audio-note', function (dlg, opts) {
         var oldFigure = opts && opts.figure ? findNote(opts.figure) : null;
+        editingOldFigure = oldFigure;
         var initial = oldFigure ? readFigure(oldFigure) : null;
         lastReadyKey = initial ? '' : 'audioReady';
         stateName = initial ? 'ready' : 'idle';
@@ -625,6 +715,12 @@
         statusEl.className = 'aurora-field-hint ad-audio-status';
         statusEl.setAttribute('role', 'status');
         dlg.body.appendChild(statusEl);
+
+        sizeEl = document.createElement('p');
+        sizeEl.className = 'aurora-field-hint ad-audio-size';
+        sizeEl.setAttribute('aria-live', 'polite');
+        sizeEl.hidden = true;
+        dlg.body.appendChild(sizeEl);
 
         var row = document.createElement('div');
         row.className = 'aurora-field-row';
@@ -737,7 +833,8 @@
         open: open,
         close: close,
         edit: edit,
-        insert: insert
+        insert: insert,
+        documentSize: documentSize
       };
     }
   });

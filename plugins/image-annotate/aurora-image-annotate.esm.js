@@ -52,7 +52,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       annotateTitle: 'Annotate image',
       annotateEditTitle: 'Edit image annotations',
       annotateSrc: 'Image address',
-      annotateSrcHint: 'Use an image address, a relative path or a data URL. Remote images must allow CORS.',
+      annotateSrcHint: 'Upload a local image, choose one with Files, or enter an image address, a relative path or a data URL. Remote images must allow CORS.',
       annotateAlt: 'Alternative text',
       annotateAltHint: 'Say what the picture shows for readers who cannot see it.',
       annotateLabels: 'Labels',
@@ -80,7 +80,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       annotateTitle: 'Bild beschriften',
       annotateEditTitle: 'Bildbeschriftungen bearbeiten',
       annotateSrc: 'Bildadresse',
-      annotateSrcHint: 'Verwenden Sie eine Bildadresse, einen relativen Pfad oder eine Daten-URL. Bilder von anderen Servern müssen CORS erlauben.',
+      annotateSrcHint: 'Laden Sie ein lokales Bild hoch, wählen Sie eines über die Schaltfläche „Dateien“ oder geben Sie eine Bildadresse, einen relativen Pfad oder eine Daten-URL ein. Bilder von anderen Servern müssen CORS erlauben.',
       annotateAlt: 'Alternativtext',
       annotateAltHint: 'Beschreiben Sie, was das Bild zeigt, für Leser, die es nicht sehen können.',
       annotateLabels: 'Beschriftungen',
@@ -394,6 +394,33 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         }
         var src = kit.input('text', initial.src, { 'aria-label': t('annotateSrc'), placeholder: 'https://…' });
         var alt = kit.input('text', initial.alt, { 'aria-label': t('annotateAlt') });
+        function applyPickedSource(url, asset) {
+          var value = D.trim(url);
+          if (!value) return;
+          src.value = value;
+          if (!D.trim(alt.value) && asset && typeof asset === 'object') {
+            var pickedAlt = D.clean(asset.alt || asset.title || '', 500);
+            if (pickedAlt) alt.value = pickedAlt;
+          }
+          clearTimeout(previewTimer);
+          loadPreview();
+        }
+        var sourceRow = document.createElement('div');
+        sourceRow.className = 'aurora-field-row';
+        sourceRow.appendChild(src);
+        sourceRow.appendChild(ed.fileUploadButton('image', function (url, asset) {
+          applyPickedSource(url, asset);
+        }));
+        var filesBtn = document.createElement('button');
+        filesBtn.type = 'button';
+        filesBtn.textContent = t('files');
+        filesBtn.addEventListener('click', function () {
+          ed.openFileManager({
+            mode: 'image',
+            onPick: function (url, asset) { applyPickedSource(url, asset); }
+          });
+        });
+        sourceRow.appendChild(filesBtn);
         var labels = document.createElement('textarea');
         labels.rows = 4;
         labels.setAttribute('aria-label', t('annotateLabels'));
@@ -423,7 +450,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         liveEl.setAttribute('aria-atomic', 'true');
         liveEl.setAttribute('style', 'position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0;');
 
-        api.body.appendChild(kit.field(t('annotateSrc'), src));
+        api.body.appendChild(kit.field(t('annotateSrc'), sourceRow));
         api.body.appendChild(kit.hint(t('annotateSrcHint')));
         api.body.appendChild(kit.field(t('annotateAlt'), alt));
         api.body.appendChild(kit.hint(t('annotateAltHint')));

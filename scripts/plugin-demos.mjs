@@ -416,23 +416,26 @@ export const DEMOS = {
     interact: 'dictate',
   },
   'data-table': {
-    html: '<h2>Data tables</h2><p>Open the Data table dialog to paste CSV or JSON, or choose a file. ' +
-      'A double-click on an inserted table opens it for editing. ' +
-      'Tables with merged cells, rich content or extra formatting or attributes are left in place and ' +
-      'refused for flat editing so no content is lost.</p>' +
+    html:       '<h2>Data tables</h2><p>Open the Data table dialog to paste CSV or JSON, or choose a file. ' +
+      'A double-click on an inserted table opens it for editing. Tables with merged cells, rich ' +
+      'content or extra formatting open a fallback dialog where you can copy the rows as CSV or ' +
+      'replace the table with a plain one. The original stays in place unless you choose to replace it.</p>' +
       '<table class="ad-data-table"><caption>Quarterly totals</caption>' +
       '<thead><tr><th scope="col">Quarter</th><th scope="col">Total</th></tr></thead>' +
       '<tbody><tr><td>Q1</td><td>120</td></tr><tr><td>Q2</td><td>140</td></tr></tbody></table>',
     interact: 'dataTable',
   },
   'image-annotate': {
-    html: '<h2>Image annotations</h2><p>Open the dialog to add numbered pins to a picture. Click the ' +
-      'preview to add a pin or drag it to a new place, focus a pin and use the arrow keys to move it ' +
-      '(Shift moves 5%), press Delete to remove it, or edit the label list. Remote images must allow ' +
-      'CORS. Double-click the sample below to edit its pins.</p>' +
-      '<figure class="ad-annotate"><img class="ad-annotate-img" src="content/annotated-sample.svg" ' +
-      'alt="The AuroraDocs logo" width="96" height="96">' +
-      '<figcaption><span class="ad-annotate-source" aria-hidden="true" style="display:none;">' +
+    html:       '<h2>Image annotations</h2><p>Open the dialog to add numbered pins to a picture. Enter an ' +
+      'image address or data URL, upload a local image, or choose one with Files when AuroraFM is ' +
+      'loaded. Click the preview to add a pin or drag it to a new place, focus a pin and use the ' +
+      'arrow keys to move it (Shift moves 5%), press Delete to remove it, or edit the label list. ' +
+      'Remote images must allow CORS. Double-click the sample below to edit its pins.</p>' +
+      '<figure class="ad-annotate" style="margin:12px 0;"><img class="ad-annotate-img" '
+      + 'src="content/annotated-sample.svg" alt="The AuroraDocs logo" width="96" height="96" '
+      + 'style="display:block;max-width:100%;height:auto;">' +
+      '<figcaption style="margin-top:6px;font-size:13px;">'
+      + '<span class="ad-annotate-source" aria-hidden="true" style="display:none;">' +
       '../../favicon.svg</span><span class="ad-annotate-geometry" aria-hidden="true" ' +
       'style="display:none;">50,50</span>' +
       '<span class="ad-annotate-caption">A sample annotation. Double-click it to edit its pins.</span>' +
@@ -440,10 +443,10 @@ export const DEMOS = {
     interact: 'imageAnnotate',
   },
   'audio-note': {
-    html: '<h2>Audio notes</h2><p>Open the Audio note dialog to record a short voice note, or paste an ' +
-      'audio address or choose a file. A live timer and size warning help keep the recording short; ' +
-      'capture stops automatically at the size limit. Double-click the sample below to edit it and ' +
-      'replace its source with a new address or file.</p>' +
+    html:       '<h2>Audio notes</h2><p>Open the Audio note dialog to record a short voice note, or paste an ' +
+      'audio address or choose a file. A live timer, size line and document-size warning help keep ' +
+      'recordings small; capture stops automatically at the size limit. Double-click the sample ' +
+      'below to edit it and replace its source with a new address or file.</p>' +
       '<figure class="ad-audio-note"><audio controls src="../media-files/content/tone.wav">' +
       '</audio><figcaption>Sample note. Double-click to edit and replace its source.</figcaption>' +
       '</figure>',

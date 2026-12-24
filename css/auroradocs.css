@@ -28,6 +28,10 @@
   --aurora-code-bg: #0f172a;
   --aurora-code-fg: #e2e8f0;
   --aurora-highlight: #fde68a;
+  --aurora-diff-add-bg: #dcfce7;
+  --aurora-diff-add-fg: #14532d;
+  --aurora-diff-del-bg: #fee2e2;
+  --aurora-diff-del-fg: #7f1d1d;
   --aurora-radius: 6px;
   --aurora-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --aurora-icon-size: 18px;
@@ -58,6 +62,10 @@
   --aurora-btn-active: #3f4858;
   --aurora-status-bg: #20242c;
   --aurora-highlight: #854d0e;
+  --aurora-diff-add-bg: #14351f;
+  --aurora-diff-add-fg: #b7f7c8;
+  --aurora-diff-del-bg: #421b1b;
+  --aurora-diff-del-fg: #ffc7c7;
 }
 
 /* Built-in high-contrast theme: pure black on white, hard borders. */
@@ -74,6 +82,10 @@
   --aurora-code-bg: #000000;
   --aurora-code-fg: #ffffff;
   --aurora-highlight: #ffe600;
+  --aurora-diff-add-bg: #e6ffe6;
+  --aurora-diff-add-fg: #000000;
+  --aurora-diff-del-bg: #ffe6e6;
+  --aurora-diff-del-fg: #000000;
 }
 
 /* Custom theme: colours come from options.cssVars (set inline on the root). */
@@ -1180,7 +1192,7 @@ code { overflow-wrap: anywhere; }
 .aurora-md-ref-out pre, .aurora-md-ref-out code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .aurora-md-ref { table-layout: fixed; }
 
-.aurora-hidden-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.aurora-hidden-file { position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip-path: inset(50%); pointer-events: none; }
 .aurora-fm-host { height: min(660px, 84vh); min-height: 320px; width: 100%; }
 
 .aurora-dragging { cursor: grabbing; }
@@ -1632,8 +1644,8 @@ code { overflow-wrap: anywhere; }
 }
 .aurora-rev-diff-head { font-weight: 600; }
 .aurora-rev-diff-body { overflow: auto; line-height: 1.6; white-space: normal; }
-.aurora-rev-diff-body ins { background: #dcfce7; color: #14532d; text-decoration: none; }
-.aurora-rev-diff-body del { background: #fee2e2; color: #7f1d1d; text-decoration: line-through; }
+.aurora-rev-diff-body ins { background: var(--aurora-diff-add-bg, #dcfce7); color: var(--aurora-diff-add-fg, #14532d); text-decoration: none; }
+.aurora-rev-diff-body del { background: var(--aurora-diff-del-bg, #fee2e2); color: var(--aurora-diff-del-fg, #7f1d1d); text-decoration: line-through; }
 .aurora-rev-diff .aurora-popover-item { align-self: flex-end; }
 
 /* Blocks (snippets): the picker, and a locked block that is one unit. */

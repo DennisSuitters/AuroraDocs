@@ -6410,9 +6410,6 @@
     return String(name).replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
   }
 
-  // Left-to-right action icons that point the other way in a right-to-left editor or page.
-  var MIRROR_ICONS = { undo: true, redo: true, indent: true, outdent: true };
-
   P._iconNode = function (name) {
     var url = iconKey(name);
     var svg = cleanSVG(this._icons[url]);
@@ -6423,7 +6420,7 @@
       var el = tpl.content.querySelector('svg');
       if (el) {
         el.setAttribute('focusable', 'false');
-        if (MIRROR_ICONS[url]) el.setAttribute('data-mirror', 'true');
+        if (el.getAttribute('data-mirror') === 'true') el.setAttribute('data-mirror', 'true');
         span.appendChild(document.importNode(el, true));
         return span;
       }
@@ -7862,8 +7859,14 @@
       }
       btn.addEventListener('mousedown', function (e) { e.preventDefault(); }); // keep the selection
       btn.addEventListener('click', function (e) {
+        var modalsBefore = self._modals ? self._modals.length : 0;
+        var popBefore = self._openPopover;
         self._runCommand(cmd, btn);
-        if (e.detail === 0) self._returnToolbarFocus();
+        // A keyboard click returns focus to the text only when the command left no dialog or
+        // popover open. Checking after the timeout let a quickly closed dialog lose focus later.
+        var openedModal = (self._modals ? self._modals.length : 0) !== modalsBefore;
+        var openedPopover = self._openPopover !== popBefore;
+        if (e.detail === 0 && !openedModal && !openedPopover) self._returnToolbarFocus();
       });
       return btn;
     }
@@ -8378,6 +8381,10 @@
       this.notify(this.t('notInCodeView'), 'error');
       return;
     }
+    // Remember the control before restoring the caret: _restoreRange focuses the editable, and
+    // a dialog opened by this command should return focus to the control that started it.
+    var prevTrigger = this._commandTrigger;
+    if (btn && btn.nodeType === 1 && btn !== this.editable) this._commandTrigger = btn;
     this._restoreRange();
     // A command that only has a popover (such as Emoji) opens it, anchored to the button that
     // triggered it. Without this, choosing it from a menu did nothing.
@@ -8386,6 +8393,7 @@
       var content = cmd.popover.call(cmd, this, anchor);
       if (content) this._openPopover_(anchor, content, cmd);
       this._updateButtonStates();
+      this._commandTrigger = prevTrigger;
       return;
     }
     try {
@@ -8394,6 +8402,8 @@
       console.error('AuroraDocs command "' + cmd.name + '" failed:', err);
       this._flashCommandError(btn);
       this.notify(String(err && err.message || err), 'error');
+    } finally {
+      this._commandTrigger = prevTrigger;
     }
     this._updateButtonStates();
     // A phone folds its fullscreen toolbar again once the command has run.
@@ -9637,6 +9647,25 @@
   var global = window;
   var seq = 0;   // unique ids across editors on one page, for titles and AuroraBox templates
 
+  /** The control that opened the dialog, if it is still a useful focus target. */
+  function activeOpener(self) {
+    var a = self && self._commandTrigger && self._commandTrigger.isConnected
+      ? self._commandTrigger : document.activeElement;
+    if (!a || a.nodeType !== 1 || a === document.body || a === document.documentElement) return null;
+    if (a.closest && a.closest('dialog[open], .aurorabox')) return null;
+    return a;
+  }
+  function restoreFocus(self, opener) {
+    try {
+      if (opener && opener.isConnected && typeof opener.focus === 'function'
+          && opener.getClientRects().length) {
+        opener.focus({ preventScroll: true });
+        if (document.activeElement === opener) return;
+      }
+    } catch (e) { /* fall back to the editor */ }
+    if (self.editable && !self._destroyed) self.editable.focus({ preventScroll: true });
+  }
+
   /** Which engine a dialog uses: 'aurorabox' when AuroraBox is loaded and not forced off. */
   function useAuroraBox(self, dcfg) {
     var engine = (dcfg && dcfg.engine) || (self.options.dialog && self.options.dialog.engine) || 'auto';
@@ -9714,6 +9743,7 @@
   /** Native engine: a <dialog> under document.body, opened with showModal(). */
   P._openNativeModal = function (type, opts, builder, dcfg) {
     var self = this;
+    var opener = activeOpener(self);
     var saved = this._currentRange();
     // Dialogs live under document.body, outside the editor root, so they carry the
     // editor's theme class themselves; otherwise the theme variables are undefined.
@@ -9738,7 +9768,7 @@
     builder.call(this, api, opts);
     var fieldObserver = markDialogFields(body);
     document.body.appendChild(dlg.dlg);
-    this._modals.push({ kind: 'native', dlg: dlg.dlg, close: api.close, range: saved ? saved.cloneRange() : null, opts: opts, fieldObserver: fieldObserver });
+    this._modals.push({ kind: 'native', dlg: dlg.dlg, close: api.close, range: saved ? saved.cloneRange() : null, opts: opts, fieldObserver: fieldObserver, opener: opener });
     if (this._toastModalHold) this._toastModalHold();
     dlg.dlg.showModal();
     var focusTarget = body.querySelector('input,select,textarea,button');
@@ -9756,11 +9786,12 @@
   P._openModalInAuroraBox = function (type, opts, builder, dcfg) {
     var self = this;
     var AB = global.AuroraBox;
+    var opener = activeOpener(self);
     var saved = this._currentRange();
     var shellId = this.ns + '-abmodal-' + (++seq);
     var shell = buildShell(this, type, opts, dcfg, 'div', { id: shellId, role: 'dialog', 'aria-modal': 'true' });
     var dlg = shell.dlg, body = shell.body, foot = shell.foot;
-    var entry = { kind: 'box', dlg: dlg, levelDlg: null, close: null, range: saved ? saved.cloneRange() : null, opts: opts, opened: false, done: false };
+    var entry = { kind: 'box', dlg: dlg, levelDlg: null, close: null, range: saved ? saved.cloneRange() : null, opts: opts, opened: false, done: false, opener: opener };
     var result;
     // AuroraBox writes its deep-link hash for inline panels (its current build does not
     // honour hash: '' for inline opens), so the page's own hash is remembered and restored.
@@ -9786,7 +9817,7 @@
       if (self._toastModalHold) self._toastModalHold();
       if (entry.range) self._savedRange = entry.range;
       if (opts && typeof opts.onClose === 'function') opts.onClose.call(self, result);
-      if (self.editable && !self._destroyed) self.editable.focus({ preventScroll: true });
+      restoreFocus(self, entry.opener);
     }
     // AuroraBox v1.2 stacks dialogs — one <dialog> element per stack level — and
     // dispatches aurorabox:closed on the dialog element that closed, AFTER emptying
@@ -9889,16 +9920,22 @@
   P._removeModal = function (dlg) {
     if (dlg) dlg._finished = true;
     var idx = -1;
+    var opener = null;
+    var removed = false;
     for (var i = 0; i < this._modals.length; i++) if (this._modals[i].dlg === dlg) idx = i;
     if (idx >= 0) {
       var entry = this._modals.splice(idx, 1)[0];
+      removed = true;
+      opener = entry.opener;
       if (this._toastModalHold) this._toastModalHold();
       if (entry.fieldObserver) { entry.fieldObserver.disconnect(); entry.fieldObserver = null; }
       if (entry.range) this._savedRange = entry.range;
       if (entry.opts && typeof entry.opts.onClose === 'function') entry.opts.onClose.call(this, dlg._result);
     }
     if (dlg && dlg.parentNode) dlg.parentNode.removeChild(dlg);
-    if (this.editable && !this._destroyed) this.editable.focus({ preventScroll: true });
+    // dlg.close() can fire the native close event after _removeModal has already torn this
+    // dialog down; only the call that owned the entry may move focus.
+    if (removed) restoreFocus(this, opener);
   };
 
   P.closeModals = function () {

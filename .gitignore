@@ -32,6 +32,7 @@ revisions/*.sqlite-journal
 /plugin-guide.html
 /plugin-reference.html
 /examples.html
+/icons.html
 /save.html
 /frameworks.html
 /a11y.html

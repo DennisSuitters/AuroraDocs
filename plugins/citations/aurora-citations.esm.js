@@ -38,8 +38,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  * (the editor id when set, else the page path) in the versioned shape `{ v: 1, entries: ... }`.
  * The earlier flat object shape still loads. Loaded data is validated and capped, unknown versions
  * are ignored, and storage failures (including a full quota) are ignored, so a reload still
- * exports full metadata without breaking editing. To clear the saved metadata, remove that
- * localStorage key (`auroradocs:citations:<document key>`) from the browser storage.
+ * exports full metadata without breaking editing. The dialog's **Clear saved metadata** button
+ * and `clearSavedMetadata()` remove that localStorage key and the in-memory metadata, so exports
+ * fall back to parsing the cited source text. The citations in the document stay unchanged.
  *
  * Options:
  *   heading: null           heading above the list (default: the translated "References")
@@ -62,6 +63,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  *   importMany(text, locator) parses and cites all sources; returns the count
  *   exportBibTeX()           the cited sources as BibTeX text
  *   exportRIS()              the cited sources as RIS text
+ *   clearSavedMetadata()     removes saved and in-memory metadata; returns the entry count cleared
  *   rebuild()                rebuilds numbering and the reference list
  */
 (function (AuroraDocs) {
@@ -97,7 +99,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       citationCopiedBib: 'BibTeX copied.',
       citationCopiedRis: 'RIS copied.',
       citationNoSources: 'There are no sources to export yet.',
-      citationCopyFailed: 'Could not copy the sources.'
+      citationCopyFailed: 'Could not copy the sources.',
+      citationClearSaved: 'Clear saved metadata',
+      citationClearSavedDone: 'Saved citation metadata cleared.',
+      citationClearFailed: 'Saved citation metadata could not be cleared.'
     },
     de: {
       citations: 'Quellenangabe', citationsTitle: 'Quellenangaben',
@@ -128,7 +133,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       citationCopiedBib: 'BibTeX kopiert.',
       citationCopiedRis: 'RIS kopiert.',
       citationNoSources: 'Es gibt noch keine Quellen zum Exportieren.',
-      citationCopyFailed: 'Die Quellen konnten nicht kopiert werden.'
+      citationCopyFailed: 'Die Quellen konnten nicht kopiert werden.',
+      citationClearSaved: 'Gespeicherte Metadaten löschen',
+      citationClearSavedDone: 'Gespeicherte Quellenmetadaten gelöscht.',
+      citationClearFailed: 'Gespeicherte Quellenmetadaten konnten nicht gelöscht werden.'
     }
   };
 
@@ -230,6 +238,25 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       }
 
       var metaBySource = loadMeta();
+
+      /** True when this document has a saved metadata value, including one loadMeta() ignored. */
+      function hasSavedMetadata() {
+        try {
+          return !!(window.localStorage && window.localStorage.getItem(storageKey()));
+        } catch (e) {
+          return false;
+        }
+      }
+
+      /** Removes the saved metadata key and drops the in-memory map; citations themselves stay. */
+      function clearSavedMetadata() {
+        var count = Object.keys(metaBySource).length;
+        metaBySource = {};
+        try {
+          if (window.localStorage) window.localStorage.removeItem(storageKey());
+        } catch (e) { /* storage is optional; clearing memory still works */ }
+        return count;
+      }
 
       function remember(source, record) {
         if (source) {
@@ -863,6 +890,36 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         bulkNote.className = 'aurora-hint';
         bulkNote.setAttribute('role', 'status');
         bulk.appendChild(bulkNote);
+        var clearSaved = null;
+        var clearNote = null;
+        if (hasSavedMetadata() || Object.keys(metaBySource).length) {
+          var metaRow = document.createElement('div');
+          metaRow.className = 'aurora-field-row ad-citation-meta';
+          metaRow.setAttribute('style', 'flex-wrap:wrap;align-items:center;');
+          clearSaved = kit.button('secondary', t('citationClearSaved'));
+          clearNote = document.createElement('p');
+          clearNote.className = 'aurora-hint';
+          clearNote.setAttribute('role', 'status');
+          metaRow.appendChild(clearSaved);
+          metaRow.appendChild(clearNote);
+          bulk.appendChild(metaRow);
+          clearSaved.addEventListener('click', function () {
+            clearSavedMetadata();
+            var stillSaved = false;
+            try {
+              stillSaved = !!(window.localStorage && window.localStorage.getItem(storageKey()));
+            } catch (e) {
+              stillSaved = true;
+            }
+            if (stillSaved) {
+              clearNote.textContent = t('citationClearFailed');
+            } else {
+              clearNote.textContent = t('citationClearSavedDone');
+              clearSaved.disabled = true;
+              clearSaved.hidden = true;
+            }
+          });
+        }
         dlg.body.appendChild(bulk);
 
         function importBulk(text) {
@@ -987,6 +1044,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         importMany: importMany,
         exportBibTeX: exportBibTeX,
         exportRIS: exportRIS,
+        clearSavedMetadata: clearSavedMetadata,
         rebuild: rebuild
       };
     }

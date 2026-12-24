@@ -280,6 +280,84 @@ try {
     hostile.hasForm && hostile.linkTabindex === '-1' && hostile.buttonDisabled === true,
     JSON.stringify(hostile));
 
+  // 3b. Compare panel and diff highlights follow the light, dark and high-contrast themes.
+  const themeColors = await page.evaluate(async () => {
+    const ed = window.__ed;
+    const rev = ed.getPlugin('revisions');
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const rgb = (value) => {
+      const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/.exec(value || '');
+      return m ? { r: +m[1], g: +m[2], b: +m[3], a: m[4] === undefined ? 1 : +m[4] } : null;
+    };
+    const lum = (c) => {
+      const channel = (v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); };
+      return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b);
+    };
+    const contrast = (fg, bg) => {
+      const a = rgb(fg), b = rgb(bg);
+      if (!a || !b) return 0;
+      const la = lum(a), lb = lum(b);
+      return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    };
+    const out = {};
+    for (const theme of ['light', 'dark', 'hc']) {
+      ed.setTheme(theme);
+      await wait(40);
+      ed.setHTML('<p>Hello old world</p>');
+      const snap = rev.snapshot('theme-' + theme);
+      ed.setHTML('<p>Hello new world</p>');
+      await rev.compare(snap.id, 'current');
+      const panel = ed.root.querySelector('.aurora-rev-diff');
+      const col = panel && panel.querySelector('.aurora-rev-side-col');
+      const sideIns = panel && panel.querySelector('.aurora-rev-side-body ins');
+      const sideDel = panel && panel.querySelector('.aurora-rev-side-body del');
+      const bodyIns = panel && panel.querySelector('.aurora-rev-diff-body ins');
+      const bodyDel = panel && panel.querySelector('.aurora-rev-diff-body del');
+      const rootStyle = getComputedStyle(ed.root);
+      const colStyle = col ? getComputedStyle(col) : null;
+      const pick = (el) => {
+        if (!el) return null;
+        const cs = getComputedStyle(el);
+        return { bg: cs.backgroundColor, fg: cs.color };
+      };
+      const sideInsStyle = pick(sideIns), sideDelStyle = pick(sideDel);
+      const bodyInsStyle = pick(bodyIns), bodyDelStyle = pick(bodyDel);
+      out[theme] = {
+        rootClass: ed.root.className,
+        rootBg: rootStyle.backgroundColor, rootBorder: rootStyle.borderTopColor,
+        colBg: colStyle && colStyle.backgroundColor, colFg: colStyle && colStyle.color,
+        colBorder: colStyle && colStyle.borderTopColor,
+        colContrast: colStyle ? contrast(colStyle.color, colStyle.backgroundColor) : 0,
+        sideIns: sideInsStyle, sideDel: sideDelStyle,
+        sideInsContrast: sideInsStyle ? contrast(sideInsStyle.fg, sideInsStyle.bg) : 0,
+        sideDelContrast: sideDelStyle ? contrast(sideDelStyle.fg, sideDelStyle.bg) : 0,
+        bodyIns: bodyInsStyle, bodyDel: bodyDelStyle,
+        bodyInsContrast: bodyInsStyle ? contrast(bodyInsStyle.fg, bodyInsStyle.bg) : 0,
+        bodyDelContrast: bodyDelStyle ? contrast(bodyDelStyle.fg, bodyDelStyle.bg) : 0
+      };
+    }
+    ed.setTheme('light');
+    return out;
+  });
+  const themeNames = ['light', 'dark', 'hc'];
+  check('the compare panel and diff highlights use theme colours with readable contrast',
+    themeNames.every((name) => {
+      const t = themeColors[name];
+      return t && t.colBg === t.rootBg && t.colBorder === t.rootBorder
+        && t.colContrast >= 4.5 && t.sideInsContrast >= 4.5 && t.sideDelContrast >= 4.5
+        && t.bodyInsContrast >= 4.5 && t.bodyDelContrast >= 4.5
+        && t.sideIns && t.sideDel && t.bodyIns && t.bodyDel;
+    }),
+    JSON.stringify(themeColors));
+  check('the compare panel changes colours in dark and high-contrast themes',
+    themeColors.dark.colBg !== themeColors.light.colBg
+      && themeColors.dark.colFg !== themeColors.light.colFg
+      && /aurora-theme-hc/.test(themeColors.hc.rootClass || '')
+      && themeColors.hc.colBg !== themeColors.dark.colBg
+      && themeColors.hc.sideIns.bg !== themeColors.light.sideIns.bg
+      && themeColors.hc.sideIns.fg !== themeColors.dark.sideIns.fg,
+    JSON.stringify({ light: themeColors.light, dark: themeColors.dark, hc: themeColors.hc }));
+
   // 4. Two editors own separate compare panels; Escape and Close keep the right focus.
   const multi = await page.evaluate(async () => {
     Array.from(document.querySelectorAll('.aurora-rev-diff')).forEach(function (p) { p.parentNode.removeChild(p); });

@@ -126,6 +126,9 @@ function lastmodDates() {
     .filter((file) => file.endsWith('.html')).map((file) => 'examples/' + file)));
   add('search.html', markdown.concat(['scripts/docs-pages.mjs']));
   add('builder.html', ['scripts/build-builder.mjs']);
+  const iconFiles = readdirSync(join(ROOT, 'icons'))
+    .filter((file) => file.endsWith('.svg')).map((file) => 'icons/' + file);
+  add('icons.html', ['icons/names.json'].concat(iconFiles));
   let date = '';
   for (const line of log.split('\n')) {
     if (line.startsWith('@')) { date = line.slice(1).trim(); continue; }
@@ -164,8 +167,8 @@ function writeHostFiles(pages) {
  * output just as much as the one it imports by name.
  */
 function buildInputs() {
-  // `plugins/manifest.json` and everything under docs/, examples/, plugins/ and scripts/ comes from
-  // the walk.
+  // `plugins/manifest.json`, `icons/names.json` and everything under docs/, examples/, icons/,
+  // plugins/ and scripts/ comes from the walk.
   const files = ['README.md', 'CHANGELOG.md', 'SECURITY-NOTES.md', 'index.html', 'package.json',
     'build-docs.mjs'];
   const walk = (rel) => {
@@ -176,7 +179,7 @@ function buildInputs() {
       else if (!/^plugins\/[^/]+\/index\.html$/.test(child)) files.push(child);
     }
   };
-  for (const dir of ['docs', 'examples', 'plugins', 'scripts']) walk(dir);
+  for (const dir of ['docs', 'examples', 'icons', 'plugins', 'scripts']) walk(dir);
   return files;
 }
 
@@ -194,7 +197,7 @@ function inputDigest() {
     const stat = statSync(join(ROOT, file));
     newest = Math.max(newest, stat.mtimeMs);
     hash.update(file + '\0' + stat.size + '\0');
-    if (/\.(?:md|html|json|mjs)$/.test(file)) hash.update(readFileSync(join(ROOT, file)));
+    if (/\.(?:md|html|json|mjs|svg)$/.test(file)) hash.update(readFileSync(join(ROOT, file)));
     hash.update('\0');
   }
   return { digest: hash.digest('hex'), newest };
@@ -708,6 +711,42 @@ writePage('examples.html', {
     '</style>'
 });
 
+/* ---------- the icon gallery ---------- */
+
+// The manifest and the SVG files are the source of truth: every icon ships, and the gallery shows
+// each one with its owner and mirror metadata straight from icons/names.json.
+const iconManifest = JSON.parse(readFileSync(join(ROOT, 'icons', 'names.json'), 'utf8'));
+const iconNames = Array.isArray(iconManifest.names) ? iconManifest.names : [];
+const iconExtras = Array.isArray(iconManifest.extra) ? iconManifest.extra : [];
+const mirrorIcons = new Set(Array.isArray(iconManifest.mirror) ? iconManifest.mirror : []);
+const iconCard = (name, owner) => '<li class="icon-card">' +
+  '<svg class="icon-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+  '<use href="icons/sprite.svg#ad-' + escapeHtml(name) + '"></use></svg>' +
+  '<div class="icon-info"><a href="icons/' + escapeHtml(name) + '.svg"><code>' + escapeHtml(name) + '</code></a>' +
+  '<span class="icon-owner">' + owner + '</span>' +
+  (mirrorIcons.has(name) ? '<span class="tag">RTL mirror</span>' : '') + '</div></li>';
+const iconSection = (title, lead, names, owner) => '<h2>' + title + '</h2><p>' + lead + '</p>' +
+  '<ul class="icon-grid">' + names.map((name) => iconCard(name, owner)).join('') + '</ul>';
+const iconsBody = '<h1>Icons</h1>' +
+  '<p class="lead">Every editor and plugin icon is an SVG file in <code>icons/</code>. The gallery shows ' +
+  'each icon with its command name, owner and right-to-left mirror flag. The sprite, name list and ' +
+  'inline map are generated from these files by <code>scripts/build-icons.mjs</code>.</p>' +
+  iconSection('Editor icons', 'The icons the editor names in <code>ICON_NAMES</code>, one per toolbar command.', iconNames, 'Editor') +
+  iconSection('Plugin icons', 'Icons used by plugin commands, listed in <code>names.json</code> under <code>extra</code>.', iconExtras, 'Plugin');
+indexPage('icons.html', 'Icons', iconsBody);
+writePage('icons.html', {
+  title: 'Icons',
+  body: iconsBody,
+  head: '<style>\n' +
+    '  .icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .5rem; padding: 0; list-style: none; }\n' +
+    '  .icon-card { display: flex; align-items: center; gap: .6rem; border: 1px solid var(--line); border-radius: 8px; padding: .5rem .6rem; min-width: 0; }\n' +
+    '  .icon-glyph { width: 24px; height: 24px; flex: 0 0 auto; color: var(--fg); }\n' +
+    '  .icon-info { display: flex; flex-direction: column; gap: .1rem; min-width: 0; font-size: 13px; }\n' +
+    '  .icon-info a { text-decoration: none; overflow-wrap: anywhere; }\n' +
+    '  .icon-owner { color: var(--muted); font-size: 12px; }\n' +
+    '</style>'
+});
+
 /* ---------- one page per plugin, generated from the manifest ---------- */
 
 // The pages say only what the repository says: file names and sizes from disk, dependencies from
@@ -849,7 +888,7 @@ function demoJs(demo, options) {
         '      })\n'
       : "    Promise.resolve(AuroraDocs.create(document.getElementById('ad-demo-editor'), " + JSON.stringify(options) + '))\n') +
     '      .then(function (ed) {\n' +
-    (demo.setup ? '        window.adDemoEditor = ed;\n' : '') +
+    '        window.adDemoEditor = ed;\n' +
     "        set('" + status + "');\n" +
     caret +
     '      })\n' +

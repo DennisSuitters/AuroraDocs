@@ -126,5 +126,11 @@
     "style-check",
     "templates-email-export",
     "xref"
+  ],
+  "mirror": [
+    "indent",
+    "outdent",
+    "undo",
+    "redo"
   ]
 }
