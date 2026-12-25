@@ -2,9 +2,11 @@
 // mirroring of directional action icons. Runs standalone: it starts a local static server when
 // AD_BASE is not set.
 import fs from 'node:fs';
-import { launchBrowser, startServer } from './lib/browser.mjs';
+import { openStandalone } from './lib/browser.mjs';
 
-const mirrorIcons = JSON.parse(fs.readFileSync(new URL('../icons/names.json', import.meta.url), 'utf8')).mirror || [];
+const iconManifest = JSON.parse(fs.readFileSync(new URL('../icons/names.json', import.meta.url), 'utf8'));
+const mirrorIcons = iconManifest.mirror || [];
+const toolbarMirror = mirrorIcons.filter((name) => iconManifest.names.includes(name));
 
 let ok = 0, total = 0;
 const check = (name, pass, detail) => {
@@ -13,15 +15,11 @@ const check = (name, pass, detail) => {
   console.log((pass ? 'PASS ' : 'FAIL ') + name + (detail && !pass ? '  ' + String(detail).slice(0, 1800) : ''));
 };
 
-let browser = null;
-let server = null;
+let standalone = null;
 try {
-  server = await startServer();
-  browser = await launchBrowser();
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(server.base + '/index.html', { waitUntil: 'load' });
+  standalone = await openStandalone('/index.html', { viewport: { width: 1440, height: 1000 } });
+  const page = standalone.page;
+  const errors = standalone.errors;
   await page.waitForFunction(() => window.auroraEditors && window.auroraEditors.top, null, { timeout: 15000 });
   await page.waitForFunction(() => {
     const root = document.querySelector('#editor-top .aurora');
@@ -112,7 +110,7 @@ try {
 
   // Every icon flagged in icons/names.json mirrors for right-to-left pages and editors;
   // unflagged icons do not.
-  const mirroredCommands = mirrorIcons.length ? mirrorIcons : ['undo', 'redo', 'indent', 'outdent'];
+  const mirroredCommands = toolbarMirror.length ? toolbarMirror : ['undo', 'redo', 'indent', 'outdent'];
   const rtl = await page.evaluate(async (flagged) => {
     const ed = window.auroraEditors.top;
     ed.setTheme('light');
@@ -156,8 +154,7 @@ try {
     JSON.stringify({ flagged: rtl.flagged, pageRtl: rtl.pageRtl }));
   check('the theme and mirroring checks raise no page error', errors.length === 0, errors.join(' | '));
 } finally {
-  if (browser) await browser.close();
-  if (server) await server.close();
+  if (standalone) await standalone.close();
 }
 console.log(ok + '/' + total + ' icon theme checks pass');
 process.exit(ok === total ? 0 : 1);

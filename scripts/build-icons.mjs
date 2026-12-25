@@ -19,7 +19,8 @@
  * because stroke-only artwork sets fill="none" and stroke="currentColor" on its root. A root
  * `data-mirror="true"` is metadata for right-to-left mirroring: it travels with the icon so its
  * sprite symbol, inline copy and file fallback all carry the flag, and the names manifest lists
- * every flagged icon in `mirror`. Artwork changes are a rebuild, like js/.
+ * every flagged icon in `mirror`. An `icons/aliases.json` map gives a deprecated name its own
+ * sprite symbol and inline entry that draw the current icon. Artwork changes are a rebuild, like js/.
  *
  *   node scripts/build-icons.mjs            write the three files
  *   node scripts/build-icons.mjs --check    fail when they are out of date
@@ -31,13 +32,17 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ICONS = path.join(ROOT, 'icons');
 const CORE = path.join(ROOT, 'js', 'auroradocs.js');
+const MANIFEST = path.join(ROOT, 'plugins', 'manifest.json');
+const ALIASES = path.join(ICONS, 'aliases.json');
 const GENERATED = ['sprite.svg', 'names.json', 'inline.js'];
+// Extra artwork that a plugin draws without naming it in an `icon: '...'` command field.
+const EXTRA_OWNERS = { block: 'blocks', 'code-lang': 'code-lang', 'templates-email-export': 'templates' };
 // Paint on the root is part of the picture: stroke-only icons set fill="none" and
 // stroke="currentColor" there, so dropping those attributes turns every line blank. Every root
 // attribute except transport metadata travels to both symbols and inline icons, so a new root
 // presentation attribute (fill-rule, opacity, stroke-dasharray …) or state metadata such as
 // data-mirror cannot be dropped silently.
-const ROOT_META = new Set(['xmlns', 'viewBox', 'width', 'height', 'aria-hidden', 'focusable', 'id']);
+export const ROOT_META = new Set(['xmlns', 'viewBox', 'width', 'height', 'aria-hidden', 'focusable', 'id']);
 
 /** The root attributes that travel with an icon, in source order, minus transport metadata. */
 export function rootPaint(open) {
@@ -84,11 +89,56 @@ function readExtraNames(names) {
     .map((file) => file.slice(0, -'.svg'.length)).sort();
 }
 
+/** Every icon has an owner: the editor, a plugin, or the file manager it draws artwork for. */
+function readOwners(names, extras) {
+  const manifest = JSON.parse(fs.readFileSync(MANIFEST, 'utf8'));
+  const owners = {};
+  for (const name of names) owners[name] = 'editor';
+  const byIcon = {};
+  for (const entry of manifest.plugins || []) {
+    const file = path.join(ROOT, 'plugins', entry.file || '');
+    if (!entry.file || !fs.existsSync(file)) continue;
+    const source = fs.readFileSync(file, 'utf8');
+    for (const match of source.matchAll(/icon:\s*['"]([a-z0-9-]+)['"]/g)) {
+      (byIcon[match[1]] = byIcon[match[1]] || []).push(entry.name);
+    }
+  }
+  for (const icon of extras) {
+    if (byIcon[icon]) {
+      owners[icon] = [...new Set(byIcon[icon])].join(', ');
+      continue;
+    }
+    if (EXTRA_OWNERS[icon]) { owners[icon] = EXTRA_OWNERS[icon]; continue; }
+    if (icon.indexOf('fm-') === 0) { owners[icon] = 'file-manager'; continue; }
+    throw new Error('build-icons: icons/' + icon + '.svg has no owner; add an owner in build-icons or use it in a command');
+  }
+  return owners;
+}
+
+/** Deprecated icon names that still resolve to a current icon, keyed by old name. */
+function readAliases(all) {
+  if (!fs.existsSync(ALIASES)) return {};
+  const raw = JSON.parse(fs.readFileSync(ALIASES, 'utf8'));
+  const known = new Set(all);
+  const out = {};
+  for (const old of Object.keys(raw).sort()) {
+    const target = raw[old];
+    if (known.has(old)) throw new Error('build-icons: alias ' + old + ' is already an icon');
+    if (!known.has(target)) throw new Error('build-icons: alias ' + old + ' points at missing icon ' + target);
+    out[old] = target;
+  }
+  return out;
+}
+
 function render(names, extras) {
   const all = names.concat(extras);
   const icons = all.map((name) => ({ name, ...readIcon(name) }));
+  const owners = readOwners(names, extras);
+  const aliases = readAliases(all);
+  const byName = new Map(icons.map((icon) => [icon.name, icon]));
+  const transported = icons.concat(Object.keys(aliases).map((old) => ({ ...byName.get(aliases[old]), name: old })));
   const sprite = '<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="display:none">\n'
-    + icons.map((icon) => '  <symbol id="ad-' + icon.name + '" viewBox="' + icon.viewBox + '"'
+    + transported.map((icon) => '  <symbol id="ad-' + icon.name + '" viewBox="' + icon.viewBox + '"'
       + icon.paint + '>' + icon.body + '</symbol>').join('\n')
     + '\n</svg>\n';
 
@@ -100,13 +150,15 @@ function render(names, extras) {
     sprite: 'icons/sprite.svg',
     names,
     extra: extras,
-    mirror: icons.filter((icon) => icon.mirror).map((icon) => icon.name)
+    mirror: icons.filter((icon) => icon.mirror).map((icon) => icon.name),
+    owners,
+    aliases
   }, null, 2) + '\n';
 
   // The inline map is the same markup the loader would have fetched, so an editor with no icon
   // folder (file://, a strict CSP, a bundler that ships only dist/) can still draw its toolbar.
   const map = {};
-  for (const icon of icons) {
+  for (const icon of transported) {
     map[icon.name] = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + icon.viewBox
       + '"' + icon.paint + ' aria-hidden="true">' + icon.body + '</svg>';
   }

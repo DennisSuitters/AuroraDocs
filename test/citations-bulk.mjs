@@ -707,12 +707,38 @@ try {
     };
     if (clearBtn) clearBtn.click();
     await new Promise((res) => setTimeout(res, 80));
+    const findButton = (text) => [...dlg.querySelectorAll('button')].find((b) => b.textContent.trim() === text);
+    const confirmRow = dlg.querySelector('.ad-citation-confirm');
+    const yesBtn = findButton('Clear metadata');
+    const cancelBtn = findButton('Cancel');
+    const asked = {
+      keyPresent: localStorage.getItem(key) !== null,
+      confirmVisible: !!(confirmRow && getComputedStyle(confirmRow).display !== 'none'),
+      yesPresent: !!yesBtn, cancelPresent: !!cancelBtn,
+      focusYes: !!yesBtn && document.activeElement === yesBtn,
+      clearHidden: !!clearBtn && clearBtn.hidden === true
+    };
+    if (cancelBtn) cancelBtn.click();
+    await new Promise((res) => setTimeout(res, 60));
+    const cancelled = {
+      keyPresent: localStorage.getItem(key) !== null,
+      confirmHidden: !!(confirmRow && getComputedStyle(confirmRow).display === 'none'),
+      clearVisible: !!clearBtn && clearBtn.hidden === false && clearBtn.disabled === false,
+      focusBack: !!clearBtn && document.activeElement === clearBtn
+    };
+    if (clearBtn) clearBtn.click();
+    await new Promise((res) => setTimeout(res, 40));
+    const yesAgain = findButton('Clear metadata');
+    if (yesAgain) yesAgain.click();
+    await new Promise((res) => setTimeout(res, 80));
     const note = dlg.querySelector('.ad-citation-meta [role="status"]');
     return {
-      before,
+      before, asked, cancelled,
       keyAfter: localStorage.getItem(key),
       dialogOpen: !!document.querySelector('dialog[open]'),
       buttonHidden: !!clearBtn && clearBtn.hidden === true && clearBtn.disabled === true,
+      confirmAfter: !!(confirmRow && getComputedStyle(confirmRow).display !== 'none'),
+      focusInDialog: !!dlg && dlg.contains(document.activeElement),
       note: note ? note.textContent.trim() : '',
       sups: ed.editable.querySelectorAll('sup.ad-cite > a').length,
       titles: [...ed.editable.querySelectorAll('sup.ad-cite > a')].map((a) => a.getAttribute('title')),
@@ -721,10 +747,17 @@ try {
       ris: api.exportRIS()
     };
   }, { bibText: PERSIST_BIB, key: STORAGE_KEY });
-  check('the citations dialog clears saved metadata and keeps citations in the document',
+  check('the citations dialog asks before it clears saved metadata and Cancel keeps it',
     clearDialog.before && clearDialog.before.keyPresent && clearDialog.before.buttonPresent
-      && clearDialog.before.sups === 1 && clearDialog.keyAfter === null
+      && clearDialog.asked.keyPresent && clearDialog.asked.confirmVisible && clearDialog.asked.yesPresent
+      && clearDialog.asked.cancelPresent && clearDialog.asked.focusYes && clearDialog.asked.clearHidden
+      && clearDialog.cancelled.keyPresent && clearDialog.cancelled.confirmHidden
+      && clearDialog.cancelled.clearVisible && clearDialog.cancelled.focusBack,
+    JSON.stringify({ asked: clearDialog.asked, cancelled: clearDialog.cancelled }));
+  check('confirming clears saved metadata and keeps citations in the document',
+    clearDialog.before && clearDialog.before.sups === 1 && clearDialog.keyAfter === null
       && clearDialog.dialogOpen === true && clearDialog.buttonHidden === true
+      && clearDialog.confirmAfter === false && clearDialog.focusInDialog === true
       && clearDialog.note === 'Saved citation metadata cleared.' && clearDialog.sups === 1
       && clearDialog.titles && clearDialog.titles[0] === 'Turing, Alan (1950). Computing Machinery'
       && clearDialog.refs === 1,

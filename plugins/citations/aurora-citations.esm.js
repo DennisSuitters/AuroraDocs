@@ -101,6 +101,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       citationNoSources: 'There are no sources to export yet.',
       citationCopyFailed: 'Could not copy the sources.',
       citationClearSaved: 'Clear saved metadata',
+      citationClearConfirm: 'Clear saved metadata? Citations stay in the document.',
+      citationClearYes: 'Clear metadata',
+      citationClearCancel: 'Cancel',
       citationClearSavedDone: 'Saved citation metadata cleared.',
       citationClearFailed: 'Saved citation metadata could not be cleared.'
     },
@@ -135,6 +138,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       citationNoSources: 'Es gibt noch keine Quellen zum Exportieren.',
       citationCopyFailed: 'Die Quellen konnten nicht kopiert werden.',
       citationClearSaved: 'Gespeicherte Metadaten löschen',
+      citationClearConfirm: 'Gespeicherte Metadaten löschen? Die Quellenangaben bleiben im Dokument.',
+      citationClearYes: 'Metadaten löschen',
+      citationClearCancel: 'Abbrechen',
       citationClearSavedDone: 'Gespeicherte Quellenmetadaten gelöscht.',
       citationClearFailed: 'Gespeicherte Quellenmetadaten konnten nicht gelöscht werden.'
     }
@@ -900,10 +906,35 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           clearNote = document.createElement('p');
           clearNote.className = 'aurora-hint';
           clearNote.setAttribute('role', 'status');
+          // Clearing throws the imported metadata away, so a second click asks first.
+          var confirmRow = document.createElement('div');
+          confirmRow.className = 'aurora-field-row ad-citation-confirm';
+          confirmRow.setAttribute('style', 'flex-wrap:wrap;align-items:center;display:none;');
+          var confirmText = kit.hint(t('citationClearConfirm'));
+          var clearYes = kit.button('secondary', t('citationClearYes'));
+          var clearCancel = kit.button('secondary', t('citationClearCancel'));
+          confirmRow.appendChild(confirmText);
+          confirmRow.appendChild(clearYes);
+          confirmRow.appendChild(clearCancel);
           metaRow.appendChild(clearSaved);
           metaRow.appendChild(clearNote);
+          metaRow.appendChild(confirmRow);
           bulk.appendChild(metaRow);
+          function closeConfirm(refocus) {
+            confirmRow.style.display = 'none';
+            clearSaved.hidden = false;
+            clearSaved.disabled = false;
+            if (refocus) clearSaved.focus();
+          }
           clearSaved.addEventListener('click', function () {
+            clearNote.textContent = '';
+            clearSaved.hidden = true;
+            clearSaved.disabled = true;
+            confirmRow.style.display = 'flex';
+            clearYes.focus();
+          });
+          clearCancel.addEventListener('click', function () { closeConfirm(true); });
+          clearYes.addEventListener('click', function () {
             clearSavedMetadata();
             var stillSaved = false;
             try {
@@ -912,11 +943,15 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
               stillSaved = true;
             }
             if (stillSaved) {
+              closeConfirm(false);
               clearNote.textContent = t('citationClearFailed');
+              clearSaved.focus();
             } else {
+              confirmRow.style.display = 'none';
               clearNote.textContent = t('citationClearSavedDone');
               clearSaved.disabled = true;
               clearSaved.hidden = true;
+              field.focus();
             }
           });
         }

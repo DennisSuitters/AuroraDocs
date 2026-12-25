@@ -20,8 +20,8 @@
   'use strict';
 
   var strings = {
-    en: { checklist: 'Checklist' },
-    de: { checklist: 'Checkliste' }
+    en: { checklist: 'Checklist', checklistItem: 'Checklist item' },
+    de: { checklist: 'Checkliste', checklistItem: 'Aufgabe' }
   };
 
   var ITEM = 'li.ad-checklist-item';
@@ -52,7 +52,7 @@
       function itemNode() {
         var li = make('li', { class: 'ad-checklist-item' });
         var label = make('label', {});
-        label.appendChild(make('input', { type: 'checkbox' }));
+        label.appendChild(make('input', { type: 'checkbox', 'aria-label': ed.t('checklistItem') }));
         label.appendChild(document.createTextNode(' '));
         li.appendChild(label);
         return li;
@@ -60,6 +60,20 @@
 
       function boxes() {
         return ed.editable.querySelectorAll('.ad-checklist input[type="checkbox"]');
+      }
+
+      // An empty item has no visible task text yet, so its box keeps a label until the writer types.
+      function syncItemLabels() {
+        Array.prototype.forEach.call(boxes(), function (box) {
+          var label = box.closest ? box.closest('label') : null;
+          var text = label ? String(label.textContent || '').trim() : '';
+          if (text) box.removeAttribute('aria-label');
+          else box.setAttribute('aria-label', ed.t('checklistItem'));
+        });
+      }
+      if (ed.editable) {
+        ed.editable.addEventListener('input', syncItemLabels);
+        syncItemLabels();
       }
 
       function checkedCount() {
@@ -125,6 +139,7 @@
         var list = make('ul', { class: 'ad-checklist' });
         for (var i = 0; i < start; i++) list.appendChild(itemNode());
         ed.insertHTML(list.outerHTML);
+        syncItemLabels();
         var first = ed.editable.querySelector('.ad-checklist ' + ITEM);
         if (first) caretIn(first, true);
       }

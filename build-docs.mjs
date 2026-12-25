@@ -719,25 +719,70 @@ const iconManifest = JSON.parse(readFileSync(join(ROOT, 'icons', 'names.json'), 
 const iconNames = Array.isArray(iconManifest.names) ? iconManifest.names : [];
 const iconExtras = Array.isArray(iconManifest.extra) ? iconManifest.extra : [];
 const mirrorIcons = new Set(Array.isArray(iconManifest.mirror) ? iconManifest.mirror : []);
-const iconCard = (name, owner) => '<li class="icon-card">' +
-  '<svg class="icon-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
-  '<use href="icons/sprite.svg#ad-' + escapeHtml(name) + '"></use></svg>' +
-  '<div class="icon-info"><a href="icons/' + escapeHtml(name) + '.svg"><code>' + escapeHtml(name) + '</code></a>' +
-  '<span class="icon-owner">' + owner + '</span>' +
-  (mirrorIcons.has(name) ? '<span class="tag">RTL mirror</span>' : '') + '</div></li>';
-const iconSection = (title, lead, names, owner) => '<h2>' + title + '</h2><p>' + lead + '</p>' +
-  '<ul class="icon-grid">' + names.map((name) => iconCard(name, owner)).join('') + '</ul>';
+const iconOwners = iconManifest.owners && typeof iconManifest.owners === 'object' ? iconManifest.owners : {};
+const iconAliases = iconManifest.aliases && typeof iconManifest.aliases === 'object' ? iconManifest.aliases : {};
+const aliasesByIcon = {};
+for (const [old, target] of Object.entries(iconAliases)) {
+  (aliasesByIcon[target] = aliasesByIcon[target] || []).push(old);
+}
+const ownerName = (part) => part === 'editor' ? 'Editor' : part === 'file-manager' ? 'File manager (AuroraFM)' : part;
+const ownerLabel = (name) => String(iconOwners[name] || '').split(',')
+  .map((part) => ownerName(part.trim())).join(' + ');
+const iconCard = (name) => {
+  const owner = ownerLabel(name);
+  const aliases = aliasesByIcon[name] || [];
+  return '<li class="icon-card">' +
+    '<svg class="icon-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+    '<use href="icons/sprite.svg#ad-' + escapeHtml(name) + '"></use></svg>' +
+    '<div class="icon-info"><a href="icons/' + escapeHtml(name) + '.svg"><code>' + escapeHtml(name) + '</code></a>' +
+    '<span class="icon-owner">' + escapeHtml(owner) + '</span>' +
+    (mirrorIcons.has(name) ? '<span class="tag">RTL mirror</span>' : '') +
+    (aliases.length ? '<span class="tag">Alias: ' + escapeHtml(aliases.join(', ')) + '</span>' : '') + '</div></li>';
+};
+const iconSection = (title, lead, names) => '<section class="icon-section"><h2>' + title + '</h2><p>' + lead + '</p>' +
+  '<ul class="icon-grid">' + names.map(iconCard).join('') + '</ul></section>';
+const iconFilterScript = '<script>\n' +
+  '(function () {\n' +
+  '  var input = document.getElementById("icon-filter");\n' +
+  '  var count = document.getElementById("icon-count");\n' +
+  '  if (!input || !count) return;\n' +
+  '  var cards = Array.prototype.slice.call(document.querySelectorAll(".icon-grid .icon-card"));\n' +
+  '  function apply() {\n' +
+  '    var query = input.value.trim().toLowerCase();\n' +
+  '    var shown = 0;\n' +
+  '    cards.forEach(function (card) {\n' +
+  '      var hit = !query || (card.textContent || "").toLowerCase().indexOf(query) !== -1;\n' +
+  '      card.hidden = !hit;\n' +
+  '      if (hit) shown++;\n' +
+  '    });\n' +
+  '    Array.prototype.forEach.call(document.querySelectorAll(".icon-section"), function (section) {\n' +
+  '      section.hidden = !section.querySelector(".icon-card:not([hidden])");\n' +
+  '    });\n' +
+  '    count.textContent = shown + " of " + cards.length + " icons shown.";\n' +
+  '  }\n' +
+  '  input.addEventListener("input", apply);\n' +
+  '  apply();\n' +
+  '})();\n' +
+  '</script>';
 const iconsBody = '<h1>Icons</h1>' +
   '<p class="lead">Every editor and plugin icon is an SVG file in <code>icons/</code>. The gallery shows ' +
   'each icon with its command name, owner and right-to-left mirror flag. The sprite, name list and ' +
   'inline map are generated from these files by <code>scripts/build-icons.mjs</code>.</p>' +
-  iconSection('Editor icons', 'The icons the editor names in <code>ICON_NAMES</code>, one per toolbar command.', iconNames, 'Editor') +
-  iconSection('Plugin icons', 'Icons used by plugin commands, listed in <code>names.json</code> under <code>extra</code>.', iconExtras, 'Plugin');
+  '<p class="icon-filter"><label for="icon-filter">Filter icons</label> ' +
+  '<input id="icon-filter" type="search" placeholder="Name, owner or alias"> ' +
+  '<span id="icon-count" role="status" aria-live="polite"></span></p>' +
+  iconSection('Editor icons', 'The icons the editor names in <code>ICON_NAMES</code>, one per toolbar command.', iconNames) +
+  iconSection('Plugin icons', 'Icons used by plugin commands, listed in <code>names.json</code> under <code>extra</code>.', iconExtras) +
+  iconFilterScript;
 indexPage('icons.html', 'Icons', iconsBody);
 writePage('icons.html', {
   title: 'Icons',
   body: iconsBody,
   head: '<style>\n' +
+    '  .icon-filter { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }\n' +
+    '  .icon-filter input { font: inherit; padding: .3rem .5rem; min-width: 12rem; }\n' +
+    '  #icon-count { color: var(--muted); font-size: 13px; }\n' +
+    '  .icon-section[hidden], .icon-card[hidden] { display: none; }\n' +
     '  .icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .5rem; padding: 0; list-style: none; }\n' +
     '  .icon-card { display: flex; align-items: center; gap: .6rem; border: 1px solid var(--line); border-radius: 8px; padding: .5rem .6rem; min-width: 0; }\n' +
     '  .icon-glyph { width: 24px; height: 24px; flex: 0 0 auto; color: var(--fg); }\n' +

@@ -1,16 +1,11 @@
 // AuroraDocs page theme: data-theme on <body> (empty follows the system scheme), theme: 'auto' follows it
 // live, an explicit theme does not, and hc is a built-in editor theme.
 // Run from test/run-all.sh, which serves the project on port 8765.
-import { launchBrowser, startServer } from './lib/browser.mjs';
-const server = await startServer();
-const BASE = server.base;
-const URL = `${BASE}/index.html`;
-const b = await launchBrowser();
-const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
-const errs = []; p.on('pageerror', e => errs.push(e.message));
+import { openStandalone } from './lib/browser.mjs';
+const standalone = await openStandalone('/index.html', { viewport: { width: 1280, height: 800 } });
+const p = standalone.page;
+const errs = standalone.errors;
 let ok = true; const note = (n, pass, x = '') => { if (!pass) ok = false; console.log((pass ? 'PASS' : 'FAIL') + '  ' + n + (x ? '  ' + x : '')); };
-
-await p.goto(URL, { waitUntil: 'load' });
 await p.waitForFunction(() => window.auroraEditors && window.auroraEditors.top, null, { timeout: 15000 });
 await p.evaluate(async () => {
   const host = document.createElement('div'); host.id = 'probe-theme'; document.body.appendChild(host);
@@ -94,6 +89,5 @@ for (let i = 0; i < 3; i++) {
 note('the theme toggle cycles dark, hc, light', JSON.stringify(cycle) === JSON.stringify(['dark', 'hc', '']), JSON.stringify(cycle));
 
 note('no page errors', errs.length === 0, errs.join(' | '));
-await b.close();
-await server.close();
+await standalone.close();
 process.exit(ok ? 0 : 1);

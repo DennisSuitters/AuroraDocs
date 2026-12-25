@@ -41,6 +41,29 @@ const panel = p.locator('.aurora-rev-diff');
 note('the diff panel is shown', (await panel.count()) === 1);
 note('the panel marks added and removed words with ins and del', (await panel.locator('ins').count()) >= 1 && (await panel.locator('del').count()) >= 1);
 note('the panel has an accessible name and a header with the counts', /\+\d+ \/ -\d+/.test(await panel.locator('.aurora-rev-diff-head').textContent()));
+const cues = await p.evaluate(() => {
+  const el = document.querySelector('.aurora-rev-diff');
+  const ins = el.querySelector('ins'), del = el.querySelector('del');
+  return { ins: getComputedStyle(ins).textDecorationLine, del: getComputedStyle(del).textDecorationLine };
+});
+note('added words are underlined and removed words are struck through without colour alone',
+  /underline/.test(cues.ins) && /line-through/.test(cues.del), JSON.stringify(cues));
+await p.emulateMedia({ forcedColors: 'active' });
+const forced = await p.evaluate(() => {
+  const el = document.querySelector('.aurora-rev-diff');
+  const ins = el.querySelector('ins'), del = el.querySelector('del');
+  const box = getComputedStyle(el);
+  return {
+    borderStyle: box.borderTopStyle, borderWidth: parseFloat(box.borderTopWidth),
+    insDeco: getComputedStyle(ins).textDecorationLine,
+    delDeco: getComputedStyle(del).textDecorationLine
+  };
+});
+await p.emulateMedia({ forcedColors: 'none' });
+note('forced-colours mode keeps the diff panel border and the line cues',
+  forced.borderStyle === 'solid' && forced.borderWidth >= 1
+    && /underline/.test(forced.insDeco) && /line-through/.test(forced.delDeco),
+  JSON.stringify(forced));
 await panel.locator('button').click();
 note('the Close button removes the panel', (await p.locator('.aurora-rev-diff').count()) === 0);
 

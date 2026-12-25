@@ -58,6 +58,7 @@ const pageHtml = '<!doctype html><html lang="en"><head><meta charset="utf-8"><ti
   + '<script src="/plugins/data-table/aurora-data-table.min.js"></script>'
   + '<script src="/plugins/image-annotate/aurora-image-annotate.min.js"></script>'
   + '<script src="/plugins/audio-note/aurora-audio-note.min.js"></script>'
+  + '<script src="/plugins/citations/aurora-citations.min.js"></script>'
   + '</body></html>';
 
 const p = await browser.newPage({ viewport: { width: 1000, height: 700 } });
@@ -399,7 +400,7 @@ await p.evaluate(async () => {
       id: 'xb-new-tools', iconPath: '/icons/', langPath: '/lang/', title: 'Cross browser tools',
       plugins: ['special-chars', 'tabs', 'document-index', 'table-of-figures', 'gallery', 'anchors', 'print-layout',
         'watermark', 'qr-code', 'timeline', 'reading-time', 'text-to-speech', 'sign-off', 'table-of-authorities',
-        'dictation', 'data-table', 'image-annotate', 'audio-note'],
+        'dictation', 'data-table', 'image-annotate', 'audio-note', 'citations'],
       pluginOptions: { gallery: { index: 'plugins/media-library/content/index.json', items: [
         { id: 'teal', name: 'Teal', src: 'shape-teal.svg', alt: 'Teal alt', caption: 'Teal caption', width: 320, height: 200 }
       ] } },
@@ -478,12 +479,14 @@ await p.evaluate(async () => {
     const dataTable = ed.getPlugin('data-table');
     const annotate = ed.getPlugin('image-annotate');
     const audio = ed.getPlugin('audio-note');
+    const citations = ed.getPlugin('citations');
     const apis = {
       dictation: ['open', 'close', 'supported', 'state', 'insert'].every((k) => typeof dictation[k] === 'function'),
       dataTable: ['parseCSV', 'insert', 'toCSV', 'flatten'].every((k) => typeof dataTable[k] === 'function'),
       annotate: ['parseLabels', 'build', 'insert', 'open'].every((k) => typeof annotate[k] === 'function'),
       audio: ['open', 'insert', 'documentSize'].every((k) => typeof audio[k] === 'function'),
-      commands: ['dictate', 'dataTable', 'imageAnnotate', 'audioNote'].every((k) => ed.hasCommand(k))
+      citations: ['cite', 'importMany', 'exportBibTeX', 'exportRIS', 'clearSavedMetadata'].every((k) => typeof citations[k] === 'function'),
+      commands: ['dictate', 'dataTable', 'imageAnnotate', 'audioNote', 'citations'].every((k) => ed.hasCommand(k))
     };
 
     caret();
@@ -543,6 +546,23 @@ await p.evaluate(async () => {
       src: audioFigure && audioFigure.querySelector('audio') ? audioFigure.querySelector('audio').getAttribute('src') : ''
     };
 
+    // Citations store imported BibTeX metadata in localStorage and clear it on request.
+    caret();
+    const citationKey = 'auroradocs:citations:xb-new-tools';
+    if (window.localStorage) localStorage.removeItem(citationKey);
+    const citedCount = citations.importMany('@article{cross, author = {Lovelace, Ada}, title = {Notes}, '
+      + 'journal = {Cross Journal}, year = {1843}, doi = {10.1000/cross}}');
+    await sleep(40);
+    const citationsResult = {
+      cited: citedCount,
+      stored: localStorage.getItem(citationKey),
+      exported: citations.exportBibTeX(),
+      sups: ed.editable.querySelectorAll('sup.ad-cite').length,
+      cleared: citations.clearSavedMetadata(),
+      keyAfter: localStorage.getItem(citationKey),
+      fallback: citations.exportBibTeX()
+    };
+
     const dictationOpened = dictation.open();
     await sleep(40);
     const panel = document.querySelector('.ad-dictation-panel');
@@ -555,7 +575,7 @@ await p.evaluate(async () => {
       closed: dictation.close() === false && !document.querySelector('.ad-dictation-panel')
     };
 
-    return { apis, tableResult, annotateResult, audioResult, dictationResult };
+    return { apis, tableResult, annotateResult, audioResult, citationsResult, dictationResult };
   });
   check('the four newer plugin APIs and commands exist on this engine',
     Object.values(contentTools.apis).every(Boolean), JSON.stringify(contentTools.apis));
@@ -576,6 +596,69 @@ await p.evaluate(async () => {
       && contentTools.audioResult.insertEnabled && contentTools.audioResult.dialogClosed
       && contentTools.audioResult.src === 'https://example.org/cross-note.mp3',
     JSON.stringify(contentTools.audioResult));
+  check('citations save imported metadata, export it and clear it on this engine',
+    contentTools.citationsResult.cited === 1 && !!contentTools.citationsResult.stored
+      && /journal\s*=\s*\{Cross Journal\}/.test(contentTools.citationsResult.exported)
+      && /doi\s*=\s*\{10\.1000\/cross\}/.test(contentTools.citationsResult.exported)
+      && contentTools.citationsResult.sups === 1 && contentTools.citationsResult.cleared >= 1
+      && contentTools.citationsResult.keyAfter === null
+      && !/Cross Journal/.test(contentTools.citationsResult.fallback),
+    JSON.stringify(contentTools.citationsResult));
+
+  // A real file input read through FileReader, the path new plugins share across engines.
+  await p.evaluate(async () => {
+    const ed = window.edNew;
+    ed.closeModals();
+    for (let i = 0; i < 15 && document.querySelector('dialog[open]'); i++) await new Promise((r) => setTimeout(r, 20));
+    ed.openModal('data-table', { title: 'dataTableTitle' });
+    for (let i = 0; i < 30 && !document.querySelector('dialog[open]'); i++) await new Promise((r) => setTimeout(r, 20));
+    await new Promise((r) => setTimeout(r, 80));
+  });
+  await p.setInputFiles('dialog[open] input[type="file"]', {
+    name: 'cross.csv', mimeType: 'text/csv', buffer: Buffer.from('City,Pop\nOslo,700000\n')
+  });
+  const fileRead = await p.waitForFunction(() => {
+    const dlg = document.querySelector('dialog[open]');
+    const area = dlg && dlg.querySelector('textarea');
+    const primary = dlg && dlg.querySelector('.aurora-primary');
+    if (!area || !/Oslo,700000/.test(area.value || '')) return null;
+    return { value: area.value.trim(), enabled: !!(primary && !primary.disabled) };
+  }, null, { timeout: 5000, polling: 50 }).then((handle) => handle.jsonValue()).catch(() => null);
+  check('data-table reads a CSV file through FileReader on this engine',
+    !!fileRead && fileRead.enabled && /City,Pop/.test(fileRead.value), JSON.stringify(fileRead));
+  await p.evaluate(() => window.edNew.closeModals());
+
+  // Keyboard movement of a focused annotation pin uses the engine's key events.
+  await p.evaluate(async () => {
+    const ed = window.edNew;
+    ed.closeModals();
+    for (let i = 0; i < 15 && document.querySelector('dialog[open]'); i++) await new Promise((r) => setTimeout(r, 20));
+    const figure = ed.editable.querySelector('figure.ad-annotate');
+    ed.getPlugin('image-annotate').open(figure);
+  });
+  const pinReady = await p.waitForSelector('dialog[open] .ad-annotate-pin', { timeout: 6000 }).then(() => true).catch(() => false);
+  const pinMove = pinReady ? await (async () => {
+    await p.evaluate(() => {
+      const pin = document.querySelector('dialog[open] .ad-annotate-pin');
+      if (pin) pin.focus();
+    });
+    const beforePin = await p.evaluate(() => {
+      const area = document.querySelector('dialog[open] textarea');
+      return { value: area ? area.value : '', focused: document.activeElement && document.activeElement.classList.contains('ad-annotate-pin') };
+    });
+    await p.keyboard.press('ArrowRight');
+    await p.waitForTimeout(80);
+    const afterPin = await p.evaluate(() => {
+      const area = document.querySelector('dialog[open] textarea');
+      return { value: area ? area.value : '' };
+    });
+    await p.evaluate(() => window.edNew.closeModals());
+    return { beforePin, afterPin };
+  })() : null;
+  const pinX = (text) => Number(String(text || '').split(',')[0]);
+  check('image-annotate moves a focused pin with the arrow keys on this engine',
+    !!pinMove && pinMove.beforePin.focused && pinX(pinMove.afterPin.value) > pinX(pinMove.beforePin.value),
+    JSON.stringify(pinMove));
   check('dictation opens and closes its panel without a speech engine on this engine',
     contentTools.dictationResult.opened && contentTools.dictationResult.visible
       && contentTools.dictationResult.closed

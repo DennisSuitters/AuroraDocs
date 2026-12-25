@@ -2005,11 +2005,12 @@ Bulk import and export: paste several BibTeX entries or RIS records in the **Pas
   the same source, and survives a reload. Saved metadata uses a versioned shape (`{ v: 1,
   entries }`); older flat data is still loaded. Loaded metadata is validated and capped, and
   storage quota failures are ignored so editing still works when storage is unavailable. When
-  saved or in-memory metadata exists, the dialog shows **Clear saved metadata**. Clicking it, or
-  calling `clearSavedMetadata()`, removes the `auroradocs:citations:<document key>` key from
-  `localStorage` and clears the in-memory metadata; the citations stay in the document and
-  exports fall back to their source text. `clearSavedMetadata()` returns the number of entries
-  cleared, or 0 when there are none.
+  saved or in-memory metadata exists, the dialog shows **Clear saved metadata**. Clicking it asks
+  for confirmation with **Clear metadata** and **Cancel**; only the confirm click removes the
+  `auroradocs:citations:<document key>` key from `localStorage` and clears the in-memory metadata.
+  The citations stay in the document and exports fall back to their source text. Calling
+  `clearSavedMetadata()` directly removes the metadata without the prompt and returns the number
+  of entries cleared, or 0 when there are none.
 
 ## Merge fields plugin
 
