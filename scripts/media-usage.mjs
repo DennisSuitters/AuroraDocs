@@ -148,8 +148,14 @@ async function main() {
   });
   function canonical(src) {
     if (known.has(src)) return src;
-    const hits = [...known.keys()].filter((key) => src.endsWith('/' + key) || key.endsWith('/' + src));
-    return hits.length === 1 ? hits[0] : '';
+    let hit = '';
+    for (const key of known.keys()) {
+      if (src.endsWith('/' + key) || key.endsWith('/' + src)) {
+        if (hit) return '';
+        hit = key;
+      }
+    }
+    return hit;
   }
 
   let files;

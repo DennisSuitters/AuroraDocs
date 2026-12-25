@@ -148,10 +148,10 @@ instead of the `js/aurora-*.js` list above, then add the plugins you use. See [B
 
 Two more bundles cover the common cases:
 
-- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (1074.9 KB, 317.2 KB gzip). Nothing else is needed for the whole editor. The `example` API-demo plugin is left out; load it from `plugins/example/` when you need it. If that is more than you need,
+- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (1075.4 KB, 317.3 KB gzip). Nothing else is needed for the whole editor. The `example` API-demo plugin is left out; load it from `plugins/example/` when you need it. If that is more than you need,
   [builder.html](builder.html) shows the real size of each plugin and copies the script tags for
   just the set you choose.
-- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (365.4 KB, 107.6 KB gzip, against 112.2 KB for the full core). Tables already in the content still load, sanitise
+- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (365.6 KB, 107.7 KB gzip, against 112.3 KB for the full core). Tables already in the content still load, sanitise
   and save; the table button and dialog are simply absent.
 
 ### Loading plugins without script tags

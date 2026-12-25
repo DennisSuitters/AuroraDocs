@@ -12,13 +12,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import zlib from 'node:zlib';
-import { ROOT, BROTLI_OPTIONS } from './compressed-size.mjs';
+import { ROOT, brotliSize } from './compressed-size.mjs';
 import { pluginFiles } from './plugin-files.mjs';
-
-function brotli(buf) {
-  return zlib.brotliCompressSync(buf, BROTLI_OPTIONS).length;
-}
 
 /** @returns {{ total: number, costs: Record<string, number> }} */
 export function pluginCosts() {
@@ -26,11 +21,11 @@ export function pluginCosts() {
   const files = pluginFiles(ROOT, { minified: true }).filter((f) => f !== 'example/aurora-example.min.js');
   const core = fs.readFileSync(path.join(ROOT, 'dist', 'auroradocs.min.js'));
   const chunks = files.map((f) => fs.readFileSync(path.join(dir, f)));
-  const total = brotli(Buffer.concat([core, ...chunks]));
+  const total = brotliSize(Buffer.concat([core, ...chunks]));
   const costs = {};
   for (let i = 0; i < files.length; i++) {
-    const without = Buffer.concat([core, ...chunks.filter((_, j) => j !== i)]);
-    costs['plugins/' + files[i]] = total - brotli(without);
+    const without = Buffer.concat([core, ...chunks.slice(0, i), ...chunks.slice(i + 1)]);
+    costs['plugins/' + files[i]] = total - brotliSize(without);
   }
   return { total, costs };
 }

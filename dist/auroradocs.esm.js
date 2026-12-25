@@ -13077,13 +13077,17 @@
     function hasClass(el, cls) {
       return !!(el && el.classList && el.classList.contains(cls));
     }
+    var BREAK_STYLE = {
+      before: /(?:^|;)\s*(?:break|page-break)-before\s*:\s*(?:page|always)/i,
+      after: /(?:^|;)\s*(?:break|page-break)-after\s*:\s*(?:page|always)/i
+    };
     function explicitBreak(el, side) {
       if (!el || el.nodeType !== 1) return false;
       if (hasClass(el, 'page-break-' + side) || hasClass(el, side === 'before' ? 'break-before' : 'break-after')) return true;
       var dp = el.getAttribute('data-page-break');
       if (dp === side || dp === 'both') return true;
       var style = el.getAttribute('style') || '';
-      return new RegExp('(?:^|;)\\s*(?:break|page-break)-' + side + '\\s*:\\s*(?:page|always)', 'i').test(style);
+      return BREAK_STYLE[side].test(style);
     }
     function keepWithNext(el) {
       if (!el || el.nodeType !== 1) return false;
@@ -13933,32 +13937,45 @@
   function escapeText(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   var chunkLoads = {};
+  var CHUNK_TIMEOUT_MS = 15000;
 
   /**
    * Loads one lazy plugin chunk, once. Resolves the global the chunk registers; rejects when the
-   * script fails or does not register it. A failed script is removed and forgotten, so a later
-   * call retries the same URL. A page that already has the global (the full bundle) fetches
-   * nothing.
+   * script fails, does not register it, or does not finish within `timeout` milliseconds (default
+   * 15000). A failed or timed-out script is removed and forgotten, so a later call retries the
+   * same URL. A page that already has the global (the full bundle) fetches nothing.
    */
-  function loadChunk(url, globalName) {
+  function loadChunk(url, globalName, timeout) {
     if (!globalName) return Promise.reject(new Error('chunk global name is required'));
     if (window[globalName]) return Promise.resolve(window[globalName]);
     if (!url) return Promise.reject(new Error('no chunk URL'));
     if (chunkLoads[url]) return chunkLoads[url];
+    var wait = Number(timeout) > 0 ? Number(timeout) : CHUNK_TIMEOUT_MS;
+    var timer = 0;
     var promise = new Promise(function (resolve, reject) {
       var script = document.createElement('script');
       script.src = url;
+      var settled = false;
+      function settle() {
+        settled = true;
+        clearTimeout(timer);
+      }
       function fail(message) {
+        if (settled) return;
+        settle();
         delete chunkLoads[url];
         if (script.parentNode) script.parentNode.removeChild(script);
         reject(new Error(message));
       }
       script.onload = function () {
+        if (settled) return;
+        if (!window[globalName]) return fail('chunk did not register ' + globalName);
+        settle();
         delete chunkLoads[url];
-        if (window[globalName]) resolve(window[globalName]);
-        else fail('chunk did not register ' + globalName);
+        resolve(window[globalName]);
       };
       script.onerror = function () { fail('chunk failed to load'); };
+      timer = setTimeout(function () { fail('chunk load timed out'); }, wait);
       document.head.appendChild(script);
     });
     chunkLoads[url] = promise;

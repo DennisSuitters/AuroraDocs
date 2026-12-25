@@ -2098,8 +2098,17 @@ export interface AuroraDocsStatic {
   fetchJson(url: string, opts?: RequestInit): Promise<any>;
   /** Escapes `&`, `<`, `>` and `"` for an HTML attribute or a text node. */
   escapeText(value: any): string;
-  /** Loads one lazy plugin chunk once and resolves the global it registers; failed loads can retry. */
-  loadChunk(url: string, globalName: string): Promise<any>;
+  /** Loads one lazy plugin chunk once and resolves the global it registers; failed or timed-out loads can retry. */
+  loadChunk(url: string, globalName: string, timeout?: number): Promise<any>;
+  /** Walks a subtree for text; options: `range`, `skip`, `stop`, `text`, `br` and `block`. Returns false when `stop` ended the walk early. */
+  walkText(root: Node, opts?: {
+    range?: Range | null;
+    skip?: (el: Element) => boolean;
+    stop?: (el: Element) => boolean;
+    text?: (node: Text, start: number, end: number) => void;
+    br?: (el: Element) => void;
+    block?: (el: Element, edge: 'start' | 'end') => void;
+  }): boolean;
   /**
    * The helpers a plugin dialog shares, so a plugin does not copy the field markup or the escaping:
    * `escape` (also `'`), `field` (a labelled field), `input`, `checkbox`, `option`, `select`,

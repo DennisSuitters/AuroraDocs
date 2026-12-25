@@ -52,13 +52,18 @@ export const ENVIRONMENT = {
 /** The fields a saved baseline must agree on before its numbers are comparable. */
 export const ENVIRONMENT_KEYS = ['node', 'zlib', 'platform', 'minifier'];
 
+/** Brotli byte length with the project's pinned options. */
+export function brotliSize(buf) {
+  return zlib.brotliCompressSync(buf, BROTLI_OPTIONS).length;
+}
+
 /** What a browser downloads, plus the bytes on disk. */
 export function measureBuffer(buf) {
   return {
     raw: buf.length,
     gzip: zlib.gzipSync(buf, GZIP_OPTIONS).length,
     gzip6: zlib.gzipSync(buf, GZIP6_OPTIONS).length,
-    brotli: zlib.brotliCompressSync(buf, BROTLI_OPTIONS).length,
+    brotli: brotliSize(buf),
     brotli9: zlib.brotliCompressSync(buf, BROTLI9_OPTIONS).length,
   };
 }

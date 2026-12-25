@@ -385,6 +385,48 @@ try {
     JSON.stringify(undoTest.redone) === JSON.stringify(undoTest.moved),
     JSON.stringify({ moved: undoTest.moved, redone: undoTest.redone }));
 
+  // ---------- turning numbering on and off is undoable and redoable ----------
+  const toggleUndo = await p.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, {
+      plugins: ['section-numbers'], langPath: '/lang/', iconPath: '/icons/'
+    });
+    ed.setHTML('<h2 id="one">One</h2><p>Text</p>');
+    await wait(80);
+    const sn = ed.getPlugin('section-numbers');
+    const snap = () => ({
+      spans: ed.editable.querySelectorAll('.ad-secnum').length,
+      enabled: sn.enabled()
+    });
+    sn.apply();
+    await wait(80);
+    const applied = snap();
+    ed.undo();
+    await wait(170);
+    const undone = snap();
+    ed.redo();
+    await wait(170);
+    const redone = snap();
+    sn.clear();
+    await wait(80);
+    const cleared = snap();
+    ed.undo();
+    await wait(170);
+    const restored = snap();
+    return { applied, undone, redone, cleared, restored };
+  });
+  check('undo removes applied section numbers and turns the plugin off',
+    toggleUndo.applied.spans === 1 && toggleUndo.applied.enabled === true &&
+    toggleUndo.undone.spans === 0 && toggleUndo.undone.enabled === false,
+    JSON.stringify(toggleUndo));
+  check('redo puts section numbers back and undo restores cleared numbers',
+    toggleUndo.redone.spans === 1 && toggleUndo.redone.enabled === true &&
+    toggleUndo.cleared.spans === 0 && toggleUndo.cleared.enabled === false &&
+    toggleUndo.restored.spans === 1 && toggleUndo.restored.enabled === true,
+    JSON.stringify(toggleUndo));
+
   check('no page errors', app.errors.length === 0, app.errors.join(' | '));
   check('no failed local requests', app.failed.length === 0, app.failed.join(' | '));
 } finally {

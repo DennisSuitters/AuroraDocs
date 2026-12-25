@@ -74,10 +74,10 @@
     return !!ch && /[0-9A-Za-z_\u00C0-\u02AF\u0370-\uFFFF]/.test(ch);
   }
 
-  function matchesAt(text, pos, term) {
+  function matchesAt(text, pos, term, lower) {
     var end = pos + term.length;
     if (end > text.length) return false;
-    if (text.substr(pos, term.length).toLowerCase() !== term.toLowerCase()) return false;
+    if (text.substr(pos, term.length).toLowerCase() !== (lower || term.toLowerCase())) return false;
     var before = pos > 0 ? text.charAt(pos - 1) : '';
     var after = end < text.length ? text.charAt(end) : '';
     return (!wordChar(term.charAt(0)) || !wordChar(before))
@@ -168,6 +168,7 @@
           ed.notify(t('documentIndexAsk'), 'error');
           return 0;
         }
+        var lower = text.toLowerCase();
         var walker = document.createTreeWalker(ed.editable, 4, null, false);
         var plans = [];
         var node;
@@ -176,7 +177,7 @@
           var value = String(node.nodeValue || '');
           var at = [];
           for (var pos = 0; pos <= value.length - text.length; pos++) {
-            if (!matchesAt(value, pos, text)) continue;
+            if (!matchesAt(value, pos, text, lower)) continue;
             at.push(pos);
             pos += text.length - 1;
           }

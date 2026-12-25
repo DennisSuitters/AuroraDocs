@@ -460,6 +460,18 @@ Subscribe with `editor.on(name, fn)` and remove with `editor.off(name, fn)`. Lis
 | `pluginunloaded` | `{ name }` | `unloadPlugin()` removed a plugin. |
 | `destroy` | editor | The editor is being destroyed, before its plugins and modals are removed. |
 
+## Core helpers
+
+These static helpers live on `AuroraDocs` so plugins and host pages share one copy:
+
+| Helper | Description |
+| --- | --- |
+| `AuroraDocs.make(tag, attrs?, children?)` | Builds a DOM element from a tag name, an attribute map (`class`, `text`, `style`, `@event` handlers) and child nodes. |
+| `AuroraDocs.escapeText(value)` | Escapes `&`, `<`, `>` and `"` for an HTML text node or attribute value. |
+| `AuroraDocs.walkText(root, options?)` | Walks a subtree for text. Options: `range`, `skip(el)`, `stop(el)`, `text(node, start, end)`, `br(el)` and `block(el, edge)`. Returns `false` when `stop` ended the walk early. |
+| `AuroraDocs.loadChunk(url, globalName, timeout?)` | Loads one lazy plugin chunk once and resolves the global it registers. Concurrent calls for the same URL share one script. A failed load, a missing global or no reply within `timeout` milliseconds (default `15000`) removes the script, rejects, and lets a later call retry the same URL. An existing global fetches nothing. |
+| `AuroraDocs.dialog` | The dialog helpers plugins share: `escape`, `field`, `input`, `checkbox`, `option`, `select`, `button`, `foot`, `clean`, `readTextFile`, `hint` and `focus`. |
+
 ## Commands
 
 A command is a toolbar button and, optionally, a shortcut:

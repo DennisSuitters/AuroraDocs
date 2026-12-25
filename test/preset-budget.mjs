@@ -24,6 +24,25 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Lower it with a deliberate edit when the set settles.
 const LIMIT_KB = 39;
 
+// Per-plugin ceilings in KB brotli, each the committed baseline rounded up to the next 0.25 KB.
+// They show where the set grows, so a change to one plugin is a one-line decision instead of a
+// silent shift in the total. Raise a ceiling deliberately when its plugin grows.
+const PLUGIN_LIMIT_KB = {
+  'version-compare/aurora-version-compare.js': 2.25,
+  'cross-references/aurora-cross-references.js': 2,
+  'citations/aurora-citations.js': 8,
+  'merge-fields/aurora-merge-fields.js': 2.75,
+  'callouts/aurora-callouts.js': 1.25,
+  'collapsible/aurora-collapsible.js': 1,
+  'chart/aurora-chart.js': 4.5,
+  'glossary/aurora-glossary.js': 2.5,
+  'code-highlight/aurora-code-highlight.js': 2.25,
+  'document-properties/aurora-document-properties.js': 1.5,
+  'style-check/aurora-style-check.js': 4,
+  'ebook-export/aurora-ebook-export.js': 6.5,
+  'lorem-ipsum/aurora-lorem-ipsum.js': 1.25
+};
+
 let ok = 0, total = 0;
 const check = (name, pass, detail) => {
   total++; if (pass) ok++;
@@ -53,10 +72,21 @@ check('every plugin in the preset is in the manifest', missing.length === 0, mis
 
 const sizes = [...files].map((file) => {
   const entry = baseline.plugins && baseline.plugins[file];
-  return { file, brotli: entry ? entry.brotli : null };
+  return { file, brotli: entry ? entry.brotli : null, cap: PLUGIN_LIMIT_KB[file] };
 });
 const unknown = sizes.filter((entry) => entry.brotli === null).map((entry) => entry.file);
 check('every file in the set has a baseline size', unknown.length === 0, unknown.join(', '));
+
+const withoutCeiling = sizes.filter((entry) => entry.cap === undefined).map((entry) => entry.file);
+check('every file in the set has a per-plugin ceiling', withoutCeiling.length === 0,
+  withoutCeiling.join(', '));
+for (const entry of sizes) {
+  if (entry.cap === undefined) continue;
+  const bytes = entry.brotli || 0, capBytes = entry.cap * 1024;
+  check(entry.file + ' stays under ' + entry.cap + ' KB brotli', bytes <= capBytes,
+    kb(bytes) + ' KB of ' + entry.cap + ' KB' +
+      (bytes > capBytes ? ' — over by ' + kb(bytes - capBytes) + ' KB; raise its ceiling deliberately' : ''));
+}
 
 const bytes = sizes.reduce((sum, entry) => sum + (entry.brotli || 0), 0);
 const limit = LIMIT_KB * 1024;

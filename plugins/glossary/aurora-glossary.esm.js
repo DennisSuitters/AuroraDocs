@@ -167,10 +167,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       }
 
       /** True when `term` starts at `pos` in `text` as a whole word, ignoring case. */
-      function matchesAt(text, pos, term) {
+      function matchesAt(text, pos, term, lower) {
         var end = pos + term.length;
         if (end > text.length) return false;
-        if (text.substr(pos, term.length).toLowerCase() !== term.toLowerCase()) return false;
+        if (text.substr(pos, term.length).toLowerCase() !== (lower || term.toLowerCase())) return false;
         var before = pos > 0 ? text.charAt(pos - 1) : '';
         var after = end < text.length ? text.charAt(end) : '';
         return (!wordChar(term.charAt(0)) || !wordChar(before)) &&
@@ -202,8 +202,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
       /** The first position of `term` in `text` as a whole word, or -1. */
       function firstAt(text, term) {
+        var lower = term.toLowerCase();
         for (var pos = 0; pos <= text.length - term.length; pos++) {
-          if (matchesAt(text, pos, term)) return pos;
+          if (matchesAt(text, pos, term, lower)) return pos;
         }
         return -1;
       }
@@ -238,6 +239,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         if (list.length) {
           // A longer term wins when two start at the same place.
           list.sort(function (a, b) { return b.term.length - a.term.length; });
+          var keys = list.map(function (item) { return item.term.toLowerCase(); });
           var taken = linkedFirst();
           var plans = [];
           var walker = document.createTreeWalker(ed.editable, 4, null, false);
@@ -248,8 +250,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             var matches = [];
             for (var pos = 0; pos < text.length; pos++) {
               for (var i = 0; i < list.length; i++) {
-                var key = list[i].term.toLowerCase();
-                if (taken[key] || !matchesAt(text, pos, list[i].term)) continue;
+                var key = keys[i];
+                if (taken[key] || !matchesAt(text, pos, list[i].term, key)) continue;
                 matches.push({ at: pos, len: list[i].term.length, item: list[i] });
                 taken[key] = true;
                 pos += list[i].term.length - 1;
@@ -299,6 +301,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           return 0;
         }
         var def = String(definition || '').replace(/\s+/g, ' ').trim();
+        var lower = text.toLowerCase();
         var plans = [];
         var walker = document.createTreeWalker(ed.editable, 4, null, false);
         var node;
@@ -307,7 +310,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           var value = String(node.nodeValue || '');
           var at = [];
           for (var pos = 0; pos <= value.length - text.length; pos++) {
-            if (!matchesAt(value, pos, text)) continue;
+            if (!matchesAt(value, pos, text, lower)) continue;
             at.push(pos);
             pos += text.length - 1;
           }

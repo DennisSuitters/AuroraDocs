@@ -40,7 +40,8 @@
     "sanitize",
     "setHTML",
     "trustedTypes",
-    "unwrap"
+    "unwrap",
+    "walkText"
   ],
   "prototype": [
     "addButton",

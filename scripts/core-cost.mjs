@@ -12,8 +12,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import zlib from 'node:zlib';
-import { ROOT, BROTLI_OPTIONS } from './compressed-size.mjs';
+import { ROOT, brotliSize } from './compressed-size.mjs';
 import { minified } from './minify.mjs';
 
 /** The load order from build-core.js, so this can never drift from the shipped bundle. */
@@ -29,8 +28,16 @@ function concat(names, read) {
   return names.map((n) => '\n/* ===== ' + n + '.js ===== */\n' + read(n) + '\n').join('');
 }
 
-function brotli(source) {
-  return zlib.brotliCompressSync(minified(source), BROTLI_OPTIONS).length;
+function coreReader() {
+  const cache = new Map();
+  return (n) => {
+    if (!cache.has(n)) cache.set(n, fs.readFileSync(path.join(ROOT, 'js', n + '.js'), 'utf8'));
+    return cache.get(n);
+  };
+}
+
+function coreTotal(names, read) {
+  return brotliSize(minified(concat(names, read)));
 }
 
 /**
@@ -39,16 +46,11 @@ function brotli(source) {
  */
 export function leaveOneOut() {
   const names = coreModules();
-  const cache = new Map();
-  const read = (n) => {
-    if (!cache.has(n)) cache.set(n, fs.readFileSync(path.join(ROOT, 'js', n + '.js'), 'utf8'));
-    return cache.get(n);
-  };
-  const total = brotli(concat(names, read));
+  const read = coreReader();
+  const total = coreTotal(names, read);
   const modules = {};
   for (const name of names) {
-    const without = names.filter((n) => n !== name);
-    modules['js/' + name + '.js'] = total - brotli(concat(without, read));
+    modules['js/' + name + '.js'] = total - coreTotal(names.filter((n) => n !== name), read);
   }
   return { total, modules };
 }
@@ -58,12 +60,6 @@ export function costWithout(drop) {
   const names = coreModules();
   const missing = drop.filter((n) => !names.includes(n));
   if (missing.length) throw new Error('core-cost: not a core module: ' + missing.join(', '));
-  const cache = new Map();
-  const read = (n) => {
-    if (!cache.has(n)) cache.set(n, fs.readFileSync(path.join(ROOT, 'js', n + '.js'), 'utf8'));
-    return cache.get(n);
-  };
-  const total = brotli(concat(names, read));
-  const without = brotli(concat(names.filter((n) => !drop.includes(n)), read));
-  return total - without;
+  const read = coreReader();
+  return coreTotal(names, read) - coreTotal(names.filter((n) => !drop.includes(n)), read);
 }
