@@ -134,10 +134,10 @@
   }
 
   function escText(s) {
-    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return AuroraDocs.escapeText(s);
   }
   function escAttr(s) {
-    return escText(s).replace(/"/g, '&quot;');
+    return AuroraDocs.escapeText(s);
   }
 
   AuroraDocs.registerPlugin({

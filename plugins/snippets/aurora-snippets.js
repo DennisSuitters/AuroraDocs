@@ -68,13 +68,9 @@
     return (strings[lang] && strings[lang][key]) || strings.en[key] || key;
   }
 
+  /** The core's element builder, with the third text argument the picker passes. */
   function make(tag, attrs, text) {
-    var el = document.createElement(tag);
-    Object.keys(attrs || {}).forEach(function (k) {
-      if (k === 'text') el.textContent = attrs[k];
-      else if (k === 'hidden') { if (attrs[k]) el.hidden = true; }
-      else el.setAttribute(k, attrs[k]);
-    });
+    var el = AuroraDocs.make(tag, attrs);
     if (text !== undefined) el.textContent = text;
     return el;
   }

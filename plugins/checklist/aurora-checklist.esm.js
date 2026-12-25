@@ -32,15 +32,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
   var ITEM = 'li.ad-checklist-item';
 
-  function make(tag, attrs) {
-    var el = document.createElement(tag);
-    Object.keys(attrs || {}).forEach(function (key) { el.setAttribute(key, attrs[key]); });
-    return el;
-  }
-
   function blank() {
-    var p = make('p', {});
-    p.appendChild(make('br', {}));
+    var p = AuroraDocs.make('p', {});
+    p.appendChild(AuroraDocs.make('br', {}));
     return p;
   }
 
@@ -56,9 +50,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       start = Math.min(10, start);
 
       function itemNode() {
-        var li = make('li', { class: 'ad-checklist-item' });
-        var label = make('label', {});
-        label.appendChild(make('input', { type: 'checkbox', 'aria-label': ed.t('checklistItem') }));
+        var li = AuroraDocs.make('li', { class: 'ad-checklist-item' });
+        var label = AuroraDocs.make('label', {});
+        label.appendChild(AuroraDocs.make('input', { type: 'checkbox', 'aria-label': ed.t('checklistItem') }));
         label.appendChild(document.createTextNode(' '));
         li.appendChild(label);
         return li;
@@ -142,7 +136,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       }
 
       function insert() {
-        var list = make('ul', { class: 'ad-checklist' });
+        var list = AuroraDocs.make('ul', { class: 'ad-checklist' });
         for (var i = 0; i < start; i++) list.appendChild(itemNode());
         ed.insertHTML(list.outerHTML);
         syncItemLabels();

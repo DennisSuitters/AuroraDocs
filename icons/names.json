@@ -1,6 +1,6 @@
 {
   "generated": "scripts/build-icons.mjs",
-  "icons": 119,
+  "icons": 120,
   "named": 85,
   "table": 14,
   "sprite": "icons/sprite.svg",
@@ -122,6 +122,7 @@
     "lorem-ipsum",
     "merge-fields",
     "microphone",
+    "section-numbers",
     "sign-off",
     "style-check",
     "templates-email-export",
@@ -251,6 +252,7 @@
     "lorem-ipsum": "lorem-ipsum",
     "merge-fields": "merge-fields",
     "microphone": "dictation",
+    "section-numbers": "section-numbers",
     "sign-off": "sign-off",
     "style-check": "style-check",
     "templates-email-export": "templates",

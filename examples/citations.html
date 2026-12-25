@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – Citations</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<link rel="stylesheet" href="options.css">
+<style>
+  textarea { width: 100%; font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+</style>
+</head>
+<body class="ao-page">
+<main>
+<h1>Citations and reference styles</h1>
+<p>The <code>citations</code> plugin inserts citations at the caret and builds the reference list
+from the cited sources. Each source text is stored on the citation itself, so the numbers and the
+list survive saving and reloading.</p>
+<p>The <code>style</code> option chooses how the citation and the list read: <code>numbered</code>
+(default), <code>author-date</code>, <code>apa</code>, <code>mla</code>, <code>chicago</code> and
+<code>vancouver</code>. This page uses <code>apa</code> and a custom heading. The plugin also reads
+BibTeX and RIS, and writes both back.</p>
+
+<h2>Editor</h2>
+<div id="editor"></div>
+
+<h2>Try it</h2>
+<div class="panel">
+  <div class="row">
+    <button type="button" id="add" class="primary">Add a citation</button>
+    <button type="button" id="bib" class="secondary">Copy BibTeX</button>
+    <button type="button" id="ris" class="secondary">Copy RIS</button>
+    <button type="button" id="styles" class="secondary">Show styles()</button>
+    <button type="button" id="clear" class="secondary">Clear saved metadata</button>
+  </div>
+  <label for="bibtex">Paste one or more BibTeX or RIS entries, then import them at the caret.</label>
+  <textarea id="bibtex" rows="4">@article{shannon1948,
+  author = {Shannon, Claude},
+  year = {1948},
+  title = {A Mathematical Theory of Communication},
+  journal = {Bell System Technical Journal},
+  volume = {27},
+  pages = {379--423}
+}</textarea>
+  <div class="row">
+    <button type="button" id="import">Import BibTeX and cite it</button>
+  </div>
+  <div class="log" id="log" role="status" aria-live="polite">Ready. Add a citation or import the BibTeX entry.</div>
+</div>
+
+<h2 id="setup">Code</h2>
+<pre><code>AuroraDocs.create('#editor', {
+  lang: 'en',
+  iconPath: '../icons/',
+  langPath: '../lang/',
+  placement: 'top',
+  plugins: ['citations'],
+  pluginOptions: { citations: { style: 'apa', heading: 'Sources' } },
+  initialContent: '&lt;p&gt;Ada Lovelace published the first algorithm for a machine ' +
+    '&lt;sup class="ad-cite"&gt;&lt;a href="#ad-ref-1" title="Lovelace, Ada (1843). Notes on the Analytical Engine."&gt;1&lt;/a&gt;&lt;/sup&gt;.&lt;/p&gt;'
+}).then(function (editor) {
+  var citations = editor.getPlugin('citations');
+  citations.rebuild();                 // builds the reference list in the chosen style
+  citations.styles();                  // ['numbered', 'author-date', 'apa', 'mla', 'chicago', 'vancouver']
+  citations.cite('Shannon, Claude (1948). A Mathematical Theory of Communication.', 'p. 379');
+  citations.importMany(bibtexText, 'p. 12');
+  citations.exportBibTeX();            // the cited sources as BibTeX text
+  citations.exportRIS();               // the cited sources as RIS text
+  citations.clearSavedMetadata();      // drops imported metadata; citations stay in the document
+  citations.rebuild();
+});</code></pre>
+<section class="ao-options" aria-labelledby="ao-options-citations-html">
+  <h2 id="ao-options-citations-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>plugins</code></td><td><code>[]</code></td><td><code>['citations']</code></td><td>The plugins loaded into this editor.</td></tr>
+      <tr><td><code>initialContent</code></td><td><code>null</code></td><td>Two paragraphs with citations</td><td>Starting HTML.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+      <tr><td><code>lang</code></td><td><code>'en'</code></td><td><code>'en'</code></td><td>Language file.</td></tr>
+      <tr><td><code>placement</code></td><td><code>'top'</code></td><td><code>'top'</code></td><td>Toolbar position.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Plugin options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>citations.style</code></td><td><code>'numbered'</code></td><td><code>'apa'</code></td><td>The citation and reference style: <code>numbered</code>, <code>author-date</code>, <code>apa</code>, <code>mla</code>, <code>chicago</code> or <code>vancouver</code>.</td></tr>
+      <tr><td><code>citations.heading</code></td><td><code>null</code></td><td><code>'Sources'</code></td><td>Heading above the reference list. The default is the translated &ldquo;References&rdquo;.</td></tr>
+      <tr><td><code>citations.maxLength</code></td><td><code>500</code></td><td>—</td><td>Longest source text accepted.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Functions used on this page</caption>
+    <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>cite(source, locator?)</code></td><td>Cites one source at the caret, with an optional page or chapter.</td></tr>
+      <tr><td><code>importMany(text, locator?)</code></td><td>Parses BibTeX, RIS or one DOI or URL per line and cites all sources.</td></tr>
+      <tr><td><code>exportBibTeX()</code></td><td>Returns the cited sources as BibTeX text.</td></tr>
+      <tr><td><code>exportRIS()</code></td><td>Returns the cited sources as RIS text.</td></tr>
+      <tr><td><code>styles()</code></td><td>Lists the supported style names.</td></tr>
+      <tr><td><code>clearSavedMetadata()</code></td><td>Removes saved and in-memory metadata; citations stay in the text.</td></tr>
+      <tr><td><code>rebuild()</code></td><td>Rebuilds numbering and the reference list.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../plugins/citations/aurora-citations.js"></script>
+<script>
+  var log = document.getElementById('log');
+  function say(msg) { log.textContent = msg; }
+  var INITIAL = '<p>Ada Lovelace published the first algorithm for a machine ' +
+      '<sup class="ad-cite"><a href="#ad-ref-1" title="Lovelace, Ada (1843). Notes on the Analytical Engine.">1</a></sup>.</p>' +
+    '<p>Alan Turing later asked whether machines can think ' +
+      '<sup class="ad-cite"><a href="#ad-ref-2" title="Turing, Alan (1950). Computing Machinery and Intelligence.">1</a></sup>.</p>';
+  function caretEnd(editor) {
+    var range = document.createRange();
+    range.selectNodeContents(editor.editable);
+    range.collapse(false);
+    editor.editable.focus();
+    editor._setSelectionRange(range);
+  }
+  AuroraDocs.create('#editor', {
+    lang: 'en',
+    iconPath: '../icons/',
+    langPath: '../lang/',
+    placement: 'top',
+    plugins: ['citations'],
+    pluginOptions: { citations: { style: 'apa', heading: 'Sources' } },
+    initialContent: INITIAL
+  }).then(function (editor) {
+    window.editor = editor;
+    var api = editor.getPlugin('citations');
+    api.rebuild();
+    document.getElementById('add').addEventListener('click', function () {
+      caretEnd(editor);
+      api.cite('Shannon, Claude (1948). A Mathematical Theory of Communication.', 'p. 379');
+      say('cite() added a source with a locator. sources(): ' + api.sources().length);
+    });
+    document.getElementById('import').addEventListener('click', function () {
+      caretEnd(editor);
+      var count = api.importMany(document.getElementById('bibtex').value, 'p. 12');
+      say(count ? 'importMany() cited ' + count + ' source(s) from the text.' : 'No BibTeX or RIS sources were found.');
+    });
+    document.getElementById('bib').addEventListener('click', function () {
+      say(api.exportBibTeX() || 'There are no sources to export yet.');
+    });
+    document.getElementById('ris').addEventListener('click', function () {
+      say(api.exportRIS() || 'There are no sources to export yet.');
+    });
+    document.getElementById('styles').addEventListener('click', function () {
+      say('styles(): ' + api.styles().join(', '));
+    });
+    document.getElementById('clear').addEventListener('click', function () {
+      var cleared = api.clearSavedMetadata();
+      say('clearSavedMetadata() cleared ' + cleared + ' saved entr' + (cleared === 1 ? 'y' : 'ies') + '. The citations stay in the document.');
+    });
+    say('Ready. Style apa, heading "Sources". styles(): ' + api.styles().join(', '));
+  });
+</script>
+</body>
+</html>

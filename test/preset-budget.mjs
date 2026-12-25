@@ -17,10 +17,11 @@ import { kb } from '../scripts/compressed-size.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // 23.7 KB brotli for the set in the committed baseline when this guard was written, about 28.4 KB
 // once the set's then-pending changes were measured, 33.9 KB when the lorem ipsum plugin joined
-// it, 35.4 KB after the citation metadata follow-up, and 36.3 KB after the shared text reader and
-// citation/comment storage work. The limit is the last measurement plus a little headroom, rounded
-// up. Lower it with a deliberate edit when the set settles.
-const LIMIT_KB = 37;
+// it, 35.4 KB after the citation metadata follow-up, 36.3 KB after the shared text reader and
+// citation/comment storage work, and 37.8 KB after the citation styles and the table of contents
+// commands. The limit is the last measurement plus a little headroom, rounded up. Lower it with a
+// deliberate edit when the set settles.
+const LIMIT_KB = 38;
 
 let ok = 0, total = 0;
 const check = (name, pass, detail) => {

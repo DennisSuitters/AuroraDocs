@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – Cross-references</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<link rel="stylesheet" href="options.css">
+</head>
+<body class="ao-page">
+<main>
+<h1>Cross-references</h1>
+<p>The <code>cross-references</code> plugin numbers the figures and tables of a document by their
+order and inserts references such as &ldquo;Figure 2&rdquo;. The number is not stored: it is read from
+the order of the figures and tables on every pass, so inserting, moving or deleting one renumbers
+the rest.</p>
+<p>This document has two figures, a table and three references. The last reference points at a
+target that is gone; the <strong>All references</strong> panel lists it so the author can find it.
+A figure reference is an <code>a.ad-xref</code> link to the element's id.</p>
+
+<h2>Editor</h2>
+<div id="editor"></div>
+
+<h2>Try it</h2>
+<div class="panel">
+  <div class="row">
+    <button type="button" id="insert" class="primary">Open Insert reference</button>
+    <button type="button" id="panel">Open All references</button>
+    <button type="button" id="renumber">Renumber</button>
+    <button type="button" id="targets">List targets</button>
+    <button type="button" id="broken">List broken references</button>
+  </div>
+  <div class="log" id="log" role="status" aria-live="polite">Ready. Edit the order of the figures and tables to see the numbers change.</div>
+</div>
+
+<h2 id="setup">Code</h2>
+<pre><code>AuroraDocs.create('#editor', {
+  lang: 'en',
+  iconPath: '../icons/',
+  langPath: '../lang/',
+  placement: 'top',
+  plugins: ['cross-references'],
+  initialContent: '&lt;p&gt;See &lt;a class="ad-xref" href="#ad-fig-1"&gt;Figure 1&lt;/a&gt; and &lt;a class="ad-xref" href="#ad-tab-1"&gt;Table 1&lt;/a&gt;.&lt;/p&gt;' +
+    '&lt;figure id="ad-fig-1"&gt;&lt;img src="../favicon.svg" width="48" height="48" alt="The AuroraDocs logo"&gt;&lt;figcaption&gt;The AuroraDocs logo.&lt;/figcaption&gt;&lt;/figure&gt;'
+}).then(function (editor) {
+  var refs = editor.getPlugin('cross-references');
+  refs.targets();                      // [{ kind, n, id, caption, label }] in document order
+  refs.insert(0);                      // insert the reference to the first target at the caret
+  refs.renumber();                     // rewrite every reference from the current order
+  refs.broken();                       // [{ href, text }] for references whose target is gone
+});</code></pre>
+<section class="ao-options" aria-labelledby="ao-options-cross-references-html">
+  <h2 id="ao-options-cross-references-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>plugins</code></td><td><code>[]</code></td><td><code>['cross-references']</code></td><td>The plugins loaded into this editor.</td></tr>
+      <tr><td><code>initialContent</code></td><td><code>null</code></td><td>Two figures, a table and three references</td><td>Starting HTML.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+      <tr><td><code>lang</code></td><td><code>'en'</code></td><td><code>'en'</code></td><td>Language file.</td></tr>
+      <tr><td><code>placement</code></td><td><code>'top'</code></td><td><code>'top'</code></td><td>Toolbar position.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Functions used on this page</caption>
+    <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>targets()</code></td><td>Lists every figure and table as <code>{ kind, n, id, caption, label }</code>.</td></tr>
+      <tr><td><code>insert(index)</code></td><td>Inserts the reference to that target at the caret.</td></tr>
+      <tr><td><code>renumber()</code></td><td>Rewrites every reference from the current order; returns true on a change.</td></tr>
+      <tr><td><code>broken()</code></td><td>Lists references whose target is gone.</td></tr>
+      <tr><td><code>goTo(id)</code></td><td>Selects the target with that id.</td></tr>
+    </tbody>
+  </table>
+  <p>The plugin has no options. Its two toolbar commands are <strong>Cross-reference</strong>
+  (Insert reference) and <strong>All references</strong>; the buttons above open the same two dialogs.</p>
+</section>
+
+</main>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../plugins/cross-references/aurora-cross-references.js"></script>
+<script>
+  var log = document.getElementById('log');
+  function say(msg) { log.textContent = msg; }
+  var INITIAL = '<p>See <a class="ad-xref" href="#ad-fig-1">Figure 1</a> and <a class="ad-xref" href="#ad-tab-1">Table 1</a> for the figures.</p>' +
+    '<figure id="ad-fig-1"><img src="../favicon.svg" width="48" height="48" alt="The AuroraDocs logo"><figcaption>The AuroraDocs logo.</figcaption></figure>' +
+    '<p>Compare <a class="ad-xref" href="#ad-fig-2">Figure 2</a> with the table.</p>' +
+    '<figure id="ad-fig-2"><img src="../favicon.svg" width="48" height="48" alt="A second sample figure"><figcaption>A second sample figure.</figcaption></figure>' +
+    '<table><caption>Quarterly totals</caption><thead><tr><th scope="col">Quarter</th><th scope="col">Total</th></tr></thead>' +
+    '<tbody><tr><td>Q1</td><td>120</td></tr><tr><td>Q2</td><td>140</td></tr></tbody></table>' +
+    '<p>This reference points at a target that is gone: <a class="ad-xref" href="#ad-missing">Figure 9</a>.</p>';
+  AuroraDocs.create('#editor', {
+    lang: 'en',
+    iconPath: '../icons/',
+    langPath: '../lang/',
+    placement: 'top',
+    plugins: ['cross-references'],
+    initialContent: INITIAL
+  }).then(function (editor) {
+    window.editor = editor;
+    var api = editor.getPlugin('cross-references');
+    api.renumber();
+    document.getElementById('insert').addEventListener('click', function () {
+      editor.openModal('cross-references', { title: 'crossReferences' });
+      say('Opened the Insert reference dialog.');
+    });
+    document.getElementById('panel').addEventListener('click', function () {
+      editor.openModal('cross-reference-panel', { title: 'crossRefPanel' });
+      say('Opened the All references panel.');
+    });
+    document.getElementById('renumber').addEventListener('click', function () {
+      say(api.renumber() ? 'renumber() updated the reference text.' : 'renumber(): the reference text was already current.');
+    });
+    document.getElementById('targets').addEventListener('click', function () {
+      var list = api.targets();
+      say(list.length ? 'targets():\n' + list.map(function (item) { return item.id + ': ' + item.label; }).join('\n') : 'There are no figures or tables to reference.');
+    });
+    document.getElementById('broken').addEventListener('click', function () {
+      var list = api.broken();
+      say(list.length ? 'broken():\n' + list.map(function (item) { return item.text + ' → ' + item.href; }).join('\n') : 'broken(): every reference has a target.');
+    });
+    say('Ready. Edit the order of the figures and tables to see the numbers change.');
+  });
+</script>
+</body>
+</html>

@@ -51,13 +51,9 @@
 
   var DEFAULT_INDEX = 'plugins/media-library/content/index.json';
 
+  /** The core's element builder, with the third text argument the picker passes. */
   function make(tag, attrs, text) {
-    var el = document.createElement(tag);
-    Object.keys(attrs || {}).forEach(function (key) {
-      if (key === 'text') el.textContent = attrs[key];
-      else if (key === 'hidden') { if (attrs[key]) el.hidden = true; }
-      else el.setAttribute(key, attrs[key]);
-    });
+    var el = AuroraDocs.make(tag, attrs);
     if (text !== undefined) el.textContent = text;
     return el;
   }

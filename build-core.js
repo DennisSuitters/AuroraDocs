@@ -121,8 +121,9 @@ const liteHeader =
   ' * Minified twin: dist/auroradocs.lite.min.js */\n';
 const lite = liteHeader + vendorBody + concatCore(liteCore);
 
-// The full bundle: the core plus every plugin, in manifest order. Plugins call
-// AuroraDocs.registerPlugin() when they run, so concatenating them registers all of them.
+// The full bundle: the core plus every shipped plugin, in manifest order, except the `example`
+// plugin (the API demo, useful on the catalog page but not needed by a production page). Plugins
+// call AuroraDocs.registerPlugin() when they run, so concatenating them registers all of them.
 const manifest = JSON.parse(fs.readFileSync(MANIFEST, 'utf8'));
 const pluginEntries = [...manifest.modules, ...manifest.plugins];
 const missingPlugins = pluginEntries.filter(e => !fs.existsSync(path.join(PLUGINS, e.file)));
@@ -130,22 +131,26 @@ if (missingPlugins.length) {
   console.error('build-core: manifest lists missing plugin files: ' + missingPlugins.map(e => e.file).join(', '));
   process.exit(1);
 }
+const fullEntries = pluginEntries.filter(e => e.name !== 'example');
 let pluginBody = '';
-for (const e of pluginEntries) {
+for (const e of fullEntries) {
   pluginBody += '\n/* ===== plugins/' + e.file + ' ===== */\n';
   pluginBody += fs.readFileSync(path.join(PLUGINS, e.file), 'utf8');
   pluginBody += '\n';
 }
-// The Templates email export is a lazy chunk when the plugin loads on its own (see
-// plugins/templates/aurora-templates.js); the full bundle already carries every plugin, so it
-// carries the chunk too and the plugin finds the global instead of fetching a file.
-const CHUNK = path.join(PLUGINS, 'templates', 'templates-email.js');
-if (fs.existsSync(CHUNK)) {
-  pluginBody += '\n/* ===== plugins/templates/templates-email.js (email export chunk) ===== */\n';
-  pluginBody += fs.readFileSync(CHUNK, 'utf8') + '\n';
+// Lazy chunks are plugin files the plugin loads on demand when it is not bundled (see
+// plugins/templates/aurora-templates.js and plugins/forms/aurora-forms.js); the full bundle
+// already carries every plugin, so it carries each chunk too and the plugin finds the global
+// instead of fetching a file.
+const CHUNKS = JSON.parse(fs.readFileSync(path.join(__dirname, 'scripts', 'plugin-chunks.json'), 'utf8'));
+for (const chunk of CHUNKS) {
+  const chunkPath = path.join(PLUGINS, chunk.file);
+  if (!fs.existsSync(chunkPath)) continue;
+  pluginBody += '\n/* ===== plugins/' + chunk.file + ' (' + chunk.label + ') ===== */\n';
+  pluginBody += fs.readFileSync(chunkPath, 'utf8') + '\n';
 }
 const fullHeader =
-  '/* AuroraDocs — full bundle: the core plus every shipped plugin. Built by build-core.js; do not edit by hand.\n' +
+  '/* AuroraDocs — full bundle: the core plus every shipped plugin except the example demo. Built by build-core.js; do not edit by hand.\n' +
   ' * One file for a page that wants the whole editor. For a smaller page load the core and\n' +
   ' * only the plugins it uses, or use AuroraDocs.loadPlugins([...]).\n' +
   ' * Minified twin: dist/auroradocs.full.min.js */\n';
@@ -159,4 +164,4 @@ fs.writeFileSync(FULL_OUT, full);
 console.log('build-core: wrote ' + path.relative(__dirname, OUT) + ' (' + out.length + ' bytes, ' + CORE.length + ' files)'
   + ', ' + path.relative(__dirname, ESM_OUT)
   + ', ' + path.relative(__dirname, LITE_OUT) + ' (' + liteCore.length + ' files)'
-  + ' and ' + path.relative(__dirname, FULL_OUT) + ' (' + pluginEntries.length + ' plugins)');
+  + ' and ' + path.relative(__dirname, FULL_OUT) + ' (' + fullEntries.length + ' plugins, example left out)');

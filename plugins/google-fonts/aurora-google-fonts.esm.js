@@ -72,13 +72,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
   // attrs.text becomes the element's text; the third argument does the same for a label.
   function make(tag, attrs, label) {
-    var el = document.createElement(tag);
-    if (attrs) Object.keys(attrs).forEach(function (k) {
-      if (k === 'text') el.textContent = attrs[k];
-      else if (k === 'class') el.className = attrs[k];
-      else if (k === 'hidden') { if (attrs[k]) el.hidden = true; }
-      else el.setAttribute(k, attrs[k]);
-    });
+    var el = AuroraDocs.make(tag, attrs);
     if (label !== undefined) el.textContent = label;
     return el;
   }

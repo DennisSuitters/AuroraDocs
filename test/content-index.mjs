@@ -8,7 +8,23 @@ import { JSDOM } from 'jsdom';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { window } = new JSDOM('<!doctype html><html><body></body></html>', { runScripts: 'outside-only' });
-window.AuroraDocs = { escapeText: (value) => String(value) };
+// The module builds its controls with the core's AuroraDocs.make(); this stand-in is the small
+// part of that helper the picker test reaches.
+window.AuroraDocs = {
+  escapeText: (value) => String(value),
+  make: (tag, attrs, children) => {
+    const el = window.document.createElement(tag);
+    Object.keys(attrs || {}).forEach((key) => {
+      if (key === 'text') el.textContent = attrs[key];
+      else if (key === 'class') el.className = attrs[key];
+      else el.setAttribute(key, attrs[key]);
+    });
+    (children || []).forEach((child) => {
+      if (child) el.appendChild(typeof child === 'string' ? window.document.createTextNode(child) : child);
+    });
+    return el;
+  }
+};
 window.eval(fs.readFileSync(path.join(ROOT, 'plugins/content-index/aurora-content-index.js'), 'utf8'));
 const index = window.AuroraContentIndex;
 

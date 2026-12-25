@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – Style check</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<link rel="stylesheet" href="options.css">
+</head>
+<body class="ao-page">
+<main>
+<h1>Style check</h1>
+<p>The <code>style-check</code> plugin finds long sentences, passive voice, wordy phrases, weasel
+words and double spaces in the document. Every finding points at its text: the report has a
+<strong>Go to</strong> button that selects it, and an <strong>Ignore</strong> button that skips the
+same wording everywhere for this session.</p>
+<p>The checks run locally. With an <code>endpoint</code> option the plugin also asks a
+LanguageTool-compatible server and merges the answer; this page sets no endpoint. The
+<code>profile: 'ste'</code> option applies the measurable limits of ASD-STE100: 20 words per sentence
+and the active voice.</p>
+
+<h2>Editor</h2>
+<div id="editor"></div>
+
+<h2>Try it</h2>
+<div class="panel">
+  <div class="row">
+    <button type="button" id="check" class="primary">Run check</button>
+    <button type="button" id="checkAll">Check all</button>
+    <button type="button" id="issues">Show issues()</button>
+    <button type="button" id="goto">Go to first</button>
+    <button type="button" id="ignore">Ignore first wording</button>
+    <button type="button" id="clear">Restore ignored</button>
+  </div>
+  <div class="log" id="log" role="status" aria-live="polite">Ready. Run the check to report the problems in the draft.</div>
+</div>
+
+<h2 id="setup">Code</h2>
+<pre><code>AuroraDocs.create('#editor', {
+  lang: 'en',
+  iconPath: '../icons/',
+  langPath: '../lang/',
+  placement: 'top',
+  plugins: ['style-check'],
+  pluginOptions: { 'style-check': { maxSentence: 25, passive: true, wordy: true, weasel: true } },
+  initialContent: '&lt;h2&gt;Report draft&lt;/h2&gt;&lt;p&gt;Due to the fact that the report was written by the committee ...&lt;/p&gt;'
+}).then(function (editor) {
+  var style = editor.getPlugin('style-check');
+  style.check().then(function (findings) { /* the findings, and the report dialog opens */ });
+  style.checkAll();                    // also runs the accessibility and link checks when they are loaded
+  style.issues();                      // findings from the last check, without the ignored ones
+  style.goTo(0);                       // select the text of one finding
+  style.ignore(0);                     // ignore that wording everywhere for this session
+  style.clearIgnores();                // drop the ignore list; returns how many wordings came back
+});</code></pre>
+<section class="ao-options" aria-labelledby="ao-options-style-check-html">
+  <h2 id="ao-options-style-check-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>plugins</code></td><td><code>[]</code></td><td><code>['style-check']</code></td><td>The plugins loaded into this editor.</td></tr>
+      <tr><td><code>initialContent</code></td><td><code>null</code></td><td>A draft with several problems and one clean sentence</td><td>Starting HTML.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+      <tr><td><code>lang</code></td><td><code>'en'</code></td><td><code>'en'</code></td><td>Language file.</td></tr>
+      <tr><td><code>placement</code></td><td><code>'top'</code></td><td><code>'top'</code></td><td>Toolbar position.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Plugin options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>'style-check'.maxSentence</code></td><td><code>25</code></td><td><code>25</code></td><td>The longest sentence in words before it is reported.</td></tr>
+      <tr><td><code>'style-check'.passive</code></td><td><code>true</code></td><td><code>true</code></td><td>Report likely passive voice.</td></tr>
+      <tr><td><code>'style-check'.wordy</code></td><td><code>true</code></td><td><code>true</code></td><td>Report wordy phrases.</td></tr>
+      <tr><td><code>'style-check'.weasel</code></td><td><code>true</code></td><td><code>true</code></td><td>Report weakening words.</td></tr>
+      <tr><td><code>'style-check'.endpoint</code></td><td><code>null</code></td><td>—</td><td>A LanguageTool-compatible URL, or <code>null</code> for local checks only.</td></tr>
+      <tr><td><code>'style-check'.language</code></td><td><code>'en'</code></td><td>—</td><td>The language sent to the server.</td></tr>
+      <tr><td><code>'style-check'.profile</code></td><td><code>'default'</code></td><td>—</td><td><code>'ste'</code> applies the STE limits, whatever the other options say.</td></tr>
+      <tr><td><code>'style-check'.also</code></td><td><code>['a11y-check', 'link-check']</code></td><td>—</td><td>Plugins the <strong>Check all</strong> button also runs.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Functions used on this page</caption>
+    <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>check()</code></td><td>Runs the checks, resolves with the findings, and opens the report.</td></tr>
+      <tr><td><code>checkAll()</code></td><td>Runs the checks and the <code>also</code> plugins, resolves with one list.</td></tr>
+      <tr><td><code>issues()</code></td><td>The findings from the last check, without the ignored ones.</td></tr>
+      <tr><td><code>goTo(index)</code></td><td>Selects the text of one finding.</td></tr>
+      <tr><td><code>ignore(index)</code></td><td>Ignores one finding and everything with the same wording.</td></tr>
+      <tr><td><code>clearIgnores()</code></td><td>Drops the ignore list; returns how many wordings came back.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../plugins/style-check/aurora-style-check.js"></script>
+<script>
+  var log = document.getElementById('log');
+  function say(msg) { log.textContent = msg; }
+  var INITIAL = '<h2>Report draft</h2>' +
+    '<p>Due to the fact that the report was written by the committee after the figures were checked by two analysts, this sentence is really quite long and it keeps going with many extra words so that the style check reports it for more than one reason in the same paragraph.</p>' +
+    '<p>The team checked the figures and wrote the summary.</p>';
+  AuroraDocs.create('#editor', {
+    lang: 'en',
+    iconPath: '../icons/',
+    langPath: '../lang/',
+    placement: 'top',
+    plugins: ['style-check'],
+    pluginOptions: { 'style-check': { maxSentence: 25, passive: true, wordy: true, weasel: true } },
+    initialContent: INITIAL
+  }).then(function (editor) {
+    window.editor = editor;
+    var api = editor.getPlugin('style-check');
+    function summary(list) {
+      if (!list.length) return 'No style problems found.';
+      return list.length + ' finding(s):\n' + list.slice(0, 4).map(function (item) {
+        return '• ' + (item.text ? '“' + item.text + '” — ' : '') + item.message;
+      }).join('\n');
+    }
+    document.getElementById('check').addEventListener('click', function () {
+      api.check().then(function (findings) { say(summary(findings)); });
+    });
+    document.getElementById('checkAll').addEventListener('click', function () {
+      api.checkAll().then(function (findings) { say('checkAll(): ' + summary(findings)); });
+    });
+    document.getElementById('issues').addEventListener('click', function () {
+      say('issues(): ' + summary(api.issues()));
+    });
+    document.getElementById('goto').addEventListener('click', function () {
+      if (!api.issues().length) { say('Run a check first.'); return; }
+      api.goTo(0);
+      say('goTo(0) selected the first finding in the editor.');
+    });
+    document.getElementById('ignore').addEventListener('click', function () {
+      if (!api.issues().length) { say('Run a check first.'); return; }
+      api.ignore(0);
+      say('ignore(0) skipped that wording. issues() now has ' + api.issues().length + ' finding(s).');
+    });
+    document.getElementById('clear').addEventListener('click', function () {
+      var restored = api.clearIgnores();
+      say('clearIgnores() brought back ' + restored + ' wording(s).');
+    });
+    say('Ready. Run the check to report the problems in the draft.');
+  });
+</script>
+</body>
+</html>

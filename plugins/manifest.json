@@ -387,6 +387,13 @@
       "api": "cross-references-plugin"
     },
     {
+      "name": "section-numbers",
+      "file": "section-numbers/aurora-section-numbers.js",
+      "requires": [],
+      "description": "Number headings and insert section references that stay correct after edits.",
+      "api": "section-numbers-plugin"
+    },
+    {
       "name": "citations",
       "file": "citations/aurora-citations.js",
       "requires": [],

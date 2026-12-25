@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – Merge fields</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<link rel="stylesheet" href="options.css">
+<style>
+  textarea { width: 100%; font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+  input[type="text"] { font: inherit; padding: .25rem .4rem; }
+</style>
+</head>
+<body class="ao-page">
+<main>
+<h1>Merge fields</h1>
+<p>The <code>merge-fields</code> plugin inserts <code>{{placeholders}}</code> and fills them from
+JSON or CSV data. A field is plain text, so it saves, sanitises and prints like any other word.
+Filling changes only text nodes: headings, pictures and tables stay as they are. An unknown field is
+left in place instead of becoming an empty hole.</p>
+<p>CSV text with several rows can create one filled copy of the content per row. This page fills a
+single row from the JSON box below.</p>
+
+<h2>Editor</h2>
+<div id="editor"></div>
+
+<h2>Try it</h2>
+<div class="panel">
+  <label for="data">JSON or CSV data</label>
+  <textarea id="data" rows="4">{"first_name":"Ada","order_id":"A-1042","company":"Analytical Engines Ltd","total":"GBP 420"}</textarea>
+  <div class="row">
+    <button type="button" id="fill" class="primary">Fill fields</button>
+    <button type="button" id="preview">Preview filled text</button>
+    <button type="button" id="fields">List fields</button>
+    <button type="button" id="reset">Reset document</button>
+  </div>
+  <label for="fieldname">Insert another placeholder at the end</label>
+  <div class="row">
+    <input type="text" id="fieldname" value="delivery_date" aria-label="Field name">
+    <button type="button" id="insert">Insert {{field}}</button>
+  </div>
+  <div class="log" id="log" role="status" aria-live="polite">Ready. The document has four placeholders.</div>
+</div>
+
+<h2 id="setup">Code</h2>
+<pre><code>AuroraDocs.create('#editor', {
+  lang: 'en',
+  iconPath: '../icons/',
+  langPath: '../lang/',
+  placement: 'top',
+  plugins: ['merge-fields'],
+  pluginOptions: { 'merge-fields': { data: '{"first_name":"Ada","order_id":"A-1042","company":"Analytical Engines Ltd","total":"GBP 420"}' } },
+  initialContent: '&lt;h2&gt;Order confirmation&lt;/h2&gt;&lt;p&gt;Hello {{first_name}}, thank you for your order {{order_id}} from {{company}}. Your total is {{total}}.&lt;/p&gt;'
+}).then(function (editor) {
+  var merge = editor.getPlugin('merge-fields');
+  var row = merge.rows(dataText)[0];     // one row of JSON or CSV data as { field: value }
+  merge.fill(row);                      // { filled, missing }
+  merge.preview(row);                   // the filled text, without changing the document
+  merge.fields(dataText);               // ['first_name', 'order_id', 'company', 'total']
+  merge.insert('delivery_date');        // inserts {{delivery_date}} at the caret
+  merge.fillAll(csvText);               // one filled copy per CSV row, each after a page break
+});</code></pre>
+<section class="ao-options" aria-labelledby="ao-options-merge-fields-html">
+  <h2 id="ao-options-merge-fields-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>plugins</code></td><td><code>[]</code></td><td><code>['merge-fields']</code></td><td>The plugins loaded into this editor.</td></tr>
+      <tr><td><code>initialContent</code></td><td><code>null</code></td><td>An order paragraph with four placeholders</td><td>Starting HTML.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+      <tr><td><code>lang</code></td><td><code>'en'</code></td><td><code>'en'</code></td><td>Language file.</td></tr>
+      <tr><td><code>placement</code></td><td><code>'top'</code></td><td><code>'top'</code></td><td>Toolbar position.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Plugin options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>merge-fields.data</code></td><td><code>null</code></td><td>The JSON object shown below</td><td>Default data text for the fill dialog, as JSON or CSV.</td></tr>
+      <tr><td><code>merge-fields.sample</code></td><td><code>{...}</code></td><td>—</td><td>Default JSON shown in the dialog when no data is set.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Functions used on this page</caption>
+    <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>rows(data)</code></td><td>Returns every data row as <code>{ field: value }</code>.</td></tr>
+      <tr><td><code>fill(data)</code></td><td>Fills the document; returns <code>{ filled, missing }</code>.</td></tr>
+      <tr><td><code>preview(data)</code></td><td>Returns the filled text without changing the document.</td></tr>
+      <tr><td><code>fields(data)</code></td><td>Lists the field names in JSON or CSV text.</td></tr>
+      <tr><td><code>insert(key)</code></td><td>Inserts <code>{{key}}</code> at the caret.</td></tr>
+      <tr><td><code>fillAll(list)</code></td><td>Appends one filled copy per row; returns <code>{ copies, filled, missing }</code>.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../plugins/merge-fields/aurora-merge-fields.js"></script>
+<script>
+  var log = document.getElementById('log');
+  function say(msg) { log.textContent = msg; }
+  var INITIAL = '<h2>Order confirmation</h2>' +
+    '<p>Hello {{first_name}}, thank you for your order {{order_id}} from {{company}}. Your total is {{total}}.</p>';
+  function caretEnd(editor) {
+    var range = document.createRange();
+    range.selectNodeContents(editor.editable);
+    range.collapse(false);
+    editor.editable.focus();
+    editor._setSelectionRange(range);
+  }
+  AuroraDocs.create('#editor', {
+    lang: 'en',
+    iconPath: '../icons/',
+    langPath: '../lang/',
+    placement: 'top',
+    plugins: ['merge-fields'],
+    pluginOptions: { 'merge-fields': { data: '{"first_name":"Ada","order_id":"A-1042","company":"Analytical Engines Ltd","total":"GBP 420"}' } },
+    initialContent: INITIAL
+  }).then(function (editor) {
+    window.editor = editor;
+    var api = editor.getPlugin('merge-fields');
+    var dataBox = document.getElementById('data');
+    function dataText() { return dataBox.value; }
+    function firstRow() {
+      var list = api.rows(dataText());
+      if (!list.length) { say('The data box holds no usable row.'); return null; }
+      return list[0];
+    }
+    document.getElementById('fill').addEventListener('click', function () {
+      var row = firstRow();
+      if (!row) return;
+      var result = api.fill(row);
+      say('fill(): ' + result.filled + ' field(s) filled, ' + result.missing + ' missing.');
+    });
+    document.getElementById('preview').addEventListener('click', function () {
+      var row = firstRow();
+      if (!row) return;
+      say(api.preview(row));
+    });
+    document.getElementById('fields').addEventListener('click', function () {
+      var names = api.fields(dataText());
+      say(names.length ? 'fields(): ' + names.join(', ') : 'No fields are known in this data.');
+    });
+    document.getElementById('insert').addEventListener('click', function () {
+      var name = document.getElementById('fieldname').value.trim();
+      caretEnd(editor);
+      say(api.insert(name) ? 'insert(): added {{' + name + '}} at the end of the document.' : 'insert() refused an empty or invalid field name.');
+    });
+    document.getElementById('reset').addEventListener('click', function () {
+      editor.setHTML(INITIAL);
+      say('The document is back to its four placeholders.');
+    });
+    say('Ready. The document has four placeholders.');
+  });
+</script>
+</body>
+</html>

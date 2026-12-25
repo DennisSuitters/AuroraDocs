@@ -186,6 +186,13 @@ editor.checkAltText().map((src) => src.length);
 // Plugin APIs are typed per plugin, not `any`.
 editor.getPlugin('revisions').compare('before', 'current').then(({ segments, added }) => segments.length + added);
 editor.getPlugin('toc').entries().map((entry) => entry.level + entry.text);
+editor.getPlugin('toc').insert();
+editor.getPlugin('toc').remove();
+editor.getPlugin('citations').styles();
+editor.getPlugin('section-numbers').apply();
+editor.getPlugin('section-numbers').numbers().map((item) => item.number + item.text);
+editor.getPlugin('section-numbers').insertReference(0);
+editor.getPlugin('section-numbers').broken().map((link) => link.href);
 editor.getPlugin('limit').remaining();
 editor.getPlugin('link-check').run({ remote: false }).then((report) => report.ok);
 editor.getPlugin('a11y-check').run().then((report) => report.errors.length);

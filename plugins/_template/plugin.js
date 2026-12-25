@@ -44,7 +44,7 @@
         icon: 'footnote',
         shortcut: 'Mod+Alt+Y',
         run: function (ed) {
-          ed.insertHTML('<p>' + escapeHtml(opts.greeting) + '</p>');
+          ed.insertHTML('<p>' + AuroraDocs.escapeText(opts.greeting) + '</p>');
           ed.notify(ed.t('myFeatureDone'), 'ok', 1500);
         }
       });
@@ -66,7 +66,7 @@
         insert.textContent = editor.t('insert');
         insert.addEventListener('click', function () {
           editor._restoreRange();
-          editor.insertHTML('<p>' + escapeHtml(input.value) + '</p>');
+          editor.insertHTML('<p>' + AuroraDocs.escapeText(input.value) + '</p>');
           api.close();
         });
         api.foot.appendChild(insert);
@@ -78,7 +78,7 @@
 
       return {
         greet: function (name) {
-          editor.insertHTML('<p>' + escapeHtml(name || opts.greeting) + '</p>');
+          editor.insertHTML('<p>' + AuroraDocs.escapeText(name || opts.greeting) + '</p>');
         },
         open: function () { editor.openModal('my-feature'); }
       };
@@ -89,10 +89,4 @@
       // document.removeEventListener('keydown', onKey);
     }
   });
-
-  function escapeHtml(value) {
-    return String(value).replace(/[&<>"]/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
-    });
-  }
 })(window.AuroraDocs);

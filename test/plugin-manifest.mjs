@@ -288,28 +288,34 @@ check('index.html loads every plugin in the manifest',
   manifest.plugins.every(p => files.includes(p.file.replace(/\.js$/, ''))),
   manifest.plugins.filter(p => !files.includes(p.file.replace(/\.js$/, ''))).map(p => p.file).join(', '));
 
-// The email export dialog is a chunk, not a plugin: the main plugin loads it on first use and the
-// full bundle inlines it, so neither the manifest nor the demo page may reference it as a plugin.
-const chunkPath = path.join(PLUGINS, 'templates', 'templates-email.js');
-const chunkSize = fs.existsSync(chunkPath) ? fs.statSync(chunkPath).size : 0;
-const chunk = chunkSize ? fs.readFileSync(chunkPath, 'utf8') : '';
-const templatesMain = fs.readFileSync(path.join(PLUGINS, 'templates', 'aurora-templates.js'), 'utf8');
-check('the export dialog chunk exists and stays under 20 KB', chunkSize > 1000 && chunkSize < 20480,
-  chunkSize ? Math.round(chunkSize / 1024) + ' KB' : 'missing');
-check('the chunk has a smaller minified twin',
-  fs.existsSync(chunkPath.replace(/\.js$/, '.min.js'))
-    && fs.statSync(chunkPath.replace(/\.js$/, '.min.js')).size < chunkSize,
-  fs.existsSync(chunkPath.replace(/\.js$/, '.min.js'))
-    ? Math.round(fs.statSync(chunkPath.replace(/\.js$/, '.min.js')).size / 1024) + ' KB' : 'missing');
-check('the chunk defines the global the main plugin loads',
-  /window\.AuroraTemplatesEmail\s*=/.test(chunk) && /register\s*:\s*function|function register/.test(chunk));
-check('the chunk is not a plugin and is not listed in the manifest',
-  !/registerPlugin\s*\(/.test(chunk) && !entries.some((e) => e.file === 'templates/templates-email.js'));
-check('the main plugin names the chunk and the page loads it lazily',
-  /templates-email\.js/.test(templatesMain) && /AuroraTemplatesEmail/.test(templatesMain)
-    && !/<script[^>]*templates-email/.test(html));
-check('the full bundle carries the chunk so a bundled page never fetches it',
-  fs.readFileSync(path.join(ROOT, 'dist', 'auroradocs.full.js'), 'utf8').includes('AuroraTemplatesEmail'));
+// Lazy dialogs are chunks, not plugins: the main plugin loads one on first use, the full bundle
+// inlines it, and neither the manifest nor the demo page may reference it as a plugin.
+const CHUNKS = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'plugin-chunks.json'), 'utf8'));
+const fullBundle = fs.readFileSync(path.join(ROOT, 'dist', 'auroradocs.full.js'), 'utf8');
+for (const c of CHUNKS) {
+  const chunkPath = path.join(PLUGINS, c.file);
+  const chunkSize = fs.existsSync(chunkPath) ? fs.statSync(chunkPath).size : 0;
+  const chunk = chunkSize ? fs.readFileSync(chunkPath, 'utf8') : '';
+  const mainSrc = fs.readFileSync(path.join(PLUGINS, c.main), 'utf8');
+  const base = path.basename(c.file, '.js');
+  const minPath = chunkPath.replace(/\.js$/, '.min.js');
+  check('the ' + c.label + ' chunk exists and stays under ' + c.maxKB + ' KB',
+    chunkSize > 1000 && chunkSize < c.maxKB * 1024,
+    chunkSize ? Math.round(chunkSize / 1024) + ' KB' : 'missing');
+  check('the ' + c.label + ' chunk has a smaller minified twin',
+    fs.existsSync(minPath) && fs.statSync(minPath).size < chunkSize,
+    fs.existsSync(minPath) ? Math.round(fs.statSync(minPath).size / 1024) + ' KB' : 'missing');
+  check('the ' + c.label + ' chunk defines the global the main plugin loads',
+    new RegExp('window\\.' + c.global + '\\s*=').test(chunk)
+      && /register\s*:\s*function|function register/.test(chunk));
+  check('the ' + c.label + ' chunk is not a plugin and is not listed in the manifest',
+    !/registerPlugin\s*\(/.test(chunk) && !entries.some((e) => e.file === c.file));
+  check('the ' + c.label + ' chunk is named by the main plugin and the page loads it lazily',
+    new RegExp(base + '\\.js').test(mainSrc) && mainSrc.includes(c.global)
+      && !new RegExp('<script[^>]*' + base).test(html));
+  check('the full bundle carries the ' + c.label + ' chunk so a bundled page never fetches it',
+    fullBundle.includes(c.global));
+}
 const englishIndex = JSON.parse(fs.readFileSync(path.join(PLUGINS, 'templates', 'content', 'index.json'), 'utf8'));
 check('the English index carries no inline language blocks', englishIndex.every((t) => !t.lang));
 

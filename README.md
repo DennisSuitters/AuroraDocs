@@ -48,7 +48,7 @@ reference is in [docs/API.md](docs/API.md).
 - One sanitiser policy shared by the browser, Node server and PHP endpoint, with CSP and Trusted
   Types support, server-side rendering, a web component, framework adapters and the AuroraFM file
   manager.
-- A plugin manifest and loader with lazy loading, 76 optional plugins and three shared modules, and
+- A plugin manifest and loader with lazy loading, 77 optional plugins and three shared modules, and
   readable or minified core and full bundles.
 
 **Accessibility and languages**
@@ -148,10 +148,10 @@ instead of the `js/aurora-*.js` list above, then add the plugins you use. See [B
 
 Two more bundles cover the common cases:
 
-- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (1061.1 KB, 313.5 KB gzip). Nothing else is needed for the whole editor. If that is more than you need,
+- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (1072.5 KB, 316.5 KB gzip). Nothing else is needed for the whole editor. The `example` API-demo plugin is left out; load it from `plugins/example/` when you need it. If that is more than you need,
   [builder.html](builder.html) shows the real size of each plugin and copies the script tags for
   just the set you choose.
-- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (363.8 KB, 107.1 KB gzip, against 111.7 KB for the full core). Tables already in the content still load, sanitise
+- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (364.8 KB, 107.4 KB gzip, against 112.0 KB for the full core). Tables already in the content still load, sanitise
   and save; the table button and dialog are simply absent.
 
 ### Loading plugins without script tags
@@ -254,7 +254,7 @@ The core is split across many files in `js/` for reading. `npm run build` combin
 | `dist/auroradocs.min.js` | The same core, minified, with `auroradocs.min.js.map`. |
 | `dist/auroradocs.lite.js` | The core without table editing and column resizing, readable. |
 | `dist/auroradocs.lite.min.js` | Its minified twin, with a source map. |
-| `dist/auroradocs.full.js` | The core plus every plugin from `plugins/manifest.json`, readable. |
+| `dist/auroradocs.full.js` | The core plus every plugin from `plugins/manifest.json` except the `example` demo, readable. |
 | `dist/auroradocs.full.min.js` | Its minified twin, with a source map. |
 | `dist/auroradocs.min.css` | `css/auroradocs.css`, minified, with `auroradocs.min.css.map`. |
 
