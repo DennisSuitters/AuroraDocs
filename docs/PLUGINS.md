@@ -52,9 +52,12 @@ output: it is not committed and not published — `plugins/*/index.html` is in `
 excluded from the npm package.
 
 A large dialog can ship as a lazy chunk beside the plugin: `plugins/templates/templates-email.js` is
-fetched on the first email export and `plugins/forms/forms-builder.js` on the first builder open. A
-chunk is not a manifest entry; `build-min.mjs` gives it a minified twin, and the full bundle inlines
-it so a bundled page never fetches it.
+fetched on the first email export and `plugins/forms/forms-builder.js` on the first builder open.
+Both plugins load their chunk through the shared `AuroraDocs.loadChunk()` helper, which removes a
+failed script tag so a later open retries. An ES module twin finds the chunk beside
+`import.meta.url`; a bundled page can set `builderUrl` or `emailUrl` instead. A chunk is not a
+manifest entry; `build-min.mjs` gives it a minified twin, and the full bundle inlines it so a
+bundled page never fetches it.
 
 Three files sit outside a plugin's folder on purpose:
 

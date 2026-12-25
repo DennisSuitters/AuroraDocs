@@ -26,9 +26,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  *   templates: true          offer the shipped starting points in the builder
  *
  * Public API (editor.getPlugin('forms')):
- *   openBuilder(form?)       open the builder, optionally prefilled from a form element
+ *   openBuilder(form?)       Promise<boolean>: open the builder, optionally prefilled from a form;
+ *                            false when the form is not in the document or the chunk failed
  *   insertForm(config)       insert a form and return its <form> element
- *   editForm(form)           open the builder for an existing form
+ *   editForm(form)           the same Promise<boolean> for an existing form
  *   elementAt(node)          the .ad-form-field or .ad-form-actions around a node
  *   readForm(form)           the serialisable config of a form
  *   forms()                  every form this plugin inserted in the document
@@ -40,7 +41,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  */
 (function (AuroraDocs) {
   'use strict';
-  var SELF_SRC = (document.currentScript && document.currentScript.src) || '';
+  var SELF_SRC = (document.currentScript && document.currentScript.src) || import.meta.url || '';
 
   var strings = {
     en: {
@@ -853,44 +854,34 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     init: function (ed, opts) {
       var settings = Object.assign({
         defaultAction: '', allowedTypes: null, submit: 'block',
-        privacy: 'standard', allowExternal: false, drafts: true, templates: true
+        privacy: 'standard', allowExternal: false, drafts: true, templates: true, builderUrl: ''
       }, opts || {});
       if (['block', 'event'].indexOf(settings.submit) < 0) settings.submit = 'block';
       var t = function (key, vars) { return ed.t(key, vars); };
       var submitHandler = null;
       var inputHandler = null;
       var builderApi = null;        // the lazy builder chunk API once loaded
-      var builderLoading = null;    // the in-flight script load, so one open fetches one file
       var builderRegistered = false;
 
-      /** The chunk beside this plugin file, or nothing when the bundle already carries it. */
+      function withVersion(url) {
+        var version = AuroraDocs.VERSION || '';
+        if (!version || /[?&]v=/.test(url)) return url;
+        return url + (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + encodeURIComponent(version);
+      }
+
+      /** The configured chunk URL, or the chunk beside this plugin file. */
       function builderModuleUrl() {
+        if (settings.builderUrl) return withVersion(String(settings.builderUrl));
         if (!SELF_SRC) return '';
         var minified = /\.min\.js(?:[?#]|$)/i.test(SELF_SRC);
         var file = minified ? 'forms-builder.min.js' : 'forms-builder.js';
-        var url = SELF_SRC.replace(/aurora-forms(?:\.min)?\.js(?:[?#].*)?$/i, file);
-        var version = AuroraDocs.VERSION || '';
-        if (version) url += (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + encodeURIComponent(version);
-        return url;
+        var url = SELF_SRC.replace(/aurora-forms(?:\.min)?(?:\.esm)?\.js(?:[?#].*)?$/i, file);
+        return url === SELF_SRC ? '' : withVersion(url);
       }
 
       /** Loads the builder chunk the first time someone opens the builder or a field editor. */
       function loadBuilderModule() {
-        if (window.AuroraFormsBuilder) return Promise.resolve(window.AuroraFormsBuilder);
-        var url = builderModuleUrl();
-        if (!url) return Promise.reject(new Error('no chunk URL'));
-        if (builderLoading) return builderLoading;
-        builderLoading = new Promise(function (resolve, reject) {
-          var script = document.createElement('script');
-          script.src = url;
-          script.onload = function () {
-            if (window.AuroraFormsBuilder) resolve(window.AuroraFormsBuilder);
-            else { builderLoading = null; reject(new Error('chunk did not register')); }
-          };
-          script.onerror = function () { builderLoading = null; reject(new Error('chunk failed')); };
-          document.head.appendChild(script);
-        });
-        return builderLoading;
+        return AuroraDocs.loadChunk(builderModuleUrl(), 'AuroraFormsBuilder');
       }
 
       /** Registers the builder dialogs on this editor once and keeps the API they return. */
@@ -914,17 +905,17 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       /** Loads the chunk when needed; a full-bundle page already has its global. */
       function withBuilder() {
         if (builderRegistered) return Promise.resolve(builderApi);
-        if (window.AuroraFormsBuilder) return Promise.resolve(registerBuilder(window.AuroraFormsBuilder));
         return loadBuilderModule().then(registerBuilder);
       }
 
       function builderFailed() { ed.notify(t('formsBuilderLoadError'), 'error'); }
 
-      /** Opens the builder dialog after its chunk is in place. */
+      /** Opens the builder dialog after its chunk is in place; resolves false on failure. */
       function openBuilderModal(options) {
         return withBuilder().then(function () {
           ed.openModal('forms', options || {});
-        }).catch(builderFailed);
+          return true;
+        }).catch(function () { builderFailed(); return false; });
       }
 
       function openElement(item, done) {
@@ -936,10 +927,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       function editForm(form) {
         if (!form || form.nodeName !== 'FORM' || !ed.editable.contains(form)) {
           ed.notify(t('formsNoForms'), 'error');
-          return null;
+          return Promise.resolve(false);
         }
-        openBuilderModal({ form: form });
-        return form;
+        return openBuilderModal({ form: form });
       }
 
       function forms() {

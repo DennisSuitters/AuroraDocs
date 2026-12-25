@@ -256,6 +256,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         } else {
           ed.editable.appendChild(link);
         }
+        if (ed._pushHistory) ed._pushHistory();
         ed.afterEdit();
         return true;
       }
@@ -281,6 +282,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           on = next;
           syncSpans();
           persist();
+          if (ed._pushHistory) ed._pushHistory();
           ed.afterEdit();
         } finally {
           busy = false;

@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { transform } from 'esbuild';
 import { fileURLToPath } from 'node:url';
-import { pluginFiles } from '../scripts/plugin-files.mjs';
+import { pluginFiles, pluginChunkFiles } from '../scripts/plugin-files.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FLOOR = 'es2017';
@@ -25,7 +25,9 @@ const dist = fs.readdirSync(path.join(ROOT, 'dist'))
   .filter((f) => f.endsWith('.js'))
   .sort()
   .map((f) => 'dist/' + f);
-const plugins = pluginFiles(ROOT).concat(pluginFiles(ROOT, { minified: true })).map((f) => 'plugins/' + f);
+const plugins = pluginFiles(ROOT).concat(pluginFiles(ROOT, { minified: true }))
+  .concat(pluginChunkFiles(ROOT)).concat(pluginChunkFiles(ROOT, { minified: true }))
+  .map((f) => 'plugins/' + f);
 const files = [...dist, ...plugins.sort()];
 
 check('every shipped browser file is checked', files.length > 40, files.length + ' files');

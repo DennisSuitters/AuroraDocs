@@ -112,6 +112,12 @@ check('the package ships no generated demo pages',
 check('the package ships the manifest schema and the plugin skeleton',
   ['plugins/manifest.schema.json', 'plugins/_template/plugin.js'].every((f) => files.includes(f)),
   ['plugins/manifest.schema.json', 'plugins/_template/plugin.js'].filter((f) => !files.includes(f)).join(', '));
+const chunkListing = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'plugin-chunks.json'), 'utf8'));
+const chunkFiles = chunkListing
+  .flatMap((chunk) => ['plugins/' + chunk.file, 'plugins/' + chunk.file.replace(/\.js$/, '.min.js')]);
+check('the package ships both lazy plugin chunks and their minified twins',
+  chunkFiles.length === 4 && chunkFiles.every((f) => files.includes(f)),
+  chunkFiles.filter((f) => !files.includes(f)).join(', ') || chunkFiles.join(', '));
 check('the package does not contain size tooling',
   !files.some((f) => /^(size-budget|size-baseline|size-history)/.test(f)),
   files.filter((f) => /^(size-budget|size-baseline|size-history)/.test(f)).join(', '));

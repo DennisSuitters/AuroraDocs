@@ -13932,6 +13932,39 @@
 
   function escapeText(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
+  var chunkLoads = {};
+
+  /**
+   * Loads one lazy plugin chunk, once. Resolves the global the chunk registers; rejects when the
+   * script fails or does not register it. A failed script is removed and forgotten, so a later
+   * call retries the same URL. A page that already has the global (the full bundle) fetches
+   * nothing.
+   */
+  function loadChunk(url, globalName) {
+    if (!globalName) return Promise.reject(new Error('chunk global name is required'));
+    if (window[globalName]) return Promise.resolve(window[globalName]);
+    if (!url) return Promise.reject(new Error('no chunk URL'));
+    if (chunkLoads[url]) return chunkLoads[url];
+    var promise = new Promise(function (resolve, reject) {
+      var script = document.createElement('script');
+      script.src = url;
+      function fail(message) {
+        delete chunkLoads[url];
+        if (script.parentNode) script.parentNode.removeChild(script);
+        reject(new Error(message));
+      }
+      script.onload = function () {
+        delete chunkLoads[url];
+        if (window[globalName]) resolve(window[globalName]);
+        else fail('chunk did not register ' + globalName);
+      };
+      script.onerror = function () { fail('chunk failed to load'); };
+      document.head.appendChild(script);
+    });
+    chunkLoads[url] = promise;
+    return promise;
+  }
+
   /* ---------- autosave ---------- */
 
   /**
@@ -14745,6 +14778,7 @@
   };
 
   AuroraDocs.escapeText = escapeText;
+  AuroraDocs.loadChunk = loadChunk;
   AuroraDocs.EXTRA_FEATURES = EXTRA_FEATURES;
 })(window.AuroraDocs);
 
@@ -17848,7 +17882,7 @@
     init: function (ed, opts) {
       var t = function (k, v) { return ed.t(k, v); };
       var cfg = Object.assign({ index: 'plugins/templates/content/index.json', base: null, templates: null, mode: 'insert',
-        brandColor: '', emailFrom: '', emailTo: '' }, opts || {});
+        brandColor: '', emailFrom: '', emailTo: '', emailUrl: '' }, opts || {});
       if (cfg.mode !== 'insert' && cfg.mode !== 'replace') {
         throw new Error('templates.mode must be "insert" or "replace"');
       }
@@ -18320,50 +18354,40 @@
         });
       }
 
-      var emailLoading = null;   // the in-flight script load, so one export opens one file
       var emailDialog = false;   // the dialog is registered once per editor
 
-      /** The chunk beside this plugin file, or nothing when the bundle already carries it. */
+      function withVersion(url) {
+        var version = AuroraDocs.VERSION || '';
+        if (!version || /[?&]v=/.test(url)) return url;
+        return url + (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + encodeURIComponent(version);
+      }
+
+      /** The configured chunk URL, or the chunk beside this plugin file. */
       function emailModuleUrl() {
+        if (cfg.emailUrl) return withVersion(String(cfg.emailUrl));
         if (!SELF_SRC) return '';
         var minified = /\.min\.js(?:[?#]|$)/i.test(SELF_SRC);
         var file = minified ? 'templates-email.min.js' : 'templates-email.js';
-        var url = SELF_SRC.replace(/aurora-templates(?:\.min)?\.js(?:[?#].*)?$/i, file);
-        var version = AuroraDocs.VERSION || '';
-        if (version) url += (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + encodeURIComponent(version);
-        return url;
+        var url = SELF_SRC.replace(/aurora-templates(?:\.min)?(?:\.esm)?\.js(?:[?#].*)?$/i, file);
+        return url === SELF_SRC ? '' : withVersion(url);
       }
 
       /** Loads the export dialog the first time someone asks for Email HTML. */
       function loadEmailModule() {
-        if (window.AuroraTemplatesEmail) return Promise.resolve();
-        var url = emailModuleUrl();
-        if (!url) return Promise.reject(new Error('no chunk URL'));
-        if (emailLoading) return emailLoading;
-        emailLoading = new Promise(function (resolve, reject) {
-          var script = document.createElement('script');
-          script.src = url;
-          script.onload = function () {
-            if (window.AuroraTemplatesEmail) resolve();
-            else reject(new Error('chunk did not register'));
-          };
-          script.onerror = function () { emailLoading = null; reject(new Error('chunk failed')); };
-          document.head.appendChild(script);
-        });
-        return emailLoading;
+        return AuroraDocs.loadChunk(emailModuleUrl(), 'AuroraTemplatesEmail');
       }
 
       /** Opens the export dialog, loading and registering its code on first use. */
       function openEmailModal(opts) {
-        loadEmailModule().then(function () {
+        loadEmailModule().then(function (mod) {
           if (!emailDialog) {
-            window.AuroraTemplatesEmail.register(ed, { make: make, pageLang: pageLang,
+            mod.register(ed, { make: make, pageLang: pageLang,
               emailDocument: emailDocument, emailText: emailText, emailTags: emailTags,
               emailReport: emailReport, emlDocument: emlDocument, contrastRatio: contrastRatio,
               emailFrom: cfg.emailFrom || '', emailTo: cfg.emailTo || '', brandColor: cfg.brandColor || '' });
             emailDialog = true;
           }
-          ed.openModal('templates-email', opts);
+          ed.openModal('templates-email', Object.assign({ title: 'templatesEmailTitle' }, opts || {}));
         }).catch(function () { ed.notify(t('templatesEmailLoadError'), 'error'); });
       }
 
@@ -18829,10 +18853,11 @@
 /* ===== plugins/toc/aurora-toc.js ===== */
 /* Plugin: table of contents. Builds a list of the document's headings (h1 to h6)
  * and shows it in a popover. Choosing an entry scrolls to that heading. The insertToc command
- * (or api.insert()) inserts a table-of-contents block, <div class="ad-toc">, that follows the
- * headings as the text changes. When the core print pager prints or previews the document, each
- * entry shows the page number the heading lands on, and the block makes the pager run even when
- * no header, footer or page number is set.
+ * (or api.insert()) inserts a table-of-contents block, <div class="ad-toc">, at a block boundary
+ * near the caret, and the block follows the headings as the text changes. Entries are indented by
+ * heading level relative to minLevel. When the core print pager prints or previews the document,
+ * each entry shows the page number the heading lands on, and the block makes the pager run even
+ * when no header, footer or page number is set. Removing the block is undoable.
  *
  * Options: {minLevel: 1, maxLevel: 3, numbered: false}
  * Also exposes api.entries() (returns [{level, text, id, number}]), api.refresh(),
@@ -18885,9 +18910,13 @@
         return String(copy.textContent || '').replace(/\s+/g, ' ').trim();
       }
 
-      // Collect headings, giving each one a stable id so the TOC can jump to it.
+      // Collect headings, giving each one a stable id so the TOC can jump to it. Every existing id
+      // in the document is reserved first, so a new heading id never collides with a link target.
       function entries() {
-        var used = {};
+        var used = Object.create(null);
+        Array.prototype.forEach.call(ed.editable.querySelectorAll('[id]'), function (el) {
+          if (el.id) used[el.id] = true;
+        });
         var out = [];
         var counters = [0, 0, 0, 0, 0, 0];
         Array.prototype.forEach.call(ed.editable.querySelectorAll('h1,h2,h3,h4,h5,h6'), function (h) {
@@ -18898,7 +18927,7 @@
           var level = parseInt(h.nodeName.charAt(1), 10);
           if (level < cfg.minLevel || level > cfg.maxLevel) return;
           var text = headingText(h);
-          if (!h.id) h.id = slug(text, used); else used[h.id] = true;
+          if (!h.id) h.id = slug(text, used);
           counters[level - 1]++;
           for (var i = level; i < 6; i++) counters[i] = 0;
           var num = counters.slice(0, level).filter(function (n) { return n > 0; }).join('.');
@@ -18918,9 +18947,15 @@
         ed._restoreRange && ed._restoreRange();
       }
 
+      /** The left indent of a level, relative to the first level the TOC shows. */
+      function indentOf(level) {
+        return Math.max(0, level - cfg.minLevel) * 12;
+      }
+
       /** One list item: the link to the heading, then the print page number span. */
       function entryItem(e) {
         var li = document.createElement('li');
+        li.style.paddingLeft = indentOf(e.level) + 'px';
         var a = document.createElement('a');
         a.setAttribute('href', '#' + e.id);
         a.textContent = labelOf(e);
@@ -18942,6 +18977,7 @@
         for (var i = 0; i < items.length; i++) {
           var a = items[i].querySelector('a');
           if (!a || a.getAttribute('href') !== '#' + list[i].id || a.textContent !== labelOf(list[i])) return false;
+          if (items[i].style.paddingLeft !== indentOf(list[i].level) + 'px') return false;
         }
         return true;
       }
@@ -18981,7 +19017,28 @@
         return box;
       }
 
-      /** Inserts a table-of-contents block at the caret. */
+      /** The direct child of the editable that holds the range start, or null. */
+      function topBlock(range) {
+        var node = range.startContainer;
+        if (!node || node === ed.editable) return null;
+        while (node && node.parentNode !== ed.editable) node = node.parentNode;
+        return node && node.parentNode === ed.editable ? node : null;
+      }
+
+      /** True when the range start sits before any visible content of its top-level block. */
+      function atBlockStart(range, block) {
+        if (!block) return false;
+        if (block.nodeType !== 1) return range.startOffset === 0;
+        var probe = document.createRange();
+        probe.selectNodeContents(block);
+        try { probe.setEnd(range.startContainer, range.startOffset); } catch (e) { return false; }
+        if (probe.collapsed) return true;
+        var frag = probe.cloneContents();
+        if (String(frag.textContent || '').trim()) return false;
+        return !frag.querySelector('img,table,figure,hr,pre,ul,ol,video,audio,iframe,svg');
+      }
+
+      /** Inserts a table-of-contents block at a block boundary near the caret. */
       function insert() {
         var list = entries();
         if (!list.length) {
@@ -18989,7 +19046,27 @@
           return false;
         }
         ed._restoreRange && ed._restoreRange();
-        ed.insertNode(buildBlock(list));
+        var range = ed._currentRange ? ed._currentRange() : null;
+        var box = buildBlock(list);
+        var after = document.createElement('p');
+        after.appendChild(document.createElement('br'));
+        if (ed._pushHistory) ed._pushHistory();
+        var block = range ? topBlock(range) : null;
+        if (block) {
+          if (atBlockStart(range, block)) ed.editable.insertBefore(box, block);
+          else ed.editable.insertBefore(box, block.nextSibling);
+        } else if (range && range.startContainer === ed.editable) {
+          ed.editable.insertBefore(box, ed.editable.childNodes[range.startOffset] || null);
+        } else {
+          ed.editable.appendChild(box);
+        }
+        ed.editable.insertBefore(after, box.nextSibling);
+        var caret = document.createRange();
+        caret.setStart(after, 0);
+        caret.collapse(true);
+        if (ed._setSelectionRange) ed._setSelectionRange(caret);
+        if (ed._pushHistory) ed._pushHistory();
+        ed.afterEdit();
         ed.notify(t('tocInserted'), 'info');
         return true;
       }
@@ -18998,9 +19075,11 @@
       function remove() {
         var boxes = ed.editable.querySelectorAll('.ad-toc');
         if (!boxes.length) return 0;
+        if (ed._pushHistory) ed._pushHistory();
         Array.prototype.forEach.call(boxes, function (box) {
           if (box.parentNode) box.parentNode.removeChild(box);
         });
+        if (ed._pushHistory) ed._pushHistory();
         ed.afterEdit();
         return boxes.length;
       }
@@ -19015,7 +19094,7 @@
             return wrap;
           }
           var items = list.map(function (e) {
-            return { label: labelOf(e), value: e.id, checked: false, style: { paddingLeft: ((e.level - cfg.minLevel) * 12) + 'px' } };
+            return { label: labelOf(e), value: e.id, checked: false, style: { paddingLeft: indentOf(e.level) + 'px' } };
           });
           var listEl = AuroraDocs.make('div', { class: 'aurora-popover-list' });
           items.forEach(function (it) {
@@ -26907,9 +26986,10 @@
  *   templates: true          offer the shipped starting points in the builder
  *
  * Public API (editor.getPlugin('forms')):
- *   openBuilder(form?)       open the builder, optionally prefilled from a form element
+ *   openBuilder(form?)       Promise<boolean>: open the builder, optionally prefilled from a form;
+ *                            false when the form is not in the document or the chunk failed
  *   insertForm(config)       insert a form and return its <form> element
- *   editForm(form)           open the builder for an existing form
+ *   editForm(form)           the same Promise<boolean> for an existing form
  *   elementAt(node)          the .ad-form-field or .ad-form-actions around a node
  *   readForm(form)           the serialisable config of a form
  *   forms()                  every form this plugin inserted in the document
@@ -27734,44 +27814,34 @@
     init: function (ed, opts) {
       var settings = Object.assign({
         defaultAction: '', allowedTypes: null, submit: 'block',
-        privacy: 'standard', allowExternal: false, drafts: true, templates: true
+        privacy: 'standard', allowExternal: false, drafts: true, templates: true, builderUrl: ''
       }, opts || {});
       if (['block', 'event'].indexOf(settings.submit) < 0) settings.submit = 'block';
       var t = function (key, vars) { return ed.t(key, vars); };
       var submitHandler = null;
       var inputHandler = null;
       var builderApi = null;        // the lazy builder chunk API once loaded
-      var builderLoading = null;    // the in-flight script load, so one open fetches one file
       var builderRegistered = false;
 
-      /** The chunk beside this plugin file, or nothing when the bundle already carries it. */
+      function withVersion(url) {
+        var version = AuroraDocs.VERSION || '';
+        if (!version || /[?&]v=/.test(url)) return url;
+        return url + (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + encodeURIComponent(version);
+      }
+
+      /** The configured chunk URL, or the chunk beside this plugin file. */
       function builderModuleUrl() {
+        if (settings.builderUrl) return withVersion(String(settings.builderUrl));
         if (!SELF_SRC) return '';
         var minified = /\.min\.js(?:[?#]|$)/i.test(SELF_SRC);
         var file = minified ? 'forms-builder.min.js' : 'forms-builder.js';
-        var url = SELF_SRC.replace(/aurora-forms(?:\.min)?\.js(?:[?#].*)?$/i, file);
-        var version = AuroraDocs.VERSION || '';
-        if (version) url += (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + encodeURIComponent(version);
-        return url;
+        var url = SELF_SRC.replace(/aurora-forms(?:\.min)?(?:\.esm)?\.js(?:[?#].*)?$/i, file);
+        return url === SELF_SRC ? '' : withVersion(url);
       }
 
       /** Loads the builder chunk the first time someone opens the builder or a field editor. */
       function loadBuilderModule() {
-        if (window.AuroraFormsBuilder) return Promise.resolve(window.AuroraFormsBuilder);
-        var url = builderModuleUrl();
-        if (!url) return Promise.reject(new Error('no chunk URL'));
-        if (builderLoading) return builderLoading;
-        builderLoading = new Promise(function (resolve, reject) {
-          var script = document.createElement('script');
-          script.src = url;
-          script.onload = function () {
-            if (window.AuroraFormsBuilder) resolve(window.AuroraFormsBuilder);
-            else { builderLoading = null; reject(new Error('chunk did not register')); }
-          };
-          script.onerror = function () { builderLoading = null; reject(new Error('chunk failed')); };
-          document.head.appendChild(script);
-        });
-        return builderLoading;
+        return AuroraDocs.loadChunk(builderModuleUrl(), 'AuroraFormsBuilder');
       }
 
       /** Registers the builder dialogs on this editor once and keeps the API they return. */
@@ -27795,17 +27865,17 @@
       /** Loads the chunk when needed; a full-bundle page already has its global. */
       function withBuilder() {
         if (builderRegistered) return Promise.resolve(builderApi);
-        if (window.AuroraFormsBuilder) return Promise.resolve(registerBuilder(window.AuroraFormsBuilder));
         return loadBuilderModule().then(registerBuilder);
       }
 
       function builderFailed() { ed.notify(t('formsBuilderLoadError'), 'error'); }
 
-      /** Opens the builder dialog after its chunk is in place. */
+      /** Opens the builder dialog after its chunk is in place; resolves false on failure. */
       function openBuilderModal(options) {
         return withBuilder().then(function () {
           ed.openModal('forms', options || {});
-        }).catch(builderFailed);
+          return true;
+        }).catch(function () { builderFailed(); return false; });
       }
 
       function openElement(item, done) {
@@ -27817,10 +27887,9 @@
       function editForm(form) {
         if (!form || form.nodeName !== 'FORM' || !ed.editable.contains(form)) {
           ed.notify(t('formsNoForms'), 'error');
-          return null;
+          return Promise.resolve(false);
         }
-        openBuilderModal({ form: form });
-        return form;
+        return openBuilderModal({ form: form });
       }
 
       function forms() {
@@ -33038,6 +33107,7 @@
         } else {
           ed.editable.appendChild(link);
         }
+        if (ed._pushHistory) ed._pushHistory();
         ed.afterEdit();
         return true;
       }
@@ -33063,6 +33133,7 @@
           on = next;
           syncSpans();
           persist();
+          if (ed._pushHistory) ed._pushHistory();
           ed.afterEdit();
         } finally {
           busy = false;
@@ -33197,7 +33268,9 @@
  * Named reference styles: apa, mla, chicago and vancouver format both the citation and the
  * reference list from the stored metadata (authors, year, title, journal, volume, number,
  * pages, DOI, URL), and fall back to the source text when no metadata was imported. Authors
- * with three or more names read as "Family et al." in the text; two keep both family names.
+ * with three or more names read as "Family et al." in the text; two names read as
+ * "Family & Family" in APA and "Family and Family" in MLA and Chicago. In APA and Chicago,
+ * sources with the same full author list and year get suffixes a, b, ... in title order.
  * A citation with no author falls back to its number so it still links to its list entry and
  * never loses its source; Chicago prints n.d. when a source has no year.
  *   apa:       (Lovelace, 1843) and (Lovelace, 1843, p. 12); list sorted by author then year.
@@ -33704,14 +33777,42 @@
         return sources.length ? { sources: sources } : { error: true };
       }
 
-      /** Splits a stored source into author, year and title when it has the author-date shape. */
-      function sourceParts(text) {
+      /** The first four-digit year outside a URL or DOI, or an empty string. */
+      function yearOutsideLinks(text) {
+        var stripped = String(text || '')
+          .replace(/https?:\/\/\S+/gi, ' ')
+          .replace(/\b10\.\d{4,9}\/\S+/gi, ' ');
+        var m = /\b(1[0-9]{3}|20[0-9]{2})\b/.exec(stripped);
+        return m ? m[1] : '';
+      }
+
+      /**
+       * One parser for a stored source: its author(s), year and title in the author-date shape
+       * "Family, Given and Other, Given (YYYY). Title". The comma must come before the year in
+       * brackets, so "Notes on the Engine (1843)" has no author and no year. A year inside a URL
+       * or DOI is not read as the source year.
+       */
+      function parseSource(text) {
         var value = clean(text);
-        var m = /^(.+?)\s+\((\d{4})\)(?:\.\s*)?([\s\S]*)$/.exec(value);
-        if (m && m[1].indexOf(',') >= 0) {
-          return { author: m[1].trim(), year: m[2], title: (m[3] || '').trim() };
+        var year = yearOutsideLinks(value);
+        var mark = year ? value.indexOf('(' + year + ')') : -1;
+        var at = value.indexOf(',');
+        if (year && mark >= 0 && at >= 0 && at < mark) {
+          var author = value.slice(0, mark).trim();
+          var names = author.split(/\s+and\s+/i).map(clean).filter(Boolean);
+          var title = value.slice(mark + year.length + 2).replace(/^\s*\.?\s*/, '').trim();
+          return { author: author, names: names, year: year, title: title };
         }
-        return { author: '', year: '', title: value };
+        return { author: '', names: [], year: '', title: value };
+      }
+
+      /** The short author shown in an author-date citation, such as "Lovelace et al.". */
+      function textShortAuthor(parsed) {
+        var head = String((parsed && parsed.author) || '').split(',')[0].replace(/\s+/g, ' ').trim();
+        var words = head.split(' ');
+        var name = (words[words.length - 1] || '').replace(/[^A-Za-z\u00C0-\u024F'’.\-]/g, '').slice(0, 40);
+        if (!name) return '';
+        return parsed.names.length > 2 ? name + ' et al.' : name;
       }
 
       function bibValue(value) { return clean(value).replace(/[{}]/g, ''); }
@@ -33733,10 +33834,10 @@
             extras: known.extras && typeof known.extras === 'object' ? known.extras : {}
           };
         }
-        var p = sourceParts(text);
+        var p = item.parsed || parseSource(text);
         return {
           type: 'misc',
-          authors: p.author ? p.author.split(/\s+and\s+/i).map(clean).filter(Boolean) : [],
+          authors: p.names.slice(),
           year: p.year,
           title: p.title,
           journal: '',
@@ -33808,36 +33909,6 @@
         return out.length ? out.join('\n\n') + '\n' : '';
       }
 
-      /** The first four-digit year in the source, or an empty string. */
-      function yearOf(text) {
-        var m = /\b(1[0-9]{3}|20[0-9]{2})\b/.exec(text);
-        return m ? m[1] : '';
-      }
-
-      /**
-       * The family name in front of the year, when the source has the shape a list writes:
-       * "Lovelace, Ada (1843). …". The comma must come before the year in brackets, so
-       * "Notes on the Engine (1843)" and "Notes, 1843" have no author and keep their number.
-       * A BibTeX entry is built with that comma, so a pasted entry has one.
-       *
-       * Three or more names in front of the year read as "Lovelace et al.", so a citation
-       * with many authors stays short. Two names keep the first family name.
-       */
-      function authorOf(text) {
-        var year = yearOf(text);
-        if (!year) return '';
-        var mark = text.indexOf('(' + year + ')');
-        if (mark < 0) return '';
-        var at = text.indexOf(',');
-        if (at < 0 || at > mark) return '';
-        var head = text.slice(0, at).replace(/\s+/g, ' ').trim();
-        if (!head) return '';
-        var words = head.split(' ');
-        var name = (words[words.length - 1] || '').replace(/[^A-Za-z\u00C0-\u024F'’.\-]/g, '').slice(0, 40);
-        if (!name) return '';
-        var names = text.slice(0, mark).split(/\s+and\s+/i).length;
-        return names > 2 ? name + ' et al.' : name;
-      }
 
       /** The text of the locator span, without the leading comma and a closing bracket left by a bracketed style. */
       function locatorOf(span, bracketed) {
@@ -33899,8 +33970,8 @@
           var person = splitName(name);
           if (person) list.push(person);
         });
-        if (!list.length && parts && parts.author) {
-          parts.author.split(/\s+and\s+/i).forEach(function (name) {
+        if (!list.length && parts && parts.names && parts.names.length) {
+          parts.names.forEach(function (name) {
             var person = splitName(name);
             if (person) list.push(person);
           });
@@ -33950,11 +34021,38 @@
       }
 
       /** The short author shown inside a named-style citation. */
-      function shortAuthor(authors) {
+      function shortAuthor(authors, style) {
         if (!authors.length) return '';
         if (authors.length === 1) return authors[0].family;
-        if (authors.length === 2) return authors[0].family + ' & ' + authors[1].family;
+        if (authors.length === 2) {
+          return authors[0].family + (style === 'apa' ? ' & ' : ' and ') + authors[1].family;
+        }
         return authors[0].family + ' et al.';
+      }
+
+      /** Identical full author lists share one key, so their years can take a, b, ... suffixes. */
+      function authorListKey(authors) {
+        return authors.map(function (person) {
+          return (person.family + '\u0001' + (person.given || '')).toLowerCase();
+        }).join('\u0002');
+      }
+
+      /** One or more suffixes in sequence: a, b, ..., z, aa, ab, ... */
+      function titleSuffix(index) {
+        var n = index + 1;
+        var out = '';
+        while (n > 0) {
+          n -= 1;
+          out = String.fromCharCode(97 + (n % 26)) + out;
+          n = Math.floor(n / 26);
+        }
+        return out;
+      }
+
+      /** The year as displayed in APA and Chicago, with its a/b suffix when one applies. */
+      function displayYear(info) {
+        if (!info.year) return 'n.d.';
+        return info.year + (info.suffix || '');
       }
 
       function endSentence(value) {
@@ -33977,7 +34075,7 @@
       /** Full metadata for a cited source, as the named reference styles need it. */
       function entryInfo(entry) {
         var rec = recordOf(entry);
-        var parts = sourceParts(entry.text);
+        var parts = entry.parsed || parseSource(entry.text);
         var extras = rec.extras && typeof rec.extras === 'object' ? rec.extras : {};
         return {
           source: entry.text,
@@ -33995,7 +34093,7 @@
         var out = '';
         var authors = apaAuthors(info.authors);
         if (authors) out += endSentence(authors) + ' ';
-        out += '(' + (info.year || 'n.d.') + ').';
+        out += '(' + displayYear(info) + ').';
         if (info.title) out += ' ' + endSentence(info.title);
         if (info.journal) {
           var journal = info.journal;
@@ -34032,7 +34130,8 @@
         var out = '';
         var authors = firstLastAuthors(info.authors);
         if (authors) out += endSentence(authors);
-        out += (out ? ' ' : '') + (info.year || 'n.d.') + '.';
+        var year = displayYear(info);
+        out += (out ? ' ' : '') + year + (/\.$/.test(year) ? '' : '.');
         if (info.title) out += ' ' + quotedTitle(info.title);
         if (info.journal) {
           var journal = info.journal;
@@ -34088,13 +34187,39 @@
           a.setAttribute('title', text);
           if (!Object.prototype.hasOwnProperty.call(byText, text)) {
             byText[text] = entries.length;
-            entries.push({ text: text, author: authorOf(text), year: yearOf(text) });
+            var parsed = parseSource(text);
+            entries.push({ text: text, parsed: parsed, author: textShortAuthor(parsed), year: parsed.year });
           }
         });
         // Metadata is only needed by the four named styles; numbered and author-date keep the
         // exact list text and order they always had.
         var named = style !== 'numbered' && style !== 'author-date';
-        if (named) entries.forEach(function (entry) { entry.info = entryInfo(entry); });
+        if (named) {
+          entries.forEach(function (entry) { entry.info = entryInfo(entry); });
+          if (style === 'apa' || style === 'chicago') {
+            // Same full author list and year: suffix years in title order, so each in-text
+            // citation and list entry points at one source.
+            var groups = Object.create(null);
+            entries.forEach(function (entry) {
+              var info = entry.info;
+              if (!info.authors.length || !info.year) return;
+              var key = authorListKey(info.authors) + '\u0003' + info.year;
+              (groups[key] = groups[key] || []).push(entry);
+            });
+            Object.keys(groups).forEach(function (key) {
+              var group = groups[key];
+              if (group.length < 2) return;
+              group.slice().sort(function (a, b) {
+                var at = String(a.info.title || a.text).toLowerCase();
+                var bt = String(b.info.title || b.text).toLowerCase();
+                if (at !== bt) return at < bt ? -1 : 1;
+                return entries.indexOf(a) - entries.indexOf(b);
+              }).forEach(function (entry, i) {
+                entry.info.suffix = titleSuffix(i);
+              });
+            });
+          }
+        }
         // The list order: first citation, double style author/year, or a named style's order. A
         // source without an author keeps its place at the end.
         var order = entries.map(function (entry, i) { return i; });
@@ -34118,8 +34243,13 @@
             var ak = an ? a.info.authors[0].family.toLowerCase() : String(a.info.title || a.text).toLowerCase();
             var bk = bn ? b.info.authors[0].family.toLowerCase() : String(b.info.title || b.text).toLowerCase();
             if (ak !== bk) return ak < bk ? -1 : 1;
+            var asig = an ? authorListKey(a.info.authors) : '';
+            var bsig = bn ? authorListKey(b.info.authors) : '';
+            if (asig !== bsig) return asig < bsig ? -1 : 1;
             var ay = a.info.year || '', by = b.info.year || '';
             if (ay !== by) return ay < by ? -1 : 1;
+            var as = a.info.suffix || '', bs = b.info.suffix || '';
+            if (as !== bs) return as < bs ? -1 : 1;
             return i - j;
           });
         }
@@ -34151,13 +34281,14 @@
             } else if (loc) spanText = ', ' + loc;
           } else {
             var info = entry.info;
-            var short = shortAuthor(info.authors);
+            var short = shortAuthor(info.authors, style);
             loc = locatorOf(span, bracketed);
             if (style === 'apa') {
               if (short && info.year) {
-                linkText = '(' + short + ', ' + info.year + (loc ? '' : ')');
+                var apaYear = displayYear(info);
+                linkText = '(' + short + ', ' + apaYear + (loc ? '' : ')');
                 if (loc) spanText = ', ' + loc + ')';
-                label = t('citationDateLabel', { author: short, year: info.year });
+                label = t('citationDateLabel', { author: short, year: apaYear });
               } else {
                 linkText = String(n);
                 if (loc) spanText = ', ' + loc;
@@ -34181,7 +34312,7 @@
             } else {
               // chicago: author-date in the text, with the place after the year.
               if (short) {
-                var year = info.year || 'n.d.';
+                var year = displayYear(info);
                 linkText = '(' + short + ' ' + year + (loc ? '' : ')');
                 if (loc) spanText = ', ' + loc + ')';
                 label = t('citationDateLabel', { author: short, year: year });

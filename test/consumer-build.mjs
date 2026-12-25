@@ -130,11 +130,43 @@ try {
     pluginInputs.some((f) => f.endsWith('plugins/' + n + '/aurora-' + n + '.esm.js'))),
     pluginInputs.filter((f) => f.includes('plugins/')).slice(0, 4).join(', '));
 
+  // 2c. Lazy chunks in a bundle: explicit URLs load the builder and email dialogs.
+  fs.writeFileSync(path.join(app, 'esm-chunks.mjs'), [
+    "import AuroraDocs from 'auroradocs';",
+    "import 'auroradocs/plugins/forms/esm';",
+    "import 'auroradocs/plugins/templates/esm';",
+    "const host = document.createElement('div');",
+    "host.id = 'chunks-host';",
+    "document.body.appendChild(host);",
+    "AuroraDocs.create(host, {",
+    "  plugins: ['forms', 'templates'],",
+    "  pluginOptions: {",
+    "    forms: { builderUrl: '/node_modules/auroradocs/plugins/forms/forms-builder.js' },",
+    "    templates: { emailUrl: '/node_modules/auroradocs/plugins/templates/templates-email.js' }",
+    "  },",
+    "  initialContent: '<div class=\"ad-email\"><p>Mail</p></div><p>Tail</p>'",
+    "}).then((ed) => { window.__chunkEd = ed; document.body.dataset.chunks = 'ready'; })",
+    "  .catch((err) => { document.body.dataset.chunkError = String(err && err.message || err); });",
+    '',
+  ].join('\n'));
+  await build({
+    entryPoints: [path.join(app, 'esm-chunks.mjs')],
+    bundle: true, format: 'iife', outfile: path.join(app, 'dist', 'esm-chunks.js'),
+    absWorkingDir: app, logLevel: 'silent',
+  });
+
   fs.writeFileSync(path.join(app, 'index.html'), [
     '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>consumer</title>',
     '<link rel="stylesheet" href="/dist/bundle.css"></head><body>',
     '<div id="host"></div>',
     '<script src="/dist/bundle.js"></script>',
+    '</body></html>',
+  ].join(''));
+
+  fs.writeFileSync(path.join(app, 'chunks.html'), [
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>bundle chunks</title>',
+    '<link rel="stylesheet" href="/node_modules/auroradocs/dist/auroradocs.min.css"></head><body>',
+    '<script src="/dist/esm-chunks.js"></script>',
     '</body></html>',
   ].join(''));
 
@@ -198,6 +230,38 @@ try {
   check('the ES module page creates an editor', pluginState.mounted);
   check('the ES module page has no script errors', pluginErrors.length === 0, pluginErrors.slice(0, 2).join(' | '));
   await pluginsPage.close();
+
+  // 3c. A bundle with lazy chunks: explicit chunk URLs load both dialogs.
+  const chunksPage = await context.newPage();
+  const chunkErrors = [];
+  chunksPage.on('pageerror', (e) => chunkErrors.push(e.message));
+  await chunksPage.goto(BASE + '/chunks.html', { waitUntil: 'load' });
+  await chunksPage.waitForFunction(() => document.body.dataset.chunks || document.body.dataset.chunkError,
+    null, { timeout: 15000 }).catch(() => {});
+  const chunkState = await chunksPage.evaluate(async () => {
+    if (!window.__chunkEd) return { error: document.body.dataset.chunkError || 'no editor' };
+    const ed = window.__chunkEd;
+    const opened = await ed.getPlugin('forms').openBuilder();
+    await new Promise((r) => setTimeout(r, 250));
+    const builder = !!document.querySelector('.aurora-dialog[data-modal="forms"] .ad-form-builder');
+    ed.closeModals();
+    await new Promise((r) => setTimeout(r, 350));
+    ed.exec('templatesEmailExport');
+    await new Promise((r) => setTimeout(r, 300));
+    const email = !!document.querySelector('.aurora-dialog[data-modal="templates-email"] .aurora-tpl-email-options');
+    const scripts = [...document.querySelectorAll('script[src]')].map((s) => s.getAttribute('src'))
+      .filter((s) => /forms-builder|templates-email/.test(s));
+    return { opened, builder, email, scripts };
+  });
+  check('a bundle with explicit chunk URLs opens the forms builder and email dialog',
+    chunkState.opened === true && chunkState.builder && chunkState.email
+      && chunkState.scripts.length === 2
+      && chunkState.scripts.some((s) => /\/plugins\/forms\/forms-builder\.js\?v=/.test(s))
+      && chunkState.scripts.some((s) => /\/plugins\/templates\/templates-email\.js\?v=/.test(s)),
+    JSON.stringify(chunkState));
+  check('the bundled chunk page has no script errors', chunkErrors.length === 0,
+    chunkErrors.slice(0, 2).join(' | '));
+  await chunksPage.close();
 
   // 4. The custom element, loaded the way its documentation shows.
   const elementPage = await context.newPage();

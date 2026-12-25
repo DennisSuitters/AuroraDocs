@@ -333,6 +333,7 @@ run section-numbers      node section-numbers.mjs
 run toc-pages            node toc-pages.mjs
 run plugin-helpers       node plugin-helpers.mjs
 run forms-chunk          node forms-chunk.mjs
+run chunks               node chunks.mjs
 run citations-locators   node citations-locators.mjs
 run glossary-link        node glossary-link.mjs
 run glossary-all-uses    node glossary-all-uses.mjs

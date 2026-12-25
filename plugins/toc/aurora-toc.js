@@ -1,9 +1,10 @@
 /* Plugin: table of contents. Builds a list of the document's headings (h1 to h6)
  * and shows it in a popover. Choosing an entry scrolls to that heading. The insertToc command
- * (or api.insert()) inserts a table-of-contents block, <div class="ad-toc">, that follows the
- * headings as the text changes. When the core print pager prints or previews the document, each
- * entry shows the page number the heading lands on, and the block makes the pager run even when
- * no header, footer or page number is set.
+ * (or api.insert()) inserts a table-of-contents block, <div class="ad-toc">, at a block boundary
+ * near the caret, and the block follows the headings as the text changes. Entries are indented by
+ * heading level relative to minLevel. When the core print pager prints or previews the document,
+ * each entry shows the page number the heading lands on, and the block makes the pager run even
+ * when no header, footer or page number is set. Removing the block is undoable.
  *
  * Options: {minLevel: 1, maxLevel: 3, numbered: false}
  * Also exposes api.entries() (returns [{level, text, id, number}]), api.refresh(),
@@ -56,9 +57,13 @@
         return String(copy.textContent || '').replace(/\s+/g, ' ').trim();
       }
 
-      // Collect headings, giving each one a stable id so the TOC can jump to it.
+      // Collect headings, giving each one a stable id so the TOC can jump to it. Every existing id
+      // in the document is reserved first, so a new heading id never collides with a link target.
       function entries() {
-        var used = {};
+        var used = Object.create(null);
+        Array.prototype.forEach.call(ed.editable.querySelectorAll('[id]'), function (el) {
+          if (el.id) used[el.id] = true;
+        });
         var out = [];
         var counters = [0, 0, 0, 0, 0, 0];
         Array.prototype.forEach.call(ed.editable.querySelectorAll('h1,h2,h3,h4,h5,h6'), function (h) {
@@ -69,7 +74,7 @@
           var level = parseInt(h.nodeName.charAt(1), 10);
           if (level < cfg.minLevel || level > cfg.maxLevel) return;
           var text = headingText(h);
-          if (!h.id) h.id = slug(text, used); else used[h.id] = true;
+          if (!h.id) h.id = slug(text, used);
           counters[level - 1]++;
           for (var i = level; i < 6; i++) counters[i] = 0;
           var num = counters.slice(0, level).filter(function (n) { return n > 0; }).join('.');
@@ -89,9 +94,15 @@
         ed._restoreRange && ed._restoreRange();
       }
 
+      /** The left indent of a level, relative to the first level the TOC shows. */
+      function indentOf(level) {
+        return Math.max(0, level - cfg.minLevel) * 12;
+      }
+
       /** One list item: the link to the heading, then the print page number span. */
       function entryItem(e) {
         var li = document.createElement('li');
+        li.style.paddingLeft = indentOf(e.level) + 'px';
         var a = document.createElement('a');
         a.setAttribute('href', '#' + e.id);
         a.textContent = labelOf(e);
@@ -113,6 +124,7 @@
         for (var i = 0; i < items.length; i++) {
           var a = items[i].querySelector('a');
           if (!a || a.getAttribute('href') !== '#' + list[i].id || a.textContent !== labelOf(list[i])) return false;
+          if (items[i].style.paddingLeft !== indentOf(list[i].level) + 'px') return false;
         }
         return true;
       }
@@ -152,7 +164,28 @@
         return box;
       }
 
-      /** Inserts a table-of-contents block at the caret. */
+      /** The direct child of the editable that holds the range start, or null. */
+      function topBlock(range) {
+        var node = range.startContainer;
+        if (!node || node === ed.editable) return null;
+        while (node && node.parentNode !== ed.editable) node = node.parentNode;
+        return node && node.parentNode === ed.editable ? node : null;
+      }
+
+      /** True when the range start sits before any visible content of its top-level block. */
+      function atBlockStart(range, block) {
+        if (!block) return false;
+        if (block.nodeType !== 1) return range.startOffset === 0;
+        var probe = document.createRange();
+        probe.selectNodeContents(block);
+        try { probe.setEnd(range.startContainer, range.startOffset); } catch (e) { return false; }
+        if (probe.collapsed) return true;
+        var frag = probe.cloneContents();
+        if (String(frag.textContent || '').trim()) return false;
+        return !frag.querySelector('img,table,figure,hr,pre,ul,ol,video,audio,iframe,svg');
+      }
+
+      /** Inserts a table-of-contents block at a block boundary near the caret. */
       function insert() {
         var list = entries();
         if (!list.length) {
@@ -160,7 +193,27 @@
           return false;
         }
         ed._restoreRange && ed._restoreRange();
-        ed.insertNode(buildBlock(list));
+        var range = ed._currentRange ? ed._currentRange() : null;
+        var box = buildBlock(list);
+        var after = document.createElement('p');
+        after.appendChild(document.createElement('br'));
+        if (ed._pushHistory) ed._pushHistory();
+        var block = range ? topBlock(range) : null;
+        if (block) {
+          if (atBlockStart(range, block)) ed.editable.insertBefore(box, block);
+          else ed.editable.insertBefore(box, block.nextSibling);
+        } else if (range && range.startContainer === ed.editable) {
+          ed.editable.insertBefore(box, ed.editable.childNodes[range.startOffset] || null);
+        } else {
+          ed.editable.appendChild(box);
+        }
+        ed.editable.insertBefore(after, box.nextSibling);
+        var caret = document.createRange();
+        caret.setStart(after, 0);
+        caret.collapse(true);
+        if (ed._setSelectionRange) ed._setSelectionRange(caret);
+        if (ed._pushHistory) ed._pushHistory();
+        ed.afterEdit();
         ed.notify(t('tocInserted'), 'info');
         return true;
       }
@@ -169,9 +222,11 @@
       function remove() {
         var boxes = ed.editable.querySelectorAll('.ad-toc');
         if (!boxes.length) return 0;
+        if (ed._pushHistory) ed._pushHistory();
         Array.prototype.forEach.call(boxes, function (box) {
           if (box.parentNode) box.parentNode.removeChild(box);
         });
+        if (ed._pushHistory) ed._pushHistory();
         ed.afterEdit();
         return boxes.length;
       }
@@ -186,7 +241,7 @@
             return wrap;
           }
           var items = list.map(function (e) {
-            return { label: labelOf(e), value: e.id, checked: false, style: { paddingLeft: ((e.level - cfg.minLevel) * 12) + 'px' } };
+            return { label: labelOf(e), value: e.id, checked: false, style: { paddingLeft: indentOf(e.level) + 'px' } };
           });
           var listEl = AuroraDocs.make('div', { class: 'aurora-popover-list' });
           items.forEach(function (it) {
