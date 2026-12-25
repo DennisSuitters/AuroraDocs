@@ -24,18 +24,18 @@
       "brotli9": 98432
     },
     "dist/auroradocs.full.min.js": {
-      "raw": 1085283,
-      "gzip": 320696,
-      "gzip6": 321721,
-      "brotli": 254258,
-      "brotli9": 276072
+      "raw": 1086616,
+      "gzip": 320993,
+      "gzip6": 322018,
+      "brotli": 254281,
+      "brotli9": 277593
     },
     "dist/auroradocs.min.css": {
-      "raw": 128402,
-      "gzip": 20567,
-      "gzip6": 20799,
-      "brotli": 17497,
-      "brotli9": 18691
+      "raw": 129024,
+      "gzip": 20671,
+      "gzip6": 20907,
+      "brotli": 17567,
+      "brotli9": 18783
     },
     "dist/auroradocs.js": {
       "raw": 732137,
@@ -59,11 +59,11 @@
       "brotli9": 169193
     },
     "dist/auroradocs.full.js": {
-      "raw": 2103037,
-      "gzip": 544072,
-      "gzip6": 546401,
-      "brotli": 414015,
-      "brotli9": 457437
+      "raw": 2105558,
+      "gzip": 544530,
+      "gzip6": 546887,
+      "brotli": 414520,
+      "brotli9": 457812
     }
   },
   "modules": {
@@ -121,14 +121,14 @@
       "brotli": 4419
     },
     "checklist/aurora-checklist.js": {
-      "minified": 3137,
-      "gzip": 1312,
-      "brotli": 1132
+      "minified": 3507,
+      "gzip": 1407,
+      "brotli": 1214
     },
     "citations/aurora-citations.js": {
-      "minified": 20169,
-      "gzip": 7105,
-      "brotli": 6418
+      "minified": 21132,
+      "gzip": 7314,
+      "brotli": 6615
     },
     "class-menu/aurora-class-menu.js": {
       "minified": 1181,
@@ -484,25 +484,25 @@
   "pages": {
     "playground.html": {
       "files": 35,
-      "raw": 783153,
-      "gzip": 231720,
-      "brotli": 197810
+      "raw": 783775,
+      "gzip": 231824,
+      "brotli": 197880
     }
   },
   "configs": {
     "core": {
       "files": 2,
-      "raw": 518829,
-      "gzip": 134988,
-      "brotli": 112170,
-      "wire": 135588
+      "raw": 519451,
+      "gzip": 135092,
+      "brotli": 112240,
+      "wire": 135692
     },
     "common": {
       "files": 9,
-      "raw": 648521,
-      "gzip": 178918,
-      "brotli": 151334,
-      "wire": 181618
+      "raw": 649143,
+      "gzip": 179022,
+      "brotli": 151404,
+      "wire": 181722
     }
   }
 }

@@ -1644,7 +1644,7 @@ code { overflow-wrap: anywhere; }
 }
 .aurora-rev-diff-head { font-weight: 600; }
 .aurora-rev-diff-body { overflow: auto; line-height: 1.6; white-space: normal; }
-.aurora-rev-diff-body ins { background: var(--aurora-diff-add-bg, #dcfce7); color: var(--aurora-diff-add-fg, #14532d); text-decoration: none; }
+.aurora-rev-diff-body ins { background: var(--aurora-diff-add-bg, #dcfce7); color: var(--aurora-diff-add-fg, #14532d); text-decoration: underline; text-underline-offset: 2px; }
 .aurora-rev-diff-body del { background: var(--aurora-diff-del-bg, #fee2e2); color: var(--aurora-diff-del-fg, #7f1d1d); text-decoration: line-through; }
 .aurora-rev-diff .aurora-popover-item { align-self: flex-end; }
 
@@ -1746,6 +1746,10 @@ code { overflow-wrap: anywhere; }
   .aurora-btn[aria-pressed="true"], .aurora-btn.aurora-on { background: Highlight; color: HighlightText; forced-color-adjust: none; }
   .aurora-sep { background: CanvasText; }
   .aurora-btn.aurora-save-error, .aurora-btn.aurora-cmd-error { border-color: Mark; }
+  .aurora-dialog, .aurora-dialog-box, .aurora-comments, .aurora-rev-diff, .ad-dictation-panel { border: 1px solid CanvasText; }
+  .aurora-dialog button, .aurora-dialog-box button, .ad-dictation-panel button, .aurora-comments button { border: 1px solid ButtonText !important; }
+  .aurora-rev-diff-body ins, .aurora-dialog .ad-vc-text .ad-diff-add { background: Canvas; color: CanvasText; text-decoration: underline; }
+  .aurora-rev-diff-body del, .aurora-dialog .ad-vc-text .ad-diff-del { background: Canvas; color: CanvasText; text-decoration: line-through; }
 }
 
 /* Long translations must not push the page sideways: the menu text ellipsizes, the bar wraps. */
@@ -2072,8 +2076,8 @@ code { overflow-wrap: anywhere; }
 .aurora-dialog .ad-vc-row { margin: 0 0 6px; }
 .aurora-dialog .ad-vc-actions { display: flex; gap: 4px; margin-top: 4px; }
 .aurora-dialog .ad-vc-text { max-height: 45vh; overflow: auto; border: 1px solid var(--aurora-border); padding: 6px; font-family: monospace; white-space: pre-wrap; }
-.aurora-dialog .ad-vc-text .ad-diff-add { background: #d9f2dd; color: #14320f; }
-.aurora-dialog .ad-vc-text .ad-diff-del { background: #fbdcdc; color: #3f1111; }
+.aurora-dialog .ad-vc-text .ad-diff-add { background: #d9f2dd; color: #14320f; text-decoration: underline; text-underline-offset: 2px; }
+.aurora-dialog .ad-vc-text .ad-diff-del { background: #fbdcdc; color: #3f1111; text-decoration: line-through; }
 
 [dir="rtl"] .aurora-profile-key, .aurora[dir="rtl"] .aurora-profile-key { text-align: right; }
 [dir="rtl"] .aurora-profile-row, .aurora[dir="rtl"] .aurora-profile-row { flex-direction: row-reverse; }

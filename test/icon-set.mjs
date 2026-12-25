@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
+import { ROOT_META } from '../scripts/build-icons.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ICONS = path.join(ROOT, 'icons');
@@ -49,7 +50,7 @@ check('the table actions are the documented 14', tableIcons.length === 14 && man
 const attrsOf = (tag) => Object.fromEntries([...tag.matchAll(/([\w:-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
 const paintOf = (attrs) => {
   const out = { ...attrs };
-  for (const key of ['id', 'xmlns', 'viewBox', 'width', 'height', 'aria-hidden', 'focusable']) delete out[key];
+  for (const key of ROOT_META) delete out[key];
   return JSON.stringify(Object.keys(out).sort().map((key) => [key, out[key]]));
 };
 const iconBody = (name) => {
@@ -89,8 +90,26 @@ const flaggedMirror = new Set(files.filter((file) => {
 const sourceMirror = allIcons.filter((name) => flaggedMirror.has(name));
 check('the mirror manifest lists every icon marked data-mirror in icon order',
   Array.isArray(manifest.mirror) && JSON.stringify(manifest.mirror) === JSON.stringify(sourceMirror)
-    && ['undo', 'redo', 'indent', 'outdent'].every((name) => sourceMirror.includes(name)),
+    && ['undo', 'redo', 'indent', 'outdent', 'fm-next', 'fm-prev'].every((name) => sourceMirror.includes(name)),
   JSON.stringify({ manifest: manifest.mirror, source: sourceMirror }));
+
+// Ownership: every icon is drawn by the editor, a plugin or the file manager, so an orphan file does
+// not keep shipping in the sprite and the inline map, and the gallery names the real owner.
+const pluginNames = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins', 'manifest.json'), 'utf8')).plugins.map((p) => p.name));
+const ownerKeys = manifest.owners && typeof manifest.owners === 'object' ? Object.keys(manifest.owners) : [];
+const unknownOwners = ownerKeys.flatMap((name) => String(manifest.owners[name]).split(',').map((o) => o.trim()))
+  .filter((o) => o !== 'editor' && o !== 'file-manager' && !pluginNames.has(o));
+check('every icon has a known owner and no orphan file is unowned',
+  ownerKeys.length === allIcons.length && allIcons.every((name) => typeof manifest.owners[name] === 'string' && manifest.owners[name])
+    && unknownOwners.length === 0,
+  JSON.stringify({ missing: allIcons.filter((name) => !ownerKeys.includes(name)), unknownOwners }));
+check('the file manager icons name their own owner',
+  allIcons.filter((name) => name.indexOf('fm-') === 0).every((name) => manifest.owners[name] === 'file-manager'));
+const aliases = manifest.aliases && typeof manifest.aliases === 'object' ? manifest.aliases : {};
+const aliasNames = Object.keys(aliases);
+check('every alias maps a deprecated name to a current icon',
+  aliasNames.length > 0 && aliasNames.every((old) => !allIcons.includes(old) && allIcons.includes(aliases[old])),
+  JSON.stringify(aliases));
 
 // The transports: the sprite must be the same artwork, the inline map the same again. A sprite
 // built from stale files ships the wrong toolbar while every per-file check still passes.
@@ -100,9 +119,11 @@ const symbols = new Map([...spriteText.matchAll(/<symbol id="ad-([^"]+)"([^>]*)>
     const attrs = attrsOf(' ' + m[2]);
     return [m[1], { attrs, viewBox: attrs.viewBox || '', paint: paintOf(attrs), body: normalise(m[3]) }];
   }));
-check('the sprite carries one symbol per icon and nothing else',
-  symbols.size === allIcons.length && allIcons.every((name) => symbols.has(name)),
-  JSON.stringify({ symbols: symbols.size, missing: allIcons.filter((n) => !symbols.has(n)), extra: [...symbols.keys()].filter((n) => !allIcons.includes(n)) }));
+check('the sprite carries one symbol per icon and alias, and nothing else',
+  symbols.size === allIcons.length + aliasNames.length && allIcons.every((name) => symbols.has(name))
+    && aliasNames.every((old) => symbols.has(old)),
+  JSON.stringify({ symbols: symbols.size, missing: allIcons.filter((n) => !symbols.has(n)).concat(aliasNames.filter((n) => !symbols.has(n))),
+    extra: [...symbols.keys()].filter((n) => !allIcons.includes(n) && !aliasNames.includes(n)) }));
 check('every icon file ships in the sprite',
   files.length === allIcons.length && files.every((file) => symbols.has(file.slice(0, -4))),
   JSON.stringify({ files: files.length, symbols: symbols.size }));
@@ -146,7 +167,8 @@ try {
   if (inline) {
     const inlineNames = Object.keys(inline);
     check('the inline map covers every icon with SVG markup',
-      allIcons.every((name) => inlineNames.includes(name)) && inlineNames.every((name) => /^<svg[\s>]/.test(inline[name]) && /<\/svg>$/.test(inline[name])),
+      allIcons.every((name) => inlineNames.includes(name))
+        && inlineNames.every((name) => /^<svg[\s>]/.test(inline[name]) && /<\/svg>$/.test(inline[name])),
       JSON.stringify(allIcons.filter((n) => !inlineNames.includes(n))));
     const inlineOpen = (name) => inline[name].slice(0, inline[name].indexOf('>') + 1);
     const inlineDrift = allIcons.filter((name) => {
@@ -165,6 +187,13 @@ try {
     });
     check('the inline map keeps data-mirror only on the flagged icons',
       inlineMirrorProblems.length === 0, inlineMirrorProblems.join(', '));
+    const aliasProblems = aliasNames.filter((old) => {
+      const symbol = symbols.get(old), target = symbols.get(aliases[old]);
+      return !symbol || !target || ['body', 'viewBox', 'paint'].some((key) => symbol[key] !== target[key])
+        || inline[old] !== inline[aliases[old]] || !/^<svg[\s>]/.test(inline[old] || '');
+    });
+    check('every alias draws its current icon in the sprite and inline map',
+      aliasNames.length > 0 && aliasProblems.length === 0, JSON.stringify(aliasProblems));
   }
 
   // Every icon file, not only the names the editor lists: the plugin icons now travel in the same

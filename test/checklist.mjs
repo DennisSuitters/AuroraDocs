@@ -74,6 +74,12 @@ try {
     window.ed.editable.focus();
   });
   await p.keyboard.type('Write the draft');
+  const typedLabels = await p.evaluate(() => [...document.querySelectorAll('.ad-checklist input')]
+    .map((box) => box.getAttribute('aria-label')));
+  check('an empty box has an accessible name and typed text replaces it',
+    typedLabels.length === 3 && typedLabels[0] === null
+      && typedLabels.slice(1).every((name) => name === 'Checklist item'),
+    JSON.stringify(typedLabels));
   await p.keyboard.press('Enter');
   check('Enter in a filled item adds the next one', (await items()) === 4, 'items=' + (await items()));
 

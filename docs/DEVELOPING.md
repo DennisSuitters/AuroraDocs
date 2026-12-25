@@ -19,31 +19,49 @@ npm test            # checks. Needs Chromium (set CHROME=/path/to/chromium if it
 
 `icons/names.json` is the one description of the icon set: `names` is `ICON_NAMES` from the editor,
 `extra` the artwork only a plugin command draws (a command's icon is named after it, so `code-lang`
-has to be in the sprite without being in the editor's own list), and `icons` is the total the sprite
-and the inline map carry. Every SVG in `icons/` ships, so a new command icon is one file and a
-rebuild; the per-file SVGs stay the fallback when the sprite is missing.
+has to be in the sprite without being in the editor's own list), `icons` is the total the sprite
+and the inline map carry, and `owners` names the editor, plugin or file manager that draws each
+icon. Every SVG in `icons/` ships, so a new command icon is one file and a rebuild; the per-file
+SVGs stay the fallback when the sprite is missing. Owners come from the `icon: '...'` fields in the
+core and plugin sources. The generator fails when an SVG has no owner, so an orphan file cannot
+keep shipping. `icons/aliases.json` maps deprecated icon names to current icons; each alias gets a
+sprite symbol and an inline entry that draw the current icon (`codeLang` resolves to `code-lang`).
 
 **Icon authoring contract.** An icon is `icons/<name>.svg` with a `0 0 24 24` viewBox,
 `aria-hidden="true"`, `currentColor` paint and no scripts or handlers. Put shared paint on the
 root `<svg>` (such as `fill`, `stroke` and `stroke-width`); the generator copies root attributes
-into both the sprite and inline map. Do not paint icons from CSS on the outer `<svg>`. A
+into both the sprite and inline map. Do not paint icons from CSS on the outer `<svg>`. A logical
 directional icon that should mirror in right-to-left pages adds `data-mirror="true"` on the root;
 the generator keeps the attribute in the sprite and inline map and lists the name under `mirror`
-in `icons/names.json`. Run `node scripts/build-icons.mjs` after a change, then
-`node test/icon-set.mjs` and `node test/icon-theme.mjs`. The generated [Icons](../icons.html) gallery
-shows the whole set with owner and mirror flags.
+in `icons/names.json`. Mirror an icon that follows reading direction (undo, redo, indent, outdent,
+navigation chevrons such as `fm-next` and `fm-prev`). Do not mirror an icon that names a physical
+side (left/right alignment, insert column left/right), a vertical direction (`fm-up`) or a
+label (`dir-ltr`, `dir-rtl`). Mirroring comes from the CSS rule on `.aurora-icon svg[data-mirror="true"]`,
+so a plugin that draws a bare SVG must wrap it in `.aurora-icon` (or use the editor's icon helper)
+to get the flip. Run `node scripts/build-icons.mjs` after a change, then `node test/icon-set.mjs`
+and `node test/icon-theme.mjs`. The generated [Icons](../icons.html) gallery shows the whole set
+with its real owner and mirror flag, and filters by name, owner or alias.
 
 **Plugin demos and browser tests.** `scripts/plugin-demos.mjs` holds each plugin page's demo
 entry: `html`, `options`, `setup` (a button and its code), `focus`, `interact` (the toolbar command
 `test/plugin-demo-flows.mjs` clicks), `skip` and `loadByName`. `node build-docs.mjs` writes the
 demo into `plugins/<name>/index.html` and exposes the editor as `window.adDemoEditor`. New demo
 flows go in `test/plugin-demo-flows.mjs`, which checks light, dark and high-contrast themes,
-360 px and right-to-left layouts, keyboard use and axe results. Focused browser checks use
+forced colours, 360 px and right-to-left layouts, keyboard use, real file uploads for the image
+and audio pickers, and axe results. Its detailed `DETAIL_PAGES` matrix covers eight pages; every
+other demo with an `interact` command gets an automatic smoke flow that clicks the command, checks
+that the page or document changed, and runs axe. A check fails when an interactive demo has no
+flow or a detailed flow names a command that is no longer interactive.
+
+**Dialog focus return.** Core dialogs and popovers return focus to the control that opened them.
+A plugin dialog opened from content by double-click has no button opener; it returns focus to the
+editor. Plugin panels close on Escape or their Close button and keep focus inside the panel while
+open. The browser checks assert this for plugin dialogs and panels. Focused browser checks use
 `test/lib/browser.mjs`: `launchBrowser()` finds CHROME or the usual Linux path, `startServer()`
 serves the repository on a free loopback port (or uses `AD_BASE`), `openPage()` makes a fresh
 context and records page errors and failed local requests, `openStandalone()` starts a server and
-browser for one check and returns a `close()` function, and `createChecker()` prints PASS/FAIL
-lines and returns an exit status.
+browser for one page check and returns `page`, `errors`, `failed`, `base` and a `close()`
+function, and `createChecker()` prints PASS/FAIL lines and returns an exit status.
 
 **Environment.** Node ≥ 22 (`.nvmrc` pins 22.23.5, the version `size-baseline.json` was measured
 with; playwright-core 1.65 needs ≥ 20, the jsdom checks need ≥ 22; `AURORA_NODE=/path/to/node22`

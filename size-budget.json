@@ -11671,7 +11671,7 @@
         ]
       },
       "raw": {
-        "ceiling": 2060.1,
+        "ceiling": 2060.5,
         "floor": 4,
         "history": [
           {
@@ -12470,6 +12470,12 @@
             "ceiling": 2060.1,
             "measured": 2055.2,
             "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+          },
+          {
+            "date": "2026-12-24",
+            "ceiling": 2060.5,
+            "measured": 2056.21,
+            "reason": "the plugin follow-up batch: checklist labels, citations clear confirmation, forced-colours borders and richer icon metadata"
           }
         ]
       },
@@ -15607,11 +15613,11 @@
     "maxMB": 4,
     "maxFiles": 330,
     "pluginPages": {
-      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, 143 KB for the toast follow-up batch, and 144 KB for the next toast follow-ups: editor controls, callbacks, order, card variables, touch actions, line breaks and the ESM Toastr entry, 147 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 148 KB for the built AuroraToasts files, to 149 KB for the seven new authoring plugins and their dialog and content styles, and to 151 KB for the print document paginator that shows page numbers in Chrome, and to 152 KB for splitting tall list items and table rows inside their list and table wrappers. It is 157 KB with the footnote editing and searchable named emoji picker, and 162.5 KB for the larger emoji list and tone controls. The total rose to 848 KB for the seven new plugin pages: watermark, QR code, timeline, reading time, text to speech, sign-off and table of authorities. The wire ceiling is 170 KB for the seven writing plugin follow-ups and the core print and speech highlight rules. The total rose to 900 KB for the four new plugins (dictation, data table, image annotation and audio note) and the five plugin improvement pages.",
+      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, 143 KB for the toast follow-up batch, and 144 KB for the next toast follow-ups: editor controls, callbacks, order, card variables, touch actions, line breaks and the ESM Toastr entry, 147 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 148 KB for the built AuroraToasts files, to 149 KB for the seven new authoring plugins and their dialog and content styles, and to 151 KB for the print document paginator that shows page numbers in Chrome, and to 152 KB for splitting tall list items and table rows inside their list and table wrappers. It is 157 KB with the footnote editing and searchable named emoji picker, and 162.5 KB for the larger emoji list and tone controls. The total rose to 848 KB for the seven new plugin pages: watermark, QR code, timeline, reading time, text to speech, sign-off and table of authorities. The wire ceiling is 170 KB for the seven writing plugin follow-ups and the core print and speech highlight rules. The total rose to 900 KB for the four new plugins (dictation, data table, image annotation and audio note) and the five plugin improvement pages. The wire ceiling is 170.5 KB for the checklist item labels, the citation clear confirmation, the forced-colours borders and the icon owner and mirror metadata.",
       "maxPageKB": 12.3,
       "maxTotalKB": 900,
       "maxFiles": 6,
-      "wireKB": 170
+      "wireKB": 170.5
     },
     "pages": {
       "docs.html": {
@@ -18820,7 +18826,7 @@
       },
       "developing.html": {
         "htmlKB": {
-          "ceiling": 44.7,
+          "ceiling": 46.2,
           "floor": 0.5,
           "history": [
             {
@@ -18948,6 +18954,12 @@
               "ceiling": 44.7,
               "measured": 43.3,
               "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+            },
+            {
+              "date": "2026-12-24",
+              "ceiling": 46.2,
+              "measured": 45.49,
+              "reason": "the developer guide documents icon owners, mirror rules, demo flow coverage and focus return"
             }
           ]
         }

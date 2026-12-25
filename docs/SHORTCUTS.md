@@ -118,7 +118,8 @@ With `toolbarStyle: 'text'`, the menu bar has keys of its own while one of its b
 Enter, Space or ↓ opens the menu, ← and → move between menus, and the menu's underlined letter opens
 it directly. With `ribbon: true`, Alt shows the ribbon's KeyTips, a letter runs the matching command,
 and Escape hides them. In the find bar, Enter and Shift+Enter step through matches and Escape closes
-it. Dialogs trap focus while open, close on Escape and return focus to the control that opened them.
+it. Dialogs trap focus while open, close on Escape and return focus to the control that opened them,
+or to the editor when content opened them by double-click.
 
 ## Conflicts and overrides
 

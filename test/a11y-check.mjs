@@ -1,11 +1,8 @@
-import { launchBrowser, startServer } from './lib/browser.mjs';
-const server = await startServer();
-const BASE = server.base;
-const b = await launchBrowser();
-const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
-const errs = []; p.on('pageerror', e => errs.push(e.message));
+import { openStandalone } from './lib/browser.mjs';
+const standalone = await openStandalone('/index.html', { viewport: { width: 1280, height: 800 } });
+const p = standalone.page;
+const errs = standalone.errors;
 let ok = true; const note = (n, pass, x='') => { if (!pass) ok = false; console.log((pass?'PASS':'FAIL')+'  '+n+(x?'  '+x:'')); };
-await p.goto(`${BASE}/index.html`, { waitUntil: 'load' });
 await p.waitForFunction(() => window.auroraEditors && window.auroraEditors.top, null, { timeout: 10000 });
 const G = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
 await p.evaluate((g) => window.auroraEditors.top.setHTML(
@@ -126,6 +123,5 @@ note('the contrast check can be turned off', noContrast.count === 0 && noContras
 
 note('no page errors', errs.length === 0, errs.join(' | '));
 console.log(ok ? 'PASS accessibility checker' : 'FAIL accessibility checker');
-await b.close();
-await server.close();
+await standalone.close();
 process.exit(ok ? 0 : 1);
