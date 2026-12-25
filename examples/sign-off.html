@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – Sign-off block</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<link rel="stylesheet" href="options.css">
+</head>
+<body class="ao-page">
+<main>
+<h1>Sign-off block</h1>
+<p>The <code>sign-off</code> plugin inserts a signature block with a signature line, name, role,
+date, an optional note and an optional drawn or typed signature. Its styles are inline and use only
+declarations the sanitiser keeps, so the block holds its shape in saved HTML and in email output.</p>
+<p>The dialog draws a signature on a canvas and stores it as a PNG data URL. This page inserts a
+block through the API without a signature image; open the dialog to try the drawing pad.</p>
+
+<h2>Editor</h2>
+<div id="editor"></div>
+
+<h2>Try it</h2>
+<div class="panel">
+  <div class="row">
+    <button type="button" id="insert" class="primary">Insert a sign-off</button>
+    <button type="button" id="dialog">Open the sign-off dialog</button>
+    <button type="button" id="edit">Edit the first block</button>
+    <button type="button" id="html">Show saved HTML</button>
+  </div>
+  <div class="log" id="log" role="status" aria-live="polite">Ready. Insert a sign-off block or open the dialog.</div>
+</div>
+
+<h2 id="setup">Code</h2>
+<pre><code>AuroraDocs.create('#editor', {
+  lang: 'en',
+  iconPath: '../icons/',
+  langPath: '../lang/',
+  placement: 'top',
+  plugins: ['sign-off'],
+  initialContent: '&lt;h2&gt;Approval&lt;/h2&gt;&lt;p&gt;The block below was inserted by the sign-off plugin. Double-click it to edit, or use the toolbar.&lt;/p&gt;'
+}).then(function (editor) {
+  var signoff = editor.getPlugin('sign-off');
+  signoff.insert({
+    name: 'Ada Lovelace',
+    role: 'Lead engineer',
+    date: '2026-12-25',
+    note: 'Approved for release.'
+  });                                  // inserts a block at the caret; returns the block
+  signoff.edit(block);                 // opens the edit dialog for an existing block
+});</code></pre>
+<section class="ao-options" aria-labelledby="ao-options-sign-off-html">
+  <h2 id="ao-options-sign-off-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>plugins</code></td><td><code>[]</code></td><td><code>['sign-off']</code></td><td>The plugins loaded into this editor.</td></tr>
+      <tr><td><code>initialContent</code></td><td><code>null</code></td><td>A heading and a short paragraph</td><td>Starting HTML.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+      <tr><td><code>lang</code></td><td><code>'en'</code></td><td><code>'en'</code></td><td>Language file.</td></tr>
+      <tr><td><code>placement</code></td><td><code>'top'</code></td><td><code>'top'</code></td><td>Toolbar position.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Functions used on this page</caption>
+    <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>insert(fields)</code></td><td>Inserts a block at the caret. Fields: <code>name</code>, <code>role</code>, <code>date</code>, <code>note</code>, <code>signature</code> and optional <code>signedAt</code>.</td></tr>
+      <tr><td><code>edit(target)</code></td><td>Opens the edit dialog for an existing sign-off block.</td></tr>
+      <tr><td><code>getHTML()</code></td><td>Returns the saved HTML, with the inline styles the block keeps.</td></tr>
+    </tbody>
+  </table>
+  <p>The plugin has no options. A signed block also keeps a <code>time.ad-signoff-signed-at</code>
+  timestamp when it has a signature image.</p>
+</section>
+
+</main>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../plugins/sign-off/aurora-sign-off.js"></script>
+<script>
+  var log = document.getElementById('log');
+  function say(msg) { log.textContent = msg; }
+  function caretEnd(editor) {
+    var range = document.createRange();
+    range.selectNodeContents(editor.editable);
+    range.collapse(false);
+    editor.editable.focus();
+    editor._setSelectionRange(range);
+  }
+  AuroraDocs.create('#editor', {
+    lang: 'en',
+    iconPath: '../icons/',
+    langPath: '../lang/',
+    placement: 'top',
+    plugins: ['sign-off'],
+    initialContent: '<h2>Approval</h2><p>The block below was inserted by the sign-off plugin. Double-click it to edit, or use the toolbar.</p>'
+  }).then(function (editor) {
+    window.editor = editor;
+    var api = editor.getPlugin('sign-off');
+    document.getElementById('insert').addEventListener('click', function () {
+      caretEnd(editor);
+      var box = api.insert({ name: 'Ada Lovelace', role: 'Lead engineer', date: '2026-12-25', note: 'Approved for release.' });
+      say(box ? 'insert(fields) inserted a sign-off block.' : 'insert() returned null. Check the fields.');
+    });
+    document.getElementById('dialog').addEventListener('click', function () {
+      editor.openModal('sign-off', { title: 'signOffTitle' });
+      say('Opened the sign-off dialog. Draw or type a signature, then choose Insert sign-off.');
+    });
+    document.getElementById('edit').addEventListener('click', function () {
+      var first = editor.editable.querySelector('.ad-signoff');
+      if (!first) { say('There is no sign-off block here to edit. Insert one first.'); return; }
+      api.edit(first);
+      say('edit() opened the sign-off dialog for the first block.');
+    });
+    document.getElementById('html').addEventListener('click', function () {
+      say(editor.getHTML());
+    });
+    say('Ready. Insert a sign-off block or open the dialog.');
+  });
+</script>
+</body>
+</html>

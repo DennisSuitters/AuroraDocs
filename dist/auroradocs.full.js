@@ -1,4 +1,4 @@
-/* AuroraDocs — full bundle: the core plus every shipped plugin. Built by build-core.js; do not edit by hand.
+/* AuroraDocs — full bundle: the core plus every shipped plugin except the example demo. Built by build-core.js; do not edit by hand.
  * One file for a page that wants the whole editor. For a smaller page load the core and
  * only the plugins it uses, or use AuroraDocs.loadPlugins([...]).
  * Minified twin: dist/auroradocs.full.min.js */
@@ -13591,6 +13591,31 @@
         if (seen[nm]) a.removeAttribute('name'); else seen[nm] = true;
       }
     }
+    /** Fills each TOC entry's page span from the page its heading landed on. */
+    function fillTocPages() {
+      if (!wrap) return;
+      var pageMap = {}, p, i;
+      for (p = 0; p < pages.length; p++) {
+        var ids = pages[p].body.querySelectorAll('[id]');
+        for (i = 0; i < ids.length; i++) {
+          var el = ids[i];
+          if (el.closest && el.closest('.ad-toc')) continue;
+          var id = el.getAttribute('id');
+          if (id && !Object.prototype.hasOwnProperty.call(pageMap, id)) pageMap[id] = p;
+        }
+      }
+      var start = typeof pageStart === 'number' && isFinite(pageStart) && pageStart > 0 ? pageStart : 1;
+      var spans = wrap.querySelectorAll('.ad-toc-page');
+      for (i = 0; i < spans.length; i++) {
+        var span = spans[i];
+        var li = span.parentNode;
+        var link = li && li.querySelector ? li.querySelector('a[href^="#"]') : null;
+        if (!link) { span.textContent = ''; continue; }
+        var target = (link.getAttribute('href') || '').slice(1);
+        var at = Object.prototype.hasOwnProperty.call(pageMap, target) ? pageMap[target] : null;
+        span.textContent = at === null ? '' : String(start + at);
+      }
+    }
     function imagesReady() {
       if (!wrap) return true;
       var imgs = wrap.querySelectorAll('img');
@@ -13679,6 +13704,7 @@
         last.el.parentNode.removeChild(last.el);
       }
       dedupeIds();
+      fillTocPages();
       for (i = 0; i < pages.length; i++) {
         if (showsPageNumber(i)) pages[i].number.textContent = pageLabel(i, pages.length);
         else pages[i].number.textContent = '';
@@ -13795,12 +13821,25 @@
       '.ad-gallery-item img{display:block;max-width:100%;height:auto}' +
       '.ad-gallery-item figcaption,.ad-gallery>.ad-gallery-caption{margin-top:4px;font-size:.875em;color:#555;text-align:start}' +
       'figure{margin:0}figure,.ad-gallery,.ad-tabs{break-inside:avoid}' +
+      '.ad-toc{margin:10px 0}.ad-toc-list{list-style:none;padding-left:0;margin:0}' +
+      '.ad-toc-list li{display:flex;align-items:baseline;gap:8px}' +
+      '.ad-toc-list li+li{margin-top:4px}' +
+      '.ad-toc-list a{flex:1 1 auto;min-width:0;color:inherit;text-decoration:none}' +
+      '.ad-toc-page{flex:none;white-space:nowrap;text-align:end}.ad-toc-page:empty{display:none}' +
       '@media print{.preview-bar{display:none}body{margin:0}.running{display:block}}' +
       wmCss;
     var bar = preview ? '<div class="preview-bar"><strong>' + escapeText(this.t('printPreview')) + '</strong><button type="button" id="print-preview-button">' + escapeText(this.t('printNow')) + '</button></div>' : '';
     var running = '<div class="running running-top" aria-hidden="true">' + slotsHtml(headerSpec) + '</div>' +
       '<div class="running running-bottom" aria-hidden="true">' + slotsHtml(footerSpec) + '</div>';
-    var needPager = cfg.pageNumbers || specHasText(headerSpec) || specHasText(footerSpec)
+    // A table-of-contents block needs the pager even with no header, footer or page number,
+    // because each entry takes the page its heading lands on.
+    var hasToc = false;
+    try {
+      var tocProbe = document.createElement('div');
+      tocProbe.innerHTML = html;
+      hasToc = !!(tocProbe.querySelector && tocProbe.querySelector('.ad-toc-page'));
+    } catch (e) { hasToc = false; }
+    var needPager = cfg.pageNumbers || specHasText(headerSpec) || specHasText(footerSpec) || hasToc
       || !!(cfg.firstPage && (cfg.firstPage.header !== undefined || cfg.firstPage.footer !== undefined || cfg.firstPage.pageNumbers === true))
       || !!(cfg.evenPage && (cfg.evenPage.header !== undefined || cfg.evenPage.footer !== undefined
         || cfg.evenPage.pageNumbers === true));
@@ -15944,15 +15983,9 @@
 
   var ID = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
 
+  /** The core's element builder, with the third text argument the CMS plugins pass. */
   function make(tag, attrs, text) {
-    var el = document.createElement(tag);
-    Object.keys(attrs || {}).forEach(function (key) {
-      if (key === 'text') el.textContent = attrs[key];
-      else if (key === 'hidden') { if (attrs[key]) el.hidden = true; }
-      else if (key === 'style' && attrs[key] && typeof attrs[key] === 'object') {
-        Object.keys(attrs[key]).forEach(function (name) { el.style[name] = attrs[key][name]; });
-      } else el.setAttribute(key, attrs[key]);
-    });
+    var el = AuroraDocs.make(tag, attrs);
     if (text !== undefined) el.textContent = text;
     return el;
   }
@@ -16381,10 +16414,10 @@
   }
 
   function escText(s) {
-    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return AuroraDocs.escapeText(s);
   }
   function escAttr(s) {
-    return escText(s).replace(/"/g, '&quot;');
+    return AuroraDocs.escapeText(s);
   }
 
   AuroraDocs.registerPlugin({
@@ -18372,181 +18405,10 @@
     return s ? s.charAt(0).toUpperCase() + s.slice(1) : name;
   }
 
-  /** Small element builder, the same shape as the core's. */
+  /** The core's element builder; the export chunk receives it as `make`. */
   function make(tag, attrs, children) {
-    var n = document.createElement(tag);
-    if (attrs) Object.keys(attrs).forEach(function (k) {
-      if (k === 'text') n.textContent = attrs[k];
-      else if (k === 'class') n.className = attrs[k];
-      else if (k === 'hidden') { if (attrs[k]) n.hidden = true; }
-      else n.setAttribute(k, attrs[k]);
-    });
-    (children || []).forEach(function (c) { if (c) n.appendChild(c); });
-    return n;
+    return AuroraDocs.make(tag, attrs, children);
   }
-})(window.AuroraDocs);
-
-
-/* ===== plugins/example/aurora-example-full.js ===== */
-/* Complete example plugin for AuroraDocs.
- * Shows every extension point a plugin can use:
- *   1. plugin metadata + language strings          (name, strings)
- *   2. init(editor, options) with lifecycle         (init / destroy)
- *   3. toolbar buttons                               (addCommand: run, active, enabled, popover)
- *   4. keyboard shortcuts                            (registerShortcut, shortcut on a command)
- *   5. modals (native <dialog>)                      (registerModal + openModal)
- *   6. context menu entries                          (addContextMenuHook, openContextMenu)
- *   7. reading and changing editor data              (getHTML, setHTML, getText, insertHTML,
- *                                                     insertNode, getData/setData, toggleInline,
- *                                                     applyInlineStyle, setBlockType, toggleList,
- *                                                     insertTable, setStatus/notify, save)
- *   8. events                                        (on/off/emit: ready, change, focus, blur, save, data)
- *   9. paste handling                                (addPasteHandler)
- *  10. feature toggles                               (setFeature, hasCommand, setTheme, setMode)
- *
- * Load after auroradocs.js and its modules, then pass 'example' in options.plugins.
- */
-(function (AuroraDocs) {
-  'use strict';
-
-  var strings = {
-    en: {
-      exampleBtn: 'Highlight note', exampleTitle: 'Example plugin', exampleInfo: 'This is the example plugin.',
-      exampleNote: 'Note', exampleCount: 'Example: {n} blocks', exampleSaved: 'Example saved',
-      exampleAdd: 'Insert a greeting', exampleGreeting: 'Hello from the example plugin!',
-      exampleShowData: 'Show stored data', exampleDataShown: 'Stored: {v}',
-      exampleMenu: 'Example plugin', exampleModalFields: 'Greeting text', exampleTableBtn: 'Insert 2×2 table',
-      exampleDescribe: 'Describe image…'
-    },
-    de: {
-      exampleBtn: 'Hervorhebung',
-      exampleTitle: 'Beispiel-Plugin',
-      exampleInfo: 'Dies ist das Beispiel-Plugin.',
-      exampleNote: 'Hinweis',
-      exampleCount: 'Beispiel: {n} Blöcke',
-      exampleSaved: 'Beispiel gespeichert',
-      exampleAdd: 'Begrüßung einfügen',
-      exampleGreeting: 'Hallo vom Beispiel-Plugin!',
-      exampleShowData: 'Gespeicherte Daten anzeigen',
-      exampleDataShown: 'Gespeichert: {v}',
-      exampleMenu: 'Beispiel-Plugin',
-      exampleDescribe: 'Bild beschreiben…',
-      exampleModalFields: 'Begrüßungstext',
-      exampleTableBtn: '2×2-Tabelle einfügen'
-    }
-  };
-
-  AuroraDocs.registerPlugin({
-    name: 'example',
-    displayName: 'Example',
-    strings: strings,
-
-    init: function (ed, opts) {
-      var self = this;
-      var cfg = Object.assign({ noteClass: 'aurora-note', greeting: 'Hello', onSaved: null }, opts || {});
-      var t = function (k, v) { return ed.t(k, v); };
-
-      /* 3. Toolbar buttons with an icon name (falls back to text), a shortcut and
-            live state: active() drives aria-pressed, enabled() disables the button. */
-      ed.addCommand({
-        name: 'exampleNote', label: 'exampleBtn', group: 'plugin', shortcut: 'Mod+Alt+n', icon: 'footnote',
-        active: function (editor) { return !!editor.getBlockClassName && editor.getBlockClassName() === cfg.noteClass; },
-        enabled: function (editor) { return !editor.isCodeView || !editor.isCodeView(); },
-        run: function (editor) {
-          var sel = editor._currentRange();
-          var block = sel && sel.startContainer;
-          var cur = editor.getBlockClassName ? editor.getBlockClassName() : null;
-          editor.setBlockClass(cur === cfg.noteClass ? null : cfg.noteClass);
-          editor.notify(t('exampleNote') + ' toggled', 'ok', 1500);
-        }
-      });
-
-      /* 3b. Popover button: a menu popover built from a list (sizes, colours, etc.). */
-      ed.addCommand({
-        name: 'exampleStyle', label: 'exampleTitle', text: 'exampleTitle', group: 'plugin', type: 'font', icon: 'font',
-        popover: function (editor) {
-          return editor._listPopover([
-            { label: t('exampleAdd'), value: 'add' },
-            { label: t('exampleTableBtn'), value: 'table' },
-            { label: t('exampleShowData'), value: 'show' }
-          ], function (v) {
-            if (v === 'add') editor.insertHTML('<p><strong>' + cfg.greeting + '</strong>, ' + t('exampleGreeting') + '</p>');
-            if (v === 'table') editor.insertTable({ rows: 2, cols: 2, header: true });
-            if (v === 'show') editor.notify(t('exampleDataShown', { v: JSON.stringify(editor.getData('example') || {}) }), 'info');
-          });
-        }
-      });
-
-      /* 4. Keyboard shortcut that is not a toolbar button. */
-      ed.registerShortcut('mod+alt+g', function (e, editor) {
-        editor.insertHTML('<p>' + cfg.greeting + ' (shortcut)</p>');
-      });
-
-      /* 5. A plugin-defined modal (native dialog) with a form, opened from a context menu entry. */
-      ed.registerModal('example', function (api) {
-        var ed2 = api.editor;
-        var kit = AuroraDocs.dialog;
-        var input = kit.input('text', cfg.greeting, { 'aria-label': t('exampleModalFields') });
-        api.body.appendChild(kit.field(t('exampleModalFields'), input));
-        var ok = kit.button('primary', t('insert'));
-        ok.addEventListener('click', function () {
-          ed2._restoreRange();
-          ed2.insertHTML('<p>' + kit.escape(input.value) + '</p>');
-          api.close();
-        });
-        api.foot.appendChild(ok);
-      });
-
-      /* 6. Context menu entries. A hook returns items for the current target. */
-      ed.addContextMenuHook(function (target, editor) {
-        var el = target && target.nodeType === 1 ? target : target && target.parentNode;
-        var onImage = el && el.nodeName === 'IMG';
-        var onLink = el && el.closest && el.closest('a,video,audio');
-        // Images get their own entry; links, media and table cells get nothing from this demo.
-        // Table cells already have their own table menu, so these entries do not belong there.
-        var onTable = el && el.closest && el.closest('td,th,table');
-        if (onLink || onTable) return [];
-        if (onImage) {
-          return [{ title: 'exampleMenu' },
-            { label: t('exampleDescribe'), run: function () { editor.notify('Image: ' + target.getAttribute('src'), 'info'); } }];
-        }
-        // Text: the demo's generic entry.
-        return [{ title: 'exampleMenu' }, { label: t('exampleAdd'), run: function () { this.openModal('example'); } }];
-      });
-
-      /* 7 + 8. Events: count blocks on change, and remember the last save in plugin data. */
-      ed.on('change', function () {
-        var n = ed.editable.children.length;
-        ed.setStatus('right', null);
-        ed.setData('lastBlocks', n);
-      });
-      ed.on('save', function (data) {
-        ed.setData('lastSave', new Date().toISOString());
-        ed.notify(t('exampleSaved'), 'ok');
-        if (typeof cfg.onSaved === 'function') cfg.onSaved.call(ed, data);
-      });
-      ed.on('focus', function () { /* focus analytics would go here */ });
-
-      /* 9. Paste: plain text that looks like a URL becomes a link (only when pasting plain text). */
-      ed.addPasteHandler(function (ctx) {
-        if (ctx.html || !/^https?:\/\/\S+$/i.test(ctx.text)) return false;
-        var a = document.createElement('a');
-        a.href = ctx.text.trim();
-        a.textContent = ctx.text.trim();
-        ed.insertNode(a);
-        return true;
-      });
-
-      /* 10. Expose a small API on the plugin for other code. */
-      return {
-        greet: function () { ed.insertHTML('<p>' + cfg.greeting + '</p>'); },
-        blockCount: function () { return ed.editable.children.length; },
-        version: '1.0.0'
-      };
-    },
-
-    destroy: function () { /* remove timers, global listeners, and highlight objects here */ }
-  });
 })(window.AuroraDocs);
 
 
@@ -18966,20 +18828,35 @@
 
 /* ===== plugins/toc/aurora-toc.js ===== */
 /* Plugin: table of contents. Builds a list of the document's headings (h1 to h6)
- * and shows it in a popover. Choosing an entry scrolls to that heading.
+ * and shows it in a popover. Choosing an entry scrolls to that heading. The insertToc command
+ * (or api.insert()) inserts a table-of-contents block, <div class="ad-toc">, that follows the
+ * headings as the text changes. When the core print pager prints or previews the document, each
+ * entry shows the page number the heading lands on, and the block makes the pager run even when
+ * no header, footer or page number is set.
  *
  * Options: {minLevel: 1, maxLevel: 3, numbered: false}
- * Also exposes api.entries() (returns [{level, text, id}]) and api.refresh().
+ * Also exposes api.entries() (returns [{level, text, id, number}]), api.refresh(),
+ * api.insert() and api.remove().
  */
 (function (AuroraDocs) {
   'use strict';
 
   var strings = {
-    en: { toc: 'Table of contents', tocEmpty: 'No headings yet.', tocNumbered: 'Numbered' },
+    en: {
+      toc: 'Table of contents',
+      tocEmpty: 'No headings yet.',
+      tocNumbered: 'Numbered',
+      tocInsert: 'Insert table of contents',
+      tocTitle: 'Contents',
+      tocInserted: 'Table of contents inserted'
+    },
     de: {
       toc: 'Inhaltsverzeichnis',
       tocEmpty: 'Noch keine Überschriften.',
-      tocNumbered: 'Nummeriert'
+      tocNumbered: 'Nummeriert',
+      tocInsert: 'Inhaltsverzeichnis einfügen',
+      tocTitle: 'Inhalt',
+      tocInserted: 'Inhaltsverzeichnis eingefügt'
     }
   };
 
@@ -18997,6 +18874,16 @@
     strings: strings,
     init: function (ed, opts) {
       var cfg = Object.assign({ minLevel: 1, maxLevel: 3, numbered: false }, opts || {});
+      var t = function (key, vars) { return ed.t(key, vars); };
+
+      /** The heading text without the section-number span another plugin may add. */
+      function headingText(h) {
+        var copy = h.cloneNode(true);
+        Array.prototype.forEach.call(copy.querySelectorAll('.ad-secnum'), function (span) {
+          if (span.parentNode) span.parentNode.removeChild(span);
+        });
+        return String(copy.textContent || '').replace(/\s+/g, ' ').trim();
+      }
 
       // Collect headings, giving each one a stable id so the TOC can jump to it.
       function entries() {
@@ -19004,15 +18891,24 @@
         var out = [];
         var counters = [0, 0, 0, 0, 0, 0];
         Array.prototype.forEach.call(ed.editable.querySelectorAll('h1,h2,h3,h4,h5,h6'), function (h) {
+          // The title of an inserted table of contents is not a section.
+          for (var p = h.parentNode; p && p !== ed.editable; p = p.parentNode) {
+            if (p.classList && p.classList.contains('ad-toc')) return;
+          }
           var level = parseInt(h.nodeName.charAt(1), 10);
           if (level < cfg.minLevel || level > cfg.maxLevel) return;
-          if (!h.id) h.id = slug(h.textContent, used); else used[h.id] = true;
+          var text = headingText(h);
+          if (!h.id) h.id = slug(text, used); else used[h.id] = true;
           counters[level - 1]++;
           for (var i = level; i < 6; i++) counters[i] = 0;
           var num = counters.slice(0, level).filter(function (n) { return n > 0; }).join('.');
-          out.push({ level: level, text: h.textContent.trim(), id: h.id, number: num, element: h });
+          out.push({ level: level, text: text, id: h.id, number: num, element: h });
         });
         return out;
+      }
+
+      function labelOf(e) {
+        return (cfg.numbered && e.number ? e.number + ' ' : '') + e.text;
       }
 
       function jump(id) {
@@ -19020,6 +18916,93 @@
         if (!target) return;
         target.scrollIntoView({ block: 'center', behavior: 'smooth' });
         ed._restoreRange && ed._restoreRange();
+      }
+
+      /** One list item: the link to the heading, then the print page number span. */
+      function entryItem(e) {
+        var li = document.createElement('li');
+        var a = document.createElement('a');
+        a.setAttribute('href', '#' + e.id);
+        a.textContent = labelOf(e);
+        var page = document.createElement('span');
+        page.className = 'ad-toc-page';
+        li.appendChild(a);
+        li.appendChild(page);
+        return li;
+      }
+
+      function renderList(ol, list) {
+        ol.textContent = '';
+        list.forEach(function (e) { ol.appendChild(entryItem(e)); });
+      }
+
+      function sameList(ol, list) {
+        var items = ol.children;
+        if (items.length !== list.length) return false;
+        for (var i = 0; i < items.length; i++) {
+          var a = items[i].querySelector('a');
+          if (!a || a.getAttribute('href') !== '#' + list[i].id || a.textContent !== labelOf(list[i])) return false;
+        }
+        return true;
+      }
+
+      /** Rebuilds each .ad-toc list from the headings. Returns true when the DOM changed. */
+      function syncBlocks() {
+        var boxes = ed.editable.querySelectorAll('.ad-toc');
+        if (!boxes.length) return false;
+        var list = entries();
+        var changed = false;
+        Array.prototype.forEach.call(boxes, function (box) {
+          var ol = box.querySelector('ol');
+          if (!ol) {
+            ol = document.createElement('ol');
+            ol.className = 'ad-toc-list';
+            box.appendChild(ol);
+            changed = true;
+          }
+          if (sameList(ol, list)) return;
+          renderList(ol, list);
+          changed = true;
+        });
+        return changed;
+      }
+
+      function buildBlock(list) {
+        var box = document.createElement('div');
+        box.className = 'ad-toc';
+        var title = document.createElement('h2');
+        title.className = 'ad-toc-title';
+        title.textContent = t('tocTitle');
+        var ol = document.createElement('ol');
+        ol.className = 'ad-toc-list';
+        list.forEach(function (e) { ol.appendChild(entryItem(e)); });
+        box.appendChild(title);
+        box.appendChild(ol);
+        return box;
+      }
+
+      /** Inserts a table-of-contents block at the caret. */
+      function insert() {
+        var list = entries();
+        if (!list.length) {
+          ed.notify(t('tocEmpty'), 'error');
+          return false;
+        }
+        ed._restoreRange && ed._restoreRange();
+        ed.insertNode(buildBlock(list));
+        ed.notify(t('tocInserted'), 'info');
+        return true;
+      }
+
+      /** Removes every table-of-contents block. Returns how many were removed. */
+      function remove() {
+        var boxes = ed.editable.querySelectorAll('.ad-toc');
+        if (!boxes.length) return 0;
+        Array.prototype.forEach.call(boxes, function (box) {
+          if (box.parentNode) box.parentNode.removeChild(box);
+        });
+        ed.afterEdit();
+        return boxes.length;
       }
 
       ed.addCommand({
@@ -19032,26 +19015,47 @@
             return wrap;
           }
           var items = list.map(function (e) {
-            var prefix = cfg.numbered ? e.number + ' ' : '';
-            return { label: prefix + e.text, value: e.id, checked: false, style: { paddingLeft: ((e.level - cfg.minLevel) * 12) + 'px' } };
+            return { label: labelOf(e), value: e.id, checked: false, style: { paddingLeft: ((e.level - cfg.minLevel) * 12) + 'px' } };
           });
-          var list = AuroraDocs.make('div', { class: 'aurora-popover-list' });
+          var listEl = AuroraDocs.make('div', { class: 'aurora-popover-list' });
           items.forEach(function (it) {
             var b = AuroraDocs.make('button', { type: 'button', class: 'aurora-popover-item', text: it.label, style: it.style });
             b.addEventListener('mousedown', function (e) { e.preventDefault(); });
             b.addEventListener('click', function () { ed._closePopover(); jump(it.value); });
-            list.appendChild(b);
+            listEl.appendChild(b);
           });
-          wrap.appendChild(list);
+          wrap.appendChild(listEl);
           return wrap;
         }
       });
+
+      ed.addCommand({
+        name: 'insertToc', group: 'insert', type: 'button', label: 'tocInsert', icon: 'toc',
+        run: function () { insert(); }
+      });
+
+      // Keep the inserted block in step with the headings. The second pass after afterEdit()
+      // finds the list already equal and does no work, so the loop stops.
+      var pending = false;
+      ed.on('change', function () {
+        if (pending || !ed.editable.querySelector('.ad-toc')) return;
+        pending = true;
+        setTimeout(function () {
+          pending = false;
+          if (syncBlocks()) ed.afterEdit();
+        }, 0);
+      });
+
+      // A block saved in the document may have stale entries or no list yet: fix it on load.
+      if (ed.editable.querySelector('.ad-toc')) syncBlocks();
 
       return {
         entries: function () {
           return entries().map(function (e) { return { level: e.level, text: e.text, id: e.id, number: e.number }; });
         },
-        refresh: function () { entries(); return this; }
+        refresh: function () { entries(); return this; },
+        insert: insert,
+        remove: remove
       };
     },
     destroy: function () { /* the toolbar button is removed with the editor */ }
@@ -19088,15 +19092,9 @@
 
   var ITEM = 'li.ad-checklist-item';
 
-  function make(tag, attrs) {
-    var el = document.createElement(tag);
-    Object.keys(attrs || {}).forEach(function (key) { el.setAttribute(key, attrs[key]); });
-    return el;
-  }
-
   function blank() {
-    var p = make('p', {});
-    p.appendChild(make('br', {}));
+    var p = AuroraDocs.make('p', {});
+    p.appendChild(AuroraDocs.make('br', {}));
     return p;
   }
 
@@ -19112,9 +19110,9 @@
       start = Math.min(10, start);
 
       function itemNode() {
-        var li = make('li', { class: 'ad-checklist-item' });
-        var label = make('label', {});
-        label.appendChild(make('input', { type: 'checkbox', 'aria-label': ed.t('checklistItem') }));
+        var li = AuroraDocs.make('li', { class: 'ad-checklist-item' });
+        var label = AuroraDocs.make('label', {});
+        label.appendChild(AuroraDocs.make('input', { type: 'checkbox', 'aria-label': ed.t('checklistItem') }));
         label.appendChild(document.createTextNode(' '));
         li.appendChild(label);
         return li;
@@ -19198,7 +19196,7 @@
       }
 
       function insert() {
-        var list = make('ul', { class: 'ad-checklist' });
+        var list = AuroraDocs.make('ul', { class: 'ad-checklist' });
         for (var i = 0; i < start; i++) list.appendChild(itemNode());
         ed.insertHTML(list.outerHTML);
         syncItemLabels();
@@ -21624,8 +21622,8 @@
 
   function bytes(text) { return enc.encode(text); }
   function textOf(b) { return dec.decode(b); }
-  function escapeHtml(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function escapeXml(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function escapeHtml(s) { return AuroraDocs.escapeText(s); }
+  function escapeXml(s) { return AuroraDocs.escapeText(s); }
 
   /* ---------- ZIP (stored write, stored/deflate read) ---------- */
 
@@ -23607,13 +23605,9 @@
     return (strings[lang] && strings[lang][key]) || strings.en[key] || key;
   }
 
+  /** The core's element builder, with the third text argument the picker passes. */
   function make(tag, attrs, text) {
-    var el = document.createElement(tag);
-    Object.keys(attrs || {}).forEach(function (k) {
-      if (k === 'text') el.textContent = attrs[k];
-      else if (k === 'hidden') { if (attrs[k]) el.hidden = true; }
-      else el.setAttribute(k, attrs[k]);
-    });
+    var el = AuroraDocs.make(tag, attrs);
     if (text !== undefined) el.textContent = text;
     return el;
   }
@@ -25548,7 +25542,7 @@
     leftarrow: '←', in: '∈', notin: '∉', subset: '⊂', cup: '∪', cap: '∩', forall: '∀', exists: '∃'
   };
 
-  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function esc(s) { return AuroraDocs.escapeText(s); }
 
   /* ---------- parser ---------- */
 
@@ -26723,13 +26717,7 @@
 
   // attrs.text becomes the element's text; the third argument does the same for a label.
   function make(tag, attrs, label) {
-    var el = document.createElement(tag);
-    if (attrs) Object.keys(attrs).forEach(function (k) {
-      if (k === 'text') el.textContent = attrs[k];
-      else if (k === 'class') el.className = attrs[k];
-      else if (k === 'hidden') { if (attrs[k]) el.hidden = true; }
-      else el.setAttribute(k, attrs[k]);
-    });
+    var el = AuroraDocs.make(tag, attrs);
     if (label !== undefined) el.textContent = label;
     return el;
   }
@@ -26904,6 +26892,10 @@
  * inside a div.ad-form-block wrapper, so it can be posted by the page that renders the document.
  * The editor blocks submission while the document is being edited.
  *
+ * The builder and element dialogs live in the lazy chunk forms-builder.js beside this file. The
+ * plugin loads that chunk on the first builder or element open, so a page that only inserts,
+ * validates, serializes or quick-edits forms never downloads it. The full bundle inlines the chunk.
+ *
  * Options:
  *   defaultAction: ''        action used by a new form (empty posts to the current page)
  *   allowedTypes: null       override the element types offered by the builder
@@ -26929,6 +26921,7 @@
  */
 (function (AuroraDocs) {
   'use strict';
+  var SELF_SRC = (document.currentScript && document.currentScript.src) || '';
 
   var strings = {
     en: {
@@ -27051,6 +27044,7 @@
       formsInserted: 'Form inserted',
       formsUpdated: 'Form updated',
       formsNoForms: 'The selection is not inside a form.',
+      formsBuilderLoadError: 'The form builder could not be loaded.',
       formsTools: 'Form tools',
       formsAddAfter: 'Add element after',
       formsEditForm: 'Edit form',
@@ -27186,6 +27180,7 @@
       formsInserted: 'Formular eingefügt',
       formsUpdated: 'Formular aktualisiert',
       formsNoForms: 'Die Auswahl befindet sich nicht in einem Formular.',
+      formsBuilderLoadError: 'Der Formular-Editor konnte nicht geladen werden.',
       formsTools: 'Formularwerkzeuge',
       formsAddAfter: 'Element danach hinzufügen',
       formsEditForm: 'Formular bearbeiten',
@@ -27232,53 +27227,19 @@
   var AUTOCOMPLETE_SET = { off: 1, name: 1, email: 1, tel: 1, url: 1 };
   // A strict form never asks for credentials, payment or identity numbers through a text field.
   var PRIVATE_NAME = /(pass(word|wd)?|pwd|secret|ssn|social|credit|card(number)?|cvv|cvc|iban|account|routing|pin)([_.\[\]-]|$)/i;
-  var TEMPLATES = [
-    { id: 'blank', label: 'formsTemplateBlank', submitLabelKey: 'formsDefaultSend', elements: null },
-    {
-      id: 'contact', label: 'formsTemplateContact', submitLabelKey: 'formsTemplateSendMessage',
-      elements: [
-        { type: 'text', labelKey: 'formsTemplateName', name: 'name', required: true, autocomplete: 'name' },
-        { type: 'email', labelKey: 'formsTemplateEmail', name: 'email', required: true, autocomplete: 'email' },
-        { type: 'textarea', labelKey: 'formsTemplateMessage', name: 'message', required: true, rows: 5 },
-        { type: 'submit', labelKey: 'formsTemplateSendMessage', name: 'submit' }
-      ]
-    },
-    {
-      id: 'signup', label: 'formsTemplateSignup', submitLabelKey: 'formsTemplateCreateAccount',
-      elements: [
-        { type: 'email', labelKey: 'formsTemplateEmail', name: 'email', required: true, autocomplete: 'email' },
-        { type: 'text', labelKey: 'formsTemplateDisplayName', name: 'display_name', required: true, autocomplete: 'name' },
-        { type: 'checkbox', labelKey: 'formsTemplateTerms', name: 'terms', required: true },
-        { type: 'submit', labelKey: 'formsTemplateCreateAccount', name: 'submit' }
-      ]
-    },
-    {
-      id: 'survey', label: 'formsTemplateSurvey', submitLabelKey: 'formsTemplateSendSurvey',
-      elements: [
-        { type: 'select', labelKey: 'formsTemplateSource', name: 'source', required: false,
-          optionKeys: ['formsOptionSearch', 'formsOptionSocial', 'formsOptionFriend', 'formsOptionOther'] },
-        { type: 'text', labelKey: 'formsTemplateSourceOther', name: 'source_other', required: false,
-          showIf: 'source', showIfValue: 'Other' },
-        { type: 'number', labelKey: 'formsTemplateRating', name: 'rating', required: true, min: '1', max: '5', step: '1' },
-        { type: 'textarea', labelKey: 'formsTemplateComments', name: 'comments', required: false, rows: 4 },
-        { type: 'submit', labelKey: 'formsTemplateSendSurvey', name: 'submit' }
-      ]
-    }
-  ];
 
+  /** Element builder on the core helper; value, checked and disabled are DOM properties here. */
   function make(tag, attrs, children) {
-    var el = document.createElement(tag);
+    var props = {};
+    var rest = {};
     Object.keys(attrs || {}).forEach(function (key) {
-      var value = attrs[key];
-      if (value === null || value === undefined || value === false) return;
-      if (key === 'class') el.className = value;
-      else if (key === 'text') el.textContent = value;
-      else if (key === 'value') el.value = value;
-      else if (key === 'checked') el.checked = !!value;
-      else if (key === 'disabled') el.disabled = !!value;
-      else el.setAttribute(key, value === true ? '' : value);
+      if (key === 'value' || key === 'checked' || key === 'disabled') props[key] = attrs[key];
+      else rest[key] = attrs[key];
     });
-    (children || []).forEach(function (child) { if (child) el.appendChild(child); });
+    var el = AuroraDocs.make(tag, rest, children || []);
+    if (props.value !== null && props.value !== undefined) el.value = props.value;
+    if (props.checked) el.checked = true;
+    if (props.disabled) el.disabled = true;
     return el;
   }
 
@@ -27777,223 +27738,80 @@
       }, opts || {});
       if (['block', 'event'].indexOf(settings.submit) < 0) settings.submit = 'block';
       var t = function (key, vars) { return ed.t(key, vars); };
-      var allowed = TYPES.filter(function (item) {
-        return !settings.allowedTypes || settings.allowedTypes.indexOf(item.type) >= 0;
-      });
-      var elementDone = null;     // callback for the element modal
       var submitHandler = null;
       var inputHandler = null;
+      var builderApi = null;        // the lazy builder chunk API once loaded
+      var builderLoading = null;    // the in-flight script load, so one open fetches one file
+      var builderRegistered = false;
 
-      function typeLabel(type) {
-        var item = TYPE_SET[type] || TYPE_SET.text;
-        return t(item.label);
+      /** The chunk beside this plugin file, or nothing when the bundle already carries it. */
+      function builderModuleUrl() {
+        if (!SELF_SRC) return '';
+        var minified = /\.min\.js(?:[?#]|$)/i.test(SELF_SRC);
+        var file = minified ? 'forms-builder.min.js' : 'forms-builder.js';
+        var url = SELF_SRC.replace(/aurora-forms(?:\.min)?\.js(?:[?#].*)?$/i, file);
+        var version = AuroraDocs.VERSION || '';
+        if (version) url += (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + encodeURIComponent(version);
+        return url;
       }
 
-      function fieldRow(text, control) {
-        return AuroraDocs.dialog.field(text, control);
+      /** Loads the builder chunk the first time someone opens the builder or a field editor. */
+      function loadBuilderModule() {
+        if (window.AuroraFormsBuilder) return Promise.resolve(window.AuroraFormsBuilder);
+        var url = builderModuleUrl();
+        if (!url) return Promise.reject(new Error('no chunk URL'));
+        if (builderLoading) return builderLoading;
+        builderLoading = new Promise(function (resolve, reject) {
+          var script = document.createElement('script');
+          script.src = url;
+          script.onload = function () {
+            if (window.AuroraFormsBuilder) resolve(window.AuroraFormsBuilder);
+            else { builderLoading = null; reject(new Error('chunk did not register')); }
+          };
+          script.onerror = function () { builderLoading = null; reject(new Error('chunk failed')); };
+          document.head.appendChild(script);
+        });
+        return builderLoading;
       }
 
-      function textInput(name, value, label, extra) {
-        return make('input', Object.assign({
-          class: 'ad-form-input', type: 'text', 'data-forms-field': name,
-          value: value == null ? '' : value, 'aria-label': label, dir: 'auto'
-        }, extra || {}));
+      /** Registers the builder dialogs on this editor once and keeps the API they return. */
+      function registerBuilder(mod) {
+        if (!builderRegistered) {
+          builderApi = mod.register(ed, {
+            make: make, cleanText: cleanText, clone: clone, slug: slug,
+            renderForm: renderForm, insertRendered: insertRendered, readForm: readForm,
+            normaliseConfig: normaliseConfig, localiseElements: localiseElements,
+            defaultConfig: defaultConfig, defaultElements: defaultElements, blankElement: blankElement,
+            actionInfo: actionInfo, applyConditions: applyConditions, parseCondition: parseCondition,
+            conditionText: conditionText,
+            settings: settings, TYPES: TYPES, TYPE_SET: TYPE_SET, AUTOCOMPLETE: AUTOCOMPLETE,
+            RANGE_TYPES: RANGE_TYPES, LENGTH_TYPES: LENGTH_TYPES
+          });
+          builderRegistered = true;
+        }
+        return builderApi;
+      }
+
+      /** Loads the chunk when needed; a full-bundle page already has its global. */
+      function withBuilder() {
+        if (builderRegistered) return Promise.resolve(builderApi);
+        if (window.AuroraFormsBuilder) return Promise.resolve(registerBuilder(window.AuroraFormsBuilder));
+        return loadBuilderModule().then(registerBuilder);
+      }
+
+      function builderFailed() { ed.notify(t('formsBuilderLoadError'), 'error'); }
+
+      /** Opens the builder dialog after its chunk is in place. */
+      function openBuilderModal(options) {
+        return withBuilder().then(function () {
+          ed.openModal('forms', options || {});
+        }).catch(builderFailed);
       }
 
       function openElement(item, done) {
-        elementDone = done || null;
-        ed.openModal('forms-element', {
-          item: item || null,
-          title: item ? 'formsEditElement' : 'formsInsertElement',
-          onClose: function (result) {
-            var callback = elementDone;
-            elementDone = null;
-            if (callback) callback(result === true ? null : result);
-          }
-        });
-      }
-
-      ed.registerModal('forms-element', function (api) {
-        var item = Object.assign(blankElement('text'), clone(api.opts.item) || {});
-        if (!TYPE_SET[item.type]) item.type = 'text';
-        var body = api.body;
-        body.classList.add('ad-form-element-modal');
-        var error = make('div', { class: 'aurora-notice aurora-notice-error ad-form-error', role: 'alert', hidden: true });
-        body.appendChild(error);
-
-        var type = make('select', { class: 'ad-form-input', 'data-forms-field': 'type', 'aria-label': t('formsType') });
-        allowed.forEach(function (choice) {
-          type.appendChild(make('option', { value: choice.type, text: t(choice.label), selected: choice.type === item.type }));
-        });
-        body.appendChild(fieldRow(t('formsType'), type));
-
-        var label = textInput('label', item.label || '', t('formsLabel'));
-        body.appendChild(fieldRow(t('formsLabel'), label));
-        var name = textInput('name', item.name || '', t('formsFieldName'));
-        body.appendChild(fieldRow(t('formsFieldName'), name));
-        var placeholder = textInput('placeholder', item.placeholder || '', t('formsPlaceholder'));
-        var placeholderRow = fieldRow(t('formsPlaceholder'), placeholder);
-        body.appendChild(placeholderRow);
-
-        var help = textInput('help', item.help || '', t('formsHelp'));
-        var helpRow = fieldRow(t('formsHelp'), help);
-        body.appendChild(helpRow);
-
-        var value = textInput('value', item.value || '', t('formsDefaultValue'));
-        var valueRow = fieldRow(t('formsDefaultValue'), value);
-        body.appendChild(valueRow);
-
-        var auto = make('select', { class: 'ad-form-input', 'data-forms-field': 'autocomplete', 'aria-label': t('formsAutocomplete') });
-        AUTOCOMPLETE.forEach(function (choice) {
-          auto.appendChild(make('option', {
-            value: choice.value, text: t(choice.label), selected: choice.value === (item.autocomplete || '')
-          }));
-        });
-        var autoRow = fieldRow(t('formsAutocomplete'), auto);
-        body.appendChild(autoRow);
-
-        var required = make('input', { type: 'checkbox', 'data-forms-field': 'required', checked: !!item.required, 'aria-label': t('formsRequired') });
-        var requiredRow = make('label', { class: 'aurora-field-check' }, [required, make('span', { text: t('formsRequired') })]);
-        body.appendChild(requiredRow);
-
-        var options = make('textarea', { class: 'ad-form-input', rows: '4', 'data-forms-field': 'options', 'aria-label': t('formsOptions') });
-        options.value = (item.options || []).join('\n');
-        var optionsRow = fieldRow(t('formsOptions'), options);
-        optionsRow.appendChild(make('div', { class: 'aurora-hint', text: t('formsOptionsHint') }));
-        body.appendChild(optionsRow);
-
-        var rows = textInput('rows', item.rows || '', t('formsRows'), { type: 'number', min: '1', max: '50', step: '1' });
-        var rowsRow = fieldRow(t('formsRows'), rows);
-        body.appendChild(rowsRow);
-
-        var range = make('div', { class: 'ad-form-grid3' }, [
-          textInput('min', item.min || '', t('formsMin'), { type: 'number', inputmode: 'decimal' }),
-          textInput('max', item.max || '', t('formsMax'), { type: 'number', inputmode: 'decimal' }),
-          textInput('step', item.step || '', t('formsStep'), { type: 'number', inputmode: 'decimal' })
-        ]);
-        var rangeRow = fieldRow(t('formsMin') + ' / ' + t('formsMax') + ' / ' + t('formsStep'), range);
-        body.appendChild(rangeRow);
-
-        var pattern = textInput('pattern', item.pattern || '', t('formsPattern'));
-        var patternRow = fieldRow(t('formsPattern'), pattern);
-        patternRow.appendChild(make('div', { class: 'aurora-hint', text: t('formsPatternHint') }));
-        body.appendChild(patternRow);
-
-        var conditionField = textInput('showIf', item.showIf || '', t('formsConditionalField'));
-        var conditionValue = textInput('showIfValue', item.showIfValue || '', t('formsConditionalValue'));
-        var condition = make('div', { class: 'ad-form-grid2' }, [conditionField, conditionValue]);
-        var conditionRow = fieldRow(t('formsConditional'), condition);
-        conditionRow.appendChild(make('div', { class: 'aurora-hint', text: t('formsConditionalAlways') }));
-        body.appendChild(conditionRow);
-
-        var expressionLabel = t('formsConditionalExpression');
-        if (expressionLabel === 'formsConditionalExpression') expressionLabel = 'Advanced condition';
-        var conditionExpression = textInput('showIfExpression', item.showIfExpression || '', expressionLabel);
-        var expressionRow = fieldRow(expressionLabel, conditionExpression);
-        expressionRow.appendChild(make('div', {
-          class: 'aurora-hint',
-          text: 'plan=pro & seats!=1 · source=Other | source=Search'
-        }));
-        body.appendChild(expressionRow);
-
-        function sync() {
-          var kind = type.value;
-          var isField = kind !== 'submit';
-          placeholderRow.hidden = !isField;
-          helpRow.hidden = !isField;
-          valueRow.hidden = !isField;
-          autoRow.hidden = !isField;
-          requiredRow.hidden = !isField;
-          rowsRow.hidden = kind !== 'textarea';
-          optionsRow.hidden = !(kind === 'select' || kind === 'radio');
-          rangeRow.hidden = !RANGE_TYPES[kind];
-          patternRow.hidden = !LENGTH_TYPES[kind];
-          conditionRow.hidden = !isField;
-          expressionRow.hidden = !isField;
-        }
-        type.addEventListener('change', sync);
-        sync();
-
-        var save = make('button', { type: 'button', class: 'aurora-primary', 'data-forms-action': 'save-element', text: t('formsSave') });
-        var cancel = make('button', { type: 'button', class: 'aurora-btn', text: t('formsCancel') });
-        var foot = make('div', { class: 'ad-form-modal-foot' }, [cancel, save]);
-        api.foot.appendChild(foot);
-        cancel.addEventListener('click', api.close);
-        save.addEventListener('click', function () {
-          var next = {
-            type: type.value,
-            label: cleanText(label.value),
-            name: cleanText(name.value),
-            placeholder: cleanText(placeholder.value),
-            help: cleanText(help.value),
-            value: value.value,
-            required: !!required.checked,
-            options: options.value.split(/\r?\n/).map(cleanText).filter(Boolean),
-            autocomplete: auto.value,
-            min: range.querySelector('[data-forms-field="min"]').value,
-            max: range.querySelector('[data-forms-field="max"]').value,
-            step: range.querySelector('[data-forms-field="step"]').value,
-            pattern: pattern.value,
-            rows: rows.value,
-            showIf: cleanText(conditionField.value),
-            showIfValue: conditionValue.value,
-            showIfExpression: cleanText(conditionExpression.value)
-          };
-          if (!next.label) { error.textContent = t('formsInvalidLabel'); error.hidden = false; label.focus(); return; }
-          if (next.type !== 'submit' && !next.name) next.name = slug(next.label, 'field');
-          if (next.type !== 'submit' && !/^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,63}$/.test(next.name || '')) {
-            error.textContent = t('formsInvalidName'); error.hidden = false; name.focus(); return;
-          }
-          if (next.showIf && !/^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,63}$/.test(next.showIf)) {
-            error.textContent = t('formsConditionalInvalid'); error.hidden = false; conditionField.focus(); return;
-          }
-          if (next.showIfExpression && !parseCondition(next.showIfExpression)) {
-            error.textContent = t('formsConditionalInvalid'); error.hidden = false; conditionExpression.focus(); return;
-          }
-          if ((next.type === 'select' || next.type === 'radio') && !next.options.length) {
-            error.textContent = t('formsInvalidOptions'); error.hidden = false; options.focus(); return;
-          }
-          api.setResult(next);
-          api.close();
-        });
-        setTimeout(function () { label.focus(); }, 0);
-      });
-
-      function builderConfig(source) {
-        if (source) return readForm(source);
-        var cfg = defaultConfig(settings.defaultAction);
-        cfg.privacy = settings.privacy === 'strict' ? 'strict' : 'standard';
-        cfg.elements = defaultElements(t);
-        cfg.submitLabel = t('formsDefaultSend');
-        return cfg;
-      }
-
-      function draftKey() {
-        return 'aurora-forms-draft:' + ((ed.options && ed.options.id) || ed.root.id || 'default');
-      }
-
-      function loadDraft() {
-        if (!settings.drafts) return null;
-        try {
-          var raw = window.localStorage.getItem(draftKey());
-          if (!raw) return null;
-          var parsed = JSON.parse(raw);
-          if (!parsed || !parsed.state || !Array.isArray(parsed.state.elements)) return null;
-          return parsed;
-        } catch (e) { return null; }
-      }
-
-      function saveDraft(state) {
-        if (!settings.drafts) return;
-        try {
-          var meaningful = state.elements.length > 1 || state.action || state.name;
-          if (!meaningful) { window.localStorage.removeItem(draftKey()); return; }
-          window.localStorage.setItem(draftKey(), JSON.stringify({ saved: Date.now(), state: state }));
-        } catch (e) { /* storage may be unavailable or full */ }
-      }
-
-      function clearDraft() {
-        try { window.localStorage.removeItem(draftKey()); } catch (e) { /* nothing to clear */ }
+        return withBuilder().then(function (api) {
+          api.openElement(item, done);
+        }).catch(builderFailed);
       }
 
       function editForm(form) {
@@ -28001,285 +27819,9 @@
           ed.notify(t('formsNoForms'), 'error');
           return null;
         }
-        ed.openModal('forms', { form: form });
+        openBuilderModal({ form: form });
         return form;
       }
-
-      ed.registerModal('forms', function (api) {
-        var original = api.opts.form || null;
-        var state = builderConfig(original);
-        var selected = 0;
-        var body = api.body;
-        body.classList.add('ad-form-builder');
-        var error = make('div', { class: 'aurora-notice aurora-notice-error ad-form-error', role: 'alert', hidden: true });
-        body.appendChild(error);
-
-        var draft = original ? null : loadDraft();
-        var draftDiscarded = false;
-        if (draft) {
-          var draftBox = make('div', { class: 'aurora-notice ad-form-draft', role: 'status' });
-          draftBox.appendChild(make('strong', { text: t('formsDraft') }));
-          draftBox.appendChild(make('div', { class: 'aurora-hint', text: t('formsDraftHint') }));
-          var restore = make('button', { type: 'button', class: 'aurora-btn', 'data-forms-action': 'restore-draft', text: t('formsRestoreDraft') });
-          var discard = make('button', { type: 'button', class: 'aurora-btn', 'data-forms-action': 'discard-draft', text: t('formsDiscardDraft') });
-          draftBox.appendChild(make('div', { class: 'ad-form-draft-actions' }, [restore, discard]));
-          body.appendChild(draftBox);
-          discard.addEventListener('click', function () {
-            draftDiscarded = true;
-            clearDraft();
-            body.removeChild(draftBox);
-          });
-          restore.addEventListener('click', function () {
-            var checked = normaliseConfig(draft.state, settings.defaultAction, settings);
-            if (!checked.ok) {
-              error.textContent = t(checked.error, checked.vars); error.hidden = false; return;
-            }
-            state = checked.value;
-            fillInputs();
-            draw();
-            body.removeChild(draftBox);
-            ed.notify(t('formsDraftRestored'), 'ok');
-          });
-        }
-
-        if (!original && settings.templates) {
-          var templateSelect = make('select', { class: 'ad-form-input', 'data-forms-field': 'template', 'aria-label': t('formsStartFrom') });
-          TEMPLATES.forEach(function (template) {
-            templateSelect.appendChild(make('option', { value: template.id, text: t(template.label) }));
-          });
-          var apply = make('button', { type: 'button', class: 'aurora-btn', 'data-forms-action': 'apply-template', text: t('formsApplyTemplate') });
-          body.appendChild(make('div', { class: 'ad-form-template' }, [
-            make('label', { text: t('formsStartFrom') }), templateSelect, apply
-          ]));
-          apply.addEventListener('click', function () {
-            var chosen = null;
-            TEMPLATES.some(function (template) { if (template.id === templateSelect.value) { chosen = template; return true; } return false; });
-            if (!chosen) return;
-            var elements = chosen.elements ? localiseElements(clone(chosen.elements), t) : defaultElements(t);
-            var checked = normaliseConfig(Object.assign({}, captureState(), {
-              submitLabel: chosen.submitLabelKey ? t(chosen.submitLabelKey) : chosen.submitLabel,
-              elements: elements
-            }), settings.defaultAction, settings);
-            if (!checked.ok) { error.textContent = t(checked.error, checked.vars); error.hidden = false; return; }
-            state = checked.value;
-            fillInputs();
-            draw();
-          });
-        }
-
-        var action = textInput('action', state.action || '', t('formsAction'), { inputmode: 'url' });
-        body.appendChild(fieldRow(t('formsAction'), action));
-        body.appendChild(make('div', { class: 'aurora-hint', text: t('formsActionHint') }));
-
-        var trust = make('div', { class: 'ad-form-trust' });
-        var trustText = make('div', { class: 'aurora-hint' });
-        var trustCheck = make('input', { type: 'checkbox', 'data-forms-field': 'trust' });
-        var trustLabel = make('label', { class: 'aurora-field-check' }, [trustCheck, make('span', { text: t('formsTrustConfirm') })]);
-        trust.appendChild(make('div', { class: 'ad-form-trust-title', text: t('formsTrustTitle') }));
-        trust.appendChild(trustText);
-        trust.appendChild(trustLabel);
-        body.appendChild(trust);
-
-        var method = make('select', { class: 'ad-form-input', 'data-forms-field': 'method', 'aria-label': t('formsMethod') }, [
-          make('option', { value: 'post', text: t('formsMethodPost'), selected: state.method !== 'get' }),
-          make('option', { value: 'get', text: t('formsMethodGet'), selected: state.method === 'get' })
-        ]);
-        body.appendChild(fieldRow(t('formsMethod'), method));
-
-        var target = make('select', { class: 'ad-form-input', 'data-forms-field': 'target', 'aria-label': t('formsTarget') }, [
-          make('option', { value: '_self', text: t('formsSameWindow'), selected: state.target !== '_blank' }),
-          make('option', { value: '_blank', text: t('formsNewWindow'), selected: state.target === '_blank' })
-        ]);
-        body.appendChild(fieldRow(t('formsTarget'), target));
-
-        var direction = make('select', { class: 'ad-form-input', 'data-forms-field': 'direction', 'aria-label': t('formsDirection') }, [
-          make('option', { value: '', text: t('formsDirInherit'), selected: !state.dir }),
-          make('option', { value: 'ltr', text: t('formsDirLtr'), selected: state.dir === 'ltr' }),
-          make('option', { value: 'rtl', text: t('formsDirRtl'), selected: state.dir === 'rtl' })
-        ]);
-        body.appendChild(fieldRow(t('formsDirection'), direction));
-
-        var privacy = make('select', { class: 'ad-form-input', 'data-forms-field': 'privacy', 'aria-label': t('formsPrivacy') }, [
-          make('option', { value: 'standard', text: t('formsPrivacyStandard'), selected: state.privacy !== 'strict' }),
-          make('option', { value: 'strict', text: t('formsPrivacyStrict'), selected: state.privacy === 'strict' })
-        ]);
-        body.appendChild(fieldRow(t('formsPrivacy'), privacy));
-        body.appendChild(make('div', { class: 'aurora-hint', text: t('formsPrivacyHint') }));
-
-        var formName = textInput('form-name', state.name || '', t('formsName'));
-        body.appendChild(fieldRow(t('formsName'), formName));
-        var submitLabel = textInput('submit-label', state.submitLabel || 'Send', t('formsSubmitLabel'));
-        body.appendChild(fieldRow(t('formsSubmitLabel'), submitLabel));
-
-        var list = make('div', { class: 'ad-form-elements', role: 'group', 'aria-label': t('formsElements') });
-        body.appendChild(make('h4', { class: 'ad-form-elements-title', text: t('formsElements') }));
-        body.appendChild(list);
-
-        var addType = make('select', { class: 'ad-form-input', 'data-forms-field': 'add-type', 'aria-label': t('formsAddType') });
-        allowed.forEach(function (choice) {
-          addType.appendChild(make('option', { value: choice.type, text: t(choice.label) }));
-        });
-        var add = make('button', { type: 'button', class: 'aurora-btn', 'data-forms-action': 'add-element', text: t('formsAdd') });
-        body.appendChild(make('div', { class: 'ad-form-add' }, [addType, add]));
-
-        function updateTrust() {
-          var info = actionInfo(action.value);
-          trust.hidden = !action.value.trim();
-          trustText.textContent = info.kind === 'external'
-            ? t('formsTrustExternal', { host: info.host })
-            : info.kind === 'internal' ? t('formsTrustInternal', { host: info.host }) : t('formsTrustEmpty');
-          trustLabel.hidden = info.kind !== 'external';
-          if (info.kind !== 'external') trustCheck.checked = false;
-          trust.classList.toggle('is-external', info.kind === 'external');
-        }
-        action.addEventListener('input', updateTrust);
-        updateTrust();
-        if (original) {
-          var originalInfo = actionInfo(state.action);
-          trustCheck.checked = originalInfo.kind === 'external';
-        }
-
-        function fillInputs() {
-          action.value = state.action || '';
-          method.value = state.method === 'get' ? 'get' : 'post';
-          target.value = state.target === '_blank' ? '_blank' : '_self';
-          direction.value = state.dir || '';
-          privacy.value = state.privacy === 'strict' ? 'strict' : 'standard';
-          formName.value = state.name || '';
-          submitLabel.value = state.submitLabel || 'Send';
-          updateTrust();
-        }
-
-        function draw() {
-          list.textContent = '';
-          if (!state.elements.length) {
-            list.appendChild(make('p', { class: 'aurora-hint', text: t('formsNoElements') }));
-          }
-          state.elements.forEach(function (item, index) {
-            var row = make('div', { class: 'ad-form-element-row' + (index === selected ? ' is-selected' : '') });
-            row.setAttribute('data-forms-element', String(index));
-            var main = make('button', { type: 'button', class: 'ad-form-element-main' }, [
-              make('span', { class: 'ad-form-element-type', text: typeLabel(item.type) }),
-              make('span', { class: 'ad-form-element-label', text: item.label || '—' })
-            ]);
-            if (conditionText(item)) {
-              main.appendChild(make('span', { class: 'ad-form-element-condition', text: t('formsConditional') + ': ' + conditionText(item) }));
-            }
-            main.addEventListener('click', function () { selected = index; draw(); });
-            row.appendChild(main);
-            var up = make('button', { type: 'button', class: 'aurora-btn ad-form-icon', text: '↑', title: t('formsMoveUp'), 'aria-label': t('formsMoveUp'), disabled: index === 0 });
-            var down = make('button', { type: 'button', class: 'aurora-btn ad-form-icon', text: '↓', title: t('formsMoveDown'), 'aria-label': t('formsMoveDown'), disabled: index === state.elements.length - 1 });
-            var edit = make('button', { type: 'button', class: 'aurora-btn ad-form-icon', text: '✎', title: t('formsEdit'), 'aria-label': t('formsEdit') });
-            var dup = make('button', { type: 'button', class: 'aurora-btn ad-form-icon', text: '⧉', title: t('formsDuplicate'), 'aria-label': t('formsDuplicate') });
-            var remove = make('button', { type: 'button', class: 'aurora-btn ad-form-icon', text: '×', title: t('formsRemove'), 'aria-label': t('formsRemove') });
-            up.addEventListener('click', function () {
-              var itemToMove = state.elements[index];
-              state.elements[index] = state.elements[index - 1];
-              state.elements[index - 1] = itemToMove;
-              selected = index - 1; draw();
-            });
-            down.addEventListener('click', function () {
-              var itemToMove = state.elements[index];
-              state.elements[index] = state.elements[index + 1];
-              state.elements[index + 1] = itemToMove;
-              selected = index + 1; draw();
-            });
-            edit.addEventListener('click', function () {
-              selected = index;
-              openElement(item, function (next) { if (next) { state.elements[index] = next; draw(); } });
-            });
-            dup.addEventListener('click', function () {
-              var copy = clone(item);
-              copy.name = '';
-              copy.label = copy.label + ' (copy)';
-              state.elements.splice(index + 1, 0, copy);
-              selected = index + 1; draw();
-            });
-            remove.addEventListener('click', function () {
-              state.elements.splice(index, 1);
-              if (selected >= state.elements.length) selected = Math.max(0, state.elements.length - 1);
-              draw();
-            });
-            row.appendChild(make('span', { class: 'ad-form-row-actions' }, [up, down, edit, dup, remove]));
-            list.appendChild(row);
-          });
-        }
-        draw();
-
-        add.addEventListener('click', function () {
-          var item = blankElement(addType.value);
-          item.label = addType.value === 'submit' ? t('formsSubmit') : typeLabel(addType.value);
-          item.options = addType.value === 'select' || addType.value === 'radio' ? ['Option 1', 'Option 2'] : [];
-          openElement(item, function (next) {
-            if (!next) return;
-            state.elements.push(next);
-            selected = state.elements.length - 1;
-            draw();
-          });
-        });
-
-        function captureState() {
-          state.action = action.value;
-          state.method = method.value;
-          state.target = target.value;
-          state.dir = direction.value;
-          state.privacy = privacy.value;
-          state.name = formName.value;
-          state.submitLabel = submitLabel.value;
-          return state;
-        }
-
-        function collect() {
-          captureState();
-          var checked = normaliseConfig(state, settings.defaultAction, settings);
-          if (!checked.ok) { error.textContent = t(checked.error, checked.vars); error.hidden = false; return null; }
-          return checked.value;
-        }
-
-        function commit() {
-          var value = collect();
-          if (!value) return;
-          var info = actionInfo(value.action);
-          if (info.kind === 'external' && !trustCheck.checked) {
-            error.textContent = t('formsTrustRequired'); error.hidden = false; trustCheck.focus(); return;
-          }
-          var html = renderForm(value);
-          if (original) {
-            var holder = document.createElement('div');
-            AuroraDocs.setHTML(holder, html);
-            var fresh = holder.firstChild;
-            if (!fresh) { error.textContent = t('formsNoForms'); error.hidden = false; return; }
-            ed._pushHistory();
-            original.parentNode.replaceChild(fresh, original);
-            var nextForm = fresh.querySelector('form');
-            applyConditions(nextForm);
-            ed.afterEdit();
-            ed.notify(t('formsUpdated'), 'ok');
-            api.setResult(nextForm);
-          } else {
-            ed._restoreRange();
-            var form = insertRendered(html);
-            if (!form) { error.textContent = t('formsNoForms'); error.hidden = false; return; }
-            clearDraft();
-            ed.notify(t('formsInserted'), 'ok');
-            api.setResult(form);
-          }
-          api.close();
-        }
-
-        if (!original) {
-          api.opts.onClose = function (result) {
-            if (!result && !draftDiscarded) { captureState(); saveDraft(state); }
-          };
-        }
-
-        var insert = make('button', { type: 'button', class: 'aurora-primary', 'data-forms-action': 'insert-form', text: t(original ? 'formsUpdate' : 'formsInsert') });
-        var cancel = make('button', { type: 'button', class: 'aurora-btn', text: t('formsCancel') });
-        api.foot.appendChild(make('div', { class: 'ad-form-modal-foot' }, [cancel, insert]));
-        cancel.addEventListener('click', api.close);
-        insert.addEventListener('click', commit);
-        setTimeout(function () { action.focus(); }, 0);
-      });
 
       function forms() {
         return Array.prototype.slice.call(ed.editable.querySelectorAll('.ad-form-block > form.ad-form'));
@@ -28508,7 +28050,7 @@
         group: 'insert',
         label: 'forms',
         icon: 'forms',
-        run: function () { ed.openModal('forms', { title: 'formsTitle' }); }
+        run: function () { openBuilderModal({ title: 'formsTitle' }); }
       });
 
       submitHandler = function (event) {
@@ -28565,7 +28107,7 @@
       }
 
       return {
-        openBuilder: function (form) { return form ? editForm(form) : ed.openModal('forms'); },
+        openBuilder: function (form) { return form ? editForm(form) : openBuilderModal(); },
         insertForm: insertForm,
         editForm: editForm,
         elementAt: elementAt,
@@ -29176,13 +28718,9 @@
 
   var DEFAULT_INDEX = 'plugins/media-library/content/index.json';
 
+  /** The core's element builder, with the third text argument the picker passes. */
   function make(tag, attrs, text) {
-    var el = document.createElement(tag);
-    Object.keys(attrs || {}).forEach(function (key) {
-      if (key === 'text') el.textContent = attrs[key];
-      else if (key === 'hidden') { if (attrs[key]) el.hidden = true; }
-      else el.setAttribute(key, attrs[key]);
-    });
+    var el = AuroraDocs.make(tag, attrs);
     if (text !== undefined) el.textContent = text;
     return el;
   }
@@ -33247,6 +32785,384 @@
 })(window.AuroraDocs);
 
 
+/* ===== plugins/section-numbers/aurora-section-numbers.js ===== */
+/* Plugin: section numbering. Numbers the headings of a document ("1", "1.1", "1.2", "2") from
+ * their order, and inserts references such as "Section 2.1" that keep their number when the text
+ * moves. Numbers are not stored: they are computed from the order of the headings on every pass,
+ * so inserting, moving or deleting a heading renumbers the rest.
+ *
+ * Saved markup (only standard, sanitised elements and attributes):
+ *   number:     <h2 id="ad-sec-1"><span class="ad-secnum">1 </span>Introduction</h2>
+ *   reference:  <a class="ad-secref" href="#ad-sec-1" title="Section 1 — Introduction">Section 1</a>
+ *
+ * A numbered heading keeps the id it already has; a new one gets an id such as "ad-sec-1" that no
+ * other element uses, so a reference never points at a renamed heading. A reference whose heading
+ * is gone keeps its address and text, and broken() reports it.
+ *
+ * Numbering on or off is kept in the editor data under 'sectionNumbers' ({ enabled: true }) when
+ * it is toggled, and also read from the .ad-secnum spans in the loaded content, so saved HTML
+ * keeps its numbering after a reload and through the sanitiser. Headings inside an inserted
+ * table of contents block (.ad-toc) are not numbered.
+ *
+ * Options (pluginOptions['section-numbers'], also pluginOptions.sectionNumbers):
+ *   maxLevel: 3        number headings from h1 up to this level (1-6); deeper headings stay plain
+ *   separator: '.'     joins the levels of a number, e.g. "1.2"
+ *   prefix: ''         text before the number
+ *   suffix: ' '        text after the number
+ *
+ * Public API (editor.getPlugin('section-numbers')):
+ *   enabled()                  true while numbering is on
+ *   numbers()                  [{ level, text, id, number }] for every numbered heading
+ *   targets()                  the same list with a spoken label, e.g. "Section 2.1 — Methods"
+ *   apply()                    turns numbering on for the document
+ *   clear()                    turns numbering off and removes the number spans
+ *   renumber()                 rewrites every reference text from the current heading order
+ *   insertReference(indexOrId) inserts a reference to a numbered heading at the caret
+ *   broken()                   [{ href, text }] for references whose heading is gone
+ *
+ * The "Section numbering" command toggles numbering on and off. The "Section reference" command
+ * lists the numbered headings in a dialog and inserts a reference to the one chosen.
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  var KEY = 'sectionNumbers';
+  var NUM_CLASS = 'ad-secnum';
+  var REF_CLASS = 'ad-secref';
+  var HEADINGS = 'h1,h2,h3,h4,h5,h6';
+
+  var strings = {
+    en: {
+      sectionNumbers: 'Section numbering',
+      sectionReference: 'Section reference',
+      sectionNumbersOn: 'Section numbering on',
+      sectionNumbersOff: 'Section numbering off',
+      sectionRefLabel: 'Section {number}',
+      sectionRefHint: 'Pick a numbered section to reference.',
+      sectionRefNone: 'There are no numbered sections to reference.',
+      sectionRefInsert: 'Insert reference: {label}'
+    },
+    de: {
+      sectionNumbers: 'Abschnittsnummerierung',
+      sectionReference: 'Abschnittsverweis',
+      sectionNumbersOn: 'Abschnittsnummerierung an',
+      sectionNumbersOff: 'Abschnittsnummerierung aus',
+      sectionRefLabel: 'Abschnitt {number}',
+      sectionRefHint: 'Wählen Sie einen nummerierten Abschnitt für den Verweis.',
+      sectionRefNone: 'Es gibt keine nummerierten Abschnitte für einen Verweis.',
+      sectionRefInsert: 'Verweis einfügen: {label}'
+    }
+  };
+
+  AuroraDocs.registerPlugin({
+    name: 'section-numbers',
+    displayName: 'Section numbering',
+    strings: strings,
+
+    init: function (ed, opts) {
+      var all = (ed.options && ed.options.pluginOptions) || {};
+      var alias = all.sectionNumbers && typeof all.sectionNumbers === 'object' ? all.sectionNumbers : {};
+      var given = opts && typeof opts === 'object' ? opts : {};
+      var cfg = Object.assign({ maxLevel: 3, separator: '.', prefix: '', suffix: ' ' }, alias, given);
+      var maxLevel = parseInt(cfg.maxLevel, 10);
+      if (!(maxLevel >= 1 && maxLevel <= 6)) maxLevel = 3;
+      var separator = String(cfg.separator == null ? '' : cfg.separator).slice(0, 4) || '.';
+      var prefix = String(cfg.prefix == null ? '' : cfg.prefix).slice(0, 12);
+      var suffix = cfg.suffix == null ? ' ' : String(cfg.suffix).slice(0, 12);
+      var t = function (key, vars) { return ed.t(key, vars); };
+      var on = false;
+      var busy = false;
+
+      /** The text of a heading without its number span. */
+      function headingText(el) {
+        var copy = el.cloneNode(true);
+        Array.prototype.forEach.call(copy.querySelectorAll('.' + NUM_CLASS), function (span) {
+          if (span.parentNode) span.parentNode.removeChild(span);
+        });
+        return String(copy.textContent || '').replace(/\s+/g, ' ').trim();
+      }
+
+      /** Keeps an existing id; gives a new heading one that no other element uses. */
+      function ensureId(el, n) {
+        if (el.id) return el.id;
+        var id = 'ad-sec-' + n;
+        while (ed.editable.querySelector('[id="' + id + '"]')) {
+          n += 1;
+          id = 'ad-sec-' + n;
+        }
+        el.id = id;
+        return id;
+      }
+
+      /** Every heading up to maxLevel with its computed number, in document order. */
+      function list() {
+        var out = [];
+        var counters = [0, 0, 0, 0, 0, 0];
+        Array.prototype.forEach.call(ed.editable.querySelectorAll(HEADINGS), function (h) {
+          // The title of an inserted table of contents is not a section.
+          for (var p = h.parentNode; p && p !== ed.editable; p = p.parentNode) {
+            if (p.classList && p.classList.contains('ad-toc')) return;
+          }
+          var level = parseInt(h.nodeName.charAt(1), 10);
+          if (level > maxLevel) return;
+          counters[level - 1] += 1;
+          for (var i = level; i < 6; i++) counters[i] = 0;
+          var number = counters.slice(0, level).filter(function (n) { return n > 0; }).join(separator);
+          out.push({ level: level, text: headingText(h), number: number, element: h });
+        });
+        out.forEach(function (item, i) { item.id = ensureId(item.element, i + 1); });
+        return out;
+      }
+
+      function labelOf(item) {
+        var base = t('sectionRefLabel', { number: item.number });
+        return item.text ? base + ' — ' + item.text : base;
+      }
+
+      function numbers() {
+        return list().map(function (item) {
+          return { level: item.level, text: item.text, id: item.id, number: item.number };
+        });
+      }
+
+      function targets() {
+        return list().map(function (item) {
+          return { level: item.level, text: item.text, id: item.id, number: item.number, label: labelOf(item) };
+        });
+      }
+
+      /**
+       * Brings the number spans in line with the headings and the on flag. Only a changed text or a
+       * missing span is touched, so typing inside a heading does not move its caret around.
+       */
+      function syncSpans() {
+        var items = list();
+        var byId = {};
+        items.forEach(function (item) { byId[item.id] = item; });
+        Array.prototype.forEach.call(ed.editable.querySelectorAll(HEADINGS), function (h) {
+          var item = h.id && Object.prototype.hasOwnProperty.call(byId, h.id) ? byId[h.id] : null;
+          var spans = Array.prototype.slice.call(h.querySelectorAll('.' + NUM_CLASS));
+          if (!on || !item) {
+            spans.forEach(function (span) { if (span.parentNode) span.parentNode.removeChild(span); });
+            return;
+          }
+          var text = prefix + item.number + suffix;
+          var keep = null;
+          if (h.firstChild && h.firstChild.nodeType === 1 && h.firstChild.classList
+            && h.firstChild.classList.contains(NUM_CLASS)) keep = h.firstChild;
+          if (!keep) {
+            for (var i = 0; i < spans.length; i++) {
+              if (spans[i].parentNode === h) { keep = spans[i]; break; }
+            }
+          }
+          if (!keep && spans.length) keep = spans[0];
+          if (!keep) {
+            keep = document.createElement('span');
+            keep.className = NUM_CLASS;
+          }
+          if (keep.textContent !== text) keep.textContent = text;
+          spans.forEach(function (span) {
+            if (span !== keep && span.parentNode) span.parentNode.removeChild(span);
+          });
+          if (h.firstChild !== keep) h.insertBefore(keep, h.firstChild);
+        });
+      }
+
+      function paintLink(link, item) {
+        var text = t('sectionRefLabel', { number: item.number });
+        var label = labelOf(item);
+        var changed = false;
+        if (link.textContent !== text) { link.textContent = text; changed = true; }
+        if (link.getAttribute('title') !== label) { link.setAttribute('title', label); changed = true; }
+        if (link.getAttribute('aria-label') !== label) { link.setAttribute('aria-label', label); changed = true; }
+        return changed;
+      }
+
+      /** Rewrites the text of every reference from the current order. Returns true on a change. */
+      function renumber() {
+        var links = ed.editable.querySelectorAll('a.' + REF_CLASS);
+        if (!links.length) return false;
+        var byId = {};
+        list().forEach(function (item) { byId[item.id] = item; });
+        var changed = false;
+        Array.prototype.forEach.call(links, function (link) {
+          var href = link.getAttribute('href') || '';
+          if (href.charAt(0) !== '#') return;
+          var item = byId[href.slice(1)];
+          if (!item) return;
+          if (paintLink(link, item)) changed = true;
+        });
+        return changed;
+      }
+
+      /** References whose target heading is not numbered in the content, in document order. */
+      function broken() {
+        var links = ed.editable.querySelectorAll('a.' + REF_CLASS);
+        if (!links.length) return [];
+        var byId = {};
+        targets().forEach(function (item) { byId[item.id] = item; });
+        var out = [];
+        Array.prototype.forEach.call(links, function (link) {
+          var href = link.getAttribute('href') || '';
+          if (href.charAt(0) !== '#' || byId[href.slice(1)]) return;
+          out.push({ href: href, text: String(link.textContent || '').replace(/\s+/g, ' ').trim() });
+        });
+        return out;
+      }
+
+      function insertReference(indexOrId) {
+        var items = list();
+        var item = null;
+        if (typeof indexOrId === 'number') {
+          if (indexOrId >= 0 && indexOrId < items.length) item = items[indexOrId];
+        } else {
+          for (var i = 0; i < items.length; i++) {
+            if (items[i].id === indexOrId) { item = items[i]; break; }
+          }
+        }
+        if (!item) return false;
+        ed._restoreRange();
+        var link = document.createElement('a');
+        link.className = REF_CLASS;
+        link.setAttribute('href', '#' + item.id);
+        paintLink(link, item);
+        if (ed._pushHistory) ed._pushHistory();
+        var range = ed._currentRange();
+        if (range) {
+          range.deleteContents();
+          range.insertNode(link);
+          var after = document.createRange();
+          after.setStartAfter(link);
+          after.collapse(true);
+          ed._setSelectionRange(after);
+        } else {
+          ed.editable.appendChild(link);
+        }
+        ed.afterEdit();
+        return true;
+      }
+
+      function storedFlag() {
+        var data = ed.getData(KEY);
+        return data && typeof data === 'object' && typeof data.enabled === 'boolean' ? data.enabled : null;
+      }
+
+      function persist() {
+        if (storedFlag() !== on) ed.setData(KEY, { enabled: on });
+      }
+
+      function setOn(next, announce) {
+        next = !!next;
+        if (next === on) {
+          if (next) { syncSpans(); }
+          return on;
+        }
+        if (ed._pushHistory) ed._pushHistory();
+        busy = true;
+        try {
+          on = next;
+          syncSpans();
+          persist();
+          ed.afterEdit();
+        } finally {
+          busy = false;
+        }
+        if (ed._updateButtonStates) ed._updateButtonStates();
+        if (announce) ed.notify(t(on ? 'sectionNumbersOn' : 'sectionNumbersOff'), 'ok', 1500);
+        return on;
+      }
+
+      /**
+       * Reads the state from the editor data and from the content. A saved document that carries
+       * number spans turns numbering on, so the numbers stay visible after a reload.
+       */
+      function seed() {
+        if (busy) return;
+        busy = true;
+        try {
+          var flag = storedFlag();
+          var hasSpans = !!ed.editable.querySelector('.' + NUM_CLASS);
+          on = hasSpans || flag === true;
+          if (on) syncSpans();
+        } finally {
+          busy = false;
+        }
+        if (on && storedFlag() !== true) ed.setData(KEY, { enabled: true });
+        if (ed._updateButtonStates) ed._updateButtonStates();
+      }
+
+      ed.registerModal('section-reference', function (api) {
+        var kit = AuroraDocs.dialog;
+        var items = targets();
+        if (!items.length) {
+          api.body.appendChild(AuroraDocs.make('p', { text: t('sectionRefNone') }));
+          return;
+        }
+        api.body.appendChild(AuroraDocs.make('p', { text: t('sectionRefHint') }));
+        items.forEach(function (item) {
+          var button = kit.button('secondary', item.label);
+          button.setAttribute('aria-label', t('sectionRefInsert', { label: item.label }));
+          button.addEventListener('click', function () {
+            api.close();
+            insertReference(item.id);
+          });
+          // One row each, so a long list of sections reads as a list and not a row of buttons.
+          api.body.appendChild(AuroraDocs.make('div', null, [button]));
+        });
+      });
+
+      ed.addCommand({
+        name: 'sectionNumbers',
+        group: 'insert',
+        type: 'button',
+        label: 'sectionNumbers',
+        icon: 'section-numbers',
+        active: function () { return on; },
+        run: function () { setOn(!on, true); }
+      });
+
+      ed.addCommand({
+        name: 'sectionReference',
+        group: 'insert',
+        type: 'button',
+        label: 'sectionReference',
+        icon: 'section-numbers',
+        run: function () {
+          ed.openModal('section-reference', { title: 'sectionReference' });
+        }
+      });
+
+      // Keep numbers and references right after any edit. Only spans and link text change, so the
+      // pass does not call afterEdit() and cannot feed itself.
+      ed.on('change', function () {
+        if (busy) return;
+        busy = true;
+        try {
+          if (on) syncSpans();
+          renumber();
+        } finally {
+          busy = false;
+        }
+      });
+
+      ed.on('contentload', seed);
+      seed();
+
+      return {
+        enabled: function () { return on; },
+        numbers: numbers,
+        targets: targets,
+        apply: function () { return setOn(true, false); },
+        clear: function () { return setOn(false, false); },
+        renumber: renumber,
+        insertReference: insertReference,
+        broken: broken
+      };
+    }
+  });
+})(window.AuroraDocs);
+
+
 /* ===== plugins/citations/aurora-citations.js ===== */
 /* Plugin: citations. Insert a numbered citation at the caret and build a reference list
  * from the sources that are cited. The source text is stored on the citation itself, so
@@ -33278,6 +33194,17 @@
  * In the author-date style, three or more names in front of the year read as "Author et al."
  * so the citation stays short; two names keep the first family name.
  *
+ * Named reference styles: apa, mla, chicago and vancouver format both the citation and the
+ * reference list from the stored metadata (authors, year, title, journal, volume, number,
+ * pages, DOI, URL), and fall back to the source text when no metadata was imported. Authors
+ * with three or more names read as "Family et al." in the text; two keep both family names.
+ * A citation with no author falls back to its number so it still links to its list entry and
+ * never loses its source; Chicago prints n.d. when a source has no year.
+ *   apa:       (Lovelace, 1843) and (Lovelace, 1843, p. 12); list sorted by author then year.
+ *   mla:       (Lovelace) or (Lovelace 12) for a page locator; list sorted by author.
+ *   chicago:   (Lovelace 1843) and (Lovelace 1843, p. 12); list sorted by author then year.
+ *   vancouver: numbered in citation order, with a journal-style reference list.
+ *
  * Imported metadata is kept in localStorage under `auroradocs:citations:<document key>`
  * (the editor id when set, else the page path) in the versioned shape `{ v: 1, entries: ... }`.
  * The earlier flat object shape still loads. Loaded data is validated and capped, unknown versions
@@ -33295,6 +33222,9 @@
  *                           year in brackets, so "Notes on the Engine (1843)" is not read
  *                           as "(Engine 1843)" and keeps its number. A BibTeX entry is
  *                           written in that shape, so a pasted entry always has an author.
+ *                           'apa', 'mla', 'chicago' and 'vancouver' format citations and
+ *                           references in those styles from the imported metadata, or from
+ *                           the source text when no metadata exists. See `styles()`.
  *
  * Public API (editor.getPlugin('citations')):
  *   parse(text)              a DOI, a URL or one BibTeX entry as { source }, else { error: true }
@@ -33308,6 +33238,8 @@
  *   exportBibTeX()           the cited sources as BibTeX text
  *   exportRIS()              the cited sources as RIS text
  *   clearSavedMetadata()     removes saved and in-memory metadata; returns the entry count cleared
+ *   styles()                 the supported style names: numbered, author-date, apa, mla,
+ *                            chicago, vancouver
  *   rebuild()                rebuilds numbering and the reference list
  */
 (function (AuroraDocs) {
@@ -33331,6 +33263,7 @@
       citationPasteUse: 'Use this source',
       citationParseFailed: 'This is not a DOI, a web address or one BibTeX entry.',
       citationDateLabel: '{author} {year}',
+      citationAuthorLabel: '{author}',
       citationLocator: 'Locator (optional)',
       citationLocatorHint: 'For example p. 12 or chapter 3',
       citationImportAll: 'Import all sources',
@@ -33368,6 +33301,7 @@
       citationPasteUse: 'Diese Quelle übernehmen',
       citationParseFailed: 'Das ist keine DOI, keine Webadresse und kein BibTeX-Eintrag.',
       citationDateLabel: '{author} {year}',
+      citationAuthorLabel: '{author}',
       citationLocator: 'Fundstelle (optional)',
       citationLocatorHint: 'Zum Beispiel S. 12 oder Kapitel 3',
       citationImportAll: 'Alle Quellen importieren',
@@ -33401,6 +33335,7 @@
   // Extra metadata fields kept in a small bounded list, so an imported record can export
   // the same useful fields without turning localStorage into an unbounded document store.
   var EXTRA_FIELDS = ['volume', 'number', 'pages', 'publisher', 'edition', 'address', 'note'];
+  var CITATION_STYLES = ['numbered', 'author-date', 'apa', 'mla', 'chicago', 'vancouver'];
 
 
 
@@ -33904,11 +33839,11 @@
         return names > 2 ? name + ' et al.' : name;
       }
 
-      /** The text of the locator span, without the leading comma and the closing bracket. */
-      function locatorOf(span, dated) {
+      /** The text of the locator span, without the leading comma and a closing bracket left by a bracketed style. */
+      function locatorOf(span, bracketed) {
         if (!span) return '';
         var text = String(span.textContent || '').replace(/^,\s*/, '').trim();
-        if (dated && text.charAt(text.length - 1) === ')') text = text.slice(0, -1).trim();
+        if (bracketed && text.charAt(text.length - 1) === ')') text = text.slice(0, -1).trim();
         return text;
       }
 
@@ -33937,11 +33872,216 @@
         return list;
       }
 
+      /** The configured style, or 'numbered' for an unknown name. */
+      function styleName() {
+        return CITATION_STYLES.indexOf(cfg.style) >= 0 ? cfg.style : 'numbered';
+      }
+
+      /** "Family, Given" or "Given Family" as { family, given }, or null for an empty value. */
+      function splitName(raw) {
+        var s = clean(raw).replace(/[{}]/g, '');
+        if (!s) return null;
+        var at = s.indexOf(',');
+        if (at >= 0) {
+          var family = s.slice(0, at).trim();
+          var given = s.slice(at + 1).trim();
+          return family ? { family: family, given: given } : null;
+        }
+        var words = s.split(/\s+/);
+        if (words.length === 1) return { family: words[0], given: '' };
+        return { family: words[words.length - 1], given: words.slice(0, -1).join(' ') };
+      }
+
+      /** The names behind a source: stored metadata first, then the source text itself. */
+      function entryAuthors(entry, rec, parts) {
+        var list = [];
+        (rec && rec.authors ? rec.authors : []).forEach(function (name) {
+          var person = splitName(name);
+          if (person) list.push(person);
+        });
+        if (!list.length && parts && parts.author) {
+          parts.author.split(/\s+and\s+/i).forEach(function (name) {
+            var person = splitName(name);
+            if (person) list.push(person);
+          });
+        }
+        if (!list.length) {
+          var family = String(entry.author || '').replace(/\s+et al\.$/i, '').trim();
+          if (family) list.push({ family: family, given: '' });
+        }
+        return list;
+      }
+
+      /** Initials of a given name: "Ada Augusta" -> "A. A." or "AA". */
+      function initials(given, compact) {
+        var letters = String(given || '').split(/[\s.\-]+/).filter(Boolean).map(function (part) {
+          return part.charAt(0).toUpperCase();
+        });
+        return compact ? letters.join('') : letters.map(function (c) { return c + '.'; }).join(' ');
+      }
+
+      /** APA author list: "Lovelace, A., & Babbage, C." */
+      function apaAuthors(authors) {
+        var names = authors.map(function (person) {
+          return person.family + (person.given ? ', ' + initials(person.given) : '');
+        });
+        if (names.length < 2) return names[0] || '';
+        if (names.length === 2) return names[0] + ', & ' + names[1];
+        return names.slice(0, -1).join(', ') + ', & ' + names[names.length - 1];
+      }
+
+      /** MLA and Chicago author list: first name family-first, the rest given-first. */
+      function firstLastAuthors(authors) {
+        var names = authors.map(function (person, i) {
+          var givenFirst = person.given ? person.given + ' ' + person.family : person.family;
+          var familyFirst = person.given ? person.family + ', ' + person.given : person.family;
+          return i === 0 ? familyFirst : givenFirst;
+        });
+        if (names.length < 2) return names[0] || '';
+        if (names.length === 2) return names[0] + ', and ' + names[1];
+        return names.slice(0, -1).join(', ') + ', and ' + names[names.length - 1];
+      }
+
+      /** Vancouver author list: "Lovelace A, Babbage C". */
+      function vancouverAuthors(authors) {
+        return authors.map(function (person) {
+          return person.family + (person.given ? ' ' + initials(person.given, true) : '');
+        }).join(', ');
+      }
+
+      /** The short author shown inside a named-style citation. */
+      function shortAuthor(authors) {
+        if (!authors.length) return '';
+        if (authors.length === 1) return authors[0].family;
+        if (authors.length === 2) return authors[0].family + ' & ' + authors[1].family;
+        return authors[0].family + ' et al.';
+      }
+
+      function endSentence(value) {
+        var s = String(value || '').trim();
+        if (!s) return '';
+        return /[.!?]$/.test(s) ? s : s + '.';
+      }
+
+      function quotedTitle(value) {
+        var s = String(value || '').trim();
+        if (!s) return '';
+        return '“' + (/[.!?]$/.test(s) ? s : s + '.') + '”';
+      }
+
+      function sourceLink(info) {
+        if (info.doi) return /^https?:\/\//i.test(info.doi) ? info.doi : 'https://doi.org/' + info.doi;
+        return info.url || '';
+      }
+
+      /** Full metadata for a cited source, as the named reference styles need it. */
+      function entryInfo(entry) {
+        var rec = recordOf(entry);
+        var parts = sourceParts(entry.text);
+        var extras = rec.extras && typeof rec.extras === 'object' ? rec.extras : {};
+        return {
+          source: entry.text,
+          authors: entryAuthors(entry, rec, parts),
+          year: rec.year || entry.year || '',
+          title: rec.title || parts.title || entry.text,
+          journal: rec.journal || '',
+          doi: rec.doi || '',
+          url: rec.url || '',
+          extras: extras
+        };
+      }
+
+      function apaReference(info) {
+        var out = '';
+        var authors = apaAuthors(info.authors);
+        if (authors) out += endSentence(authors) + ' ';
+        out += '(' + (info.year || 'n.d.') + ').';
+        if (info.title) out += ' ' + endSentence(info.title);
+        if (info.journal) {
+          var journal = info.journal;
+          if (info.extras.volume) journal += ', ' + info.extras.volume;
+          if (info.extras.number) journal += '(' + info.extras.number + ')';
+          if (info.extras.pages) journal += ', ' + info.extras.pages;
+          out += ' ' + endSentence(journal);
+        } else if (info.extras.publisher) {
+          out += ' ' + endSentence(info.extras.publisher);
+        }
+        var link = sourceLink(info);
+        if (link) out += ' ' + link;
+        return out.trim();
+      }
+
+      function mlaReference(info) {
+        var out = '';
+        var authors = firstLastAuthors(info.authors);
+        if (authors) out += endSentence(authors);
+        if (info.title) out += (out ? ' ' : '') + quotedTitle(info.title);
+        var tail = [];
+        if (info.journal) tail.push(info.journal);
+        if (info.extras.volume) tail.push('vol. ' + info.extras.volume);
+        if (info.extras.number) tail.push('no. ' + info.extras.number);
+        if (info.year) tail.push(info.year);
+        if (info.extras.pages) tail.push((/-/.test(info.extras.pages) ? 'pp. ' : 'p. ') + info.extras.pages);
+        if (tail.length) out += ' ' + endSentence(tail.join(', '));
+        var link = sourceLink(info);
+        if (link) out += ' ' + link;
+        return out.trim();
+      }
+
+      function chicagoReference(info) {
+        var out = '';
+        var authors = firstLastAuthors(info.authors);
+        if (authors) out += endSentence(authors);
+        out += (out ? ' ' : '') + (info.year || 'n.d.') + '.';
+        if (info.title) out += ' ' + quotedTitle(info.title);
+        if (info.journal) {
+          var journal = info.journal;
+          if (info.extras.volume) journal += ' ' + info.extras.volume;
+          if (info.extras.number) journal += ' (' + info.extras.number + ')';
+          if (info.extras.pages) journal += ': ' + info.extras.pages;
+          out += ' ' + endSentence(journal);
+        }
+        var link = sourceLink(info);
+        if (link) out += ' ' + link;
+        return out.trim();
+      }
+
+      function vancouverReference(info) {
+        var out = '';
+        var authors = vancouverAuthors(info.authors);
+        if (authors) out += endSentence(authors);
+        if (info.title) out += (out ? ' ' : '') + endSentence(info.title);
+        if (info.journal) {
+          var journal = endSentence(info.journal);
+          var detail = info.year || '';
+          if (info.extras.volume) detail += (detail ? ';' : '') + info.extras.volume;
+          if (info.extras.number) detail += '(' + info.extras.number + ')';
+          if (info.extras.pages) detail += ':' + info.extras.pages;
+          if (detail) journal += ' ' + detail + '.';
+          out += ' ' + journal;
+        } else if (info.year) {
+          out += ' ' + info.year + '.';
+        }
+        var link = sourceLink(info);
+        if (link) out += ' ' + link;
+        return out.trim();
+      }
+
+      /** The text of one list entry: the source itself for the two original styles. */
+      function referenceText(entry, style, info) {
+        if (style === 'apa') return apaReference(info);
+        if (style === 'mla') return mlaReference(info);
+        if (style === 'chicago') return chicagoReference(info);
+        if (style === 'vancouver') return vancouverReference(info);
+        return entry.text;
+      }
+
       /** Renumbers the citations and rebuilds the reference list from them. */
       function rebuild() {
         var list = refs();
         var byText = {};
         var entries = [];
+        var style = styleName();
         list.forEach(function (a) {
           var text = clean(a.getAttribute('title'));
           if (!text) text = t('citationSource');
@@ -33951,10 +34091,14 @@
             entries.push({ text: text, author: authorOf(text), year: yearOf(text) });
           }
         });
-        // The list order: first citation, or author then year in the author-date style. A
-        // source without an author or a year keeps its place at the end.
+        // Metadata is only needed by the four named styles; numbered and author-date keep the
+        // exact list text and order they always had.
+        var named = style !== 'numbered' && style !== 'author-date';
+        if (named) entries.forEach(function (entry) { entry.info = entryInfo(entry); });
+        // The list order: first citation, double style author/year, or a named style's order. A
+        // source without an author keeps its place at the end.
         var order = entries.map(function (entry, i) { return i; });
-        var authorDate = cfg.style === 'author-date';
+        var authorDate = style === 'author-date';
         if (authorDate) {
           order.sort(function (i, j) {
             var a = entries[i], b = entries[j];
@@ -33966,6 +34110,18 @@
             if (a.year !== b.year) return a.year < b.year ? -1 : 1;
             return i - j;
           });
+        } else if (style === 'apa' || style === 'mla' || style === 'chicago') {
+          order.sort(function (i, j) {
+            var a = entries[i], b = entries[j];
+            var an = a.info.authors.length > 0, bn = b.info.authors.length > 0;
+            if (an !== bn) return an ? -1 : 1;
+            var ak = an ? a.info.authors[0].family.toLowerCase() : String(a.info.title || a.text).toLowerCase();
+            var bk = bn ? b.info.authors[0].family.toLowerCase() : String(b.info.title || b.text).toLowerCase();
+            if (ak !== bk) return ak < bk ? -1 : 1;
+            var ay = a.info.year || '', by = b.info.year || '';
+            if (ay !== by) return ay < by ? -1 : 1;
+            return i - j;
+          });
         }
         var idOf = {};
         order.forEach(function (idx, pos) { idOf[entries[idx].text] = pos + 1; });
@@ -33973,22 +34129,75 @@
           var text = a.getAttribute('title') || t('citationSource');
           var entry = entries[byText[text]];
           var n = idOf[text] || (byText[text] + 1);
-          var dated = authorDate && entry && entry.author && entry.year;
-          // The locator lives in its own span, after the link; in author-date the link carries
-          // the opening bracket and the span closes it, so the place sits inside the brackets.
+          // The locator lives in its own span, after the link; a bracketed style leaves the
+          // closing bracket to the span, so the place sits inside the brackets. A saved citation
+          // from a bracketed style keeps that bracket until this pass removes it.
           var span = locatorSpan(a);
-          var loc = locatorOf(span, !!dated);
-          a.textContent = dated
-            ? '(' + entry.author + ' ' + entry.year + (loc ? '' : ')')
-            : String(n);
+          var bracketed = /^\(/.test(String(a.textContent || '').trim());
+          var linkText = String(n);
+          var spanText = '';
+          var label = t('citationLabel', { n: n });
+          var loc;
+          if (style === 'numbered' || style === 'vancouver') {
+            loc = locatorOf(span, bracketed);
+            if (loc) spanText = ', ' + loc;
+          } else if (style === 'author-date') {
+            var dated = !!(entry && entry.author && entry.year);
+            loc = locatorOf(span, bracketed);
+            if (dated) {
+              linkText = '(' + entry.author + ' ' + entry.year + (loc ? '' : ')');
+              if (loc) spanText = ', ' + loc + ')';
+              label = t('citationDateLabel', { author: entry.author, year: entry.year });
+            } else if (loc) spanText = ', ' + loc;
+          } else {
+            var info = entry.info;
+            var short = shortAuthor(info.authors);
+            loc = locatorOf(span, bracketed);
+            if (style === 'apa') {
+              if (short && info.year) {
+                linkText = '(' + short + ', ' + info.year + (loc ? '' : ')');
+                if (loc) spanText = ', ' + loc + ')';
+                label = t('citationDateLabel', { author: short, year: info.year });
+              } else {
+                linkText = String(n);
+                if (loc) spanText = ', ' + loc;
+              }
+            } else if (style === 'mla') {
+              if (short) {
+                if (loc) {
+                  var page = /^(?:pp?\.?\s*)?(\d+(?:\s*[-–]\s*\d+)?)$/i.exec(loc);
+                  linkText = '(' + short;
+                  spanText = page ? ' ' + page[1] + ')' : ', ' + loc + ')';
+                } else {
+                  linkText = '(' + short + ')';
+                }
+                label = info.year
+                  ? t('citationDateLabel', { author: short, year: info.year })
+                  : t('citationAuthorLabel', { author: short });
+              } else {
+                linkText = String(n);
+                if (loc) spanText = ', ' + loc;
+              }
+            } else {
+              // chicago: author-date in the text, with the place after the year.
+              if (short) {
+                var year = info.year || 'n.d.';
+                linkText = '(' + short + ' ' + year + (loc ? '' : ')');
+                if (loc) spanText = ', ' + loc + ')';
+                label = t('citationDateLabel', { author: short, year: year });
+              } else {
+                linkText = String(n);
+                if (loc) spanText = ', ' + loc;
+              }
+            }
+          }
+          a.textContent = linkText;
           if (span) {
-            if (!loc) span.parentNode.removeChild(span);
-            else span.textContent = dated ? ', ' + loc + ')' : ', ' + loc;
+            if (!spanText) span.parentNode.removeChild(span);
+            else span.textContent = spanText;
           }
           a.setAttribute('href', '#ad-ref-' + n);
-          a.setAttribute('aria-label', dated
-            ? t('citationDateLabel', { author: entry.author, year: entry.year })
-            : t('citationLabel', { n: n }));
+          a.setAttribute('aria-label', label);
         });
         var old = ed.editable.querySelector('div.ad-refs');
         if (old) old.parentNode.removeChild(old);
@@ -33999,9 +34208,10 @@
         h.textContent = heading;
         var ol = document.createElement('ol');
         order.forEach(function (idx, pos) {
+          var entry = entries[idx];
           var li = document.createElement('li');
           li.id = 'ad-ref-' + (pos + 1);
-          li.textContent = entries[idx].text;
+          li.textContent = referenceText(entry, style, entry.info);
           ol.appendChild(li);
         });
         box.appendChild(h);
@@ -34324,6 +34534,7 @@
         exportBibTeX: exportBibTeX,
         exportRIS: exportRIS,
         clearSavedMetadata: clearSavedMetadata,
+        styles: function () { return CITATION_STYLES.slice(); },
         rebuild: rebuild
       };
     }
@@ -46024,7 +46235,7 @@
 })(window.AuroraDocs);
 
 
-/* ===== plugins/templates/templates-email.js (email export chunk) ===== */
+/* ===== plugins/templates/templates-email.js (email export dialog) ===== */
 /* Email export dialog for the Templates plugin.
  *
  * The picker in aurora-templates.js does not need this code to show thumbnails or insert a
@@ -46324,5 +46535,568 @@
   }
 
   window.AuroraTemplatesEmail = { register: register };
+})(window.AuroraDocs);
+
+
+/* ===== plugins/forms/forms-builder.js (form builder dialog) ===== */
+/* Form builder and element dialogs for the Forms plugin.
+ *
+ * The main plugin in aurora-forms.js handles inserts, quick field edits (duplicate, remove),
+ * validation, serialization and submit handling without this file. The builder dialogs are
+ * bigger and opened less often, so they live here and load on first use; the standalone file
+ * is appended to dist/auroradocs.full.js by build-core.js, so a full-bundle page already has
+ * it.
+ *
+ * Loaded by aurora-forms.js, which calls AuroraFormsBuilder.register(editor, helpers) before
+ * opening the builder or element modal. Not a plugin: it registers no command and no strings
+ * of its own. The editor's own string table lives in aurora-forms.js.
+ */
+(function (AuroraDocs) {
+  'use strict';
+
+  var TEMPLATES = [
+    { id: 'blank', label: 'formsTemplateBlank', submitLabelKey: 'formsDefaultSend', elements: null },
+    {
+      id: 'contact', label: 'formsTemplateContact', submitLabelKey: 'formsTemplateSendMessage',
+      elements: [
+        { type: 'text', labelKey: 'formsTemplateName', name: 'name', required: true, autocomplete: 'name' },
+        { type: 'email', labelKey: 'formsTemplateEmail', name: 'email', required: true, autocomplete: 'email' },
+        { type: 'textarea', labelKey: 'formsTemplateMessage', name: 'message', required: true, rows: 5 },
+        { type: 'submit', labelKey: 'formsTemplateSendMessage', name: 'submit' }
+      ]
+    },
+    {
+      id: 'signup', label: 'formsTemplateSignup', submitLabelKey: 'formsTemplateCreateAccount',
+      elements: [
+        { type: 'email', labelKey: 'formsTemplateEmail', name: 'email', required: true, autocomplete: 'email' },
+        { type: 'text', labelKey: 'formsTemplateDisplayName', name: 'display_name', required: true, autocomplete: 'name' },
+        { type: 'checkbox', labelKey: 'formsTemplateTerms', name: 'terms', required: true },
+        { type: 'submit', labelKey: 'formsTemplateCreateAccount', name: 'submit' }
+      ]
+    },
+    {
+      id: 'survey', label: 'formsTemplateSurvey', submitLabelKey: 'formsTemplateSendSurvey',
+      elements: [
+        { type: 'select', labelKey: 'formsTemplateSource', name: 'source', required: false,
+          optionKeys: ['formsOptionSearch', 'formsOptionSocial', 'formsOptionFriend', 'formsOptionOther'] },
+        { type: 'text', labelKey: 'formsTemplateSourceOther', name: 'source_other', required: false,
+          showIf: 'source', showIfValue: 'Other' },
+        { type: 'number', labelKey: 'formsTemplateRating', name: 'rating', required: true, min: '1', max: '5', step: '1' },
+        { type: 'textarea', labelKey: 'formsTemplateComments', name: 'comments', required: false, rows: 4 },
+        { type: 'submit', labelKey: 'formsTemplateSendSurvey', name: 'submit' }
+      ]
+    }
+  ];
+
+  function register(ed, deps) {
+    var t = function (key, vars) { return ed.t(key, vars); };
+    var make = deps.make;
+    var cleanText = deps.cleanText, clone = deps.clone, slug = deps.slug;
+    var renderForm = deps.renderForm, insertRendered = deps.insertRendered, readForm = deps.readForm;
+    var normaliseConfig = deps.normaliseConfig, localiseElements = deps.localiseElements;
+    var defaultConfig = deps.defaultConfig, defaultElements = deps.defaultElements;
+    var blankElement = deps.blankElement, actionInfo = deps.actionInfo;
+    var applyConditions = deps.applyConditions, parseCondition = deps.parseCondition;
+    var conditionText = deps.conditionText;
+    var settings = deps.settings;
+    var TYPES = deps.TYPES, TYPE_SET = deps.TYPE_SET, AUTOCOMPLETE = deps.AUTOCOMPLETE;
+    var RANGE_TYPES = deps.RANGE_TYPES, LENGTH_TYPES = deps.LENGTH_TYPES;
+    var allowed = TYPES.filter(function (item) {
+      return !settings.allowedTypes || settings.allowedTypes.indexOf(item.type) >= 0;
+    });
+    var elementDone = null;     // callback for the element modal
+
+    function typeLabel(type) {
+      var item = TYPE_SET[type] || TYPE_SET.text;
+      return t(item.label);
+    }
+
+    function fieldRow(text, control) {
+      return AuroraDocs.dialog.field(text, control);
+    }
+
+    function textInput(name, value, label, extra) {
+      return make('input', Object.assign({
+        class: 'ad-form-input', type: 'text', 'data-forms-field': name,
+        value: value == null ? '' : value, 'aria-label': label, dir: 'auto'
+      }, extra || {}));
+    }
+
+    function openElement(item, done) {
+      elementDone = done || null;
+      ed.openModal('forms-element', {
+        item: item || null,
+        title: item ? 'formsEditElement' : 'formsInsertElement',
+        onClose: function (result) {
+          var callback = elementDone;
+          elementDone = null;
+          if (callback) callback(result === true ? null : result);
+        }
+      });
+    }
+
+    ed.registerModal('forms-element', function (api) {
+      var item = Object.assign(blankElement('text'), clone(api.opts.item) || {});
+      if (!TYPE_SET[item.type]) item.type = 'text';
+      var body = api.body;
+      body.classList.add('ad-form-element-modal');
+      var error = make('div', { class: 'aurora-notice aurora-notice-error ad-form-error', role: 'alert', hidden: true });
+      body.appendChild(error);
+
+      var type = make('select', { class: 'ad-form-input', 'data-forms-field': 'type', 'aria-label': t('formsType') });
+      allowed.forEach(function (choice) {
+        type.appendChild(make('option', { value: choice.type, text: t(choice.label), selected: choice.type === item.type }));
+      });
+      body.appendChild(fieldRow(t('formsType'), type));
+
+      var label = textInput('label', item.label || '', t('formsLabel'));
+      body.appendChild(fieldRow(t('formsLabel'), label));
+      var name = textInput('name', item.name || '', t('formsFieldName'));
+      body.appendChild(fieldRow(t('formsFieldName'), name));
+      var placeholder = textInput('placeholder', item.placeholder || '', t('formsPlaceholder'));
+      var placeholderRow = fieldRow(t('formsPlaceholder'), placeholder);
+      body.appendChild(placeholderRow);
+
+      var help = textInput('help', item.help || '', t('formsHelp'));
+      var helpRow = fieldRow(t('formsHelp'), help);
+      body.appendChild(helpRow);
+
+      var value = textInput('value', item.value || '', t('formsDefaultValue'));
+      var valueRow = fieldRow(t('formsDefaultValue'), value);
+      body.appendChild(valueRow);
+
+      var auto = make('select', { class: 'ad-form-input', 'data-forms-field': 'autocomplete', 'aria-label': t('formsAutocomplete') });
+      AUTOCOMPLETE.forEach(function (choice) {
+        auto.appendChild(make('option', {
+          value: choice.value, text: t(choice.label), selected: choice.value === (item.autocomplete || '')
+        }));
+      });
+      var autoRow = fieldRow(t('formsAutocomplete'), auto);
+      body.appendChild(autoRow);
+
+      var required = make('input', { type: 'checkbox', 'data-forms-field': 'required', checked: !!item.required, 'aria-label': t('formsRequired') });
+      var requiredRow = make('label', { class: 'aurora-field-check' }, [required, make('span', { text: t('formsRequired') })]);
+      body.appendChild(requiredRow);
+
+      var options = make('textarea', { class: 'ad-form-input', rows: '4', 'data-forms-field': 'options', 'aria-label': t('formsOptions') });
+      options.value = (item.options || []).join('\n');
+      var optionsRow = fieldRow(t('formsOptions'), options);
+      optionsRow.appendChild(make('div', { class: 'aurora-hint', text: t('formsOptionsHint') }));
+      body.appendChild(optionsRow);
+
+      var rows = textInput('rows', item.rows || '', t('formsRows'), { type: 'number', min: '1', max: '50', step: '1' });
+      var rowsRow = fieldRow(t('formsRows'), rows);
+      body.appendChild(rowsRow);
+
+      var range = make('div', { class: 'ad-form-grid3' }, [
+        textInput('min', item.min || '', t('formsMin'), { type: 'number', inputmode: 'decimal' }),
+        textInput('max', item.max || '', t('formsMax'), { type: 'number', inputmode: 'decimal' }),
+        textInput('step', item.step || '', t('formsStep'), { type: 'number', inputmode: 'decimal' })
+      ]);
+      var rangeRow = fieldRow(t('formsMin') + ' / ' + t('formsMax') + ' / ' + t('formsStep'), range);
+      body.appendChild(rangeRow);
+
+      var pattern = textInput('pattern', item.pattern || '', t('formsPattern'));
+      var patternRow = fieldRow(t('formsPattern'), pattern);
+      patternRow.appendChild(make('div', { class: 'aurora-hint', text: t('formsPatternHint') }));
+      body.appendChild(patternRow);
+
+      var conditionField = textInput('showIf', item.showIf || '', t('formsConditionalField'));
+      var conditionValue = textInput('showIfValue', item.showIfValue || '', t('formsConditionalValue'));
+      var condition = make('div', { class: 'ad-form-grid2' }, [conditionField, conditionValue]);
+      var conditionRow = fieldRow(t('formsConditional'), condition);
+      conditionRow.appendChild(make('div', { class: 'aurora-hint', text: t('formsConditionalAlways') }));
+      body.appendChild(conditionRow);
+
+      var expressionLabel = t('formsConditionalExpression');
+      if (expressionLabel === 'formsConditionalExpression') expressionLabel = 'Advanced condition';
+      var conditionExpression = textInput('showIfExpression', item.showIfExpression || '', expressionLabel);
+      var expressionRow = fieldRow(expressionLabel, conditionExpression);
+      expressionRow.appendChild(make('div', {
+        class: 'aurora-hint',
+        text: 'plan=pro & seats!=1 · source=Other | source=Search'
+      }));
+      body.appendChild(expressionRow);
+
+      function sync() {
+        var kind = type.value;
+        var isField = kind !== 'submit';
+        placeholderRow.hidden = !isField;
+        helpRow.hidden = !isField;
+        valueRow.hidden = !isField;
+        autoRow.hidden = !isField;
+        requiredRow.hidden = !isField;
+        rowsRow.hidden = kind !== 'textarea';
+        optionsRow.hidden = !(kind === 'select' || kind === 'radio');
+        rangeRow.hidden = !RANGE_TYPES[kind];
+        patternRow.hidden = !LENGTH_TYPES[kind];
+        conditionRow.hidden = !isField;
+        expressionRow.hidden = !isField;
+      }
+      type.addEventListener('change', sync);
+      sync();
+
+      var save = make('button', { type: 'button', class: 'aurora-primary', 'data-forms-action': 'save-element', text: t('formsSave') });
+      var cancel = make('button', { type: 'button', class: 'aurora-btn', text: t('formsCancel') });
+      var foot = make('div', { class: 'ad-form-modal-foot' }, [cancel, save]);
+      api.foot.appendChild(foot);
+      cancel.addEventListener('click', api.close);
+      save.addEventListener('click', function () {
+        var next = {
+          type: type.value,
+          label: cleanText(label.value),
+          name: cleanText(name.value),
+          placeholder: cleanText(placeholder.value),
+          help: cleanText(help.value),
+          value: value.value,
+          required: !!required.checked,
+          options: options.value.split(/\r?\n/).map(cleanText).filter(Boolean),
+          autocomplete: auto.value,
+          min: range.querySelector('[data-forms-field="min"]').value,
+          max: range.querySelector('[data-forms-field="max"]').value,
+          step: range.querySelector('[data-forms-field="step"]').value,
+          pattern: pattern.value,
+          rows: rows.value,
+          showIf: cleanText(conditionField.value),
+          showIfValue: conditionValue.value,
+          showIfExpression: cleanText(conditionExpression.value)
+        };
+        if (!next.label) { error.textContent = t('formsInvalidLabel'); error.hidden = false; label.focus(); return; }
+        if (next.type !== 'submit' && !next.name) next.name = slug(next.label, 'field');
+        if (next.type !== 'submit' && !/^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,63}$/.test(next.name || '')) {
+          error.textContent = t('formsInvalidName'); error.hidden = false; name.focus(); return;
+        }
+        if (next.showIf && !/^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,63}$/.test(next.showIf)) {
+          error.textContent = t('formsConditionalInvalid'); error.hidden = false; conditionField.focus(); return;
+        }
+        if (next.showIfExpression && !parseCondition(next.showIfExpression)) {
+          error.textContent = t('formsConditionalInvalid'); error.hidden = false; conditionExpression.focus(); return;
+        }
+        if ((next.type === 'select' || next.type === 'radio') && !next.options.length) {
+          error.textContent = t('formsInvalidOptions'); error.hidden = false; options.focus(); return;
+        }
+        api.setResult(next);
+        api.close();
+      });
+      setTimeout(function () { label.focus(); }, 0);
+    });
+
+    function builderConfig(source) {
+      if (source) return readForm(source);
+      var cfg = defaultConfig(settings.defaultAction);
+      cfg.privacy = settings.privacy === 'strict' ? 'strict' : 'standard';
+      cfg.elements = defaultElements(t);
+      cfg.submitLabel = t('formsDefaultSend');
+      return cfg;
+    }
+
+    function draftKey() {
+      return 'aurora-forms-draft:' + ((ed.options && ed.options.id) || ed.root.id || 'default');
+    }
+
+    function loadDraft() {
+      if (!settings.drafts) return null;
+      try {
+        var raw = window.localStorage.getItem(draftKey());
+        if (!raw) return null;
+        var parsed = JSON.parse(raw);
+        if (!parsed || !parsed.state || !Array.isArray(parsed.state.elements)) return null;
+        return parsed;
+      } catch (e) { return null; }
+    }
+
+    function saveDraft(state) {
+      if (!settings.drafts) return;
+      try {
+        var meaningful = state.elements.length > 1 || state.action || state.name;
+        if (!meaningful) { window.localStorage.removeItem(draftKey()); return; }
+        window.localStorage.setItem(draftKey(), JSON.stringify({ saved: Date.now(), state: state }));
+      } catch (e) { /* storage may be unavailable or full */ }
+    }
+
+    function clearDraft() {
+      try { window.localStorage.removeItem(draftKey()); } catch (e) { /* nothing to clear */ }
+    }
+
+    ed.registerModal('forms', function (api) {
+      var original = api.opts.form || null;
+      var state = builderConfig(original);
+      var selected = 0;
+      var body = api.body;
+      body.classList.add('ad-form-builder');
+      var error = make('div', { class: 'aurora-notice aurora-notice-error ad-form-error', role: 'alert', hidden: true });
+      body.appendChild(error);
+
+      var draft = original ? null : loadDraft();
+      var draftDiscarded = false;
+      if (draft) {
+        var draftBox = make('div', { class: 'aurora-notice ad-form-draft', role: 'status' });
+        draftBox.appendChild(make('strong', { text: t('formsDraft') }));
+        draftBox.appendChild(make('div', { class: 'aurora-hint', text: t('formsDraftHint') }));
+        var restore = make('button', { type: 'button', class: 'aurora-btn', 'data-forms-action': 'restore-draft', text: t('formsRestoreDraft') });
+        var discard = make('button', { type: 'button', class: 'aurora-btn', 'data-forms-action': 'discard-draft', text: t('formsDiscardDraft') });
+        draftBox.appendChild(make('div', { class: 'ad-form-draft-actions' }, [restore, discard]));
+        body.appendChild(draftBox);
+        discard.addEventListener('click', function () {
+          draftDiscarded = true;
+          clearDraft();
+          body.removeChild(draftBox);
+        });
+        restore.addEventListener('click', function () {
+          var checked = normaliseConfig(draft.state, settings.defaultAction, settings);
+          if (!checked.ok) {
+            error.textContent = t(checked.error, checked.vars); error.hidden = false; return;
+          }
+          state = checked.value;
+          fillInputs();
+          draw();
+          body.removeChild(draftBox);
+          ed.notify(t('formsDraftRestored'), 'ok');
+        });
+      }
+
+      if (!original && settings.templates) {
+        var templateSelect = make('select', { class: 'ad-form-input', 'data-forms-field': 'template', 'aria-label': t('formsStartFrom') });
+        TEMPLATES.forEach(function (template) {
+          templateSelect.appendChild(make('option', { value: template.id, text: t(template.label) }));
+        });
+        var apply = make('button', { type: 'button', class: 'aurora-btn', 'data-forms-action': 'apply-template', text: t('formsApplyTemplate') });
+        body.appendChild(make('div', { class: 'ad-form-template' }, [
+          make('label', { text: t('formsStartFrom') }), templateSelect, apply
+        ]));
+        apply.addEventListener('click', function () {
+          var chosen = null;
+          TEMPLATES.some(function (template) { if (template.id === templateSelect.value) { chosen = template; return true; } return false; });
+          if (!chosen) return;
+          var elements = chosen.elements ? localiseElements(clone(chosen.elements), t) : defaultElements(t);
+          var checked = normaliseConfig(Object.assign({}, captureState(), {
+            submitLabel: chosen.submitLabelKey ? t(chosen.submitLabelKey) : chosen.submitLabel,
+            elements: elements
+          }), settings.defaultAction, settings);
+          if (!checked.ok) { error.textContent = t(checked.error, checked.vars); error.hidden = false; return; }
+          state = checked.value;
+          fillInputs();
+          draw();
+        });
+      }
+
+      var action = textInput('action', state.action || '', t('formsAction'), { inputmode: 'url' });
+      body.appendChild(fieldRow(t('formsAction'), action));
+      body.appendChild(make('div', { class: 'aurora-hint', text: t('formsActionHint') }));
+
+      var trust = make('div', { class: 'ad-form-trust' });
+      var trustText = make('div', { class: 'aurora-hint' });
+      var trustCheck = make('input', { type: 'checkbox', 'data-forms-field': 'trust' });
+      var trustLabel = make('label', { class: 'aurora-field-check' }, [trustCheck, make('span', { text: t('formsTrustConfirm') })]);
+      trust.appendChild(make('div', { class: 'ad-form-trust-title', text: t('formsTrustTitle') }));
+      trust.appendChild(trustText);
+      trust.appendChild(trustLabel);
+      body.appendChild(trust);
+
+      var method = make('select', { class: 'ad-form-input', 'data-forms-field': 'method', 'aria-label': t('formsMethod') }, [
+        make('option', { value: 'post', text: t('formsMethodPost'), selected: state.method !== 'get' }),
+        make('option', { value: 'get', text: t('formsMethodGet'), selected: state.method === 'get' })
+      ]);
+      body.appendChild(fieldRow(t('formsMethod'), method));
+
+      var target = make('select', { class: 'ad-form-input', 'data-forms-field': 'target', 'aria-label': t('formsTarget') }, [
+        make('option', { value: '_self', text: t('formsSameWindow'), selected: state.target !== '_blank' }),
+        make('option', { value: '_blank', text: t('formsNewWindow'), selected: state.target === '_blank' })
+      ]);
+      body.appendChild(fieldRow(t('formsTarget'), target));
+
+      var direction = make('select', { class: 'ad-form-input', 'data-forms-field': 'direction', 'aria-label': t('formsDirection') }, [
+        make('option', { value: '', text: t('formsDirInherit'), selected: !state.dir }),
+        make('option', { value: 'ltr', text: t('formsDirLtr'), selected: state.dir === 'ltr' }),
+        make('option', { value: 'rtl', text: t('formsDirRtl'), selected: state.dir === 'rtl' })
+      ]);
+      body.appendChild(fieldRow(t('formsDirection'), direction));
+
+      var privacy = make('select', { class: 'ad-form-input', 'data-forms-field': 'privacy', 'aria-label': t('formsPrivacy') }, [
+        make('option', { value: 'standard', text: t('formsPrivacyStandard'), selected: state.privacy !== 'strict' }),
+        make('option', { value: 'strict', text: t('formsPrivacyStrict'), selected: state.privacy === 'strict' })
+      ]);
+      body.appendChild(fieldRow(t('formsPrivacy'), privacy));
+      body.appendChild(make('div', { class: 'aurora-hint', text: t('formsPrivacyHint') }));
+
+      var formName = textInput('form-name', state.name || '', t('formsName'));
+      body.appendChild(fieldRow(t('formsName'), formName));
+      var submitLabel = textInput('submit-label', state.submitLabel || 'Send', t('formsSubmitLabel'));
+      body.appendChild(fieldRow(t('formsSubmitLabel'), submitLabel));
+
+      var list = make('div', { class: 'ad-form-elements', role: 'group', 'aria-label': t('formsElements') });
+      body.appendChild(make('h4', { class: 'ad-form-elements-title', text: t('formsElements') }));
+      body.appendChild(list);
+
+      var addType = make('select', { class: 'ad-form-input', 'data-forms-field': 'add-type', 'aria-label': t('formsAddType') });
+      allowed.forEach(function (choice) {
+        addType.appendChild(make('option', { value: choice.type, text: t(choice.label) }));
+      });
+      var add = make('button', { type: 'button', class: 'aurora-btn', 'data-forms-action': 'add-element', text: t('formsAdd') });
+      body.appendChild(make('div', { class: 'ad-form-add' }, [addType, add]));
+
+      function updateTrust() {
+        var info = actionInfo(action.value);
+        trust.hidden = !action.value.trim();
+        trustText.textContent = info.kind === 'external'
+          ? t('formsTrustExternal', { host: info.host })
+          : info.kind === 'internal' ? t('formsTrustInternal', { host: info.host }) : t('formsTrustEmpty');
+        trustLabel.hidden = info.kind !== 'external';
+        if (info.kind !== 'external') trustCheck.checked = false;
+        trust.classList.toggle('is-external', info.kind === 'external');
+      }
+      action.addEventListener('input', updateTrust);
+      updateTrust();
+      if (original) {
+        var originalInfo = actionInfo(state.action);
+        trustCheck.checked = originalInfo.kind === 'external';
+      }
+
+      function fillInputs() {
+        action.value = state.action || '';
+        method.value = state.method === 'get' ? 'get' : 'post';
+        target.value = state.target === '_blank' ? '_blank' : '_self';
+        direction.value = state.dir || '';
+        privacy.value = state.privacy === 'strict' ? 'strict' : 'standard';
+        formName.value = state.name || '';
+        submitLabel.value = state.submitLabel || 'Send';
+        updateTrust();
+      }
+
+      function draw() {
+        list.textContent = '';
+        if (!state.elements.length) {
+          list.appendChild(make('p', { class: 'aurora-hint', text: t('formsNoElements') }));
+        }
+        state.elements.forEach(function (item, index) {
+          var row = make('div', { class: 'ad-form-element-row' + (index === selected ? ' is-selected' : '') });
+          row.setAttribute('data-forms-element', String(index));
+          var main = make('button', { type: 'button', class: 'ad-form-element-main' }, [
+            make('span', { class: 'ad-form-element-type', text: typeLabel(item.type) }),
+            make('span', { class: 'ad-form-element-label', text: item.label || '—' })
+          ]);
+          if (conditionText(item)) {
+            main.appendChild(make('span', { class: 'ad-form-element-condition', text: t('formsConditional') + ': ' + conditionText(item) }));
+          }
+          main.addEventListener('click', function () { selected = index; draw(); });
+          row.appendChild(main);
+          var up = make('button', { type: 'button', class: 'aurora-btn ad-form-icon', text: '↑', title: t('formsMoveUp'), 'aria-label': t('formsMoveUp'), disabled: index === 0 });
+          var down = make('button', { type: 'button', class: 'aurora-btn ad-form-icon', text: '↓', title: t('formsMoveDown'), 'aria-label': t('formsMoveDown'), disabled: index === state.elements.length - 1 });
+          var edit = make('button', { type: 'button', class: 'aurora-btn ad-form-icon', text: '✎', title: t('formsEdit'), 'aria-label': t('formsEdit') });
+          var dup = make('button', { type: 'button', class: 'aurora-btn ad-form-icon', text: '⧉', title: t('formsDuplicate'), 'aria-label': t('formsDuplicate') });
+          var remove = make('button', { type: 'button', class: 'aurora-btn ad-form-icon', text: '×', title: t('formsRemove'), 'aria-label': t('formsRemove') });
+          up.addEventListener('click', function () {
+            var itemToMove = state.elements[index];
+            state.elements[index] = state.elements[index - 1];
+            state.elements[index - 1] = itemToMove;
+            selected = index - 1; draw();
+          });
+          down.addEventListener('click', function () {
+            var itemToMove = state.elements[index];
+            state.elements[index] = state.elements[index + 1];
+            state.elements[index + 1] = itemToMove;
+            selected = index + 1; draw();
+          });
+          edit.addEventListener('click', function () {
+            selected = index;
+            openElement(item, function (next) { if (next) { state.elements[index] = next; draw(); } });
+          });
+          dup.addEventListener('click', function () {
+            var copy = clone(item);
+            copy.name = '';
+            copy.label = copy.label + ' (copy)';
+            state.elements.splice(index + 1, 0, copy);
+            selected = index + 1; draw();
+          });
+          remove.addEventListener('click', function () {
+            state.elements.splice(index, 1);
+            if (selected >= state.elements.length) selected = Math.max(0, state.elements.length - 1);
+            draw();
+          });
+          row.appendChild(make('span', { class: 'ad-form-row-actions' }, [up, down, edit, dup, remove]));
+          list.appendChild(row);
+        });
+      }
+      draw();
+
+      add.addEventListener('click', function () {
+        var item = blankElement(addType.value);
+        item.label = addType.value === 'submit' ? t('formsSubmit') : typeLabel(addType.value);
+        item.options = addType.value === 'select' || addType.value === 'radio' ? ['Option 1', 'Option 2'] : [];
+        openElement(item, function (next) {
+          if (!next) return;
+          state.elements.push(next);
+          selected = state.elements.length - 1;
+          draw();
+        });
+      });
+
+      function captureState() {
+        state.action = action.value;
+        state.method = method.value;
+        state.target = target.value;
+        state.dir = direction.value;
+        state.privacy = privacy.value;
+        state.name = formName.value;
+        state.submitLabel = submitLabel.value;
+        return state;
+      }
+
+      function collect() {
+        captureState();
+        var checked = normaliseConfig(state, settings.defaultAction, settings);
+        if (!checked.ok) { error.textContent = t(checked.error, checked.vars); error.hidden = false; return null; }
+        return checked.value;
+      }
+
+      function commit() {
+        var value = collect();
+        if (!value) return;
+        var info = actionInfo(value.action);
+        if (info.kind === 'external' && !trustCheck.checked) {
+          error.textContent = t('formsTrustRequired'); error.hidden = false; trustCheck.focus(); return;
+        }
+        var html = renderForm(value);
+        if (original) {
+          var holder = document.createElement('div');
+          AuroraDocs.setHTML(holder, html);
+          var fresh = holder.firstChild;
+          if (!fresh) { error.textContent = t('formsNoForms'); error.hidden = false; return; }
+          ed._pushHistory();
+          original.parentNode.replaceChild(fresh, original);
+          var nextForm = fresh.querySelector('form');
+          applyConditions(nextForm);
+          ed.afterEdit();
+          ed.notify(t('formsUpdated'), 'ok');
+          api.setResult(nextForm);
+        } else {
+          ed._restoreRange();
+          var form = insertRendered(html);
+          if (!form) { error.textContent = t('formsNoForms'); error.hidden = false; return; }
+          clearDraft();
+          ed.notify(t('formsInserted'), 'ok');
+          api.setResult(form);
+        }
+        api.close();
+      }
+
+      if (!original) {
+        api.opts.onClose = function (result) {
+          if (!result && !draftDiscarded) { captureState(); saveDraft(state); }
+        };
+      }
+
+      var insert = make('button', { type: 'button', class: 'aurora-primary', 'data-forms-action': 'insert-form', text: t(original ? 'formsUpdate' : 'formsInsert') });
+      var cancel = make('button', { type: 'button', class: 'aurora-btn', text: t('formsCancel') });
+      api.foot.appendChild(make('div', { class: 'ad-form-modal-foot' }, [cancel, insert]));
+      cancel.addEventListener('click', api.close);
+      insert.addEventListener('click', commit);
+      setTimeout(function () { action.focus(); }, 0);
+    });
+
+    return { openElement: openElement };
+  }
+
+  window.AuroraFormsBuilder = { register: register };
 })(window.AuroraDocs);
 

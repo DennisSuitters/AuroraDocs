@@ -34,6 +34,17 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  * In the author-date style, three or more names in front of the year read as "Author et al."
  * so the citation stays short; two names keep the first family name.
  *
+ * Named reference styles: apa, mla, chicago and vancouver format both the citation and the
+ * reference list from the stored metadata (authors, year, title, journal, volume, number,
+ * pages, DOI, URL), and fall back to the source text when no metadata was imported. Authors
+ * with three or more names read as "Family et al." in the text; two keep both family names.
+ * A citation with no author falls back to its number so it still links to its list entry and
+ * never loses its source; Chicago prints n.d. when a source has no year.
+ *   apa:       (Lovelace, 1843) and (Lovelace, 1843, p. 12); list sorted by author then year.
+ *   mla:       (Lovelace) or (Lovelace 12) for a page locator; list sorted by author.
+ *   chicago:   (Lovelace 1843) and (Lovelace 1843, p. 12); list sorted by author then year.
+ *   vancouver: numbered in citation order, with a journal-style reference list.
+ *
  * Imported metadata is kept in localStorage under `auroradocs:citations:<document key>`
  * (the editor id when set, else the page path) in the versioned shape `{ v: 1, entries: ... }`.
  * The earlier flat object shape still loads. Loaded data is validated and capped, unknown versions
@@ -51,6 +62,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  *                           year in brackets, so "Notes on the Engine (1843)" is not read
  *                           as "(Engine 1843)" and keeps its number. A BibTeX entry is
  *                           written in that shape, so a pasted entry always has an author.
+ *                           'apa', 'mla', 'chicago' and 'vancouver' format citations and
+ *                           references in those styles from the imported metadata, or from
+ *                           the source text when no metadata exists. See `styles()`.
  *
  * Public API (editor.getPlugin('citations')):
  *   parse(text)              a DOI, a URL or one BibTeX entry as { source }, else { error: true }
@@ -64,6 +78,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  *   exportBibTeX()           the cited sources as BibTeX text
  *   exportRIS()              the cited sources as RIS text
  *   clearSavedMetadata()     removes saved and in-memory metadata; returns the entry count cleared
+ *   styles()                 the supported style names: numbered, author-date, apa, mla,
+ *                            chicago, vancouver
  *   rebuild()                rebuilds numbering and the reference list
  */
 (function (AuroraDocs) {
@@ -87,6 +103,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       citationPasteUse: 'Use this source',
       citationParseFailed: 'This is not a DOI, a web address or one BibTeX entry.',
       citationDateLabel: '{author} {year}',
+      citationAuthorLabel: '{author}',
       citationLocator: 'Locator (optional)',
       citationLocatorHint: 'For example p. 12 or chapter 3',
       citationImportAll: 'Import all sources',
@@ -124,6 +141,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       citationPasteUse: 'Diese Quelle übernehmen',
       citationParseFailed: 'Das ist keine DOI, keine Webadresse und kein BibTeX-Eintrag.',
       citationDateLabel: '{author} {year}',
+      citationAuthorLabel: '{author}',
       citationLocator: 'Fundstelle (optional)',
       citationLocatorHint: 'Zum Beispiel S. 12 oder Kapitel 3',
       citationImportAll: 'Alle Quellen importieren',
@@ -157,6 +175,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
   // Extra metadata fields kept in a small bounded list, so an imported record can export
   // the same useful fields without turning localStorage into an unbounded document store.
   var EXTRA_FIELDS = ['volume', 'number', 'pages', 'publisher', 'edition', 'address', 'note'];
+  var CITATION_STYLES = ['numbered', 'author-date', 'apa', 'mla', 'chicago', 'vancouver'];
 
 
 
@@ -660,11 +679,11 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         return names > 2 ? name + ' et al.' : name;
       }
 
-      /** The text of the locator span, without the leading comma and the closing bracket. */
-      function locatorOf(span, dated) {
+      /** The text of the locator span, without the leading comma and a closing bracket left by a bracketed style. */
+      function locatorOf(span, bracketed) {
         if (!span) return '';
         var text = String(span.textContent || '').replace(/^,\s*/, '').trim();
-        if (dated && text.charAt(text.length - 1) === ')') text = text.slice(0, -1).trim();
+        if (bracketed && text.charAt(text.length - 1) === ')') text = text.slice(0, -1).trim();
         return text;
       }
 
@@ -693,11 +712,216 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         return list;
       }
 
+      /** The configured style, or 'numbered' for an unknown name. */
+      function styleName() {
+        return CITATION_STYLES.indexOf(cfg.style) >= 0 ? cfg.style : 'numbered';
+      }
+
+      /** "Family, Given" or "Given Family" as { family, given }, or null for an empty value. */
+      function splitName(raw) {
+        var s = clean(raw).replace(/[{}]/g, '');
+        if (!s) return null;
+        var at = s.indexOf(',');
+        if (at >= 0) {
+          var family = s.slice(0, at).trim();
+          var given = s.slice(at + 1).trim();
+          return family ? { family: family, given: given } : null;
+        }
+        var words = s.split(/\s+/);
+        if (words.length === 1) return { family: words[0], given: '' };
+        return { family: words[words.length - 1], given: words.slice(0, -1).join(' ') };
+      }
+
+      /** The names behind a source: stored metadata first, then the source text itself. */
+      function entryAuthors(entry, rec, parts) {
+        var list = [];
+        (rec && rec.authors ? rec.authors : []).forEach(function (name) {
+          var person = splitName(name);
+          if (person) list.push(person);
+        });
+        if (!list.length && parts && parts.author) {
+          parts.author.split(/\s+and\s+/i).forEach(function (name) {
+            var person = splitName(name);
+            if (person) list.push(person);
+          });
+        }
+        if (!list.length) {
+          var family = String(entry.author || '').replace(/\s+et al\.$/i, '').trim();
+          if (family) list.push({ family: family, given: '' });
+        }
+        return list;
+      }
+
+      /** Initials of a given name: "Ada Augusta" -> "A. A." or "AA". */
+      function initials(given, compact) {
+        var letters = String(given || '').split(/[\s.\-]+/).filter(Boolean).map(function (part) {
+          return part.charAt(0).toUpperCase();
+        });
+        return compact ? letters.join('') : letters.map(function (c) { return c + '.'; }).join(' ');
+      }
+
+      /** APA author list: "Lovelace, A., & Babbage, C." */
+      function apaAuthors(authors) {
+        var names = authors.map(function (person) {
+          return person.family + (person.given ? ', ' + initials(person.given) : '');
+        });
+        if (names.length < 2) return names[0] || '';
+        if (names.length === 2) return names[0] + ', & ' + names[1];
+        return names.slice(0, -1).join(', ') + ', & ' + names[names.length - 1];
+      }
+
+      /** MLA and Chicago author list: first name family-first, the rest given-first. */
+      function firstLastAuthors(authors) {
+        var names = authors.map(function (person, i) {
+          var givenFirst = person.given ? person.given + ' ' + person.family : person.family;
+          var familyFirst = person.given ? person.family + ', ' + person.given : person.family;
+          return i === 0 ? familyFirst : givenFirst;
+        });
+        if (names.length < 2) return names[0] || '';
+        if (names.length === 2) return names[0] + ', and ' + names[1];
+        return names.slice(0, -1).join(', ') + ', and ' + names[names.length - 1];
+      }
+
+      /** Vancouver author list: "Lovelace A, Babbage C". */
+      function vancouverAuthors(authors) {
+        return authors.map(function (person) {
+          return person.family + (person.given ? ' ' + initials(person.given, true) : '');
+        }).join(', ');
+      }
+
+      /** The short author shown inside a named-style citation. */
+      function shortAuthor(authors) {
+        if (!authors.length) return '';
+        if (authors.length === 1) return authors[0].family;
+        if (authors.length === 2) return authors[0].family + ' & ' + authors[1].family;
+        return authors[0].family + ' et al.';
+      }
+
+      function endSentence(value) {
+        var s = String(value || '').trim();
+        if (!s) return '';
+        return /[.!?]$/.test(s) ? s : s + '.';
+      }
+
+      function quotedTitle(value) {
+        var s = String(value || '').trim();
+        if (!s) return '';
+        return '“' + (/[.!?]$/.test(s) ? s : s + '.') + '”';
+      }
+
+      function sourceLink(info) {
+        if (info.doi) return /^https?:\/\//i.test(info.doi) ? info.doi : 'https://doi.org/' + info.doi;
+        return info.url || '';
+      }
+
+      /** Full metadata for a cited source, as the named reference styles need it. */
+      function entryInfo(entry) {
+        var rec = recordOf(entry);
+        var parts = sourceParts(entry.text);
+        var extras = rec.extras && typeof rec.extras === 'object' ? rec.extras : {};
+        return {
+          source: entry.text,
+          authors: entryAuthors(entry, rec, parts),
+          year: rec.year || entry.year || '',
+          title: rec.title || parts.title || entry.text,
+          journal: rec.journal || '',
+          doi: rec.doi || '',
+          url: rec.url || '',
+          extras: extras
+        };
+      }
+
+      function apaReference(info) {
+        var out = '';
+        var authors = apaAuthors(info.authors);
+        if (authors) out += endSentence(authors) + ' ';
+        out += '(' + (info.year || 'n.d.') + ').';
+        if (info.title) out += ' ' + endSentence(info.title);
+        if (info.journal) {
+          var journal = info.journal;
+          if (info.extras.volume) journal += ', ' + info.extras.volume;
+          if (info.extras.number) journal += '(' + info.extras.number + ')';
+          if (info.extras.pages) journal += ', ' + info.extras.pages;
+          out += ' ' + endSentence(journal);
+        } else if (info.extras.publisher) {
+          out += ' ' + endSentence(info.extras.publisher);
+        }
+        var link = sourceLink(info);
+        if (link) out += ' ' + link;
+        return out.trim();
+      }
+
+      function mlaReference(info) {
+        var out = '';
+        var authors = firstLastAuthors(info.authors);
+        if (authors) out += endSentence(authors);
+        if (info.title) out += (out ? ' ' : '') + quotedTitle(info.title);
+        var tail = [];
+        if (info.journal) tail.push(info.journal);
+        if (info.extras.volume) tail.push('vol. ' + info.extras.volume);
+        if (info.extras.number) tail.push('no. ' + info.extras.number);
+        if (info.year) tail.push(info.year);
+        if (info.extras.pages) tail.push((/-/.test(info.extras.pages) ? 'pp. ' : 'p. ') + info.extras.pages);
+        if (tail.length) out += ' ' + endSentence(tail.join(', '));
+        var link = sourceLink(info);
+        if (link) out += ' ' + link;
+        return out.trim();
+      }
+
+      function chicagoReference(info) {
+        var out = '';
+        var authors = firstLastAuthors(info.authors);
+        if (authors) out += endSentence(authors);
+        out += (out ? ' ' : '') + (info.year || 'n.d.') + '.';
+        if (info.title) out += ' ' + quotedTitle(info.title);
+        if (info.journal) {
+          var journal = info.journal;
+          if (info.extras.volume) journal += ' ' + info.extras.volume;
+          if (info.extras.number) journal += ' (' + info.extras.number + ')';
+          if (info.extras.pages) journal += ': ' + info.extras.pages;
+          out += ' ' + endSentence(journal);
+        }
+        var link = sourceLink(info);
+        if (link) out += ' ' + link;
+        return out.trim();
+      }
+
+      function vancouverReference(info) {
+        var out = '';
+        var authors = vancouverAuthors(info.authors);
+        if (authors) out += endSentence(authors);
+        if (info.title) out += (out ? ' ' : '') + endSentence(info.title);
+        if (info.journal) {
+          var journal = endSentence(info.journal);
+          var detail = info.year || '';
+          if (info.extras.volume) detail += (detail ? ';' : '') + info.extras.volume;
+          if (info.extras.number) detail += '(' + info.extras.number + ')';
+          if (info.extras.pages) detail += ':' + info.extras.pages;
+          if (detail) journal += ' ' + detail + '.';
+          out += ' ' + journal;
+        } else if (info.year) {
+          out += ' ' + info.year + '.';
+        }
+        var link = sourceLink(info);
+        if (link) out += ' ' + link;
+        return out.trim();
+      }
+
+      /** The text of one list entry: the source itself for the two original styles. */
+      function referenceText(entry, style, info) {
+        if (style === 'apa') return apaReference(info);
+        if (style === 'mla') return mlaReference(info);
+        if (style === 'chicago') return chicagoReference(info);
+        if (style === 'vancouver') return vancouverReference(info);
+        return entry.text;
+      }
+
       /** Renumbers the citations and rebuilds the reference list from them. */
       function rebuild() {
         var list = refs();
         var byText = {};
         var entries = [];
+        var style = styleName();
         list.forEach(function (a) {
           var text = clean(a.getAttribute('title'));
           if (!text) text = t('citationSource');
@@ -707,10 +931,14 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             entries.push({ text: text, author: authorOf(text), year: yearOf(text) });
           }
         });
-        // The list order: first citation, or author then year in the author-date style. A
-        // source without an author or a year keeps its place at the end.
+        // Metadata is only needed by the four named styles; numbered and author-date keep the
+        // exact list text and order they always had.
+        var named = style !== 'numbered' && style !== 'author-date';
+        if (named) entries.forEach(function (entry) { entry.info = entryInfo(entry); });
+        // The list order: first citation, double style author/year, or a named style's order. A
+        // source without an author keeps its place at the end.
         var order = entries.map(function (entry, i) { return i; });
-        var authorDate = cfg.style === 'author-date';
+        var authorDate = style === 'author-date';
         if (authorDate) {
           order.sort(function (i, j) {
             var a = entries[i], b = entries[j];
@@ -722,6 +950,18 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             if (a.year !== b.year) return a.year < b.year ? -1 : 1;
             return i - j;
           });
+        } else if (style === 'apa' || style === 'mla' || style === 'chicago') {
+          order.sort(function (i, j) {
+            var a = entries[i], b = entries[j];
+            var an = a.info.authors.length > 0, bn = b.info.authors.length > 0;
+            if (an !== bn) return an ? -1 : 1;
+            var ak = an ? a.info.authors[0].family.toLowerCase() : String(a.info.title || a.text).toLowerCase();
+            var bk = bn ? b.info.authors[0].family.toLowerCase() : String(b.info.title || b.text).toLowerCase();
+            if (ak !== bk) return ak < bk ? -1 : 1;
+            var ay = a.info.year || '', by = b.info.year || '';
+            if (ay !== by) return ay < by ? -1 : 1;
+            return i - j;
+          });
         }
         var idOf = {};
         order.forEach(function (idx, pos) { idOf[entries[idx].text] = pos + 1; });
@@ -729,22 +969,75 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           var text = a.getAttribute('title') || t('citationSource');
           var entry = entries[byText[text]];
           var n = idOf[text] || (byText[text] + 1);
-          var dated = authorDate && entry && entry.author && entry.year;
-          // The locator lives in its own span, after the link; in author-date the link carries
-          // the opening bracket and the span closes it, so the place sits inside the brackets.
+          // The locator lives in its own span, after the link; a bracketed style leaves the
+          // closing bracket to the span, so the place sits inside the brackets. A saved citation
+          // from a bracketed style keeps that bracket until this pass removes it.
           var span = locatorSpan(a);
-          var loc = locatorOf(span, !!dated);
-          a.textContent = dated
-            ? '(' + entry.author + ' ' + entry.year + (loc ? '' : ')')
-            : String(n);
+          var bracketed = /^\(/.test(String(a.textContent || '').trim());
+          var linkText = String(n);
+          var spanText = '';
+          var label = t('citationLabel', { n: n });
+          var loc;
+          if (style === 'numbered' || style === 'vancouver') {
+            loc = locatorOf(span, bracketed);
+            if (loc) spanText = ', ' + loc;
+          } else if (style === 'author-date') {
+            var dated = !!(entry && entry.author && entry.year);
+            loc = locatorOf(span, bracketed);
+            if (dated) {
+              linkText = '(' + entry.author + ' ' + entry.year + (loc ? '' : ')');
+              if (loc) spanText = ', ' + loc + ')';
+              label = t('citationDateLabel', { author: entry.author, year: entry.year });
+            } else if (loc) spanText = ', ' + loc;
+          } else {
+            var info = entry.info;
+            var short = shortAuthor(info.authors);
+            loc = locatorOf(span, bracketed);
+            if (style === 'apa') {
+              if (short && info.year) {
+                linkText = '(' + short + ', ' + info.year + (loc ? '' : ')');
+                if (loc) spanText = ', ' + loc + ')';
+                label = t('citationDateLabel', { author: short, year: info.year });
+              } else {
+                linkText = String(n);
+                if (loc) spanText = ', ' + loc;
+              }
+            } else if (style === 'mla') {
+              if (short) {
+                if (loc) {
+                  var page = /^(?:pp?\.?\s*)?(\d+(?:\s*[-–]\s*\d+)?)$/i.exec(loc);
+                  linkText = '(' + short;
+                  spanText = page ? ' ' + page[1] + ')' : ', ' + loc + ')';
+                } else {
+                  linkText = '(' + short + ')';
+                }
+                label = info.year
+                  ? t('citationDateLabel', { author: short, year: info.year })
+                  : t('citationAuthorLabel', { author: short });
+              } else {
+                linkText = String(n);
+                if (loc) spanText = ', ' + loc;
+              }
+            } else {
+              // chicago: author-date in the text, with the place after the year.
+              if (short) {
+                var year = info.year || 'n.d.';
+                linkText = '(' + short + ' ' + year + (loc ? '' : ')');
+                if (loc) spanText = ', ' + loc + ')';
+                label = t('citationDateLabel', { author: short, year: year });
+              } else {
+                linkText = String(n);
+                if (loc) spanText = ', ' + loc;
+              }
+            }
+          }
+          a.textContent = linkText;
           if (span) {
-            if (!loc) span.parentNode.removeChild(span);
-            else span.textContent = dated ? ', ' + loc + ')' : ', ' + loc;
+            if (!spanText) span.parentNode.removeChild(span);
+            else span.textContent = spanText;
           }
           a.setAttribute('href', '#ad-ref-' + n);
-          a.setAttribute('aria-label', dated
-            ? t('citationDateLabel', { author: entry.author, year: entry.year })
-            : t('citationLabel', { n: n }));
+          a.setAttribute('aria-label', label);
         });
         var old = ed.editable.querySelector('div.ad-refs');
         if (old) old.parentNode.removeChild(old);
@@ -755,9 +1048,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         h.textContent = heading;
         var ol = document.createElement('ol');
         order.forEach(function (idx, pos) {
+          var entry = entries[idx];
           var li = document.createElement('li');
           li.id = 'ad-ref-' + (pos + 1);
-          li.textContent = entries[idx].text;
+          li.textContent = referenceText(entry, style, entry.info);
           ol.appendChild(li);
         });
         box.appendChild(h);
@@ -1080,6 +1374,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         exportBibTeX: exportBibTeX,
         exportRIS: exportRIS,
         clearSavedMetadata: clearSavedMetadata,
+        styles: function () { return CITATION_STYLES.slice(); },
         rebuild: rebuild
       };
     }

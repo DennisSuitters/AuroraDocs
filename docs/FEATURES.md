@@ -82,6 +82,9 @@ The ribbon adds large labelled buttons, group captions and contextual Table, Ima
 - Print and page-aware print preview/PDF, with page size, margins, headers, footers and page numbers.
 - Sanitised read-only rendering of saved HTML without editor chrome.
 - HTML pretty-printing through `getHTML(true)`.
+- Section numbering and "Section 2.1" references through the `section-numbers` plugin.
+- Table of contents blocks whose entries show printed page numbers through the `toc` plugin.
+- Citation styles: numbered, author-date, APA, MLA, Chicago and Vancouver through the `citations` plugin.
 
 ## Reviewing and collaboration
 

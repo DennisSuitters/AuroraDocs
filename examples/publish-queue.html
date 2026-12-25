@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – Publish queue</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<link rel="stylesheet" href="options.css">
+</head>
+<body class="ao-page">
+<main>
+<h1>Publish queue</h1>
+<p>The <code>publish-queue</code> plugin lists the scheduled documents a host's job acts on, shows
+which entries are due, and can tell one endpoint about them. It never publishes or changes the
+document.</p>
+<p>This page reads the committed sample index in
+<code>plugins/publish-queue/content/index.json</code>. The index has one overdue entry and several
+future entries, so no notice endpoint is set here. The plugin accepts its settings as
+<code>pluginOptions.publishQueue</code>; this page passes the same object as the plugin's own
+options under its manifest name.</p>
+
+<h2>Editor</h2>
+<div id="editor"></div>
+
+<h2>Try it</h2>
+<div class="panel">
+  <div class="row">
+    <button type="button" id="list" class="primary">Read the index</button>
+    <button type="button" id="due">List due entries</button>
+    <button type="button" id="refresh">Refresh</button>
+    <button type="button" id="notify">Notify endpoint</button>
+  </div>
+  <div class="log" id="log" role="status" aria-live="polite">Ready. Read the index to list its rows.</div>
+</div>
+
+<h2 id="setup">Code</h2>
+<pre><code>AuroraDocs.create('#editor', {
+  lang: 'en',
+  iconPath: '../icons/',
+  langPath: '../lang/',
+  placement: 'top',
+  plugins: ['publish-queue'],
+  pluginOptions: { 'publish-queue': { index: '../plugins/publish-queue/content/index.json' } },
+  initialContent: '&lt;h2&gt;Publishing calendar&lt;/h2&gt;&lt;p&gt;The publish queue reads the committed sample index. Nothing is published here.&lt;/p&gt;'
+}).then(function (editor) {
+  var queue = editor.getPlugin('publish-queue');
+  queue.list();                        // [{ id, title, publishAt, status, url? }] or null when the read fails
+  queue.due();                         // the entries that are due now
+  queue.refresh();                     // re-read the index and resolve with the rows
+  queue.notify();                      // POST the due entries; resolves false when no endpoint is set
+});</code></pre>
+<section class="ao-options" aria-labelledby="ao-options-publish-queue-html">
+  <h2 id="ao-options-publish-queue-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>plugins</code></td><td><code>[]</code></td><td><code>['publish-queue']</code></td><td>The plugins loaded into this editor.</td></tr>
+      <tr><td><code>initialContent</code></td><td><code>null</code></td><td>A heading and a short paragraph</td><td>Starting HTML.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+      <tr><td><code>lang</code></td><td><code>'en'</code></td><td><code>'en'</code></td><td>Language file.</td></tr>
+      <tr><td><code>placement</code></td><td><code>'top'</code></td><td><code>'top'</code></td><td>Toolbar position.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Plugin options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>'publish-queue'.index</code></td><td><code>'plugins/publish-queue/content/index.json'</code></td><td><code>'../plugins/publish-queue/content/index.json'</code></td><td>The scheduled-page index this page reads. The plugin documents it as <code>pluginOptions.publishQueue.index</code>.</td></tr>
+      <tr><td><code>'publish-queue'.endpoint</code></td><td><code>''</code></td><td>—</td><td>URL that receives the due list. Empty sends no notice.</td></tr>
+      <tr><td><code>'publish-queue'.timeZone</code></td><td><code>''</code></td><td>—</td><td>An IANA time zone name for the times the dialog shows.</td></tr>
+      <tr><td><code>'publish-queue'.refreshMs</code></td><td><code>0</code></td><td>—</td><td>Re-read the index while the dialog is open; 0 is off.</td></tr>
+      <tr><td><code>'publish-queue'.staleMs</code></td><td>5 minutes</td><td>—</td><td>When the dialog calls its read old.</td></tr>
+      <tr><td><code>'publish-queue'.maxRows</code></td><td><code>1000</code></td><td>—</td><td>Rows kept per group.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Functions used on this page</caption>
+    <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>list()</code></td><td>Resolves with the index rows, or <code>null</code> when the read fails.</td></tr>
+      <tr><td><code>due(now?)</code></td><td>Resolves with the entries due at that time (default: now).</td></tr>
+      <tr><td><code>refresh()</code></td><td>Re-reads the index and resolves with the rows or <code>null</code>.</td></tr>
+      <tr><td><code>notify()</code></td><td>Posts the due list to the endpoint; resolves <code>false</code> when none is set.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../plugins/content-index/aurora-content-index.js"></script>
+<script src="../plugins/publish-queue/aurora-publish-queue.js"></script>
+<script>
+  var log = document.getElementById('log');
+  function say(msg) { log.textContent = msg; }
+  function rowsText(items) {
+    return items.map(function (item) {
+      return item.id + ' — ' + item.title + ' (' + item.publishAt + ', ' + (item.status || 'scheduled') + ')';
+    }).join('\n');
+  }
+  AuroraDocs.create('#editor', {
+    lang: 'en',
+    iconPath: '../icons/',
+    langPath: '../lang/',
+    placement: 'top',
+    plugins: ['publish-queue'],
+    pluginOptions: { 'publish-queue': { index: '../plugins/publish-queue/content/index.json' } },
+    initialContent: '<h2>Publishing calendar</h2><p>The publish queue reads the committed sample index. Nothing is published here.</p>'
+  }).then(function (editor) {
+    window.editor = editor;
+    var api = editor.getPlugin('publish-queue');
+    document.getElementById('list').addEventListener('click', function () {
+      api.list().then(function (items) {
+        say(items ? 'list(): ' + items.length + ' row(s)\n' + rowsText(items) : 'list() resolved null: the index could not be read.');
+      });
+    });
+    document.getElementById('due').addEventListener('click', function () {
+      api.due().then(function (items) {
+        say(items ? 'due(): ' + items.length + ' entr' + (items.length === 1 ? 'y' : 'ies') + '\n' + rowsText(items) : 'due() resolved null: the index could not be read.');
+      });
+    });
+    document.getElementById('refresh').addEventListener('click', function () {
+      api.refresh().then(function (items) {
+        say(items ? 'refresh(): ' + items.length + ' row(s) read again.' : 'refresh() resolved null: the index could not be read.');
+      });
+    });
+    document.getElementById('notify').addEventListener('click', function () {
+      api.notify().then(function (sent) {
+        say(sent ? 'notify() posted the due list.' : 'notify() resolved false: no endpoint is set.');
+      });
+    });
+    say('Ready. Read the index to list its rows.');
+  });
+</script>
+</body>
+</html>

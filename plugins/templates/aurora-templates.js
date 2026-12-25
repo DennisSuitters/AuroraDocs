@@ -1402,16 +1402,8 @@
     return s ? s.charAt(0).toUpperCase() + s.slice(1) : name;
   }
 
-  /** Small element builder, the same shape as the core's. */
+  /** The core's element builder; the export chunk receives it as `make`. */
   function make(tag, attrs, children) {
-    var n = document.createElement(tag);
-    if (attrs) Object.keys(attrs).forEach(function (k) {
-      if (k === 'text') n.textContent = attrs[k];
-      else if (k === 'class') n.className = attrs[k];
-      else if (k === 'hidden') { if (attrs[k]) n.hidden = true; }
-      else n.setAttribute(k, attrs[k]);
-    });
-    (children || []).forEach(function (c) { if (c) n.appendChild(c); });
-    return n;
+    return AuroraDocs.make(tag, attrs, children);
   }
 })(window.AuroraDocs);

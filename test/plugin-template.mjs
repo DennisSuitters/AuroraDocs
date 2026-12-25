@@ -19,7 +19,10 @@ const check = (name, pass, detail) => {
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { runScripts: 'outside-only' });
 let registered = null;
-dom.window.AuroraDocs = { registerPlugin: (plugin) => { registered = plugin; } };
+dom.window.AuroraDocs = {
+  registerPlugin: (plugin) => { registered = plugin; },
+  escapeText: (value) => String(value).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+};
 dom.window.eval(fs.readFileSync(TEMPLATE, 'utf8'));
 
 check('the skeleton registers one plugin', Boolean(registered));

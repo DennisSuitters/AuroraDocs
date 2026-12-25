@@ -69,9 +69,12 @@ try {
   f.on('pageerror', e => ferrs.push(e.message));
   writePage('/dist/auroradocs.full.min.js');
   await f.goto(BASE + '/_build-variants-test.html', { waitUntil: 'load' });
-  const registered = await f.evaluate((names) => names.filter(n => !!AuroraDocs.getPlugin(n)), manifest.plugins.map(p => p.name));
-  check('full: every plugin in the manifest is registered', registered.length === manifest.plugins.length,
-    registered.length + '/' + manifest.plugins.length);
+  const bundledNames = manifest.plugins.map(p => p.name).filter(n => n !== 'example');
+  const registered = await f.evaluate((names) => names.filter(n => !!AuroraDocs.getPlugin(n)), bundledNames);
+  check('full: every plugin in the manifest except example is registered', registered.length === bundledNames.length,
+    registered.length + '/' + bundledNames.length);
+  const demoBundled = await f.evaluate(() => !!AuroraDocs.getPlugin('example'));
+  check('full: the example API-demo plugin is left out', demoBundled === false, String(demoBundled));
   const full = await f.evaluate(async () => {
     // Idle prefetch warms the commands the bar does not draw, table actions included, and can land
     // before this assertion runs under load; the start-up check below is about the eager path only.

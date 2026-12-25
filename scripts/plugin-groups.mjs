@@ -14,8 +14,8 @@ export const GROUPS = [
     name: 'Structure and review',
     about: 'Navigate, outline and annotate the document.',
     plugins: ['toc', 'outline', 'blocks', 'comments', 'track-changes', 'revisions',
-      'version-compare', 'cross-references', 'citations', 'document-index', 'table-of-figures',
-      'table-of-authorities'],
+      'version-compare', 'cross-references', 'section-numbers', 'citations', 'document-index',
+      'table-of-figures', 'table-of-authorities'],
   },
   {
     name: 'Links and quality',

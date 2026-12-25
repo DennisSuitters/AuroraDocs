@@ -41,8 +41,8 @@
 
   function bytes(text) { return enc.encode(text); }
   function textOf(b) { return dec.decode(b); }
-  function escapeHtml(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function escapeXml(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function escapeHtml(s) { return AuroraDocs.escapeText(s); }
+  function escapeXml(s) { return AuroraDocs.escapeText(s); }
 
   /* ---------- ZIP (stored write, stored/deflate read) ---------- */
 

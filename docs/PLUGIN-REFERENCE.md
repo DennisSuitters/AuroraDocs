@@ -47,7 +47,7 @@ The Blocks picker is the `snippets` plugin, not the `blocks` plugin: its source 
 | `slug-history` | `plugins/slug-history/aurora-slug-history.js` | `content-index` | — |
 | `translations` | `plugins/translations/aurora-translations.js` | `content-index` | — |
 | `relations` | `plugins/relations/aurora-relations.js` | `content-index` | — |
-| `publish-queue` | `plugins/publish-queue/aurora-publish-queue.js` | `content-index` | — |
+| `publish-queue` | `plugins/publish-queue/aurora-publish-queue.js` | `content-index` | `publish-queue` |
 | `preview` | `plugins/preview/aurora-preview.js` | `content-index` | — |
 | `media-files` | `plugins/media-files/aurora-media-files.js` | `content-index` | — |
 | `sitemap` | `plugins/sitemap/aurora-sitemap.js` | `content-index` | — |
@@ -77,15 +77,16 @@ The Blocks picker is the `snippets` plugin, not the `blocks` plugin: its source 
 | `math` | `plugins/math/aurora-math.js` | — | — |
 | `link-check` | `plugins/link-check/aurora-link-check.js` | `content-index` | `markdown-reference-de`, `new-features` |
 | `a11y-check` | `plugins/a11y-check/aurora-a11y-check.js` | — | `markdown-reference-de`, `new-features` |
-| `forms` | `plugins/forms/aurora-forms.js` | `forms-runtime` | — |
+| `forms` | `plugins/forms/aurora-forms.js` | `forms-runtime` | `forms` |
 | `forms-runtime` | `plugins/forms-runtime/aurora-forms-runtime.js` | — | — |
 | `content-index` | `plugins/content-index/aurora-content-index.js` | — | — |
 | `direction` | `plugins/direction/aurora-direction.js` | — | `markdown-reference-de`, `new-features` |
 | `google-fonts` | `plugins/google-fonts/aurora-google-fonts.js` | — | `google-fonts`, `markdown-reference-de` |
-| `version-compare` | `plugins/version-compare/aurora-version-compare.js` | — | — |
-| `cross-references` | `plugins/cross-references/aurora-cross-references.js` | — | — |
-| `citations` | `plugins/citations/aurora-citations.js` | — | — |
-| `merge-fields` | `plugins/merge-fields/aurora-merge-fields.js` | — | — |
+| `version-compare` | `plugins/version-compare/aurora-version-compare.js` | — | `version-compare` |
+| `cross-references` | `plugins/cross-references/aurora-cross-references.js` | — | `cross-references` |
+| `section-numbers` | `plugins/section-numbers/aurora-section-numbers.js` | — | — |
+| `citations` | `plugins/citations/aurora-citations.js` | — | `citations` |
+| `merge-fields` | `plugins/merge-fields/aurora-merge-fields.js` | — | `merge-fields` |
 | `ebook-export` | `plugins/ebook-export/aurora-ebook-export.js` | — | — |
 | `callouts` | `plugins/callouts/aurora-callouts.js` | — | — |
 | `collapsible` | `plugins/collapsible/aurora-collapsible.js` | — | — |
@@ -94,7 +95,7 @@ The Blocks picker is the `snippets` plugin, not the `blocks` plugin: its source 
 | `lorem-ipsum` | `plugins/lorem-ipsum/aurora-lorem-ipsum.js` | — | — |
 | `code-highlight` | `plugins/code-highlight/aurora-code-highlight.js` | — | — |
 | `document-properties` | `plugins/document-properties/aurora-document-properties.js` | — | — |
-| `style-check` | `plugins/style-check/aurora-style-check.js` | — | — |
+| `style-check` | `plugins/style-check/aurora-style-check.js` | — | `style-check` |
 | `special-chars` | `plugins/special-chars/aurora-special-chars.js` | — | `dialogs` |
 | `tabs` | `plugins/tabs/aurora-tabs.js` | — | `dialogs` |
 | `document-index` | `plugins/document-index/aurora-document-index.js` | — | `dialogs` |
@@ -107,10 +108,10 @@ The Blocks picker is the `snippets` plugin, not the `blocks` plugin: its source 
 | `timeline` | `plugins/timeline/aurora-timeline.js` | — | — |
 | `reading-time` | `plugins/reading-time/aurora-reading-time.js` | — | — |
 | `text-to-speech` | `plugins/text-to-speech/aurora-text-to-speech.js` | — | — |
-| `sign-off` | `plugins/sign-off/aurora-sign-off.js` | — | — |
+| `sign-off` | `plugins/sign-off/aurora-sign-off.js` | — | `sign-off` |
 | `table-of-authorities` | `plugins/table-of-authorities/aurora-table-of-authorities.js` | — | — |
 | `dictation` | `plugins/dictation/aurora-dictation.js` | — | — |
-| `data-table` | `plugins/data-table/aurora-data-table.js` | — | — |
+| `data-table` | `plugins/data-table/aurora-data-table.js` | — | `data-table` |
 | `image-annotate` | `plugins/image-annotate/aurora-image-annotate.js` | — | — |
 | `audio-note` | `plugins/audio-note/aurora-audio-note.js` | — | — |
 
@@ -218,6 +219,12 @@ Methods: `greet()` inserts the greeting, `blockCount()` returns the number of to
   shipped as a plugin. The [plugin guide](PLUGINS.md) covers the folder contract, the content
   folders, the packaging subpaths and the checks that keep them honest; each plugin's generated page
   links the API section for its own options.
+
+Use the core helpers instead of copies: `AuroraDocs.make(tag, attrs, children)` builds a DOM
+  element, `AuroraDocs.escapeText(text)` escapes text and an attribute value, and
+  `AuroraDocs.dialog.escape(text)` adds the apostrophe escape used in dialog markup.
+  `test/plugin-helpers.mjs` fails when a shipped plugin carries its own copy; `markdown-core` is the
+  one module that keeps its own escape because it also runs in Node without the editor.
 
 The [shipped plugin table](#shipped-plugins) names every plugin and the example that demonstrates
   it. The larger ones are `office-paste` (Word, Google Docs and LibreOffice HTML), `templates`
@@ -682,6 +689,19 @@ Options: `minLevel` (default 1), `maxLevel` (default 3), `numbered` (default fal
   plugin API: `entries()` returns `[{ level, text, id, number }]`, and `refresh()` recomputes the
   list.
 
+**Inserted contents block.** The **Insert table of contents** command (`insertToc`) inserts a
+  contents block into the document: `<div class="ad-toc"><h2 class="ad-toc-title">Contents</h2>
+  <ol class="ad-toc-list">` with one `<li><a href="#id">Title</a><span class="ad-toc-page"></span>
+  </li>` entry per heading in the range. The list follows the document: adding, renaming or moving a
+  heading updates the entries, and each link points at the heading's `id`. `api.insert()` inserts
+  the block and `api.remove()` removes every contents block.
+
+**Page numbers in print.** In print and print preview, the core page pager fills each
+  `.ad-toc-page` span with the number of the page the heading lands on. The number uses the same
+  start value as the page footer (`pageNumberStart` in `print-layout`), and the editor document
+  itself keeps empty spans until it is printed. A document with a contents block uses the page
+  pager even without a header, footer or page numbers.
+
 ### Revisions plugin
 
 The `revisions` plugin keeps named snapshots of the document. Choose **Revisions** to save a
@@ -908,6 +928,13 @@ The builder inserts `<form class="ad-form">` with the fields wrapped in
   elements tied to their control, help text is linked with `aria-describedby`, and a group of
   radios or checkboxes uses a `<fieldset>` and `<legend>`. The saved form is ordinary markup; a site
   still needs its own server endpoint for the `action`.
+
+**Lazy builder chunk.** The builder dialogs and their template and draft code are loaded on demand
+  from `plugins/forms/forms-builder.js` (or its minified twin) the first time the builder opens, so
+  a page that only uses quick edits does not download them. The full bundle inlines the chunk. The
+  plugin API is available as soon as the plugin loads; `openBuilder()` with no argument returns a
+  promise, while `openBuilder(form)` returns the form and opens the builder in the background; a
+  failed fetch shows a translated error notice.
 
 **Conditional fields.** A field can show only while another field has a given value. The builder
   records that as `data-ad-show-if="field=value"` on the field wrapper, and the plugin shows or
@@ -1946,6 +1973,39 @@ versions.save('Before the review');
 versions.compare();
 ```
 
+## Section-numbers plugin
+
+`plugins/section-numbers/aurora-section-numbers.js` numbers the headings of a document (“1”,
+  “1.1”, “1.2”, “2”) from their order and inserts references such as “Section 2.1” that stay correct
+  after edits. Numbers are not stored: each pass computes them from the heading order, so inserting,
+  moving or deleting a heading renumbers the rest. A number is a `<span class="ad-secnum">1.2 </span>`
+  at the start of the heading, and a reference is
+  `<a class="ad-secref" href="#ad-sec-3" title="Section 2.1 — Methods">Section 2.1</a>`. A heading
+  keeps the `id` it already has; a new one gets an id such as `ad-sec-2`.
+
+Commands: **Section numbering** toggles numbering on and off, and **Section reference** opens a
+  dialog that lists the numbered sections and inserts a reference to the one chosen. Numbering on
+  or off is kept in the editor data under `sectionNumbers` and is read back from the `.ad-secnum`
+  spans in the loaded content, so saved HTML keeps its numbers. Headings inside an inserted table
+  of contents block (`.ad-toc`) are not numbered, so the contents block does not shift the section
+  numbers.
+
+Options (`pluginOptions['section-numbers']`, also `pluginOptions.sectionNumbers`):
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `maxLevel` | `3` | Highest heading level to number, `1` to `6`. |
+| `separator` | `'.'` | Text between the levels of a number, as in `1.2`. |
+| `prefix` | `''` | Text before the number. |
+| `suffix` | `' '` | Text after the number. |
+
+`getPlugin('section-numbers')` exposes `enabled()`, `numbers()` (returns
+  `[{ level, text, id, number }]`), `targets()` (the same list with a spoken `label`), `apply()`,
+  `clear()`, `renumber()`, `insertReference(indexOrId)` and `broken()` (returns `{ href, text }` for
+  references whose heading is gone). References renumber after edits; a reference whose heading is
+  deleted keeps its address and text and is reported by `broken()`. This plugin is separate from
+  `cross-references`, which numbers figures and tables and uses the `ad-xref` class.
+
 ## Cross-references plugin
 
 `plugins/cross-references/aurora-cross-references.js` numbers the figures and tables of a document
@@ -1974,7 +2034,7 @@ Saved markup: `<sup class="ad-cite"><a href="#ad-ref-1" title="…">1</a></sup>`
 | --- | --- | --- |
 | `heading` | translated “References” | The heading above the reference list. |
 | `maxLength` | `500` | The longest source accepted. |
-| `style` | `'numbered'` | `'numbered'`, or `'author-date'` for `(Author Year)` and a list sorted by author. |
+| `style` | `'numbered'` | `'numbered'`, `'author-date'`, `'apa'`, `'mla'`, `'chicago'` or `'vancouver'`. |
 
 Command: **Citation**. The dialog has a **Paste a source** box that reads a DOI, a web address or
   one BibTeX entry. `getPlugin('citations')` exposes `sources()`, `cite(source, locator)`,
@@ -1990,6 +2050,18 @@ A citation can carry a **locator** — a page, chapter or section. Type it in th
   `<span class="ad-cite-loc">, p. 12</span>`, so it survives saving and renumbering, and an
   author-date citation reads `(Lovelace 1843, p. 12)`. In the author-date style a source with three
   or more names reads as `(Lovelace et al. 1843)`.
+
+**Citation styles.** `'apa'`, `'mla'`, `'chicago'` and `'vancouver'` format the in-text citation and
+  the reference list from imported metadata (authors, year, title, journal, volume, issue, pages,
+  publisher, DOI and URL). When a source has no metadata, the plugin falls back to the source text:
+  `Lovelace, Ada (1843). Notes` gives author and year, and anything else keeps its number. `apa`
+  writes `(Lovelace, 1843)` and `Lovelace, A. (1843). Notes…`; `mla` writes `(Lovelace 12)` for a
+  page locator and `Lovelace, Ada. “Notes.”…`; `chicago` writes `(Lovelace 1843, p. 12)` and
+  `Lovelace, Ada. 1843. “Notes.”…` and prints `n.d.` when a source has no year; `vancouver` keeps
+  superscript numbers and writes `Lovelace A. Notes. … 1843;12(3):45-67.` Reference lists sort by
+  author (and year) for author-date, APA, MLA and Chicago, and keep citation order for numbered and
+  Vancouver. An unknown style name behaves as `numbered`. `getPlugin('citations').styles()` returns
+  the six style names.
 
 Bulk import and export: paste several BibTeX entries or RIS records in the **Paste a source**
   box and choose **Import all**, or choose a `.bib` or `.ris` file. The dialog also has **Copy

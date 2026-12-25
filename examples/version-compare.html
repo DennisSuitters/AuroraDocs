@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – Version compare</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<link rel="stylesheet" href="options.css">
+<style>
+  input[type="text"] { font: inherit; padding: .25rem .4rem; }
+</style>
+</head>
+<body class="ao-page">
+<main>
+<h1>Version compare</h1>
+<p>The <code>version-compare</code> plugin saves named versions of the document in this browser and
+compares a saved copy with the text as it is now, word by word. The compare dialog has two selects,
+so any two saved copies can be compared without restoring either one.</p>
+<p>Edit the text, save it under another name, then compare the copies. Restoring a version replaces
+the editor content; Undo brings the previous text back.</p>
+
+<h2>Editor</h2>
+<div id="editor"></div>
+
+<h2>Try it</h2>
+<div class="panel">
+  <label for="vname">Version name</label>
+  <div class="row">
+    <input type="text" id="vname" value="Draft 1" aria-label="Version name">
+    <button type="button" id="save" class="primary">Save version</button>
+    <button type="button" id="compare">Open compare dialog</button>
+  </div>
+  <div class="row">
+    <button type="button" id="list">Show versions</button>
+    <button type="button" id="diff">Diff oldest with current</button>
+    <button type="button" id="restore">Restore oldest</button>
+    <button type="button" id="remove">Delete oldest</button>
+  </div>
+  <div class="log" id="log" role="status" aria-live="polite">Ready. Save the current text as a version.</div>
+</div>
+
+<h2 id="setup">Code</h2>
+<pre><code>AuroraDocs.create('#editor', {
+  lang: 'en',
+  iconPath: '../icons/',
+  langPath: '../lang/',
+  placement: 'top',
+  plugins: ['version-compare'],
+  pluginOptions: { 'version-compare': { key: 'auroradocs-example-versions', limit: 10 } },
+  initialContent: '&lt;h2&gt;Draft one&lt;/h2&gt;&lt;p&gt;The quick brown fox jumps over the lazy dog.&lt;/p&gt;'
+}).then(function (editor) {
+  var versions = editor.getPlugin('version-compare');
+  var entry = versions.save('Draft 1');        // { id, label, at, html }
+  versions.versions();                         // [{ id, label, at, html }], newest first
+  versions.diff(entry.id, 'current');          // { segments, added, removed }
+  versions.compare();                          // open the compare dialog
+  versions.restore(entry.id);                  // put a saved copy back in the editor
+  versions.remove(entry.id);                   // delete one saved copy
+});</code></pre>
+<section class="ao-options" aria-labelledby="ao-options-version-compare-html">
+  <h2 id="ao-options-version-compare-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>plugins</code></td><td><code>[]</code></td><td><code>['version-compare']</code></td><td>The plugins loaded into this editor.</td></tr>
+      <tr><td><code>initialContent</code></td><td><code>null</code></td><td>A heading and one sentence</td><td>Starting HTML.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+      <tr><td><code>lang</code></td><td><code>'en'</code></td><td><code>'en'</code></td><td>Language file.</td></tr>
+      <tr><td><code>placement</code></td><td><code>'top'</code></td><td><code>'top'</code></td><td>Toolbar position.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Plugin options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>'version-compare'.key</code></td><td><code>null</code></td><td><code>'auroradocs-example-versions'</code></td><td>The storage key; the page path and editor id by default.</td></tr>
+      <tr><td><code>'version-compare'.limit</code></td><td><code>20</code></td><td><code>10</code></td><td>The number of versions kept; older ones are dropped.</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <caption>Functions used on this page</caption>
+    <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>save(label)</code></td><td>Stores the current document under a name; returns the saved entry.</td></tr>
+      <tr><td><code>versions()</code></td><td>Lists saved copies, newest first.</td></tr>
+      <tr><td><code>diff(from, to)</code></td><td>The word diff between two saved copies, or between a copy and <code>'current'</code>.</td></tr>
+      <tr><td><code>compare()</code></td><td>Opens the compare dialog.</td></tr>
+      <tr><td><code>restore(id)</code></td><td>Puts a saved copy back in the editor.</td></tr>
+      <tr><td><code>remove(id)</code></td><td>Deletes one saved copy.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../js/aurora-diff.js"></script>
+<script src="../plugins/version-compare/aurora-version-compare.js"></script>
+<script>
+  var log = document.getElementById('log');
+  function say(msg) { log.textContent = msg; }
+  AuroraDocs.create('#editor', {
+    lang: 'en',
+    iconPath: '../icons/',
+    langPath: '../lang/',
+    placement: 'top',
+    plugins: ['version-compare'],
+    pluginOptions: { 'version-compare': { key: 'auroradocs-example-versions', limit: 10 } },
+    initialContent: '<h2>Draft one</h2><p>The quick brown fox jumps over the lazy dog.</p>'
+  }).then(function (editor) {
+    window.editor = editor;
+    var api = editor.getPlugin('version-compare');
+    function oldest() {
+      var list = api.versions();
+      return list.length ? list[list.length - 1] : null;
+    }
+    document.getElementById('save').addEventListener('click', function () {
+      var name = document.getElementById('vname').value.trim();
+      var entry = api.save(name || 'Untitled');
+      say('save() stored "' + entry.label + '". Versions kept: ' + api.versions().length + '.');
+      document.getElementById('vname').value = 'Draft ' + (api.versions().length + 1);
+    });
+    document.getElementById('compare').addEventListener('click', function () {
+      api.compare();
+      say('compare() opened the compare dialog.');
+    });
+    document.getElementById('list').addEventListener('click', function () {
+      var list = api.versions();
+      say(list.length ? 'versions():\n' + list.map(function (v) { return v.label + ' — ' + new Date(v.at).toLocaleString(); }).join('\n') : 'No versions are saved yet.');
+    });
+    document.getElementById('diff').addEventListener('click', function () {
+      var first = oldest();
+      if (!first) { say('No versions are saved yet. Save one first.'); return; }
+      var result = api.diff(first.id, 'current');
+      say(result ? 'diff("' + first.label + '", "current"): ' + result.added + ' word(s) added, ' + result.removed + ' removed.' : 'diff() returned null.');
+    });
+    document.getElementById('restore').addEventListener('click', function () {
+      var first = oldest();
+      if (!first) { say('No versions are saved yet. Save one first.'); return; }
+      say(api.restore(first.id) ? 'restore() put "' + first.label + '" back in the editor.' : 'restore() found no version with that id.');
+    });
+    document.getElementById('remove').addEventListener('click', function () {
+      var first = oldest();
+      if (!first) { say('No versions are saved yet. Save one first.'); return; }
+      say(api.remove(first.id) ? 'remove() deleted "' + first.label + '".' : 'remove() found no version with that id.');
+    });
+    say('Ready. Save the current text as a version.');
+  });
+</script>
+</body>
+</html>

@@ -51,6 +51,11 @@ The folder is named after the manifest's `name`, and `file` carries the folder w
 output: it is not committed and not published — `plugins/*/index.html` is in `.gitignore` and
 excluded from the npm package.
 
+A large dialog can ship as a lazy chunk beside the plugin: `plugins/templates/templates-email.js` is
+fetched on the first email export and `plugins/forms/forms-builder.js` on the first builder open. A
+chunk is not a manifest entry; `build-min.mjs` gives it a minified twin, and the full bundle inlines
+it so a bundled page never fetches it.
+
 Three files sit outside a plugin's folder on purpose:
 
 - [../plugins/_template/plugin.js](../plugins/_template/plugin.js) — the documented skeleton. It has
@@ -160,9 +165,9 @@ What the shipped plugins need in each profile:
 
 | Plugins | Plain | Email |
 | --- | --- | --- |
-| `theme-select`, `direction`, `link-check`, `toc`, `outline`, `seo`, `a11y-check`, `spellcheck`, `limit`, `content-meta`, `slug-history`, `translations`, `relations`, `workflow`, `publish-queue`, `preview`, `sitemap`, `version-compare`, `style-check`, `print-layout`, `reading-time`, `text-to-speech` | Read-only or settings commands; opt them in with `plainSafe` when they read the text. | Commands work; content is text. |
+| `theme-select`, `direction`, `link-check`, `outline`, `seo`, `a11y-check`, `spellcheck`, `limit`, `content-meta`, `slug-history`, `translations`, `relations`, `workflow`, `publish-queue`, `preview`, `sitemap`, `version-compare`, `style-check`, `print-layout`, `reading-time`, `text-to-speech` | Read-only or settings commands; opt them in with `plainSafe` when they read the text. | Commands work; content is text. |
 | `markdown`, `docx`, `office-paste`, `spreadsheet-paste` | Import and paste become text or tables and are flattened; export still works from the plain document. | Import is fine; export writes the email copy. |
-| `templates`, `blocks`, `snippets`, `media-library`, `media-files`, `content-links`, `example`, `class-menu`, `code-lang`, `cell-style`, `google-fonts`, `slash`, `link-suggest`, `cross-references`, `citations`, `merge-fields`, `callouts`, `collapsible`, `chart`, `glossary`, `code-highlight`, `document-properties`, `ebook-export`, `special-chars`, `tabs`, `document-index`, `table-of-figures`, `gallery`, `anchors`, `watermark`, `qr-code`, `timeline`, `sign-off`, `table-of-authorities`, `data-table`, `image-annotate`, `audio-note` | Commands insert rich markup, so they stay off; their content is flattened. | Classes and ids are stripped, so inline styles must carry the look. Players do not survive the email profile. |
+| `templates`, `blocks`, `snippets`, `media-library`, `media-files`, `content-links`, `example`, `class-menu`, `code-lang`, `cell-style`, `google-fonts`, `slash`, `link-suggest`, `cross-references`, `section-numbers`, `citations`, `toc`, `merge-fields`, `callouts`, `collapsible`, `chart`, `glossary`, `code-highlight`, `document-properties`, `ebook-export`, `special-chars`, `tabs`, `document-index`, `table-of-figures`, `gallery`, `anchors`, `watermark`, `qr-code`, `timeline`, `sign-off`, `table-of-authorities`, `data-table`, `image-annotate`, `audio-note` | Commands insert rich markup, so they stay off; their content is flattened. | Classes and ids are stripped, so inline styles must carry the look. Players do not survive the email profile. |
 | `dictation` | Inserts plain text, so the transcript survives as plain lines; opt the command in with `plainSafe` if it should insert in plain text. | Nothing is stripped: the text is plain. |
 | `lorem-ipsum` | Inserts plain paragraphs, so the placeholder text survives as plain lines. | Nothing is stripped: the text is plain paragraphs. |
 | `footnotes`, `comments`, `revisions`, `track-changes`, `mention`, `math` | Content is lost (marks, anchors, widgets). | `id` anchors and classes are stripped: footnote back-links and resolved comments lose their targets. |
@@ -195,7 +200,9 @@ fails on a file with no entry, an entry with no file, a dependency that loads to
 ## Adding a plugin
 
 1. Copy [../plugins/_template/plugin.js](../plugins/_template/plugin.js) to
-   `plugins/my-feature/aurora-my-feature.js` and write the plugin.
+   `plugins/my-feature/aurora-my-feature.js` and write the plugin. Use the core helpers
+   `AuroraDocs.make(tag, attrs, children)` and `AuroraDocs.escapeText(value)` instead of local
+   copies; `test/plugin-helpers.mjs` fails when a shipped plugin keeps its own.
 2. Add an entry to `plugins` in the manifest with `name`, `file: "my-feature/aurora-my-feature.js"`,
    `requires`, `description` and `api`. Write the section the `api` field names in the
    [plugin reference](PLUGIN-REFERENCE.md) (`### My feature` there), not in the API reference: the
@@ -264,6 +271,7 @@ has no `window.AuroraDocs` to register on.
 | --- | --- |
 | `test/plugin-manifest.mjs` | Entries match the folders, dependencies load in order, `content` folders exist and their index entries point at real files, use known keys, unique ids and a known mode, metadata and the schema hold. |
 | `test/plugin-template.mjs` | The shipped skeleton still registers, adds its command and modal, and returns its API object against a stand-in editor. |
+| `test/plugin-helpers.mjs` | No shipped plugin keeps its own DOM builder or HTML-escape copy; the shared core helpers exist and are exported. |
 | `scripts/plugin-exports.mjs --check` | Every manifest entry has its `./plugins/<name>` subpath, in the package's exports map. |
 | `scripts/plugin-registry.mjs --check` | `plugins/registry.json` matches the manifest, the file sizes and their hashes. |
 | `test/plugin-content.mjs` | Content-folder HTML and SVG are self-contained: no scripts, handlers, forms, frames, external URLs or non-image data URLs. |

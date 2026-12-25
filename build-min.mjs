@@ -30,6 +30,7 @@ const PLUGINS = join(ROOT, 'plugins');
 const CORE = join(DIST, 'auroradocs.js');
 const CSS = join(ROOT, 'css', 'auroradocs.css');
 const TOASTS_CSS = join(ROOT, 'css', 'auroratoasts.min.css');
+const CHUNKS = JSON.parse(readFileSync(join(ROOT, 'scripts', 'plugin-chunks.json'), 'utf8'));
 const ARGS = process.argv.slice(2);
 const CHECK = ARGS.includes('--check');
 const SIZES = ARGS.includes('--sizes');
@@ -52,11 +53,13 @@ function targets() {
   for (const f of pluginFiles(ROOT)) {
     list.push({ input: 'plugins/' + f, out: 'plugins/' + f.replace(/\.js$/, '.min.js'), loader: 'js', map: false });
   }
-  // The templates export dialog is a lazy chunk, not a manifest plugin, but it is shipped code:
-  // the minified plugin loads its minified twin.
-  if (existsSync(join(ROOT, 'plugins/templates/templates-email.js'))) {
-    list.push({ input: 'plugins/templates/templates-email.js',
-      out: 'plugins/templates/templates-email.min.js', loader: 'js', map: false });
+  // Lazy chunks are not manifest plugins, but they are shipped code: the minified plugin loads
+  // its minified twin when it needs the chunk.
+  for (const chunk of CHUNKS) {
+    const file = 'plugins/' + chunk.file;
+    if (existsSync(join(ROOT, file))) {
+      list.push({ input: file, out: file.replace(/\.js$/, '.min.js'), loader: 'js', map: false });
+    }
   }
   return list;
 }

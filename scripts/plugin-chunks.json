@@ -1,0 +1,16 @@
+[
+  {
+    "file": "templates/templates-email.js",
+    "label": "email export dialog",
+    "global": "AuroraTemplatesEmail",
+    "main": "templates/aurora-templates.js",
+    "maxKB": 20
+  },
+  {
+    "file": "forms/forms-builder.js",
+    "label": "form builder dialog",
+    "global": "AuroraFormsBuilder",
+    "main": "forms/aurora-forms.js",
+    "maxKB": 60
+  }
+]

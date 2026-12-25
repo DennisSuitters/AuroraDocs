@@ -259,6 +259,12 @@ export const DEMOS = {
       '<figcaption>A sample figure</figcaption></figure>',
     interact: 'crossReferences',
   },
+  'section-numbers': {
+    html: '<h2>Section numbering</h2><p>Turn on numbering to add 1, 1.1 and 2 in front of the ' +
+      'headings. Insert a section reference and it follows its heading when the text moves.</p>' +
+      '<h3>Details</h3><p>Text.</p><h3>More details</h3><p>Text.</p>',
+    interact: 'sectionNumbers',
+  },
   citations: {
     html: '<h2>Citations</h2><p>Add a source, then cite it. The reference list at the end of the ' +
       'document follows the citations. Paste BibTeX or RIS to import several sources, copy them back ' +

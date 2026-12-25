@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraDocs – Data table</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../vendor/aurorabox.min.css">
+<link rel="stylesheet" href="../css/auroradocs.css">
+<link rel="stylesheet" href="../examples/shell.css">
+<link rel="stylesheet" href="options.css">
+<style>
+  textarea { width: 100%; font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+</style>
+</head>
+<body class="ao-page">
+<main>
+<h1>Data table</h1>
+<p>The <code>data-table</code> plugin imports CSV or JSON text or a file and inserts an accessible
+HTML table with an optional caption and header row. Values are written with <code>textContent</code>,
+so cell text can never become markup, and the table goes through the editor's normal insert and
+save path.</p>
+<p>A plain <code>.ad-data-table</code> can be edited again in place. A rich, merged or styled table
+opens a fallback dialog with <strong>Copy CSV</strong>, <strong>Replace with plain table</strong> and
+<strong>Cancel</strong>; the original stays in place unless the author chooses to replace it.</p>
+
+<h2>Editor</h2>
+<div id="editor"></div>
+
+<h2>Try it</h2>
+<div class="panel">
+  <label for="csv">CSV or JSON text</label>
+  <textarea id="csv" rows="4">Region,Revenue
+North,120
+South,140
+East,95</textarea>
+  <div class="row">
+    <button type="button" id="import" class="primary">Import CSV at the end</button>
+    <button type="button" id="export">Export first table as CSV</button>
+    <button type="button" id="edit">Edit the first table</button>
+    <button type="button" id="open">Open the import dialog</button>
+  </div>
+  <div class="log" id="log" role="status" aria-live="polite">Ready. The document holds a plain data table.</div>
+</div>
+
+<h2 id="setup">Code</h2>
+<pre><code>AuroraDocs.create('#editor', {
+  lang: 'en',
+  iconPath: '../icons/',
+  langPath: '../lang/',
+  placement: 'top',
+  plugins: ['data-table'],
+  initialContent: '&lt;table class="ad-data-table"&gt;&lt;caption&gt;Quarterly totals&lt;/caption&gt;&lt;thead&gt;&lt;tr&gt;&lt;th scope="col"&gt;Quarter&lt;/th&gt;&lt;th scope="col"&gt;Total&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;&lt;tbody&gt;&lt;tr&gt;&lt;td&gt;Q1&lt;/td&gt;&lt;td&gt;120&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;Q2&lt;/td&gt;&lt;td&gt;140&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;'
+}).then(function (editor) {
+  var data = editor.getPlugin('data-table');
+  data.importText(csvText, { header: true });   // parse and insert at the caret; returns the table
+  data.toCSV(table);                           // CSV text for any table in the editor
+  data.edit(table);                            // edit a plain table, or open the fallback dialog
+  data.open();                                 // open the import dialog
+});</code></pre>
+<section class="ao-options" aria-labelledby="ao-options-data-table-html">
+  <h2 id="ao-options-data-table-html">Options on this page</h2>
+  <p>Defaults are the editor's own. &ldquo;This page&rdquo; is what the example sets; plugin options are passed in <code>pluginOptions</code> under the plugin name. The full list is in the <a href="../docs.html#options">README</a> and <a href="../api.html">API reference</a>.</p>
+  <table>
+    <caption>Editor options</caption>
+    <thead><tr><th>Option</th><th>Default</th><th>This page</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>plugins</code></td><td><code>[]</code></td><td><code>['data-table']</code></td><td>The plugins loaded into this editor.</td></tr>
+      <tr><td><code>initialContent</code></td><td><code>null</code></td><td>A three-row table with a caption</td><td>Starting HTML.</td></tr>
+      <tr><td><code>iconPath</code></td><td><code>'icons/'</code></td><td><code>'../icons/'</code></td><td>Folder of the toolbar icons.</td></tr>
+      <tr><td><code>langPath</code></td><td><code>'lang/'</code></td><td><code>'../lang/'</code></td><td>Folder of the language files.</td></tr>
+      <tr><td><code>lang</code></td><td><code>'en'</code></td><td><code>'en'</code></td><td>Language file.</td></tr>
+      <tr><td><code>placement</code></td><td><code>'top'</code></td><td><code>'top'</code></td><td>Toolbar position.</td></tr>
+    </tbody>
+  </table>
+  <p>The plugin has no options set on this page. It accepts options for the header row, CSV
+  delimiter, row limit, column limit and cell length; see the plugin reference for the full list.</p>
+  <table>
+    <caption>Functions used on this page</caption>
+    <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>importText(text, opts?)</code></td><td>Parses and inserts CSV or JSON text at the caret; returns the table or <code>null</code>.</td></tr>
+      <tr><td><code>toCSV(target?)</code></td><td>Returns CSV text for a table in the editor, or <code>''</code>.</td></tr>
+      <tr><td><code>edit(target?)</code></td><td>Opens a plain table for editing, or the fallback dialog for a complex table.</td></tr>
+      <tr><td><code>flatten(target?)</code></td><td>Replaces a complex table with a plain copy in one undo step.</td></tr>
+      <tr><td><code>open()</code></td><td>Opens the import dialog.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+
+<script src="../js/auroradocs.js"></script>
+<script src="../js/aurora-sanitize.js"></script>
+<script src="../js/aurora-format.js"></script>
+<script src="../js/aurora-tables.js"></script>
+<script src="../js/aurora-col-resize.js"></script>
+<script src="../js/aurora-search.js"></script>
+<script src="../js/aurora-wordcount.js"></script>
+<script src="../js/aurora-image-resize.js"></script>
+<script src="../js/aurora-image-slots.js"></script>
+<script src="../js/aurora-alt-prompt.js"></script>
+<script src="../js/aurora-ui.js"></script>
+<script src="../vendor/aurorabox.min.js"></script>
+<script src="../js/aurora-modals.js"></script>
+<script src="../js/aurora-commands.js"></script>
+<script src="../js/aurora-extras.js"></script>
+<script src="../plugins/data-table/aurora-data-table.js"></script>
+<script>
+  var log = document.getElementById('log');
+  function say(msg) { log.textContent = msg; }
+  var INITIAL = '<table class="ad-data-table"><caption>Quarterly totals</caption>' +
+    '<thead><tr><th scope="col">Quarter</th><th scope="col">Total</th></tr></thead>' +
+    '<tbody><tr><td>Q1</td><td>120</td></tr><tr><td>Q2</td><td>140</td></tr></tbody></table>';
+  function caretEnd(editor) {
+    var range = document.createRange();
+    range.selectNodeContents(editor.editable);
+    range.collapse(false);
+    editor.editable.focus();
+    editor._setSelectionRange(range);
+  }
+  AuroraDocs.create('#editor', {
+    lang: 'en',
+    iconPath: '../icons/',
+    langPath: '../lang/',
+    placement: 'top',
+    plugins: ['data-table'],
+      initialContent: INITIAL
+}).then(function (editor) {
+    window.editor = editor;
+    var api = editor.getPlugin('data-table');
+    function firstTable() { return editor.editable.querySelector('table'); }
+    document.getElementById('import').addEventListener('click', function () {
+      caretEnd(editor);
+      var table = api.importText(document.getElementById('csv').value, { header: true });
+      say(table ? 'importText() inserted a table with ' + table.rows.length + ' rows.' : 'Could not insert the table. Check the CSV text and limits.');
+    });
+    document.getElementById('export').addEventListener('click', function () {
+      var table = firstTable();
+      if (!table) { say('There is no table in the document.'); return; }
+      say(api.toCSV(table) || 'toCSV() returned an empty string.');
+    });
+    document.getElementById('edit').addEventListener('click', function () {
+      var table = firstTable();
+      if (!table) { say('There is no table in the document.'); return; }
+      say(api.edit(table) ? 'edit() opened a table dialog.' : 'edit() found no table to edit.');
+    });
+    document.getElementById('open').addEventListener('click', function () {
+      api.open();
+      say('open() opened the import dialog.');
+    });
+    say('Ready. The document holds a plain data table.');
+  });
+</script>
+</body>
+</html>

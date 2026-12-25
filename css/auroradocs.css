@@ -2046,6 +2046,12 @@ code { overflow-wrap: anywhere; }
 .aurora-editable .ad-callout > :first-child { margin-top: 0; }
 .aurora-editable .ad-callout > :last-child { margin-bottom: 0; }
 .aurora-editable .ad-callout-title { font-weight: 600; margin: 0 0 4px; }
+.aurora-editable .ad-toc { border: 1px solid var(--aurora-border); padding: 8px 12px; margin: 10px 0; }
+.aurora-editable .ad-toc-title { margin: 0 0 4px; font-size: 1em; }
+.aurora-editable .ad-toc-list { list-style: none; padding-left: 0; margin: 0; }
+.aurora-editable .ad-toc-list li { display: flex; align-items: baseline; gap: 8px; }
+.aurora-editable .ad-toc-list a { flex: 1 1 auto; min-width: 0; }
+.aurora-editable .ad-toc-page:empty { display: none; }
 .aurora-editable .ad-collapsible { border: 1px solid var(--aurora-border); padding: 6px 10px; margin: 10px 0; }
 .aurora-editable .ad-collapsible > summary { cursor: pointer; font-weight: 600; }
 .aurora-editable .ad-xref { white-space: nowrap; }

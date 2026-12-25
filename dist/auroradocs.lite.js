@@ -12825,6 +12825,31 @@
         if (seen[nm]) a.removeAttribute('name'); else seen[nm] = true;
       }
     }
+    /** Fills each TOC entry's page span from the page its heading landed on. */
+    function fillTocPages() {
+      if (!wrap) return;
+      var pageMap = {}, p, i;
+      for (p = 0; p < pages.length; p++) {
+        var ids = pages[p].body.querySelectorAll('[id]');
+        for (i = 0; i < ids.length; i++) {
+          var el = ids[i];
+          if (el.closest && el.closest('.ad-toc')) continue;
+          var id = el.getAttribute('id');
+          if (id && !Object.prototype.hasOwnProperty.call(pageMap, id)) pageMap[id] = p;
+        }
+      }
+      var start = typeof pageStart === 'number' && isFinite(pageStart) && pageStart > 0 ? pageStart : 1;
+      var spans = wrap.querySelectorAll('.ad-toc-page');
+      for (i = 0; i < spans.length; i++) {
+        var span = spans[i];
+        var li = span.parentNode;
+        var link = li && li.querySelector ? li.querySelector('a[href^="#"]') : null;
+        if (!link) { span.textContent = ''; continue; }
+        var target = (link.getAttribute('href') || '').slice(1);
+        var at = Object.prototype.hasOwnProperty.call(pageMap, target) ? pageMap[target] : null;
+        span.textContent = at === null ? '' : String(start + at);
+      }
+    }
     function imagesReady() {
       if (!wrap) return true;
       var imgs = wrap.querySelectorAll('img');
@@ -12913,6 +12938,7 @@
         last.el.parentNode.removeChild(last.el);
       }
       dedupeIds();
+      fillTocPages();
       for (i = 0; i < pages.length; i++) {
         if (showsPageNumber(i)) pages[i].number.textContent = pageLabel(i, pages.length);
         else pages[i].number.textContent = '';
@@ -13029,12 +13055,25 @@
       '.ad-gallery-item img{display:block;max-width:100%;height:auto}' +
       '.ad-gallery-item figcaption,.ad-gallery>.ad-gallery-caption{margin-top:4px;font-size:.875em;color:#555;text-align:start}' +
       'figure{margin:0}figure,.ad-gallery,.ad-tabs{break-inside:avoid}' +
+      '.ad-toc{margin:10px 0}.ad-toc-list{list-style:none;padding-left:0;margin:0}' +
+      '.ad-toc-list li{display:flex;align-items:baseline;gap:8px}' +
+      '.ad-toc-list li+li{margin-top:4px}' +
+      '.ad-toc-list a{flex:1 1 auto;min-width:0;color:inherit;text-decoration:none}' +
+      '.ad-toc-page{flex:none;white-space:nowrap;text-align:end}.ad-toc-page:empty{display:none}' +
       '@media print{.preview-bar{display:none}body{margin:0}.running{display:block}}' +
       wmCss;
     var bar = preview ? '<div class="preview-bar"><strong>' + escapeText(this.t('printPreview')) + '</strong><button type="button" id="print-preview-button">' + escapeText(this.t('printNow')) + '</button></div>' : '';
     var running = '<div class="running running-top" aria-hidden="true">' + slotsHtml(headerSpec) + '</div>' +
       '<div class="running running-bottom" aria-hidden="true">' + slotsHtml(footerSpec) + '</div>';
-    var needPager = cfg.pageNumbers || specHasText(headerSpec) || specHasText(footerSpec)
+    // A table-of-contents block needs the pager even with no header, footer or page number,
+    // because each entry takes the page its heading lands on.
+    var hasToc = false;
+    try {
+      var tocProbe = document.createElement('div');
+      tocProbe.innerHTML = html;
+      hasToc = !!(tocProbe.querySelector && tocProbe.querySelector('.ad-toc-page'));
+    } catch (e) { hasToc = false; }
+    var needPager = cfg.pageNumbers || specHasText(headerSpec) || specHasText(footerSpec) || hasToc
       || !!(cfg.firstPage && (cfg.firstPage.header !== undefined || cfg.firstPage.footer !== undefined || cfg.firstPage.pageNumbers === true))
       || !!(cfg.evenPage && (cfg.evenPage.header !== undefined || cfg.evenPage.footer !== undefined
         || cfg.evenPage.pageNumbers === true));

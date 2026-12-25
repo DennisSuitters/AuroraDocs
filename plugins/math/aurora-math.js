@@ -34,7 +34,7 @@
     leftarrow: '←', in: '∈', notin: '∉', subset: '⊂', cup: '∪', cap: '∩', forall: '∀', exists: '∃'
   };
 
-  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function esc(s) { return AuroraDocs.escapeText(s); }
 
   /* ---------- parser ---------- */
 

@@ -281,10 +281,12 @@ export interface AuroraCommentsPluginOptions {
   onChange?: (list: AuroraComment[]) => void;
 }
 
+export type AuroraCitationStyle = 'numbered' | 'author-date' | 'apa' | 'mla' | 'chicago' | 'vancouver';
+
 export interface AuroraCitationsPluginOptions {
   heading?: string | null;
   maxLength?: number;
-  style?: 'numbered' | 'author-date';
+  style?: AuroraCitationStyle;
 }
 
 export interface AuroraA11yCheckPluginOptions {
@@ -314,6 +316,13 @@ export interface AuroraTocPluginOptions {
   minLevel?: number;
   maxLevel?: number;
   numbered?: boolean;
+}
+
+export interface AuroraSectionNumbersPluginOptions {
+  maxLevel?: number;
+  separator?: string;
+  prefix?: string;
+  suffix?: string;
 }
 
 export interface AuroraTemplatesPluginOptions {
@@ -420,6 +429,9 @@ export interface AuroraPluginOptions {
   docx?: AuroraDocxPluginOptions;
   collab?: AuroraCollabPluginOptions;
   toc?: AuroraTocPluginOptions;
+  'section-numbers'?: AuroraSectionNumbersPluginOptions;
+  /** Alias of `'section-numbers'`; the named option wins when both are set. */
+  sectionNumbers?: AuroraSectionNumbersPluginOptions;
   templates?: AuroraTemplatesPluginOptions;
   snippets?: AuroraBlocksPluginOptions;
   mention?: AuroraMentionPluginOptions;
@@ -881,6 +893,35 @@ export interface AuroraTocEntry {
 export interface AuroraTocPluginApi {
   entries(): AuroraTocEntry[];
   refresh(): AuroraTocPluginApi;
+  insert(): boolean;
+  remove(): number;
+}
+
+export interface AuroraSectionNumber {
+  level: number;
+  text: string;
+  id: string;
+  number: string;
+}
+
+export interface AuroraSectionTarget extends AuroraSectionNumber {
+  label: string;
+}
+
+export interface AuroraBrokenReference {
+  href: string;
+  text: string;
+}
+
+export interface AuroraSectionNumbersPluginApi {
+  enabled(): boolean;
+  numbers(): AuroraSectionNumber[];
+  targets(): AuroraSectionTarget[];
+  apply(): boolean;
+  clear(): boolean;
+  renumber(): boolean;
+  insertReference(indexOrId: number | string): boolean;
+  broken(): AuroraBrokenReference[];
 }
 
 export interface AuroraRevisionStructureChange {
@@ -1520,6 +1561,7 @@ export interface AuroraCitationsPluginApi {
   exportBibTeX(): string;
   exportRIS(): string;
   clearSavedMetadata(): number;
+  styles(): AuroraCitationStyle[];
   rebuild(): void;
 }
 
@@ -1854,6 +1896,7 @@ export interface AuroraEditor {
   getPlugin(name: 'snippets'): AuroraSnippetsPluginApi;
   getPlugin(name: 'markdown'): AuroraMarkdownPluginApi;
   getPlugin(name: 'toc'): AuroraTocPluginApi;
+  getPlugin(name: 'section-numbers'): AuroraSectionNumbersPluginApi;
   getPlugin(name: 'revisions'): AuroraRevisionsPluginApi;
   getPlugin(name: 'comments'): AuroraCommentsPluginApi;
   getPlugin(name: 'limit'): AuroraLimitPluginApi;

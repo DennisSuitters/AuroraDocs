@@ -34,15 +34,9 @@
 
   var ID = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
 
+  /** The core's element builder, with the third text argument the CMS plugins pass. */
   function make(tag, attrs, text) {
-    var el = document.createElement(tag);
-    Object.keys(attrs || {}).forEach(function (key) {
-      if (key === 'text') el.textContent = attrs[key];
-      else if (key === 'hidden') { if (attrs[key]) el.hidden = true; }
-      else if (key === 'style' && attrs[key] && typeof attrs[key] === 'object') {
-        Object.keys(attrs[key]).forEach(function (name) { el.style[name] = attrs[key][name]; });
-      } else el.setAttribute(key, attrs[key]);
-    });
+    var el = AuroraDocs.make(tag, attrs);
     if (text !== undefined) el.textContent = text;
     return el;
   }

@@ -7,6 +7,9 @@ All notable changes to AuroraDocs. The version number is in `package.json` and `
 First complete version. A plain JavaScript WYSIWYG editor with no `document.execCommand()`, multiple
 isolated instances, and a plugin API. Built up in these areas:
 
+### Plugins
+- Section numbering joins the plugin set: `section-numbers` numbers headings from their order and inserts “Section 2.1” references that follow edits. The table of contents plugin can insert a contents block with `insertToc`, and its entries show the printed page number in print and print preview. Citations adds `apa`, `mla`, `chicago` and `vancouver` styles with metadata-first reference formatting and a `styles()` method. Shipped plugins now use the shared `AuroraDocs.make()` and `AuroraDocs.escapeText()` helpers instead of local copies, checked by `test/plugin-helpers.mjs`. The forms builder dialogs load lazily from `plugins/forms/forms-builder.js`. The full bundle leaves out the `example` API-demo plugin. Nine new example pages cover forms, citations, merge fields, cross-references, publish queue, sign-off, data table, version compare and style check.
+
 ### Editing
 - The plugin follow-ups are in. Dictation, Sign-off and Revisions diff surfaces follow light, dark and high-contrast theme variables; Sign-off saved blocks use light-safe theme fallbacks and edit dialogs offer **Use current time** for legacy signed blocks without a timestamp. Citations adds **Clear saved metadata** and `clearSavedMetadata()`; Data table opens a fallback dialog with **Copy CSV**, **Replace with plain table** and **Cancel**, plus `toCSV()` and `flatten()`; Image annotations adds **Upload** and **Files** through the editor's image dialog and AuroraFM picker, prefills empty alt text from the asset and keeps the sample figure aligned; Audio note takes `pluginOptions['audio-note'].documentLimitBytes` (3 MB default), shows a size line and over-limit warning, and exposes `documentSize()`. Directional icon mirroring reads `data-mirror` metadata from icons and lists it under `mirror` in `icons/names.json`, and `icons.html` is a generated gallery of every icon with owner and mirror flag. Dialogs now return focus to the command control that opened them, keyboard toolbar clicks no longer steal focus after a quickly closed dialog, and hidden file inputs no longer widen narrow dialogs in WebKit.
 - Plugin demo and browser checks cover the new work. `test/plugin-demo-flows.mjs` checks all eight updated plugin pages in light, dark and high-contrast themes, at 360 px, in right-to-left pages, by keyboard and with axe; `test/cross-browser.mjs` smoke-checks Dictation, Data table, Image annotations and Audio note on Chromium, Firefox and WebKit; and eight older browser checks now use the shared `test/lib/browser.mjs` helpers. `docs/DEVELOPING.md` and `docs/PLUGIN-REFERENCE.md` document the icon metadata, generated icon gallery, demo hooks, plugin changes and shared helper.
@@ -1757,8 +1760,8 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `index.d.ts` declares the options, every documented method, the built-in events and the plugin
   API. `package.json` gains `types`, an `exports` map, `unpkg`/`jsdelivr`, `homepage` and `author`;
   `test/types.mjs` compiles a usage fixture with `tsc --strict`.
-- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (107.1 KB
-  gzip against 111.7 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (313.5 KB
+- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (107.4 KB
+  gzip against 112.0 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (316.5 KB
   gzip). Both ship readable twins and source maps, and `build-min.mjs --check` covers all 39
   outputs. `test/build-variants.mjs` loads each bundle alone.
 - `AuroraDocs.loadPlugins(names, opts)` reads `plugins/manifest.json`, resolves `requires` and

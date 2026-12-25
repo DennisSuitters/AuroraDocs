@@ -143,12 +143,15 @@ check('every documentation page cross-links the rest of the documentation', miss
 check('the demo index.html links the documentation', /href="docs\.html"/.test(read('index.html')));
 
 // Links and anchors must resolve inside the project folder. A renamed heading is the failure this
-// catches: the page still exists, so a file-only check would pass.
+// catches: the page still exists, so a file-only check would pass. Code samples are text a reader
+// copies, not links on the page, so <pre> and <code> blocks are skipped.
+const pageMarkup = new Map(ALL_PAGES.map((page) => [page,
+  read(page).replace(/<pre\b[\s\S]*?<\/pre>/g, '').replace(/<code\b[\s\S]*?<\/code>/g, '')]));
 const ids = new Map(ALL_PAGES.map((page) => [page, new Set(
-  [...read(page).matchAll(/id="([^"]+)"/g)].map((m) => m[1]))]));
+  [...pageMarkup.get(page).matchAll(/id="([^"]+)"/g)].map((m) => m[1]))]));
 const broken = [];
 for (const page of ALL_PAGES) {
-  for (const m of read(page).matchAll(/href="([^"]+)"/g)) {
+  for (const m of pageMarkup.get(page).matchAll(/href="([^"]+)"/g)) {
     const href = m[1];
     if (/^(?:https?:|mailto:|data:)/.test(href)) continue;
     if (href.startsWith('#')) {

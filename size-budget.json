@@ -620,7 +620,7 @@
         ]
       },
       "raw": {
-        "ceiling": 384.2,
+        "ceiling": 384.4,
         "floor": 2,
         "history": [
           {
@@ -1089,6 +1089,12 @@
             "ceiling": 384.2,
             "measured": 381.3,
             "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 384.4,
+            "measured": 382.33,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
@@ -1389,7 +1395,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 108.4,
+        "ceiling": 108.5,
         "floor": 1,
         "history": [
           {
@@ -1696,6 +1702,12 @@
             "ceiling": 108.4,
             "measured": 106.89,
             "reason": "the print paginator re-layouts pages when images load late"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 108.5,
+            "measured": 107.44,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
@@ -1969,7 +1981,7 @@
         ]
       },
       "raw": {
-        "ceiling": 366.2,
+        "ceiling": 366.4,
         "floor": 1.5,
         "history": [
           {
@@ -2432,6 +2444,12 @@
             "ceiling": 366.2,
             "measured": 363.8,
             "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 366.4,
+            "measured": 364.82,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
@@ -2708,7 +2726,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 316.2,
+        "ceiling": 318.8,
         "floor": 2,
         "history": [
           {
@@ -3165,11 +3183,17 @@
             "ceiling": 316.2,
             "measured": 313.3,
             "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 318.8,
+            "measured": 316.48,
+            "reason": "section numbering, citation styles, TOC page numbers, shared helpers and the forms builder chunk"
           }
         ]
       },
       "brotli": {
-        "ceiling": 251.2,
+        "ceiling": 253,
         "floor": 2,
         "history": [
           {
@@ -3602,11 +3626,17 @@
             "ceiling": 251.2,
             "measured": 248.3,
             "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 253,
+            "measured": 250.94,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "raw": {
-        "ceiling": 1065.4,
+        "ceiling": 1076.6,
         "floor": 4,
         "history": [
           {
@@ -4243,11 +4273,17 @@
             "ceiling": 1065.4,
             "measured": 1060.5,
             "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 1076.6,
+            "measured": 1072.39,
+            "reason": "section numbering, citation styles, TOC page numbers, shared helpers and the forms builder chunk"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 273.9,
+        "ceiling": 275.8,
         "floor": 2,
         "history": [
           {
@@ -4656,6 +4692,12 @@
             "ceiling": 273.9,
             "measured": 271,
             "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 275.8,
+            "measured": 273.72,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       }
@@ -4865,7 +4907,7 @@
         ]
       },
       "raw": {
-        "ceiling": 127.3,
+        "ceiling": 127.5,
         "floor": 1,
         "history": [
           {
@@ -5112,6 +5154,12 @@
             "ceiling": 127.3,
             "measured": 125.4,
             "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 127.5,
+            "measured": 126.4,
+            "reason": "table of contents block styles in the editor"
           }
         ]
       },
@@ -5974,7 +6022,7 @@
         ]
       },
       "raw": {
-        "ceiling": 718.2,
+        "ceiling": 719,
         "floor": 2,
         "history": [
           {
@@ -6563,6 +6611,12 @@
             "ceiling": 718.2,
             "measured": 715.3,
             "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 719,
+            "measured": 716.94,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
@@ -7348,7 +7402,7 @@
         ]
       },
       "brotli": {
-        "ceiling": 158.3,
+        "ceiling": 158.6,
         "floor": 1,
         "history": [
           {
@@ -7715,11 +7769,17 @@
             "ceiling": 158.3,
             "measured": 156.72,
             "reason": "the print paginator re-layouts pages when images load late"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 158.6,
+            "measured": 157.56,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "raw": {
-        "ceiling": 718.1,
+        "ceiling": 718.9,
         "floor": 2,
         "history": [
           {
@@ -8326,11 +8386,17 @@
             "ceiling": 718.1,
             "measured": 715.2,
             "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 718.9,
+            "measured": 716.89,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 173.2,
+        "ceiling": 173.5,
         "floor": 1,
         "history": [
           {
@@ -8709,6 +8775,12 @@
             "ceiling": 173.2,
             "measured": 171.62,
             "reason": "the print paginator re-layouts pages when images load late"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 173.5,
+            "measured": 172.5,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       }
@@ -9111,7 +9183,7 @@
         ]
       },
       "brotli": {
-        "ceiling": 152.1,
+        "ceiling": 152.4,
         "floor": 1,
         "history": [
           {
@@ -9484,11 +9556,17 @@
             "ceiling": 152.1,
             "measured": 150.53,
             "reason": "the print paginator re-layouts pages when images load late"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 152.4,
+            "measured": 151.31,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
       "raw": {
-        "ceiling": 684.6,
+        "ceiling": 685.4,
         "floor": 2,
         "history": [
           {
@@ -10101,6 +10179,12 @@
             "ceiling": 684.6,
             "measured": 681.7,
             "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 685.4,
+            "measured": 683.35,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
@@ -10509,7 +10593,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 534.5,
+        "ceiling": 540,
         "floor": 2,
         "history": [
           {
@@ -11086,11 +11170,17 @@
             "ceiling": 534.5,
             "measured": 531.6,
             "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 540,
+            "measured": 537.75,
+            "reason": "section numbering, citation styles, TOC page numbers, shared helpers and the forms builder chunk"
           }
         ]
       },
       "brotli": {
-        "ceiling": 407.4,
+        "ceiling": 411.5,
         "floor": 2,
         "history": [
           {
@@ -11667,11 +11757,17 @@
             "ceiling": 407.4,
             "measured": 404.5,
             "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 411.5,
+            "measured": 409.33,
+            "reason": "section numbering, citation styles, TOC page numbers, shared helpers and the forms builder chunk"
           }
         ]
       },
       "raw": {
-        "ceiling": 2060.5,
+        "ceiling": 2091.5,
         "floor": 4,
         "history": [
           {
@@ -12476,11 +12572,23 @@
             "ceiling": 2060.5,
             "measured": 2056.21,
             "reason": "the plugin follow-up batch: checklist labels, citations clear confirmation, forced-colours borders and richer icon metadata"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 2090.5,
+            "measured": 2086.26,
+            "reason": "section numbering, citation styles, TOC page numbers, shared helpers and the forms builder chunk"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 2091.5,
+            "measured": 2086.87,
+            "reason": "shared chunk list, citation locator fix and table of contents numbering guard"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 449.9,
+        "ceiling": 454.3,
         "floor": 2,
         "history": [
           {
@@ -13033,6 +13141,12 @@
             "ceiling": 449.9,
             "measured": 447,
             "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 454.3,
+            "measured": 452.12,
+            "reason": "section numbering, citation styles, TOC page numbers, shared helpers and the forms builder chunk"
           }
         ]
       }
@@ -13041,7 +13155,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 229,
+        "ceiling": 229.5,
         "floor": 2,
         "history": [
           {
@@ -13408,6 +13522,18 @@
             "ceiling": 229,
             "measured": 226.51,
             "reason": "auto theme follows the system colour scheme so plugin demo pages need no inline theme script"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 229.1,
+            "measured": 227.09,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 229.5,
+            "measured": 227.19,
+            "reason": "section numbering and table of contents styles in the full demo page"
           }
         ]
       },
@@ -14108,7 +14234,7 @@
         ]
       },
       "brotli": {
-        "ceiling": 111.2,
+        "ceiling": 111.3,
         "floor": 1.5,
         "history": [
           {
@@ -14409,6 +14535,12 @@
             "ceiling": 111.2,
             "measured": 109.13,
             "reason": "the print paginator re-layouts pages when images load late"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 111.3,
+            "measured": 109.76,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
@@ -15613,9 +15745,9 @@
     "maxMB": 4,
     "maxFiles": 330,
     "pluginPages": {
-      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, 143 KB for the toast follow-up batch, and 144 KB for the next toast follow-ups: editor controls, callbacks, order, card variables, touch actions, line breaks and the ESM Toastr entry, 147 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 148 KB for the built AuroraToasts files, to 149 KB for the seven new authoring plugins and their dialog and content styles, and to 151 KB for the print document paginator that shows page numbers in Chrome, and to 152 KB for splitting tall list items and table rows inside their list and table wrappers. It is 157 KB with the footnote editing and searchable named emoji picker, and 162.5 KB for the larger emoji list and tone controls. The total rose to 848 KB for the seven new plugin pages: watermark, QR code, timeline, reading time, text to speech, sign-off and table of authorities. The wire ceiling is 170 KB for the seven writing plugin follow-ups and the core print and speech highlight rules. The total rose to 900 KB for the four new plugins (dictation, data table, image annotation and audio note) and the five plugin improvement pages. The wire ceiling is 170.5 KB for the checklist item labels, the citation clear confirmation, the forced-colours borders and the icon owner and mirror metadata.",
+      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, 143 KB for the toast follow-up batch, and 144 KB for the next toast follow-ups: editor controls, callbacks, order, card variables, touch actions, line breaks and the ESM Toastr entry, 147 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 148 KB for the built AuroraToasts files, to 149 KB for the seven new authoring plugins and their dialog and content styles, and to 151 KB for the print document paginator that shows page numbers in Chrome, and to 152 KB for splitting tall list items and table rows inside their list and table wrappers. It is 157 KB with the footnote editing and searchable named emoji picker, and 162.5 KB for the larger emoji list and tone controls. The total rose to 848 KB for the seven new plugin pages: watermark, QR code, timeline, reading time, text to speech, sign-off and table of authorities. The wire ceiling is 170 KB for the seven writing plugin follow-ups and the core print and speech highlight rules. The total rose to 900 KB for the four new plugins (dictation, data table, image annotation and audio note) and the five plugin improvement pages. The wire ceiling is 170.5 KB for the checklist item labels, the citation clear confirmation, the forced-colours borders and the icon owner and mirror metadata. The total rose to 915 KB for the section numbers plugin page, the citation styles text and the table of contents commands.",
       "maxPageKB": 12.3,
-      "maxTotalKB": 900,
+      "maxTotalKB": 915,
       "maxFiles": 6,
       "wireKB": 170.5
     },
@@ -15623,7 +15755,7 @@
       "docs.html": {
         "$comment": "The guide reproduces the README and the generated size block, so it grows when the documentation does: 60 KB for the history's version and commit columns, 61 for the ratchet rule and CI changes, 62 for the two-probe weekly run, the documentation-only job and the timing trend. It was raised to 63 once for the ratchet's coverage, the parallel suite and the flake trend and brought back to 62 by compressing those paragraphs: the budget is a page weight, not a place to put the prose that did not fit.",
         "htmlKB": {
-          "ceiling": 76.7,
+          "ceiling": 76.8,
           "floor": 0.5,
           "history": [
             {
@@ -15757,13 +15889,19 @@
               "ceiling": 76.7,
               "measured": 75.16,
               "reason": "print paginator layout follow-up features and documentation"
+            },
+            {
+              "date": "2026-12-25",
+              "ceiling": 76.8,
+              "measured": 76.23,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
             }
           ]
         }
       },
       "api.html": {
         "htmlKB": {
-          "ceiling": 145.8,
+          "ceiling": 146,
           "floor": 0.5,
           "history": [
             {
@@ -16137,13 +16275,19 @@
               "ceiling": 145.8,
               "measured": 145.14,
               "reason": "four new plugins (dictation, data table, image annotation, audio note) and five plugin improvements (contrast check, bulk citations, structure diff, review export, sign-off signatures)"
+            },
+            {
+              "date": "2026-12-25",
+              "ceiling": 146,
+              "measured": 145.48,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
             }
           ]
         }
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 258,
+          "ceiling": 260,
           "floor": 0.5,
           "history": [
             {
@@ -16787,6 +16931,18 @@
               "ceiling": 258,
               "measured": 256.6,
               "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+            },
+            {
+              "date": "2026-12-25",
+              "ceiling": 259.5,
+              "measured": 258.75,
+              "reason": "section numbering, citation styles, TOC page numbers, shared helpers and the forms builder chunk"
+            },
+            {
+              "date": "2026-12-25",
+              "ceiling": 260,
+              "measured": 259.11,
+              "reason": "the generated file table lists the new examples and docs"
             }
           ]
         }
@@ -16979,7 +17135,7 @@
       },
       "examples.html": {
         "htmlKB": {
-          "ceiling": 57.6,
+          "ceiling": 72.2,
           "floor": 0.2,
           "history": [
             {
@@ -17089,6 +17245,12 @@
               "ceiling": 57.6,
               "measured": 56.4,
               "reason": "five new dialog buttons grew the dialogs example page"
+            },
+            {
+              "date": "2026-12-25",
+              "ceiling": 72.2,
+              "measured": 71.85,
+              "reason": "section numbering, citation styles, TOC page numbers, shared helpers and the forms builder chunk"
             }
           ]
         }
@@ -17109,7 +17271,7 @@
       },
       "plugins.html": {
         "htmlKB": {
-          "ceiling": 36.8,
+          "ceiling": 37.4,
           "floor": 0.2,
           "history": [
             {
@@ -17243,6 +17405,12 @@
               "ceiling": 36.8,
               "measured": 36.44,
               "reason": "four new plugins (dictation, data table, image annotation, audio note) and five plugin improvements (contrast check, bulk citations, structure diff, review export, sign-off signatures)"
+            },
+            {
+              "date": "2026-12-25",
+              "ceiling": 37.4,
+              "measured": 37.02,
+              "reason": "section numbering, citation styles, TOC page numbers, shared helpers and the forms builder chunk"
             }
           ]
         }
@@ -17287,7 +17455,7 @@
       },
       "compatibility.html": {
         "htmlKB": {
-          "ceiling": 22.6,
+          "ceiling": 22.7,
           "floor": 0.3,
           "history": [
             {
@@ -17343,6 +17511,12 @@
               "ceiling": 22.6,
               "measured": 21.86,
               "reason": "the CMS jobs link moved into a group, so the old ceiling fits again"
+            },
+            {
+              "date": "2026-12-25",
+              "ceiling": 22.7,
+              "measured": 22.33,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
             }
           ]
         }
@@ -17549,7 +17723,7 @@
       },
       "builder.html": {
         "htmlKB": {
-          "ceiling": 34,
+          "ceiling": 34.4,
           "floor": 0.2,
           "history": [
             {
@@ -17647,6 +17821,12 @@
               "ceiling": 34,
               "measured": 33.73,
               "reason": "four new plugins (dictation, data table, image annotation, audio note) and five plugin improvements (contrast check, bulk citations, structure diff, review export, sign-off signatures)"
+            },
+            {
+              "date": "2026-12-25",
+              "ceiling": 34.4,
+              "measured": 34.03,
+              "reason": "section numbering, citation styles, TOC page numbers, shared helpers and the forms builder chunk"
             }
           ]
         },
@@ -17656,7 +17836,7 @@
       },
       "features.html": {
         "htmlKB": {
-          "ceiling": 19,
+          "ceiling": 19.2,
           "floor": 0.5,
           "history": [
             {
@@ -17706,6 +17886,12 @@
               "ceiling": 19,
               "measured": 17.54,
               "reason": "the footnote editing and searchable named emoji picker"
+            },
+            {
+              "date": "2026-12-25",
+              "ceiling": 19.2,
+              "measured": 18.7,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
             }
           ]
         }
@@ -17958,7 +18144,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 349.6,
+          "ceiling": 349.8,
           "floor": 0.5,
           "history": [
             {
@@ -18776,6 +18962,12 @@
               "ceiling": 349.6,
               "measured": 348.2,
               "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+            },
+            {
+              "date": "2026-12-25",
+              "ceiling": 349.8,
+              "measured": 349.25,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
             }
           ]
         }
@@ -19136,7 +19328,7 @@
       },
       "plugin-reference.html": {
         "htmlKB": {
-          "ceiling": 199.7,
+          "ceiling": 205.8,
           "floor": 0.5,
           "history": [
             {
@@ -19426,13 +19618,25 @@
               "ceiling": 199.7,
               "measured": 198.3,
               "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+            },
+            {
+              "date": "2026-12-25",
+              "ceiling": 205.5,
+              "measured": 204.83,
+              "reason": "section numbering, citation styles, TOC page numbers, shared helpers and the forms builder chunk"
+            },
+            {
+              "date": "2026-12-25",
+              "ceiling": 205.8,
+              "measured": 205.1,
+              "reason": "section numbering, table of contents and citation reference notes"
             }
           ]
         }
       }
     },
-    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule. The ceiling rose to 273 KB for the phone fullscreen strip, its exit button and the touch selection bar. The ceiling is 274.5 KB with the toast notifications in the core. The ceiling is 275 KB after the toast review. The ceiling is 276.5 KB after the toast corner follow-ups: four corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup. The ceiling rose to 277.5 KB for the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, and to 279 KB for the print document paginator that shows page numbers in Chrome, and to 280 KB for splitting tall list items and table rows inside their list and table wrappers. The ceiling is 288 KB for the footnote editing and searchable named emoji picker, and 294.5 KB for the larger emoji list with skin tones and keywords. The ceiling rose to 303 KB for emoji category filters, shortcode search and the footnote draft and focus follow-ups. The ceiling rose to 304 KB after the shared text and dialog helpers moved into the core. The shared example ceiling rose to 309 KB brotli for the four new plugins and five plugin improvements loaded by every example page. The shared example ceiling rose to 312 KB brotli for the plugin follow-up features and their docs loaded by every example page, and to 313 KB for the next follow-up batch: auto theme, RTL mirroring, pin announcements and shared helpers.",
-    "exampleMaxKB": 313,
+    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule. The ceiling rose to 273 KB for the phone fullscreen strip, its exit button and the touch selection bar. The ceiling is 274.5 KB with the toast notifications in the core. The ceiling is 275 KB after the toast review. The ceiling is 276.5 KB after the toast corner follow-ups: four corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup. The ceiling rose to 277.5 KB for the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, and to 279 KB for the print document paginator that shows page numbers in Chrome, and to 280 KB for splitting tall list items and table rows inside their list and table wrappers. The ceiling is 288 KB for the footnote editing and searchable named emoji picker, and 294.5 KB for the larger emoji list with skin tones and keywords. The ceiling rose to 303 KB for emoji category filters, shortcode search and the footnote draft and focus follow-ups. The ceiling rose to 304 KB after the shared text and dialog helpers moved into the core. The shared example ceiling rose to 309 KB brotli for the four new plugins and five plugin improvements loaded by every example page. The shared example ceiling rose to 312 KB brotli for the plugin follow-up features and their docs loaded by every example page, and to 313 KB for the next follow-up batch: auto theme, RTL mirroring, pin announcements and shared helpers. The shared example ceiling rose to 315 KB brotli for the section numbers plugin, citation styles and the table of contents block in every example page.",
+    "exampleMaxKB": 315,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,
@@ -19919,7 +20123,7 @@
     },
     "index.html": {
       "raw": {
-        "ceiling": 31.8,
+        "ceiling": 33.4,
         "floor": 0.5,
         "history": [
           {
@@ -20029,13 +20233,19 @@
             "ceiling": 31.8,
             "measured": 30.27,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 33.4,
+            "measured": 32.67,
+            "reason": "section numbering, citation styles, TOC page numbers, shared helpers and the forms builder chunk"
           }
         ]
       }
     },
     "docs/PLUGIN-REFERENCE.md": {
       "raw": {
-        "ceiling": 152.2,
+        "ceiling": 156.8,
         "floor": 1.5,
         "history": [
           {
@@ -20289,6 +20499,18 @@
             "ceiling": 152.2,
             "measured": 149.8,
             "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 156.5,
+            "measured": 154.78,
+            "reason": "section numbering, citation styles, TOC page numbers, shared helpers and the forms builder chunk"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 156.8,
+            "measured": 155.04,
+            "reason": "section numbering, table of contents and citation reference notes"
           }
         ]
       }
@@ -20303,12 +20525,12 @@
     "totalBrotliKB": 217
   },
   "pack": {
-    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups, and to 445 files for the lorem ipsum plugin, its icon and its page. It moved to 11.8 MB for the toast live region, its check and the theme tokens, to 11.9 MB when the toast project moved to vendors/aurora-toasts (its script, stylesheet, types, module entry, manifest and README are shipped with the package), and to 455 files for the authoring follow-ups: citation locators, a chart that can be edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel, the folded email note, the example page with every dialog and the two checks for a narrow screen and a phone. It moved to 12.1 MB for the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified standalone files, to 12.2 MB for the Toasts 1.2.0 integration, to 12.4 MB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 12.5 MB and 480 files for the seven new authoring plugins and their documentation, and to 12.6 MB for the print document paginator that shows page numbers in Chrome. It moved to 13.2 MB for the expanded emoji picker with skin tones and keywords and for the footnote follow-ups. It moved to 13.8 MB and 492 files for the seven new plugins, their source, minified, ES module and stylesheet files, and to 14.0 MB for their follow-ups: watermark options, QR levels and in-place edit, semantic timeline, reading-time stop and wording, speech chunks and voices, sign-off ISO dates and stale authority rebuild. It moved to 15 MB and 510 files for the four new plugins (dictation, data table, image annotation and audio note), their source, minified, ES module and documentation files, and the five plugin improvements.",
+    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups, and to 445 files for the lorem ipsum plugin, its icon and its page. It moved to 11.8 MB for the toast live region, its check and the theme tokens, to 11.9 MB when the toast project moved to vendors/aurora-toasts (its script, stylesheet, types, module entry, manifest and README are shipped with the package), and to 455 files for the authoring follow-ups: citation locators, a chart that can be edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel, the folded email note, the example page with every dialog and the two checks for a narrow screen and a phone. It moved to 12.1 MB for the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified standalone files, to 12.2 MB for the Toasts 1.2.0 integration, to 12.4 MB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 12.5 MB and 480 files for the seven new authoring plugins and their documentation, and to 12.6 MB for the print document paginator that shows page numbers in Chrome. It moved to 13.2 MB for the expanded emoji picker with skin tones and keywords and for the footnote follow-ups. It moved to 13.8 MB and 492 files for the seven new plugins, their source, minified, ES module and stylesheet files, and to 14.0 MB for their follow-ups: watermark options, QR levels and in-place edit, semantic timeline, reading-time stop and wording, speech chunks and voices, sign-off ISO dates and stale authority rebuild. It moved to 15 MB and 510 files for the four new plugins (dictation, data table, image annotation and audio note), their source, minified, ES module and documentation files, and the five plugin improvements. It moved to 530 files for section numbering, its icon and docs, the forms builder chunk, the shared helper check and the nine new example pages.",
     "maxPackedRatio": 0.3,
     "maxRatioSlack": 0.03,
     "maxUnpackedMB": 15,
     "maxMapKB": 2850,
-    "maxFiles": 510
+    "maxFiles": 530
   },
   "history": {
     "maxGrowthBrotliBytes": 32768
@@ -20352,7 +20574,7 @@
   },
   "types": {
     "$comment": "index.d.ts, the declarations a TypeScript user downloads. One cap rather than a ceiling and a floor, because the file is too small for a floor to be a meaningful part of it; scripts/file-caps.mjs measures this and the files the `styles` and `icons` sections cap.",
-    "maxKB": 72.6,
+    "maxKB": 74,
     "history": [
       {
         "date": "2026-12-08",
@@ -20449,6 +20671,12 @@
         "maxKB": 72.6,
         "measured": 72.07,
         "reason": "the icon paint fix, plugin follow-ups, docs and types growth"
+      },
+      {
+        "date": "2026-12-25",
+        "maxKB": 74,
+        "measured": 73.27,
+        "reason": "section numbering, citation style and table of contents API declarations"
       }
     ]
   },
@@ -20464,7 +20692,7 @@
   "icons": {
     "$comment": "The icon transports: the sprite and the inline map are downloaded byte for byte, and both now carry the plugin icons as well as the named set, so each is capped where it ships. Raw bytes, one cap per file, no floor: 2 KB of sprite is about ten more icons. A raise through `sizes:raise icons/sprite.svg maxKB` keeps the reason in the cap's history.",
     "icons/sprite.svg": {
-      "maxKB": 31,
+      "maxKB": 32,
       "history": [
         {
           "date": "2026-12-23",
@@ -20477,11 +20705,17 @@
           "maxKB": 31,
           "measured": 30.53,
           "reason": "five distinct plugin icons"
+        },
+        {
+          "date": "2026-12-25",
+          "maxKB": 32,
+          "measured": 31.09,
+          "reason": "section numbering, citation styles, TOC page numbers, shared helpers and the forms builder chunk"
         }
       ]
     },
     "icons/inline.js": {
-      "maxKB": 40.3,
+      "maxKB": 41,
       "history": [
         {
           "date": "2026-12-12",
@@ -20500,6 +20734,12 @@
           "maxKB": 40.3,
           "measured": 39.83,
           "reason": "five distinct plugin icons"
+        },
+        {
+          "date": "2026-12-25",
+          "maxKB": 41,
+          "measured": 40.54,
+          "reason": "section numbering, citation styles, TOC page numbers, shared helpers and the forms builder chunk"
         }
       ]
     }
