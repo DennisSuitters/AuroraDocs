@@ -1,7 +1,7 @@
 // Type-level usage of the public API. `npm run typecheck` compiles this with tsc --strict.
 import AuroraDocs, {
-  AuroraDocs as Named, AuroraDocumentIndexEntry, AuroraFigureEntry, AuroraPasteContext,
-  AuroraPlugin, AuroraPrintLayoutState
+  AuroraDocs as Named, AuroraCitationStyle, AuroraDocumentIndexEntry, AuroraFigureEntry,
+  AuroraFormsPluginApi, AuroraPasteContext, AuroraPlugin, AuroraPrintLayoutState
 } from '../index';
 import AuroraToasts, { AuroraToastManager } from 'aurora-toasts';
 import toastr, { AuroraToastr } from 'aurora-toasts/toastr';
@@ -23,7 +23,12 @@ const editor: AuroraDocs = await AuroraDocs.create('#editor', {
       items: [{ id: 'one', name: 'One', src: 'one.jpg', alt: 'One', caption: 'First', width: 640, height: 480 }]
     },
     'print-layout': { pageSize: 'A4', margin: '18mm', header: '{title}', footer: null, pageNumbers: true, title: true },
-    printLayout: { margin: { top: '20mm', right: '20mm', bottom: '20mm', left: '20mm' } }
+    printLayout: { margin: { top: '20mm', right: '20mm', bottom: '20mm', left: '20mm' } },
+    'section-numbers': { maxLevel: 3, separator: '.', prefix: '', suffix: ' ' },
+    sectionNumbers: { maxLevel: 2 },
+    citations: { style: 'apa' },
+    forms: { builderUrl: '/chunks/forms-builder.js', submit: 'event', privacy: 'strict' },
+    templates: { emailUrl: '/chunks/templates-email.js', brandColor: '#0a7f5a' }
   },
   search: { enabled: true },
   wordcount: { chars: true, selection: false, onCount: (stats) => stats.words },
@@ -199,6 +204,22 @@ editor.getPlugin('a11y-check').run().then((report) => report.errors.length);
 editor.getPlugin('map').search('Berlin').then((places) => places[0]?.lat);
 editor.getPlugin('spreadsheet-paste').detect('<table></table>');
 editor.getPlugin('themeSelect').set('dark');
+const citationStyles: AuroraCitationStyle[] = ['numbered', 'author-date', 'apa', 'mla', 'chicago', 'vancouver'];
+const citationStyleOk: AuroraCitationStyle = 'chicago';
+editor.getPlugin('citations').styles().map((style) => style.toUpperCase());
+// @ts-expect-error an unknown citation style is refused by the types
+const citationStyleBad: AuroraCitationStyle = 'harvard';
+AuroraDocs.create('#editor', { pluginOptions: { citations: { style: 'mla' } } });
+// @ts-expect-error an unknown citation style is refused in plugin options
+AuroraDocs.create('#editor', { pluginOptions: { citations: { style: 'harvard' } } });
+editor.getPlugin('section-numbers').targets().map((item) => item.label + item.number);
+const formsApi: AuroraFormsPluginApi = editor.getPlugin('forms');
+const openedBuilder: Promise<boolean> = formsApi.openBuilder();
+openedBuilder.then((ok) => ok.valueOf());
+formsApi.openBuilder(document.createElement('form')).then((ok: boolean) => ok);
+formsApi.editForm(document.createElement('form')).then((ok: boolean) => ok);
+AuroraDocs.loadChunk('/plugins/forms/forms-builder.js', 'AuroraFormsBuilder').then((mod) => mod);
+citationStyles.length + (citationStyleOk ? 1 : 0) + (citationStyleBad ? 1 : 0);
 editor.getPlugin('track-changes').acceptAll();
 
 // The seven authoring plugin APIs are typed per plugin, with their options.

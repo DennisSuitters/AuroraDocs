@@ -335,9 +335,11 @@ Paths are relative to the index. Placeholder names may contain letters, digits, 
   voice. Pasted HTML has those attributes stripped: only an insertion made by this plugin may claim
   a template identity. The attributes are editor bookkeeping and are removed from the exported
   HTML. The dialog itself is loaded on demand from `plugins/templates/templates-email.js` (or its
-  minified twin, with the build version in the query) the first time it opens, so a page that never
-  exports does not download it and cannot pair a cached old chunk with a new plugin; the full bundle
-  inlines it. The export:
+  minified twin, with the build version in the query) the first time it opens through the shared
+  `AuroraDocs.loadChunk()` loader, so a page that never exports does not download it, a failed load
+  can retry, and a cached old chunk is never paired with a new plugin; the full bundle inlines it.
+  An ES module twin resolves the chunk beside `import.meta.url`; a bundled page can set
+  `emailUrl`. The export:
 
   - wraps the shell in a `role="presentation"` table with `width="640" align="center"`, because
     Outlook's Word engine ignores `max-width` on a block;
@@ -446,10 +448,11 @@ AuroraDocs.create('#editor', {
 
 By default the filled template is inserted at the caret and the existing content stays. Set
   `mode: 'replace'` to replace the whole document instead. The change is undoable, and the document
-  is marked dirty. Any other value throws an error when the editor starts. Three more options shape
+  is marked dirty. Any other value throws an error when the editor starts. Four more options shape
   the export: `brandColor` sets the brand a new reader starts with (a stored choice still wins),
-  and `emailFrom`/`emailTo` add those headers to the downloaded `.eml`; all three are empty by
-  default, so no host address is invented.
+  `emailFrom`/`emailTo` add those headers to the downloaded `.eml`, and `emailUrl` gives an
+  explicit URL for the lazy email chunk on a bundled or ES module page; all four default to empty,
+  and an empty `emailUrl` uses the chunk beside the plugin file.
 
 ```js
 pluginOptions: { templates: { index: 'plugins/templates/content/index.json', mode: 'replace' } }   // 'insert' is the default
@@ -686,15 +689,18 @@ AuroraDocs.create('#editor', { plugins: ['toc'], pluginOptions: { toc: { minLeve
 ```
 
 Options: `minLevel` (default 1), `maxLevel` (default 3), `numbered` (default false). Methods on the
-  plugin API: `entries()` returns `[{ level, text, id, number }]`, and `refresh()` recomputes the
-  list.
+  plugin API: `entries()` returns `[{ level, text, id, number }]`, `refresh()` recomputes the list,
+  `insert()` inserts the block and `remove()` removes every contents block.
 
 **Inserted contents block.** The **Insert table of contents** command (`insertToc`) inserts a
   contents block into the document: `<div class="ad-toc"><h2 class="ad-toc-title">Contents</h2>
   <ol class="ad-toc-list">` with one `<li><a href="#id">Title</a><span class="ad-toc-page"></span>
-  </li>` entry per heading in the range. The list follows the document: adding, renaming or moving a
-  heading updates the entries, and each link points at the heading's `id`. `api.insert()` inserts
-  the block and `api.remove()` removes every contents block.
+  </li>` entry per heading in the range. Entries are indented by heading level relative to
+  `minLevel` (`12px` per extra level), and the block is placed at a top-level block boundary near
+  the caret, never inside a list item or table cell. The list follows the document: adding,
+  renaming or moving a heading updates the entries, and each link points at the heading's `id`. New
+  heading ids avoid every id already in the document, not only heading ids. Inserting, removing and
+  undoing those changes are history steps.
 
 **Page numbers in print.** In print and print preview, the core page pager fills each
   `.ad-toc-page` span with the number of the page the heading lands on. The number uses the same
@@ -931,10 +937,13 @@ The builder inserts `<form class="ad-form">` with the fields wrapped in
 
 **Lazy builder chunk.** The builder dialogs and their template and draft code are loaded on demand
   from `plugins/forms/forms-builder.js` (or its minified twin) the first time the builder opens, so
-  a page that only uses quick edits does not download them. The full bundle inlines the chunk. The
-  plugin API is available as soon as the plugin loads; `openBuilder()` with no argument returns a
-  promise, while `openBuilder(form)` returns the form and opens the builder in the background; a
-  failed fetch shows a translated error notice.
+  a page that only uses quick edits does not download them. The shared `AuroraDocs.loadChunk()`
+  loader retries a later open after a failed fetch and removes the failed script tag. The full
+  bundle inlines the chunk. The plugin API is available as soon as the plugin loads;
+  `openBuilder()` and `openBuilder(form)` both return a `Promise<boolean>`: it resolves true when
+  the dialog opens and false for a form that is not in the document or a chunk failure, which also
+  shows a translated error notice. `editForm(form)` resolves the same way. Pass `builderUrl` when a
+  bundler or ES module page does not keep the chunk beside the plugin file.
 
 **Conditional fields.** A field can show only while another field has a given value. The builder
   records that as `data-ad-show-if="field=value"` on the field wrapper, and the plugin shows or
@@ -1047,11 +1056,13 @@ editor.on('formsubmit', function (payload) {
 Options: `defaultAction` (default `''`, prefilled in the builder), `allowedTypes` (default `null`,
   which allows `text`, `email`, `url`, `tel`, `number`, `date`, `textarea`, `select`, `radio`,
   `checkbox` and `submit`), `submit` (default `'block'`), `privacy` (default `'standard'`),
-  `allowExternal` (default `false`), `drafts` and `templates` (both default `true`).
+  `allowExternal` (default `false`), `drafts` and `templates` (both default `true`), and
+  `builderUrl` (default `''`, meaning the chunk beside the plugin file).
 
-Methods on the plugin API, from `editor.getPlugin('forms')`: `openBuilder(form)` opens the builder,
-  with an existing form to edit or empty for a new one; `insertForm(config)` inserts a form and
-  returns its element; `editForm(form)` opens the element editor; `elementAt(node)` returns the form
+Methods on the plugin API, from `editor.getPlugin('forms')`: `openBuilder(form?)` opens the builder,
+  with an existing form to edit or empty for a new one, and returns `Promise<boolean>`;
+  `insertForm(config)` inserts a form and returns its element; `editForm(form)` opens the builder
+  for an existing form and returns `Promise<boolean>`; `elementAt(node)` returns the form
   field containing a node; `readForm(form)` returns the form's configuration; `forms()` lists the
   forms in the document; `actionInfo(url)` reports where an action sends data (`empty`, `internal`,
   `external` or `invalid`, with its host and origin); `validate(form, { focus, summary })` returns
@@ -2054,14 +2065,17 @@ A citation can carry a **locator** — a page, chapter or section. Type it in th
 **Citation styles.** `'apa'`, `'mla'`, `'chicago'` and `'vancouver'` format the in-text citation and
   the reference list from imported metadata (authors, year, title, journal, volume, issue, pages,
   publisher, DOI and URL). When a source has no metadata, the plugin falls back to the source text:
-  `Lovelace, Ada (1843). Notes` gives author and year, and anything else keeps its number. `apa`
-  writes `(Lovelace, 1843)` and `Lovelace, A. (1843). Notes…`; `mla` writes `(Lovelace 12)` for a
-  page locator and `Lovelace, Ada. “Notes.”…`; `chicago` writes `(Lovelace 1843, p. 12)` and
+  `Lovelace, Ada (1843). Notes` gives author and year, and anything else keeps its number; a year
+  inside a URL or DOI is not read as the source year. `apa` writes `(Lovelace, 1843)` and
+  `Lovelace, A. (1843). Notes…`; `mla` writes `(Lovelace 12)` for a page locator and
+  `Lovelace, Ada. “Notes.”…`; `chicago` writes `(Lovelace 1843, p. 12)` and
   `Lovelace, Ada. 1843. “Notes.”…` and prints `n.d.` when a source has no year; `vancouver` keeps
-  superscript numbers and writes `Lovelace A. Notes. … 1843;12(3):45-67.` Reference lists sort by
-  author (and year) for author-date, APA, MLA and Chicago, and keep citation order for numbered and
-  Vancouver. An unknown style name behaves as `numbered`. `getPlugin('citations').styles()` returns
-  the six style names.
+  superscript numbers and writes `Lovelace A. Notes. … 1843;12(3):45-67.` Two authors read as
+  `Lovelace & Babbage` in APA and `Lovelace and Babbage` in MLA and Chicago. In APA and Chicago,
+  sources with the same full author list and year get year suffixes `a`, `b`, … in title order, in
+  both the in-text citation and the reference list. Reference lists sort by author (and year) for
+  author-date, APA, MLA and Chicago, and keep citation order for numbered and Vancouver. An unknown
+  style name behaves as `numbered`. `getPlugin('citations').styles()` returns the six style names.
 
 Bulk import and export: paste several BibTeX entries or RIS records in the **Paste a source**
   box and choose **Import all**, or choose a `.bib` or `.ris` file. The dialog also has **Copy

@@ -213,6 +213,69 @@ The [authoring example](../examples/authoring.html) runs exactly that call on a 
 the [bundle builder](../builder.html) has an **Authoring set** button that ticks the same twelve and
 reports what they cost.
 
+## Number sections and reference them
+
+```js
+const editor = await AuroraDocs.create('#editor', {
+  plugins: ['section-numbers'],
+  pluginOptions: { 'section-numbers': { maxLevel: 3, separator: '.', prefix: '', suffix: ' ' } }
+});
+const sections = editor.getPlugin('section-numbers');
+sections.apply();
+sections.insertReference(0);
+sections.renumber();
+```
+
+`apply()` turns heading numbers on; `pluginOptions.sectionNumbers` is an alias for the
+`section-numbers` options. `insertReference(indexOrId)` inserts a reference such as “Section 2.1”
+that follows the heading when sections move or new headings appear, and `renumber()` rewrites every
+reference from the current order. `targets()` lists the numbered sections with their spoken labels,
+and `broken()` reports references whose heading is gone. The
+[reference](PLUGIN-REFERENCE.md#section-numbers-plugin) lists the options and commands.
+
+## Cite sources in a chosen style
+
+```js
+const editor = await AuroraDocs.create('#editor', {
+  plugins: ['citations'],
+  pluginOptions: { citations: { style: 'apa' } }
+});
+const citations = editor.getPlugin('citations');
+citations.importMany('@article{lovelace1843, author = {Lovelace, Ada}, year = {1843}, title = {Notes}}');
+citations.cite('Lovelace, Ada (1843). Notes');
+citations.styles();
+```
+
+`style` takes `'numbered'`, `'author-date'`, `'apa'`, `'mla'`, `'chicago'` or `'vancouver'`;
+`styles()` lists them. Alongside `cite()` and `importMany()`, `parse()` reads a DOI, URL or BibTeX
+entry, `exportBibTeX()` and `exportRIS()` write the cited sources, and `rebuild()` refreshes the
+list. Two authors use “&” in APA and “and” in MLA and Chicago; APA and Chicago add `a`, `b`, … to
+the year when the full author list and year match, in title order. Imported metadata stays in
+`localStorage`; `clearSavedMetadata()` removes it. See the
+[citations section](PLUGIN-REFERENCE.md#citations-plugin).
+
+## Add printed page numbers to a table of contents
+
+```js
+const editor = await AuroraDocs.create('#editor', {
+  plugins: ['toc'],
+  pluginOptions: { toc: { minLevel: 1, maxLevel: 3, numbered: false } },
+  print: { pageNumbers: false }
+});
+const toc = editor.getPlugin('toc');
+toc.insert();
+const preview = editor.printPreview();
+```
+
+`insert()` adds the contents block at a block boundary near the caret; `remove()` removes every
+contents block and `insertToc` is the toolbar command. Entries are indented by heading level
+relative to `minLevel` and follow heading edits. In print and print preview the core pager fills
+each `.ad-toc-page` span with the page its heading lands on, using `pageNumberStart`, and this
+happens even when footer page numbers are turned off; the editor document keeps empty spans until
+print. `preview` is the preview window, or `null` when the browser blocks pop-ups. The
+[table of contents section](PLUGIN-REFERENCE.md#table-of-contents-plugin) covers the options and
+commands.
+
 ## See also
 
 - [Keyboard shortcuts](SHORTCUTS.md) for the default keys and how to override one.

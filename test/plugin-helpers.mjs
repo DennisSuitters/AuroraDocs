@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pluginFiles } from '../scripts/plugin-files.mjs';
+import { pluginFiles, pluginChunkFiles } from '../scripts/plugin-files.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let ok = 0, total = 0;
@@ -45,7 +45,8 @@ function functionsIn(source) {
   return out;
 }
 
-const files = pluginFiles(ROOT);
+// Lazy chunks ship beside their plugins, so the same guard covers them too.
+const files = pluginFiles(ROOT).concat(pluginChunkFiles(ROOT)).sort();
 const sources = new Map(files.map((f) => [f, fs.readFileSync(path.join(ROOT, 'plugins', f), 'utf8')]));
 
 const escapeCopies = [];
@@ -90,10 +91,39 @@ check('no shipped plugin keeps its own DOM element-builder implementation', buil
   builderCopies.join('; '));
 check('every local escape helper delegates to the core escape', makeDelegatesMissing.length === 0,
   makeDelegatesMissing.join('; '));
-check('the shared escape helper is used through thin local names where code calls it often',
-  escapeDelegates.length >= 3, escapeDelegates.length + ' delegates: ' + escapeDelegates.join(', '));
-check('the shared element builder is used through thin local names where code calls it often',
-  builderDelegates.length >= 4, builderDelegates.length + ' delegates: ' + builderDelegates.join(', '));
+// Thin local names around the shared helpers are intentional, so name the files that use them:
+// a new copy or a removed helper shows as a mismatch here instead of a loose lower bound.
+const EXPECTED_ESCAPE_FILES = [
+  'content-index/aurora-content-index.js', 'content-links/aurora-content-links.js',
+  'docx/aurora-docx.js', 'ebook-export/aurora-ebook-export.js', 'forms/aurora-forms.js',
+  'math/aurora-math.js', 'preview/aurora-preview.js', 'spreadsheet-paste/aurora-spreadsheet-paste.js',
+  'templates/aurora-templates.js'
+];
+const EXPECTED_BUILDER_FILES = [
+  'content-index/aurora-content-index.js', 'content-links/aurora-content-links.js',
+  'forms/aurora-forms.js', 'google-fonts/aurora-google-fonts.js',
+  'media-files/aurora-media-files.js', 'media-library/aurora-media-library.js',
+  'preview/aurora-preview.js', 'publish-queue/aurora-publish-queue.js',
+  'relations/aurora-relations.js', 'sitemap/aurora-sitemap.js',
+  'slug-history/aurora-slug-history.js', 'snippets/aurora-snippets.js',
+  'templates/aurora-templates.js', 'workflow/aurora-workflow.js'
+];
+const filesWith = (entries) => [...new Set(entries.map((entry) => entry.split(': ')[0]))].sort();
+const escapeFiles = filesWith(escapeDelegates);
+const builderFiles = filesWith(builderDelegates);
+const missingFrom = (expected, actual) => expected.filter((f) => !actual.includes(f));
+const extraIn = (expected, actual) => actual.filter((f) => !expected.includes(f));
+check('the shared escape helper is used through the expected plugin files',
+  missingFrom(EXPECTED_ESCAPE_FILES, escapeFiles).length === 0 && extraIn(EXPECTED_ESCAPE_FILES, escapeFiles).length === 0,
+  'missing: ' + missingFrom(EXPECTED_ESCAPE_FILES, escapeFiles).join(', ')
+    + '; extra: ' + extraIn(EXPECTED_ESCAPE_FILES, escapeFiles).join(', '));
+check('the shared element builder is used through the expected plugin files',
+  missingFrom(EXPECTED_BUILDER_FILES, builderFiles).length === 0 && extraIn(EXPECTED_BUILDER_FILES, builderFiles).length === 0,
+  'missing: ' + missingFrom(EXPECTED_BUILDER_FILES, builderFiles).join(', ')
+    + '; extra: ' + extraIn(EXPECTED_BUILDER_FILES, builderFiles).join(', '));
+check('both lazy plugin chunks are in the helper scan',
+  sources.has('forms/forms-builder.js') && sources.has('templates/templates-email.js'),
+  files.filter((f) => f.includes('forms-builder') || f.includes('templates-email')).join(', '));
 
 // The helpers must exist in the core, and be exported on AuroraDocs for plugins to call.
 const core = fs.readFileSync(path.join(ROOT, 'js', 'auroradocs.js'), 'utf8');

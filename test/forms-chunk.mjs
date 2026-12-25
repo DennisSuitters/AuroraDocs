@@ -131,7 +131,87 @@ try {
   check('reopening the builder does not fetch the chunk twice',
     afterReopen.length === 1, JSON.stringify(afterReopen));
 
+  // The public builder API has one contract: every path resolves a boolean.
+  const apiContract = await page.evaluate(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const dialogOpen = () => !!document.querySelector('.aurora-dialog[data-modal="forms"]');
+    const close = async () => {
+      window.ed.closeModals();
+      for (let i = 0; i < 40 && dialogOpen(); i++) await sleep(25);
+    };
+    const p1 = window.forms.openBuilder();
+    const promise = !!(p1 && typeof p1.then === 'function');
+    const open = await p1;
+    const openDialog = dialogOpen();
+    await close();
+    const bogus = document.createElement('form');
+    const p2 = window.forms.openBuilder(bogus);
+    const invalidPromise = !!(p2 && typeof p2.then === 'function');
+    const invalid = await p2;
+    const invalidDialog = dialogOpen();
+    await close();
+    const p3 = window.forms.editForm(window.forms.forms()[0]);
+    const editPromise = !!(p3 && typeof p3.then === 'function');
+    const edit = await p3;
+    const editDialog = dialogOpen();
+    await close();
+    const p4 = window.forms.editForm(null);
+    const missing = await p4;
+    return { promise, open, openDialog, invalidPromise, invalid, invalidDialog,
+      editPromise, edit, editDialog, missing };
+  });
+  check('openBuilder(), editForm() and invalid forms all resolve a boolean',
+    apiContract.promise && apiContract.open === true && apiContract.openDialog
+      && apiContract.invalidPromise && apiContract.invalid === false && !apiContract.invalidDialog
+      && apiContract.editPromise && apiContract.edit === true && apiContract.editDialog
+      && apiContract.missing === false, JSON.stringify(apiContract));
+
   check('no page errors on the plugin page', errors.length === 0, errors.slice(0, 3).join(' | '));
+
+  // A failed chunk request clears its script tag and lets the next open retry the load.
+  const retry = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const retryErrors = [];
+  retry.on('pageerror', (e) => retryErrors.push(e.message));
+  let chunkFailures = 1;
+  await retry.route('**/forms-builder*', (route) => {
+    if (chunkFailures > 0) { chunkFailures -= 1; return route.abort(); }
+    return route.continue();
+  });
+  try {
+    await retry.goto(server.base + '/_forms-chunk-test.html', { waitUntil: 'load' });
+    await retry.waitForFunction(() => window.ed && window.forms, null, { timeout: 15000 });
+    const failed = await retry.evaluate(async () => {
+      const result = await window.forms.openBuilder();
+      await new Promise((r) => setTimeout(r, 80));
+      return {
+        result: result,
+        dialog: !!document.querySelector('.aurora-dialog[data-modal="forms"]'),
+        global: !!window.AuroraFormsBuilder,
+        scripts: document.querySelectorAll('script[src*="forms-builder"]').length
+      };
+    });
+    check('a failed chunk request resolves false, shows no dialog and removes the script tag',
+      failed.result === false && !failed.dialog && !failed.global && failed.scripts === 0,
+      JSON.stringify(failed));
+    const retried = await retry.evaluate(async () => {
+      const result = await window.forms.openBuilder();
+      await new Promise((r) => setTimeout(r, 120));
+      const dlg = document.querySelector('.aurora-dialog[data-modal="forms"]');
+      return {
+        result: result,
+        built: !!(dlg && dlg.querySelector('.ad-form-builder')),
+        global: !!window.AuroraFormsBuilder,
+        scripts: document.querySelectorAll('script[src*="forms-builder"]').length
+      };
+    });
+    check('retrying after a failed chunk request loads the chunk and opens the builder',
+      retried.result === true && retried.built && retried.global && retried.scripts === 1,
+      JSON.stringify(retried));
+    check('no page errors after a failed chunk request', retryErrors.length === 0,
+      retryErrors.slice(0, 3).join(' | '));
+  } finally {
+    await retry.close();
+  }
 
   // The full bundle carries the chunk global and opens the builder with no chunk request.
   const full = await browser.newPage({ viewport: { width: 1280, height: 900 } });

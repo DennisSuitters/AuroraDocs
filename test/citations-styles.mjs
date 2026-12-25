@@ -24,6 +24,14 @@ const BIB = [
     'title = {Three Names}, journal = {Journal}}'
 ].join('\n');
 
+const EDGE_BIB = [
+  '@book{zulu, author = {Lovelace, Ada}, year = {1843}, title = {Zulu Notes}, publisher = {Press}}',
+  '@article{alpha, author = {Lovelace, Ada}, year = {1843}, title = {Alpha Notes}, journal = {Journal}}',
+  '@book{both, author = {Lovelace, Ada and Babbage, Charles}, year = {1843}, ' +
+    'title = {Notes Together}, publisher = {Press}}',
+  '@book{undated, author = {Lovelace, Ada}, title = {Undated Notes}}'
+].join('\n');
+
 const probeFile = path.join(ROOT, '_citations-styles-test.html');
 const ids = STYLES.concat(['unknown']);
 fs.writeFileSync(probeFile, '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
@@ -161,6 +169,94 @@ try {
       return s.first.items.some((li) => li.id === 'ad-ref-' + n);
     }), JSON.stringify(s.first.hrefs));
   }
+
+  // Edge rules: two-author connectors, suffix years in title order, Chicago n.d., URL years.
+  const edge = await p.evaluate(async (bib) => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const out = {};
+    for (const style of ['apa', 'mla', 'chicago']) {
+      const ed = window.eds[style];
+      const plugin = ed.getPlugin('citations');
+      plugin.clearSavedMetadata();
+      ed.setHTML('<p>Seed</p>');
+      const place = () => {
+        const para = ed.editable.querySelector('p');
+        const r = document.createRange();
+        r.selectNodeContents(para);
+        r.collapse(false);
+        ed._setSelectionRange(r);
+      };
+      place();
+      plugin.importMany(bib);
+      ed.setHTML('<p>Alpha</p>');
+      const cite = (text) => { place(); plugin.cite(text); };
+      cite('Lovelace, Ada (1843). Zulu Notes');
+      cite('Lovelace, Ada (1843). Alpha Notes');
+      cite('Lovelace, Ada and Babbage, Charles (1843). Notes Together');
+      if (style !== 'apa') cite('Lovelace, Ada. Undated Notes');
+      await sleep(50);
+      out[style] = {
+        texts: [...ed.editable.querySelectorAll('sup.ad-cite')].map((sup) => sup.textContent),
+        spans: [...ed.editable.querySelectorAll('sup.ad-cite')].map((sup) => {
+          const span = sup.querySelector('.ad-cite-loc');
+          return span ? span.textContent : '';
+        }),
+        labels: [...ed.editable.querySelectorAll('sup.ad-cite > a')].map((a) => a.getAttribute('aria-label')),
+        items: [...ed.editable.querySelectorAll('div.ad-refs li')].map((li) => li.textContent),
+        hrefs: [...ed.editable.querySelectorAll('sup.ad-cite > a')].map((a) => a.getAttribute('href'))
+      };
+    }
+    // A year inside a URL is not the source year; an author-date source keeps its bracketed year.
+    const apaEd = window.eds.apa;
+    const apa = apaEd.getPlugin('citations');
+    const cite = (text) => {
+      const para = apaEd.editable.querySelector('p');
+      const r = document.createRange();
+      r.selectNodeContents(para);
+      r.collapse(false);
+      apaEd._setSelectionRange(r);
+      apa.cite(text);
+    };
+    apa.clearSavedMetadata();
+    apaEd.setHTML('<p>Url</p>');
+    cite('Anonymous notes (see https://example.com/1999/page)');
+    await sleep(40);
+    out.urlOnly = [...apaEd.editable.querySelectorAll('div.ad-refs li')].map((li) => li.textContent);
+    apa.clearSavedMetadata();
+    apaEd.setHTML('<p>Dated</p>');
+    cite('Lovelace, Ada (1843). Notes https://example.com/2020/page');
+    await sleep(40);
+    out.datedWithUrl = [...apaEd.editable.querySelectorAll('div.ad-refs li')].map((li) => li.textContent);
+    return out;
+  }, EDGE_BIB);
+
+  check('apa: two authors read "A & B" and same-author same-year works carry a/b suffixes',
+    same(edge.apa.texts, ['(Lovelace, 1843b)', '(Lovelace, 1843a)',
+      '(Lovelace & Babbage, 1843)']) &&
+    edge.apa.items[0] === 'Lovelace, A. (1843a). Alpha Notes. Journal.' &&
+    edge.apa.items[1] === 'Lovelace, A. (1843b). Zulu Notes. Press.' &&
+    edge.apa.items[2] === 'Lovelace, A., & Babbage, C. (1843). Notes Together. Press.' &&
+    same(edge.apa.labels, ['Lovelace 1843b', 'Lovelace 1843a', 'Lovelace & Babbage 1843']),
+    JSON.stringify(edge.apa));
+  check('mla: two authors read "A and B" and undated sources print no n.d.',
+    same(edge.mla.texts, ['(Lovelace)', '(Lovelace)', '(Lovelace and Babbage)', '(Lovelace)']) &&
+    edge.mla.items.some((t) => t === 'Lovelace, Ada, and Charles Babbage. “Notes Together.” 1843.') &&
+    edge.mla.items.some((t) => t === 'Lovelace, Ada. “Undated Notes.”'),
+    JSON.stringify(edge.mla));
+  check('chicago: two authors read "A and B", suffixes apply, and no year prints n.d.',
+    same(edge.chicago.texts, ['(Lovelace 1843b)', '(Lovelace 1843a)',
+      '(Lovelace and Babbage 1843)', '(Lovelace n.d.)']) &&
+    edge.chicago.items.includes('Lovelace, Ada. 1843a. “Alpha Notes.” Journal.') &&
+    edge.chicago.items.includes('Lovelace, Ada. 1843b. “Zulu Notes.”') &&
+    edge.chicago.items.includes('Lovelace, Ada. n.d. “Undated Notes.”') &&
+    edge.chicago.items.includes('Lovelace, Ada, and Charles Babbage. 1843. “Notes Together.”'),
+    JSON.stringify(edge.chicago));
+  check('a year inside a URL is not read as the source year',
+    same(edge.urlOnly, ['(n.d.). Anonymous notes (see https://example.com/1999/page).']),
+    JSON.stringify(edge.urlOnly));
+  check('an author-date source keeps its year when its title carries a URL year',
+    same(edge.datedWithUrl, ['Lovelace, A. (1843). Notes https://example.com/2020/page.']),
+    JSON.stringify(edge.datedWithUrl));
 
   // Numbered and Vancouver: numbers follow citation order.
   for (const style of ['numbered', 'vancouver']) {

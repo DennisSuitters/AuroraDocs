@@ -329,6 +329,41 @@ export interface AuroraTemplatesPluginOptions {
   index?: string;
   templates?: Array<{ id: string; name: string; thumb?: string; file: string }>;
   mode?: 'insert' | 'replace';
+  base?: string | null;
+  brandColor?: string;
+  emailFrom?: string;
+  emailTo?: string;
+  /** Explicit URL for the lazy email export chunk, for a bundled or ESM page. */
+  emailUrl?: string;
+}
+
+export interface AuroraFormsPluginOptions {
+  defaultAction?: string;
+  allowedTypes?: string[] | null;
+  submit?: 'block' | 'event';
+  privacy?: 'standard' | 'strict';
+  allowExternal?: boolean;
+  drafts?: boolean;
+  templates?: boolean;
+  /** Explicit URL for the lazy builder chunk, for a bundled or ESM page. */
+  builderUrl?: string;
+}
+
+export interface AuroraFormsPluginApi {
+  /** Resolves true when the builder opens; false for an invalid form or a chunk failure. */
+  openBuilder(form?: HTMLFormElement): Promise<boolean>;
+  insertForm(config?: any): HTMLFormElement | null;
+  /** Resolves true when the builder opens for this form; false when it is not in the document. */
+  editForm(form: HTMLFormElement): Promise<boolean>;
+  elementAt(node: Node): HTMLElement | null;
+  readForm(form: HTMLFormElement): any;
+  forms(): HTMLFormElement[];
+  actionInfo(url: string): any;
+  validate(form: HTMLFormElement, opts?: { focus?: boolean; summary?: boolean }): any;
+  serialize(form: HTMLFormElement): any;
+  submit(form: HTMLFormElement): any;
+  applyConditions(form: HTMLFormElement): void;
+  schema(form: HTMLFormElement): any;
 }
 
 export interface AuroraBlocksPluginOptions {
@@ -433,6 +468,7 @@ export interface AuroraPluginOptions {
   /** Alias of `'section-numbers'`; the named option wins when both are set. */
   sectionNumbers?: AuroraSectionNumbersPluginOptions;
   templates?: AuroraTemplatesPluginOptions;
+  forms?: AuroraFormsPluginOptions;
   snippets?: AuroraBlocksPluginOptions;
   mention?: AuroraMentionPluginOptions;
   'document-index'?: AuroraDocumentIndexPluginOptions;
@@ -1916,6 +1952,7 @@ export interface AuroraEditor {
   getPlugin(name: 'google-fonts'): AuroraGoogleFontsPluginApi;
   getPlugin(name: 'mention'): AuroraMentionPluginApi;
   getPlugin(name: 'templates'): AuroraTemplatesPluginApi;
+  getPlugin(name: 'forms'): AuroraFormsPluginApi;
   getPlugin(name: 'content-meta'): AuroraContentMetaPluginApi;
   getPlugin(name: 'media-library'): AuroraMediaLibraryPluginApi;
   getPlugin(name: 'workflow'): AuroraWorkflowPluginApi;
@@ -2061,6 +2098,8 @@ export interface AuroraDocsStatic {
   fetchJson(url: string, opts?: RequestInit): Promise<any>;
   /** Escapes `&`, `<`, `>` and `"` for an HTML attribute or a text node. */
   escapeText(value: any): string;
+  /** Loads one lazy plugin chunk once and resolves the global it registers; failed loads can retry. */
+  loadChunk(url: string, globalName: string): Promise<any>;
   /**
    * The helpers a plugin dialog shares, so a plugin does not copy the field markup or the escaping:
    * `escape` (also `'`), `field` (a labelled field), `input`, `checkbox`, `option`, `select`,

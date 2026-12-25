@@ -2136,6 +2136,39 @@
 
   function escapeText(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
+  var chunkLoads = {};
+
+  /**
+   * Loads one lazy plugin chunk, once. Resolves the global the chunk registers; rejects when the
+   * script fails or does not register it. A failed script is removed and forgotten, so a later
+   * call retries the same URL. A page that already has the global (the full bundle) fetches
+   * nothing.
+   */
+  function loadChunk(url, globalName) {
+    if (!globalName) return Promise.reject(new Error('chunk global name is required'));
+    if (window[globalName]) return Promise.resolve(window[globalName]);
+    if (!url) return Promise.reject(new Error('no chunk URL'));
+    if (chunkLoads[url]) return chunkLoads[url];
+    var promise = new Promise(function (resolve, reject) {
+      var script = document.createElement('script');
+      script.src = url;
+      function fail(message) {
+        delete chunkLoads[url];
+        if (script.parentNode) script.parentNode.removeChild(script);
+        reject(new Error(message));
+      }
+      script.onload = function () {
+        delete chunkLoads[url];
+        if (window[globalName]) resolve(window[globalName]);
+        else fail('chunk did not register ' + globalName);
+      };
+      script.onerror = function () { fail('chunk failed to load'); };
+      document.head.appendChild(script);
+    });
+    chunkLoads[url] = promise;
+    return promise;
+  }
+
   /* ---------- autosave ---------- */
 
   /**
@@ -2949,5 +2982,6 @@
   };
 
   AuroraDocs.escapeText = escapeText;
+  AuroraDocs.loadChunk = loadChunk;
   AuroraDocs.EXTRA_FEATURES = EXTRA_FEATURES;
 })(window.AuroraDocs);

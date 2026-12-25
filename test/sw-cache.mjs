@@ -110,6 +110,39 @@ check('opening the picker replaces the old cached list', rewritten === 9, String
 await p.keyboard.press('Escape');
 await p.waitForSelector('.aurora-tpl-tile', { state: 'detached', timeout: 8000 }).catch(() => {});
 
+// Lazy plugin chunks cache on first use like other same-origin files, so an editor that was
+// opened once in the app still has its builder and email dialogs offline.
+const chunkUrls = [
+  '/plugins/forms/forms-builder.js?v=' + version,
+  '/plugins/templates/templates-email.js?v=' + version
+];
+const chunkSizes = await p.evaluate(async (urls) => {
+  const out = [];
+  for (const url of urls) {
+    try {
+      const response = await fetch(url);
+      out.push(response.ok ? (await response.text()).length : 0);
+    } catch (e) { out.push(0); }
+  }
+  return out;
+}, chunkUrls);
+check('the service worker caches both lazy plugin chunks',
+  chunkSizes.every((n) => n > 1000), JSON.stringify(chunkSizes));
+await ctx.setOffline(true);
+const offlineChunks = await p.evaluate(async (urls) => {
+  const out = [];
+  for (const url of urls) {
+    try {
+      const response = await fetch(url);
+      out.push(response.ok ? (await response.text()).length : 0);
+    } catch (e) { out.push(0); }
+  }
+  return out;
+}, chunkUrls);
+await ctx.setOffline(false);
+check('both lazy plugin chunks are served offline from the cache',
+  offlineChunks.every((n) => n > 1000), JSON.stringify(offlineChunks));
+
 // The point of the cache is to serve without a network. Fetch a cached asset with the network off.
 await ctx.setOffline(true);
 const offline = await p.evaluate(async () => {

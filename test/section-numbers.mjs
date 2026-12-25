@@ -334,6 +334,57 @@ try {
     mixed.headings.join('|') === '1 |2 ',
     JSON.stringify(mixed));
 
+  // ---------- live renumbering and reference updates are undoable ----------
+  const undoTest = await p.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, {
+      plugins: ['section-numbers'], langPath: '/lang/', iconPath: '/icons/'
+    });
+    ed.setHTML('<h2 id="a">Alpha</h2><h2 id="b">Beta</h2><p>See</p>');
+    await wait(80);
+    const sn = ed.getPlugin('section-numbers');
+    sn.apply();
+    await wait(80);
+    const range = document.createRange();
+    range.selectNodeContents(ed.editable.querySelector('p'));
+    range.collapse(false);
+    ed._setSelectionRange(range);
+    sn.insertReference('b');
+    await wait(80);
+    const snap = () => ({
+      headings: Array.from(ed.editable.querySelectorAll('h2')).map((h) => h.textContent.replace(/\s+/g, ' ').trim()),
+      numbers: sn.numbers().map((n) => n.text + '=' + n.number),
+      ref: (ed.editable.querySelector('a.ad-secref') || {}).textContent || '',
+      spans: ed.editable.querySelectorAll('.ad-secnum').length
+    });
+    const before = snap();
+    const alpha = ed.editable.querySelector('#a');
+    const beta = ed.editable.querySelector('#b');
+    ed._pushHistory();
+    ed.editable.insertBefore(beta, alpha);
+    ed.afterEdit();
+    await wait(130);
+    const moved = snap();
+    ed.undo();
+    await wait(170);
+    const undone = snap();
+    ed.redo();
+    await wait(170);
+    const redone = snap();
+    return { before, moved, undone, redone };
+  });
+  check('moving a heading renumbers the live spans and reference',
+    undoTest.moved.numbers.join('|') === 'Beta=1|Alpha=2' && undoTest.moved.ref === 'Section 1'
+      && undoTest.moved.spans === 2, JSON.stringify(undoTest));
+  check('undo restores the heading order, numbers and reference text',
+    JSON.stringify(undoTest.undone) === JSON.stringify(undoTest.before),
+    JSON.stringify({ before: undoTest.before, undone: undoTest.undone }));
+  check('redo puts the moved heading, numbers and reference back',
+    JSON.stringify(undoTest.redone) === JSON.stringify(undoTest.moved),
+    JSON.stringify({ moved: undoTest.moved, redone: undoTest.redone }));
+
   check('no page errors', app.errors.length === 0, app.errors.join(' | '));
   check('no failed local requests', app.failed.length === 0, app.failed.join(' | '));
 } finally {

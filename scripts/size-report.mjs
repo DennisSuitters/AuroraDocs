@@ -58,7 +58,7 @@ const write = (rel, text) => fs.writeFileSync(resolve(rel), text);
 const writeJSON = (rel, value) => write(rel, JSON.stringify(value, null, 2) + '\n');
 const today = () => new Date().toISOString().slice(0, 10);
 const PACKAGE_VERSION = JSON.parse(read('package.json')).version;
-// 45 manifest entries are plugins and 3 are shared modules; the published files are all 48.
+// 77 manifest entries are plugins and 3 are shared modules; the published files are all 80.
 const MANIFEST = JSON.parse(read('plugins/manifest.json'));
 
 const args = process.argv.slice(2);

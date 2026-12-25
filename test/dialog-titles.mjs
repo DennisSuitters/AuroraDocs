@@ -95,10 +95,20 @@ function titleOption(src, type) {
 
 // The core holds the shared keys every plugin can fall back to, such as linkTitle.
 const coreKeys = new Set(Object.keys(JSON.parse(fs.readFileSync(path.join(ROOT, 'lang/en.json'), 'utf8'))));
+const chunkListing = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'plugin-chunks.json'), 'utf8'));
+const chunksByMain = new Map();
+for (const chunk of chunkListing) {
+  if (!chunksByMain.has(chunk.main)) chunksByMain.set(chunk.main, []);
+  chunksByMain.get(chunk.main).push(chunk.file);
+}
 
 const scanned = [];
 for (const file of pluginFiles(ROOT)) {
-  const src = fs.readFileSync(path.join(ROOT, 'plugins', file), 'utf8');
+  // A lazy chunk registers its dialogs with the main plugin's strings, so scan both together.
+  const mainSrc = fs.readFileSync(path.join(ROOT, 'plugins', file), 'utf8');
+  const chunkFiles = chunksByMain.get(file) || [];
+  const src = [mainSrc].concat(chunkFiles.map((rel) =>
+    fs.readFileSync(path.join(ROOT, 'plugins', rel), 'utf8'))).join('\n');
   const modals = modalsOf(src);
   if (!modals.length) continue;
   const keys = new Set([...coreKeys, ...keysOf(blockOf(src, 'en'))]);
@@ -110,7 +120,7 @@ for (const file of pluginFiles(ROOT)) {
     const needed = type + 'Title';
     if (!keys.has(needed) && !titleOption(src, type)) bad.push(type + ' (needs ' + needed + ')');
   }
-  scanned.push({ name: named, file, modals, bad, keys: [...keys], commands });
+  scanned.push({ name: named, file, modals, bad, keys: [...keys], commands, chunks: chunkFiles });
 }
 
 check('the scan finds the plugin dialogs', scanned.length >= 20,

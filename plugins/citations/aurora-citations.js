@@ -31,7 +31,9 @@
  * Named reference styles: apa, mla, chicago and vancouver format both the citation and the
  * reference list from the stored metadata (authors, year, title, journal, volume, number,
  * pages, DOI, URL), and fall back to the source text when no metadata was imported. Authors
- * with three or more names read as "Family et al." in the text; two keep both family names.
+ * with three or more names read as "Family et al." in the text; two names read as
+ * "Family & Family" in APA and "Family and Family" in MLA and Chicago. In APA and Chicago,
+ * sources with the same full author list and year get suffixes a, b, ... in title order.
  * A citation with no author falls back to its number so it still links to its list entry and
  * never loses its source; Chicago prints n.d. when a source has no year.
  *   apa:       (Lovelace, 1843) and (Lovelace, 1843, p. 12); list sorted by author then year.
@@ -538,14 +540,42 @@
         return sources.length ? { sources: sources } : { error: true };
       }
 
-      /** Splits a stored source into author, year and title when it has the author-date shape. */
-      function sourceParts(text) {
+      /** The first four-digit year outside a URL or DOI, or an empty string. */
+      function yearOutsideLinks(text) {
+        var stripped = String(text || '')
+          .replace(/https?:\/\/\S+/gi, ' ')
+          .replace(/\b10\.\d{4,9}\/\S+/gi, ' ');
+        var m = /\b(1[0-9]{3}|20[0-9]{2})\b/.exec(stripped);
+        return m ? m[1] : '';
+      }
+
+      /**
+       * One parser for a stored source: its author(s), year and title in the author-date shape
+       * "Family, Given and Other, Given (YYYY). Title". The comma must come before the year in
+       * brackets, so "Notes on the Engine (1843)" has no author and no year. A year inside a URL
+       * or DOI is not read as the source year.
+       */
+      function parseSource(text) {
         var value = clean(text);
-        var m = /^(.+?)\s+\((\d{4})\)(?:\.\s*)?([\s\S]*)$/.exec(value);
-        if (m && m[1].indexOf(',') >= 0) {
-          return { author: m[1].trim(), year: m[2], title: (m[3] || '').trim() };
+        var year = yearOutsideLinks(value);
+        var mark = year ? value.indexOf('(' + year + ')') : -1;
+        var at = value.indexOf(',');
+        if (year && mark >= 0 && at >= 0 && at < mark) {
+          var author = value.slice(0, mark).trim();
+          var names = author.split(/\s+and\s+/i).map(clean).filter(Boolean);
+          var title = value.slice(mark + year.length + 2).replace(/^\s*\.?\s*/, '').trim();
+          return { author: author, names: names, year: year, title: title };
         }
-        return { author: '', year: '', title: value };
+        return { author: '', names: [], year: '', title: value };
+      }
+
+      /** The short author shown in an author-date citation, such as "Lovelace et al.". */
+      function textShortAuthor(parsed) {
+        var head = String((parsed && parsed.author) || '').split(',')[0].replace(/\s+/g, ' ').trim();
+        var words = head.split(' ');
+        var name = (words[words.length - 1] || '').replace(/[^A-Za-z\u00C0-\u024F'’.\-]/g, '').slice(0, 40);
+        if (!name) return '';
+        return parsed.names.length > 2 ? name + ' et al.' : name;
       }
 
       function bibValue(value) { return clean(value).replace(/[{}]/g, ''); }
@@ -567,10 +597,10 @@
             extras: known.extras && typeof known.extras === 'object' ? known.extras : {}
           };
         }
-        var p = sourceParts(text);
+        var p = item.parsed || parseSource(text);
         return {
           type: 'misc',
-          authors: p.author ? p.author.split(/\s+and\s+/i).map(clean).filter(Boolean) : [],
+          authors: p.names.slice(),
           year: p.year,
           title: p.title,
           journal: '',
@@ -642,36 +672,6 @@
         return out.length ? out.join('\n\n') + '\n' : '';
       }
 
-      /** The first four-digit year in the source, or an empty string. */
-      function yearOf(text) {
-        var m = /\b(1[0-9]{3}|20[0-9]{2})\b/.exec(text);
-        return m ? m[1] : '';
-      }
-
-      /**
-       * The family name in front of the year, when the source has the shape a list writes:
-       * "Lovelace, Ada (1843). …". The comma must come before the year in brackets, so
-       * "Notes on the Engine (1843)" and "Notes, 1843" have no author and keep their number.
-       * A BibTeX entry is built with that comma, so a pasted entry has one.
-       *
-       * Three or more names in front of the year read as "Lovelace et al.", so a citation
-       * with many authors stays short. Two names keep the first family name.
-       */
-      function authorOf(text) {
-        var year = yearOf(text);
-        if (!year) return '';
-        var mark = text.indexOf('(' + year + ')');
-        if (mark < 0) return '';
-        var at = text.indexOf(',');
-        if (at < 0 || at > mark) return '';
-        var head = text.slice(0, at).replace(/\s+/g, ' ').trim();
-        if (!head) return '';
-        var words = head.split(' ');
-        var name = (words[words.length - 1] || '').replace(/[^A-Za-z\u00C0-\u024F'’.\-]/g, '').slice(0, 40);
-        if (!name) return '';
-        var names = text.slice(0, mark).split(/\s+and\s+/i).length;
-        return names > 2 ? name + ' et al.' : name;
-      }
 
       /** The text of the locator span, without the leading comma and a closing bracket left by a bracketed style. */
       function locatorOf(span, bracketed) {
@@ -733,8 +733,8 @@
           var person = splitName(name);
           if (person) list.push(person);
         });
-        if (!list.length && parts && parts.author) {
-          parts.author.split(/\s+and\s+/i).forEach(function (name) {
+        if (!list.length && parts && parts.names && parts.names.length) {
+          parts.names.forEach(function (name) {
             var person = splitName(name);
             if (person) list.push(person);
           });
@@ -784,11 +784,38 @@
       }
 
       /** The short author shown inside a named-style citation. */
-      function shortAuthor(authors) {
+      function shortAuthor(authors, style) {
         if (!authors.length) return '';
         if (authors.length === 1) return authors[0].family;
-        if (authors.length === 2) return authors[0].family + ' & ' + authors[1].family;
+        if (authors.length === 2) {
+          return authors[0].family + (style === 'apa' ? ' & ' : ' and ') + authors[1].family;
+        }
         return authors[0].family + ' et al.';
+      }
+
+      /** Identical full author lists share one key, so their years can take a, b, ... suffixes. */
+      function authorListKey(authors) {
+        return authors.map(function (person) {
+          return (person.family + '\u0001' + (person.given || '')).toLowerCase();
+        }).join('\u0002');
+      }
+
+      /** One or more suffixes in sequence: a, b, ..., z, aa, ab, ... */
+      function titleSuffix(index) {
+        var n = index + 1;
+        var out = '';
+        while (n > 0) {
+          n -= 1;
+          out = String.fromCharCode(97 + (n % 26)) + out;
+          n = Math.floor(n / 26);
+        }
+        return out;
+      }
+
+      /** The year as displayed in APA and Chicago, with its a/b suffix when one applies. */
+      function displayYear(info) {
+        if (!info.year) return 'n.d.';
+        return info.year + (info.suffix || '');
       }
 
       function endSentence(value) {
@@ -811,7 +838,7 @@
       /** Full metadata for a cited source, as the named reference styles need it. */
       function entryInfo(entry) {
         var rec = recordOf(entry);
-        var parts = sourceParts(entry.text);
+        var parts = entry.parsed || parseSource(entry.text);
         var extras = rec.extras && typeof rec.extras === 'object' ? rec.extras : {};
         return {
           source: entry.text,
@@ -829,7 +856,7 @@
         var out = '';
         var authors = apaAuthors(info.authors);
         if (authors) out += endSentence(authors) + ' ';
-        out += '(' + (info.year || 'n.d.') + ').';
+        out += '(' + displayYear(info) + ').';
         if (info.title) out += ' ' + endSentence(info.title);
         if (info.journal) {
           var journal = info.journal;
@@ -866,7 +893,8 @@
         var out = '';
         var authors = firstLastAuthors(info.authors);
         if (authors) out += endSentence(authors);
-        out += (out ? ' ' : '') + (info.year || 'n.d.') + '.';
+        var year = displayYear(info);
+        out += (out ? ' ' : '') + year + (/\.$/.test(year) ? '' : '.');
         if (info.title) out += ' ' + quotedTitle(info.title);
         if (info.journal) {
           var journal = info.journal;
@@ -922,13 +950,39 @@
           a.setAttribute('title', text);
           if (!Object.prototype.hasOwnProperty.call(byText, text)) {
             byText[text] = entries.length;
-            entries.push({ text: text, author: authorOf(text), year: yearOf(text) });
+            var parsed = parseSource(text);
+            entries.push({ text: text, parsed: parsed, author: textShortAuthor(parsed), year: parsed.year });
           }
         });
         // Metadata is only needed by the four named styles; numbered and author-date keep the
         // exact list text and order they always had.
         var named = style !== 'numbered' && style !== 'author-date';
-        if (named) entries.forEach(function (entry) { entry.info = entryInfo(entry); });
+        if (named) {
+          entries.forEach(function (entry) { entry.info = entryInfo(entry); });
+          if (style === 'apa' || style === 'chicago') {
+            // Same full author list and year: suffix years in title order, so each in-text
+            // citation and list entry points at one source.
+            var groups = Object.create(null);
+            entries.forEach(function (entry) {
+              var info = entry.info;
+              if (!info.authors.length || !info.year) return;
+              var key = authorListKey(info.authors) + '\u0003' + info.year;
+              (groups[key] = groups[key] || []).push(entry);
+            });
+            Object.keys(groups).forEach(function (key) {
+              var group = groups[key];
+              if (group.length < 2) return;
+              group.slice().sort(function (a, b) {
+                var at = String(a.info.title || a.text).toLowerCase();
+                var bt = String(b.info.title || b.text).toLowerCase();
+                if (at !== bt) return at < bt ? -1 : 1;
+                return entries.indexOf(a) - entries.indexOf(b);
+              }).forEach(function (entry, i) {
+                entry.info.suffix = titleSuffix(i);
+              });
+            });
+          }
+        }
         // The list order: first citation, double style author/year, or a named style's order. A
         // source without an author keeps its place at the end.
         var order = entries.map(function (entry, i) { return i; });
@@ -952,8 +1006,13 @@
             var ak = an ? a.info.authors[0].family.toLowerCase() : String(a.info.title || a.text).toLowerCase();
             var bk = bn ? b.info.authors[0].family.toLowerCase() : String(b.info.title || b.text).toLowerCase();
             if (ak !== bk) return ak < bk ? -1 : 1;
+            var asig = an ? authorListKey(a.info.authors) : '';
+            var bsig = bn ? authorListKey(b.info.authors) : '';
+            if (asig !== bsig) return asig < bsig ? -1 : 1;
             var ay = a.info.year || '', by = b.info.year || '';
             if (ay !== by) return ay < by ? -1 : 1;
+            var as = a.info.suffix || '', bs = b.info.suffix || '';
+            if (as !== bs) return as < bs ? -1 : 1;
             return i - j;
           });
         }
@@ -985,13 +1044,14 @@
             } else if (loc) spanText = ', ' + loc;
           } else {
             var info = entry.info;
-            var short = shortAuthor(info.authors);
+            var short = shortAuthor(info.authors, style);
             loc = locatorOf(span, bracketed);
             if (style === 'apa') {
               if (short && info.year) {
-                linkText = '(' + short + ', ' + info.year + (loc ? '' : ')');
+                var apaYear = displayYear(info);
+                linkText = '(' + short + ', ' + apaYear + (loc ? '' : ')');
                 if (loc) spanText = ', ' + loc + ')';
-                label = t('citationDateLabel', { author: short, year: info.year });
+                label = t('citationDateLabel', { author: short, year: apaYear });
               } else {
                 linkText = String(n);
                 if (loc) spanText = ', ' + loc;
@@ -1015,7 +1075,7 @@
             } else {
               // chicago: author-date in the text, with the place after the year.
               if (short) {
-                var year = info.year || 'n.d.';
+                var year = displayYear(info);
                 linkText = '(' + short + ' ' + year + (loc ? '' : ')');
                 if (loc) spanText = ', ' + loc + ')';
                 label = t('citationDateLabel', { author: short, year: year });

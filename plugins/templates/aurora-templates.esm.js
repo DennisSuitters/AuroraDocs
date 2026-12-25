@@ -841,7 +841,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     return /class="[^"]*\bad-email\b/.test(String(html || ''));
   }
 
-  var SELF_SRC = (document.currentScript && document.currentScript.src) || '';
+  var SELF_SRC = (document.currentScript && document.currentScript.src) || import.meta.url || '';
 
   AuroraDocs.registerPlugin({
     name: 'templates',
@@ -851,7 +851,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     init: function (ed, opts) {
       var t = function (k, v) { return ed.t(k, v); };
       var cfg = Object.assign({ index: 'plugins/templates/content/index.json', base: null, templates: null, mode: 'insert',
-        brandColor: '', emailFrom: '', emailTo: '' }, opts || {});
+        brandColor: '', emailFrom: '', emailTo: '', emailUrl: '' }, opts || {});
       if (cfg.mode !== 'insert' && cfg.mode !== 'replace') {
         throw new Error('templates.mode must be "insert" or "replace"');
       }
@@ -1323,50 +1323,40 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         });
       }
 
-      var emailLoading = null;   // the in-flight script load, so one export opens one file
       var emailDialog = false;   // the dialog is registered once per editor
 
-      /** The chunk beside this plugin file, or nothing when the bundle already carries it. */
+      function withVersion(url) {
+        var version = AuroraDocs.VERSION || '';
+        if (!version || /[?&]v=/.test(url)) return url;
+        return url + (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + encodeURIComponent(version);
+      }
+
+      /** The configured chunk URL, or the chunk beside this plugin file. */
       function emailModuleUrl() {
+        if (cfg.emailUrl) return withVersion(String(cfg.emailUrl));
         if (!SELF_SRC) return '';
         var minified = /\.min\.js(?:[?#]|$)/i.test(SELF_SRC);
         var file = minified ? 'templates-email.min.js' : 'templates-email.js';
-        var url = SELF_SRC.replace(/aurora-templates(?:\.min)?\.js(?:[?#].*)?$/i, file);
-        var version = AuroraDocs.VERSION || '';
-        if (version) url += (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + encodeURIComponent(version);
-        return url;
+        var url = SELF_SRC.replace(/aurora-templates(?:\.min)?(?:\.esm)?\.js(?:[?#].*)?$/i, file);
+        return url === SELF_SRC ? '' : withVersion(url);
       }
 
       /** Loads the export dialog the first time someone asks for Email HTML. */
       function loadEmailModule() {
-        if (window.AuroraTemplatesEmail) return Promise.resolve();
-        var url = emailModuleUrl();
-        if (!url) return Promise.reject(new Error('no chunk URL'));
-        if (emailLoading) return emailLoading;
-        emailLoading = new Promise(function (resolve, reject) {
-          var script = document.createElement('script');
-          script.src = url;
-          script.onload = function () {
-            if (window.AuroraTemplatesEmail) resolve();
-            else reject(new Error('chunk did not register'));
-          };
-          script.onerror = function () { emailLoading = null; reject(new Error('chunk failed')); };
-          document.head.appendChild(script);
-        });
-        return emailLoading;
+        return AuroraDocs.loadChunk(emailModuleUrl(), 'AuroraTemplatesEmail');
       }
 
       /** Opens the export dialog, loading and registering its code on first use. */
       function openEmailModal(opts) {
-        loadEmailModule().then(function () {
+        loadEmailModule().then(function (mod) {
           if (!emailDialog) {
-            window.AuroraTemplatesEmail.register(ed, { make: make, pageLang: pageLang,
+            mod.register(ed, { make: make, pageLang: pageLang,
               emailDocument: emailDocument, emailText: emailText, emailTags: emailTags,
               emailReport: emailReport, emlDocument: emlDocument, contrastRatio: contrastRatio,
               emailFrom: cfg.emailFrom || '', emailTo: cfg.emailTo || '', brandColor: cfg.brandColor || '' });
             emailDialog = true;
           }
-          ed.openModal('templates-email', opts);
+          ed.openModal('templates-email', Object.assign({ title: 'templatesEmailTitle' }, opts || {}));
         }).catch(function () { ed.notify(t('templatesEmailLoadError'), 'error'); });
       }
 

@@ -25,3 +25,24 @@ export function pluginFiles(ROOT, { minified = false } = {}) {
   }
   return out.sort();
 }
+
+/**
+ * Lazy plugin chunks listed in scripts/plugin-chunks.json, relative to `plugins/`:
+ *
+ *   forms/forms-builder.js
+ *   templates/templates-email.js
+ *
+ * They ship beside their plugins but are not manifest entries. A missing file is skipped, so a
+ * caller that scans the list still works before a build has copied or generated anything.
+ */
+export function pluginChunkFiles(ROOT, { minified = false } = {}) {
+  const file = path.join(ROOT, 'scripts', 'plugin-chunks.json');
+  if (!fs.existsSync(file)) return [];
+  const chunks = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const out = [];
+  for (const chunk of chunks) {
+    const rel = minified ? chunk.file.replace(/\.js$/, '.min.js') : chunk.file;
+    if (fs.existsSync(path.join(ROOT, 'plugins', rel))) out.push(rel);
+  }
+  return out.sort();
+}

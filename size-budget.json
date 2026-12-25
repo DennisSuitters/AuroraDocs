@@ -4,7 +4,7 @@
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 113.6,
+        "ceiling": 114.6,
         "floor": 1.5,
         "history": [
           {
@@ -323,6 +323,12 @@
             "ceiling": 113.6,
             "measured": 111.51,
             "reason": "the print paginator re-layouts pages when images load late"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 114.6,
+            "measured": 112.2,
+            "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
           }
         ]
       },
@@ -620,7 +626,7 @@
         ]
       },
       "raw": {
-        "ceiling": 384.4,
+        "ceiling": 385.8,
         "floor": 2,
         "history": [
           {
@@ -1095,11 +1101,17 @@
             "ceiling": 384.4,
             "measured": 382.33,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 385.8,
+            "measured": 382.9,
+            "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 101.5,
+        "ceiling": 102.4,
         "floor": 1,
         "history": [
           {
@@ -1388,6 +1400,12 @@
             "ceiling": 101.5,
             "measured": 99.56,
             "reason": "follow-up icons, shared text reader, font tooltip and icon mirroring"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 102.4,
+            "measured": 100.5,
+            "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
           }
         ]
       }
@@ -1395,7 +1413,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 108.5,
+        "ceiling": 109.5,
         "floor": 1,
         "history": [
           {
@@ -1708,6 +1726,12 @@
             "ceiling": 108.5,
             "measured": 107.44,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 109.5,
+            "measured": 107.6,
+            "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
           }
         ]
       },
@@ -1981,7 +2005,7 @@
         ]
       },
       "raw": {
-        "ceiling": 366.4,
+        "ceiling": 367.8,
         "floor": 1.5,
         "history": [
           {
@@ -2450,6 +2474,12 @@
             "ceiling": 366.4,
             "measured": 364.82,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 367.8,
+            "measured": 365.4,
+            "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
           }
         ]
       },
@@ -2726,7 +2756,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 318.8,
+        "ceiling": 320.2,
         "floor": 2,
         "history": [
           {
@@ -3189,11 +3219,17 @@
             "ceiling": 318.8,
             "measured": 316.48,
             "reason": "section numbering, citation styles, TOC page numbers, shared helpers and the forms builder chunk"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 320.2,
+            "measured": 317.3,
+            "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
           }
         ]
       },
       "brotli": {
-        "ceiling": 253,
+        "ceiling": 254.2,
         "floor": 2,
         "history": [
           {
@@ -3632,11 +3668,17 @@
             "ceiling": 253,
             "measured": 250.94,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 254.2,
+            "measured": 251.3,
+            "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
           }
         ]
       },
       "raw": {
-        "ceiling": 1076.6,
+        "ceiling": 1080.3,
         "floor": 4,
         "history": [
           {
@@ -4279,11 +4321,17 @@
             "ceiling": 1076.6,
             "measured": 1072.39,
             "reason": "section numbering, citation styles, TOC page numbers, shared helpers and the forms builder chunk"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 1080.3,
+            "measured": 1075.4,
+            "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 275.8,
+        "ceiling": 277.5,
         "floor": 2,
         "history": [
           {
@@ -4698,6 +4746,12 @@
             "ceiling": 275.8,
             "measured": 273.72,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 277.5,
+            "measured": 274.6,
+            "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
           }
         ]
       }
@@ -6022,7 +6076,7 @@
         ]
       },
       "raw": {
-        "ceiling": 719,
+        "ceiling": 721.3,
         "floor": 2,
         "history": [
           {
@@ -6617,6 +6671,12 @@
             "ceiling": 719,
             "measured": 716.94,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 721.3,
+            "measured": 718.4,
+            "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
           }
         ]
       },
@@ -7402,7 +7462,7 @@
         ]
       },
       "brotli": {
-        "ceiling": 158.6,
+        "ceiling": 159.7,
         "floor": 1,
         "history": [
           {
@@ -7775,11 +7835,17 @@
             "ceiling": 158.6,
             "measured": 157.56,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 159.7,
+            "measured": 157.8,
+            "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
           }
         ]
       },
       "raw": {
-        "ceiling": 718.9,
+        "ceiling": 721.2,
         "floor": 2,
         "history": [
           {
@@ -8392,11 +8458,17 @@
             "ceiling": 718.9,
             "measured": 716.89,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 721.2,
+            "measured": 718.3,
+            "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 173.5,
+        "ceiling": 174.7,
         "floor": 1,
         "history": [
           {
@@ -8781,6 +8853,12 @@
             "ceiling": 173.5,
             "measured": 172.5,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 174.7,
+            "measured": 172.8,
+            "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
           }
         ]
       }
@@ -9183,7 +9261,7 @@
         ]
       },
       "brotli": {
-        "ceiling": 152.4,
+        "ceiling": 153.5,
         "floor": 1,
         "history": [
           {
@@ -9562,11 +9640,17 @@
             "ceiling": 152.4,
             "measured": 151.31,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 153.5,
+            "measured": 151.6,
+            "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
           }
         ]
       },
       "raw": {
-        "ceiling": 685.4,
+        "ceiling": 687.7,
         "floor": 2,
         "history": [
           {
@@ -10185,6 +10269,12 @@
             "ceiling": 685.4,
             "measured": 683.35,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 687.7,
+            "measured": 684.8,
+            "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
           }
         ]
       },
@@ -10593,7 +10683,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 540,
+        "ceiling": 542.6,
         "floor": 2,
         "history": [
           {
@@ -11176,11 +11266,17 @@
             "ceiling": 540,
             "measured": 537.75,
             "reason": "section numbering, citation styles, TOC page numbers, shared helpers and the forms builder chunk"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 542.6,
+            "measured": 539.7,
+            "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
           }
         ]
       },
       "brotli": {
-        "ceiling": 411.5,
+        "ceiling": 413.6,
         "floor": 2,
         "history": [
           {
@@ -11763,11 +11859,17 @@
             "ceiling": 411.5,
             "measured": 409.33,
             "reason": "section numbering, citation styles, TOC page numbers, shared helpers and the forms builder chunk"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 413.6,
+            "measured": 410.7,
+            "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
           }
         ]
       },
       "raw": {
-        "ceiling": 2091.5,
+        "ceiling": 2098.2,
         "floor": 4,
         "history": [
           {
@@ -12584,11 +12686,17 @@
             "ceiling": 2091.5,
             "measured": 2086.87,
             "reason": "shared chunk list, citation locator fix and table of contents numbering guard"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 2098.2,
+            "measured": 2093.3,
+            "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 454.3,
+        "ceiling": 456.4,
         "floor": 2,
         "history": [
           {
@@ -13147,6 +13255,12 @@
             "ceiling": 454.3,
             "measured": 452.12,
             "reason": "section numbering, citation styles, TOC page numbers, shared helpers and the forms builder chunk"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 456.4,
+            "measured": 453.5,
+            "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
           }
         ]
       }
@@ -13155,7 +13269,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 229.5,
+        "ceiling": 230.7,
         "floor": 2,
         "history": [
           {
@@ -13534,11 +13648,17 @@
             "ceiling": 229.5,
             "measured": 227.19,
             "reason": "section numbering and table of contents styles in the full demo page"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 230.7,
+            "measured": 227.8,
+            "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
           }
         ]
       },
       "brotli": {
-        "ceiling": 196.1,
+        "ceiling": 197.3,
         "floor": 2,
         "history": [
           {
@@ -13887,6 +14007,12 @@
             "ceiling": 196.1,
             "measured": 193.57,
             "reason": "the print paginator re-layouts pages when images load late"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 197.3,
+            "measured": 194.4,
+            "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
           }
         ]
       }
@@ -14234,7 +14360,7 @@
         ]
       },
       "brotli": {
-        "ceiling": 111.3,
+        "ceiling": 112.4,
         "floor": 1.5,
         "history": [
           {
@@ -14541,6 +14667,12 @@
             "ceiling": 111.3,
             "measured": 109.76,
             "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 112.4,
+            "measured": 110,
+            "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
           }
         ]
       },
@@ -15745,7 +15877,7 @@
     "maxMB": 4,
     "maxFiles": 330,
     "pluginPages": {
-      "$comment": "The 46 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, 143 KB for the toast follow-up batch, and 144 KB for the next toast follow-ups: editor controls, callbacks, order, card variables, touch actions, line breaks and the ESM Toastr entry, 147 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 148 KB for the built AuroraToasts files, to 149 KB for the seven new authoring plugins and their dialog and content styles, and to 151 KB for the print document paginator that shows page numbers in Chrome, and to 152 KB for splitting tall list items and table rows inside their list and table wrappers. It is 157 KB with the footnote editing and searchable named emoji picker, and 162.5 KB for the larger emoji list and tone controls. The total rose to 848 KB for the seven new plugin pages: watermark, QR code, timeline, reading time, text to speech, sign-off and table of authorities. The wire ceiling is 170 KB for the seven writing plugin follow-ups and the core print and speech highlight rules. The total rose to 900 KB for the four new plugins (dictation, data table, image annotation and audio note) and the five plugin improvement pages. The wire ceiling is 170.5 KB for the checklist item labels, the citation clear confirmation, the forced-colours borders and the icon owner and mirror metadata. The total rose to 915 KB for the section numbers plugin page, the citation styles text and the table of contents commands.",
+      "$comment": "The 80 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, 143 KB for the toast follow-up batch, and 144 KB for the next toast follow-ups: editor controls, callbacks, order, card variables, touch actions, line breaks and the ESM Toastr entry, 147 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 148 KB for the built AuroraToasts files, to 149 KB for the seven new authoring plugins and their dialog and content styles, and to 151 KB for the print document paginator that shows page numbers in Chrome, and to 152 KB for splitting tall list items and table rows inside their list and table wrappers. It is 157 KB with the footnote editing and searchable named emoji picker, and 162.5 KB for the larger emoji list and tone controls. The total rose to 848 KB for the seven new plugin pages: watermark, QR code, timeline, reading time, text to speech, sign-off and table of authorities. The wire ceiling is 170 KB for the seven writing plugin follow-ups and the core print and speech highlight rules. The total rose to 900 KB for the four new plugins (dictation, data table, image annotation and audio note) and the five plugin improvement pages. The wire ceiling is 170.5 KB for the checklist item labels, the citation clear confirmation, the forced-colours borders and the icon owner and mirror metadata. The total rose to 915 KB for the section numbers plugin page, the citation styles text and the table of contents commands.",
       "maxPageKB": 12.3,
       "maxTotalKB": 915,
       "maxFiles": 6,
@@ -16287,7 +16419,7 @@
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 260,
+          "ceiling": 262.8,
           "floor": 0.5,
           "history": [
             {
@@ -16943,6 +17075,12 @@
               "ceiling": 260,
               "measured": 259.11,
               "reason": "the generated file table lists the new examples and docs"
+            },
+            {
+              "date": "2026-12-25",
+              "ceiling": 262.8,
+              "measured": 261.4,
+              "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
             }
           ]
         }
@@ -17085,7 +17223,7 @@
       },
       "recipes.html": {
         "htmlKB": {
-          "ceiling": 18.7,
+          "ceiling": 23.4,
           "floor": 0.5,
           "history": [
             {
@@ -17129,6 +17267,12 @@
               "ceiling": 18.7,
               "measured": 18.2,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-25",
+              "ceiling": 23.4,
+              "measured": 22,
+              "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
             }
           ]
         }
@@ -19328,7 +19472,7 @@
       },
       "plugin-reference.html": {
         "htmlKB": {
-          "ceiling": 205.8,
+          "ceiling": 208.1,
           "floor": 0.5,
           "history": [
             {
@@ -19630,6 +19774,12 @@
               "ceiling": 205.8,
               "measured": 205.1,
               "reason": "section numbering, table of contents and citation reference notes"
+            },
+            {
+              "date": "2026-12-25",
+              "ceiling": 208.1,
+              "measured": 206.7,
+              "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
             }
           ]
         }
@@ -20245,7 +20395,7 @@
     },
     "docs/PLUGIN-REFERENCE.md": {
       "raw": {
-        "ceiling": 156.8,
+        "ceiling": 158.8,
         "floor": 1.5,
         "history": [
           {
@@ -20511,6 +20661,12 @@
             "ceiling": 156.8,
             "measured": 155.04,
             "reason": "section numbering, table of contents and citation reference notes"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 158.8,
+            "measured": 156.4,
+            "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
           }
         ]
       }
@@ -20574,7 +20730,7 @@
   },
   "types": {
     "$comment": "index.d.ts, the declarations a TypeScript user downloads. One cap rather than a ceiling and a floor, because the file is too small for a floor to be a meaningful part of it; scripts/file-caps.mjs measures this and the files the `styles` and `icons` sections cap.",
-    "maxKB": 74,
+    "maxKB": 75.8,
     "history": [
       {
         "date": "2026-12-08",
@@ -20677,6 +20833,12 @@
         "maxKB": 74,
         "measured": 73.27,
         "reason": "section numbering, citation style and table of contents API declarations"
+      },
+      {
+        "date": "2026-12-25",
+        "maxKB": 75.8,
+        "measured": 74.8,
+        "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
       }
     ]
   },
