@@ -1111,7 +1111,7 @@
         ]
       },
       "brotli9": {
-        "ceiling": 102.4,
+        "ceiling": 101.6,
         "floor": 1,
         "history": [
           {
@@ -1406,6 +1406,12 @@
             "ceiling": 102.4,
             "measured": 100.5,
             "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 101.6,
+            "measured": 100.6,
+            "reason": "ratcheted to measured size plus the floor"
           }
         ]
       }
@@ -1413,7 +1419,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 109.5,
+        "ceiling": 108.7,
         "floor": 1,
         "history": [
           {
@@ -1732,6 +1738,12 @@
             "ceiling": 109.5,
             "measured": 107.6,
             "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 108.7,
+            "measured": 107.7,
+            "reason": "ratcheted to measured size plus the floor"
           }
         ]
       },
@@ -2756,7 +2768,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 320.2,
+        "ceiling": 319.4,
         "floor": 2,
         "history": [
           {
@@ -3225,6 +3237,12 @@
             "ceiling": 320.2,
             "measured": 317.3,
             "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 319.4,
+            "measured": 317.4,
+            "reason": "ratcheted to measured size plus the floor"
           }
         ]
       },
@@ -3678,7 +3696,7 @@
         ]
       },
       "raw": {
-        "ceiling": 1080.3,
+        "ceiling": 1079.8,
         "floor": 4,
         "history": [
           {
@@ -4327,11 +4345,23 @@
             "ceiling": 1080.3,
             "measured": 1075.4,
             "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 1079.3,
+            "measured": 1075.3,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 1079.8,
+            "measured": 1075.4,
+            "reason": "precomputed lowercase terms and pagination break tests in bundled plugins"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 277.5,
+        "ceiling": 276.9,
         "floor": 2,
         "history": [
           {
@@ -4752,6 +4782,18 @@
             "ceiling": 277.5,
             "measured": 274.6,
             "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 276.6,
+            "measured": 274.6,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 276.9,
+            "measured": 274.6,
+            "reason": "precomputed lowercase terms and pagination break tests in bundled plugins"
           }
         ]
       }
@@ -5218,7 +5260,7 @@
         ]
       },
       "brotli9": {
-        "ceiling": 19.6,
+        "ceiling": 18.8,
         "floor": 0.4,
         "history": [
           {
@@ -5303,6 +5345,12 @@
             "ceiling": 19.6,
             "measured": 18.3,
             "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 18.8,
+            "measured": 18.4,
+            "reason": "ratcheted to measured size plus the floor"
           }
         ]
       }
@@ -5310,7 +5358,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 196.4,
+        "ceiling": 197,
         "floor": 1,
         "history": [
           {
@@ -5701,6 +5749,12 @@
             "ceiling": 196.4,
             "measured": 194.5,
             "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 197,
+            "measured": 195.42,
+            "reason": "the shared chunk loader timeout in the core"
           }
         ]
       },
@@ -7073,7 +7127,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 196.4,
+        "ceiling": 197,
         "floor": 1,
         "history": [
           {
@@ -7458,11 +7512,17 @@
             "ceiling": 196.4,
             "measured": 194.5,
             "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 197,
+            "measured": 195.41,
+            "reason": "the shared chunk loader timeout in the core"
           }
         ]
       },
       "brotli": {
-        "ceiling": 159.7,
+        "ceiling": 159.5,
         "floor": 1,
         "history": [
           {
@@ -7841,6 +7901,18 @@
             "ceiling": 159.7,
             "measured": 157.8,
             "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 158.9,
+            "measured": 157.9,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 159.5,
+            "measured": 157.93,
+            "reason": "the shared chunk loader timeout in the core"
           }
         ]
       },
@@ -8866,7 +8938,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 188.5,
+        "ceiling": 189,
         "floor": 1,
         "history": [
           {
@@ -9257,6 +9329,12 @@
             "ceiling": 188.5,
             "measured": 186.6,
             "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 189,
+            "measured": 187.52,
+            "reason": "the shared chunk loader timeout in the core"
           }
         ]
       },
@@ -13269,7 +13347,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 230.7,
+        "ceiling": 229.8,
         "floor": 2,
         "history": [
           {
@@ -13654,6 +13732,12 @@
             "ceiling": 230.7,
             "measured": 227.8,
             "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 229.8,
+            "measured": 227.8,
+            "reason": "ratcheted to measured size plus the floor"
           }
         ]
       },
@@ -14360,7 +14444,7 @@
         ]
       },
       "brotli": {
-        "ceiling": 112.4,
+        "ceiling": 112,
         "floor": 1.5,
         "history": [
           {
@@ -14673,6 +14757,18 @@
             "ceiling": 112.4,
             "measured": 110,
             "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 111.5,
+            "measured": 110,
+            "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 112,
+            "measured": 110.01,
+            "reason": "the shared chunk loader timeout in the core"
           }
         ]
       },
@@ -16033,7 +16129,7 @@
       },
       "api.html": {
         "htmlKB": {
-          "ceiling": 146,
+          "ceiling": 148,
           "floor": 0.5,
           "history": [
             {
@@ -16413,6 +16509,12 @@
               "ceiling": 146,
               "measured": 145.48,
               "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-25",
+              "ceiling": 148,
+              "measured": 147.29,
+              "reason": "the core helpers section on the generated API page"
             }
           ]
         }
@@ -17223,7 +17325,7 @@
       },
       "recipes.html": {
         "htmlKB": {
-          "ceiling": 23.4,
+          "ceiling": 24,
           "floor": 0.5,
           "history": [
             {
@@ -17273,6 +17375,12 @@
               "ceiling": 23.4,
               "measured": 22,
               "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
+            },
+            {
+              "date": "2026-12-25",
+              "ceiling": 24,
+              "measured": 23.25,
+              "reason": "the self-hosted chunk recipe"
             }
           ]
         }
@@ -17401,7 +17509,7 @@
       },
       "icons.html": {
         "htmlKB": {
-          "ceiling": 45,
+          "ceiling": 44,
           "floor": 0.2,
           "history": [
             {
@@ -17409,6 +17517,12 @@
               "ceiling": 45,
               "measured": 41.7,
               "reason": "the generated icon gallery lists every editor and plugin icon with owner and mirror flag"
+            },
+            {
+              "date": "2026-12-25",
+              "ceiling": 44,
+              "measured": 43.8,
+              "reason": "ratcheted to measured size plus the floor"
             }
           ]
         }
@@ -19935,7 +20049,7 @@
     },
     "docs/API.md": {
       "raw": {
-        "ceiling": 95.3,
+        "ceiling": 97,
         "floor": 1.5,
         "history": [
           {
@@ -20267,6 +20381,12 @@
             "ceiling": 95.3,
             "measured": 93.23,
             "reason": "toast follow-up features: shared hubs, late promise guards, history snapshots, container cleanup and callbacks"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 97,
+            "measured": 94.92,
+            "reason": "document the core helpers in API.md"
           }
         ]
       }

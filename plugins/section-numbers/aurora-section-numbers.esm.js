@@ -353,11 +353,18 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       });
 
       // Keep numbers and references right after any edit. Only spans and link text change, so the
-      // pass does not call afterEdit() and cannot feed itself.
+      // pass does not call afterEdit() and cannot feed itself. Undo and redo restore the spans
+      // without toggling the flag, so follow the content when the two disagree.
       ed.on('change', function () {
         if (busy) return;
         busy = true;
         try {
+          var hasSpans = !!ed.editable.querySelector('.' + NUM_CLASS);
+          if (hasSpans !== on && (hasSpans || ed.editable.querySelector(HEADINGS))) {
+            on = hasSpans;
+            persist();
+            if (ed._updateButtonStates) ed._updateButtonStates();
+          }
           if (on) syncSpans();
           renumber();
         } finally {

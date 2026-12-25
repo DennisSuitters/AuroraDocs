@@ -219,6 +219,8 @@ openedBuilder.then((ok) => ok.valueOf());
 formsApi.openBuilder(document.createElement('form')).then((ok: boolean) => ok);
 formsApi.editForm(document.createElement('form')).then((ok: boolean) => ok);
 AuroraDocs.loadChunk('/plugins/forms/forms-builder.js', 'AuroraFormsBuilder').then((mod) => mod);
+AuroraDocs.loadChunk('/plugins/forms/forms-builder.js', 'AuroraFormsBuilder', 5000).then((mod) => mod);
+AuroraDocs.walkText(document.body, { block: (el, edge) => (el.tagName + edge).length, text: (node, a, b) => (node.data + a + b).length });
 citationStyles.length + (citationStyleOk ? 1 : 0) + (citationStyleBad ? 1 : 0);
 editor.getPlugin('track-changes').acceptAll();
 

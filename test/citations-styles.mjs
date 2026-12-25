@@ -227,6 +227,28 @@ try {
     cite('Lovelace, Ada (1843). Notes https://example.com/2020/page');
     await sleep(40);
     out.datedWithUrl = [...apaEd.editable.querySelectorAll('div.ad-refs li')].map((li) => li.textContent);
+    // A year in parentheses inside the title is part of the title, not the source year.
+    out.titleYear = {};
+    for (const style of ['apa', 'mla', 'chicago']) {
+      const ed = window.eds[style];
+      const plugin = ed.getPlugin('citations');
+      plugin.clearSavedMetadata();
+      ed.setHTML('<p>Title</p>');
+      const para = ed.editable.querySelector('p');
+      const range = document.createRange();
+      range.selectNodeContents(para);
+      range.collapse(false);
+      ed._setSelectionRange(range);
+      plugin.cite('Notes on the Engine (1843)');
+      await sleep(40);
+      const links = [...ed.editable.querySelectorAll('sup.ad-cite > a')];
+      out.titleYear[style] = {
+        texts: links.map((a) => a.textContent),
+        labels: links.map((a) => a.getAttribute('aria-label')),
+        titles: links.map((a) => a.getAttribute('title')),
+        items: [...ed.editable.querySelectorAll('div.ad-refs li')].map((li) => li.textContent)
+      };
+    }
     return out;
   }, EDGE_BIB);
 
@@ -257,6 +279,16 @@ try {
   check('an author-date source keeps its year when its title carries a URL year',
     same(edge.datedWithUrl, ['Lovelace, A. (1843). Notes https://example.com/2020/page.']),
     JSON.stringify(edge.datedWithUrl));
+  for (const style of ['apa', 'mla', 'chicago']) {
+    const t = edge.titleYear[style];
+    const item = style === 'apa' ? '(n.d.). Notes on the Engine (1843).'
+      : style === 'mla' ? '“Notes on the Engine (1843).”'
+      : 'n.d. “Notes on the Engine (1843).”';
+    check(style + ': a title year in parentheses is not read as the source year',
+      same(t.texts, ['1']) && t.labels[0] === 'Citation 1' &&
+      same(t.titles, ['Notes on the Engine (1843)']) && same(t.items, [item]),
+      JSON.stringify(t));
+  }
 
   // Numbered and Vancouver: numbers follow citation order.
   for (const style of ['numbered', 'vancouver']) {

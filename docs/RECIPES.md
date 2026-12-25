@@ -276,6 +276,27 @@ print. `preview` is the preview window, or `null` when the browser blocks pop-up
 [table of contents section](PLUGIN-REFERENCE.md#table-of-contents-plugin) covers the options and
 commands.
 
+## Host the lazy plugin chunks yourself
+
+```js
+const editor = await AuroraDocs.create('#editor', {
+  plugins: ['forms', 'templates'],
+  pluginOptions: {
+    forms: { builderUrl: '/assets/aurora/forms-builder.js' },
+    templates: { emailUrl: '/assets/aurora/email-export.js' }
+  }
+});
+```
+
+The forms builder and the email export dialog load only on first use. Copy
+`plugins/forms/forms-builder.js` and `plugins/templates/templates-email.js` (or their `.min.js`
+twins) to your own server or CDN and point `builderUrl` and `emailUrl` at them; the URL is resolved
+as given from the page, and a version query is added unless the URL already contains `v=`. Without
+these options, the chunk is found beside the plugin file, and an ES module twin finds it beside
+`import.meta.url`. A failed or stalled load shows an error notice and the next open retries the
+same URL. See the [forms section](PLUGIN-REFERENCE.md#forms-plugin) and the
+[templates section](PLUGIN-REFERENCE.md#templates-plugin).
+
 ## See also
 
 - [Keyboard shortcuts](SHORTCUTS.md) for the default keys and how to override one.

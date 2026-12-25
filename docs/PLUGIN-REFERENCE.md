@@ -221,8 +221,10 @@ Methods: `greet()` inserts the greeting, `blockCount()` returns the number of to
   links the API section for its own options.
 
 Use the core helpers instead of copies: `AuroraDocs.make(tag, attrs, children)` builds a DOM
-  element, `AuroraDocs.escapeText(text)` escapes text and an attribute value, and
-  `AuroraDocs.dialog.escape(text)` adds the apostrophe escape used in dialog markup.
+  element, `AuroraDocs.escapeText(text)` escapes text and an attribute value,
+  `AuroraDocs.walkText(root, options)` reads text from a subtree, and `AuroraDocs.dialog.escape(text)`
+  adds the apostrophe escape used in dialog markup. [API.md](API.md#core-helpers) lists the other
+  helpers.
   `test/plugin-helpers.mjs` fails when a shipped plugin carries its own copy; `markdown-core` is the
   one module that keeps its own escape because it also runs in Node without the editor.
 
@@ -337,7 +339,8 @@ Paths are relative to the index. Placeholder names may contain letters, digits, 
   HTML. The dialog itself is loaded on demand from `plugins/templates/templates-email.js` (or its
   minified twin, with the build version in the query) the first time it opens through the shared
   `AuroraDocs.loadChunk()` loader, so a page that never exports does not download it, a failed load
-  can retry, and a cached old chunk is never paired with a new plugin; the full bundle inlines it.
+  can retry, a request that never finishes rejects after 15 seconds and can retry, and a cached old
+  chunk is never paired with a new plugin; the full bundle inlines it.
   An ES module twin resolves the chunk beside `import.meta.url`; a bundled page can set
   `emailUrl`. The export:
 
@@ -938,7 +941,8 @@ The builder inserts `<form class="ad-form">` with the fields wrapped in
 **Lazy builder chunk.** The builder dialogs and their template and draft code are loaded on demand
   from `plugins/forms/forms-builder.js` (or its minified twin) the first time the builder opens, so
   a page that only uses quick edits does not download them. The shared `AuroraDocs.loadChunk()`
-  loader retries a later open after a failed fetch and removes the failed script tag. The full
+  loader retries a later open after a failed fetch, rejects after 15 seconds when the request never
+  finishes, and removes the failed script tag. The full
   bundle inlines the chunk. The plugin API is available as soon as the plugin loads;
   `openBuilder()` and `openBuilder(form)` both return a `Promise<boolean>`: it resolves true when
   the dialog opens and false for a form that is not in the document or a chunk failure, which also
@@ -2065,8 +2069,9 @@ A citation can carry a **locator** — a page, chapter or section. Type it in th
 **Citation styles.** `'apa'`, `'mla'`, `'chicago'` and `'vancouver'` format the in-text citation and
   the reference list from imported metadata (authors, year, title, journal, volume, issue, pages,
   publisher, DOI and URL). When a source has no metadata, the plugin falls back to the source text:
-  `Lovelace, Ada (1843). Notes` gives author and year, and anything else keeps its number; a year
-  inside a URL or DOI is not read as the source year. `apa` writes `(Lovelace, 1843)` and
+  `Lovelace, Ada (1843). Notes` gives author and year, and anything else keeps its number; a year in
+  parentheses inside the title, as in `Notes on the Engine (1843)`, is kept as part of the title and
+  is not read as the source year, and a year inside a URL or DOI is not read as the source year. `apa` writes `(Lovelace, 1843)` and
   `Lovelace, A. (1843). Notes…`; `mla` writes `(Lovelace 12)` for a page locator and
   `Lovelace, Ada. “Notes.”…`; `chicago` writes `(Lovelace 1843, p. 12)` and
   `Lovelace, Ada. 1843. “Notes.”…` and prints `n.d.` when a source has no year; `vancouver` keeps

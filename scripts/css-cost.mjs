@@ -8,16 +8,11 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import zlib from 'node:zlib';
-import { ROOT, BROTLI_OPTIONS } from './compressed-size.mjs';
+import { ROOT, brotliSize } from './compressed-size.mjs';
 import { minified } from './minify.mjs';
 
 const CSS = 'css/auroradocs.css';
 const MARK = /\/\* -{2,}\s*([^*]*?)\s*-{2,} \*\//g;
-
-function brotli(buf) {
-  return zlib.brotliCompressSync(buf, BROTLI_OPTIONS).length;
-}
 
 /** @returns {{ total: number, sections: Record<string, number> }} */
 export function cssCosts() {
@@ -36,11 +31,11 @@ export function cssCosts() {
       });
     }
   }
-  const total = brotli(minified(text, '.css'));
+  const total = brotliSize(minified(text, '.css'));
   const costs = {};
   for (const section of sections) {
     const without = text.slice(0, section.from) + text.slice(section.to);
-    costs[section.name] = total - brotli(minified(without, '.css'));
+    costs[section.name] = total - brotliSize(minified(without, '.css'));
   }
   return { total, sections: costs };
 }

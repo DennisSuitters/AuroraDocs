@@ -59,6 +59,8 @@ const pageHtml = '<!doctype html><html lang="en"><head><meta charset="utf-8"><ti
   + '<script src="/plugins/image-annotate/aurora-image-annotate.min.js"></script>'
   + '<script src="/plugins/audio-note/aurora-audio-note.min.js"></script>'
   + '<script src="/plugins/citations/aurora-citations.min.js"></script>'
+  + '<script src="/plugins/toc/aurora-toc.min.js"></script>'
+  + '<script src="/plugins/section-numbers/aurora-section-numbers.min.js"></script>'
   + '</body></html>';
 
 const p = await browser.newPage({ viewport: { width: 1000, height: 700 } });
@@ -150,6 +152,38 @@ await p.evaluate(async () => {
     return ed.imageSlots();
   });
   check('image slots lists the slot names', Array.isArray(slots) && slots.includes('hero'), JSON.stringify(slots));
+
+  // Live section numbering and TOC insertion push undo steps in every engine.
+  const liveUndo = await p.evaluate(async () => {
+    const id = 'xb-live';
+    if (!document.getElementById(id)) {
+      const d = document.createElement('div');
+      d.id = id;
+      document.body.appendChild(d);
+    }
+    const ed = await AuroraDocs.create('#' + id, {
+      plugins: ['toc', 'section-numbers'], iconPath: '/icons/', langPath: '/lang/',
+      initialContent: '<h2>One</h2><p>Text</p><h2>Two</h2>', save: { url: null }, fileManager: { url: null }
+    });
+    const toc = ed.getPlugin('toc');
+    const sec = ed.getPlugin('section-numbers');
+    sec.apply();
+    const numbered = !!ed.editable.querySelector('.ad-secnum');
+    ed.undo();
+    const cleared = !ed.editable.querySelector('.ad-secnum');
+    const para = ed.editable.querySelector('p');
+    const r = document.createRange();
+    r.selectNodeContents(para);
+    r.collapse(false);
+    ed._setSelectionRange(r);
+    toc.insert();
+    const inserted = !!ed.editable.querySelector('.ad-toc');
+    ed.undo();
+    const removed = !ed.editable.querySelector('.ad-toc');
+    return { numbered, cleared, inserted, removed };
+  });
+  check('live section numbering and TOC insertion undo in this engine',
+    liveUndo.numbered && liveUndo.cleared && liveUndo.inserted && liveUndo.removed, JSON.stringify(liveUndo));
 
   // The newer interface features, in their own editors: text menus, the collapsed side rail, drafts
   // and the ARIA state of the toolbar.

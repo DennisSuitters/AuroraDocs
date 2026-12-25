@@ -32,12 +32,14 @@ export function linkTypesFor(markup) {
   return [...new Set(list.filter((type) => LINK_TYPES.includes(type)))];
 }
 
+const SCHEME_TESTS = LINK_TYPES.map((type) =>
+  [type, new RegExp('^(?:' + (LINK_SCHEMES[type] || []).join('|') + '):', 'i')]);
+
 /** The scheme family of a stored href, or null when it is not one of the typed links. */
 export function typeOfHref(href) {
   const value = String(href == null ? '' : href).replace(/[\u0000-\u001F\u007F\s]+/g, '').trim();
-  for (const type of LINK_TYPES) {
-    const schemes = LINK_SCHEMES[type] || [];
-    if (schemes.some((scheme) => new RegExp('^' + scheme + ':', 'i').test(value))) return type;
+  for (const [type, re] of SCHEME_TESTS) {
+    if (re.test(value)) return type;
   }
   return null;
 }

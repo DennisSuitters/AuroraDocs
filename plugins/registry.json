@@ -1223,13 +1223,13 @@
       "contentFiles": [],
       "source": {
         "name": "section-numbers/aurora-section-numbers.js",
-        "bytes": 15353,
-        "sha256": "b26c59b4244a70ba7a6771361b7b2d3c3b42674371349ef258daec094e2e6b79"
+        "bytes": 15751,
+        "sha256": "f01d4c6f73ff3bd45eec1792ed4da8cff232cf38df5e742a7267408432f3f238"
       },
       "min": {
         "name": "section-numbers/aurora-section-numbers.min.js",
-        "bytes": 6427,
-        "sha256": "625f6e14989b18d54f8bddff277ebfbcbe20dfc23548b3e888e1c1dac112ae54"
+        "bytes": 6582,
+        "sha256": "a8e80be0d0f4441cd6624762684eb8c76bc99e4ae93464c7272e45bad6b29ea5"
       }
     },
     {
@@ -1356,13 +1356,13 @@
       "contentFiles": [],
       "source": {
         "name": "glossary/aurora-glossary.js",
-        "bytes": 17412,
-        "sha256": "9c0297f26d242bb6f05f225dabed23dcb33291d20d2bc87ae18195e777c1d830"
+        "bytes": 17594,
+        "sha256": "7ec3733511b38b0c45b3f815af5ff98f6293a8f3f314c35dd8305c8cfdad7b5b"
       },
       "min": {
         "name": "glossary/aurora-glossary.min.js",
-        "bytes": 8073,
-        "sha256": "5759a19075cc979091ef6f71441835ecec170a95c7dfaaf5da3d6df2e3eee7f6"
+        "bytes": 8155,
+        "sha256": "f66425f743668982cc63e0adbcb7ee865d7304bf8c1b3adc03d2ccf78052c962"
       }
     },
     {
@@ -1489,13 +1489,13 @@
       "contentFiles": [],
       "source": {
         "name": "document-index/aurora-document-index.js",
-        "bytes": 13627,
-        "sha256": "ffc154a5ebd9acc527a94af6c699c0acd27320d55c1e4d477eac163ee561509a"
+        "bytes": 13692,
+        "sha256": "851b34194a4c8ddc24188d47550b052f0244f9458868b7f707b080ce91fce8fa"
       },
       "min": {
         "name": "document-index/aurora-document-index.min.js",
-        "bytes": 7517,
-        "sha256": "6e991f637c2d644b9abf69a44d549be59addc654cffb66c0be0dbd8e721cbed9"
+        "bytes": 7544,
+        "sha256": "379412995a1357234155d399386568ff85d89f5cb34f701aa12d4cf7b366295e"
       }
     },
     {
