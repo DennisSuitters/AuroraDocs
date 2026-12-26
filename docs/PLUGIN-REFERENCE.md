@@ -313,8 +313,11 @@ Paths are relative to the index. Placeholder names may contain letters, digits, 
   rate-limited or blocked by the client. The picker splits the tiles into **Documents** and **Email
   layouts**, has a search box once the list holds four or more templates, and the arrow keys walk
   the thumbnails. While a form is open, the filled layout is drawn underneath the fields and follows
-  them as they are typed, so a wrong image path or link is visible before **Insert**. The index is
-  re-read every time the
+  them as they are typed, so a wrong image path or link is visible before **Insert**. Set
+  `pluginOptions.templates.safePreview: true` when template files come from an untrusted or
+  user-controlled source: the live preview is then drawn inside a sandboxed iframe with its own
+  CSP (no scripts, no same-origin access), while the default keeps the trusted-template preview.
+  The index is re-read every time the
   picker opens, and the offline worker serves plugin content network-first, so a template added to
   `index.json` appears on the next open rather than after a cache version bump.
 
@@ -804,11 +807,20 @@ Server-side, the endpoint sanitises the HTML before it stores it (removes script
 2. In `config.php`, list each content table and its editable columns under `tables`. Only these can
   be read or written. Example: `'articles' => ['body', 'summary']`.
 3. Set the database connection with `dsn`, `dbUser` and `dbPass`, or with the environment variables
-  `AURORA_DB_DSN`, `AURORA_DB_USER` and `AURORA_DB_PASS`. The default is a SQLite file in the
-  system temp folder, outside the web root; set `dsn` or `AURORA_DB_DSN` to a
-  `sqlite:/path/outside/docroot/site.sqlite` path for a persistent store. Set
+  `AURORA_DB_DSN`, `AURORA_DB_USER` and `AURORA_DB_PASS`. The default is a SQLite file in a private
+  per-install folder under the system temp directory (`0700`), and the database file is set to
+  `0600`; set `dsn` or `AURORA_DB_DSN` to a `sqlite:/path/outside/docroot/site.sqlite` path for a
+  persistent store. A SQLite path inside the project web root is refused. Set
   `AURORA_REVISIONS_TOKEN` (or `token` in `config.php`) to require a token, then put the same value
   in `server.token`.
+3b. Protect the endpoint before exposing it. Set `csrfToken` (or `AURORA_REVISIONS_CSRF`) to
+  require `X-Aurora-CSRF`, `X-Revisions-CSRF` or `_csrf` on `save` and `remove`, and point
+  `authorize` at your own callback `(action, table, column, id, $pdo) => bool`; see
+  `revisions/auth-example.php` for a session and ownership example. The endpoint checks `Origin`
+  and `Sec-Fetch-Site`, accepts loopback clients only unless `AURORA_DEMO_ALLOW_REMOTE=1` is set,
+  and runs with `AURORA_DEMO_REVISIONS=1` (or the global `AURORA_DEMO_ENABLED=1`).
+  `AURORA_REVISIONS_CONFIG` selects another config file. `test/revisions-php.mjs` exercises these
+  checks with SQLite.
 4. The revisions table (`aurora_revisions`, named by `revisionTable` in `config.php`) is created on
   first use, using the MySQL or SQLite schema for your driver. It stores `id` (the revision's own
   id), `rid` (the content row's id), `t`, `c`, `label`, `da` and `created_at`. Your content tables
@@ -1885,10 +1897,14 @@ const editor = await AuroraDocs.create('#editor', {
 
 The relay is deliberately small: every client sends JSON and the server broadcasts each message
   unchanged to every other socket in the same room. No message is trusted to carry an identity; the
-  server should attach the authenticated user and ignore a client-supplied one. The adapter is not a
-  CRDT: simultaneous edits are reconciled by asking for the newest snapshot, and the editor reports
-  "Document changed elsewhere; synced to the latest version" rather than losing a change silently.
-  Store the authoritative document on the server as well; a snapshot is not durable storage.
+  server should attach the authenticated user and ignore a client-supplied one. The plugin validates
+  every incoming message before use: known type, valid client id and markup profile, finite
+  non-negative integer revisions and splice offsets, splice bounds against the current HTML, a 2 MB
+  HTML cap, and presence name, hex colour and offset checks. Invalid messages are ignored. The
+  adapter is not a CRDT: simultaneous edits are reconciled by asking for the newest snapshot, and the
+  editor reports "Document changed elsewhere; synced to the latest version" rather than losing a
+  change silently. Store the authoritative document on the server as well; a snapshot is not
+  durable storage.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
@@ -1899,9 +1915,15 @@ The relay is deliberately small: every client sends JSON and the server broadcas
 | `color` | `'#4f46e5'` | Caret and chip colour. |
 | `debounce` | `180` | Milliseconds between patch sends. |
 | `endpoint` | `null` | Optional REST snapshot URL. A GET with `?room=` loads `{ rev, html }`; a debounced POST stores the same shape. |
-| `token` | `null` | A bearer token or a function returning one. It is sent as `Authorization: Bearer …` and appended to the WebSocket URL as `token=`. |
+| `token` | `null` | A bearer token or a function returning one. REST calls send `Authorization: Bearer …`; the WebSocket sends `aurora-token.<base64url>` as a subprotocol (not in the URL). |
+| `tokenInQuery` | `false` | Legacy opt-in that appends `token=` to the WebSocket URL for old relays; new deployments should keep it off. |
 | `saveDebounce` | `1000` | Milliseconds between snapshot POSTs. |
 | `onStatus` | `null` | Called with `(connected, { room, client })` when the transport opens or closes, for a connection badge in the host UI. |
+
+`examples/collab-endpoint/server.mjs` is a dependency-free Node 22 WebSocket relay for local demos.
+  It needs `AURORA_DEMO_COLLAB=1` (or the global flag), binds `127.0.0.1` by default, checks a
+  required Origin, accepts the same subprotocol token via `AURORA_COLLAB_TOKEN`, isolates rooms,
+  limits messages to 256 KB and caps connections. See its README for the contract and limits.
 
 With an `endpoint`, a reconnect also reloads the newest durable snapshot, so a client that was away
   does not depend on another tab still being open. The endpoint must authenticate the request and
@@ -2360,7 +2382,8 @@ Each finding also has an **Ignore** button. An ignored wording leaves the report
   `plugins/watermark/aurora-watermark.css` where a saved page is shown outside the editor. Options
   under `pluginOptions.watermark`: `text` (empty by default, so loading the plugin adds no mark),
   `color` (`#111111`), `size` (72), `angle` (-30), `opacity` (0.14, from 0.03 to 0.8), `repeat`
-  (`false`, a 3x3 grid) and `image` (`null`, a logo URL or `data:image` URL). Text may be empty when
+  (`false`, a 3x3 grid) and `image` (`null`, a logo URL or raster `data:image` URL; SVG data URLs
+  are refused). Text may be empty when
   a logo is set. Inline opacity is kept by the sanitiser, and the published stylesheet and the
   print preview repeat the fixed mark on printed pages. `getPlugin('watermark')` exposes
   `set(text, opts)`, `get()` and `clear()`; `set` with an empty text and no image removes the mark,
@@ -2525,9 +2548,10 @@ Each finding also has an **Ignore** button. An ignored wording leaves the report
   carry inline styles, and the demo sample uses the same layout. The figure also has an accessible
   `<figcaption>` with the caption and a linked list of labels, plus hidden spans with the original
   image address and geometry so the command, a double-click or `edit(target?)` can edit the figure
-  in place in one undo step. Cross-origin http(s) images are loaded with CORS enabled, so their
-  server must send CORS headers; pictures that cannot load are refused with a notice. The plugin
-  has no options under `pluginOptions`. `getPlugin('image-annotate')` exposes `parseLabels(text)`,
+  in place in one undo step. Data URLs must be raster images (`png`, `jpeg`, `gif`, `webp` or
+  `bmp`); `data:image/svg+xml` is refused, and relative or `http(s)` URLs still work. Cross-origin
+  http(s) images are loaded with CORS enabled, so their server must send CORS headers; pictures
+  that cannot load are refused with a notice. The plugin has no options under `pluginOptions`. `getPlugin('image-annotate')` exposes `parseLabels(text)`,
   `build(fields)`, `insert(fields)`, `edit(target?)` and `open(target?)`, where `fields` is
   `{ src, alt, labels, caption }`.
 

@@ -148,10 +148,10 @@ instead of the `js/aurora-*.js` list above, then add the plugins you use. See [B
 
 Two more bundles cover the common cases:
 
-- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (1075.4 KB, 317.4 KB gzip). Nothing else is needed for the whole editor. The `example` API-demo plugin is left out; load it from `plugins/example/` when you need it. If that is more than you need,
+- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (1078.0 KB, 318.3 KB gzip). Nothing else is needed for the whole editor. The `example` API-demo plugin is left out; load it from `plugins/example/` when you need it. If that is more than you need,
   [builder.html](builder.html) shows the real size of each plugin and copies the script tags for
   just the set you choose.
-- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (366.1 KB, 107.9 KB gzip, against 112.5 KB for the full core). Tables already in the content still load, sanitise
+- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (366.3 KB, 107.9 KB gzip, against 112.5 KB for the full core). Tables already in the content still load, sanitise
   and save; the table button and dialog are simply absent.
 
 ### Loading plugins without script tags
@@ -367,6 +367,7 @@ Every example is a complete page under [`examples/`](examples/). Each one shows 
 | [page-theme.html](examples/page-theme.html) | An editor with `theme: 'auto'` follows `data-theme` on the page live; a fixed-theme editor ignores it. |
 | [revisions-server.html](examples/revisions-server.html) | The revisions plugin with server storage (needs PHP and a database). |
 | [save-php/](examples/save-php/) | A complete PHP save and load endpoint that sanitises on the server, with a demo page and atomic file storage. |
+| [collab-endpoint/](examples/collab-endpoint/) | A dependency-free Node WebSocket relay for the collaboration plugin, with Origin, token and size checks. |
 | [seo.html](examples/seo.html) | Inline severity marks for headings, alt text, link text and length. |
 | [spreadsheet-map.html](examples/spreadsheet-map.html) | Insert a spreadsheet grid as a table, and place an OpenStreetMap location. |
 | [tables.html](examples/tables.html) | Insert and change rows, columns and merged cells, set a column width, and drag a header edge to resize. |

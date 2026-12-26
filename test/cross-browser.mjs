@@ -534,9 +534,13 @@ await p.evaluate(async () => {
       csv: table ? dataTable.toCSV(table) : ''
     };
 
-    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30">'
-      + '<rect width="40" height="30" fill="#4f46e5"/></svg>';
-    const imgSrc = 'data:image/svg+xml;base64,' + btoa(svg);
+    const sourceCanvas = document.createElement('canvas');
+    sourceCanvas.width = 40;
+    sourceCanvas.height = 30;
+    const sourceCtx = sourceCanvas.getContext('2d');
+    sourceCtx.fillStyle = '#4f46e5';
+    sourceCtx.fillRect(0, 0, 40, 30);
+    const imgSrc = sourceCanvas.toDataURL('image/png');
     caret();
     const figure = await annotate.insert({
       src: imgSrc, alt: 'Cross image', labels: [{ x: 50, y: 50, text: 'Pin' }], caption: 'Cross caption'

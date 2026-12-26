@@ -35,8 +35,58 @@
         collabMarkupKept: '{markup}-Markup beibehalten; das andere Profil wurde nicht übernommen.' }
   };
 
+  var MAX_HTML_LENGTH = 2 * 1024 * 1024;
+  var MAX_CLIENT_ID = 128;
+  var MAX_PEER_NAME = 80;
+  var MARKUP_MODES = ['html', 'plain', 'email'];
+
   function id() {
     return 'c-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  }
+
+  function isPlainObject(value) {
+    return !!value && typeof value === 'object' && !Array.isArray(value)
+      && Object.prototype.toString.call(value) === '[object Object]';
+  }
+
+  function isNonNegInt(value) {
+    return typeof value === 'number' && isFinite(value) && Math.floor(value) === value
+      && value >= 0 && value <= 9007199254740991;
+  }
+
+  function isMarkupMode(value) {
+    return MARKUP_MODES.indexOf(value) >= 0;
+  }
+
+  // An absent profile is accepted for older peers; a present one must be a known profile.
+  function validMarkup(value) {
+    return value === undefined || value === null || value === '' || isMarkupMode(value);
+  }
+
+  function cleanClient(value) {
+    return typeof value === 'string' && value.length > 0 && value.length <= MAX_CLIENT_ID ? value : null;
+  }
+
+  function cleanUser(value) {
+    var user = isPlainObject(value) ? value : {};
+    var name = typeof user.name === 'string' ? user.name.slice(0, MAX_PEER_NAME) : '';
+    var color = typeof user.color === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(user.color)
+      ? user.color : '#4f46e5';
+    var out = { name: name || 'Guest', color: color };
+    if (typeof user.id === 'string') out.id = user.id.slice(0, MAX_CLIENT_ID);
+    return out;
+  }
+
+  function base64Url(value) {
+    var text = String(value);
+    var binary = '';
+    if (typeof TextEncoder === 'function') {
+      var bytes = new TextEncoder().encode(text);
+      for (var i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    } else {
+      binary = unescape(encodeURIComponent(text));
+    }
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
 
   function offsetOf(root, node, offset) {
@@ -84,10 +134,26 @@
       var connect = function () {
         if (closed) return;
         var url = cfg.url;
-        if (cfg.token) url += (url.indexOf('?') >= 0 ? '&' : '?') + 'token=' + encodeURIComponent(cfg.token);
-        socket = new WebSocket(url);
+        if (!/[?&]room=/.test(url)) {
+          url += (url.indexOf('?') >= 0 ? '&' : '?') + 'room=' + encodeURIComponent(cfg.room || 'default');
+        }
+        // Tokens stay out of the URL (and proxy logs) by default. Legacy servers that only read
+        // ?token= can still opt in with tokenInQuery.
+        if (cfg.token && cfg.tokenInQuery) {
+          url += (url.indexOf('?') >= 0 ? '&' : '?') + 'token=' + encodeURIComponent(cfg.token);
+        }
+        // Only offer subprotocols when a token needs one, so relays that do not select a
+        // subprotocol keep accepting connections.
+        if (cfg.token && !cfg.tokenInQuery) {
+          socket = new WebSocket(url, ['aurora-collab', 'aurora-token.' + base64Url(cfg.token)]);
+        } else {
+          socket = new WebSocket(url);
+        }
         socket.onopen = function () { onStatus(true); };
-        socket.onmessage = function (e) { try { onMessage(JSON.parse(e.data)); } catch (err) { /* ignore malformed relays */ } };
+        socket.onmessage = function (e) {
+          if (typeof e.data !== 'string' || e.data.length > MAX_HTML_LENGTH * 2) return;
+          try { onMessage(JSON.parse(e.data)); } catch (err) { /* ignore malformed relays */ }
+        };
         socket.onclose = function () {
           onStatus(false);
           if (!closed) retry = setTimeout(connect, Math.min(30000, (retry && retry.delay || 1000) * 2));
@@ -134,7 +200,7 @@
     init: function (ed, options) {
       var opts = Object.assign({
         room: 'default', url: null, name: 'Guest', client: id(), color: null,
-        debounce: 180, endpoint: null, token: null, saveDebounce: 1000, onStatus: null,
+        debounce: 180, endpoint: null, token: null, tokenInQuery: false, saveDebounce: 1000, onStatus: null,
         // A peer that switched profile while this client also switched can be resolved by the host.
         // Return 'remote' to follow that peer (through requestMarkup, so a lossy switch still asks)
         // or 'local' to keep this document's profile. The default keeps the local profile and reports
@@ -257,8 +323,8 @@
       }
 
       function applyRemote(html, selection, meta) {
-        if (html === lastHtml) return;
-        if (meta && !sameMarkup(meta)) return;
+        if (html === lastHtml) return true;
+        if (meta && !sameMarkup(meta)) return false;
         suppress = true;
         var focus = document.activeElement === ed.editable;
         var offset = focus ? caretOffset() : null;
@@ -274,6 +340,7 @@
         } finally {
           suppress = false;
         }
+        return true;
       }
 
       var transport, persistTimer = null;
@@ -298,10 +365,10 @@
         return html;
       }
 
-      /** Drops journal entries the incoming snapshot already contains and replays the rest. */
-      function mergeInto(remoteHtml, remoteRev) {
-        journal = journal.filter(function (e) { return e.rev > remoteRev; });
-        return journal.length ? replay(remoteHtml, journal) : remoteHtml;
+      /** Returns the snapshot with journal entries it lacks replayed on top, without mutating state. */
+      function mergeWithJournal(remoteHtml, remoteRev) {
+        var pending = journal.filter(function (e) { return e.rev > remoteRev; });
+        return { html: pending.length ? replay(remoteHtml, pending) : remoteHtml, pending: pending };
       }
 
       function noteConflict(kept, serverHtml) {
@@ -321,10 +388,12 @@
           return r.json();
         }).then(function (data) {
           if (!data || typeof data.html !== 'string' || data.html === lastHtml) return;
-          if (typeof data.rev !== 'number' || data.rev < rev) return;
-          var merged = mergeInto(data.html, data.rev);
+          if (data.html.length > MAX_HTML_LENGTH || !isNonNegInt(data.rev) || data.rev < rev) return;
+          var merge = mergeWithJournal(data.html, data.rev);
+          if (merge.html.length > MAX_HTML_LENGTH) return;
+          var merged = merge.html;
           var hadLocal = merged !== data.html;
-          applyRemote(merged, null, { client: 'server', markup: data.markup });
+          if (!applyRemote(merged, null, { client: 'server', markup: data.markup })) return;
           rev = data.rev;
           journal = [];
           if (hadLocal) {
@@ -332,7 +401,6 @@
             var next = rev + 1;
             transport.send({ type: 'patch', client: opts.client, baseRev: rev, rev: next, start: change.start, remove: change.remove, insert: change.insert, markup: ed.markup });
             journal.push({ rev: next, start: change.start, remove: change.remove, insert: change.insert, markup: ed.markup });
-            lastHtml = merged;
             rev = next;
             noteConflict('local', data.html);
           }
@@ -354,23 +422,22 @@
             // The server has a newer revision: keep both sides by replaying local patches on
             // top of the server copy, then write that merged document with a fresh base revision.
             return r.json().catch(function () { return null; }).then(function (data) {
-              if (!data || typeof data.html !== 'string') return null;
-              var serverRev = typeof data.rev === 'number' ? data.rev : rev;
+              if (!data || typeof data.html !== 'string' || data.html.length > MAX_HTML_LENGTH) return null;
               // The server rejected the write, so every journalled local splice is still
               // unsaved. Replaying them keeps the writer's text; the server copy that was
               // replaced is reported to onConflict. Server revisions are not comparable to
               // this client's counter, so they are not used to filter the journal here.
+              var serverRev = isNonNegInt(data.rev) ? data.rev : rev;
               var merged = journal.length ? replay(data.html, journal) : data.html;
-              journal = [];
+              if (merged.length > MAX_HTML_LENGTH) return null;
               var change = diff(data.html, merged);
               var next = serverRev + (merged === data.html ? 0 : 1);
+              if (!applyRemote(merged, null, { client: 'server', markup: data.markup })) return null;
+              if (merged === data.html) return null;
               rev = next;
-              lastHtml = merged;
-              applyRemote(merged, null, { client: 'server', markup: data.markup });
-              if (merged !== data.html) {
-                journal.push({ rev: next, start: change.start, remove: change.remove, insert: change.insert, markup: ed.markup });
-                noteConflict('local', data.html);
-              }
+              journal = [];
+              journal.push({ rev: next, start: change.start, remove: change.remove, insert: change.insert, markup: ed.markup });
+              noteConflict('local', data.html);
               return postSnapshot(url, serverRev, merged, next);
             });
           }).catch(function () { /* retry on the next edit or reconnect */ });
@@ -389,38 +456,56 @@
         persistSnapshot();
       }
 
+      // Relay peers are not trusted: every field is checked before it can reach the document, the
+      // peer list or the journal. Invalid messages are ignored instead of throwing.
       function onMessage(msg) {
-        if (!msg || msg.client === opts.client) return;
+        if (!isPlainObject(msg)) return;
+        var client = cleanClient(msg.client);
+        if (!client || client === opts.client) return;
+        if (typeof msg.type !== 'string' || !validMarkup(msg.markup)) return;
         if (msg.type === 'hello') {
           transport.send({ type: 'presence', client: opts.client, user: opts.user, offset: caretOffset() });
           // A brand-new blank peer must not overwrite an established document. A peer with
           // changes offers its snapshot; a peer that joins later asks for one when it edits.
           if (rev > 0) transport.send({ type: 'snapshot', client: opts.client, rev: rev, html: lastHtml, markup: ed.markup });
         } else if (msg.type === 'markup') {
+          if (!isMarkupMode(msg.markup)) return;
           // A profile switch is announced at once, before the next patch, so a peer can show the
           // mismatch (or the recovery) without waiting for an edit that would be ignored.
           sameMarkup(msg);
         } else if (msg.type === 'presence') {
-          peers[msg.client] = { user: msg.user || { name: 'Guest', color: '#4f46e5' }, offset: msg.offset };
+          if (!isNonNegInt(msg.offset)) return;
+          peers[client] = { user: cleanUser(msg.user), offset: msg.offset };
           renderPresence();
         } else if (msg.type === 'patch') {
+          if (!isNonNegInt(msg.baseRev) || !isNonNegInt(msg.rev) || !isNonNegInt(msg.start)
+              || !isNonNegInt(msg.remove) || typeof msg.insert !== 'string') return;
+          if (msg.insert.length > MAX_HTML_LENGTH || msg.start > lastHtml.length
+              || msg.remove > lastHtml.length - msg.start) return;
           if (msg.baseRev !== rev) {
             // A patch based on an older revision cannot be applied here. Ask for the snapshot;
             // the answer merges any local changes still waiting on top of it.
             transport.send({ type: 'request', client: opts.client });
             return;
           }
+          if (msg.rev !== rev + 1) return;
           var html = lastHtml.slice(0, msg.start) + msg.insert + lastHtml.slice(msg.start + msg.remove);
-          applyRemote(html, null, { client: msg.client, markup: msg.markup });
+          if (html.length > MAX_HTML_LENGTH) return;
+          // A profile mismatch leaves lastHtml at the previous revision, so do not advance rev either.
+          if (!applyRemote(html, null, { client: client, markup: msg.markup })) return;
           rev = msg.rev;
           persistSnapshot();
         } else if (msg.type === 'request') {
           transport.send({ type: 'snapshot', client: opts.client, rev: rev, html: lastHtml, markup: ed.markup });
         } else if (msg.type === 'snapshot') {
+          if (!isNonNegInt(msg.rev) || typeof msg.html !== 'string' || msg.html.length > MAX_HTML_LENGTH) return;
           if (msg.rev < rev) return;
-          var merged = mergeInto(msg.html, msg.rev);
+          var merge = mergeWithJournal(msg.html, msg.rev);
+          if (merge.html.length > MAX_HTML_LENGTH) return;
+          var merged = merge.html;
           var kept = merged !== msg.html;
-          if (merged !== lastHtml) applyRemote(merged, null, { client: msg.client, markup: msg.markup });
+          if (merged !== lastHtml
+              && !applyRemote(merged, null, { client: client, markup: msg.markup })) return;
           journal = [];
           rev = msg.rev;
           if (kept) {
@@ -428,7 +513,6 @@
             var next = rev + 1;
             transport.send({ type: 'patch', client: opts.client, baseRev: rev, rev: next, start: change.start, remove: change.remove, insert: change.insert, markup: ed.markup });
             journal.push({ rev: next, start: change.start, remove: change.remove, insert: change.insert, markup: ed.markup });
-            lastHtml = merged;
             rev = next;
             noteConflict('local', msg.html);
           } else {
@@ -438,7 +522,7 @@
         }
       }
 
-      transport = createTransport({ room: opts.room, url: opts.url, client: opts.client, user: opts.user, token: tokenValue }, onMessage, function (on) {
+      transport = createTransport({ room: opts.room, url: opts.url, client: opts.client, user: opts.user, token: tokenValue, tokenInQuery: opts.tokenInQuery === true }, onMessage, function (on) {
         connected = on;
         if (!on && rev > 0) ed.notify(ed.t('collabOffline'), 'error', 2600);
         if (on) {
@@ -466,7 +550,10 @@
         // The local profile is part of the room's contract. Tell peers now; patches carry the
         // profile too, so an older peer still gets the mismatch. The blocked flags stay, so a
         // switch back to a peer's profile can report the recovery instead of staying silent.
-        transport.send({ type: 'markup', markup: ed.markup });
+        transport.send({ type: 'markup', client: opts.client, markup: ed.markup });
+        // Ask for a fresh snapshot after a profile switch; the peer's document was held back
+        // while the profiles differed, so the next patch from it would be based on other HTML.
+        transport.send({ type: 'request', client: opts.client });
       };
       ed.on('change', onChange);
       ed.on('markup', onMarkup);

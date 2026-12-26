@@ -118,7 +118,13 @@ try {
   const watermarkOptions = await p.evaluate(() => {
     const ed = window.ed;
     const api = ed.getPlugin('watermark');
-    const logo = 'data:image/svg+xml;base64,' + btoa('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#c00"/></svg>');
+    const logoCanvas = document.createElement('canvas');
+    logoCanvas.width = 10;
+    logoCanvas.height = 10;
+    const logoCtx = logoCanvas.getContext('2d');
+    logoCtx.fillStyle = '#c00';
+    logoCtx.fillRect(0, 0, 10, 10);
+    const logo = logoCanvas.toDataURL('image/png');
     ed.setHTML('<p>Marked options page.</p>');
     const state = api.set('DRAFT', { opacity: 0.35, repeat: true, image: logo, angle: -20 });
     const mark = ed.editable.querySelector('.ad-watermark');
@@ -137,7 +143,7 @@ try {
       state, live, cells, spans, logoSrc: img && img.getAttribute('src'),
       classes: mark && mark.className, opacity: mark && mark.style.opacity,
       cleanHasOpacity: /opacity:\s*0\.35/.test(clean), cleanHasRepeat: /ad-watermark-repeat/.test(clean),
-      cleanHasLogo: /ad-watermark-logo/.test(clean) && /data:image\/svg\+xml;base64/.test(clean),
+      cleanHasLogo: /ad-watermark-logo/.test(clean) && /data:image\/png;base64/.test(clean),
       imageOnly, removed, final: api.get()
     };
   });

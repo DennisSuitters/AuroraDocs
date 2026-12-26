@@ -6,11 +6,14 @@
  * sanitises the HTML with the project's own allowlist sanitiser, then writes it to disk.
  * Copy it, replace the write with your database, and keep the sanitising step.
  *
- *   AURORA_DEMO_ENABLED=1 node examples/save-endpoint/server.mjs   # http://127.0.0.1:8099
- *   AURORA_SAVE_DIR=/var/lib/pages PORT=8099 AURORA_DEMO_ENABLED=1 node examples/save-endpoint/server.mjs
+ *   AURORA_DEMO_SAVE_NODE=1 node examples/save-endpoint/server.mjs   # http://127.0.0.1:8099
+ *   AURORA_DEMO_ENABLED=1 node examples/save-endpoint/server.mjs     # enables all demos
+ *   AURORA_SAVE_DIR=/var/lib/pages PORT=8099 AURORA_DEMO_SAVE_NODE=1 node examples/save-endpoint/server.mjs
  *
- * Like the PHP reference, the demo is opt-in: without AURORA_DEMO_ENABLED=1 every request answers
- * 403. AURORA_SAVE_CSRF adds a shared-token check, and ALLOWED_ORIGIN rejects a mismatching Origin.
+ * Like the PHP reference, the demo is opt-in: without AURORA_DEMO_SAVE_NODE=1 or
+ * AURORA_DEMO_ENABLED=1 every request answers 403. It listens on 127.0.0.1 by default; a
+ * non-loopback HOST needs AURORA_DEMO_ALLOW_REMOTE=1. AURORA_SAVE_CSRF adds a shared-token check,
+ * and ALLOWED_ORIGIN rejects a mismatching Origin.
  *
  * It uses jsdom to run the same `js/aurora-sanitize.js` the browser runs, so there is one
  * policy (sanitizer/rules.json) and one sanitiser implementation. In a PHP app use
@@ -26,7 +29,17 @@ import { JSDOM } from 'jsdom';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = process.env.AURORA_SAVE_DIR || path.join(ROOT, 'filemanager', 'saved-node');
 const PORT = Number(process.env.PORT || 8099);
-const DEMO_ENABLED = process.env.AURORA_DEMO_ENABLED === '1';
+const HOST = (process.env.HOST || '127.0.0.1').trim();
+const DEMO_ENABLED = process.env.AURORA_DEMO_ENABLED === '1' || process.env.AURORA_DEMO_SAVE_NODE === '1';
+function isLoopbackHost(host) {
+  const value = String(host || '').toLowerCase();
+  return value === 'localhost' || value === '::1' || value === '[::1]' || /^127\.\d+\.\d+\.\d+$/.test(value);
+}
+if (!isLoopbackHost(HOST) && process.env.AURORA_DEMO_ALLOW_REMOTE !== '1') {
+  console.error('AuroraDocs save endpoint refuses to listen on non-loopback HOST=' + HOST
+    + '. Set AURORA_DEMO_ALLOW_REMOTE=1 only behind your own access control.');
+  process.exit(1);
+}
 const CSRF_TOKEN = (process.env.AURORA_SAVE_CSRF || '').trim();
 const ALLOWED_ORIGIN = (process.env.ALLOWED_ORIGIN || '').trim();
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -177,7 +190,7 @@ const server = http.createServer(async (req, res) => {
   if (!DEMO_ENABLED) {
     return send(res, 403, {
       ok: false,
-      error: 'This demo endpoint is disabled. Read SECURITY-NOTES.md, add your own session and ownership checks, and set AURORA_DEMO_ENABLED=1 only for local demonstrations.'
+      error: 'This demo endpoint is disabled. Read SECURITY-NOTES.md, add your own session and ownership checks, and set AURORA_DEMO_SAVE_NODE=1 (this demo only) or AURORA_DEMO_ENABLED=1 (all demos) only for local demonstrations.'
     });
   }
   if (!sameOrigin(req)) return send(res, 403, { ok: false, error: 'Origin is not allowed' });
@@ -270,6 +283,9 @@ const server = http.createServer(async (req, res) => {
   });
 });
 
-server.listen(PORT, '127.0.0.1', () => {
-  console.log('AuroraDocs save endpoint on http://127.0.0.1:' + PORT + ' (writing ' + OUT + ')');
+if (!isLoopbackHost(HOST)) {
+  console.warn('Warning: save endpoint is listening on non-loopback ' + HOST + '; keep AURORA_DEMO_ALLOW_REMOTE=1 only behind access control.');
+}
+server.listen(PORT, HOST, () => {
+  console.log('AuroraDocs save endpoint on http://' + HOST + ':' + PORT + ' (writing ' + OUT + ')');
 });

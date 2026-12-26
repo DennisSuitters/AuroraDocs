@@ -10,17 +10,20 @@ Two reference endpoints ship with the project and are exercised on every test ru
 - `examples/save-endpoint/server.mjs` — Node, runs `js/aurora-sanitize.js` in jsdom.
 
 ```bash
-# The PHP demo refuses to run without this, so a copied folder is not an open write endpoint.
-AURORA_DEMO_ENABLED=1 php -S 127.0.0.1:8080
-AURORA_DEMO_ENABLED=1 node examples/save-endpoint/server.mjs   # 127.0.0.1:8099 by default
+# Each demo refuses to run without its own flag (or the global AURORA_DEMO_ENABLED=1), so a copied
+# folder is not an open write endpoint.
+AURORA_DEMO_SAVE=1 php -S 127.0.0.1:8080
+AURORA_DEMO_SAVE_NODE=1 node examples/save-endpoint/server.mjs   # 127.0.0.1:8099 by default
 ```
 
-Copy one, replace the write with your database or CMS, and keep the sanitising step. The flag is a
-  guard against publishing a demo by accident, not authentication: see
+Copy one, replace the write with your database or CMS, and keep the sanitising step. The flags are
+  guards against publishing a demo by accident, not authentication: see
   [security notes](../SECURITY-NOTES.md) for what a real deployment still needs. Both references
   accept optional `ALLOWED_ORIGIN` and `AURORA_SAVE_CSRF`; when the token is set, send it as
   `X-Aurora-CSRF` (the editor can add that through `save.headers`). A present mismatching `Origin`
-  is refused.
+  or a cross-site `Sec-Fetch-Site` request is refused. The Node server binds `127.0.0.1` and both
+  endpoints accept loopback clients only unless `AURORA_DEMO_ALLOW_REMOTE=1` is set; a
+  non-loopback `HOST` on the Node server also needs that variable.
 
 ## The contract
 
@@ -151,9 +154,13 @@ echo json_encode(['ok' => true, 'id' => $id]);
 ```
 
 The complete version of this endpoint, with load, atomic writes, size limits and a demo page, is in
-[`examples/save-php/`](../examples/save-php/). Like the references above, its `save.php` and
-`load.php` answer `403` unless `AURORA_DEMO_ENABLED=1` is set, and both still need your own
-authentication and CSRF checks.
+[`examples/save-php/`](../examples/save-php/). Its `save.php` and `load.php` answer `403` unless
+`AURORA_DEMO_SAVE_PHP=1` (or the global `AURORA_DEMO_ENABLED=1`) is set. They store documents
+outside the web root: by default in a private per-install temp folder (`0700`, files `0600`), or at
+`AURORA_SAVE_PHP_DIR` (a path inside the project root is refused). They accept loopback clients
+only unless `AURORA_DEMO_ALLOW_REMOTE=1`, check `Origin` and `Sec-Fetch-Site`, and `save.php` also
+accepts an optional `AURORA_SAVE_CSRF` token via `X-Aurora-CSRF` or `_csrf`. Both still need your
+own authentication.
 
 ## Checklist
 
@@ -172,9 +179,11 @@ authentication and CSRF checks.
 ## Receiving form submissions
 
 `examples/forms-endpoint/server.mjs` is the published-form companion. It requires
-  `AURORA_FORMS_ENABLED=1`, checks same origin, body and field limits, a honeypot and a per-IP rate
-  limit. It also accepts `AURORA_FORMS_CSRF` (send `X-Aurora-CSRF` or `_csrf`), deduplicates an
-  `_idempotency` key, and loads a JSON schema from `FORMS_SCHEMA` or `examples/forms-endpoint/schema.json`.
+  `AURORA_FORMS_ENABLED=1` (or the global `AURORA_DEMO_ENABLED=1`), binds `127.0.0.1` by default,
+  checks same origin, body and field limits, a honeypot and a per-IP rate limit. A non-loopback
+  `HOST` needs `AURORA_DEMO_ALLOW_REMOTE=1`. It also accepts `AURORA_FORMS_CSRF` (send
+  `X-Aurora-CSRF` or `_csrf`), deduplicates an `_idempotency` key, and loads a JSON schema from
+  `FORMS_SCHEMA` or `examples/forms-endpoint/schema.json`.
   The schema has `{ version: 1, fields: [{ name, type, required, minLength, maxLength, pattern,
   options, condition }] }`; `condition` uses the same expression grammar as the runtime, so a
   required field hidden by a condition is not required. Generate one from the builder with

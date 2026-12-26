@@ -22,28 +22,57 @@ The save endpoint is still a demo: it has no authentication or authorisation, an
 are not a substitute for your session and ownership layer. Copy the sanitising step into your own
 endpoint before exposing it.
 
-The demo endpoints run only when the operator opts in: `filemanager/save.php`,
-`examples/save-endpoint/server.mjs`, `revisions/index.php`, `examples/save-php/save.php` and
-`examples/save-php/load.php` answer `403` unless the server was started with
-`AURORA_DEMO_ENABLED=1`; `examples/forms-endpoint/server.mjs` needs `AURORA_FORMS_ENABLED=1`.
-Copying a folder onto a web server therefore does not publish an open write endpoint by accident.
-`AURORA_FORMS_CSRF` and `_idempotency` guard repeated or forged form posts, but a real receiver
-still needs its own authorisation and duplicate store.
+The demo endpoints run only when the operator opts in. `AURORA_DEMO_ENABLED=1` enables all of
+them for a local demo. Each endpoint also has its own flag so one demo can run alone:
+`AURORA_DEMO_SAVE=1` for `filemanager/save.php`, `AURORA_DEMO_SAVE_NODE=1` for
+`examples/save-endpoint/server.mjs`, `AURORA_DEMO_SAVE_PHP=1` for `examples/save-php/save.php` and
+`load.php`, `AURORA_DEMO_REVISIONS=1` for `revisions/index.php`, `AURORA_DEMO_COLLAB=1` for
+`examples/collab-endpoint/server.mjs`, and `AURORA_FORMS_ENABLED=1` for
+`examples/forms-endpoint/server.mjs` (which also accepts the global flag). Copying a folder onto a
+web server therefore does not publish an open endpoint by accident.
 
-`test/save-endpoints.mjs` checks both save-endpoint states (refusal without the variable,
-sanitising with it, and the save-php example endpoints), and `test/forms-endpoint.mjs` does the
-same for the forms receiver.
+The demo servers and PHP endpoints accept loopback clients only by default. A Node demo server
+binds `127.0.0.1` and refuses a non-loopback `HOST` unless `AURORA_DEMO_ALLOW_REMOTE=1` is set.
+The PHP endpoints refuse a non-loopback `REMOTE_ADDR` unless that same variable is set. The
+save and revisions endpoints check a present `Origin` against `ALLOWED_ORIGIN` or the server's own
+scheme and `Host`, and refuse `Sec-Fetch-Site: cross-site` requests. `AURORA_SAVE_CSRF` and
+`AURORA_REVISIONS_CSRF` are optional shared CSRF tokens; `AURORA_FORMS_CSRF` and `_idempotency`
+guard repeated or forged form posts, but a real receiver still needs its own authorisation and
+duplicate store.
+
+`test/save-endpoints.mjs` checks both save-endpoint states, the save-php example endpoints, file
+permissions, Origin/CSRF checks and storage placement. `test/forms-endpoint.mjs` and
+`test/demo-flags.mjs` check the forms receiver, flag isolation, loopback defaults and security
+headers.
 
 ## Client review points — hardened
 
-- The context menu's **Open link** entry in `js/aurora-ui.js` now checks the link address before
+- The context menu's **Open link** entry in `js/aurora-ui.js` checks the link address before
   calling `window.open()`. Relative links and `http(s)`, `mailto`, `tel` and `sms` addresses pass;
   `javascript:`, `vbscript:`, `data:`, `file:`, `blob:` and unknown schemes do not open even if a
   plugin or host changed the `href` after the last sanitise.
-- The collaboration plugin (`plugins/collab/aurora-collab.js`) validates a peer's presence colour
-  as a 3- or 6-digit hex value (falling back to `#4f46e5`) before writing it into `style.background`,
-  and ignores a peer offset that is not a finite number. A hostile peer can no longer inject CSS
-  or provoke a bad range lookup through presence messages.
+- All three sanitisers add `noopener noreferrer` to links (and forms) that keep a `target`
+  attribute, without duplicates and only when `rel` is allowed by the policy.
+- The collaboration plugin (`plugins/collab/aurora-collab.js`) validates every incoming message:
+  client ids, known types, markup profiles, finite non-negative integer revisions, splice offsets
+  and bounds, message sizes (2 MB HTML cap), and presence names, colours (3 or 6 hex digits) and
+  offsets. Invalid messages are ignored. The WebSocket token now travels in the
+  `Sec-WebSocket-Protocol` list (`aurora-collab`, `aurora-token.<base64url>`); `tokenInQuery: true`
+  is a legacy opt-in. The reference relay `examples/collab-endpoint/server.mjs` adds the demo gate,
+  loopback bind, Origin check, constant-time token check, room isolation, 256 KB message limit and
+  connection caps.
+- The templates plugin has an opt-in `pluginOptions.templates.safePreview: true` mode that renders
+  the filled preview inside a sandboxed iframe with its own CSP, so untrusted template markup cannot
+  run script in the editor origin. The default stays the trusted-template preview.
+- `image-annotate` and `watermark` refuse `data:image/svg+xml` URLs. Static `.svg` responses from
+  `scripts/serve.mjs`, `scripts/serve.php` and the CMS example carry `Content-Security-Policy:
+  sandbox`, so a directly opened uploaded SVG cannot run script. Deployments should also serve
+  uploaded SVG from a separate origin or as an attachment; an SVG loaded through `<img>` is safe,
+  but a stored SVG opened directly on the site origin is not.
+- The dev static servers (`scripts/serve.mjs`, `scripts/serve.php`) and the CMS example add
+  `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (camera, microphone,
+  geolocation, payment and USB off), `X-Content-Type-Options: nosniff`, and a CSP that blocks
+  plugins, objects and base changes while allowing the inline script and styles the examples use.
 
 ## Responsive image attributes — reviewed
 
@@ -57,15 +86,34 @@ scheme check covers it. All three sanitisers implement this — `js/aurora-sanit
 corpus through the browser policy, the Node renderer and the PHP CLI, so the three cannot drift
 without a failing check.
 
-## Other PHP review points (not yet verified by running PHP)
+## Revisions endpoint — hardened and tested
 
-- The old file manager backend (`filemanager/index.php`, `lib.php`) was removed with the old
-  client; its review points (`fm_check_type`, `fm_record_reference`, `fm_resolve`) no longer apply.
-  File features now use AuroraFM's `fm.php` backend, which is reviewed with its own project.
-- `revisions/index.php` has not been reviewed for authentication, object ownership (IDOR) or
-  CSRF. It is a demo that trusts the row id, table and column sent by the client, subject to
-  `revisions/config.php`. It is disabled unless `AURORA_DEMO_ENABLED=1`, which is a guard against
-  accidents, not a security control: do not expose it without a session check and a CSRF token.
-  Its default SQLite file now lives in the system temp folder, outside the web root. For a
-  persistent store, point `dsn` or `AURORA_DB_DSN` at a path outside the docroot; never place the
-  database inside the served tree.
+- `revisions/index.php` now supports an `authorize` callback called as
+  `($action, $table, $column, $id, $pdo)` before every list, get, save or remove request. Refusing
+  returns `403`. `revisions/auth-example.php` shows a session and ownership callback that queries the
+  content row; point `authorize` at your own policy and include it from `config.php`.
+- It checks same-origin `Origin` and `Sec-Fetch-Site` headers, requires a matching CSRF token when
+  `csrfToken` / `AURORA_REVISIONS_CSRF` is set (`X-Aurora-CSRF`, `X-Revisions-CSRF` header or
+  `_csrf` field), and accepts loopback clients only unless `AURORA_DEMO_ALLOW_REMOTE=1` is set. It
+  runs with `AURORA_DEMO_REVISIONS=1` or the global flag. `AURORA_REVISIONS_CONFIG` selects another
+  config file.
+- The default SQLite store is a private per-install directory in the system temp folder (`0700`),
+  and `index.php` sets the database file to `0600`. A SQLite path that resolves inside the project
+  web root is refused; point `dsn` or `AURORA_DB_DSN` outside the docroot for a persistent store.
+- `test/revisions-php.mjs` starts PHP with SQLite and checks the flags, CSRF, Origin, authorize
+  callback, sanitisation, file mode and refusal of an in-project database.
+
+The old file manager backend (`filemanager/index.php`, `lib.php`) was removed with the old client;
+its review points (`fm_check_type`, `fm_record_reference`, `fm_resolve`) no longer apply. File
+features now use AuroraFM's `fm.php` backend, which is reviewed with its own project.
+
+## save-php example — hardened
+
+`examples/save-php/save.php` and `load.php` store documents outside the web root: by default in a
+private per-install temp directory, or at `AURORA_SAVE_PHP_DIR` (refused if it resolves inside the
+project root). Files are `0600` in a `0700` folder, so no direct URL can read a stored document.
+Both endpoints require the demo flag, accept loopback clients only unless
+`AURORA_DEMO_ALLOW_REMOTE=1`, check `Origin`/`Sec-Fetch-Site`, and `save.php` accepts an optional
+`AURORA_SAVE_CSRF` token through `X-Aurora-CSRF` or `_csrf`. Shared guards and storage live in
+`common.php`. `test/save-endpoints.mjs` covers the flags, permissions, storage refusal and CSRF
+checks.
