@@ -282,13 +282,13 @@
       ],
       "source": {
         "name": "templates/aurora-templates.js",
-        "bytes": 79254,
-        "sha256": "fddb4054ddc0a45a03e7395602a56f903671065a53cb11c9af680b6a735ea97a"
+        "bytes": 80456,
+        "sha256": "ecd619dec9f208ab19bf15bdfc81a9e62a26504f07a60ca2d500d54728321062"
       },
       "min": {
         "name": "templates/aurora-templates.min.js",
-        "bytes": 41812,
-        "sha256": "fa8eead50daf85e70bcbb26fb76780a2efe507d12f2e7fce85bc8c06859de760"
+        "bytes": 42574,
+        "sha256": "99bc5f3a892f139bc22f05a4ca4d256f099416c1ce42e3e3a0b80be3de70ce8d"
       }
     },
     {
@@ -569,13 +569,13 @@
       "contentFiles": [],
       "source": {
         "name": "collab/aurora-collab.js",
-        "bytes": 25757,
-        "sha256": "c0c137df3a8a3ae1d9d8672605dca727c2725697b849590e588dd504f00d4086"
+        "bytes": 30103,
+        "sha256": "fcae9d839fbbb349ac7c68a8ead23d05b65fe7f1574984360834c0bfce1c0891"
       },
       "min": {
         "name": "collab/aurora-collab.min.js",
-        "bytes": 11518,
-        "sha256": "1d7dc5e5b916eed4265988280fa8db5459e660893e3e4f7eb7374f1c0ac54e5c"
+        "bytes": 13290,
+        "sha256": "d7a10269712d28be49822bd358b2afad061e350f97aeb1d814a5a14daad8ecc9"
       }
     },
     {
@@ -1586,13 +1586,13 @@
       "contentFiles": [],
       "source": {
         "name": "watermark/aurora-watermark.js",
-        "bytes": 15755,
-        "sha256": "6be375a59d5c2759807f86941e289c668767c2326d3a732fc8fc815902ecf5f3"
+        "bytes": 15710,
+        "sha256": "abd852b1827262764bca78a16016cfc48017a320eb82bc18074534407a12492b"
       },
       "min": {
         "name": "watermark/aurora-watermark.min.js",
-        "bytes": 8229,
-        "sha256": "32ff3502f27ed7465fff4e59d7e2b7a6fa5376bb5e14934e928a8b6fa87644c4"
+        "bytes": 8184,
+        "sha256": "3c701897f61bf657bb9515764a10445a5b840188205f9e19eca7b819d65d1879"
       }
     },
     {
@@ -1757,13 +1757,13 @@
       "contentFiles": [],
       "source": {
         "name": "image-annotate/aurora-image-annotate.js",
-        "bytes": 29063,
-        "sha256": "98dcdb1207e34cabd6ad86722eb4975f529cbfd3f4e3adf0b1d8130e41f1bc8d"
+        "bytes": 29054,
+        "sha256": "5294027f992e9c65cedf2ae4f57857445c655c2a21885ee081eee91ee6d75e48"
       },
       "min": {
         "name": "image-annotate/aurora-image-annotate.min.js",
-        "bytes": 15609,
-        "sha256": "4b36f116616853bb40a3ebfafa00bd86427da7e0d761121ff85a43264d16d676"
+        "bytes": 15600,
+        "sha256": "bb9504c61c87503b5072c3cc6317eb3c0a9a134775a110a6ce1440daac7b82f2"
       }
     },
     {

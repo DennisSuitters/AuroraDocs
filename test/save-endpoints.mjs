@@ -42,6 +42,16 @@ function post(port, id, html, markup, version, extra) {
   return fetch('http://127.0.0.1:' + port + '/filemanager/save.php', { method: 'POST', body: form, headers });
 }
 
+function postExample(port, id, html, headers, csrfField) {
+  const form = new FormData();
+  form.append('content', html);
+  form.append('id', id);
+  if (csrfField) form.append('_csrf', csrfField);
+  return fetch('http://127.0.0.1:' + port + '/examples/save-php/save.php', {
+    method: 'POST', body: form, headers: Object.assign({}, headers || {})
+  });
+}
+
 async function waitFor(fn, label) {
   for (let i = 0; i < 60; i++) {
     try { await fn(); return true; } catch (e) { await sleep(100); }
@@ -70,7 +80,9 @@ function assertClean(name, html) {
 // AURORA_DEMO_ENABLED=1 and the first check proves a server without it answers 403.
 if (process.env.AURORA_SKIP_PHP !== '1') {
   const closedPort = await freePort();
-  const closed = spawn('php', ['-S', '127.0.0.1:' + closedPort], { cwd: ROOT, stdio: 'ignore', env: { ...process.env, AURORA_DEMO_ENABLED: '' } });
+  const closed = spawn('php', ['-S', '127.0.0.1:' + closedPort], {
+    cwd: ROOT, stdio: 'ignore', env: { ...process.env, AURORA_DEMO_ENABLED: '', AURORA_DEMO_SAVE_PHP: '' }
+  });
   try {
     await waitFor(() => fetch('http://127.0.0.1:' + closedPort + '/filemanager/save.php'), 'php (disabled)');
     const res = await fetch('http://127.0.0.1:' + closedPort + '/filemanager/save.php');
@@ -93,13 +105,17 @@ let php = null;
 const phpPort = await freePort();
 const phpId = 'adt' + process.pid;
 const phpFile = path.join(ROOT, 'filemanager', 'saved', phpId + '.html');
+const exampleRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-save-php-'));
+const exampleDir = path.join(exampleRoot, 'store');
 const exampleId = phpId + 'ex';
-const exampleFile = path.join(ROOT, 'examples', 'save-php', 'data', exampleId + '.html');
+const exampleFile = path.join(exampleDir, exampleId + '.html');
 try {
   // Several workers so the concurrent-save check exercises the same race a real deployment has;
   // the endpoint serialises the check and write with flock, not with the server's threading.
   php = spawn('php', ['-S', '127.0.0.1:' + phpPort], {
-    cwd: ROOT, stdio: 'ignore', env: { ...process.env, AURORA_DEMO_ENABLED: '1', PHP_CLI_SERVER_WORKERS: '4' }
+    cwd: ROOT, stdio: 'ignore', env: {
+      ...process.env, AURORA_DEMO_ENABLED: '1', AURORA_SAVE_PHP_DIR: exampleDir, PHP_CLI_SERVER_WORKERS: '4'
+    }
   });
   await waitFor(() => fetch('http://127.0.0.1:' + phpPort + '/filemanager/save.php'), 'php');
     for (const [name, html] of Object.entries(PAYLOADS)) {
@@ -121,6 +137,11 @@ try {
   check('save-php example loads the saved HTML',
     exampleLoad.status === 200 && exampleLoadJson.ok === true && exampleLoadJson.id === exampleId
       && exampleLoadJson.html === fs.readFileSync(exampleFile, 'utf8'), String(exampleLoad.status));
+  const modeOf = (file) => (fs.statSync(file).mode & 0o777).toString(8);
+  check('save-php storage folder is owner-only', modeOf(exampleDir) === '700', modeOf(exampleDir));
+  check('save-php stored HTML and lock are owner-only',
+    modeOf(exampleFile) === '600' && modeOf(path.join(exampleDir, '.lock')) === '600',
+    modeOf(exampleFile) + '/' + modeOf(path.join(exampleDir, '.lock')));
   const metaFile = path.join(ROOT, 'filemanager', 'saved', phpId + '.markup.json');
   const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
   check('php writes versioned markup metadata atomically', meta.version === 1 && meta.markup === 'html', JSON.stringify(meta));
@@ -196,12 +217,100 @@ try {
   check('php endpoint runs', false, String(err.message || err));
 } finally {
   if (php) killed(php);
-  try { fs.unlinkSync(exampleFile); } catch (e) {}
   for (const suffix of ['.html', '.markup', '.markup.json', '.lock']) {
     for (const base of [phpId, phpId + 't', phpId + 'l', phpId + 'c']) {
       try { fs.unlinkSync(path.join(ROOT, 'filemanager', 'saved', base + suffix)); } catch (e) {}
     }
   }
+}
+
+// save-php has its own enable flag and its own Origin/CSRF checks.
+const flagPort = await freePort();
+const flagId = phpId + 'exf';
+let flagPhp = null;
+try {
+  flagPhp = spawn('php', ['-S', '127.0.0.1:' + flagPort], {
+    cwd: ROOT, stdio: 'ignore', env: {
+      ...process.env, AURORA_DEMO_ENABLED: '', AURORA_DEMO_SAVE_PHP: '1', AURORA_SAVE_PHP_DIR: exampleDir
+    }
+  });
+  await waitFor(() => fetch('http://127.0.0.1:' + flagPort + '/examples/save-php/load.php?id=missing'), 'php save-php flag');
+  const other = await fetch('http://127.0.0.1:' + flagPort + '/filemanager/save.php');
+  check('AURORA_DEMO_SAVE_PHP=1 leaves filemanager/save.php disabled', other.status === 403, String(other.status));
+  const flagSave = await postExample(flagPort, flagId, '<p>flag</p><img src=x onerror=alert(1)>');
+  const flagJson = await flagSave.json();
+  const flagFile = path.join(exampleDir, flagId + '.html');
+  check('AURORA_DEMO_SAVE_PHP=1 enables the save-php save endpoint',
+    flagSave.status === 200 && flagJson.ok === true, String(flagSave.status));
+  assertClean('save-php flag save is sanitised', fs.readFileSync(flagFile, 'utf8'));
+  const flagLoad = await fetch('http://127.0.0.1:' + flagPort + '/examples/save-php/load.php?id=' + flagId);
+  const flagLoadJson = await flagLoad.json();
+  check('AURORA_DEMO_SAVE_PHP=1 enables the save-php load endpoint',
+    flagLoad.status === 200 && flagLoadJson.ok === true && flagLoadJson.html === fs.readFileSync(flagFile, 'utf8'),
+    String(flagLoad.status));
+  const foreign = await postExample(flagPort, flagId, '<p>foreign</p>', { Origin: 'https://elsewhere.example' });
+  check('save-php refuses a foreign Origin', foreign.status === 403, String(foreign.status));
+  const crossSite = await postExample(flagPort, flagId, '<p>cross</p>', { 'Sec-Fetch-Site': 'cross-site' });
+  check('save-php refuses cross-site Sec-Fetch-Site without Origin', crossSite.status === 403, String(crossSite.status));
+  const crossLoad = await fetch('http://127.0.0.1:' + flagPort + '/examples/save-php/load.php?id=' + flagId,
+    { headers: { 'Sec-Fetch-Site': 'cross-site' } });
+  check('save-php load refuses cross-site Sec-Fetch-Site without Origin', crossLoad.status === 403, String(crossLoad.status));
+} catch (err) {
+  check('save-php flag endpoint runs', false, String(err.message || err));
+} finally {
+  if (flagPhp) killed(flagPhp);
+}
+
+const exampleCsrfPort = await freePort();
+const exampleCsrfId = phpId + 'exc';
+let exampleCsrf = null;
+try {
+  exampleCsrf = spawn('php', ['-S', '127.0.0.1:' + exampleCsrfPort], {
+    cwd: ROOT, stdio: 'ignore', env: {
+      ...process.env, AURORA_DEMO_ENABLED: '', AURORA_DEMO_SAVE_PHP: '1',
+      AURORA_SAVE_PHP_DIR: exampleDir, AURORA_SAVE_CSRF: 'php-php-secret'
+    }
+  });
+  await waitFor(() => fetch('http://127.0.0.1:' + exampleCsrfPort + '/examples/save-php/load.php?id=missing'), 'php save-php csrf');
+  const missing = await postExample(exampleCsrfPort, exampleCsrfId, '<p>csrf</p>');
+  check('save-php refuses a save without the configured CSRF token', missing.status === 403, String(missing.status));
+  const withHeader = await postExample(exampleCsrfPort, exampleCsrfId, '<p>csrf</p>', { 'X-Aurora-CSRF': 'php-php-secret' });
+  check('save-php accepts a save with the CSRF header', withHeader.status === 200, String(withHeader.status));
+  const withField = await postExample(exampleCsrfPort, exampleCsrfId, '<p>csrf</p>', {}, 'php-php-secret');
+  check('save-php accepts a save with the _csrf field', withField.status === 200, String(withField.status));
+  const loadWithToken = await fetch('http://127.0.0.1:' + exampleCsrfPort + '/examples/save-php/load.php?id=' + exampleCsrfId);
+  check('save-php load needs no CSRF token', loadWithToken.status === 200, String(loadWithToken.status));
+} catch (err) {
+  check('save-php CSRF endpoint runs', false, String(err.message || err));
+} finally {
+  if (exampleCsrf) killed(exampleCsrf);
+}
+
+const badDirPort = await freePort();
+const badDir = path.join(ROOT, 'examples', 'save-php', 'data-should-not-exist');
+let badDirPhp = null;
+try {
+  badDirPhp = spawn('php', ['-S', '127.0.0.1:' + badDirPort], {
+    cwd: ROOT, stdio: 'ignore', env: {
+      ...process.env, AURORA_DEMO_ENABLED: '', AURORA_DEMO_SAVE_PHP: '1', AURORA_SAVE_PHP_DIR: badDir
+    }
+  });
+  await waitFor(() => fetch('http://127.0.0.1:' + badDirPort + '/examples/save-php/load.php?id=missing'), 'php save-php bad dir');
+  const badSave = await postExample(badDirPort, phpId + 'exb', '<p>bad dir</p>');
+  const badSaveText = await badSave.text();
+  check('save-php refuses a storage directory inside the project root on save',
+    badSave.status === 500 && /outside the project root/i.test(badSaveText) && !fs.existsSync(badDir),
+    badSave.status + ' ' + badSaveText.slice(0, 180));
+  const badLoad = await fetch('http://127.0.0.1:' + badDirPort + '/examples/save-php/load.php?id=missing');
+  const badLoadText = await badLoad.text();
+  check('save-php refuses a storage directory inside the project root on load',
+    badLoad.status === 500 && /outside the project root/i.test(badLoadText), badLoad.status + ' ' + badLoadText.slice(0, 180));
+} catch (err) {
+  check('save-php bad-directory endpoint runs', false, String(err.message || err));
+} finally {
+  if (badDirPhp) killed(badDirPhp);
+  try { fs.rmSync(badDir, { recursive: true, force: true }); } catch (e) {}
+  try { fs.rmSync(exampleRoot, { recursive: true, force: true }); } catch (e) {}
 }
 
 // The CSRF guard is opt-in, and a copied demo should not accidentally start without it.

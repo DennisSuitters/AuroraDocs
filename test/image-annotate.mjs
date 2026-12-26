@@ -85,9 +85,15 @@ try {
   await p.goto(base + '/__annotate.html', { waitUntil: 'load' });
   await p.waitForFunction(() => window.ed && window.ed.editable, null, { timeout: 15000 });
 
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100">'
-    + '<rect width="200" height="100" fill="#3366cc"/></svg>';
-  const src = 'data:image/svg+xml;base64,' + Buffer.from(svg, 'utf8').toString('base64');
+  // Raster source: image-annotate bakes a PNG and refuses SVG data URLs.
+  const src = await p.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 200; canvas.height = 100;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#3366cc';
+    ctx.fillRect(0, 0, 200, 100);
+    return canvas.toDataURL('image/png');
+  });
 
   const setup = await p.evaluate(() => {
     const ed = window.ed;

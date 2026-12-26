@@ -8,7 +8,11 @@
 //   PORT=8098 ALLOWED_ORIGIN=http://127.0.0.1:8098 AURORA_FORMS_ENABLED=1 \
 //     node examples/forms-endpoint/server.mjs
 //
+// AURORA_DEMO_ENABLED=1 also enables this demo (all demos). It listens on 127.0.0.1 by default;
+// a non-loopback HOST needs AURORA_DEMO_ALLOW_REMOTE=1.
+//
 // Optional:
+//   HOST=127.0.0.1                  bind address (default 127.0.0.1)
 //   AURORA_FORMS_CSRF=secret       require X-Aurora-CSRF or the _csrf field
 //   FORMS_SCHEMA=path/to/schema.json  default: examples/forms-endpoint/schema.json when present
 //   REQUIRED_FIELDS=name,email    extra required names on top of the schema
@@ -20,7 +24,17 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PORT = Number(process.env.PORT || 8098);
-const ENABLED = process.env.AURORA_FORMS_ENABLED === '1';
+const HOST = (process.env.HOST || '127.0.0.1').trim();
+const ENABLED = process.env.AURORA_FORMS_ENABLED === '1' || process.env.AURORA_DEMO_ENABLED === '1';
+function isLoopbackHost(host) {
+  const value = String(host || '').toLowerCase();
+  return value === 'localhost' || value === '::1' || value === '[::1]' || /^127\.\d+\.\d+\.\d+$/.test(value);
+}
+if (!isLoopbackHost(HOST) && process.env.AURORA_DEMO_ALLOW_REMOTE !== '1') {
+  console.error('AuroraDocs forms endpoint refuses to listen on non-loopback HOST=' + HOST
+    + '. Set AURORA_DEMO_ALLOW_REMOTE=1 only behind your own access control.');
+  process.exit(1);
+}
 const CSRF_TOKEN = (process.env.AURORA_FORMS_CSRF || '').trim();
 const ALLOWED_ORIGIN = (process.env.ALLOWED_ORIGIN || '').trim();
 const REQUIRED = (process.env.REQUIRED_FIELDS || 'name,email')
@@ -190,7 +204,7 @@ const server = http.createServer(async (req, res) => {
   if (!ENABLED) {
     send(res, 403, {
       ok: false,
-      error: 'This forms demo is disabled. Add your own storage, authorisation and CSRF checks, then set AURORA_FORMS_ENABLED=1 for local demonstrations.'
+      error: 'This forms demo is disabled. Add your own storage, authorisation and CSRF checks, then set AURORA_FORMS_ENABLED=1 for this demo, or AURORA_DEMO_ENABLED=1 for all demos, only for local demonstrations.'
     });
     return;
   }
@@ -266,7 +280,10 @@ const server = http.createServer(async (req, res) => {
   send(res, 200, { ok: true, fields: fields.length });
 });
 
-server.listen(PORT, '127.0.0.1', () => {
-  console.log('AuroraDocs forms endpoint on http://127.0.0.1:' + PORT
+if (!isLoopbackHost(HOST)) {
+  console.warn('Warning: forms endpoint is listening on non-loopback ' + HOST + '; keep AURORA_DEMO_ALLOW_REMOTE=1 only behind access control.');
+}
+server.listen(PORT, HOST, () => {
+  console.log('AuroraDocs forms endpoint on http://' + HOST + ':' + PORT
     + ' (required: ' + REQUIRED.join(', ') + ', schema: ' + (schema ? schemaPath : 'none') + ')');
 });

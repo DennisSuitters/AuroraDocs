@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { ROOT, TOASTS_MOUNT, TOASTS_ROOT } from './toasts-project.mjs';
+import { securityHeaders } from './security-headers.mjs';
 
 const MOUNT = TOASTS_MOUNT;
 const TYPES = {
@@ -103,6 +104,7 @@ function send(res, status, body, headers = {}) {
   res.writeHead(status, {
     'Content-Type': 'text/plain; charset=utf-8',
     'Content-Length': data.length,
+    ...securityHeaders('.txt'),
     ...headers
   });
   res.end(data);
@@ -116,10 +118,12 @@ function serveFile(req, res, file) {
     send(res, 404, 'Not found\n');
     return;
   }
+  const extension = path.extname(file).toLowerCase();
   res.writeHead(200, {
-    'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream',
+    'Content-Type': TYPES[extension] || 'application/octet-stream',
     'Content-Length': stat.size,
-    'Cache-Control': 'no-cache'
+    'Cache-Control': 'no-cache',
+    ...securityHeaders(extension)
   });
   if (req.method === 'HEAD') {
     res.end();
@@ -163,7 +167,7 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (pathname === MOUNT) {
-    res.writeHead(302, { Location: MOUNT + '/' });
+    res.writeHead(302, { Location: MOUNT + '/', ...securityHeaders('.txt') });
     res.end();
     return;
   }

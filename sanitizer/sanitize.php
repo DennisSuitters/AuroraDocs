@@ -222,9 +222,6 @@ function aurora_sanitize_attributes(DOMElement $el, string $tag, array $policy):
             $el->removeAttribute($rawName);
             continue;
         }
-        if ($name === 'target' && $value === '_blank') {
-            $el->setAttribute('rel', 'noopener noreferrer');
-        }
         if ($name === 'class') {
             $classes = [];
             foreach (preg_split('/\s+/', $value) ?: [] as $c) {
@@ -245,7 +242,30 @@ function aurora_sanitize_attributes(DOMElement $el, string $tag, array $policy):
         if ($target !== '' && $target !== '_blank' && $target !== '_self') {
             $el->removeAttribute('target');
         }
+        if ($el->hasAttribute('target') && in_array('rel', $allowed, true)) {
+            aurora_sanitize_rel($el);
+        }
     }
+    if ($tag === 'form' && $el->getAttribute('target') === '_blank' && in_array('rel', $allowed, true)) {
+        aurora_sanitize_rel($el);
+    }
+}
+
+/** Ensures a link (or blank-target form) carries noopener and noreferrer without losing rel tokens. */
+function aurora_sanitize_rel(DOMElement $el): void
+{
+    $tokens = preg_split('/\s+/', trim($el->getAttribute('rel'))) ?: [];
+    $tokens = array_values(array_filter($tokens, static function (string $token): bool {
+        return $token !== '';
+    }));
+    $lower = array_map('strtolower', $tokens);
+    if (!in_array('noopener', $lower, true)) {
+        $tokens[] = 'noopener';
+    }
+    if (!in_array('noreferrer', $lower, true)) {
+        $tokens[] = 'noreferrer';
+    }
+    $el->setAttribute('rel', implode(' ', $tokens));
 }
 
 /** Form controls keep only the attributes the browser sanitiser leaves on them. */
@@ -263,7 +283,6 @@ function aurora_sanitize_form_attribute(DOMElement $el, string $tag, string $nam
             if ($method !== '' && $method !== 'get' && $method !== 'post') return false;
         } elseif ($name === 'target') {
             if ($value !== '' && !in_array($value, ['_self', '_blank', '_parent', '_top'], true)) return false;
-            if ($value === '_blank') $el->setAttribute('rel', 'noopener noreferrer');
         } elseif ($name === 'enctype' && $value !== '' && !isset($enctypes[strtolower($value)])) {
             return false;
         }

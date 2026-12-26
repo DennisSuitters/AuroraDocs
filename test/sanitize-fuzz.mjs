@@ -1,10 +1,12 @@
 // Sanitiser parity, fuzzed.
 //
 // test/sanitize-corpus.mjs proves that a curated list of attacks is handled the same way by both
-// engines. This check attacks the other invariant: for generated markup, js/aurora-sanitize.js and
-// sanitizer/sanitize.php must produce the SAME document, not merely the same verdict. Deployments
-// mix the two (the browser on save, PHP on the server), so a divergence is how one side silently
-// becomes weaker than the other.
+// engines. This check attacks the other invariant: for generated markup, js/aurora-sanitize.js,
+// sanitizer/sanitize.php and server/render.mjs must produce the SAME document, not merely the same
+// verdict. Deployments mix them (the browser on save, PHP on the server, Node when rendering), so
+// a divergence is how one runtime silently becomes weaker than another. The Node renderer
+// intentionally drops every iframe; for generated cases that contain one, its safe handling is
+// checked through the verdicts and structural assertions below instead of exact output equality.
 //
 // Two classes of input are generated, because the two engines do not share an HTML parser:
 //
@@ -22,6 +24,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import jsdom from 'jsdom';
+import { sanitize as nodeSanitize } from '../server/render.mjs';
 
 const { JSDOM } = jsdom;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -57,6 +60,10 @@ function structural(body) {
   const bad = [];
   for (const el of body.querySelectorAll('*')) {
     for (const attr of el.attributes) if (/^on/i.test(attr.name)) bad.push(el.nodeName + '@' + attr.name);
+  }
+  for (const el of body.querySelectorAll('a[target]')) {
+    const rel = (el.getAttribute('rel') || '').toLowerCase().split(/\s+/);
+    if (!rel.includes('noopener') || !rel.includes('noreferrer')) bad.push('target without noopener noreferrer');
   }
   if (body.querySelector('script,style,object,embed,noscript,svg,math,link,meta,base')) bad.push('forbidden element');
   for (const el of body.querySelectorAll('[href],[src],[poster]')) {
@@ -108,6 +115,8 @@ const ATTRS = [
   ['style', 'transform: rotate(45deg)'], ['style', 'width:expression(alert(1))'],
   ['srcdoc', '<script>alert(1)</script>'], ['class', 'note big'], ['id', 'x'],
   ['allowfullscreen', ''], ['sandbox', 'allow-scripts'], ['title', 'a "quoted" title'],
+  ['target', '_blank'], ['target', '_self'], ['target', '_parent'],
+  ['rel', 'nofollow'], ['rel', 'noopener'], ['rel', 'nofollow noopener'],
 ];
 const TEXT = ['hello', 'a < b', '&amp;', '&#x3c;script&#x3e;', 'Süß & Straße', ''];
 
@@ -151,6 +160,19 @@ function makeCases(count) {
   list.push({ html: '<iframe src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"></iframe>', custom: { removeTags: ['iframe'] } });
   list.push({ html: '<p><b>keep</b> <iframe src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"></iframe></p>', custom: { removeTags: ['iframe'] } });
   list.push({ html: '<p>x</p>', custom: { addTags: ['mark'], removeTags: ['p'] } });
+  list.push({ html: '<mark>m</mark>', custom: { addTags: ['mark'] } });
+  list.push({ html: '<p class="note">x</p>', custom: { addAttrs: { p: ['data-extra'] } } });
+  // Every link with a kept target must gain both rel tokens without losing existing ones.
+  [
+    '<p><a href="https://example.com" target="_blank">x</a></p>',
+    '<p><a href="https://example.com" target="_blank" rel="nofollow">x</a></p>',
+    '<p><a href="https://example.com" rel="nofollow noopener" target="_blank">x</a></p>',
+    '<p><a href="https://example.com" target="_self" rel="nofollow">x</a></p>',
+    '<p><a href="https://example.com" target="_blank" rel="NOOPENER">x</a></p>',
+    '<p><a href="https://example.com" target="_parent" rel="nofollow">x</a></p>',
+    '<a target="_blank" href="https://example.com">x</a>',
+    '<form action="/x" method="post" target="_blank" rel="nofollow"><button>Go</button></form>'
+  ].forEach((html) => list.push({ html, custom: null }));
   return list.map((c) => ({ ...c, hostile: false }));
 }
 
@@ -169,9 +191,12 @@ function makeHostileCases(count) {
 const all = makeCases(CASES).concat(makeHostileCases(100));
 const cases = ONLY === null ? all : [all[ONLY % all.length]];
 const phpResults = phpSanitize(cases);
+const nodeResults = cases.map((c) => nodeSanitize(c.html));
 
 const documentProblems = [];
+const nodeDocumentProblems = [];
 const verdictProblems = [];
+const nodeVerdictProblems = [];
 const structuralProblems = [];
 let overrideLeak = null;
 
@@ -179,39 +204,60 @@ cases.forEach((c, i) => {
   const index = ONLY === null ? i : ONLY % all.length;
   const jsBody = parse(jsSanitize(c.html, c.custom));
   const phpBody = parse(phpResults[i]);
+  const nodeBody = parse(nodeResults[i]);
   const a = jsBody.innerHTML;
   const b = phpBody.innerHTML;
+  const n = nodeBody.innerHTML;
   if (!c.hostile && a !== b) documentProblems.push({ index, html: c.html, custom: c.custom, js: a, php: b });
+  // Node drops every iframe by design and has no per-call custom policy options; those cases
+  // are still checked structurally below.
+  const nodeComparable = !c.hostile && !/<iframe/i.test(c.html) && !c.custom;
+  if (nodeComparable && a !== n) {
+    nodeDocumentProblems.push({ index, html: c.html, custom: c.custom, js: a, node: n });
+  }
   if (c.hostile) {
     const va = verdicts(a), vb = verdicts(b);
     if (JSON.stringify(va) !== JSON.stringify(vb)) verdictProblems.push({ index, html: c.html, js: JSON.stringify(va), php: JSON.stringify(vb) });
+    const vn = verdicts(n, true);
+    const vj = verdicts(a, true);
+    if (JSON.stringify(vn) !== JSON.stringify(vj)) nodeVerdictProblems.push({ index, html: c.html, js: JSON.stringify(vj), node: JSON.stringify(vn) });
   }
   // The override cases are in the main run: reuse their output instead of sanitising them again.
-  if (c.custom && c.custom.removeTags && c.custom.removeTags.includes('iframe') && /<iframe/i.test(a + b)) {
-    overrideLeak = { index, js: a, php: b };
+  if (c.custom && c.custom.removeTags && c.custom.removeTags.includes('iframe') && /<iframe/i.test(a + b + n)) {
+    overrideLeak = { index, js: a, php: b, node: n };
   }
 
-  for (const [label, body] of [['js', jsBody], ['php', phpBody]]) {
+  for (const [label, body] of [['js', jsBody], ['php', phpBody], ['node', nodeBody]]) {
     const bad = structural(body);
+    if (label === 'node' && /<iframe/i.test(nodeResults[i])) bad.push('node kept an iframe');
     if (bad.length) structuralProblems.push({ index, label, bad: bad.slice(0, 4), html: c.html });
   }
 });
 
-function verdicts(s) {
+function verdicts(s, ignoreIframe = false) {
+  const body = parse(s);
+  const unsafeRel = [...body.querySelectorAll('a[target]')].some((el) => {
+    const rel = (el.getAttribute('rel') || '').toLowerCase().split(/\s+/);
+    return !rel.includes('noopener') || !rel.includes('noreferrer');
+  });
   return {
-    script: /<script/i.test(s), iframe: /<iframe/i.test(s), handler: /\son[a-z]+\s*=/i.test(s),
-    jsUrl: /javascript:/i.test(s), svg: /<svg/i.test(s), math: /<math/i.test(s),
+    script: /<script/i.test(s), iframe: ignoreIframe ? false : /<iframe/i.test(s), handler: /\son[a-z]+\s*=/i.test(s),
+    jsUrl: /javascript:/i.test(s), svg: /<svg/i.test(s), math: /<math/i.test(s), unsafeRel,
   };
 }
 
-check('the engines produce the same document for well-formed input', documentProblems.length === 0,
+check('the browser and PHP engines produce the same document for well-formed input', documentProblems.length === 0,
   documentProblems.slice(0, 3).map((p) => 'case ' + p.index + ' ' + p.html.slice(0, 80) + '\n      js  ' + p.js.slice(0, 100) + '\n      php ' + p.php.slice(0, 100)).join('\n'));
-check('the engines reach the same verdicts for parser-hostile input', verdictProblems.length === 0,
+check('the Node renderer produces the same document for well-formed input without iframes', nodeDocumentProblems.length === 0,
+  nodeDocumentProblems.slice(0, 3).map((p) => 'case ' + p.index + ' ' + p.html.slice(0, 80) + '\n      js   ' + p.js.slice(0, 100) + '\n      node ' + p.node.slice(0, 100)).join('\n'));
+check('the browser and PHP engines reach the same verdicts for parser-hostile input', verdictProblems.length === 0,
   verdictProblems.slice(0, 3).map((p) => 'case ' + p.index + ' ' + p.html.slice(0, 80) + '\n      js  ' + p.js + '\n      php ' + p.php).join('\n'));
-check('no generated output keeps a handler, forbidden element or script URL', structuralProblems.length === 0,
+check('the Node renderer reaches the same verdicts for parser-hostile input', nodeVerdictProblems.length === 0,
+  nodeVerdictProblems.slice(0, 3).map((p) => 'case ' + p.index + ' ' + p.html.slice(0, 80) + '\n      js   ' + p.js + '\n      node ' + p.node).join('\n'));
+check('no generated output keeps a handler, forbidden element, script URL or unsafe target rel', structuralProblems.length === 0,
   structuralProblems.slice(0, 3).map((p) => 'case ' + p.index + ' [' + p.label + '] ' + p.bad.join(', ')).join(' | '));
-check('removeTags: [iframe] removes embeds in both engines', overrideLeak === null,
-  overrideLeak ? 'case ' + overrideLeak.index + '\n      js  ' + overrideLeak.js + '\n      php ' + overrideLeak.php : '');
+check('removeTags: [iframe] removes embeds in all three engines', overrideLeak === null,
+  overrideLeak ? 'case ' + overrideLeak.index + '\n      js   ' + overrideLeak.js + '\n      php  ' + overrideLeak.php + '\n      node ' + overrideLeak.node : '');
 
 console.log(ok + '/' + total + ' fuzzed sanitiser parity checks pass (' + cases.length + ' generated cases: ' +
   all.filter((c) => !c.hostile).length + ' well-formed, ' + all.filter((c) => c.hostile).length + ' parser-hostile)');

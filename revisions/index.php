@@ -25,18 +25,9 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../sanitizer/sanitize.php';
 
-// A demo endpoint with no session, ownership or CSRF check (see SECURITY-NOTES.md): it refuses to
-// run unless the operator opts in, so deploying the folder does not publish an open history API.
-// Enable it for a local demo with: AURORA_DEMO_ENABLED=1 php -S 127.0.0.1:8080
-if (getenv('AURORA_DEMO_ENABLED') !== '1') {
-    http_response_code(403);
-    header('Content-Type: application/json; charset=utf-8');
-    echo json_encode(['ok' => false, 'error' => 'This demo endpoint is disabled. See SECURITY-NOTES.md.']);
-    exit;
-}
-
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
+header('Cache-Control: no-store');
 
 function rv_fail(string $message, int $status = 400): void {
     http_response_code($status);
@@ -47,6 +38,54 @@ function rv_fail(string $message, int $status = 400): void {
 function rv_ok(array $data): void {
     echo json_encode(['ok' => true] + $data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     exit;
+}
+
+// A demo endpoint: it refuses to run unless the operator opts in (global or per endpoint flag), so
+// deploying the folder does not publish an open history API. It also only accepts loopback
+// connections unless AURORA_DEMO_ALLOW_REMOTE=1 is set.
+if (getenv('AURORA_DEMO_ENABLED') !== '1' && getenv('AURORA_DEMO_REVISIONS') !== '1') {
+    rv_fail('This demo endpoint is disabled. Set AURORA_DEMO_REVISIONS=1 or AURORA_DEMO_ENABLED=1 only for local use. See SECURITY-NOTES.md.', 403);
+}
+
+$remote = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+if (!in_array($remote, ['127.0.0.1', '::1', '::ffff:127.0.0.1'], true) && getenv('AURORA_DEMO_ALLOW_REMOTE') !== '1') {
+    rv_fail('This demo endpoint accepts loopback requests only. Set AURORA_DEMO_ALLOW_REMOTE=1 only behind your own access checks.', 403);
+}
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    rv_fail('Use POST', 405);
+}
+
+$configFile = getenv('AURORA_REVISIONS_CONFIG');
+if (!is_string($configFile) || $configFile === '') {
+    $configFile = __DIR__ . '/config.php';
+}
+$cfg = require $configFile;
+if (!is_array($cfg)) {
+    rv_fail('Invalid revisions config.', 500);
+}
+
+// Same-origin guard: a present foreign Origin and a cross-site Fetch Metadata header are refused.
+$origin = (string)($_SERVER['HTTP_ORIGIN'] ?? '');
+if ($origin !== '') {
+    $allowedOrigin = trim((string)getenv('ALLOWED_ORIGIN'));
+    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    $expectedOrigin = $allowedOrigin !== '' ? $allowedOrigin : $scheme . '://' . (string)($_SERVER['HTTP_HOST'] ?? '127.0.0.1');
+    if (strcasecmp(rtrim($origin, '/'), rtrim($expectedOrigin, '/')) !== 0) {
+        rv_fail('Origin is not allowed.', 403);
+    }
+}
+if (strcasecmp((string)($_SERVER['HTTP_SEC_FETCH_SITE'] ?? ''), 'cross-site') === 0) {
+    rv_fail('Cross-site request refused.', 403);
+}
+
+// Optional shared token check (for scripted clients, not a substitute for user access control).
+$token = isset($cfg['token']) ? (string)$cfg['token'] : '';
+if ($token !== '') {
+    $sent = $_SERVER['HTTP_X_REVISIONS_TOKEN'] ?? ($_POST['token'] ?? '');
+    if (!is_string($sent) || !hash_equals($token, $sent)) {
+        rv_fail('Invalid token.', 403);
+    }
 }
 
 /**
@@ -62,18 +101,28 @@ function rv_ident(string $name): bool {
     return (bool)preg_match('/^[A-Za-z_][A-Za-z0-9_]{0,63}$/', $name);
 }
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    rv_fail('Use POST', 405);
+/** Resolves a SQLite DSN to a normalised path, or null for a non-SQLite/in-memory DSN. */
+function rv_sqlite_path(string $dsn): ?string {
+    if (strncasecmp($dsn, 'sqlite:', 7) !== 0) {
+        return null;
+    }
+    $raw = substr($dsn, 7);
+    if ($raw === '' || $raw === ':memory:') {
+        return null;
+    }
+    if (!preg_match('/^(?:[A-Za-z]:[\\\\\/]|\/)/', $raw)) {
+        $raw = (string)getcwd() . DIRECTORY_SEPARATOR . $raw;
+    }
+    $dir = realpath(dirname($raw));
+    $path = ($dir === false ? dirname($raw) : $dir) . DIRECTORY_SEPARATOR . basename($raw);
+    $real = realpath($path);
+    return $real !== false ? $real : $path;
 }
 
-$cfg = require __DIR__ . '/config.php';
-
-// Optional token check.
-if ($cfg['token'] !== '') {
-    $sent = $_SERVER['HTTP_X_REVISIONS_TOKEN'] ?? ($_POST['token'] ?? '');
-    if (!is_string($sent) || !hash_equals($cfg['token'], $sent)) {
-        rv_fail('Invalid token.', 403);
-    }
+function rv_path_inside(string $path, string $root): bool {
+    $root = rtrim($root, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+    $prefix = strlen($root);
+    return strlen($path) >= $prefix && strncmp($path, $root, $prefix) === 0;
 }
 
 $id = (string)($_POST['id'] ?? '');
@@ -99,6 +148,15 @@ if (!in_array($c, $cfg['tables'][$t], true) || !rv_ident($c)) {
 
 if (!in_array($a, ['list', 'get', 'save', 'remove'], true)) {
     rv_fail('Unknown or missing action (a).');
+}
+
+// CSRF token for state-changing requests, when configured.
+$csrfToken = isset($cfg['csrfToken']) ? (string)$cfg['csrfToken'] : '';
+if ($csrfToken !== '' && ($a === 'save' || $a === 'remove')) {
+    $sentCsrf = $_SERVER['HTTP_X_AURORA_CSRF'] ?? $_SERVER['HTTP_X_REVISIONS_CSRF'] ?? ($_POST['_csrf'] ?? '');
+    if (!is_string($sentCsrf) || !hash_equals($csrfToken, $sentCsrf)) {
+        rv_fail('Invalid CSRF token.', 403);
+    }
 }
 
 // For get and remove, da holds the revision's id.
@@ -133,6 +191,12 @@ if ($a === 'save') {
     }
 }
 
+$sqlitePath = rv_sqlite_path((string)$cfg['dsn']);
+$projectRoot = realpath(__DIR__ . '/..');
+if ($sqlitePath !== null && $projectRoot !== false && rv_path_inside($sqlitePath, $projectRoot)) {
+    rv_fail('The SQLite database must be outside the project web root. Set dsn or AURORA_DB_DSN to a path outside it.', 500);
+}
+
 try {
     $pdo = new PDO($cfg['dsn'], $cfg['dbUser'], $cfg['dbPass'], [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
@@ -142,6 +206,27 @@ try {
 } catch (PDOException $e) {
     error_log('AuroraDocs revisions: connection failed: ' . $e->getMessage());
     rv_fail('Database unavailable.', 500);
+}
+if ($sqlitePath !== null) {
+    @chmod($sqlitePath, 0600);
+}
+
+// Access callback: the host application decides whether this user may act on this content row.
+// It gets the connected PDO handle so an ownership lookup can use the same database.
+$authorize = $cfg['authorize'] ?? null;
+if ($authorize !== null) {
+    if (!is_callable($authorize)) {
+        rv_fail('Invalid authorize callback in config.', 500);
+    }
+    try {
+        $allowed = $authorize($a, $t, $c, $contentId, $pdo);
+    } catch (Throwable $e) {
+        error_log('AuroraDocs revisions: authorize failed: ' . $e->getMessage());
+        rv_fail('Not allowed.', 403);
+    }
+    if (!$allowed) {
+        rv_fail('Not allowed.', 403);
+    }
 }
 
 $rt = $cfg['revisionTable'];

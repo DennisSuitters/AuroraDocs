@@ -293,6 +293,7 @@ run snip-form            node snip-form.mjs
 run snip-caret           node snip-caret.mjs
 run snip-split           node split-check.mjs
 run templates-regress    node templates-regress.mjs
+run svg-images           node svg-images.mjs
 run templates-fm-picker  node templates-fm-picker.mjs
 run templates-export     node templates-export.mjs
 run content-meta         node content-meta.mjs
@@ -422,6 +423,7 @@ run_alone site-freshness  node site-freshness.mjs
 run docs-site            node docs-site.mjs
 run drafts               node drafts.mjs
 run collab-markup        node collab-markup.mjs
+run collab-protocol      node collab-protocol.mjs
 run render               node render.mjs
 run ribbon               node ribbon.mjs
 run ribbon-advanced      node ribbon-advanced.mjs
@@ -462,6 +464,8 @@ run lang-template        node lang-template.mjs
 run release-script       node release-script.mjs
 if command -v php >/dev/null 2>&1; then
   run save-endpoints     node save-endpoints.mjs
+  run revisions-php      node revisions-php.mjs
+  run demo-flags         node demo-flags.mjs
 else
   skip save-endpoints "php CLI not found"
 fi

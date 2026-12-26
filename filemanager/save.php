@@ -14,13 +14,25 @@ declare(strict_types=1);
 // This is a demo endpoint, not a production API: it has no authentication, no authorisation and no
 // CSRF protection (see SECURITY-NOTES.md). It refuses every request unless the operator opts in,
 // so copying this folder onto a server does not publish an open write endpoint by accident.
-// Enable it for a local demo with: AURORA_DEMO_ENABLED=1 php -S 127.0.0.1:8080
-if (getenv('AURORA_DEMO_ENABLED') !== '1') {
+// Enable just this demo with AURORA_DEMO_SAVE=1, or all demos with AURORA_DEMO_ENABLED=1.
+// Start it locally with: AURORA_DEMO_SAVE=1 php -S 127.0.0.1:8080
+if (getenv('AURORA_DEMO_ENABLED') !== '1' && getenv('AURORA_DEMO_SAVE') !== '1') {
     http_response_code(403);
     header('Content-Type: text/plain; charset=utf-8');
     echo "This demo endpoint is disabled. It has no authentication, authorisation or CSRF protection.\n"
         . "Read SECURITY-NOTES.md, add your own session and ownership checks, and start the server with\n"
-        . "AURORA_DEMO_ENABLED=1 only for local demonstrations.\n";
+        . "AURORA_DEMO_SAVE=1 (this demo only) or AURORA_DEMO_ENABLED=1 (all demos) only for local\n"
+        . "demonstrations.\n";
+    exit;
+}
+$remoteAddr = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+$loopback = $remoteAddr === '' || $remoteAddr === '127.0.0.1' || $remoteAddr === '::1'
+    || str_starts_with($remoteAddr, '127.') || $remoteAddr === '::ffff:127.0.0.1';
+if (!$loopback && getenv('AURORA_DEMO_ALLOW_REMOTE') !== '1') {
+    http_response_code(403);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo "This demo endpoint accepts loopback requests only. Set AURORA_DEMO_ALLOW_REMOTE=1 only\n"
+        . "behind your own access control.\n";
     exit;
 }
 

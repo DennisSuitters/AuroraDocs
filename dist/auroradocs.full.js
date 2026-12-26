@@ -4610,7 +4610,6 @@
         el.removeAttribute(attr.name);
         return;
       }
-      if (an === 'target' && attr.value === '_blank') el.setAttribute('rel', 'noopener noreferrer');
       if (an === 'class') {
         var cls = attr.value.split(/\s+/).filter(function (c) {
           return CLASS_PATTERN.test(c) && c.indexOf(CLASS_PREFIX_DENY) !== 0;
@@ -4618,10 +4617,24 @@
         if (cls.length) el.setAttribute('class', cls.join(' ')); else el.removeAttribute('class');
       }
     });
-    if (name === 'a' && el.getAttribute('target') && el.getAttribute('target') !== '_blank' && el.getAttribute('target') !== '_self') {
-      el.removeAttribute('target');
+    if (name === 'a') {
+      var target = el.getAttribute('target');
+      if (target && target !== '_blank' && target !== '_self') {
+        el.removeAttribute('target');
+      }
+      if (el.hasAttribute('target') && allowed.indexOf('rel') >= 0) ensureRel(el);
     }
-    cleanFormAttributes(el, name);
+    cleanFormAttributes(el, name, allowed);
+  }
+
+  // A link with a target must also carry both noopener and noreferrer. Existing rel tokens stay
+  // in order; only the missing ones are appended. sanitize.php and render.mjs apply the same rule.
+  function ensureRel(el) {
+    var tokens = (el.getAttribute('rel') || '').split(/\s+/).filter(Boolean);
+    var lower = tokens.map(function (token) { return token.toLowerCase(); });
+    if (lower.indexOf('noopener') < 0) tokens.push('noopener');
+    if (lower.indexOf('noreferrer') < 0) tokens.push('noreferrer');
+    el.setAttribute('rel', tokens.join(' '));
   }
 
   // Form controls are allowed so the forms plugin can save a real form. The attributes that decide
@@ -4635,7 +4648,7 @@
   var FORM_ENCTYPES = { 'application/x-www-form-urlencoded': 1, 'multipart/form-data': 1, 'text/plain': 1 };
   var FORM_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,63}$/;
   function dropInvalid(el, attr, ok) { if (!ok) el.removeAttribute(attr); }
-  function cleanFormAttributes(el, name) {
+  function cleanFormAttributes(el, name, allowed) {
     if (!FORM_TAGS[name]) return;
     if (name === 'form') {
       var method = String(el.getAttribute('method') || '').toLowerCase();
@@ -4644,7 +4657,7 @@
       if (target && ['_self', '_blank', '_parent', '_top'].indexOf(target) < 0) el.removeAttribute('target');
       var enctype = String(el.getAttribute('enctype') || '').toLowerCase();
       if (enctype && !FORM_ENCTYPES[enctype]) el.removeAttribute('enctype');
-      if (el.getAttribute('target') === '_blank') el.setAttribute('rel', 'noopener noreferrer');
+      if (el.getAttribute('target') === '_blank' && allowed.indexOf('rel') >= 0) ensureRel(el);
     }
     if (name === 'input') {
       var type = String(el.getAttribute('type') || 'text').toLowerCase();
@@ -17914,7 +17927,7 @@
     init: function (ed, opts) {
       var t = function (k, v) { return ed.t(k, v); };
       var cfg = Object.assign({ index: 'plugins/templates/content/index.json', base: null, templates: null, mode: 'insert',
-        brandColor: '', emailFrom: '', emailTo: '', emailUrl: '' }, opts || {});
+        safePreview: false, brandColor: '', emailFrom: '', emailTo: '', emailUrl: '' }, opts || {});
       if (cfg.mode !== 'insert' && cfg.mode !== 'replace') {
         throw new Error('templates.mode must be "insert" or "replace"');
       }
@@ -18123,11 +18136,28 @@
         var currentHTML = '';   // its source, held while the form is open
         var fields = {};        // placeholder name -> input
         // The filled layout is drawn under the fields, so a wrong image path or link is visible
-        // before Insert rather than after it.
-        var live = make('div', { class: 'aurora-tpl-live aurora-render', 'aria-live': 'off' });
+        // before Insert rather than after it. With safePreview the layout is isolated in a
+        // sandboxed iframe: untrusted template markup cannot run script in the editor's origin.
+        var live = cfg.safePreview
+          ? make('iframe', {
+            class: 'aurora-tpl-live aurora-tpl-live-safe', sandbox: true,
+            title: t('templatesEmailPreview'), 'aria-label': t('templatesEmailPreview'),
+            style: { display: 'block', width: '100%', height: '240px', minHeight: '160px', padding: '0',
+              maxHeight: 'none', border: '1px solid var(--aurora-border)', borderRadius: '8px',
+              background: 'var(--aurora-bg)' }
+          })
+          : make('div', { class: 'aurora-tpl-live aurora-render', 'aria-live': 'off' });
         function syncLive() {
           if (form.hidden || !currentHTML) return;
-          live.innerHTML = fill(currentHTML, valuesOf());
+          var filled = fill(currentHTML, valuesOf());
+          if (cfg.safePreview) {
+            live.srcdoc = '<!doctype html><html><head><meta charset="utf-8">'
+              + '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: https: http:; style-src \'unsafe-inline\'; font-src data: https:;">'
+              + '<style>body{margin:12px;font:14px/1.5 system-ui,sans-serif;color:#1d1f23;background:#fff;}img{max-width:100%;height:auto;}</style>'
+              + '</head><body>' + filled + '</body></html>';
+          } else {
+            live.innerHTML = filled;
+          }
         }
         form.addEventListener('input', syncLive);
         form.addEventListener('change', syncLive);
@@ -22783,8 +22813,58 @@
         collabMarkupKept: '{markup}-Markup beibehalten; das andere Profil wurde nicht übernommen.' }
   };
 
+  var MAX_HTML_LENGTH = 2 * 1024 * 1024;
+  var MAX_CLIENT_ID = 128;
+  var MAX_PEER_NAME = 80;
+  var MARKUP_MODES = ['html', 'plain', 'email'];
+
   function id() {
     return 'c-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  }
+
+  function isPlainObject(value) {
+    return !!value && typeof value === 'object' && !Array.isArray(value)
+      && Object.prototype.toString.call(value) === '[object Object]';
+  }
+
+  function isNonNegInt(value) {
+    return typeof value === 'number' && isFinite(value) && Math.floor(value) === value
+      && value >= 0 && value <= 9007199254740991;
+  }
+
+  function isMarkupMode(value) {
+    return MARKUP_MODES.indexOf(value) >= 0;
+  }
+
+  // An absent profile is accepted for older peers; a present one must be a known profile.
+  function validMarkup(value) {
+    return value === undefined || value === null || value === '' || isMarkupMode(value);
+  }
+
+  function cleanClient(value) {
+    return typeof value === 'string' && value.length > 0 && value.length <= MAX_CLIENT_ID ? value : null;
+  }
+
+  function cleanUser(value) {
+    var user = isPlainObject(value) ? value : {};
+    var name = typeof user.name === 'string' ? user.name.slice(0, MAX_PEER_NAME) : '';
+    var color = typeof user.color === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(user.color)
+      ? user.color : '#4f46e5';
+    var out = { name: name || 'Guest', color: color };
+    if (typeof user.id === 'string') out.id = user.id.slice(0, MAX_CLIENT_ID);
+    return out;
+  }
+
+  function base64Url(value) {
+    var text = String(value);
+    var binary = '';
+    if (typeof TextEncoder === 'function') {
+      var bytes = new TextEncoder().encode(text);
+      for (var i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    } else {
+      binary = unescape(encodeURIComponent(text));
+    }
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
 
   function offsetOf(root, node, offset) {
@@ -22832,10 +22912,26 @@
       var connect = function () {
         if (closed) return;
         var url = cfg.url;
-        if (cfg.token) url += (url.indexOf('?') >= 0 ? '&' : '?') + 'token=' + encodeURIComponent(cfg.token);
-        socket = new WebSocket(url);
+        if (!/[?&]room=/.test(url)) {
+          url += (url.indexOf('?') >= 0 ? '&' : '?') + 'room=' + encodeURIComponent(cfg.room || 'default');
+        }
+        // Tokens stay out of the URL (and proxy logs) by default. Legacy servers that only read
+        // ?token= can still opt in with tokenInQuery.
+        if (cfg.token && cfg.tokenInQuery) {
+          url += (url.indexOf('?') >= 0 ? '&' : '?') + 'token=' + encodeURIComponent(cfg.token);
+        }
+        // Only offer subprotocols when a token needs one, so relays that do not select a
+        // subprotocol keep accepting connections.
+        if (cfg.token && !cfg.tokenInQuery) {
+          socket = new WebSocket(url, ['aurora-collab', 'aurora-token.' + base64Url(cfg.token)]);
+        } else {
+          socket = new WebSocket(url);
+        }
         socket.onopen = function () { onStatus(true); };
-        socket.onmessage = function (e) { try { onMessage(JSON.parse(e.data)); } catch (err) { /* ignore malformed relays */ } };
+        socket.onmessage = function (e) {
+          if (typeof e.data !== 'string' || e.data.length > MAX_HTML_LENGTH * 2) return;
+          try { onMessage(JSON.parse(e.data)); } catch (err) { /* ignore malformed relays */ }
+        };
         socket.onclose = function () {
           onStatus(false);
           if (!closed) retry = setTimeout(connect, Math.min(30000, (retry && retry.delay || 1000) * 2));
@@ -22882,7 +22978,7 @@
     init: function (ed, options) {
       var opts = Object.assign({
         room: 'default', url: null, name: 'Guest', client: id(), color: null,
-        debounce: 180, endpoint: null, token: null, saveDebounce: 1000, onStatus: null,
+        debounce: 180, endpoint: null, token: null, tokenInQuery: false, saveDebounce: 1000, onStatus: null,
         // A peer that switched profile while this client also switched can be resolved by the host.
         // Return 'remote' to follow that peer (through requestMarkup, so a lossy switch still asks)
         // or 'local' to keep this document's profile. The default keeps the local profile and reports
@@ -23005,8 +23101,8 @@
       }
 
       function applyRemote(html, selection, meta) {
-        if (html === lastHtml) return;
-        if (meta && !sameMarkup(meta)) return;
+        if (html === lastHtml) return true;
+        if (meta && !sameMarkup(meta)) return false;
         suppress = true;
         var focus = document.activeElement === ed.editable;
         var offset = focus ? caretOffset() : null;
@@ -23022,6 +23118,7 @@
         } finally {
           suppress = false;
         }
+        return true;
       }
 
       var transport, persistTimer = null;
@@ -23046,10 +23143,10 @@
         return html;
       }
 
-      /** Drops journal entries the incoming snapshot already contains and replays the rest. */
-      function mergeInto(remoteHtml, remoteRev) {
-        journal = journal.filter(function (e) { return e.rev > remoteRev; });
-        return journal.length ? replay(remoteHtml, journal) : remoteHtml;
+      /** Returns the snapshot with journal entries it lacks replayed on top, without mutating state. */
+      function mergeWithJournal(remoteHtml, remoteRev) {
+        var pending = journal.filter(function (e) { return e.rev > remoteRev; });
+        return { html: pending.length ? replay(remoteHtml, pending) : remoteHtml, pending: pending };
       }
 
       function noteConflict(kept, serverHtml) {
@@ -23069,10 +23166,12 @@
           return r.json();
         }).then(function (data) {
           if (!data || typeof data.html !== 'string' || data.html === lastHtml) return;
-          if (typeof data.rev !== 'number' || data.rev < rev) return;
-          var merged = mergeInto(data.html, data.rev);
+          if (data.html.length > MAX_HTML_LENGTH || !isNonNegInt(data.rev) || data.rev < rev) return;
+          var merge = mergeWithJournal(data.html, data.rev);
+          if (merge.html.length > MAX_HTML_LENGTH) return;
+          var merged = merge.html;
           var hadLocal = merged !== data.html;
-          applyRemote(merged, null, { client: 'server', markup: data.markup });
+          if (!applyRemote(merged, null, { client: 'server', markup: data.markup })) return;
           rev = data.rev;
           journal = [];
           if (hadLocal) {
@@ -23080,7 +23179,6 @@
             var next = rev + 1;
             transport.send({ type: 'patch', client: opts.client, baseRev: rev, rev: next, start: change.start, remove: change.remove, insert: change.insert, markup: ed.markup });
             journal.push({ rev: next, start: change.start, remove: change.remove, insert: change.insert, markup: ed.markup });
-            lastHtml = merged;
             rev = next;
             noteConflict('local', data.html);
           }
@@ -23102,23 +23200,22 @@
             // The server has a newer revision: keep both sides by replaying local patches on
             // top of the server copy, then write that merged document with a fresh base revision.
             return r.json().catch(function () { return null; }).then(function (data) {
-              if (!data || typeof data.html !== 'string') return null;
-              var serverRev = typeof data.rev === 'number' ? data.rev : rev;
+              if (!data || typeof data.html !== 'string' || data.html.length > MAX_HTML_LENGTH) return null;
               // The server rejected the write, so every journalled local splice is still
               // unsaved. Replaying them keeps the writer's text; the server copy that was
               // replaced is reported to onConflict. Server revisions are not comparable to
               // this client's counter, so they are not used to filter the journal here.
+              var serverRev = isNonNegInt(data.rev) ? data.rev : rev;
               var merged = journal.length ? replay(data.html, journal) : data.html;
-              journal = [];
+              if (merged.length > MAX_HTML_LENGTH) return null;
               var change = diff(data.html, merged);
               var next = serverRev + (merged === data.html ? 0 : 1);
+              if (!applyRemote(merged, null, { client: 'server', markup: data.markup })) return null;
+              if (merged === data.html) return null;
               rev = next;
-              lastHtml = merged;
-              applyRemote(merged, null, { client: 'server', markup: data.markup });
-              if (merged !== data.html) {
-                journal.push({ rev: next, start: change.start, remove: change.remove, insert: change.insert, markup: ed.markup });
-                noteConflict('local', data.html);
-              }
+              journal = [];
+              journal.push({ rev: next, start: change.start, remove: change.remove, insert: change.insert, markup: ed.markup });
+              noteConflict('local', data.html);
               return postSnapshot(url, serverRev, merged, next);
             });
           }).catch(function () { /* retry on the next edit or reconnect */ });
@@ -23137,38 +23234,56 @@
         persistSnapshot();
       }
 
+      // Relay peers are not trusted: every field is checked before it can reach the document, the
+      // peer list or the journal. Invalid messages are ignored instead of throwing.
       function onMessage(msg) {
-        if (!msg || msg.client === opts.client) return;
+        if (!isPlainObject(msg)) return;
+        var client = cleanClient(msg.client);
+        if (!client || client === opts.client) return;
+        if (typeof msg.type !== 'string' || !validMarkup(msg.markup)) return;
         if (msg.type === 'hello') {
           transport.send({ type: 'presence', client: opts.client, user: opts.user, offset: caretOffset() });
           // A brand-new blank peer must not overwrite an established document. A peer with
           // changes offers its snapshot; a peer that joins later asks for one when it edits.
           if (rev > 0) transport.send({ type: 'snapshot', client: opts.client, rev: rev, html: lastHtml, markup: ed.markup });
         } else if (msg.type === 'markup') {
+          if (!isMarkupMode(msg.markup)) return;
           // A profile switch is announced at once, before the next patch, so a peer can show the
           // mismatch (or the recovery) without waiting for an edit that would be ignored.
           sameMarkup(msg);
         } else if (msg.type === 'presence') {
-          peers[msg.client] = { user: msg.user || { name: 'Guest', color: '#4f46e5' }, offset: msg.offset };
+          if (!isNonNegInt(msg.offset)) return;
+          peers[client] = { user: cleanUser(msg.user), offset: msg.offset };
           renderPresence();
         } else if (msg.type === 'patch') {
+          if (!isNonNegInt(msg.baseRev) || !isNonNegInt(msg.rev) || !isNonNegInt(msg.start)
+              || !isNonNegInt(msg.remove) || typeof msg.insert !== 'string') return;
+          if (msg.insert.length > MAX_HTML_LENGTH || msg.start > lastHtml.length
+              || msg.remove > lastHtml.length - msg.start) return;
           if (msg.baseRev !== rev) {
             // A patch based on an older revision cannot be applied here. Ask for the snapshot;
             // the answer merges any local changes still waiting on top of it.
             transport.send({ type: 'request', client: opts.client });
             return;
           }
+          if (msg.rev !== rev + 1) return;
           var html = lastHtml.slice(0, msg.start) + msg.insert + lastHtml.slice(msg.start + msg.remove);
-          applyRemote(html, null, { client: msg.client, markup: msg.markup });
+          if (html.length > MAX_HTML_LENGTH) return;
+          // A profile mismatch leaves lastHtml at the previous revision, so do not advance rev either.
+          if (!applyRemote(html, null, { client: client, markup: msg.markup })) return;
           rev = msg.rev;
           persistSnapshot();
         } else if (msg.type === 'request') {
           transport.send({ type: 'snapshot', client: opts.client, rev: rev, html: lastHtml, markup: ed.markup });
         } else if (msg.type === 'snapshot') {
+          if (!isNonNegInt(msg.rev) || typeof msg.html !== 'string' || msg.html.length > MAX_HTML_LENGTH) return;
           if (msg.rev < rev) return;
-          var merged = mergeInto(msg.html, msg.rev);
+          var merge = mergeWithJournal(msg.html, msg.rev);
+          if (merge.html.length > MAX_HTML_LENGTH) return;
+          var merged = merge.html;
           var kept = merged !== msg.html;
-          if (merged !== lastHtml) applyRemote(merged, null, { client: msg.client, markup: msg.markup });
+          if (merged !== lastHtml
+              && !applyRemote(merged, null, { client: client, markup: msg.markup })) return;
           journal = [];
           rev = msg.rev;
           if (kept) {
@@ -23176,7 +23291,6 @@
             var next = rev + 1;
             transport.send({ type: 'patch', client: opts.client, baseRev: rev, rev: next, start: change.start, remove: change.remove, insert: change.insert, markup: ed.markup });
             journal.push({ rev: next, start: change.start, remove: change.remove, insert: change.insert, markup: ed.markup });
-            lastHtml = merged;
             rev = next;
             noteConflict('local', msg.html);
           } else {
@@ -23186,7 +23300,7 @@
         }
       }
 
-      transport = createTransport({ room: opts.room, url: opts.url, client: opts.client, user: opts.user, token: tokenValue }, onMessage, function (on) {
+      transport = createTransport({ room: opts.room, url: opts.url, client: opts.client, user: opts.user, token: tokenValue, tokenInQuery: opts.tokenInQuery === true }, onMessage, function (on) {
         connected = on;
         if (!on && rev > 0) ed.notify(ed.t('collabOffline'), 'error', 2600);
         if (on) {
@@ -23214,7 +23328,10 @@
         // The local profile is part of the room's contract. Tell peers now; patches carry the
         // profile too, so an older peer still gets the mismatch. The blocked flags stay, so a
         // switch back to a peer's profile can report the recovery instead of staying silent.
-        transport.send({ type: 'markup', markup: ed.markup });
+        transport.send({ type: 'markup', client: opts.client, markup: ed.markup });
+        // Ask for a fresh snapshot after a profile switch; the peer's document was held back
+        // while the profiles differed, so the next patch from it would be based on other HTML.
+        transport.send({ type: 'request', client: opts.client });
       };
       ed.on('change', onChange);
       ed.on('markup', onMarkup);
@@ -40529,7 +40646,7 @@
   var MAX_IMAGE_BYTES = 2 * 1024 * 1024;
   // A 2 MB file becomes about 2.67 MB as a base64 data URL, so the stored string has its own limit.
   var MAX_IMAGE_LENGTH = Math.ceil(MAX_IMAGE_BYTES * 4 / 3) + 1024;
-  var IMAGE_DATA = /^data:image\/(png|jpe?g|gif|webp|svg\+xml);/i;
+  var IMAGE_DATA = /^data:image\/(png|jpe?g|gif|webp);/i;
   var IMAGE_URL = /^(https?:\/\/|\/|\.\/|\.\.\/)/i;
 
   var strings = {
@@ -40544,11 +40661,11 @@
       watermarkOpacity: 'Opacity',
       watermarkRepeat: 'Repeat across the page',
       watermarkImage: 'Logo image (optional)',
-      watermarkImageHint: 'Choose a PNG, JPEG, GIF, WebP or SVG image under 2 MB. The logo repeats with the watermark.',
+      watermarkImageHint: 'Choose a PNG, JPEG, GIF or WebP image under 2 MB. The logo repeats with the watermark.',
       watermarkImageSet: 'Logo image ready',
       watermarkImageRemove: 'Remove logo',
       watermarkImageTooBig: 'The image is too large. Choose one under 2 MB.',
-      watermarkImageBad: 'Choose a PNG, JPEG, GIF, WebP or SVG image.',
+      watermarkImageBad: 'Choose a PNG, JPEG, GIF or WebP image.',
       watermarkApply: 'Apply watermark',
       watermarkApplied: 'Watermark applied',
       watermarkRemoved: 'Watermark removed',
@@ -40565,11 +40682,11 @@
       watermarkOpacity: 'Deckkraft',
       watermarkRepeat: 'Über die Seite wiederholen',
       watermarkImage: 'Logobild (optional)',
-      watermarkImageHint: 'PNG-, JPEG-, GIF-, WebP- oder SVG-Bild unter 2 MB wählen. Das Logo wird mit dem Wasserzeichen wiederholt.',
+      watermarkImageHint: 'PNG-, JPEG-, GIF- oder WebP-Bild unter 2 MB wählen. Das Logo wird mit dem Wasserzeichen wiederholt.',
       watermarkImageSet: 'Logobild bereit',
       watermarkImageRemove: 'Logo entfernen',
       watermarkImageTooBig: 'Das Bild ist zu groß. Bitte eines unter 2 MB wählen.',
-      watermarkImageBad: 'Bitte ein PNG-, JPEG-, GIF-, WebP- oder SVG-Bild wählen.',
+      watermarkImageBad: 'Bitte ein PNG-, JPEG-, GIF- oder WebP-Bild wählen.',
       watermarkApply: 'Wasserzeichen anwenden',
       watermarkApplied: 'Wasserzeichen angewendet',
       watermarkRemoved: 'Wasserzeichen entfernt',
@@ -40774,7 +40891,7 @@
         var imageData = state.image || '';
         var fileInput = document.createElement('input');
         fileInput.type = 'file';
-        fileInput.accept = 'image/png,image/jpeg,image/gif,image/webp,image/svg+xml';
+        fileInput.accept = 'image/png,image/jpeg,image/gif,image/webp';
         fileInput.setAttribute('aria-label', t('watermarkImage'));
         fileInput.style.maxWidth = '100%';
         fileInput.style.display = 'block';
@@ -44971,7 +45088,7 @@
 
   function allowedSrc(value) {
     if (!value || /[\u0000-\u001f]/.test(value)) return false;
-    if (/^data:/i.test(value)) return /^data:image\/(png|jpe?g|gif|webp|svg\+xml|bmp);/i.test(value);
+    if (/^data:/i.test(value)) return /^data:image\/(png|jpe?g|gif|webp|bmp);/i.test(value);
     if (/^https?:\/\//i.test(value)) return true;
     if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return false;
     return true;

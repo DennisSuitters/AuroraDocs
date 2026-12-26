@@ -507,7 +507,6 @@
         el.removeAttribute(attr.name);
         return;
       }
-      if (an === 'target' && attr.value === '_blank') el.setAttribute('rel', 'noopener noreferrer');
       if (an === 'class') {
         var cls = attr.value.split(/\s+/).filter(function (c) {
           return CLASS_PATTERN.test(c) && c.indexOf(CLASS_PREFIX_DENY) !== 0;
@@ -515,10 +514,24 @@
         if (cls.length) el.setAttribute('class', cls.join(' ')); else el.removeAttribute('class');
       }
     });
-    if (name === 'a' && el.getAttribute('target') && el.getAttribute('target') !== '_blank' && el.getAttribute('target') !== '_self') {
-      el.removeAttribute('target');
+    if (name === 'a') {
+      var target = el.getAttribute('target');
+      if (target && target !== '_blank' && target !== '_self') {
+        el.removeAttribute('target');
+      }
+      if (el.hasAttribute('target') && allowed.indexOf('rel') >= 0) ensureRel(el);
     }
-    cleanFormAttributes(el, name);
+    cleanFormAttributes(el, name, allowed);
+  }
+
+  // A link with a target must also carry both noopener and noreferrer. Existing rel tokens stay
+  // in order; only the missing ones are appended. sanitize.php and render.mjs apply the same rule.
+  function ensureRel(el) {
+    var tokens = (el.getAttribute('rel') || '').split(/\s+/).filter(Boolean);
+    var lower = tokens.map(function (token) { return token.toLowerCase(); });
+    if (lower.indexOf('noopener') < 0) tokens.push('noopener');
+    if (lower.indexOf('noreferrer') < 0) tokens.push('noreferrer');
+    el.setAttribute('rel', tokens.join(' '));
   }
 
   // Form controls are allowed so the forms plugin can save a real form. The attributes that decide
@@ -532,7 +545,7 @@
   var FORM_ENCTYPES = { 'application/x-www-form-urlencoded': 1, 'multipart/form-data': 1, 'text/plain': 1 };
   var FORM_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,63}$/;
   function dropInvalid(el, attr, ok) { if (!ok) el.removeAttribute(attr); }
-  function cleanFormAttributes(el, name) {
+  function cleanFormAttributes(el, name, allowed) {
     if (!FORM_TAGS[name]) return;
     if (name === 'form') {
       var method = String(el.getAttribute('method') || '').toLowerCase();
@@ -541,7 +554,7 @@
       if (target && ['_self', '_blank', '_parent', '_top'].indexOf(target) < 0) el.removeAttribute('target');
       var enctype = String(el.getAttribute('enctype') || '').toLowerCase();
       if (enctype && !FORM_ENCTYPES[enctype]) el.removeAttribute('enctype');
-      if (el.getAttribute('target') === '_blank') el.setAttribute('rel', 'noopener noreferrer');
+      if (el.getAttribute('target') === '_blank' && allowed.indexOf('rel') >= 0) ensureRel(el);
     }
     if (name === 'input') {
       var type = String(el.getAttribute('type') || 'text').toLowerCase();

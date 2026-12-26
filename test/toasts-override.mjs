@@ -34,7 +34,7 @@ function makeTrees() {
     fs.copyFileSync(path.join(ROOT, name), path.join(docs, name));
   }
   for (const name of ['toasts-project.mjs', 'build-stamp.mjs', 'compressed-size.mjs',
-    'plugin-files.mjs', 'plugin-chunks.json', 'serve.mjs', 'serve.php', 'export-toasts.mjs']) {
+    'plugin-files.mjs', 'plugin-chunks.json', 'serve.mjs', 'security-headers.mjs', 'serve.php', 'export-toasts.mjs']) {
     fs.copyFileSync(path.join(ROOT, 'scripts', name), path.join(docs, 'scripts', name));
   }
   for (const name of ['types.mjs', 'types-usage.ts']) {

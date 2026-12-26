@@ -67,7 +67,7 @@ documentation pages are plain HTML and need no server of their own.
 | Piece | Requirement | Notes |
 | --- | --- | --- |
 | `sanitizer/sanitize.php` and `filemanager/save.php` | PHP 8.0 or later with the DOM extension | The reference server sanitiser parses with `DOMDocument`; the demo save endpoint writes files and needs no database. |
-| Revisions endpoint | PHP 8.0 or later with PDO and a driver | SQLite by default, MySQL supported through `AURORA_DB_DSN`; see the [plugin reference](PLUGIN-REFERENCE.md#revisions-plugin). |
+| Revisions endpoint | PHP 8.0 or later with PDO and a driver | SQLite by default in a private temp folder (`0600` file), MySQL supported through `AURORA_DB_DSN`; see the [plugin reference](PLUGIN-REFERENCE.md#revisions-plugin). |
 | AuroraFM file manager | PHP for `vendor/fm.php` | The bundled AuroraFM is 3.83.2 and ships its own backend; review it as its own project. |
 | Node rendering | Node 22 or later | `server/render.mjs` sanitises and renders stored HTML without a DOM. |
 

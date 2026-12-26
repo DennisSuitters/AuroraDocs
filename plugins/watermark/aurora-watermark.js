@@ -36,7 +36,7 @@
   var MAX_IMAGE_BYTES = 2 * 1024 * 1024;
   // A 2 MB file becomes about 2.67 MB as a base64 data URL, so the stored string has its own limit.
   var MAX_IMAGE_LENGTH = Math.ceil(MAX_IMAGE_BYTES * 4 / 3) + 1024;
-  var IMAGE_DATA = /^data:image\/(png|jpe?g|gif|webp|svg\+xml);/i;
+  var IMAGE_DATA = /^data:image\/(png|jpe?g|gif|webp);/i;
   var IMAGE_URL = /^(https?:\/\/|\/|\.\/|\.\.\/)/i;
 
   var strings = {
@@ -51,11 +51,11 @@
       watermarkOpacity: 'Opacity',
       watermarkRepeat: 'Repeat across the page',
       watermarkImage: 'Logo image (optional)',
-      watermarkImageHint: 'Choose a PNG, JPEG, GIF, WebP or SVG image under 2 MB. The logo repeats with the watermark.',
+      watermarkImageHint: 'Choose a PNG, JPEG, GIF or WebP image under 2 MB. The logo repeats with the watermark.',
       watermarkImageSet: 'Logo image ready',
       watermarkImageRemove: 'Remove logo',
       watermarkImageTooBig: 'The image is too large. Choose one under 2 MB.',
-      watermarkImageBad: 'Choose a PNG, JPEG, GIF, WebP or SVG image.',
+      watermarkImageBad: 'Choose a PNG, JPEG, GIF or WebP image.',
       watermarkApply: 'Apply watermark',
       watermarkApplied: 'Watermark applied',
       watermarkRemoved: 'Watermark removed',
@@ -72,11 +72,11 @@
       watermarkOpacity: 'Deckkraft',
       watermarkRepeat: 'Über die Seite wiederholen',
       watermarkImage: 'Logobild (optional)',
-      watermarkImageHint: 'PNG-, JPEG-, GIF-, WebP- oder SVG-Bild unter 2 MB wählen. Das Logo wird mit dem Wasserzeichen wiederholt.',
+      watermarkImageHint: 'PNG-, JPEG-, GIF- oder WebP-Bild unter 2 MB wählen. Das Logo wird mit dem Wasserzeichen wiederholt.',
       watermarkImageSet: 'Logobild bereit',
       watermarkImageRemove: 'Logo entfernen',
       watermarkImageTooBig: 'Das Bild ist zu groß. Bitte eines unter 2 MB wählen.',
-      watermarkImageBad: 'Bitte ein PNG-, JPEG-, GIF-, WebP- oder SVG-Bild wählen.',
+      watermarkImageBad: 'Bitte ein PNG-, JPEG-, GIF- oder WebP-Bild wählen.',
       watermarkApply: 'Wasserzeichen anwenden',
       watermarkApplied: 'Wasserzeichen angewendet',
       watermarkRemoved: 'Wasserzeichen entfernt',
@@ -281,7 +281,7 @@
         var imageData = state.image || '';
         var fileInput = document.createElement('input');
         fileInput.type = 'file';
-        fileInput.accept = 'image/png,image/jpeg,image/gif,image/webp,image/svg+xml';
+        fileInput.accept = 'image/png,image/jpeg,image/gif,image/webp';
         fileInput.setAttribute('aria-label', t('watermarkImage'));
         fileInput.style.maxWidth = '100%';
         fileInput.style.display = 'block';

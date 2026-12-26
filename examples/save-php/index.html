@@ -22,10 +22,11 @@
 <main>
   <h1>Save to a PHP endpoint</h1>
   <p class="note">This page loads <code>save.php</code> and <code>load.php</code> from this folder.
-  Start the server with <code>AURORA_DEMO_ENABLED=1 php -S 127.0.0.1:8080</code>; both endpoints
-  answer <code>403</code> without that flag. Edit the text, press <strong>Save</strong>, then reload
-  the page: the saved document comes back. The server sanitises it with the project's own
-  <code>sanitizer/sanitize.php</code> before writing.</p>
+  Start the server with <code>AURORA_DEMO_ENABLED=1 php -S 127.0.0.1:8080</code> (or
+  <code>AURORA_DEMO_SAVE_PHP=1</code>); both endpoints answer <code>403</code> without one of those
+  flags. Edit the text, press <strong>Save</strong>, then reload the page: the saved document comes
+  back. The server sanitises it with the project's own <code>sanitizer/sanitize.php</code> before
+  writing.</p>
 
   <div class="bar">
     <button type="button" id="save-now">Save</button>
@@ -35,7 +36,8 @@
   <div id="editor">
     <h2>Saved by PHP</h2>
     <p>There is no saved document yet. Write something, press <strong>Save</strong>, and reload this
-    page — the text comes back from <code>examples/save-php/data/</code>.</p>
+    page — the text comes back from storage outside the web root (the system temp folder by default,
+    or <code>AURORA_SAVE_PHP_DIR</code>).</p>
     <p>The endpoint keeps only the <code>content</code> and <code>id</code> fields the editor posts;
     everything else is rejected.</p>
   </div>

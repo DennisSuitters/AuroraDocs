@@ -8,43 +8,18 @@
  * never protects a direct POST.
  *
  * This is a runnable demo, not a production endpoint. It has no authentication and stores one file
- * per id under data/. Replace store_document() with your database, keep the sanitising step, and
- * add the session/CSRF checks your application already uses.
+ * per id in a directory outside the project web root (see common.php). Replace
+ * aurora_store_document() in common.php with your database, keep the sanitising step, and add the
+ * session/CSRF checks your application already uses.
  *
  *   AURORA_DEMO_ENABLED=1 php -S 127.0.0.1:8080            # from the project root
+ *   # or: AURORA_DEMO_SAVE_PHP=1 php -S 127.0.0.1:8080
  *   open http://127.0.0.1:8080/examples/save-php/
  */
 declare(strict_types=1);
 
-// A PHP warning must never turn a JSON response into an HTML error page.
-ini_set('display_errors', '0');
-
-// Refuse every request unless the operator opts in, so copying this folder onto a server does not
-// publish an open write endpoint by accident. See SECURITY-NOTES.md.
-if (getenv('AURORA_DEMO_ENABLED') !== '1') {
-    http_response_code(403);
-    header('Content-Type: application/json; charset=utf-8');
-    header('X-Content-Type-Options: nosniff');
-    echo json_encode(['ok' => false, 'error' => 'This demo endpoint is disabled. Set AURORA_DEMO_ENABLED=1 only for local use.'], JSON_UNESCAPED_SLASHES);
-    exit;
-}
-
-const AURORA_MAX_BYTES = 2 * 1024 * 1024;
-const AURORA_ID_PATTERN = '/^[A-Za-z0-9_-]{1,64}$/';
-
+require __DIR__ . '/common.php';
 require __DIR__ . '/../../sanitizer/sanitize.php';
-
-header('Content-Type: application/json; charset=utf-8');
-header('X-Content-Type-Options: nosniff');
-header('Cache-Control: no-store');
-
-/** Ends the request with one JSON object and never echoes request data. */
-function aurora_fail(int $status, string $message): void
-{
-    http_response_code($status);
-    echo json_encode(['ok' => false, 'error' => $message], JSON_UNESCAPED_SLASHES);
-    exit;
-}
 
 /**
  * Reads `content` and `id` from either a multipart/form-data POST (what editor.save() sends) or a
@@ -83,49 +58,7 @@ function aurora_read_input(): ?array
     return ['content' => $_POST['content'], 'id' => $_POST['id']];
 }
 
-/**
- * Writes the document atomically under data/<id>.html.
- *
- * One global lock serialises saves; the temp file plus rename means a reader never sees a
- * half-written document, and a crash leaves the previous version in place.
- */
-function aurora_store_document(string $id, string $html): void
-{
-    $dir = __DIR__ . '/data';
-    if (!is_dir($dir) && !mkdir($dir, 0700, true) && !is_dir($dir)) {
-        throw new RuntimeException('The data directory could not be created');
-    }
-    // The tracked data/ folder arrives with the checkout's permissions; keep the store private
-    // whether this call created it or not.
-    @chmod($dir, 0700);
-
-    $lock = fopen($dir . '/.lock', 'c');
-    if ($lock === false) {
-        throw new RuntimeException('The lock file could not be opened');
-    }
-    try {
-        if (!flock($lock, LOCK_EX)) {
-            throw new RuntimeException('The lock could not be taken');
-        }
-        $tmp = tempnam($dir, '.tmp-');
-        if ($tmp === false) {
-            throw new RuntimeException('A temporary file could not be created');
-        }
-        $written = file_put_contents($tmp, $html, LOCK_EX);
-        if ($written === false) {
-            @unlink($tmp);
-            throw new RuntimeException('The document could not be written');
-        }
-        @chmod($tmp, 0600);
-        if (!rename($tmp, $dir . '/' . $id . '.html')) {
-            @unlink($tmp);
-            throw new RuntimeException('The document could not be moved into place');
-        }
-    } finally {
-        flock($lock, LOCK_UN);
-        fclose($lock);
-    }
-}
+aurora_guard_request(true);
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     header('Allow: POST');
@@ -152,22 +85,29 @@ if (strlen($html) > AURORA_MAX_BYTES) {
     aurora_fail(413, 'Content too large');
 }
 
+try {
+    $storageDir = aurora_prepare_storage_dir();
+} catch (Throwable $error) {
+    error_log('aurora save-php: ' . $error->getMessage());
+    aurora_fail(500, 'Storage configuration error: ' . $error->getMessage());
+}
+
 $clean = aurora_sanitize_html($html);
 if (strlen($clean) > AURORA_MAX_BYTES) {
     aurora_fail(413, 'Content too large after sanitising');
 }
 
 try {
-    aurora_store_document($id, $clean);
+    aurora_store_document($id, $clean, $storageDir);
 } catch (Throwable $error) {
     // Log for the developer; say nothing specific to the client.
     error_log('aurora save-php: ' . $error->getMessage());
     aurora_fail(500, 'Could not store the document');
 }
 
-echo json_encode([
+aurora_json([
     'ok' => true,
     'id' => $id,
     'bytes' => strlen($clean),
     'saved' => gmdate('c'),
-], JSON_UNESCAPED_SLASHES);
+]);

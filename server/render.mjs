@@ -94,6 +94,25 @@ function escapeAttr(value) {
   return String(value).replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c]));
 }
 
+// Attribute values arrive with character references intact, while a DOM parser decodes them before
+// sanitizing and re-escapes them on output. Decode the common named and numeric references so
+// attribute sanitizing and serialisation match the browser and PHP engines.
+const NAMED_ENTITIES = {
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00A0', colon: ':',
+  sol: '/', period: '.', percnt: '%', lpar: '(', rpar: ')', excl: '!', tab: '\t', newline: '\n'
+};
+function decodeEntities(value) {
+  return String(value).replace(/&(?:#(\d+)|#[xX]([0-9a-fA-F]+)|([a-zA-Z][a-zA-Z0-9]+));/g, (match, dec, hex, name) => {
+    if (dec !== undefined || hex !== undefined) {
+      const code = dec !== undefined ? Number(dec) : parseInt(hex, 16);
+      if (Number.isFinite(code) && code > 0 && code <= 0x10FFFF) return String.fromCodePoint(code);
+      return match;
+    }
+    const key = String(name).toLowerCase();
+    return Object.prototype.hasOwnProperty.call(NAMED_ENTITIES, key) ? NAMED_ENTITIES[key] : match;
+  });
+}
+
 // srcset holds several URLs, so it cannot go through isSafeUrl. Each candidate's URL must be
 // relative or http(s); data:, javascript: and every other scheme are refused. Descriptors must
 // be a positive number with w or x, each used once, and the list is bounded.
@@ -135,14 +154,14 @@ function safeShowIf(value) {
     /^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,63}(?:(?:!=|~=|\^=|\$=|=)[^&|]{0,160})?$/.test(term.trim())));
 }
 
-function cleanStyle(css) {
+function cleanStyle(css, styles = STYLE_SET) {
   const kept = [];
   for (const decl of String(css || '').split(';')) {
     const idx = decl.indexOf(':');
     if (idx < 0) continue;
     const prop = decl.slice(0, idx).trim().toLowerCase();
     const val = decl.slice(idx + 1).trim();
-    if (!STYLE_SET.has(prop) || !val) continue;
+    if (!styles.has(prop) || !val) continue;
     if (STYLE_VALUE_DENY.test(val)) continue;
     if (prop === 'transform' && !TRANSFORM_OK.test(val)) continue;
     kept.push(prop + ': ' + val);
@@ -156,8 +175,29 @@ function cleanClass(value) {
     .join(' ');
 }
 
+function ensureRelAttrs(attrs) {
+  let at = -1;
+  let tokens = [];
+  const lower = new Set();
+  for (let i = 0; i < attrs.length; i++) {
+    if (attrs[i][0] !== 'rel') continue;
+    if (at < 0) {
+      at = i;
+      tokens = String(attrs[i][1]).split(/\s+/).filter(Boolean);
+      for (const token of tokens) lower.add(token.toLowerCase());
+    } else {
+      attrs.splice(i, 1);
+      i -= 1;
+    }
+  }
+  if (!lower.has('noopener')) tokens.push('noopener');
+  if (!lower.has('noreferrer')) tokens.push('noreferrer');
+  if (at < 0) attrs.push(['rel', tokens.join(' ')]);
+  else attrs[at] = ['rel', tokens.join(' ')];
+}
+
 function cleanAttrs(tag, rawAttrs, issues, opts = {}) {
-  const allowed = ALLOWED_ATTRS['*'].concat(ALLOWED_ATTRS[tag] || []);
+  const allowed = (ALLOWED_ATTRS['*'] || []).concat(ALLOWED_ATTRS[tag] || []);
   const out = [];
   for (const [name, value] of rawAttrs) {
     const an = name.toLowerCase();
@@ -200,8 +240,14 @@ function cleanAttrs(tag, rawAttrs, issues, opts = {}) {
       if (cls) out.push(['class', cls]);
       continue;
     }
-    if (an === 'target' && value === '_blank') out.push(['rel', 'noopener noreferrer']);
     out.push([an, value]);
+  }
+  if (tag === 'a') {
+    for (let i = out.length - 1; i >= 0; i--) {
+      const value = out[i][1];
+      if (out[i][0] === 'target' && value !== '' && value !== '_blank' && value !== '_self') out.splice(i, 1);
+    }
+    if (allowed.includes('rel') && out.some(([name]) => name === 'target')) ensureRelAttrs(out);
   }
   const isForm = tag === 'form' || tag === 'fieldset' || tag === 'legend' || tag === 'label'
     || tag === 'input' || tag === 'select' || tag === 'option' || tag === 'optgroup'
@@ -232,8 +278,8 @@ function cleanAttrs(tag, rawAttrs, issues, opts = {}) {
     if (name === 'pattern' && (value.length > 200 || /[\u0000-\u001F\u007F]/.test(value))) continue;
     kept.push([name, value]);
   }
-  if (tag === 'form' && kept.some(([n, v]) => n === 'target' && v === '_blank') && !kept.some(([n]) => n === 'rel')) {
-    kept.push(['rel', 'noopener noreferrer']);
+  if (tag === 'form' && kept.some(([n, v]) => n === 'target' && v === '_blank') && allowed.includes('rel')) {
+    ensureRelAttrs(kept);
   }
   return kept;
 }
@@ -261,7 +307,8 @@ function parseTag(input, i) {
   let m;
   while ((m = attrRe.exec(rest))) {
     if (!m[1]) continue;
-    attrs.push([m[1], m[2] !== undefined ? m[2] : m[3] !== undefined ? m[3] : m[4] !== undefined ? m[4] : '']);
+    const raw = m[2] !== undefined ? m[2] : m[3] !== undefined ? m[3] : m[4] !== undefined ? m[4] : '';
+    attrs.push([m[1], decodeEntities(raw)]);
   }
   return { name, attrs, selfClosing, end: j + 1 };
 }
@@ -273,7 +320,7 @@ function parseTag(input, i) {
 export function sanitize(html, opts = {}) {
   const input = String(html == null ? '' : html).slice(0, MAX_LENGTH);
   const issues = opts.issues || [];
-  const allow = new Set((opts.tags || ALLOWED_TAGS).map((t) => t.toLowerCase()));
+  const allow = new Set(ALLOWED_TAGS);
   const dropWithContent = opts.dropWithContent || DROP_WITH_CONTENT;
   let out = '';
   const stack = [];

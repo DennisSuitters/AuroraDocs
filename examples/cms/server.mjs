@@ -16,8 +16,11 @@ import http from 'node:http';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { SECURITY_HEADERS, SITE_CSP } from '../../scripts/security-headers.mjs';
 
 const MAX_BODY = 5 * 1024 * 1024, MAX_HTML = 2000000;
+// Published site pages can carry inline scripts and styles and https assets (SITE_CSP). Plugins,
+// objects and base changes stay blocked. API and JSON responses keep default-src 'none'.
 // A repeat after a lost reply arrives soon, so only the newest ids need to be kept.
 const MAX_PUBLISH_IDS = 500, MAX_NOTICE_IDS = 500;
 /** Limits a test can compare with examples/cms/schema.json. */
@@ -113,7 +116,7 @@ function send(res, status, body, type = 'application/json') {
     'content-type': (json ? 'application/json' : type) + '; charset=utf-8',
     'content-length': Buffer.byteLength(text),
     'content-security-policy': "default-src 'none'",
-    'x-content-type-options': 'nosniff',
+    ...SECURITY_HEADERS,
     'cache-control': 'no-store'
   });
   res.end(text);
@@ -158,10 +161,12 @@ async function serveSite(req, res, site, pathname) {
   } catch (e) {
     return send(res, 404, { ok: false, error: 'not found' });
   }
+  const extension = path.extname(file).toLowerCase();
   res.writeHead(200, {
-    'content-type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream',
+    'content-type': MIME[extension] || 'application/octet-stream',
     'content-length': body.length,
-    'x-content-type-options': 'nosniff',
+    ...SECURITY_HEADERS,
+    'content-security-policy': extension === '.svg' ? 'sandbox' : (extension === '.html' ? SITE_CSP : "default-src 'none'"),
     'cache-control': 'no-store'
   });
   res.end(req.method === 'HEAD' ? undefined : body);

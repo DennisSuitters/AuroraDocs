@@ -851,7 +851,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     init: function (ed, opts) {
       var t = function (k, v) { return ed.t(k, v); };
       var cfg = Object.assign({ index: 'plugins/templates/content/index.json', base: null, templates: null, mode: 'insert',
-        brandColor: '', emailFrom: '', emailTo: '', emailUrl: '' }, opts || {});
+        safePreview: false, brandColor: '', emailFrom: '', emailTo: '', emailUrl: '' }, opts || {});
       if (cfg.mode !== 'insert' && cfg.mode !== 'replace') {
         throw new Error('templates.mode must be "insert" or "replace"');
       }
@@ -1060,11 +1060,28 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         var currentHTML = '';   // its source, held while the form is open
         var fields = {};        // placeholder name -> input
         // The filled layout is drawn under the fields, so a wrong image path or link is visible
-        // before Insert rather than after it.
-        var live = make('div', { class: 'aurora-tpl-live aurora-render', 'aria-live': 'off' });
+        // before Insert rather than after it. With safePreview the layout is isolated in a
+        // sandboxed iframe: untrusted template markup cannot run script in the editor's origin.
+        var live = cfg.safePreview
+          ? make('iframe', {
+            class: 'aurora-tpl-live aurora-tpl-live-safe', sandbox: true,
+            title: t('templatesEmailPreview'), 'aria-label': t('templatesEmailPreview'),
+            style: { display: 'block', width: '100%', height: '240px', minHeight: '160px', padding: '0',
+              maxHeight: 'none', border: '1px solid var(--aurora-border)', borderRadius: '8px',
+              background: 'var(--aurora-bg)' }
+          })
+          : make('div', { class: 'aurora-tpl-live aurora-render', 'aria-live': 'off' });
         function syncLive() {
           if (form.hidden || !currentHTML) return;
-          live.innerHTML = fill(currentHTML, valuesOf());
+          var filled = fill(currentHTML, valuesOf());
+          if (cfg.safePreview) {
+            live.srcdoc = '<!doctype html><html><head><meta charset="utf-8">'
+              + '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: https: http:; style-src \'unsafe-inline\'; font-src data: https:;">'
+              + '<style>body{margin:12px;font:14px/1.5 system-ui,sans-serif;color:#1d1f23;background:#fff;}img{max-width:100%;height:auto;}</style>'
+              + '</head><body>' + filled + '</body></html>';
+          } else {
+            live.innerHTML = filled;
+          }
         }
         form.addEventListener('input', syncLive);
         form.addEventListener('change', syncLive);
