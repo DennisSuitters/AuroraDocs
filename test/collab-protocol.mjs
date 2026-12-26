@@ -91,6 +91,126 @@ async function waitFor(checkFn, label) {
   throw new Error('timed out waiting for ' + label + (last ? ': ' + last.message : ''));
 }
 
+/** Encodes one masked (or deliberately malformed) client-to-server WebSocket frame. */
+function clientFrame(opcode, payload, options = {}) {
+  const data = Buffer.isBuffer(payload) ? payload : Buffer.from(String(payload || ''), 'utf8');
+  const fin = options.fin === false ? 0 : 0x80;
+  const masked = options.mask !== false;
+  const b0 = fin | (options.rsv ? 0x40 : 0) | opcode;
+  const declared = options.declaredLength !== undefined ? options.declaredLength : data.length;
+  let header;
+  if (declared < 126) {
+    header = Buffer.from([b0, (masked ? 0x80 : 0) | declared]);
+  } else if (declared < 65536) {
+    header = Buffer.alloc(4);
+    header[0] = b0;
+    header[1] = (masked ? 0x80 : 0) | 126;
+    header.writeUInt16BE(declared, 2);
+  } else {
+    header = Buffer.alloc(10);
+    header[0] = b0;
+    header[1] = (masked ? 0x80 : 0) | 127;
+    header.writeUInt32BE(Math.floor(declared / 0x100000000), 2);
+    header.writeUInt32BE(declared % 0x100000000, 6);
+  }
+  if (!masked) return Buffer.concat([header, data]);
+  const mask = Buffer.from([0x12, 0x34, 0x56, 0x78]);
+  const out = Buffer.alloc(data.length);
+  for (let i = 0; i < data.length; i++) out[i] = data[i] ^ mask[i % 4];
+  return Buffer.concat([header, mask, out]);
+}
+
+/** Opens a raw WebSocket connection, so tests can write arbitrary wire frames. */
+function rawWebSocket(port, options = {}) {
+  return new Promise((resolve, reject) => {
+    const socket = net.connect(port, '127.0.0.1');
+    const key = 'MDEyMzQ1Njc4OWFiY2RlZg==';
+    const lines = [
+      'GET /?room=' + encodeURIComponent(options.room || 'raw-room') + ' HTTP/1.1',
+      'Host: 127.0.0.1:' + port,
+      'Upgrade: websocket',
+      'Connection: Upgrade',
+      'Sec-WebSocket-Version: 13',
+      'Sec-WebSocket-Key: ' + key,
+      'Origin: ' + (options.origin || 'http://127.0.0.1:' + port)
+    ];
+    if (options.protocol) lines.push('Sec-WebSocket-Protocol: ' + options.protocol);
+    let buffer = Buffer.alloc(0);
+    let handshake = false;
+    let closeCode = null;
+    let closeReason = '';
+    const messages = [];
+    const api = {
+      socket, messages,
+      send: (frame) => socket.write(frame),
+      close: () => socket.destroy(),
+      closed: null
+    };
+    api.closed = new Promise((resolveClosed) => {
+      socket.on('close', () => resolveClosed({ code: closeCode, reason: closeReason }));
+    });
+    const timer = setTimeout(() => {
+      if (!handshake) { socket.destroy(); reject(new Error('raw WebSocket handshake timed out')); }
+    }, 3000);
+    function drainFrames() {
+      while (buffer.length >= 2) {
+        const b0 = buffer[0];
+        const b1 = buffer[1];
+        const opcode = b0 & 0x0f;
+        let len = b1 & 0x7f;
+        let offset = 2;
+        if (len === 126) {
+          if (buffer.length < 4) return;
+          len = buffer.readUInt16BE(2);
+          offset = 4;
+        } else if (len === 127) {
+          if (buffer.length < 10) return;
+          len = buffer.readUInt32BE(2) * 0x100000000 + buffer.readUInt32BE(6);
+          offset = 10;
+        }
+        if (buffer.length < offset + len) return;
+        const payload = buffer.subarray(offset, offset + len);
+        buffer = buffer.subarray(offset + len);
+        if (opcode === 0x8) {
+          if (payload.length >= 2) closeCode = payload.readUInt16BE(0);
+          closeReason = payload.length > 2 ? payload.subarray(2).toString('utf8') : '';
+        } else if (opcode === 0x1) {
+          messages.push(payload.toString('utf8'));
+        }
+      }
+    }
+    socket.on('connect', () => socket.write(lines.join('\r\n') + '\r\n\r\n'));
+    socket.on('data', (chunk) => {
+      buffer = Buffer.concat([buffer, chunk]);
+      if (!handshake) {
+        const end = buffer.indexOf('\r\n\r\n');
+        if (end < 0) return;
+        const head = buffer.subarray(0, end).toString('latin1');
+        buffer = buffer.subarray(end + 4);
+        if (!/^HTTP\/1\.1 101 /.test(head)) {
+          clearTimeout(timer);
+          socket.destroy();
+          reject(new Error('raw WebSocket handshake failed: ' + head.split('\r\n')[0]));
+          return;
+        }
+        handshake = true;
+        clearTimeout(timer);
+        resolve(api);
+      }
+      drainFrames();
+    });
+    socket.on('error', (err) => { if (!handshake) reject(err); });
+  });
+}
+
+async function rawCloseResult(port, options, frames) {
+  const ws = await rawWebSocket(port, options);
+  for (const frame of frames) ws.send(frame);
+  const result = await Promise.race([ws.closed, sleep(2000).then(() => null)]);
+  if (!result) { ws.close(); return { timeout: true, code: null, reason: '' }; }
+  return result;
+}
+
 let browser = null;
 const children = [];
 let staticPort = null;
@@ -366,6 +486,61 @@ try {
   const plainStatus = await upgradeStatus(openPort, '/?room=room-a', { Origin: relayOrigin });
   check('the relay accepts a client that offers no subprotocol when no token is set',
     plainStatus === 101, 'got ' + plainStatus + ', expected 101');
+
+  // Raw WebSocket frames: the browser client cannot send malformed or split frames directly.
+  const rawOptions = { room: 'raw-frame-room', protocol: goodProtocols, origin: relayOrigin };
+  const rawMalformed = [
+    ['an unmasked client frame', [clientFrame(0x1, '{}', { mask: false })], 1002, /masked/i],
+    ['a client frame with reserved bits', [clientFrame(0x1, '{}', { rsv: true })], 1002, /reserved/i],
+    ['a fragmented control frame', [clientFrame(0x9, '', { fin: false })], 1002, /control frame/i],
+    ['a close frame with a one-byte payload', [clientFrame(0x8, Buffer.from([0x03]))], 1002, /close frame/i],
+    ['a continuation frame without a start frame', [clientFrame(0x0, 'x')], 1002, /protocol/i],
+    ['a new text frame while a fragment is open',
+      [clientFrame(0x1, '{"type":', { fin: false }), clientFrame(0x1, '{"type":"hello","client":"raw"}')],
+      1002, /protocol/i],
+    ['an unknown opcode', [clientFrame(0x3, '')], 1002, /protocol/i],
+    ['a binary frame', [clientFrame(0x2, Buffer.from([1, 2, 3]))], 1003, /text/i],
+    ['an oversized single frame header', [clientFrame(0x1, '', { declaredLength: 300000 })], 1009, /large/i],
+    ['an oversized 64-bit frame length', [clientFrame(0x1, '', { declaredLength: 0x100000001 })], 1009, /large/i],
+    ['fragmented frames whose total is oversized',
+      [clientFrame(0x1, Buffer.alloc(200000, 0x61), { fin: false }),
+        clientFrame(0x0, Buffer.alloc(100000, 0x62), { fin: true })],
+      1009, /large/i]
+  ];
+  for (const [label, frames, expectedCode, reasonPattern] of rawMalformed) {
+    let result;
+    try {
+      result = await rawCloseResult(relayPort, rawOptions, frames);
+    } catch (err) {
+      result = { code: null, reason: '', error: String(err) };
+    }
+    check('relay closes ' + label + ' with code ' + expectedCode,
+      result.code === expectedCode && reasonPattern.test(result.reason || ''),
+      JSON.stringify(result));
+  }
+
+  let rawFragmented = { ok: false };
+  const fragPeer = await rawWebSocket(relayPort, { ...rawOptions, room: 'raw-fragment-room' });
+  const fragSender = await rawWebSocket(relayPort, { ...rawOptions, room: 'raw-fragment-room' });
+  try {
+    const full = JSON.stringify({ type: 'presence', client: 'fragment', room: 'raw-fragment-room',
+      user: { name: 'Fragment', color: '#123456' }, offset: 2 });
+    const cut = Math.floor(full.length / 2);
+    fragSender.send(clientFrame(0x1, full.slice(0, cut), { fin: false }));
+    await sleep(160);
+    const beforeFinish = fragPeer.messages.length;
+    fragSender.send(clientFrame(0x0, full.slice(cut), { fin: true }));
+    for (let i = 0; i < 80 && fragPeer.messages.length === 0; i++) await sleep(25);
+    rawFragmented = { beforeFinish, messages: fragPeer.messages.slice(), expected: full };
+  } catch (err) {
+    rawFragmented = { error: String(err) };
+  } finally {
+    fragPeer.close();
+    fragSender.close();
+  }
+  check('relay reassembles a fragmented text message and forwards it only after the final frame',
+    rawFragmented.beforeFinish === 0 && rawFragmented.messages && rawFragmented.messages.length === 1
+      && rawFragmented.messages[0] === rawFragmented.expected, JSON.stringify(rawFragmented));
 
   const relayFlow = await page.evaluate(async ({ port, tokenProto }) => {
     const open = (room) => new Promise((resolve, reject) => {
