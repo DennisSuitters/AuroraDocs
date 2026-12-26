@@ -22,8 +22,10 @@
 <main>
   <h1>Save to a PHP endpoint</h1>
   <p class="note">This page loads <code>save.php</code> and <code>load.php</code> from this folder.
-  Edit the text, press <strong>Save</strong>, then reload the page: the saved document comes back.
-  The server sanitises it with the project's own <code>sanitizer/sanitize.php</code> before writing.</p>
+  Start the server with <code>AURORA_DEMO_ENABLED=1 php -S 127.0.0.1:8080</code>; both endpoints
+  answer <code>403</code> without that flag. Edit the text, press <strong>Save</strong>, then reload
+  the page: the saved document comes back. The server sanitises it with the project's own
+  <code>sanitizer/sanitize.php</code> before writing.</p>
 
   <div class="bar">
     <button type="button" id="save-now">Save</button>

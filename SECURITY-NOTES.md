@@ -23,14 +23,27 @@ are not a substitute for your session and ownership layer. Copy the sanitising s
 endpoint before exposing it.
 
 The demo endpoints run only when the operator opts in: `filemanager/save.php`,
-`examples/save-endpoint/server.mjs` and `revisions/index.php` answer `403` unless the server was
-started with `AURORA_DEMO_ENABLED=1`; `examples/forms-endpoint/server.mjs` needs
-`AURORA_FORMS_ENABLED=1`. Copying a folder onto a web server therefore does not publish an open
-write endpoint by accident. `AURORA_FORMS_CSRF` and `_idempotency` guard repeated or forged form
-posts, but a real receiver still needs its own authorisation and duplicate store.
+`examples/save-endpoint/server.mjs`, `revisions/index.php`, `examples/save-php/save.php` and
+`examples/save-php/load.php` answer `403` unless the server was started with
+`AURORA_DEMO_ENABLED=1`; `examples/forms-endpoint/server.mjs` needs `AURORA_FORMS_ENABLED=1`.
+Copying a folder onto a web server therefore does not publish an open write endpoint by accident.
+`AURORA_FORMS_CSRF` and `_idempotency` guard repeated or forged form posts, but a real receiver
+still needs its own authorisation and duplicate store.
 
 `test/save-endpoints.mjs` checks both save-endpoint states (refusal without the variable,
-sanitising with it), and `test/forms-endpoint.mjs` does the same for the forms receiver.
+sanitising with it, and the save-php example endpoints), and `test/forms-endpoint.mjs` does the
+same for the forms receiver.
+
+## Client review points — hardened
+
+- The context menu's **Open link** entry in `js/aurora-ui.js` now checks the link address before
+  calling `window.open()`. Relative links and `http(s)`, `mailto`, `tel` and `sms` addresses pass;
+  `javascript:`, `vbscript:`, `data:`, `file:`, `blob:` and unknown schemes do not open even if a
+  plugin or host changed the `href` after the last sanitise.
+- The collaboration plugin (`plugins/collab/aurora-collab.js`) validates a peer's presence colour
+  as a 3- or 6-digit hex value (falling back to `#4f46e5`) before writing it into `style.background`,
+  and ignores a peer offset that is not a finite number. A hostile peer can no longer inject CSS
+  or provoke a bad range lookup through presence messages.
 
 ## Responsive image attributes — reviewed
 
@@ -53,5 +66,6 @@ without a failing check.
   CSRF. It is a demo that trusts the row id, table and column sent by the client, subject to
   `revisions/config.php`. It is disabled unless `AURORA_DEMO_ENABLED=1`, which is a guard against
   accidents, not a security control: do not expose it without a session check and a CSRF token.
-  Its SQLite default file also sits under the web root; move it outside, or point `dsn` at a
-  database that is not served.
+  Its default SQLite file now lives in the system temp folder, outside the web root. For a
+  persistent store, point `dsn` or `AURORA_DB_DSN` at a path outside the docroot; never place the
+  database inside the served tree.

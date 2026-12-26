@@ -90,20 +90,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         ed._placeAtCaret(popup, r);
       }
 
-      // Finds the trigger and the typed query before the caret, within the current text node.
-      function currentQuery() {
-        var sel = ed._currentRange();
-        if (!sel || !sel.collapsed) return null;
-        var node = sel.startContainer;
-        if (node.nodeType !== 3) return null;
-        var before = node.data.slice(0, sel.startOffset);
-        var idx = before.lastIndexOf(cfg.trigger);
-        if (idx < 0) return null;
-        var q = before.slice(idx + cfg.trigger.length);
-        if (/\s/.test(q)) return null;
-        if (idx > 0 && !/\s/.test(before.charAt(idx - 1))) return null;
-        return { node: node, start: idx, end: sel.startOffset, query: q };
-      }
+      function currentQuery() { return AuroraDocs.triggerQuery(ed, cfg.trigger); }
 
       // Escape cancels the mention: the typed trigger and its query are removed, so the text is clean and a
       // following / can open the slash menu (it needs whitespace or a line start before it).

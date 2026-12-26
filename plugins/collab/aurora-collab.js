@@ -144,7 +144,7 @@
       var tokenValue = typeof opts.token === 'function' ? opts.token({ room: opts.room }) : opts.token;
       opts.user = { id: opts.client, name: opts.name, color: opts.color || '#4f46e5' };
       var rev = 0, lastHtml = ed.getHTML(), suppress = false, timer = null, connected = false;
-      var peers = {};
+      var peers = Object.create(null);
       // Local patches that a snapshot has not confirmed yet. They are replayed on top of any
       // newer snapshot instead of being dropped, which is what stops a resync losing an edit.
       var journal = [];
@@ -226,14 +226,16 @@
         status.textContent = '';
         var list = Object.keys(peers).map(function (k) { return peers[k]; });
         list.forEach(function (peer) {
-          var color = peer.user.color || '#4f46e5';
+          var user = peer.user && typeof peer.user === 'object' ? peer.user : {};
+          var color = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(user.color || '')) ? String(user.color) : '#4f46e5';
+          var name = user.name || 'Guest';
           var chip = document.createElement('span');
           chip.className = 'aurora-collab-chip';
           chip.style.background = color;
           chip.style.color = ink(color);
-          chip.textContent = peer.user.name || 'Guest';
+          chip.textContent = name;
           status.appendChild(chip);
-          if (peer.offset == null) return;
+          if (typeof peer.offset !== 'number' || !isFinite(peer.offset)) return;
           var r = rangeAtOffset(ed.editable, peer.offset);
           if (!r) return;
           var rect = r.getBoundingClientRect(), box = ed.editable.getBoundingClientRect();
@@ -245,7 +247,7 @@
           caret.style.background = color;
           var label = document.createElement('span');
           label.className = 'aurora-collab-caret-label';
-          label.textContent = peer.user.name || 'Guest';
+          label.textContent = name;
           label.style.background = color;
           label.style.color = ink(color);
           caret.appendChild(label);

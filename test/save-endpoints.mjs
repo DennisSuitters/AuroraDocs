@@ -76,6 +76,12 @@ if (process.env.AURORA_SKIP_PHP !== '1') {
     const res = await fetch('http://127.0.0.1:' + closedPort + '/filemanager/save.php');
     const text = await res.text();
     check('php refuses to run without AURORA_DEMO_ENABLED=1', res.status === 403 && /disabled/i.test(text), String(res.status));
+    for (const pathname of ['/examples/save-php/save.php', '/examples/save-php/load.php']) {
+      const example = await fetch('http://127.0.0.1:' + closedPort + pathname);
+      const exampleText = await example.text();
+      check('php ' + pathname + ' refuses to run without AURORA_DEMO_ENABLED=1',
+        example.status === 403 && /disabled/i.test(exampleText), String(example.status));
+    }
   } catch (err) {
     check('php refuses to run without AURORA_DEMO_ENABLED=1', false, String(err.message || err));
   } finally {
@@ -87,6 +93,8 @@ let php = null;
 const phpPort = await freePort();
 const phpId = 'adt' + process.pid;
 const phpFile = path.join(ROOT, 'filemanager', 'saved', phpId + '.html');
+const exampleId = phpId + 'ex';
+const exampleFile = path.join(ROOT, 'examples', 'save-php', 'data', exampleId + '.html');
 try {
   // Several workers so the concurrent-save check exercises the same race a real deployment has;
   // the endpoint serialises the check and write with flock, not with the server's threading.
@@ -100,6 +108,19 @@ try {
     check('php ' + name + ' answers ok', res.status === 200 && json.ok === true, String(res.status));
     assertClean('php ' + name + ' is sanitised', fs.readFileSync(phpFile, 'utf8'));
   }
+  const exampleForm = new FormData();
+  exampleForm.append('content', '<p>example</p><img src=x onerror=alert(1)>');
+  exampleForm.append('id', exampleId);
+  const examplePost = await fetch('http://127.0.0.1:' + phpPort + '/examples/save-php/save.php', { method: 'POST', body: exampleForm });
+  const examplePostJson = await examplePost.json();
+  check('save-php example saves HTML when AURORA_DEMO_ENABLED=1',
+    examplePost.status === 200 && examplePostJson.ok === true, String(examplePost.status));
+  assertClean('save-php example is sanitised', fs.readFileSync(exampleFile, 'utf8'));
+  const exampleLoad = await fetch('http://127.0.0.1:' + phpPort + '/examples/save-php/load.php?id=' + exampleId);
+  const exampleLoadJson = await exampleLoad.json();
+  check('save-php example loads the saved HTML',
+    exampleLoad.status === 200 && exampleLoadJson.ok === true && exampleLoadJson.id === exampleId
+      && exampleLoadJson.html === fs.readFileSync(exampleFile, 'utf8'), String(exampleLoad.status));
   const metaFile = path.join(ROOT, 'filemanager', 'saved', phpId + '.markup.json');
   const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
   check('php writes versioned markup metadata atomically', meta.version === 1 && meta.markup === 'html', JSON.stringify(meta));
@@ -175,6 +196,7 @@ try {
   check('php endpoint runs', false, String(err.message || err));
 } finally {
   if (php) killed(php);
+  try { fs.unlinkSync(exampleFile); } catch (e) {}
   for (const suffix of ['.html', '.markup', '.markup.json', '.lock']) {
     for (const base of [phpId, phpId + 't', phpId + 'l', phpId + 'c']) {
       try { fs.unlinkSync(path.join(ROOT, 'filemanager', 'saved', base + suffix)); } catch (e) {}

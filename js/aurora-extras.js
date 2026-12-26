@@ -2140,6 +2140,26 @@
 
   function escapeText(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
+  /**
+   * Finds `trigger` before the caret in its text node. Returns `{ node, start, end, query }` where
+   * `query` is the text after the trigger, or null when the trigger is missing, inside a word, or
+   * followed by whitespace.
+   */
+  function triggerQuery(ed, trigger) {
+    if (!trigger) return null;
+    var sel = ed._currentRange();
+    if (!sel || !sel.collapsed) return null;
+    var node = sel.startContainer;
+    if (node.nodeType !== 3) return null;
+    var before = node.data.slice(0, sel.startOffset);
+    var idx = before.lastIndexOf(trigger);
+    if (idx < 0) return null;
+    var q = before.slice(idx + trigger.length);
+    if (/\s/.test(q)) return null;
+    if (idx > 0 && !/\s/.test(before.charAt(idx - 1))) return null;
+    return { node: node, start: idx, end: sel.startOffset, query: q };
+  }
+
   var chunkLoads = {};
   var CHUNK_TIMEOUT_MS = 15000;
 
@@ -3000,5 +3020,6 @@
 
   AuroraDocs.escapeText = escapeText;
   AuroraDocs.loadChunk = loadChunk;
+  AuroraDocs.triggerQuery = triggerQuery;
   AuroraDocs.EXTRA_FEATURES = EXTRA_FEATURES;
 })(window.AuroraDocs);

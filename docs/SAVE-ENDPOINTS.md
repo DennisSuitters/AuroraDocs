@@ -151,7 +151,9 @@ echo json_encode(['ok' => true, 'id' => $id]);
 ```
 
 The complete version of this endpoint, with load, atomic writes, size limits and a demo page, is in
-[`examples/save-php/`](../examples/save-php/).
+[`examples/save-php/`](../examples/save-php/). Like the references above, its `save.php` and
+`load.php` answer `403` unless `AURORA_DEMO_ENABLED=1` is set, and both still need your own
+authentication and CSRF checks.
 
 ## Checklist
 

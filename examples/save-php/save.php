@@ -11,13 +11,23 @@
  * per id under data/. Replace store_document() with your database, keep the sanitising step, and
  * add the session/CSRF checks your application already uses.
  *
- *   php -S 127.0.0.1:8080            # from the project root
+ *   AURORA_DEMO_ENABLED=1 php -S 127.0.0.1:8080            # from the project root
  *   open http://127.0.0.1:8080/examples/save-php/
  */
 declare(strict_types=1);
 
 // A PHP warning must never turn a JSON response into an HTML error page.
 ini_set('display_errors', '0');
+
+// Refuse every request unless the operator opts in, so copying this folder onto a server does not
+// publish an open write endpoint by accident. See SECURITY-NOTES.md.
+if (getenv('AURORA_DEMO_ENABLED') !== '1') {
+    http_response_code(403);
+    header('Content-Type: application/json; charset=utf-8');
+    header('X-Content-Type-Options: nosniff');
+    echo json_encode(['ok' => false, 'error' => 'This demo endpoint is disabled. Set AURORA_DEMO_ENABLED=1 only for local use.'], JSON_UNESCAPED_SLASHES);
+    exit;
+}
 
 const AURORA_MAX_BYTES = 2 * 1024 * 1024;
 const AURORA_ID_PATTERN = '/^[A-Za-z0-9_-]{1,64}$/';
