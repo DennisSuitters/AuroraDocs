@@ -104,20 +104,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         }).slice(0, cfg.max);
       }
 
-      // The "/" must start the line or follow a space, so a URL or a fraction such as 1/2 does not open the menu.
-      function currentQuery() {
-        var sel = ed._currentRange();
-        if (!sel || !sel.collapsed) return null;
-        var node = sel.startContainer;
-        if (node.nodeType !== 3) return null;
-        var before = node.data.slice(0, sel.startOffset);
-        var idx = before.lastIndexOf(cfg.trigger);
-        if (idx < 0) return null;
-        if (idx > 0 && !/\s/.test(before.charAt(idx - 1))) return null;
-        var q = before.slice(idx + cfg.trigger.length);
-        if (/\s/.test(q)) return null;
-        return { node: node, start: idx, end: sel.startOffset, query: q };
-      }
+      function currentQuery() { return AuroraDocs.triggerQuery(ed, cfg.trigger); }
 
       function positionPopup() {
         var r = anchorRange && anchorRange.getBoundingClientRect ? anchorRange.getBoundingClientRect() : null;

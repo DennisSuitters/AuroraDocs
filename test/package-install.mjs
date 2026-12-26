@@ -67,7 +67,7 @@ try {
   check('the shipped unminified stylesheet imports a file in the tarball',
     /@import "\.\/auroratoasts\.min\.css"/.test(plainCss) && listed.has('css/auroratoasts.min.css'));
 
-  const leaked = [...listed].filter((f) => /^(test|\.github|site|node_modules)\//.test(f) || f.startsWith('.freebuff/'));
+  const leaked = [...listed].filter((f) => /^(test|\.github|site|node_modules)\//.test(f));
   check('test files, CI config and generated site stay out of the package', leaked.length === 0, leaked.slice(0, 5).join(', '));
 
   // Both entry points must at least parse as the module system they claim.

@@ -468,6 +468,7 @@ These static helpers live on `AuroraDocs` so plugins and host pages share one co
 | --- | --- |
 | `AuroraDocs.make(tag, attrs?, children?)` | Builds a DOM element from a tag name, an attribute map (`class`, `text`, `style`, `@event` handlers) and child nodes. |
 | `AuroraDocs.escapeText(value)` | Escapes `&`, `<`, `>` and `"` for an HTML text node or attribute value. |
+| `AuroraDocs.triggerQuery(editor, trigger)` | Finds `trigger` before the caret in its text node. Returns `{ node, start, end, query }`, where `query` is the text after the trigger, or `null` when the trigger is missing, inside a word, or followed by whitespace. |
 | `AuroraDocs.walkText(root, options?)` | Walks a subtree for text. Options: `range`, `skip(el)`, `stop(el)`, `text(node, start, end)`, `br(el)` and `block(el, edge)`. Returns `false` when `stop` ended the walk early. |
 | `AuroraDocs.loadChunk(url, globalName, timeout?)` | Loads one lazy plugin chunk once and resolves the global it registers. Concurrent calls for the same URL share one script. A failed load, a missing global or no reply within `timeout` milliseconds (default `15000`) removes the script, rejects, and lets a later call retry the same URL. An existing global fetches nothing. |
 | `AuroraDocs.dialog` | The dialog helpers plugins share: `escape`, `field`, `input`, `checkbox`, `option`, `select`, `button`, `foot`, `clean`, `readTextFile`, `hint` and `focus`. |

@@ -222,9 +222,10 @@ Methods: `greet()` inserts the greeting, `blockCount()` returns the number of to
 
 Use the core helpers instead of copies: `AuroraDocs.make(tag, attrs, children)` builds a DOM
   element, `AuroraDocs.escapeText(text)` escapes text and an attribute value,
-  `AuroraDocs.walkText(root, options)` reads text from a subtree, and `AuroraDocs.dialog.escape(text)`
-  adds the apostrophe escape used in dialog markup. [API.md](API.md#core-helpers) lists the other
-  helpers.
+  `AuroraDocs.walkText(root, options)` reads text from a subtree,
+  `AuroraDocs.triggerQuery(editor, trigger)` finds a trigger before the caret, and
+  `AuroraDocs.dialog.escape(text)` adds the apostrophe escape used in dialog markup.
+  [API.md](API.md#core-helpers) lists the other helpers.
   `test/plugin-helpers.mjs` fails when a shipped plugin carries its own copy; `markdown-core` is the
   one module that keeps its own escape because it also runs in Node without the editor.
 
@@ -803,9 +804,11 @@ Server-side, the endpoint sanitises the HTML before it stores it (removes script
 2. In `config.php`, list each content table and its editable columns under `tables`. Only these can
   be read or written. Example: `'articles' => ['body', 'summary']`.
 3. Set the database connection with `dsn`, `dbUser` and `dbPass`, or with the environment variables
-  `AURORA_DB_DSN`, `AURORA_DB_USER` and `AURORA_DB_PASS`. The default is a SQLite file next to the
-  script. Set `AURORA_REVISIONS_TOKEN` (or `token` in `config.php`) to require a token, then put the
-  same value in `server.token`.
+  `AURORA_DB_DSN`, `AURORA_DB_USER` and `AURORA_DB_PASS`. The default is a SQLite file in the
+  system temp folder, outside the web root; set `dsn` or `AURORA_DB_DSN` to a
+  `sqlite:/path/outside/docroot/site.sqlite` path for a persistent store. Set
+  `AURORA_REVISIONS_TOKEN` (or `token` in `config.php`) to require a token, then put the same value
+  in `server.token`.
 4. The revisions table (`aurora_revisions`, named by `revisionTable` in `config.php`) is created on
   first use, using the MySQL or SQLite schema for your driver. It stores `id` (the revision's own
   id), `rid` (the content row's id), `t`, `c`, `label`, `da` and `created_at`. Your content tables

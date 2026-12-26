@@ -146,6 +146,20 @@ for (const [file, source] of sources) {
 check('no plugin source contains an inline HTML-escape replace chain', inlineEscape.length === 0,
   inlineEscape.join(', '));
 
+// Trigger menus share one caret query instead of each plugin keeping its own copy.
+const triggerCopies = [];
+for (const [file, source] of sources) {
+  if (/lastIndexOf\s*\(\s*\w+\.trigger\s*\)/.test(source)) triggerCopies.push(file);
+}
+check('no shipped plugin finds the trigger before the caret itself', triggerCopies.length === 0,
+  triggerCopies.join(', '));
+check('the core defines and exports AuroraDocs.triggerQuery',
+  /function triggerQuery\s*\(\s*ed,\s*trigger\s*\)/.test(extras)
+  && /AuroraDocs\.triggerQuery\s*=\s*triggerQuery\s*;/.test(extras));
+check('mention and slash use the shared trigger query',
+  /AuroraDocs\.triggerQuery\s*\(/.test(sources.get('mention/aurora-mention.js') || '')
+  && /AuroraDocs\.triggerQuery\s*\(/.test(sources.get('slash/aurora-slash.js') || ''));
+
 const pending = Object.keys(ESCAPE_EXCEPTIONS).filter((f) => sources.has(f));
 if (pending.length) console.log('note: allowed exceptions: ' + pending.map((f) => f + ' (' + ESCAPE_EXCEPTIONS[f] + ')').join('; '));
 console.log(files.length + ' plugin files scanned');

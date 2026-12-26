@@ -337,6 +337,7 @@ run chunks               node chunks.mjs
 run citations-locators   node citations-locators.mjs
 run glossary-link        node glossary-link.mjs
 run glossary-all-uses    node glossary-all-uses.mjs
+run document-index      node document-index.mjs
 run lorem-ipsum          node lorem-ipsum.mjs
 run merge-fields-undo    node merge-fields-undo.mjs
 run merge-fields-rows    node merge-fields-rows.mjs
@@ -487,6 +488,7 @@ run size-budget          node size-budget.mjs
 run api-surface          node api-surface.mjs
 run pack-budget          node pack-budget.mjs
 run feature-cost         node feature-cost.mjs
+run size-tools           node size-tools.mjs
 run unused-exports       node ../scripts/unused-exports.mjs
 run size-report          node ../scripts/size-report.mjs --check
 run size-write           node size-write.mjs

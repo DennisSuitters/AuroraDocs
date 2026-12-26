@@ -39,6 +39,7 @@
     "render",
     "sanitize",
     "setHTML",
+    "triggerQuery",
     "trustedTypes",
     "unwrap",
     "walkText"

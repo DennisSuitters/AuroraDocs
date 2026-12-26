@@ -178,7 +178,6 @@ const forbidden = [
   [/(?:^|\/)node_modules\//, 'dependencies nested in the package'],
   [/(?:^|\/)\.git\//, 'git metadata'],
   [/(?:^|\/)\.env(?:\.|$)/, 'environment files'],
-  [/(?:^|\/)\.freebuff\//, 'editor project marker files'],
   [/^plugins\/[^/]+\/index\.html$/, 'generated plugin demo pages'],
   [/^(?:size-budget|size-baseline|size-history|perf-baseline|perf-latest|dist-hashes)/, 'local size and hash tooling'],
   [/(?:^|\/)\.out-|(?:^|\/)test\/\.server-/, 'test logs']

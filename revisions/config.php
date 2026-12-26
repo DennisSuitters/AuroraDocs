@@ -5,8 +5,9 @@
  */
 return [
     // PDO DSN. MySQL example: 'mysql:host=127.0.0.1;dbname=site;charset=utf8mb4'
-    // SQLite example: 'sqlite:' . __DIR__ . '/site.sqlite'
-    'dsn' => getenv('AURORA_DB_DSN') ?: 'sqlite:' . __DIR__ . '/site.sqlite',
+    // SQLite example (keep the file outside the web root): 'sqlite:/path/outside/docroot/site.sqlite'
+    // The default uses the system temp folder so a demo server never serves the database file.
+    'dsn' => getenv('AURORA_DB_DSN') ?: 'sqlite:' . sys_get_temp_dir() . '/aurora-revisions.sqlite',
     'dbUser' => getenv('AURORA_DB_USER') ?: null,
     'dbPass' => getenv('AURORA_DB_PASS') ?: null,
 

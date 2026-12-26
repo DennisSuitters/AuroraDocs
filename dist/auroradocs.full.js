@@ -9726,7 +9726,14 @@
     } else if (tag === 'A' && !fnLink) {
       items.push({ title: 'linkTools' });
       items.push({ label: this.t('editLink') || this.t('link'), shortcut: this._cmdShortcut('link'), run: function () { this.openModal('link', { target: media }); } });
-      items.push({ label: this.t('openLink'), run: function () { window.open(media.getAttribute('href'), '_blank', 'noopener'); } });
+      items.push({ label: this.t('openLink'), run: function () {
+        // Re-check the scheme here: a plugin or host may have changed the href after the last sanitise.
+        var raw = media.getAttribute('href');
+        var href = raw ? String(raw).replace(/[\u0000-\u001F\u007F\s]+/g, '') : '';
+        var scheme = /^([a-z][a-z0-9+.-]*):/i.exec(href);
+        if (!href || (scheme && !/^(https?|mailto|tel|sms)$/i.test(scheme[1]))) return;
+        window.open(raw, '_blank', 'noopener');
+      } });
       items.push({ label: this.t('unlink'), run: function () { unwrapEl(media); } });
     } else if (tag === 'VIDEO' || tag === 'AUDIO') {
       var kind = tag === 'VIDEO' ? 'video' : 'audio';
@@ -13936,6 +13943,26 @@
 
   function escapeText(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
+  /**
+   * Finds `trigger` before the caret in its text node. Returns `{ node, start, end, query }` where
+   * `query` is the text after the trigger, or null when the trigger is missing, inside a word, or
+   * followed by whitespace.
+   */
+  function triggerQuery(ed, trigger) {
+    if (!trigger) return null;
+    var sel = ed._currentRange();
+    if (!sel || !sel.collapsed) return null;
+    var node = sel.startContainer;
+    if (node.nodeType !== 3) return null;
+    var before = node.data.slice(0, sel.startOffset);
+    var idx = before.lastIndexOf(trigger);
+    if (idx < 0) return null;
+    var q = before.slice(idx + trigger.length);
+    if (/\s/.test(q)) return null;
+    if (idx > 0 && !/\s/.test(before.charAt(idx - 1))) return null;
+    return { node: node, start: idx, end: sel.startOffset, query: q };
+  }
+
   var chunkLoads = {};
   var CHUNK_TIMEOUT_MS = 15000;
 
@@ -14796,6 +14823,7 @@
 
   AuroraDocs.escapeText = escapeText;
   AuroraDocs.loadChunk = loadChunk;
+  AuroraDocs.triggerQuery = triggerQuery;
   AuroraDocs.EXTRA_FEATURES = EXTRA_FEATURES;
 })(window.AuroraDocs);
 
@@ -16944,20 +16972,7 @@
         ed._placeAtCaret(popup, r);
       }
 
-      // Finds the trigger and the typed query before the caret, within the current text node.
-      function currentQuery() {
-        var sel = ed._currentRange();
-        if (!sel || !sel.collapsed) return null;
-        var node = sel.startContainer;
-        if (node.nodeType !== 3) return null;
-        var before = node.data.slice(0, sel.startOffset);
-        var idx = before.lastIndexOf(cfg.trigger);
-        if (idx < 0) return null;
-        var q = before.slice(idx + cfg.trigger.length);
-        if (/\s/.test(q)) return null;
-        if (idx > 0 && !/\s/.test(before.charAt(idx - 1))) return null;
-        return { node: node, start: idx, end: sel.startOffset, query: q };
-      }
+      function currentQuery() { return AuroraDocs.triggerQuery(ed, cfg.trigger); }
 
       // Escape cancels the mention: the typed trigger and its query are removed, so the text is clean and a
       // following / can open the slash menu (it needs whitespace or a line start before it).
@@ -22877,7 +22892,7 @@
       var tokenValue = typeof opts.token === 'function' ? opts.token({ room: opts.room }) : opts.token;
       opts.user = { id: opts.client, name: opts.name, color: opts.color || '#4f46e5' };
       var rev = 0, lastHtml = ed.getHTML(), suppress = false, timer = null, connected = false;
-      var peers = {};
+      var peers = Object.create(null);
       // Local patches that a snapshot has not confirmed yet. They are replayed on top of any
       // newer snapshot instead of being dropped, which is what stops a resync losing an edit.
       var journal = [];
@@ -22959,14 +22974,16 @@
         status.textContent = '';
         var list = Object.keys(peers).map(function (k) { return peers[k]; });
         list.forEach(function (peer) {
-          var color = peer.user.color || '#4f46e5';
+          var user = peer.user && typeof peer.user === 'object' ? peer.user : {};
+          var color = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(user.color || '')) ? String(user.color) : '#4f46e5';
+          var name = user.name || 'Guest';
           var chip = document.createElement('span');
           chip.className = 'aurora-collab-chip';
           chip.style.background = color;
           chip.style.color = ink(color);
-          chip.textContent = peer.user.name || 'Guest';
+          chip.textContent = name;
           status.appendChild(chip);
-          if (peer.offset == null) return;
+          if (typeof peer.offset !== 'number' || !isFinite(peer.offset)) return;
           var r = rangeAtOffset(ed.editable, peer.offset);
           if (!r) return;
           var rect = r.getBoundingClientRect(), box = ed.editable.getBoundingClientRect();
@@ -22978,7 +22995,7 @@
           caret.style.background = color;
           var label = document.createElement('span');
           label.className = 'aurora-collab-caret-label';
-          label.textContent = peer.user.name || 'Guest';
+          label.textContent = name;
           label.style.background = color;
           label.style.color = ink(color);
           caret.appendChild(label);
@@ -23335,20 +23352,7 @@
         }).slice(0, cfg.max);
       }
 
-      // The "/" must start the line or follow a space, so a URL or a fraction such as 1/2 does not open the menu.
-      function currentQuery() {
-        var sel = ed._currentRange();
-        if (!sel || !sel.collapsed) return null;
-        var node = sel.startContainer;
-        if (node.nodeType !== 3) return null;
-        var before = node.data.slice(0, sel.startOffset);
-        var idx = before.lastIndexOf(cfg.trigger);
-        if (idx < 0) return null;
-        if (idx > 0 && !/\s/.test(before.charAt(idx - 1))) return null;
-        var q = before.slice(idx + cfg.trigger.length);
-        if (/\s/.test(q)) return null;
-        return { node: node, start: idx, end: sel.startOffset, query: q };
-      }
+      function currentQuery() { return AuroraDocs.triggerQuery(ed, cfg.trigger); }
 
       function positionPopup() {
         var r = anchorRange && anchorRange.getBoundingClientRect ? anchorRange.getBoundingClientRect() : null;

@@ -1111,7 +1111,7 @@
         ]
       },
       "brotli9": {
-        "ceiling": 101.6,
+        "ceiling": 102.1,
         "floor": 1,
         "history": [
           {
@@ -1412,6 +1412,12 @@
             "ceiling": 101.6,
             "measured": 100.6,
             "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 102.1,
+            "measured": 100.69,
+            "reason": "shared triggerQuery helper in the core and its API row"
           }
         ]
       }
@@ -1419,7 +1425,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 108.7,
+        "ceiling": 109.2,
         "floor": 1,
         "history": [
           {
@@ -1744,6 +1750,12 @@
             "ceiling": 108.7,
             "measured": 107.7,
             "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 109.2,
+            "measured": 107.81,
+            "reason": "shared triggerQuery helper in the core and its API row"
           }
         ]
       },
@@ -5759,7 +5771,7 @@
         ]
       },
       "brotli": {
-        "ceiling": 159.1,
+        "ceiling": 159.5,
         "floor": 1,
         "history": [
           {
@@ -6126,11 +6138,17 @@
             "ceiling": 159.1,
             "measured": 157.2,
             "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 159.5,
+            "measured": 158.12,
+            "reason": "shared triggerQuery helper in the core and its API row"
           }
         ]
       },
       "raw": {
-        "ceiling": 721.3,
+        "ceiling": 722.2,
         "floor": 2,
         "history": [
           {
@@ -6731,11 +6749,17 @@
             "ceiling": 721.3,
             "measured": 718.4,
             "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 722.2,
+            "measured": 719.72,
+            "reason": "shared triggerQuery helper in the core and its API row"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 174.1,
+        "ceiling": 174.6,
         "floor": 1,
         "history": [
           {
@@ -7120,6 +7144,12 @@
             "ceiling": 174.1,
             "measured": 172.2,
             "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 174.6,
+            "measured": 173.22,
+            "reason": "shared triggerQuery helper in the core and its API row"
           }
         ]
       }
@@ -7917,7 +7947,7 @@
         ]
       },
       "raw": {
-        "ceiling": 721.2,
+        "ceiling": 722.2,
         "floor": 2,
         "history": [
           {
@@ -8536,6 +8566,12 @@
             "ceiling": 721.2,
             "measured": 718.3,
             "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 722.2,
+            "measured": 719.67,
+            "reason": "shared triggerQuery helper in the core and its API row"
           }
         ]
       },
@@ -9728,7 +9764,7 @@
         ]
       },
       "raw": {
-        "ceiling": 687.7,
+        "ceiling": 688.6,
         "floor": 2,
         "history": [
           {
@@ -10353,11 +10389,17 @@
             "ceiling": 687.7,
             "measured": 684.8,
             "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 688.6,
+            "measured": 686.13,
+            "reason": "shared triggerQuery helper in the core and its API row"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 167.2,
+        "ceiling": 167.7,
         "floor": 1,
         "history": [
           {
@@ -10754,6 +10796,12 @@
             "ceiling": 167.2,
             "measured": 165.3,
             "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+          },
+          {
+            "date": "2026-12-25",
+            "ceiling": 167.7,
+            "measured": 166.35,
+            "reason": "shared triggerQuery helper in the core and its API row"
           }
         ]
       }
@@ -14774,7 +14822,7 @@
       },
       "maxFiles": 2,
       "wire": {
-        "ceiling": 133.4,
+        "ceiling": 133.7,
         "floor": 0.1,
         "history": [
           {
@@ -14974,6 +15022,12 @@
             "ceiling": 133.4,
             "measured": 132.4,
             "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 133.7,
+            "measured": 133.32,
+            "reason": "context menu link scheme guard"
           }
         ]
       }
@@ -16129,7 +16183,7 @@
       },
       "api.html": {
         "htmlKB": {
-          "ceiling": 148,
+          "ceiling": 148.5,
           "floor": 0.5,
           "history": [
             {
@@ -16515,13 +16569,19 @@
               "ceiling": 148,
               "measured": 147.29,
               "reason": "the core helpers section on the generated API page"
+            },
+            {
+              "date": "2026-12-25",
+              "ceiling": 148.5,
+              "measured": 147.55,
+              "reason": "shared triggerQuery helper in the core and its API row"
             }
           ]
         }
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 262.8,
+          "ceiling": 263.3,
           "floor": 0.5,
           "history": [
             {
@@ -17183,6 +17243,12 @@
               "ceiling": 262.8,
               "measured": 261.4,
               "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
+            },
+            {
+              "date": "2026-12-25",
+              "ceiling": 263.3,
+              "measured": 262.4,
+              "reason": "two new focused tests, document-index and size-tools"
             }
           ]
         }
@@ -19232,7 +19298,7 @@
       },
       "security.html": {
         "htmlKB": {
-          "ceiling": 13,
+          "ceiling": 14.5,
           "floor": 0.5,
           "history": [
             {
@@ -19270,6 +19336,18 @@
               "ceiling": 13,
               "measured": 12.5,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-26",
+              "ceiling": 14,
+              "measured": 13.53,
+              "reason": "security notes document the save-php gate and client hardening"
+            },
+            {
+              "date": "2026-12-26",
+              "ceiling": 14.5,
+              "measured": 13.53,
+              "reason": "security notes document the save-php gate and client hardening"
             }
           ]
         }
@@ -20822,10 +20900,10 @@
   },
   "requestOverheadBytes": 300,
   "duplicates": {
-    "maxTotalBytes": 33000,
+    "maxTotalBytes": 33500,
     "maxRunTokens": 90,
     "maxPairBytes": 300,
-    "$comment": "Total shared bytes between any two files. Raised from 15500 B to 18500 B for the three CMS plugins, which share panel and dialog scaffolding. The eight CMS follow-up plugins repeated that pattern, which first needed 36500 B; the `content-index` module now holds the index loading, validation, element, search and single-select picker code they shared, so the cap is back to 28000 B and the original 90-token run. The CMS follow-ups then copied the escaping helper, the index row read and the index fetch, which took the total to 29000 B. The core now exposes one `escapeText`, `content-index` one `rows`, and link-check reads the index through `content-index.load`, so those copies are gone and the total is back under 28000 B. The remaining shared bytes are small generic dialog runs across the older plugin set, not the repeated page-index code. The twelve authoring plugins repeat the escaping helper and the labelled-dialog scaffolding, which took the total to 41000 B and the longest run to 100 tokens. The plugins now call one kit instead: `AuroraDocs.dialog` holds `escape`, `field`, `input`, `checkbox`, `option`, `select`, `button` and `foot` beside the dialogs that use them, and `AuroraDocs.fetchJson` holds the JSON read the dialog plugins shared. Those copies are gone, so the cap is back to 28000 B and the 90-token run. The four new plugins (dictation, data table, image annotation and audio note) and the five plugin improvement patches add small generic dialog and registration runs, taking the total to 32000 B while the longest run stays under 90 tokens and the largest pair stays under 300 B. The plugin follow-up batch adds short theme-fallback and dialog runs across the edited plugins, taking the shared total to 32354 B while the longest run stays under 90 tokens and the largest pair stays under 300 B, so the total moves to 33000 B."
+    "$comment": "Total shared bytes between any two files. Raised from 15500 B to 18500 B for the three CMS plugins, which share panel and dialog scaffolding. The eight CMS follow-up plugins repeated that pattern, which first needed 36500 B; the `content-index` module now holds the index loading, validation, element, search and single-select picker code they shared, so the cap is back to 28000 B and the original 90-token run. The CMS follow-ups then copied the escaping helper, the index row read and the index fetch, which took the total to 29000 B. The core now exposes one `escapeText`, `content-index` one `rows`, and link-check reads the index through `content-index.load`, so those copies are gone and the total is back under 28000 B. The remaining shared bytes are small generic dialog runs across the older plugin set, not the repeated page-index code. The twelve authoring plugins repeat the escaping helper and the labelled-dialog scaffolding, which took the total to 41000 B and the longest run to 100 tokens. The plugins now call one kit instead: `AuroraDocs.dialog` holds `escape`, `field`, `input`, `checkbox`, `option`, `select`, `button` and `foot` beside the dialogs that use them, and `AuroraDocs.fetchJson` holds the JSON read the dialog plugins shared. Those copies are gone, so the cap is back to 28000 B and the 90-token run. The four new plugins (dictation, data table, image annotation and audio note) and the five plugin improvement patches add small generic dialog and registration runs, taking the total to 32000 B while the longest run stays under 90 tokens and the largest pair stays under 300 B. The plugin follow-up batch adds short theme-fallback and dialog runs across the edited plugins, taking the shared total to 32354 B while the longest run stays under 90 tokens and the largest pair stays under 300 B, so the total moves to 33000 B. The shared trigger query and lowercase term matching add short runs across mention, slash, glossary and document-index, taking the total to 33116 B, so the cap moves to 33500 B."
   },
   "runtime": {
     "startupMaxRequests": 110,

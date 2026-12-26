@@ -132,13 +132,13 @@
       "contentFiles": [],
       "source": {
         "name": "mention/aurora-mention.js",
-        "bytes": 8061,
-        "sha256": "461c8c6dc18b4462bd9fc1e6476da22a4d5c9ff93c37b8800bb95ba82a8cf1b5"
+        "bytes": 7452,
+        "sha256": "3093df3ba9858185b0b1fd0daf41bf4388d53c32b2f2cb72f8548bf40da7c1c3"
       },
       "min": {
         "name": "mention/aurora-mention.min.js",
-        "bytes": 3956,
-        "sha256": "2a5aa97d4b93404c336c371abf1ec65605d8b0331b0c2f281715a9ab75d2d0d8"
+        "bytes": 3667,
+        "sha256": "107d1e4c91d83ce271478a2d6d4491cf799c2fd3282df9bd08e820f8c13f423c"
       }
     },
     {
@@ -569,13 +569,13 @@
       "contentFiles": [],
       "source": {
         "name": "collab/aurora-collab.js",
-        "bytes": 25550,
-        "sha256": "785d9fc03d8c783d90df068df03db5c0c795c006735c8e853a7dbb576d64c19d"
+        "bytes": 25757,
+        "sha256": "c0c137df3a8a3ae1d9d8672605dca727c2725697b849590e588dd504f00d4086"
       },
       "min": {
         "name": "collab/aurora-collab.min.js",
-        "bytes": 11384,
-        "sha256": "c69fc0af5bbc2989d684a832585b24ae119db22e7262b5a396195abc1aa4e3d3"
+        "bytes": 11518,
+        "sha256": "1d7dc5e5b916eed4265988280fa8db5459e660893e3e4f7eb7374f1c0ac54e5c"
       }
     },
     {
@@ -588,13 +588,13 @@
       "contentFiles": [],
       "source": {
         "name": "slash/aurora-slash.js",
-        "bytes": 12776,
-        "sha256": "e02da82135be161e3c39c47a596f779eeab22530f5dbd114bd035946b75854de"
+        "bytes": 12147,
+        "sha256": "595d17f48b4812c22a34726705a014004d1d966f0de6d477ab8f73cd278ca345"
       },
       "min": {
         "name": "slash/aurora-slash.min.js",
-        "bytes": 6765,
-        "sha256": "2d6a9e001893524c1fda24435b4cc6398d55fcfaee372b292bb8026b173bbc4e"
+        "bytes": 6462,
+        "sha256": "5a835ba16ea11b19c84157c48b0b65f5c9d06d7259bd1b9fad4aff6607c9fcf8"
       }
     },
     {

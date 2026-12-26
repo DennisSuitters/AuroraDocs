@@ -9725,7 +9725,14 @@
     } else if (tag === 'A' && !fnLink) {
       items.push({ title: 'linkTools' });
       items.push({ label: this.t('editLink') || this.t('link'), shortcut: this._cmdShortcut('link'), run: function () { this.openModal('link', { target: media }); } });
-      items.push({ label: this.t('openLink'), run: function () { window.open(media.getAttribute('href'), '_blank', 'noopener'); } });
+      items.push({ label: this.t('openLink'), run: function () {
+        // Re-check the scheme here: a plugin or host may have changed the href after the last sanitise.
+        var raw = media.getAttribute('href');
+        var href = raw ? String(raw).replace(/[\u0000-\u001F\u007F\s]+/g, '') : '';
+        var scheme = /^([a-z][a-z0-9+.-]*):/i.exec(href);
+        if (!href || (scheme && !/^(https?|mailto|tel|sms)$/i.test(scheme[1]))) return;
+        window.open(raw, '_blank', 'noopener');
+      } });
       items.push({ label: this.t('unlink'), run: function () { unwrapEl(media); } });
     } else if (tag === 'VIDEO' || tag === 'AUDIO') {
       var kind = tag === 'VIDEO' ? 'video' : 'audio';
@@ -13935,6 +13942,26 @@
 
   function escapeText(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
+  /**
+   * Finds `trigger` before the caret in its text node. Returns `{ node, start, end, query }` where
+   * `query` is the text after the trigger, or null when the trigger is missing, inside a word, or
+   * followed by whitespace.
+   */
+  function triggerQuery(ed, trigger) {
+    if (!trigger) return null;
+    var sel = ed._currentRange();
+    if (!sel || !sel.collapsed) return null;
+    var node = sel.startContainer;
+    if (node.nodeType !== 3) return null;
+    var before = node.data.slice(0, sel.startOffset);
+    var idx = before.lastIndexOf(trigger);
+    if (idx < 0) return null;
+    var q = before.slice(idx + trigger.length);
+    if (/\s/.test(q)) return null;
+    if (idx > 0 && !/\s/.test(before.charAt(idx - 1))) return null;
+    return { node: node, start: idx, end: sel.startOffset, query: q };
+  }
+
   var chunkLoads = {};
   var CHUNK_TIMEOUT_MS = 15000;
 
@@ -14795,6 +14822,7 @@
 
   AuroraDocs.escapeText = escapeText;
   AuroraDocs.loadChunk = loadChunk;
+  AuroraDocs.triggerQuery = triggerQuery;
   AuroraDocs.EXTRA_FEATURES = EXTRA_FEATURES;
 })(window.AuroraDocs);
 

@@ -2100,6 +2100,8 @@ export interface AuroraDocsStatic {
   escapeText(value: any): string;
   /** Loads one lazy plugin chunk once and resolves the global it registers; failed or timed-out loads can retry. */
   loadChunk(url: string, globalName: string, timeout?: number): Promise<any>;
+  /** Finds `trigger` before the caret in its text node; returns the span and query after it, or null. */
+  triggerQuery(editor: AuroraDocs, trigger: string): { node: Text; start: number; end: number; query: string } | null;
   /** Walks a subtree for text; options: `range`, `skip`, `stop`, `text`, `br` and `block`. Returns false when `stop` ended the walk early. */
   walkText(root: Node, opts?: {
     range?: Range | null;

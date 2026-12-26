@@ -2591,7 +2591,14 @@
     } else if (tag === 'A' && !fnLink) {
       items.push({ title: 'linkTools' });
       items.push({ label: this.t('editLink') || this.t('link'), shortcut: this._cmdShortcut('link'), run: function () { this.openModal('link', { target: media }); } });
-      items.push({ label: this.t('openLink'), run: function () { window.open(media.getAttribute('href'), '_blank', 'noopener'); } });
+      items.push({ label: this.t('openLink'), run: function () {
+        // Re-check the scheme here: a plugin or host may have changed the href after the last sanitise.
+        var raw = media.getAttribute('href');
+        var href = raw ? String(raw).replace(/[\u0000-\u001F\u007F\s]+/g, '') : '';
+        var scheme = /^([a-z][a-z0-9+.-]*):/i.exec(href);
+        if (!href || (scheme && !/^(https?|mailto|tel|sms)$/i.test(scheme[1]))) return;
+        window.open(raw, '_blank', 'noopener');
+      } });
       items.push({ label: this.t('unlink'), run: function () { unwrapEl(media); } });
     } else if (tag === 'VIDEO' || tag === 'AUDIO') {
       var kind = tag === 'VIDEO' ? 'video' : 'audio';
