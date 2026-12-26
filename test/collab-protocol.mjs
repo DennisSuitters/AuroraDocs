@@ -92,46 +92,47 @@ async function waitFor(checkFn, label) {
 }
 
 /** Encodes one masked (or deliberately malformed) client-to-server WebSocket frame. */
-function clientFrame(opcode, payload, options = {}) {
-  const data = Buffer.isBuffer(payload) ? payload : Buffer.from(String(payload || ''), 'utf8');
-  const fin = options.fin === false ? 0 : 0x80;
+function clientFrame(opcode, payload = '', options = {}) {
+  const data = Buffer.isBuffer(payload) ? payload : Buffer.from(String(payload), 'utf8');
+  const length = options.declaredLength ?? data.length;
   const masked = options.mask !== false;
-  const b0 = fin | (options.rsv ? 0x40 : 0) | opcode;
-  const declared = options.declaredLength !== undefined ? options.declaredLength : data.length;
-  let header;
-  if (declared < 126) {
-    header = Buffer.from([b0, (masked ? 0x80 : 0) | declared]);
-  } else if (declared < 65536) {
-    header = Buffer.alloc(4);
-    header[0] = b0;
-    header[1] = (masked ? 0x80 : 0) | 126;
-    header.writeUInt16BE(declared, 2);
+  const headerBytes = length < 126 ? 2 : length < 65536 ? 4 : 10;
+  const frame = Buffer.alloc(headerBytes + (masked ? 4 : 0) + data.length);
+  frame[0] = (options.fin === false ? 0 : 0x80) | (options.rsv ? 0x40 : 0) | opcode;
+  const maskBit = masked ? 0x80 : 0;
+  if (headerBytes === 2) {
+    frame[1] = maskBit | length;
+  } else if (headerBytes === 4) {
+    frame[1] = maskBit | 126;
+    frame.writeUInt16BE(length, 2);
   } else {
-    header = Buffer.alloc(10);
-    header[0] = b0;
-    header[1] = (masked ? 0x80 : 0) | 127;
-    header.writeUInt32BE(Math.floor(declared / 0x100000000), 2);
-    header.writeUInt32BE(declared % 0x100000000, 6);
+    frame[1] = maskBit | 127;
+    frame.writeUInt32BE(Math.floor(length / 0x100000000), 2);
+    frame.writeUInt32BE(length % 0x100000000, 6);
   }
-  if (!masked) return Buffer.concat([header, data]);
-  const mask = Buffer.from([0x12, 0x34, 0x56, 0x78]);
-  const out = Buffer.alloc(data.length);
-  for (let i = 0; i < data.length; i++) out[i] = data[i] ^ mask[i % 4];
-  return Buffer.concat([header, mask, out]);
+  if (!masked) {
+    data.copy(frame, headerBytes);
+    return frame;
+  }
+  frame.set([0x12, 0x34, 0x56, 0x78], headerBytes);
+  data.copy(frame, headerBytes + 4);
+  for (let i = headerBytes + 4; i < frame.length; i++) {
+    frame[i] ^= frame[headerBytes + ((i - headerBytes - 4) % 4)];
+  }
+  return frame;
 }
 
 /** Opens a raw WebSocket connection, so tests can write arbitrary wire frames. */
 function rawWebSocket(port, options = {}) {
   return new Promise((resolve, reject) => {
     const socket = net.connect(port, '127.0.0.1');
-    const key = 'MDEyMzQ1Njc4OWFiY2RlZg==';
     const lines = [
       'GET /?room=' + encodeURIComponent(options.room || 'raw-room') + ' HTTP/1.1',
       'Host: 127.0.0.1:' + port,
       'Upgrade: websocket',
       'Connection: Upgrade',
       'Sec-WebSocket-Version: 13',
-      'Sec-WebSocket-Key: ' + key,
+      'Sec-WebSocket-Key: MDEyMzQ1Njc4OWFiY2RlZg==',
       'Origin: ' + (options.origin || 'http://127.0.0.1:' + port)
     ];
     if (options.protocol) lines.push('Sec-WebSocket-Protocol: ' + options.protocol);
@@ -139,25 +140,22 @@ function rawWebSocket(port, options = {}) {
     let handshake = false;
     let closeCode = null;
     let closeReason = '';
-    const messages = [];
+    const messages = [], pongs = [];
     const api = {
-      socket, messages,
+      messages, pongs,
       send: (frame) => socket.write(frame),
       close: () => socket.destroy(),
-      closed: null
+      closed: new Promise((resolveClosed) => {
+        socket.on('close', () => resolveClosed({ code: closeCode, reason: closeReason }));
+      })
     };
-    api.closed = new Promise((resolveClosed) => {
-      socket.on('close', () => resolveClosed({ code: closeCode, reason: closeReason }));
-    });
     const timer = setTimeout(() => {
       if (!handshake) { socket.destroy(); reject(new Error('raw WebSocket handshake timed out')); }
     }, 3000);
     function drainFrames() {
       while (buffer.length >= 2) {
-        const b0 = buffer[0];
-        const b1 = buffer[1];
-        const opcode = b0 & 0x0f;
-        let len = b1 & 0x7f;
+        const opcode = buffer[0] & 0x0f;
+        let len = buffer[1] & 0x7f;
         let offset = 2;
         if (len === 126) {
           if (buffer.length < 4) return;
@@ -176,6 +174,8 @@ function rawWebSocket(port, options = {}) {
           closeReason = payload.length > 2 ? payload.subarray(2).toString('utf8') : '';
         } else if (opcode === 0x1) {
           messages.push(payload.toString('utf8'));
+        } else if (opcode === 0xA) {
+          pongs.push(payload.toString('utf8'));
         }
       }
     }
@@ -206,9 +206,10 @@ function rawWebSocket(port, options = {}) {
 async function rawCloseResult(port, options, frames) {
   const ws = await rawWebSocket(port, options);
   for (const frame of frames) ws.send(frame);
-  const result = await Promise.race([ws.closed, sleep(2000).then(() => null)]);
-  if (!result) { ws.close(); return { timeout: true, code: null, reason: '' }; }
-  return result;
+  return Promise.race([
+    ws.closed,
+    sleep(1500).then(() => { ws.close(); return { code: null, reason: '' }; })
+  ]);
 }
 
 let browser = null;
@@ -527,10 +528,12 @@ try {
       user: { name: 'Fragment', color: '#123456' }, offset: 2 });
     const cut = Math.floor(full.length / 2);
     fragSender.send(clientFrame(0x1, full.slice(0, cut), { fin: false }));
-    await sleep(160);
+    // A ping after the first fragment is answered only after the relay has processed it.
+    fragSender.send(clientFrame(0x9, 'sync'));
+    await waitFor(() => fragSender.pongs.length > 0, 'ping response');
     const beforeFinish = fragPeer.messages.length;
     fragSender.send(clientFrame(0x0, full.slice(cut), { fin: true }));
-    for (let i = 0; i < 80 && fragPeer.messages.length === 0; i++) await sleep(25);
+    await waitFor(() => fragPeer.messages.length > 0, 'fragmented message');
     rawFragmented = { beforeFinish, messages: fragPeer.messages.slice(), expected: full };
   } catch (err) {
     rawFragmented = { error: String(err) };
