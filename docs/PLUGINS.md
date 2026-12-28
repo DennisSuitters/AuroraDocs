@@ -242,7 +242,8 @@ the two disagree, so half a removal cannot ship.
 ## What the package ships
 
 `npm pack` includes `plugins/` — sources, minified twins, content folders, the skeleton and the
-schema. It excludes the generated `index.html` demo pages: they describe the site, not the library.
+schema — and the mirrored minified plugins under `dist/plugins/`. It excludes the generated
+`index.html` demo pages: they describe the site, not the library.
 
 Each plugin is importable by its name as well as by its path:
 
@@ -256,7 +257,7 @@ hand edit of `package.json`. `test/package-install.mjs` still installs the tarba
 and resolves every subpath, so a folder rename fails the suite instead of a reader's page.
 
 A plugin file is a **script**, not a module: it registers itself on the `window.AuroraDocs` global at
-load time and exports nothing. The package declares `sideEffects` for `dist/*`, `plugins/**/*`, `sw/*`
+load time and exports nothing. The package declares `sideEffects` for `dist/**/*`, `plugins/**/*`, `sw/*`
 and `sanitizer/*` so a bundler keeps a bare import rather than tree-shaking it away. The glob has to
 reach two levels down — `plugins/*` stops at a slash, and a plugin file is
 `plugins/<name>/aurora-<name>.js`, so it would cover none of them:

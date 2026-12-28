@@ -9,7 +9,7 @@
   "types": "index.d.ts",
   "style": "dist/auroradocs.min.css",
   "sideEffects": [
-    "dist/*",
+    "dist/**/*",
     "plugins/**/*",
     "sw/*",
     "sanitizer/*"

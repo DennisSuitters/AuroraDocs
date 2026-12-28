@@ -16,8 +16,14 @@ const check = (name, pass, detail) => {
   console.log((pass ? 'PASS ' : 'FAIL ') + name + (detail ? '  ' + detail : ''));
 };
 
-const files = fs.readdirSync(DIST).filter((f) => fs.statSync(path.join(DIST, f)).isFile());
-const digest = () => files.sort().map((f) => crypto.createHash('sha256')
+const filesUnder = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+  const full = path.join(dir, entry.name);
+  return entry.isDirectory()
+    ? filesUnder(full)
+    : [path.relative(DIST, full).split(path.sep).join('/')];
+});
+const files = filesUnder(DIST);
+const digest = () => files.slice().sort().map((f) => crypto.createHash('sha256')
   .update(fs.readFileSync(path.join(DIST, f))).digest('hex')).join('');
 
 const problems = [];
