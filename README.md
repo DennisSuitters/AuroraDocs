@@ -614,7 +614,7 @@ npm run release -- 1.1.0             # bump, rebuild dist/, run the packaging ch
 npm test
 ```
 
-The helper updates `package.json`, `package-lock.json`, `js/auroradocs.js`, `README.md` and
+The helper updates `package.json`, `package-lock.json`, `VERSION`, `js/auroradocs.js`, `README.md` and
 `CHANGELOG.md`, then rebuilds and verifies. It never commits, tags or publishes.
 
 `.github/workflows/release.yml` publishes on a `v*` tag with npm provenance; the tag must match

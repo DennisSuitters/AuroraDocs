@@ -22,8 +22,10 @@ try {
   out = 'EXIT ' + err.status + ' ' + String(err.stdout || '') + String(err.stderr || '');
 }
 check('the dry run succeeds', /dry run/.test(out) && !/^EXIT/.test(out), out.split('\n')[0]);
+const planned = out.split('\n').map((line) => line.trim());
 check('the dry run names every version location',
-  ['package.json', 'package-lock.json', 'js/auroradocs.js', 'README.md', 'CHANGELOG.md'].every(f => out.includes(f)));
+  ['package.json:', 'package-lock.json:', 'VERSION:', 'js/auroradocs.js:', 'README.md:', 'CHANGELOG.md:']
+    .every((prefix) => planned.some((line) => line.startsWith(prefix))), out);
 check('the dry run plans a rebuild', /rebuild/i.test(out) && out.includes('dist/'));
 check('the dry run writes nothing', fs.readFileSync(pkgPath, 'utf8') === before);
 

@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to AuroraDocs. The version number is in `package.json` and `AuroraDocs.VERSION`.
+All notable changes to AuroraDocs. The version number is in `package.json`, `VERSION` and `AuroraDocs.VERSION`.
 
 ## 1.0.0 (2026-12-18)
 

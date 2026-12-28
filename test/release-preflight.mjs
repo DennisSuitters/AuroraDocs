@@ -34,6 +34,7 @@ check('the version checked is package.json\'s', report.version === pkg.version &
 check('every result has a level and a name', report.results.every((r) => ['pass', 'warn', 'fail'].includes(r.level) && r.name));
 check('the tarball check ran', report.results.some((r) => r.name === 'the tarball has the files a user needs'));
 check('the version checks ran', report.results.some((r) => r.name === 'package-lock.json agrees')
+  && report.results.some((r) => r.name === 'VERSION agrees')
   && report.results.some((r) => r.name === 'the built core carries the version')
   && report.results.some((r) => r.name === 'CHANGELOG.md has a section for this version'));
 
@@ -41,7 +42,7 @@ const bad = run(['--version', '9.9.9', '--json']);
 const badReport = JSON.parse(bad.out);
 check('an unknown version fails', bad.code === 1, badReport.failures + ' failure(s)');
 const failed = badReport.results.filter((r) => r.level === 'fail').map((r) => r.name);
-for (const name of ['package-lock.json agrees', 'the built core carries the version', 'README.md agrees',
+for (const name of ['package-lock.json agrees', 'VERSION agrees', 'the built core carries the version', 'README.md agrees',
   'CHANGELOG.md has a section for this version']) {
   check('it reports: ' + name, failed.includes(name));
 }

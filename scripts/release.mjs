@@ -18,6 +18,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkgPath = path.join(ROOT, 'package.json');
 const lockPath = path.join(ROOT, 'package-lock.json');
 const corePath = path.join(ROOT, 'js', 'auroradocs.js');
+const versionPath = path.join(ROOT, 'VERSION');
 const readmePath = path.join(ROOT, 'README.md');
 const changelogPath = path.join(ROOT, 'CHANGELOG.md');
 
@@ -46,6 +47,7 @@ if (cmp(version, old) <= 0) {
 const plan = [
   { file: 'package.json', what: '"version": "' + old + '" -> "' + version + '"' },
   { file: 'package-lock.json', what: 'root and packages[""] versions' },
+  { file: 'VERSION', what: '"' + old + '" -> "' + version + '"' },
   { file: 'js/auroradocs.js', what: 'header line and VERSION' },
   { file: 'README.md', what: 'the "Version X." line' },
   { file: 'CHANGELOG.md', what: 'a "## ' + version + ' (unreleased)" heading' },
@@ -76,6 +78,9 @@ const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
 lock.version = version;
 if (lock.packages && lock.packages['']) lock.packages[''].version = version;
 fs.writeFileSync(lockPath, JSON.stringify(lock, null, 2) + '\n');
+
+// VERSION: the plain version file at the project root.
+fs.writeFileSync(versionPath, version + '\n');
 
 // js/auroradocs.js: the banner and the constant
 let core = fs.readFileSync(corePath, 'utf8');
