@@ -17,6 +17,7 @@ const closeTypeScript = () => {
   typeScriptApi.close();
   typeScriptApi = null;
 };
+process.on('exit', closeTypeScript);
 let ok = 0, total = 0;
 const check = (name, pass, detail) => {
   total++; if (pass) ok++;
@@ -27,7 +28,6 @@ const manifest = path.join(ROOT, 'vendor-integrity.json');
 check('the vendor manifest exists', fs.existsSync(manifest), manifest);
 if (!fs.existsSync(manifest)) {
   console.log(ok + '/' + total + ' vendor checks pass');
-  closeTypeScript();
   process.exit(1);
 }
 
@@ -517,5 +517,4 @@ check('the toast package declarations cover every toast API AuroraDocs types use
   declarationGaps.length === 0, summarize(declarationGaps));
 
 console.log(ok + '/' + total + ' vendor checks pass');
-closeTypeScript();
 process.exit(ok === total ? 0 : 1);

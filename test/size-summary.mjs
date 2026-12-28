@@ -59,7 +59,8 @@ check('the summary includes the reference configurations',
   data.rows.some((r) => r.surface === 'config: core') && data.rows.some((r) => r.surface === 'config: common'));
 check('every row carries bytes, wire bytes and a delta field',
   data.rows.every((r) => r.brotli > 0 && r.wire >= r.brotli && 'change' in r));
-check('the environment names the minifier and platform', /esbuild/.test(data.environment.minifier) && /-/.test(data.environment.platform));
+check('the environment names both minifiers and platform', /esbuild/.test(data.environment.minifier)
+  && /terser/.test(data.environment.minifier) && /-/.test(data.environment.platform));
 check('the summary reports the schema it compared with', data.schemaVersion === 1, String(data.schemaVersion));
 
 // The snapshot is an optimisation, not a different report: a live measurement must agree with it.

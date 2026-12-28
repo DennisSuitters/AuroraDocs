@@ -34,12 +34,19 @@ jobs:
           persist-credentials: false
           fetch-depth: 0 # the scope decision compares against the base commit
       - name: Check out AuroraToasts
+        id: toasts
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ vars.AURORA_TOASTS_REPOSITORY || format('{0}/AuroraToasts', github.repository_owner) }}
           token: ${{ secrets.AURORA_TOASTS_TOKEN || github.token }}
           path: AuroraToasts
           persist-credentials: false
+      - name: Explain a missing AuroraToasts checkout
+        if: steps.toasts.outcome == 'failure'
+        run: |
+          echo "::error::Could not check out AuroraToasts. If this is a Dependabot pull request, store a read-only AURORA_TOASTS_TOKEN as a Dependabot secret under Settings → Secrets and variables → Dependabot, or make AuroraToasts public."
+          exit 1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
@@ -117,12 +124,19 @@ jobs:
         with:
           persist-credentials: false
       - name: Check out AuroraToasts
+        id: toasts
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ vars.AURORA_TOASTS_REPOSITORY || format('{0}/AuroraToasts', github.repository_owner) }}
           token: ${{ secrets.AURORA_TOASTS_TOKEN || github.token }}
           path: AuroraToasts
           persist-credentials: false
+      - name: Explain a missing AuroraToasts checkout
+        if: steps.toasts.outcome == 'failure'
+        run: |
+          echo "::error::Could not check out AuroraToasts. If this is a Dependabot pull request, store a read-only AURORA_TOASTS_TOKEN as a Dependabot secret under Settings → Secrets and variables → Dependabot, or make AuroraToasts public."
+          exit 1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
@@ -177,12 +191,19 @@ jobs:
         with:
           persist-credentials: false
       - name: Check out AuroraToasts
+        id: toasts
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ vars.AURORA_TOASTS_REPOSITORY || format('{0}/AuroraToasts', github.repository_owner) }}
           token: ${{ secrets.AURORA_TOASTS_TOKEN || github.token }}
           path: AuroraToasts
           persist-credentials: false
+      - name: Explain a missing AuroraToasts checkout
+        if: steps.toasts.outcome == 'failure'
+        run: |
+          echo "::error::Could not check out AuroraToasts. If this is a Dependabot pull request, store a read-only AURORA_TOASTS_TOKEN as a Dependabot secret under Settings → Secrets and variables → Dependabot, or make AuroraToasts public."
+          exit 1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
@@ -405,7 +426,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           stale=""
-          for workflow in size-latest.yml size-ratchet.yml; do
+          for workflow in cross-engine.yml size-latest.yml size-ratchet.yml action-pins.yml; do
             created=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?per_page=1" --jq '.workflow_runs[0].created_at' 2>/dev/null || true)
             if [ -z "$created" ] || [ "$created" = "null" ]; then
               stale="$stale

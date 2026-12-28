@@ -146,6 +146,25 @@ check('the suite runs the duration gate',
 check('finish checks that the scheduled workflows still run',
   (testsJobs.finish?.steps || []).some((step) => /A scheduled workflow has stopped running/.test(step.run || '')),
   testsJobs.finish ? 'checked' : 'no finish job');
+const scheduledNames = documents.filter(({ doc }) => asMap(doc, 'on')?.schedule)
+  .map(({ file }) => path.basename(file)).sort();
+const finishRun = (testsJobs.finish?.steps || []).map((step) => step.run || '').join('\n');
+const unmonitored = scheduledNames.filter((name) => !finishRun.includes(name));
+check('finish names every scheduled workflow in the staleness check',
+  scheduledNames.length > 0 && unmonitored.length === 0,
+  unmonitored.join(', ') || scheduledNames.join(', '));
+
+const actionPinsWorkflow = byFile['action-pins.yml'];
+const actionPinsJob = actionPinsWorkflow?.jobs?.pins;
+check('a scheduled workflow checks every pinned action against its tag',
+  Boolean(asMap(actionPinsWorkflow, 'on')?.schedule) && Boolean(actionPinsJob)
+    && (actionPinsJob.steps || []).some((step) => /scripts\/action-pins\.mjs/.test(step.run || '')),
+  actionPinsJob ? 'action-pins.yml' : 'missing action-pins.yml');
+const browserReviewJob = byFile['cross-engine.yml']?.jobs?.['browser-review'];
+check('a scheduled job reviews Playwright and browser versions',
+  Boolean(asMap(byFile['cross-engine.yml'], 'on')?.schedule) && Boolean(browserReviewJob)
+    && (browserReviewJob.steps || []).some((step) => /scripts\/browser-review\.mjs/.test(step.run || '')),
+  browserReviewJob ? 'cross-engine.yml browser-review' : 'missing browser-review job');
 
 // Two Node versions, two questions: a pinned gate and an informational newest-Node probe.
 const latestJobs = byFile['size-latest.yml']?.jobs || {};
@@ -174,7 +193,7 @@ check('release checks the tarball before publishing', packAt !== -1 && packAt < 
 
 // The weekly ratchet commits through create-pull-request. Every file `sizes:write` rewrites has to
 // be in `add-paths`, or the pull request's own `npm run check` fails on a file it never committed.
-const SIZE_OUTPUTS = ['size-budget.json', 'size-baseline.json', 'size-history.jsonl', 'CHANGELOG.md', 'docs/API.md', 'README.md'];
+const SIZE_OUTPUTS = ['size-budget.json', 'size-baseline.json', 'size-history.jsonl', 'CHANGELOG.md', 'docs/API.md', 'docs/FILES.md', 'README.md'];
 const ratchetCreator = Object.values(byFile['size-ratchet.yml']?.jobs || {})
   .flatMap((job) => job.steps || [])
   .find((step) => /peter-evans\/create-pull-request/.test(step.uses || ''));
@@ -209,6 +228,13 @@ for (const [file, ids] of Object.entries(toastJobs)) {
         && checkout.with?.token === '${{ secrets.AURORA_TOASTS_TOKEN || github.token }}'
         && env.AURORA_TOASTS === '${{ github.workspace }}/AuroraToasts',
       'missing the toast checkout, repository/token or AURORA_TOASTS');
+    const checkoutAt = checkout ? steps.indexOf(checkout) : -1;
+    const guard = checkoutAt >= 0 ? steps[checkoutAt + 1] : null;
+    check(file + ' job ' + id + ' explains a failed AuroraToasts checkout',
+      Boolean(checkout) && checkout.id === 'toasts' && checkout['continue-on-error'] === true
+        && guard && String(guard.if || '').includes("steps.toasts.outcome == 'failure'")
+        && /AURORA_TOASTS_TOKEN/.test(guard.run || '') && /Dependabot secret/.test(guard.run || ''),
+      'missing the guard that names the Dependabot secret');
   }
 }
 

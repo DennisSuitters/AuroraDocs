@@ -34,7 +34,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  ROOT, ENVIRONMENT, ARTIFACTS, artifactSizes, kb, pageFiles, pagePayload, pluginSizes, setPayload,
+  ROOT, ENVIRONMENT, ENVIRONMENT_KEYS, ARTIFACTS, artifactSizes, kb, pageFiles, pagePayload, pluginSizes, setPayload,
 } from './compressed-size.mjs';
 import { BASELINE_SCHEMA, BaselineError, baselineCoverage, readBaseline } from './size-baseline.mjs';
 import { leaveOneOut } from './core-cost.mjs';
@@ -316,9 +316,8 @@ for (const [name, rule] of Object.entries(budget.configs || {})) {
 
 // The measuring environment is part of the comparison: identical sources compressed by a different
 // Node or zlib produce different bytes, which is a re-baseline event rather than a regression.
-const environmentKeys = ['node', 'zlib', 'platform', 'minifier'];
 const environmentChanges = base?.environment
-  ? environmentKeys.filter((key) => base.environment[key] !== undefined
+  ? ENVIRONMENT_KEYS.filter((key) => base.environment[key] !== undefined
     && base.environment[key] !== ENVIRONMENT[key])
     .map((key) => key + ' ' + base.environment[key] + ' → ' + ENVIRONMENT[key])
   : [];

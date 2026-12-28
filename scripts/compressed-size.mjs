@@ -37,14 +37,28 @@ export const BROTLI9_OPTIONS = {
  * with the baseline means a Node upgrade asks for a deliberate re-measurement instead of reporting
  * a phantom size regression (or, worse, silently giving back budget headroom).
  */
-const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+const installedVersion = (name) => {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'node_modules', name, 'package.json'), 'utf8'));
+    return pkg.version || 'unknown';
+  } catch {
+    return 'unknown';
+  }
+};
+
+/** The installed JS and CSS minifier versions, shared by the baseline and the history rows. */
+export const TOOL_VERSIONS = {
+  esbuild: installedVersion('esbuild'),
+  terser: installedVersion('terser'),
+};
 
 /** The toolchain that produced the numbers, not just the language. */
 export const ENVIRONMENT = {
   node: process.versions.node,
   zlib: process.versions.zlib,
   platform: process.platform + '-' + process.arch,
-  minifier: 'esbuild ' + (pkg.devDependencies?.esbuild || 'unknown') + ' --minify',
+  minifier: 'esbuild ' + TOOL_VERSIONS.esbuild + ' --minify (CSS); terser '
+    + TOOL_VERSIONS.terser + ' (JS)',
   gzip: 'level 9',
   brotli: 'quality 11, generic mode',
 };

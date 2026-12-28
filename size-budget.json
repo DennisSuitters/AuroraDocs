@@ -19110,7 +19110,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 352.5,
+          "ceiling": 353.3,
           "floor": 0.5,
           "history": [
             {
@@ -19946,6 +19946,12 @@
               "ceiling": 352.5,
               "measured": 351.6,
               "reason": "AI disclosure section in CHANGELOG"
+            },
+            {
+              "date": "2026-12-28",
+              "ceiling": 353.3,
+              "measured": 352.72,
+              "reason": "the build and tests entry lists the dependency and CI health follow-ups"
             }
           ]
         }
@@ -20014,7 +20020,7 @@
       },
       "developing.html": {
         "htmlKB": {
-          "ceiling": 46.2,
+          "ceiling": 49,
           "floor": 0.5,
           "history": [
             {
@@ -20148,6 +20154,12 @@
               "ceiling": 46.2,
               "measured": 45.49,
               "reason": "the developer guide documents icon owners, mirror rules, demo flow coverage and focus return"
+            },
+            {
+              "date": "2026-12-28",
+              "ceiling": 49,
+              "measured": 48.44,
+              "reason": "the dependency upgrade checklist, Dependabot secret note and CI health notes in the developer guide"
             }
           ]
         }
@@ -21826,7 +21838,8 @@
     }
   },
   "time": {
-    "suiteMinutes": 25
+    "suiteMinutes": 30,
+    "$comment": "Raised from 25 minutes on 2026-12-28: the clean local Chromium run passed all 348 checks in 1506 seconds, just over 25 minutes, so 30 minutes leaves room for a loaded machine without hiding a hanging check."
   },
   "sw": {
     "cacheMaxMB": 2,

@@ -9,21 +9,22 @@
  *                                           say what would change, and write nothing
  *   node scripts/size-report.mjs --check    fail if documentation, budgets or baseline are stale
  *   node scripts/size-report.mjs --ratchet  lower a ceiling to measured size + its floor
- *   node scripts/size-report.mjs --raise <file> <gzip|brotli|raw|maxKB|wire> <ceilingKB> <reason>
+ *   node scripts/size-report.mjs --raise <file> <gzip|brotli|brotli9|raw|htmlKB|maxKB|wire> <ceilingKB> <reason>
  *                                           raise a ceiling (or a cap) deliberately; the reason is
  *                                           recorded in the budget history and the docs
  *
  * Everything is measured through scripts/compressed-size.mjs, so the report, the budget check and
  * the documentation check cannot use different compression settings. `--write` owns four places:
- * the generated block in docs/API.md, the size sentences in README.md and CHANGELOG.md, the
+ * the generated block in docs/FILES.md, the size sentences in README.md and CHANGELOG.md, the
  * committed baseline in size-baseline.json, and the history in size-history.jsonl.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import {
-  ROOT, ARTIFACTS, ENVIRONMENT, ENVIRONMENT_KEYS, artifactSizes, assetSizes, describe, kb, measure, pagePayload, pluginSizes, setPayload,
+  ROOT, ARTIFACTS, ENVIRONMENT, ENVIRONMENT_KEYS, TOOL_VERSIONS, artifactSizes, assetSizes, describe, kb, measure, pagePayload, pluginSizes, setPayload,
 } from './compressed-size.mjs';
+import { raiseRows } from './size-raises.mjs';
 import { leaveOneOut } from './core-cost.mjs';
 import { cssCosts } from './css-cost.mjs';
 import { checkStamp } from './build-stamp.mjs';
@@ -182,39 +183,6 @@ function budgetRow(file, kind, rule, measured) {
   ];
 }
 
-function budgetChangeRows(budget) {
-  const rows = [];
-  for (const [file, rule] of Object.entries(budget.artifacts)) {
-    for (const kind of ['gzip', 'brotli']) rows.push(...changesFor(file, kind, rule[kind]));
-  }
-  for (const [file, rule] of Object.entries(budget.pages || {})) {
-    for (const kind of ['gzip', 'brotli']) rows.push(...changesFor(file, kind, rule[kind]));
-  }
-  // A cap is one number, and its history is the only record that it moved. Without this the cap
-  // audit kept a reason that the documentation promised and never showed.
-  for (const { rule, label } of capRules(budget)) {
-    const history = rule.history || [];
-    for (let i = 1; i < history.length; i++) {
-      if (!(history[i].maxKB > history[i - 1].maxKB)) continue;
-      rows.push(['`' + label + '`', 'maxKB', history[i - 1].maxKB + ' KB', history[i].maxKB + ' KB',
-        history[i].date, history[i].reason]);
-    }
-  }
-  return rows;
-}
-
-function changesFor(file, kind, rule) {
-  const history = rule.history || [];
-  const rows = [];
-  for (let i = 1; i < history.length; i++) {
-    if (history[i].ceiling > history[i - 1].ceiling) {
-      rows.push(['`' + file + '`', kind, history[i - 1].ceiling + ' KB', history[i].ceiling + ' KB',
-        history[i].date, history[i].reason]);
-    }
-  }
-  return rows;
-}
-
 function pageRows(pages, budget) {
   return Object.entries(pages).map(([file, p]) => {
     const rule = budget.pages[file];
@@ -272,6 +240,8 @@ function historyRows(text) {
     .slice(-8)
     .map((line) => JSON.parse(line))
     .map((e) => [e.date, e.version || '—', e.environment?.node || '—',
+      e.environment?.esbuild && e.environment?.terser
+        ? e.environment.esbuild + ' / ' + e.environment.terser : '—',
       entry(e, 'dist/auroradocs.min.js'), entry(e, 'dist/auroradocs.lite.min.js'),
       entry(e, 'dist/auroradocs.full.min.js'), entry(e, 'dist/auroradocs.min.css'),
       e.pages?.['playground.html'] ? kb(e.pages['playground.html'].brotli) + ' KB' : '—',
@@ -280,7 +250,7 @@ function historyRows(text) {
 
 function docsBlock(snap, historyText) {
   const { sizes, plugins, pages, assets, core, css, budget, configs } = snap;
-  const changes = budgetChangeRows(budget);
+  const changes = raiseRows(budget);
   const history = historyRows(historyText ?? read(HISTORY));
   return [
     START,
@@ -303,15 +273,16 @@ function docsBlock(snap, historyText) {
     'page. Each ceiling carries a floor: a build passes only while it stays that far below the',
     'ceiling, so passing always leaves room for the next change. A ceiling only moves through',
     '`npm run sizes:ratchet` (down, to the measured size plus its floor, so the room the next change is',
-    'allowed is not given back) or `npm run sizes:raise` (up, with a reason),',
-    'which record the change in this table and in `CHANGELOG.md`. The plugin and package caps are in',
-    'the same file.',
+    'allowed is not given back) or `npm run sizes:raise` (up, with a reason). Every move and its reason',
+    'are kept in [size-budget.json](../size-budget.json); the compact table below lists every raised',
+    'ceiling and cap for every metric (raw, gzip, brotli, brotli9, wire, htmlKB and maxKB) as date',
+    'and from→to KB, one row per file and metric. The plugin and package caps are in the same file.',
     '',
     table(['File', 'Metric', 'Ceiling', 'Floor', 'Headroom', 'Since'], budgetRows(sizes, pages, configs, budget)),
     '',
     changes.length
-      ? 'Ceilings and caps raised since the budgets were introduced:\n\n'
-        + table(['File', 'Metric', 'From', 'To', 'Date', 'Reason'], changes)
+      ? 'Ceilings and caps raised since the budgets were introduced, every metric in one compact view (reasons are in `size-budget.json`):\n\n'
+        + table(['File', 'Metric', 'Raises (date from→to, KB)'], changes)
       : 'No ceiling or cap has been raised since the budgets were introduced.',
     '',
     '#### File caps',
@@ -388,9 +359,9 @@ function docsBlock(snap, historyText) {
     '### Size history',
     '',
     history.length
-      ? '`npm run sizes:write` appends a row when the shipped numbers change\n(`size-history.jsonl`), so slow growth is visible instead of remembered. Each row names the\nversion and commit that produced it, and the tarball it packed.\n\n'
-        + table(['Date', 'Version', 'Node', 'Core brotli', 'Lite brotli', 'Full brotli', 'CSS brotli', 'Playground brotli', 'Commit'], history)
-      : '`npm run sizes:write` appends a row to `size-history.jsonl` when the shipped\nnumbers change, so slow growth is visible instead of remembered.',
+      ? '`npm run sizes:write` appends a row when the shipped numbers or measurement environment\nchange (`size-history.jsonl`), so slow growth is visible instead of remembered. Each row names the\nversion, Node, esbuild and Terser versions, commit, and tarball it packed.\n\n'
+        + table(['Date', 'Version', 'Node', 'Minifiers (esbuild / terser)', 'Core brotli', 'Lite brotli', 'Full brotli', 'CSS brotli', 'Playground brotli', 'Commit'], history)
+      : '`npm run sizes:write` appends a row to `size-history.jsonl` when the shipped numbers or\nmeasurement environment change, so slow growth is visible instead of remembered.',
     '',
     '`npm run sizes:check` also compares `size-baseline.json`, a committed snapshot of these numbers',
     'taken in the recorded environment (Node ' + ENVIRONMENT.node + ', zlib ' + ENVIRONMENT.zlib + ', ' + ENVIRONMENT.platform + ', ' + ENVIRONMENT.minifier + '), so a different zlib build',
@@ -540,7 +511,7 @@ function currentBlock(apiText) {
 function withBlock(apiText, block) {
   const existing = currentBlock(apiText);
   if (existing === null) {
-    console.error('size-report: docs/API.md is missing ' + START + ' ... ' + END);
+    console.error('size-report: docs/FILES.md is missing ' + START + ' ... ' + END);
     process.exit(2);
   }
   return apiText.replace(existing, block);
@@ -765,7 +736,10 @@ function nextHistory(snap) {
   const compact = (m) => ({ gzip: m.gzip, brotli: m.brotli });
   const measured = {
     date: today(),
-    environment: { node: ENVIRONMENT.node, zlib: ENVIRONMENT.zlib },
+    environment: {
+      node: ENVIRONMENT.node, zlib: ENVIRONMENT.zlib,
+      esbuild: TOOL_VERSIONS.esbuild, terser: TOOL_VERSIONS.terser,
+    },
     artifacts: Object.fromEntries(ARTIFACTS.map((f) => [f, compact(snap.sizes[f])])),
     pages: Object.fromEntries(Object.entries(snap.pages).map(([f, p]) => [f, { gzip: p.gzip, brotli: p.brotli }])),
     plugins: {
@@ -781,7 +755,10 @@ function nextHistory(snap) {
   };
   const lines = current.split('\n').filter(Boolean);
   const last = lines.length ? JSON.parse(lines[lines.length - 1]) : null;
-  if (last && JSON.stringify(last.artifacts) === JSON.stringify(measured.artifacts)
+  const sameEnvironment = last?.environment
+    && ['node', 'zlib', 'esbuild', 'terser'].every((key) => last.environment[key] === measured.environment[key]);
+  if (last && sameEnvironment
+    && JSON.stringify(last.artifacts) === JSON.stringify(measured.artifacts)
     && JSON.stringify(last.pages) === JSON.stringify(measured.pages)
     && JSON.stringify(last.plugins) === JSON.stringify(measured.plugins)) {
     return { text: current, added: false, entry: last };
@@ -973,7 +950,7 @@ function raise() {
   const reason = reasonWords.join(' ').trim();
   if (metric === 'maxKB') return raiseCap(target, ceilingText, reason);
   const { budget, entry: ceilingEntry } = namedCeiling(target, metric,
-    'usage: npm run sizes:raise -- <file> <gzip|brotli|raw|maxKB|wire> <ceilingKB> <reason> [--force]\n'
+    'usage: npm run sizes:raise -- <file> <gzip|brotli|brotli9|raw|htmlKB|maxKB|wire> <ceilingKB> <reason> [--force]\n'
     + '  <file> is a key from size-budget.json (artifacts, pages, configs, sources or site), or a\n'
     + '  capped file with <maxKB> (index.d.ts and the `styles` and `icons` sections).');
   const { rule } = ceilingEntry;
@@ -1012,7 +989,7 @@ function lower() {
   const [target, metric, ceilingText, ...reasonWords] = args.slice(lowerAt + 1);
   const reason = reasonWords.join(' ').trim();
   const { budget, entry: ceilingEntry } = namedCeiling(target, metric,
-    'usage: npm run sizes:lower -- <file> <gzip|brotli|raw> <ceilingKB> <reason>');
+    'usage: npm run sizes:lower -- <file> <gzip|brotli|brotli9|raw|htmlKB|wire> <ceilingKB> <reason>');
   const ceiling = Number(ceilingText);
   const measuredKB = measuredKBOf(ceilingEntry);
   const problem = lowerProblem({ ceiling, current: ceilingEntry.rule.ceiling, measuredKB });

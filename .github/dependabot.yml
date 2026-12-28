@@ -19,5 +19,6 @@ updates:
     open-pull-requests-limit: 5
     ignore:
       # The suite installs browsers at this exact version in tests.yml, so a bump here would
-      # desynchronise the library from the browser the checks run in. Bump both by hand.
+      # desynchronise the library from the browser the checks run in. Bump both by hand; the weekly
+      # browser-review job in cross-engine.yml opens an issue when a newer release exists.
       - dependency-name: playwright-core

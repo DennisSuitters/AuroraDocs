@@ -45,6 +45,11 @@ check('files lists the runtime folders', Array.isArray(pkg.files)
   && ['dist/', 'css/', 'icons/', 'js/', 'lang/', 'plugins/'].every(f => pkg.files.includes(f)));
 check('the package does not ship the tests or demos',
   !pkg.files.some(f => /^(test|examples|index\.html)/.test(f)), pkg.files.join(' '));
+const rangedTools = Object.entries(pkg.devDependencies || {})
+  .filter(([, version]) => !/^\d+\.\d+\.\d+$/.test(version)).map(([name, version]) => name + ' ' + version);
+check('every development tool is pinned to an exact version',
+  Object.keys(pkg.devDependencies || {}).length > 0 && rangedTools.length === 0,
+  rangedTools.join(', ') || Object.keys(pkg.devDependencies || {}).length + ' tools');
 
 console.log(ok + '/' + total + ' version and packaging checks pass');
 process.exit(ok === total ? 0 : 1);

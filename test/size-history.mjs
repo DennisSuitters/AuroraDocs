@@ -7,10 +7,10 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { ARTIFACTS } from '../scripts/compressed-size.mjs';
+import { ARTIFACTS, TOOL_VERSIONS } from '../scripts/compressed-size.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const FILES = ['docs/API.md', 'README.md', 'CHANGELOG.md', 'size-baseline.json', 'size-history.jsonl', 'size-budget.json'];
+const FILES = ['docs/API.md', 'docs/FILES.md', 'README.md', 'CHANGELOG.md', 'size-baseline.json', 'size-history.jsonl', 'size-budget.json'];
 let ok = 0, total = 0;
 const check = (name, pass, detail) => {
   total++; if (pass) ok++;
@@ -49,6 +49,10 @@ check('history dates are ISO days and never go backwards',
   dates.join(', '));
 check('a recorded row names its commit when CI wrote it',
   !last.commit || /^[0-9a-f]{40}$/.test(last.commit), String(last.commit));
+check('the last history row records the installed minifiers',
+  last.environment?.esbuild === TOOL_VERSIONS.esbuild && last.environment?.terser === TOOL_VERSIONS.terser,
+  'esbuild ' + last.environment?.esbuild + ' / terser ' + last.environment?.terser
+    + ' vs installed esbuild ' + TOOL_VERSIONS.esbuild + ' / terser ' + TOOL_VERSIONS.terser);
 check('a recorded row carries the packed tarball', !last.pack
   || (last.pack.packedBytes > 0 && last.pack.files > 0),
   last.pack ? last.pack.packedBytes + ' B, ' + last.pack.files + ' files' : 'older row');
