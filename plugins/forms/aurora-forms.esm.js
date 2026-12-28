@@ -25,6 +25,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  *   drafts: true             keep an unsaved new form on this device and offer it again
  *   templates: true          offer the shipped starting points in the builder
  *
+ * Forms can be split into field groups with a legend, and groups become steps when more than one
+ * is defined. Saved markup uses ordinary form, fieldset and legend elements; the standalone
+ * runtime shows one step at a time and validates each step before Next.
+ *
  * Public API (editor.getPlugin('forms')):
  *   openBuilder(form?)       Promise<boolean>: open the builder, optionally prefilled from a form;
  *                            false when the form is not in the document or the chunk failed
@@ -85,6 +89,14 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       formsRemove: 'Remove',
       formsMoveUp: 'Move up',
       formsMoveDown: 'Move down',
+      formsSteps: 'Steps and groups',
+      formsAddStep: 'Add step or group',
+      formsStepTitle: 'Step title',
+      formsStepDefault: 'Step {n}',
+      formsStepNone: 'No steps yet. The form is a single group.',
+      formsStepRemove: 'Remove step',
+      formsPlaceInStep: 'Place in',
+      formsStepPlaceholder: 'Step title',
       formsEditElement: 'Edit element',
       formsInsertElement: 'Add element',
       formsType: 'Type',
@@ -221,6 +233,14 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       formsRemove: 'Entfernen',
       formsMoveUp: 'Nach oben',
       formsMoveDown: 'Nach unten',
+      formsSteps: 'Schritte und Gruppen',
+      formsAddStep: 'Schritt oder Gruppe hinzufügen',
+      formsStepTitle: 'Schrittitel',
+      formsStepDefault: 'Schritt {n}',
+      formsStepNone: 'Noch keine Schritte. Das Formular ist eine einzelne Gruppe.',
+      formsStepRemove: 'Schritt entfernen',
+      formsPlaceInStep: 'Einsortieren in',
+      formsStepPlaceholder: 'Schrittitel',
       formsEditElement: 'Element bearbeiten',
       formsInsertElement: 'Element hinzufügen',
       formsType: 'Typ',
@@ -473,6 +493,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       privacy: 'standard',
       name: '',
       submitLabel: 'Send',
+      steps: [],
       elements: defaultElements()
     };
   }
@@ -532,28 +553,30 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     var rows = String(source.rows == null ? '' : source.rows).trim();
     if (type !== 'textarea') rows = '';
     else if (!/^\d{1,2}$/.test(rows) || Number(rows) < 1 || Number(rows) > 50) rows = '4';
-    return {
-      ok: true,
-      value: {
-        type: type,
-        label: label,
-        name: name,
-        placeholder: cleanText(source.placeholder).slice(0, 160),
-        help: cleanText(source.help).slice(0, 240),
-        value: value,
-        required: !!source.required,
-        options: options,
-        autocomplete: autocomplete,
-        min: min,
-        max: max,
-        step: step,
-        pattern: pattern,
-        rows: rows,
-        showIf: showIf || '',
-        showIfValue: showIf ? cleanText(source.showIfValue).slice(0, 160) : '',
-        showIfExpression: showIfExpression
-      }
+    var valueOut = {
+      type: type,
+      label: label,
+      name: name,
+      placeholder: cleanText(source.placeholder).slice(0, 160),
+      help: cleanText(source.help).slice(0, 240),
+      value: value,
+      required: !!source.required,
+      options: options,
+      autocomplete: autocomplete,
+      min: min,
+      max: max,
+      step: step,
+      pattern: pattern,
+      rows: rows,
+      showIf: showIf || '',
+      showIfValue: showIf ? cleanText(source.showIfValue).slice(0, 160) : '',
+      showIfExpression: showIfExpression
     };
+    if (cfg.steps && cfg.steps.length) {
+      var group = parseInt(source.stepIndex, 10);
+      valueOut.stepIndex = isFinite(group) ? Math.max(0, Math.min(cfg.steps.length - 1, group)) : 0;
+    }
+    return { ok: true, value: valueOut };
   }
 
   // A condition is only meaningful when it points at another field in this form and the graph has
@@ -627,6 +650,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     cfg.privacy = cfg.privacy === 'strict' ? 'strict' : 'standard';
     cfg.name = cleanText(cfg.name).slice(0, 80);
     cfg.submitLabel = cleanText(cfg.submitLabel) || 'Send';
+    cfg.steps = Array.isArray(cfg.steps) ? cfg.steps.slice(0, 12).map(function (step, i) {
+      var title = typeof step === 'string' ? cleanText(step) : cleanText(step && step.title);
+      return { title: title.slice(0, 80) || ('Step ' + (i + 1)) };
+    }) : [];
     if (cfg.privacy === 'strict' && actionInfo(cfg.action).kind === 'external' && !settings.allowExternal) {
       return { ok: false, error: 'formsExternalBlocked' };
     }
@@ -720,9 +747,26 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     if (config.target === '_blank') attrs.push('rel="noopener noreferrer"');
     if (formId) attrs.push('id="' + escapeHtml(formId) + '"', 'name="' + escapeHtml(config.name) + '"');
     var prefix = formId || 'ad_form';
-    var fields = config.elements.map(function (item, index) {
-      return renderElement(item, uniqueId(prefix + '_' + (index + 1), usedIds), config.submitLabel);
-    }).join('');
+    var submitHtml = '';
+    var fields = '';
+    if (Array.isArray(config.steps) && config.steps.length) {
+      var stepFields = config.steps.map(function () { return []; });
+      config.elements.forEach(function (item, index) {
+        var html = renderElement(item, uniqueId(prefix + '_' + (index + 1), usedIds), config.submitLabel);
+        if (item.type === 'submit') { submitHtml += html; return; }
+        var at = parseInt(item.stepIndex, 10);
+        if (!isFinite(at) || at < 0 || at >= stepFields.length) at = 0;
+        stepFields[at].push(html);
+      });
+      fields = config.steps.map(function (step, i) {
+        return '<fieldset class="ad-form-step"><legend>' + escapeHtml(step.title || ('Step ' + (i + 1))) +
+          '</legend>' + stepFields[i].join('') + '</fieldset>';
+      }).join('') + submitHtml;
+    } else {
+      fields = config.elements.map(function (item, index) {
+        return renderElement(item, uniqueId(prefix + '_' + (index + 1), usedIds), config.submitLabel);
+      }).join('');
+    }
     return '<div class="ad-form-block"><form ' + attrs.join(' ') + '>' + fields + '</form></div>';
   }
 
@@ -800,10 +844,24 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
   function readForm(form) {
     if (!form) return null;
-    var elements = [];
-    Array.prototype.forEach.call(form.querySelectorAll(':scope > .ad-form-field, :scope > .ad-form-actions'), function (field) {
+    var elements = [], steps = [];
+    function addField(field, stepIndex) {
       var item = readElement(field);
-      if (item) elements.push(item);
+      if (!item) return;
+      if (stepIndex !== null) item.stepIndex = stepIndex;
+      elements.push(item);
+    }
+    Array.prototype.forEach.call(form.children, function (child) {
+      if (child.matches && child.matches('fieldset.ad-form-step')) {
+        var at = steps.length;
+        var legend = child.querySelector(':scope > legend');
+        steps.push({ title: cleanText(legend ? legend.textContent : '') || ('Step ' + (at + 1)) });
+        Array.prototype.forEach.call(child.querySelectorAll(':scope > .ad-form-field, :scope > .ad-form-actions'), function (field) {
+          addField(field, at);
+        });
+      } else if (child.matches && child.matches('.ad-form-field, .ad-form-actions')) {
+        addField(child, steps.length ? 0 : null);
+      }
     });
     var submit = form.querySelector('.ad-form-actions button[type="submit"], button[type="submit"]');
     var dir = form.getAttribute('dir');
@@ -815,6 +873,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       autocomplete: form.getAttribute('autocomplete') === 'off' ? 'off' : 'on',
       name: form.getAttribute('name') || form.getAttribute('id') || '',
       submitLabel: submit ? cleanText(submit.textContent) : 'Send',
+      steps: steps,
       elements: elements.length ? elements : defaultElements()
     };
   }

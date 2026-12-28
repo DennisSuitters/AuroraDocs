@@ -68,6 +68,7 @@ const editor = await AuroraDocs.create('#editor', {
 | `markup` | `'html'` | The document language: `'html'`, `'plain'` or `'email'`. It hides the commands the profile cannot use and changes what `getHTML()`, `save()` and drafts write out; see [Markup profiles](#markup-profiles). Change at run time with `setMarkup()`. |
 | `markupLinkTypes` | `null` | Per-profile link types, for example `{ email: ['web', 'email', 'tel'] }`. `null` uses the built-in policy (HTML all four, email web/email, plain none); a value is merged over it. |
 | `autolink` | `true` | Turn a pasted or typed URL, email address or phone number into a typed link. `false` leaves pasted text literal. |
+| `smartTypography` | `false` | Convert straight quotes, `--`/`---` dashes and `...` while typing, outside `code` and `pre`. `true` enables all three; an object chooses rules. Quotes follow the editor `lang` (English “ ”, German „ “, French « »). |
 | `features` | `{}` | Turn commands on or off, e.g. `{ strike: false, video: false }`. Alignment buttons are off by default because Justify covers them. |
 | `shortcuts` | `{ enabled: true, keys: {} }` | Keyboard shortcuts. `enabled: false` disables them; `keys: { bold: 'Mod+Alt+B' }` overrides individual keys. |
 | `colors` | 16 swatches | Colour palette used by the text and background colour pickers. |
@@ -381,6 +382,18 @@ These five tools are part of the core: they load with `dist/auroradocs.js`, need
 | Field | Default | Description |
 | --- | --- | --- |
 | `enabled` | `true` | `false` hides the Find button and disables both shortcuts. |
+
+### `smartTypography` object
+
+Set `smartTypography: true` for all three rules, or pass an object to choose them.
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `quotes` | `true` | Convert straight single and double quotes to curly quotes, including apostrophes. |
+| `dashes` | `true` | Convert `--` to an en dash and `---` to an em dash. |
+| `ellipsis` | `true` | Convert `...` to an ellipsis. |
+
+Typing inside `code` or `pre`, in code view, or while read-only is left unchanged. Quote characters follow the editor `lang` option: English uses “ ” and ‘ ’, German uses „ “ and ‚ ‘, French uses « » with narrow no-break spaces, and other languages fall back to English. A typing run is one undo step, so undo returns past the whole run instead of stopping at each converted quote or dash.
 
 ### `wordcount` object
 

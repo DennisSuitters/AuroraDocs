@@ -150,6 +150,19 @@
     imageSlotsHint: 'Click a marked image to choose a different picture.',
     imageSlotsBadFile: 'That file cannot be used as an image.',
     editLink: 'Edit link', selectedWords: 'Selected', selected: 'Selected', words: 'Words', next: 'Next', prev: 'Previous', replace: 'Replace', replaceAll: 'All', searchClose: 'Close search', findPlaceholder: 'Find…', replacePlaceholder: 'Replace…', matchCase: 'Match case', matches: '{n} matches', noMatches: 'No matches', find: 'Find', preloadNone: 'None', preloadMetadata: 'Metadata only', preloadAuto: 'Automatic',
+    wholeWord: 'Whole word', regex: 'Regex', selectionOnly: 'Selection only',
+    invalidRegex: 'Invalid regular expression', regexTooLong: 'Regular expression is too long',
+    searchTooLarge: 'Document is too large for a regular expression',
+    matchesCapped: 'First {n} matches shown', regexTooSlow: 'Regular expression took too long and was stopped',
+    regexUnsafe: 'Regular expression is too complex and was stopped',
+    textCase: 'Text case', textCaseUpper: 'UPPERCASE', textCaseLower: 'lowercase', textCaseTitle: 'Title Case', textCaseSentence: 'Sentence case',
+    spacing: 'Spacing', lineHeight: 'Line height', letterSpacing: 'Letter spacing', wordSpacing: 'Word spacing',
+    spaceBefore: 'Space before', spaceAfter: 'Space after', firstLineIndent: 'First-line indent', spacingInvalid: 'Enter a valid spacing value.',
+    listStyle: 'List style', listStyleNone: 'Place the caret in a list first.', listStart: 'Start number', listNumbering: 'Numbering',
+    listDecimal: '1, 2, 3', listLowerAlpha: 'a, b, c', listUpperAlpha: 'A, B, C', listLowerRoman: 'i, ii, iii', listUpperRoman: 'I, II, III',
+    listBullet: 'Bullet style', listDisc: 'Disc', listCircle: 'Circle', listSquare: 'Square', listNone: 'None', continueNumbering: 'Continue numbering',
+    dateTime: 'Date and time', dateOnly: 'Date', timeOnly: 'Time', dateTimeBoth: 'Date and time', dateTimeInvalid: 'Enter a valid date or time.',
+    sortAscending: 'Sort ascending', sortDescending: 'Sort descending', tableSortMerged: 'Tables with merged cells cannot be sorted.',
     bold: 'Bold', italic: 'Italic', underline: 'Underline', strike: 'Strikethrough',
     clear: 'Remove formatting', font: 'Font', fontSize: 'Font size', blockType: 'Paragraph style',
     foreColor: 'Text colour', backColor: 'Background colour', alignLeft: 'Align left',
@@ -343,6 +356,7 @@
     fileManager: { url: null, options: {} },  // AuroraFM: endpoint and options passed through to it
     // Built-in text and image tools. Every editor gets them; each can be turned off here.
     search: { enabled: true },                          // find and replace: Mod+F and Mod+H
+    smartTypography: false,                             // opt-in curly quotes, dashes and ellipsis while typing
     wordcount: { enabled: true, chars: true, selection: true, onCount: null },
     imageResize: { enabled: true, minSize: 24, step: 15 },
     imageSlots: { enabled: true, onPick: null },
@@ -365,7 +379,9 @@
     table: true, image: true, link: true, video: true, audio: true,
     undo: true, redo: true, code: true, save: true, help: true, about: true,
     sub: true, sup: true, hr: true, codeBlock: true, quote: true, justify: true,
-    fullscreen: true, print: true, readOnly: true, emoji: true, search: true
+    fullscreen: true, print: true, readOnly: true, emoji: true, search: true,
+    textCase: true, spacing: true, listStyle: true, dateTime: true,
+    tableSortAsc: true, tableSortDesc: true
   };
 
   /* ---------- markup profiles ---------- */
@@ -563,7 +579,8 @@
   // Properties an email client keeps in a style attribute. Everything else is layout the editor
   // uses while editing (transform, position, display, float) and would be dropped by the client.
   var EMAIL_STYLES = ['color', 'background-color', 'font-family', 'font-size', 'font-weight',
-    'font-style', 'text-decoration', 'text-align', 'line-height', 'width', 'height', 'max-width',
+    'font-style', 'text-decoration', 'text-align', 'line-height', 'letter-spacing', 'word-spacing',
+    'text-indent', 'width', 'height', 'max-width',
     'margin', 'margin-left', 'margin-right', 'margin-top', 'margin-bottom', 'padding',
     'padding-left', 'padding-right', 'padding-top', 'padding-bottom', 'border', 'border-collapse',
     'border-spacing', 'border-radius', 'vertical-align', 'white-space'];
@@ -3284,7 +3301,7 @@
 
     ed.addEventListener('input', function (e) {
       clearTimeout(self._dirtyTimer);
-      self._dirtyTimer = setTimeout(function () { self._pushHistory(); }, 400);
+      self._dirtyTimer = setTimeout(function () { self._dirtyTimer = null; self._pushHistory(); }, 400);
       // Deleting a picture (Backspace, cut, undo) leaves its frame behind. Sweeping only when the
       // number of pictures changed keeps an ordinary keystroke from rewriting every figure.
       if (self.editable.querySelectorAll('img').length !== self._imgCount) self._sweepFigures();
@@ -3293,6 +3310,10 @@
       // as before. This keeps the plain hot path free of per-keystroke serialisation.
       if (self.markup === 'plain' && (!e || !e.inputType || /^format|^insertFrom(?:Paste|Drop|Composition)/i.test(e.inputType))) {
         self._enforcePlainMarkup();
+      }
+      if (self.options.smartTypography && e && e.inputType === 'insertText' && !e.isComposing
+        && typeof e.data === 'string' && e.data.length === 1) {
+        self._applySmartTypography(e.data);
       }
       self.afterEdit();
     });
@@ -3654,7 +3675,10 @@
     var found = detectLink(match[1]);
     var anchor = this._typedAnchor(found);
     if (!anchor) return false;
-    this._pushHistory();
+    // While a typing run is waiting for the idle debounce, the debounce records the whole run,
+    // so autolink adds no separate undo step. A programmatic call outside typing needs its own
+    // snapshot, so undo can return to the plain word.
+    if (!this._dirtyTimer) this._pushHistory();
     var r = document.createRange();
     r.setStart(node, before.length - match[1].length);
     r.setEnd(node, range.startOffset);
@@ -3666,6 +3690,65 @@
     sel.removeAllRanges();
     sel.addRange(after);
     this._savedRange = after.cloneRange();
+    return true;
+  };
+
+  var QUOTE_STYLES = {
+    en: { dOpen: '\u201C', dClose: '\u201D', sOpen: '\u2018', sClose: '\u2019' },
+    de: { dOpen: '\u201E', dClose: '\u201C', sOpen: '\u201A', sClose: '\u2018' },
+    // Narrow no-break spaces: Chromium turns a typed U+00A0 next to a letter into a plain space.
+    fr: { dOpen: '\u00AB\u202F', dClose: '\u202F\u00BB', sOpen: '\u2039\u202F', sClose: '\u202F\u203A' }
+  };
+  var SMART_WORD;
+  try { SMART_WORD = new RegExp('[\\p{L}\\p{N}\\p{M}_]', 'u'); }
+  catch (e) { SMART_WORD = /[A-Za-z0-9_\u00C0-\u024F]/; }
+
+  /** Applies opt-in smart typography to the character just typed outside code and preformatted text. */
+  AuroraDocs.prototype._applySmartTypography = function (char) {
+    if (this.mode !== 'wysiwyg' || this._readOnly || this._locked) return false;
+    var cfg = this.options.smartTypography;
+    if (!cfg) return false;
+    var flags = cfg === true ? { quotes: true, dashes: true, ellipsis: true }
+      : { quotes: cfg.quotes !== false, dashes: cfg.dashes !== false, ellipsis: cfg.ellipsis !== false };
+    var base = AuroraDocs.contentLocale(this).split('-')[0];
+    var qs = QUOTE_STYLES[base] || QUOTE_STYLES.en;
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return false;
+    var range = sel.getRangeAt(0);
+    if (!range.collapsed || range.startContainer.nodeType !== 3) return false;
+    var node = range.startContainer, offset = range.startOffset;
+    if (!this.editable.contains(node)) return false;
+    var parent = node.parentNode;
+    while (parent && parent !== this.editable) {
+      if (/^(PRE|CODE)$/.test(parent.nodeName)) return false;
+      parent = parent.parentNode;
+    }
+    var text = node.nodeValue || '';
+    if (offset < 1 || text.charAt(offset - 1) !== char) return false;
+    var start = offset - 1, replacement = '';
+    if (char === '"' && flags.quotes) {
+      var prev = offset >= 2 ? text.charAt(offset - 2) : '';
+      var opening = !prev || /[\s([{<\u2013\u2014\-/\u00AB\u00BB\u2039\u203A\u201E\u201A]/.test(prev);
+      replacement = opening ? qs.dOpen : qs.dClose;
+    } else if (char === "'" && flags.quotes) {
+      var before = offset >= 2 ? text.charAt(offset - 2) : '';
+      var next = text.charAt(offset);
+      if (before && next && SMART_WORD.test(before) && SMART_WORD.test(next)) replacement = '\u2019';
+      else if (!before || /[\s([{<\u2013\u2014\-/\u00AB\u00BB\u2039\u203A\u201E\u201A]/.test(before)) replacement = qs.sOpen;
+      else replacement = qs.sClose;
+    } else if (char === '-' && flags.dashes) {
+      if (offset >= 2 && text.charAt(offset - 2) === '\u2013') { start = offset - 2; replacement = '\u2014'; }
+      else if (offset >= 2 && text.charAt(offset - 2) === '-') { start = offset - 2; replacement = '\u2013'; }
+    } else if (char === '.' && flags.ellipsis) {
+      if (offset >= 3 && text.slice(offset - 3, offset) === '...') { start = offset - 3; replacement = '\u2026'; }
+    }
+    if (!replacement) return false;
+    // The idle input debounce records the typing run, so typography adds no separate undo step.
+    node.nodeValue = text.slice(0, start) + replacement + text.slice(offset);
+    var after = document.createRange();
+    after.setStart(node, start + replacement.length);
+    after.collapse(true);
+    this._setSelectionRange(after);
     return true;
   };
 
@@ -4060,6 +4143,13 @@
   var htmlPolicy;                     // undefined until the first write; null when unavailable
   AuroraDocs.trustedTypes = true;     // set false before creating an editor to skip the policy
 
+  /** The content language tag for locale-aware text tools: editor option, then page lang. */
+  AuroraDocs.contentLocale = function (ed) {
+    var raw = (ed && ed.options && ed.options.lang)
+      || (typeof document !== 'undefined' && document.documentElement && document.documentElement.lang) || 'en';
+    return String(raw).toLowerCase().replace(/_/g, '-');
+  };
+
   /** A TrustedHTML value under Trusted Types, or the same string when the API is absent. */
   AuroraDocs.html = function (value) {
     var s = value == null ? '' : String(value);
@@ -4354,6 +4444,10 @@
       "font-size",
       "font-weight",
       "font-style",
+      "line-height",
+      "letter-spacing",
+      "word-spacing",
+      "text-indent",
       "text-decoration",
       "text-align",
       "text-decoration-line",
@@ -5210,6 +5304,343 @@
     if (!list.firstElementChild) list.parentNode.removeChild(list);
   }
 
+  /* ---------- text case ---------- */
+
+  function wordRangeAtCaret(ed, range) {
+    var node = range.startContainer;
+    var offset = range.startOffset;
+    if (node.nodeType === 3) { /* text node */ }
+    else if (node.nodeType === 1) {
+      var child = node.childNodes[Math.min(offset, node.childNodes.length - 1)];
+      if (child && child.nodeType === 3) { node = child; offset = 0; }
+      else if (child && child.firstChild && child.firstChild.nodeType === 3) { node = child.firstChild; offset = 0; }
+      else if (offset > 0 && node.childNodes[offset - 1] && node.childNodes[offset - 1].nodeType === 3) {
+        node = node.childNodes[offset - 1]; offset = node.nodeValue.length;
+      } else return null;
+    } else return null;
+    if (!ed.editable.contains(node)) return null;
+    var text = node.nodeValue || '';
+    if (!text) return null;
+    var pos = Math.max(0, Math.min(offset, text.length));
+    var start = pos, end = pos;
+    if (pos === text.length || /\s/.test(text.charAt(pos))) {
+      while (start > 0 && /\s/.test(text.charAt(start - 1))) start--;
+      end = start;
+      while (start > 0 && !/\s/.test(text.charAt(start - 1))) start--;
+      if (end === start) {
+        while (end < text.length && /\s/.test(text.charAt(end))) end++;
+        while (end < text.length && !/\s/.test(text.charAt(end))) end++;
+      }
+    } else {
+      while (end < text.length && !/\s/.test(text.charAt(end))) end++;
+      while (start > 0 && !/\s/.test(text.charAt(start - 1))) start--;
+    }
+    if (end <= start) return null;
+    var r = document.createRange();
+    r.setStart(node, start); r.setEnd(node, end);
+    return r;
+  }
+
+  var CASE_LETTER, CASE_WORD;
+  try {
+    CASE_LETTER = new RegExp('\\p{L}', 'u');
+    CASE_WORD = new RegExp('[\\p{L}\\p{N}\\p{M}_]', 'u');
+  } catch (e) {
+    CASE_LETTER = /[A-Za-z\u00C0-\u024F]/;
+    CASE_WORD = /[A-Za-z0-9_\u00C0-\u024F]/;
+  }
+  function isCaseLetter(ch) { return !!ch && CASE_LETTER.test(ch); }
+  function isCaseWord(ch) { return !!ch && CASE_WORD.test(ch); }
+  function localeCase(ch, locale, upper) {
+    try { return upper ? ch.toLocaleUpperCase(locale) : ch.toLocaleLowerCase(locale); }
+    catch (e) { return upper ? ch.toUpperCase() : ch.toLowerCase(); }
+  }
+  function transformWordCase(text, locale, mode) {
+    try { return mode === 'upper' ? text.toLocaleUpperCase(locale) : text.toLocaleLowerCase(locale); }
+    catch (e) { return mode === 'upper' ? text.toUpperCase() : text.toLowerCase(); }
+  }
+  // Streams title case across text nodes, so a word split by a bold or link boundary is one word.
+  // German keeps the rest of each word as typed, so capitalised nouns stay capitalised.
+  function transformTitle(text, state, locale, keepRest) {
+    var out = '';
+    for (var i = 0; i < text.length; i++) {
+      var ch = text.charAt(i);
+      if (isCaseLetter(ch)) {
+        if (!state.word) {
+          out += localeCase(ch, locale, true);
+          state.word = true;
+        } else {
+          out += keepRest ? ch : localeCase(ch, locale, false);
+        }
+      } else {
+        out += ch;
+        state.word = isCaseWord(ch) || ch === "'" || ch === '\u2019';
+      }
+    }
+    return out;
+  }
+  // Streams sentence case across text nodes; state.cap carries the sentence position.
+  function transformSentence(text, state, locale) {
+    var out = '';
+    for (var i = 0; i < text.length; i++) {
+      var lower = localeCase(text.charAt(i), locale, false);
+      for (var j = 0; j < lower.length; j++) {
+        var ch = lower.charAt(j);
+        if (state.cap && isCaseLetter(ch)) {
+          out += localeCase(ch, locale, true);
+          state.cap = false;
+        } else {
+          out += ch;
+          if (ch === '.' || ch === '!' || ch === '?' || ch === '\u2026' || ch === '\u3002' || ch === '\uFF01' || ch === '\uFF1F') state.cap = true;
+          else if (!/\s/.test(ch)) state.cap = false;
+        }
+      }
+    }
+    return out;
+  }
+
+  /** Changes the case of the selected text (or the word at the caret). */
+  P.setTextCase = function (mode) {
+    var modes = { upper: 'upper', lowercase: 'lower', lower: 'lower', title: 'title', sentence: 'sentence' };
+    var kind = modes[String(mode || '').toLowerCase()];
+    if (!kind) return false;
+    if (this.mode === 'code') return false;
+    var range = this._currentRange();
+    if (!range) return false;
+    if (range.collapsed) range = wordRangeAtCaret(this, range);
+    if (!range || range.collapsed) return false;
+    var nodes = textNodesInRange(range);
+    if (!nodes.length) return false;
+    var locale = AuroraDocs.contentLocale ? AuroraDocs.contentLocale(this) : 'en';
+    var base = locale.split('-')[0];
+    var ed = this.editable;
+    var state = { cap: true, word: false };
+    var block = null;
+    this._pushHistory();
+    nodes.forEach(function (n) {
+      var b = nearestBlock(ed, n);
+      if (b !== block) { block = b; state.cap = true; state.word = false; }
+      if (kind === 'upper' || kind === 'lower') n.nodeValue = transformWordCase(n.nodeValue, locale, kind);
+      else if (kind === 'title') n.nodeValue = transformTitle(n.nodeValue, state, locale, base === 'de');
+      else n.nodeValue = transformSentence(n.nodeValue, state, locale);
+    });
+    var sel = document.createRange();
+    sel.setStart(nodes[0], 0);
+    sel.setEnd(nodes[nodes.length - 1], nodes[nodes.length - 1].length);
+    this._setSelectionRange(sel);
+    this.afterEdit();
+    return true;
+  };
+
+  /* ---------- list style ---------- */
+
+  var NUMBERING_TO_TYPE = {
+    decimal: '1', 'lower-alpha': 'a', 'upper-alpha': 'A', 'lower-roman': 'i', 'upper-roman': 'I',
+    '1': '1', a: 'a', A: 'A', i: 'i', I: 'I'
+  };
+  var TYPE_TO_NUMBERING = { '1': 'decimal', a: 'lower-alpha', A: 'upper-alpha', i: 'lower-roman', I: 'upper-roman' };
+  var BULLET_STYLES = ['disc', 'circle', 'square', 'none'];
+
+  function numberingType(value) {
+    if (value === undefined || value === null) return null;
+    var s = String(value);
+    if (s === '') return '1';
+    if (Object.prototype.hasOwnProperty.call(NUMBERING_TO_TYPE, s)) return NUMBERING_TO_TYPE[s];
+    var lower = s.toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(NUMBERING_TO_TYPE, lower)) return NUMBERING_TO_TYPE[lower];
+    return undefined;
+  }
+
+  function selectedLists(ed) {
+    var lists = [];
+    function addListFrom(node) {
+      var n = node;
+      while (n && n !== ed.editable) {
+        if (n.nodeName === 'UL' || n.nodeName === 'OL') {
+          if (lists.indexOf(n) < 0) lists.push(n);
+          return;
+        }
+        n = n.parentNode;
+      }
+    }
+    ed._selectedBlocks().forEach(function (b) {
+      if (b.nodeName === 'LI' && listParent(b)) addListFrom(listParent(b));
+      else addListFrom(b);
+    });
+    if (!lists.length) {
+      var r = ed._currentRange();
+      if (r) addListFrom(r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentNode);
+    }
+    return lists;
+  }
+
+  /** Current list style at the caret: {tag, start, numbering} or {tag, bullet}. */
+  P.getListStyle = function () {
+    var list = selectedLists(this)[0];
+    if (!list) return null;
+    if (list.nodeName === 'OL') {
+      var type = list.getAttribute('type') || '1';
+      var start = parseInt(list.getAttribute('start') || '1', 10);
+      return { tag: 'ol', start: isFinite(start) ? start : 1, numbering: TYPE_TO_NUMBERING[type] || 'decimal' };
+    }
+    var bullet = String(list.style.getPropertyValue('list-style') || 'disc').trim().split(/\s+/)[0].toLowerCase();
+    if (BULLET_STYLES.indexOf(bullet) < 0) bullet = 'disc';
+    return { tag: 'ul', bullet: bullet };
+  };
+
+  /** Sets list start, numbering type, bullet style or continues numbering from a previous list. */
+  P.setListStyle = function (options) {
+    var opts = options && typeof options === 'object' ? options : {};
+    var has = function (key) { return Object.prototype.hasOwnProperty.call(opts, key); };
+    var numbering = has('numbering') ? numberingType(opts.numbering) : null;
+    if (has('numbering') && opts.numbering !== '' && opts.numbering != null && numbering === undefined) return false;
+    var bullet = has('bullet') && opts.bullet != null ? String(opts.bullet).toLowerCase() : null;
+    if (has('bullet') && opts.bullet !== '' && opts.bullet != null && BULLET_STYLES.indexOf(bullet) < 0) return false;
+    var start = null;
+    if (has('start') && opts.start !== '' && opts.start != null) {
+      start = Number(opts.start);
+      if (!isFinite(start) || Math.floor(start) !== start || start < -9999 || start > 9999) return false;
+    }
+    var lists = selectedLists(this);
+    if (!lists.length) return false;
+    this._pushHistory();
+    lists.forEach(function (list) {
+      if (list.nodeName === 'OL') {
+        if (opts.continue && start === null) {
+          var prev = list.previousElementSibling;
+          if (prev && prev.nodeName === 'OL') {
+            var prevStart = parseInt(prev.getAttribute('start') || '1', 10);
+            if (!isFinite(prevStart)) prevStart = 1;
+            var count = 0;
+            for (var c = prev.firstElementChild; c; c = c.nextElementSibling) if (c.nodeName === 'LI') count++;
+            list.setAttribute('start', String(prevStart + count));
+            if (!has('numbering') && prev.getAttribute('type')) list.setAttribute('type', prev.getAttribute('type'));
+          }
+        }
+        if (start !== null) {
+          if (start === 1) list.removeAttribute('start'); else list.setAttribute('start', String(start));
+        }
+        if (numbering !== null) {
+          if (numbering === '1') list.removeAttribute('type'); else list.setAttribute('type', numbering);
+        }
+      } else if (bullet !== null) {
+        if (!bullet || bullet === 'disc') list.style.removeProperty('list-style');
+        else list.style.setProperty('list-style', bullet);
+        if (list.getAttribute('style') === '') list.removeAttribute('style');
+      }
+    });
+    this.afterEdit();
+    return true;
+  };
+
+  /* ---------- paragraph and text spacing ---------- */
+
+  var SPACING_PROPS = {
+    lineHeight: 'line-height', letterSpacing: 'letter-spacing', wordSpacing: 'word-spacing',
+    marginBefore: 'margin-top', marginAfter: 'margin-bottom', firstLineIndent: 'text-indent'
+  };
+  var SPACING_LENGTH = /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|%|pt|cm|mm|in|pc|ex|ch|vw|vh|vmin|vmax)?$/i;
+
+  function cleanSpacing(key, value) {
+    var s = String(value == null ? '' : value).trim();
+    if (!s) return '';
+    if (key === 'lineHeight') {
+      if (/^(?:0|(?:\d+(?:\.\d+)?|\.\d+))$/.test(s)) {
+        var n = Number(s);
+        return n >= 0 && n <= 10 ? s : null;
+      }
+      return SPACING_LENGTH.test(s) && !/^-/.test(s) ? s : null;
+    }
+    return SPACING_LENGTH.test(s) ? s : null;
+  }
+
+  /** The nearest inline letter/word spacing value at the range start, or ''. */
+  function inlineSpacingAt(editable, range, prop) {
+    if (!range) return '';
+    var node = range.startContainer;
+    var el = node && node.nodeType === 1 ? node : node && node.parentNode;
+    while (el && el !== editable) {
+      if (el.nodeType === 1 && el.style && el.style.getPropertyValue(prop)) return el.style.getPropertyValue(prop);
+      el = el.parentNode;
+    }
+    return '';
+  }
+
+  /** Inline spacing values on the selection, then on the first selected block. */
+  P.getSpacing = function () {
+    var block = this._selectedBlocks()[0];
+    var range = this._currentRange() || this._ensureRange();
+    var ed = this.editable;
+    var out = {};
+    Object.keys(SPACING_PROPS).forEach(function (key) {
+      var value = '';
+      if (key === 'letterSpacing' || key === 'wordSpacing') value = inlineSpacingAt(ed, range, SPACING_PROPS[key]);
+      if (!value) value = block ? block.style.getPropertyValue(SPACING_PROPS[key]) : '';
+      out[key] = value;
+    });
+    return out;
+  };
+
+  /** Sets line height, letter/word spacing, paragraph margins and first-line indent on the selection. */
+  P.setSpacing = function (values) {
+    if (!values || typeof values !== 'object') return false;
+    var pending = {};
+    var invalid = false;
+    Object.keys(SPACING_PROPS).forEach(function (key) {
+      if (!Object.prototype.hasOwnProperty.call(values, key)) return;
+      var clean = cleanSpacing(key, values[key]);
+      if (clean === null) { invalid = true; return; }
+      pending[key] = clean;
+    });
+    if (invalid || !Object.keys(pending).length) return false;
+    var range = this._rangeForFormat();
+    var selected = !!range && !range.collapsed;
+    var inlinePending = {}, blockPending = {};
+    Object.keys(pending).forEach(function (key) {
+      if (selected && (key === 'letterSpacing' || key === 'wordSpacing')) inlinePending[key] = pending[key];
+      else blockPending[key] = pending[key];
+    });
+    var hasBlock = Object.keys(blockPending).length > 0;
+    var blocks = hasBlock ? this._selectedBlocks() : [];
+    if (!hasBlock && !selected) return false;
+    this._pushHistory();
+    var inlineNodes = selected && Object.keys(inlinePending).length ? textNodesInRange(range) : [];
+    if (!blocks.length && !inlineNodes.length) return false;
+    blocks.forEach(function (block) {
+      Object.keys(blockPending).forEach(function (key) {
+        if (blockPending[key]) block.style.setProperty(SPACING_PROPS[key], blockPending[key]);
+        else block.style.removeProperty(SPACING_PROPS[key]);
+      });
+      if (block.getAttribute('style') === '') block.removeAttribute('style');
+    });
+    if (inlineNodes.length) {
+      var ed = this.editable;
+      Object.keys(inlinePending).forEach(function (key) {
+        var prop = SPACING_PROPS[key], value = inlinePending[key];
+        var pred = stylePred(prop);
+        inlineNodes.forEach(function (n) {
+          removeWrapper(n, pred, ed, function (el) {
+            el.style.removeProperty(prop);
+            return onlyStyleLeft(el);
+          });
+        });
+        if (value) {
+          wrapNodes(inlineNodes, function () {
+            var s = document.createElement('span');
+            s.style.setProperty(prop, value);
+            return s;
+          });
+        }
+      });
+      var sel = document.createRange();
+      sel.setStart(inlineNodes[0], 0);
+      sel.setEnd(inlineNodes[inlineNodes.length - 1], inlineNodes[inlineNodes.length - 1].length);
+      this._setSelectionRange(sel);
+    }
+    this.afterEdit();
+    return true;
+  };
+
   /** Class name of the block at the caret (first class), or null. */
   P.getBlockClassName = function () {
     var r = this._currentRange();
@@ -5759,6 +6190,10 @@
         } },
       { name: 'tableScope', group: 'tableData', label: 'tableScope', icon: 'table-scope', contextual: 'table', ribbonOrder: 130,
         popover: function (ed) { return ed._tableScopePopover(); } },
+      { name: 'tableSortAsc', group: 'tableData', label: 'sortAscending', icon: 'indent', contextual: 'table', ribbonOrder: 135,
+        run: run(this.tableSort, 'asc') },
+      { name: 'tableSortDesc', group: 'tableData', label: 'sortDescending', icon: 'outdent', contextual: 'table', ribbonOrder: 136,
+        run: run(this.tableSort, 'desc') },
       { name: 'tableDeleteTable', group: 'tableData', label: 'deleteTable', icon: 'table-delete', contextual: 'table', ribbonOrder: 140, run: run(this.tableDelete) }
     ];
     defs.forEach(function (def) {
@@ -5824,6 +6259,86 @@
     r.selectNodeContents(next); r.collapse(true);
     this._setSelectionRange(r);
     if (target) this.notify(this.t('cellPosition').replace('{row}', target.r + 1).replace('{col}', target.c + 1));
+    return true;
+  };
+
+  function sortNumber(text) {
+    var s = String(text || '').replace(/\u00A0/g, ' ').trim();
+    if (!s) return null;
+    var negative = /^\(.*\)$/.test(s);
+    if (negative) s = s.slice(1, -1).trim();
+    var percent = /%$/.test(s);
+    if (percent) s = s.slice(0, -1).trim();
+    s = s.replace(/[,\s]/g, '');
+    if (!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(s)) return null;
+    var n = Number(s);
+    if (!isFinite(n)) return null;
+    return negative ? -n : n;
+  }
+
+  /**
+   * Sorts body rows by the current column (or `columnIndex`). Keeps captions, thead and tfoot.
+   * Merged tables are refused instead of being rearranged incorrectly.
+   */
+  P.tableSort = function (direction, columnIndex) {
+    var dir = direction === 'desc' ? 'desc' : direction === 'asc' ? 'asc' : null;
+    if (!dir) return false;
+    var table = this._tableAt();
+    if (!table) return false;
+    if (Array.prototype.some.call(table.querySelectorAll('td,th'), function (c) { return c.colSpan > 1 || c.rowSpan > 1; })) {
+      this.notify(this.t('tableSortMerged'), 'warning');
+      return false;
+    }
+    var col = columnIndex;
+    var activeCell = null;
+    var range = this._currentRange();
+    if (range) activeCell = cellOf(range.startContainer, this.editable);
+    if (col === undefined || col === null) {
+      if (!activeCell) return false;
+      var pos = cellPos(table, activeCell);
+      if (!pos) return false;
+      col = pos.c;
+    }
+    if (!(col >= 0)) return false;
+    var plans = [];
+    Array.prototype.forEach.call(table.tBodies, function (tbody) {
+      var rows = Array.prototype.slice.call(tbody.rows || tbody.querySelectorAll(':scope > tr'));
+      if (!rows.length) return;
+      if (!table.tHead && rows.length > 1 && Array.prototype.every.call(rows[0].cells, function (c) { return c.nodeName === 'TH'; })) {
+        rows = rows.slice(1);
+      }
+      if (rows.length < 2) return;
+      var keyed = rows.map(function (row, index) {
+        var c = row.cells[col];
+        var text = c ? String(c.textContent || '').replace(/\s+/g, ' ').trim() : '';
+        return { row: row, index: index, text: text, num: sortNumber(text) };
+      });
+      var allNumeric = keyed.every(function (k) { return k.num !== null; });
+      keyed.sort(function (a, b) {
+        var aEmpty = a.text === '', bEmpty = b.text === '';
+        if (aEmpty || bEmpty) return aEmpty && bEmpty ? a.index - b.index : aEmpty ? 1 : -1;
+        var cmp = allNumeric ? a.num - b.num : a.text.localeCompare(b.text, undefined, { numeric: true, sensitivity: 'base' });
+        if (dir === 'desc') cmp = -cmp;
+        return cmp || a.index - b.index;
+      });
+      var ordered = keyed.map(function (k) { return k.row; });
+      var same = ordered.every(function (row, i) { return row === rows[i]; });
+      if (!same) plans.push({ tbody: tbody, rows: ordered });
+    });
+    if (!plans.length) return false;
+    this._pushHistory();
+    plans.forEach(function (plan) {
+      plan.rows.forEach(function (row) { plan.tbody.appendChild(row); });
+    });
+    // Moving a row can drop the browser selection; keep the caret on the same cell so a second
+    // sort (for example ascending then descending) still knows the column.
+    if (activeCell && this.editable.contains(activeCell)) {
+      var caret = document.createRange();
+      caret.selectNodeContents(activeCell);
+      caret.collapse(true);
+      this._setSelectionRange(caret);
+    }
+    this.afterEdit();
     return true;
   };
 
@@ -6140,29 +6655,161 @@
     return nodes;
   }
 
+  var REGEX_MAX_PATTERN = 500;
+  var REGEX_MAX_TEXT = 1000000;
+  var REGEX_MAX_STEPS = 200000;
+  var REGEX_MAX_MS = 1000;
+  var MAX_MATCHES = 10000;
+  var WORD_CHAR;
+  try { WORD_CHAR = new RegExp('[\\p{L}\\p{N}\\p{M}_]', 'u'); }
+  catch (err) { WORD_CHAR = /[A-Za-z0-9_\u00C0-\u024F]/; }
+  function isWordChar(ch) { return !!ch && WORD_CHAR.test(ch); }
+
+  // A group that repeats and itself contains a repeat or an alternation can backtrack without
+  // bound on a non-matching string, so such a pattern is refused before it can freeze the page.
+  function unsafeRegex(pattern) {
+    var stack = [];
+    for (var i = 0; i < pattern.length; i++) {
+      var ch = pattern.charAt(i);
+      if (ch === '\\') { i++; continue; }
+      if (ch === '[') {
+        i++;
+        while (i < pattern.length && pattern.charAt(i) !== ']') { if (pattern.charAt(i) === '\\') i++; i++; }
+        continue;
+      }
+      if (ch === '(') { stack.push({ inner: false }); continue; }
+      if (ch === ')') {
+        var group = stack.pop();
+        if (!group) continue;
+        var next = pattern.charAt(i + 1);
+        var repeats = next === '*' || next === '+' || next === '{';
+        if (repeats && group.inner) return true;
+        if (stack.length && (repeats || next === '?')) stack[stack.length - 1].inner = true;
+        continue;
+      }
+      if (stack.length && (ch === '*' || ch === '+' || ch === '{' || ch === '|')) {
+        stack[stack.length - 1].inner = true;
+      }
+    }
+    return false;
+  }
+
+  /** Expands $1, $&, $$, $<name>, $` and $' the way String.replace does for a regex match. */
+  function expandReplacement(template, match) {
+    var text = String(template == null ? '' : template);
+    var input = match.input || '';
+    var groups = match.length - 1;
+    var out = '';
+    for (var i = 0; i < text.length; i++) {
+      var ch = text.charAt(i);
+      if (ch !== '$' || i === text.length - 1) { out += ch; continue; }
+      var next = text.charAt(i + 1);
+      if (next === '$') { out += '$'; i++; continue; }
+      if (next === '&') { out += match[0]; i++; continue; }
+      if (next === '`') { out += input.slice(0, match.index); i++; continue; }
+      if (next === "'") { out += input.slice(match.index + match[0].length); i++; continue; }
+      if (next === '<') {
+        if (match.groups) {
+          var close = text.indexOf('>', i + 2);
+          if (close !== -1) {
+            var name = text.slice(i + 2, close);
+            if (Object.prototype.hasOwnProperty.call(match.groups, name)) {
+              out += match.groups[name] == null ? '' : match.groups[name];
+              i = close;
+              continue;
+            }
+          }
+        }
+        out += ch; continue;
+      }
+      if (next >= '0' && next <= '9') {
+        var two = text.slice(i + 1, i + 3);
+        var n = parseInt(two, 10);
+        var used = 0;
+        if (/^[0-9]{2}$/.test(two) && n >= 1 && n <= groups) used = 2;
+        else {
+          n = parseInt(next, 10);
+          if (n >= 1 && n <= groups) used = 1;
+        }
+        if (used) {
+          out += match[n] == null ? '' : match[n];
+          i += used;
+          continue;
+        }
+      }
+      out += ch;
+    }
+    return out;
+  }
+
   // Finds all matches as Range objects over the editable's text nodes.
   // Works across text nodes, so a phrase split by bold/italic is still found.
-  function findRanges(root, needle, caseSensitive) {
-    if (!needle) return [];
+  function findRanges(root, needle, caseSensitive, opts) {
+    opts = opts || {};
+    if (!needle) return { ranges: [], matches: [], truncated: false, error: '' };
+    var selection = opts.selectionOnly ? opts.selection : null;
+    if (opts.selectionOnly && (!selection || selection.collapsed
+      || !root.contains(selection.startContainer) || !root.contains(selection.endContainer))) {
+      return { ranges: [], matches: [], truncated: false, error: '' };
+    }
     var nodes = textWalk(root);
     var full = '', map = [];
     nodes.forEach(function (n) {
-      for (var i = 0; i < n.data.length; i++) map.push({ node: n, offset: i });
-      full += n.data;
+      if (selection && !selection.intersectsNode(n)) return;
+      var from = 0, to = n.data.length;
+      if (selection && n === selection.startContainer) from = selection.startOffset;
+      if (selection && n === selection.endContainer) to = selection.endOffset;
+      if (to <= from) return;
+      for (var i = from; i < to; i++) map.push({ node: n, offset: i });
+      full += n.data.slice(from, to);
     });
-    var hay = caseSensitive ? full : full.toLowerCase();
-    var nd = caseSensitive ? needle : needle.toLowerCase();
+    if (!full) return { ranges: [], matches: [], truncated: false, error: '' };
     var ranges = [];
-    var idx = hay.indexOf(nd);
-    while (idx !== -1) {
-      var s = map[idx], e = map[idx + nd.length - 1];
+    var matches = [];
+    var truncated = false;
+    var wholeWord = !!opts.wholeWord;
+    function add(start, end, match) {
+      if (end <= start) return false;
+      if (ranges.length >= MAX_MATCHES) { truncated = true; return false; }
+      var s = map[start], e = map[end - 1];
+      if (!s || !e) return true;
       var r = document.createRange();
       r.setStart(s.node, s.offset);
       r.setEnd(e.node, e.offset + 1);
       ranges.push(r);
+      if (match) matches.push(match);
+      return true;
+    }
+    function boundaryOk(start, end) {
+      return !wholeWord || (!isWordChar(full.charAt(start - 1)) && !isWordChar(full.charAt(end)));
+    }
+    if (opts.regex) {
+      if (needle.length > REGEX_MAX_PATTERN) return { ranges: [], matches: [], truncated: false, error: 'regexTooLong' };
+      if (full.length > REGEX_MAX_TEXT) return { ranges: [], matches: [], truncated: false, error: 'searchTooLarge' };
+      if (unsafeRegex(needle)) return { ranges: [], matches: [], truncated: false, error: 'regexUnsafe' };
+      var re;
+      try { re = new RegExp(needle, caseSensitive ? 'g' : 'gi'); }
+      catch (err) { return { ranges: [], matches: [], truncated: false, error: 'invalidRegex' }; }
+      var m, steps = 0, started = Date.now();
+      while ((m = re.exec(full))) {
+        if (++steps > REGEX_MAX_STEPS || ((steps & 255) === 0 && Date.now() - started > REGEX_MAX_MS)) {
+          return { ranges: [], matches: [], truncated: false, error: 'regexTooSlow' };
+        }
+        if (!m[0].length) { re.lastIndex++; continue; }
+        var end = m.index + m[0].length;
+        if (boundaryOk(m.index, end) && add(m.index, end, m) === false) break;
+      }
+      return { ranges: ranges, matches: matches, truncated: truncated, error: '' };
+    }
+    var hay = caseSensitive ? full : full.toLowerCase();
+    var nd = caseSensitive ? needle : needle.toLowerCase();
+    var idx = nd ? hay.indexOf(nd) : -1;
+    while (idx !== -1) {
+      if (boundaryOk(idx, idx + nd.length) && add(idx, idx + nd.length, null) === false) break;
       idx = hay.indexOf(nd, idx + Math.max(1, nd.length));
     }
-    return ranges;
+    if (idx !== -1 && ranges.length >= MAX_MATCHES) truncated = true;
+    return { ranges: ranges, matches: matches, truncated: truncated, error: '' };
   }
 
   P._initSearch = function () {
@@ -6171,7 +6818,8 @@
     var cfg = this.options.search || {};
     var enabled = cfg.enabled !== false;
     var hasHighlights = typeof CSS !== 'undefined' && CSS.highlights && typeof Highlight !== 'undefined';
-    var state = { ranges: [], current: -1, needle: '', caseSensitive: false };
+    var state = { ranges: [], matches: [], truncated: false, current: -1, needle: '', caseSensitive: false,
+      wholeWord: false, regex: false, selectionOnly: false, error: '', selection: null };
     var hlAll = null, hlCur = null;
 
     // Per-instance highlight names from the pool: the ::highlight() rules live in the stylesheet,
@@ -6205,9 +6853,19 @@
       b.addEventListener('click', fn);
       return b;
     }
-    var cs = document.createElement('label');
-    var csBox = document.createElement('input'); csBox.type = 'checkbox';
-    cs.appendChild(csBox); cs.appendChild(document.createTextNode(' ' + t('matchCase')));
+    function checkLabel(labelKey) {
+      var label = document.createElement('label');
+      var box = document.createElement('input');
+      box.type = 'checkbox';
+      label.appendChild(box);
+      label.appendChild(document.createTextNode(' ' + t(labelKey)));
+      return { label: label, box: box };
+    }
+    var cs = checkLabel('matchCase');
+    var ww = checkLabel('wholeWord');
+    var rx = checkLabel('regex');
+    var sel = checkLabel('selectionOnly');
+    var csBox = cs.box, wwBox = ww.box, rxBox = rx.box, selBox = sel.box;
 
     var bar = document.createElement('div');
     bar.className = 'aurora-search-bar';
@@ -6218,7 +6876,7 @@
     var repAll = btn(t('replaceAll'), function () { replaceAll(); }, t('replaceAll'));
     var close = btn('×', function () { closeBar(); }, t('searchClose'));
     close.setAttribute('aria-label', t('searchClose'));
-    [input, rep, prev, next, repOne, repAll, cs, close, count].forEach(function (el) { bar.appendChild(el); });
+    [input, rep, prev, next, repOne, repAll, cs.label, ww.label, rx.label, sel.label, close, count].forEach(function (el) { bar.appendChild(el); });
     ed.root.classList.add('aurora-has-search');
 
     function paintAll() {
@@ -6228,10 +6886,28 @@
       if (state.current >= 0 && state.ranges[state.current]) hlCur.add(state.ranges[state.current]);
     }
 
+    function currentSelection() {
+      if (!state.selectionOnly) return null;
+      var range = state.selection;
+      if (range && !range.collapsed && ed.editable.contains(range.commonAncestorContainer)) return range;
+      var now = ed._currentRange();
+      return now && !now.collapsed ? now : null;
+    }
+
     function run() {
       state.needle = input.value;
       state.caseSensitive = csBox.checked;
-      state.ranges = findRanges(ed.editable, state.needle, state.caseSensitive);
+      state.wholeWord = wwBox.checked;
+      state.regex = rxBox.checked;
+      state.selectionOnly = selBox.checked;
+      var selection = currentSelection();
+      var found = findRanges(ed.editable, state.needle, state.caseSensitive, {
+        wholeWord: state.wholeWord, regex: state.regex, selectionOnly: state.selectionOnly, selection: selection
+      });
+      state.ranges = found.ranges;
+      state.matches = found.matches || [];
+      state.truncated = !!found.truncated;
+      state.error = found.error || '';
       state.current = state.ranges.length ? 0 : -1;
       paintAll();
       updateCount();
@@ -6239,9 +6915,11 @@
     }
 
     function updateCount() {
+      if (state.error) { count.textContent = t(state.error); return; }
       if (!state.needle) { count.textContent = ''; return; }
       count.textContent = state.ranges.length
         ? t('matches', { n: state.ranges.length }) + ' · ' + (state.current + 1) + '/' + state.ranges.length
+          + (state.truncated ? ' · ' + t('matchesCapped', { n: state.ranges.length }) : '')
         : t('noMatches');
     }
 
@@ -6262,30 +6940,66 @@
     function replaceCurrent() {
       var r = state.ranges[state.current];
       if (!r || ed.isLocked()) return;
-      var replacement = rep.value;
+      var replacement = state.regex && state.matches[state.current]
+        ? expandReplacement(rep.value, state.matches[state.current]) : rep.value;
+      var at = state.current;
       ed._pushHistory();
       r.deleteContents();
       r.insertNode(document.createTextNode(replacement));
       ed.afterEdit();
       run();
+      if (state.ranges.length) {
+        state.current = at >= state.ranges.length ? 0 : at;
+        paintAll(); updateCount(); revealCurrent();
+      }
     }
 
     function replaceAll() {
-      if (!state.needle || ed.isLocked()) return;
+      if (!state.needle || state.error || ed.isLocked()) return;
+      var found = findRanges(ed.editable, state.needle, state.caseSensitive, {
+        wholeWord: state.wholeWord, regex: state.regex, selectionOnly: state.selectionOnly, selection: currentSelection()
+      });
+      if (found.error || !found.ranges.length) return;
       ed._pushHistory();
-      // Replace from last to first so earlier ranges stay valid.
-      var ranges = findRanges(ed.editable, state.needle, state.caseSensitive);
-      for (var i = ranges.length - 1; i >= 0; i--) {
-        ranges[i].deleteContents();
-        ranges[i].insertNode(document.createTextNode(rep.value));
+      var ranges = found.ranges;
+      // Matches inside single text nodes are applied as one string edit per node: deleting and
+      // inserting 10,000 separate ranges in one text node is quadratic and freezes the page.
+      var single = ranges.every(function (r) { return r.startContainer === r.endContainer; });
+      if (single) {
+        var nodes = [];
+        ranges.forEach(function (r, i) {
+          var node = r.startContainer;
+          var entry = null;
+          for (var k = 0; k < nodes.length; k++) if (nodes[k].node === node) { entry = nodes[k]; break; }
+          if (!entry) { entry = { node: node, ops: [] }; nodes.push(entry); }
+          entry.ops.push({ start: r.startOffset, end: r.endOffset,
+            text: state.regex && found.matches[i] ? expandReplacement(rep.value, found.matches[i]) : rep.value });
+        });
+        nodes.forEach(function (entry) {
+          var value = entry.node.nodeValue || '';
+          entry.ops.sort(function (a, b) { return b.start - a.start; });
+          entry.ops.forEach(function (op) {
+            value = value.slice(0, op.start) + op.text + value.slice(op.end);
+          });
+          entry.node.nodeValue = value;
+        });
+      } else {
+        // Replace from last to first so earlier ranges stay valid.
+        for (var i = ranges.length - 1; i >= 0; i--) {
+          var replacement = state.regex && found.matches[i]
+            ? expandReplacement(rep.value, found.matches[i]) : rep.value;
+          ranges[i].deleteContents();
+          ranges[i].insertNode(document.createTextNode(replacement));
+        }
       }
       ed.afterEdit();
-      ed.notify(t('matches', { n: ranges.length }), 'ok');
+      ed.notify(t('matches', { n: found.ranges.length }), 'ok');
       run();
     }
 
     function openBar() {
       var sel = ed._currentRange();
+      state.selection = sel && !sel.collapsed ? sel.cloneRange() : null;
       if (sel && !sel.collapsed) input.value = sel.toString().slice(0, 200);
       ed.lockStatus('search');
       ed.setStatus('wide', bar);
@@ -6296,7 +7010,7 @@
     }
 
     function closeBar() {
-      state.ranges = []; state.current = -1;
+      state.ranges = []; state.matches = []; state.truncated = false; state.current = -1; state.error = ''; state.selection = null;
       paintAll();
       ed.lockStatus(null);
       ed.setStatus('wide', null);
@@ -6310,7 +7024,7 @@
       if (e.key === 'Escape') { e.preventDefault(); closeBar(); }
     });
     rep.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeBar(); });
-    csBox.addEventListener('change', run);
+    [csBox, wwBox, rxBox, selBox].forEach(function (box) { box.addEventListener('change', run); });
 
     ed.addCommand({
       name: 'search',
@@ -6341,11 +7055,25 @@
       if (ownsSlot) releaseSlot(slot);
     });
 
+    function readOptions() {
+      return { caseSensitive: csBox.checked, wholeWord: wwBox.checked,
+        regex: rxBox.checked, selectionOnly: selBox.checked };
+    }
     this._search = {
       open: openBar,
       close: closeBar,
       count: function () { return state.ranges.length; },
       enabled: function () { return enabled; },
+      options: readOptions,
+      setOptions: function (opts) {
+        opts = opts || {};
+        if ('caseSensitive' in opts) csBox.checked = !!opts.caseSensitive;
+        if ('wholeWord' in opts) wwBox.checked = !!opts.wholeWord;
+        if ('regex' in opts) rxBox.checked = !!opts.regex;
+        if ('selectionOnly' in opts) selBox.checked = !!opts.selectionOnly;
+        if (bar.isConnected) run();
+        return readOptions();
+      },
       setEnabled: function (on) {
         enabled = !!on;
         ed.setFeature('search', enabled);
@@ -6356,18 +7084,30 @@
   };
 
   /** Opens the find bar, optionally searching for `needle` at once. */
-  P.openSearch = function (needle, caseSensitive) {
+  P.openSearch = function (needle, caseSensitive, options) {
     if (!this._search) return this;
-    this._search.open();
-    if (needle !== undefined) {
-      var bar = this.statusWide.querySelector('.aurora-search-bar');
-      if (bar) {
-        var box = bar.querySelector('input[type="search"]');
-        var cs = bar.querySelector('input[type="checkbox"]');
-        if (box) { box.value = String(needle); box.dispatchEvent(new Event('input', { bubbles: true })); }
-        if (cs) { cs.checked = !!caseSensitive; cs.dispatchEvent(new Event('change', { bubbles: true })); }
-      }
+    if (typeof caseSensitive === 'object' && caseSensitive !== null) {
+      options = caseSensitive;
+      caseSensitive = undefined;
     }
+    this._search.open();
+    var changed = false;
+    if (options && typeof options === 'object') {
+      this._search.setOptions(options);
+      changed = true;
+    }
+    var bar = this.statusWide.querySelector('.aurora-search-bar');
+    if (!bar) return this;
+    var box = bar.querySelector('input[type="search"]');
+    if (box && needle !== undefined) {
+      box.value = String(needle);
+      changed = true;
+    }
+    if (caseSensitive !== undefined) {
+      var cs = bar.querySelector('input[type="checkbox"]');
+      if (cs) { cs.checked = !!caseSensitive; changed = true; }
+    }
+    if (changed && box) box.dispatchEvent(new Event('input', { bubbles: true }));
     return this;
   };
 
@@ -6388,6 +7128,15 @@
 
   /** The number of matches in the open find bar; 0 when it is closed. */
   P.searchCount = function () { return this._search ? this._search.count() : 0; };
+
+  /** Current find/replace option flags. */
+  P.searchOptions = function () { return this._search ? this._search.options() : {}; };
+
+  /** Sets find/replace option flags: caseSensitive, wholeWord, regex, selectionOnly. */
+  P.setSearchOptions = function (options) {
+    if (this._search) this._search.setOptions(options);
+    return this;
+  };
 })(window.AuroraDocs);
 
 
@@ -7385,7 +8134,7 @@
     });
     var extra = [];
     this.commands.forEach(function (cmd) {
-      if (self.features[cmd.name] === false || cmd.hidden || cmd.contextual || inTab[cmd.name]) return;
+      if (self.features[cmd.name] === false || cmd.hidden || cmd.contextual || cmd.noRibbon || inTab[cmd.name]) return;
       // A custom layout is exact: only its members and commands that explicitly name one of its tabs appear.
       var target = cmd.ribbonTab && byId[cmd.ribbonTab] ? cmd.ribbonTab
         : custom ? null
@@ -9500,7 +10249,7 @@
   // Commands that collapse into a menu when toolbarMenus is on, beyond the menu's own member list.
   // They stay in their group on the ribbon, so this only changes the grouped toolbar.
   var EXTRA_MENU_MEMBERS = {
-    insertMenu: ['pageBreak', 'code-lang', 'cell-style'],
+    insertMenu: ['pageBreak', 'dateTime', 'code-lang', 'cell-style'],
     moreMenu: ['save']
   };
 
@@ -9887,6 +10636,9 @@
       { sep: true },
       { label: (st.hasThead && st.inThead ? '✓ ' : '') + this.t('toggleHead'), run: run(this.tableToggleSection, 'thead') },
       { label: (st.hasTfoot && st.inTfoot ? '✓ ' : '') + this.t('toggleFoot'), run: run(this.tableToggleSection, 'tfoot') },
+      { sep: true },
+      { label: this.t('sortAscending'), run: run(this.tableSort, 'asc') },
+      { label: this.t('sortDescending'), run: run(this.tableSort, 'desc') },
       { label: this.t('deleteTable'), run: run(this.tableDelete) },
       { sep: true }
     ];
@@ -11653,6 +12405,21 @@
 
   var FONT_SIZE_PX = null;
 
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function localDateValue(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function localTimeValue(d) { return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+  function formRow(ed, labelKey, control) {
+    var row = AuroraDocs.make('label', { class: 'aurora-command-row' });
+    row.appendChild(AuroraDocs.make('span', { text: ed.t(labelKey) }));
+    row.appendChild(control);
+    return row;
+  }
+  function popoverButton(ed, labelKey, onClick) {
+    var b = AuroraDocs.make('button', { type: 'button', text: ed.t(labelKey) });
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
   P._registerCoreCommands = function () {
     var self = this;
     var cmds = [
@@ -11709,6 +12476,124 @@
         active: function (ed) { return ed.isInlineActive('strike'); } },
       { name: 'clear', group: 'inline', shortcut: 'Mod+\\', run: function (ed) { ed.clearFormatting(); } },
 
+      { name: 'textCase', group: 'inline', type: 'popover', label: 'textCase', icon: 'font', defaultToolbar: false, noRibbon: true, plainSafe: true,
+        popover: function (ed) {
+          return ed._listPopover([
+            { label: ed.t('textCaseUpper'), value: 'upper' },
+            { label: ed.t('textCaseLower'), value: 'lower' },
+            { label: ed.t('textCaseTitle'), value: 'title' },
+            { label: ed.t('textCaseSentence'), value: 'sentence' }
+          ], function (value) { ed.setTextCase(value); });
+        } },
+      { name: 'textCaseUpper', group: 'inline', label: 'textCaseUpper', icon: 'font', defaultToolbar: false, noRibbon: true, plainSafe: true,
+        run: function (ed) { ed.setTextCase('upper'); } },
+      { name: 'textCaseLower', group: 'inline', label: 'textCaseLower', icon: 'font', defaultToolbar: false, noRibbon: true, plainSafe: true,
+        run: function (ed) { ed.setTextCase('lower'); } },
+      { name: 'textCaseTitle', group: 'inline', label: 'textCaseTitle', icon: 'font', defaultToolbar: false, noRibbon: true, plainSafe: true,
+        run: function (ed) { ed.setTextCase('title'); } },
+      { name: 'textCaseSentence', group: 'inline', label: 'textCaseSentence', icon: 'font', defaultToolbar: false, noRibbon: true, plainSafe: true,
+        run: function (ed) { ed.setTextCase('sentence'); } },
+
+      { name: 'spacing', group: 'text', type: 'popover', label: 'spacing', icon: 'align-left', defaultToolbar: false, noRibbon: true, handlesCode: false,
+        popover: function (ed) {
+          var cur = ed.getSpacing();
+          var fields = [
+            ['lineHeight', '1.5'], ['letterSpacing', '0.05em'], ['wordSpacing', '0.1em'],
+            ['marginBefore', '0'], ['marginAfter', '12px'], ['firstLineIndent', '0']
+          ];
+          var wrap = AuroraDocs.make('div', { class: 'aurora-command-form' });
+          var inputs = {};
+          fields.forEach(function (f) {
+            var input = AuroraDocs.make('input', { type: 'text', value: cur[f[0]] || '', placeholder: f[1], 'aria-label': ed.t(f[0]) });
+            inputs[f[0]] = input;
+            var key = f[0] === 'marginBefore' ? 'spaceBefore' : f[0] === 'marginAfter' ? 'spaceAfter' : f[0];
+            wrap.appendChild(formRow(ed, key, input));
+          });
+          var apply = popoverButton(ed, 'apply', function () {
+            var values = {};
+            fields.forEach(function (f) { values[f[0]] = inputs[f[0]].value; });
+            ed._closePopover(); ed._restoreRange();
+            if (!ed.setSpacing(values)) ed.notify(ed.t('spacingInvalid'), 'error');
+          });
+          var clear = popoverButton(ed, 'clear', function () {
+            var values = {};
+            fields.forEach(function (f) { values[f[0]] = ''; });
+            ed._closePopover(); ed._restoreRange();
+            ed.setSpacing(values);
+          });
+          wrap.appendChild(AuroraDocs.make('div', { class: 'aurora-command-actions' }, [clear, apply]));
+          return wrap;
+        } },
+
+      { name: 'listStyle', group: 'lists', type: 'popover', label: 'listStyle', icon: 'ol', defaultToolbar: false, noRibbon: true, handlesCode: false,
+        popover: function (ed) {
+          var cur = ed.getListStyle();
+          if (!cur) return AuroraDocs.make('div', { class: 'aurora-command-note', text: ed.t('listStyleNone') });
+          var wrap = AuroraDocs.make('div', { class: 'aurora-command-form' });
+          if (cur.tag === 'ol') {
+            var start = AuroraDocs.make('input', { type: 'number', min: '-9999', max: '9999', step: '1', value: String(cur.start),
+              'aria-label': ed.t('listStart') });
+            var num = AuroraDocs.make('select', { 'aria-label': ed.t('listNumbering') }, [
+              ['decimal', 'listDecimal'], ['lower-alpha', 'listLowerAlpha'], ['upper-alpha', 'listUpperAlpha'],
+              ['lower-roman', 'listLowerRoman'], ['upper-roman', 'listUpperRoman']
+            ].map(function (o) { return AuroraDocs.make('option', { value: o[0], text: ed.t(o[1]) }); }));
+            num.value = cur.numbering;
+            wrap.appendChild(formRow(ed, 'listStart', start));
+            wrap.appendChild(formRow(ed, 'listNumbering', num));
+            var cont = popoverButton(ed, 'continueNumbering', function () {
+              ed._closePopover(); ed._restoreRange();
+              ed.setListStyle({ continue: true, numbering: num.value });
+            });
+            var apply = popoverButton(ed, 'apply', function () {
+              ed._closePopover(); ed._restoreRange();
+              ed.setListStyle({ start: start.value, numbering: num.value });
+            });
+            wrap.appendChild(AuroraDocs.make('div', { class: 'aurora-command-actions' }, [cont, apply]));
+          } else {
+            var bullet = AuroraDocs.make('select', { 'aria-label': ed.t('listBullet') }, [
+              ['disc', 'listDisc'], ['circle', 'listCircle'], ['square', 'listSquare'], ['none', 'listNone']
+            ].map(function (o) { return AuroraDocs.make('option', { value: o[0], text: ed.t(o[1]) }); }));
+            bullet.value = cur.bullet;
+            wrap.appendChild(formRow(ed, 'listBullet', bullet));
+            wrap.appendChild(AuroraDocs.make('div', { class: 'aurora-command-actions' }, [
+              popoverButton(ed, 'apply', function () {
+                ed._closePopover(); ed._restoreRange();
+                ed.setListStyle({ bullet: bullet.value });
+              })
+            ]));
+          }
+          return wrap;
+        } },
+
+      { name: 'dateTime', group: 'insert', type: 'popover', label: 'dateTime', icon: 'word-count', defaultToolbar: false, noRibbon: true, plainSafe: true,
+        popover: function (ed) {
+          var now = new Date();
+          var mode = AuroraDocs.make('select', { 'aria-label': ed.t('dateTime') }, [
+            ['date', 'dateOnly'], ['time', 'timeOnly'], ['datetime', 'dateTimeBoth']
+          ].map(function (o) { return AuroraDocs.make('option', { value: o[0], text: ed.t(o[1]) }); }));
+          var date = AuroraDocs.make('input', { type: 'date', value: localDateValue(now), 'aria-label': ed.t('dateOnly') });
+          var time = AuroraDocs.make('input', { type: 'time', value: localTimeValue(now), 'aria-label': ed.t('timeOnly') });
+          var dateRow = formRow(ed, 'dateOnly', date);
+          var timeRow = formRow(ed, 'timeOnly', time);
+          timeRow.hidden = true;
+          mode.addEventListener('change', function () {
+            dateRow.hidden = mode.value === 'time';
+            timeRow.hidden = mode.value === 'date';
+          });
+          var wrap = AuroraDocs.make('div', { class: 'aurora-command-form' });
+          wrap.appendChild(formRow(ed, 'dateTime', mode));
+          wrap.appendChild(dateRow);
+          wrap.appendChild(timeRow);
+          wrap.appendChild(AuroraDocs.make('div', { class: 'aurora-command-actions' }, [
+            popoverButton(ed, 'insert', function () {
+              var opts = { mode: mode.value, date: date.value, time: time.value };
+              ed._closePopover(); ed._restoreRange();
+              if (!ed.insertDateTime(opts)) ed.notify(ed.t('dateTimeInvalid'), 'error');
+            })
+          ]));
+          return wrap;
+        } },
+
       { name: 'foreColor', group: 'colour', type: 'color', label: 'foreColor', panelRole: 'group', swatch: '#e11d48',
         popover: function (ed) { return ed._paletteContent(function (c) { ed.applyInlineStyle('color', c); }, 'foreColor'); } },
       { name: 'backColor', group: 'colour', type: 'color', label: 'backColor', panelRole: 'group', swatch: '#fef08a',
@@ -11754,6 +12639,53 @@
     this.commands.forEach(function (cmd) {
       if (cmd.name === 'clear' && !cmd.label) cmd.label = 'clear';
     });
+  };
+
+  /** Inserts a localized <time datetime> for a date, a time or both. */
+  P.insertDateTime = function (options) {
+    var opts = options instanceof Date ? { mode: 'datetime', value: options } : Object.assign({}, options || {});
+    var now = opts.value instanceof Date ? opts.value : new Date();
+    var mode = opts.mode || 'date';
+    if (mode !== 'date' && mode !== 'time' && mode !== 'datetime') return false;
+    var dateStr = opts.date ? String(opts.date) : localDateValue(now);
+    var timeStr = opts.time ? String(opts.time) : localTimeValue(now);
+    var dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+    var tm = /^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(timeStr);
+    if (mode !== 'time' && !dm) return false;
+    if (mode !== 'date' && !tm) return false;
+    var y = dm ? Number(dm[1]) : now.getFullYear();
+    var mo = dm ? Number(dm[2]) : now.getMonth() + 1;
+    var d = dm ? Number(dm[3]) : now.getDate();
+    var hh = tm ? Number(tm[1]) : now.getHours();
+    var mm = tm ? Number(tm[2]) : now.getMinutes();
+    var ss = tm && tm[3] ? Number(tm[3]) : 0;
+    var date = new Date(y, mo - 1, d, hh, mm, ss);
+    if (date.getFullYear() !== y || date.getMonth() !== mo - 1 || date.getDate() !== d
+      || hh > 23 || mm > 59 || ss > 59) return false;
+    var datetime;
+    if (mode === 'date') datetime = dateStr;
+    else if (mode === 'time') datetime = pad2(hh) + ':' + pad2(mm) + (tm && tm[3] ? ':' + pad2(ss) : '');
+    else {
+      var off = -date.getTimezoneOffset();
+      var sign = off >= 0 ? '+' : '-';
+      var abs = Math.abs(off);
+      datetime = dateStr + 'T' + pad2(hh) + ':' + pad2(mm) + ':' + pad2(ss)
+        + sign + pad2(Math.floor(abs / 60)) + ':' + pad2(abs % 60);
+    }
+    var locale = opts.locale || this.options.lang || (document.documentElement && document.documentElement.lang) || undefined;
+    var display;
+    try {
+      if (mode === 'date') display = new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(date);
+      else if (mode === 'time') display = new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(date);
+      else display = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+    } catch (e) {
+      if (mode === 'date') display = dateStr;
+      else if (mode === 'time') display = pad2(hh) + ':' + pad2(mm);
+      else display = dateStr + ' ' + pad2(hh) + ':' + pad2(mm);
+    }
+    var esc = AuroraDocs.escapeText;
+    this.insertHTML('<time datetime="' + esc(datetime) + '">' + esc(display) + '</time>');
+    return true;
   };
 
   /** True when the caret is inside a list of the given tag (UL or OL). */
@@ -15271,6 +16203,13 @@
         i++;
         while (i < lines.length && lines[i].trim().indexOf(fence) !== 0) { code.push(lines[i]); i++; }
         i++; // closing fence
+        if (/^(?:math|latex|tex)$/i.test(lang)) {
+          var tex = code.join('\n').trim();
+          // The math plugin renders the same class and title in the editor. Without that plugin
+          // the source remains visible as safe text, so no formula is lost.
+          html.push('<span class="math" title="' + escapeHtml(tex) + '">' + escapeHtml(tex) + '</span>');
+          continue;
+        }
         html.push('<pre' + (lang ? ' data-lang="' + escapeHtml(lang) + '"' : '') + '>' + escapeHtml(code.join('\n')) + '</pre>');
         continue;
       }
@@ -15452,6 +16391,9 @@
     // The generated notes list is rebuilt from the references, so it is not written as body text.
     if ((tag === 'SECTION' || tag === 'DIV') && node.classList && node.classList.contains('footnotes')) return '';
     var kids = function () { return Array.prototype.map.call(node.childNodes, function (c) { return blockOrInline(c, depth); }).join(''); };
+    if (tag === 'SPAN' && node.classList && node.classList.contains('math') && node.getAttribute('title')) {
+      return '\n\n```math\n' + node.getAttribute('title') + '\n```\n\n';
+    }
     switch (tag) {
       case 'H1': case 'H2': case 'H3': case 'H4': case 'H5': case 'H6':
         return '\n\n' + new Array(+tag.charAt(1) + 1).join('#') + ' ' + kids().trim() + '\n\n';
@@ -15534,7 +16476,9 @@
       invalid: '{label} is not valid.',
       sending: 'Sending…',
       sent: 'Sent.',
-      failed: 'Could not send. Please try again.'
+      failed: 'Could not send. Please try again.',
+      next: 'Next',
+      back: 'Back'
     },
     de: {
       summary: 'Bitte prüfen Sie die Felder unten.',
@@ -15546,7 +16490,9 @@
       invalid: '{label} ist ungültig.',
       sending: 'Wird gesendet…',
       sent: 'Gesendet.',
-      failed: 'Konnte nicht gesendet werden. Bitte erneut versuchen.'
+      failed: 'Konnte nicht gesendet werden. Bitte erneut versuchen.',
+      next: 'Weiter',
+      back: 'Zurück'
     }
   };
 
@@ -15648,6 +16594,68 @@
     });
   }
 
+  function stepsOf(form) {
+    return Array.prototype.slice.call(form.querySelectorAll('fieldset.ad-form-step'));
+  }
+
+  /** Shows one step of a multi-step form and gives keyboard users the first field in it. */
+  function showStep(form, index) {
+    var state = form && form._adSteps;
+    if (!state) return;
+    index = Math.max(0, Math.min(state.steps.length - 1, index));
+    if (state.index === index) return;
+    var previous = state.index;
+    state.index = index;
+    state.steps.forEach(function (step, i) {
+      if (i === index) step.removeAttribute('hidden');
+      else step.setAttribute('hidden', '');
+    });
+    state.back.hidden = index === 0;
+    state.next.hidden = index === state.steps.length - 1;
+    Array.prototype.forEach.call(form.querySelectorAll(':scope > .ad-form-actions'), function (actions) {
+      if (index === state.steps.length - 1) actions.removeAttribute('hidden');
+      else actions.setAttribute('hidden', '');
+    });
+    if (previous >= 0) {
+      var focusable = state.steps[index].querySelector('input:not([disabled]),select:not([disabled]),textarea:not([disabled]),button:not([disabled])');
+      if (focusable) {
+        try { focusable.focus({ preventScroll: false }); } catch (e) { focusable.focus(); }
+      }
+    }
+  }
+
+  /** Adds Next/Back controls once to a form with two or more step fieldsets. */
+  function initSteps(form) {
+    if (form._adSteps) return form._adSteps;
+    var steps = stepsOf(form);
+    if (steps.length < 2) return null;
+    var doc = form.ownerDocument || global.document;
+    var nav = doc.createElement('div');
+    nav.className = 'ad-form-step-nav';
+    var back = doc.createElement('button');
+    back.type = 'button';
+    back.className = 'ad-form-step-back';
+    back.textContent = t('back');
+    var next = doc.createElement('button');
+    next.type = 'button';
+    next.className = 'ad-form-step-next';
+    next.textContent = t('next');
+    nav.appendChild(back);
+    nav.appendChild(next);
+    steps[steps.length - 1].parentNode.insertBefore(nav, steps[steps.length - 1].nextSibling);
+    form._adSteps = { steps: steps, back: back, next: next, index: -1 };
+    back.addEventListener('click', function () {
+      if (form._adSteps.index > 0) showStep(form, form._adSteps.index - 1);
+    });
+    next.addEventListener('click', function () {
+      var active = form._adSteps.index;
+      var checked = validate(form, { container: form._adSteps.steps[active], summary: false });
+      if (checked.valid) showStep(form, active + 1);
+    });
+    showStep(form, 0);
+    return form._adSteps;
+  }
+
   function apply(root) {
     root = root || global.document;
     if (!root || !root.querySelectorAll) return 0;
@@ -15665,6 +16673,7 @@
         changed++;
       }
     });
+    Array.prototype.forEach.call(root.querySelectorAll('form.ad-form'), initSteps);
     return changed;
   }
 
@@ -15792,7 +16801,8 @@
     if (!form || form.nodeName !== 'FORM') return { valid: true, errors: errors };
     clearValidation(form);
     apply(form);
-    Array.prototype.forEach.call(form.querySelectorAll('input,select,textarea'), function (control) {
+    var container = options.container || form;
+    Array.prototype.forEach.call(container.querySelectorAll('input,select,textarea'), function (control) {
       if (control.disabled || control.type === 'hidden' || !control.willValidate) return;
       if (hiddenByCondition(control)) return;
       if (control.checkValidity()) return;
@@ -15822,6 +16832,8 @@
     });
     var summary = options.summary === false ? null : summaryFor(form, errors);
     if (errors.length && options.focus !== false) {
+      var badStep = errors[0].control && errors[0].control.closest ? errors[0].control.closest('fieldset.ad-form-step') : null;
+      if (badStep && form._adSteps) showStep(form, form._adSteps.steps.indexOf(badStep));
       var first = options.focus === 'summary' && summary ? summary : errors[0].control;
       try { first.focus({ preventScroll: false }); } catch (e) { first.focus(); }
     }
@@ -15941,7 +16953,7 @@
   function onReset(event) {
     var form = runtimeForm(event.target);
     if (!form) return;
-    setTimeout(function () { apply(form); clearValidation(form); }, 0);
+    setTimeout(function () { apply(form); clearValidation(form); if (form._adSteps) showStep(form, 0); }, 0);
   }
 
   function onPageShow() {
@@ -15953,6 +16965,14 @@
     if (!form) return;
     if (isPending(form)) {
       event.preventDefault();
+      return;
+    }
+    apply(form);
+    if (form._adSteps && form._adSteps.index < form._adSteps.steps.length - 1) {
+      event.preventDefault();
+      var current = form._adSteps.index;
+      var checked = validate(form, { container: form._adSteps.steps[current], summary: false });
+      if (checked.valid) showStep(form, current + 1);
       return;
     }
     var result = submit(form);
@@ -16548,6 +17568,16 @@
  * lists, tables, inline styles, links, images) and how images are imported:
  * as data URIs (embedded) or kept as references to the original sources.
  * Output is plain HTML5 that then goes through the sanitiser.
+ *
+ * Word tracked changes (ins/del elements, w:insText/w:delText runs and mso-element:ins/del
+ * spans) stay as safe inline <ins>/<del> marks, with the docx-ins/docx-del classes and author in
+ * title so Word round trips keep them and the track-changes plugin sees them. Word field codes
+ * keep their result text (a HYPERLINK field result becomes a safe link), and Word list
+ * paragraphs become nested <ol>/<ul> lists from the @list rules in the pasted <style> block.
+ * Word comment references and mso-element:comment bodies become span.docx-comment anchors with
+ * the note text in title. When the comments plugin is loaded, Insert hands those anchors to its
+ * add() API; otherwise the safe titled span remains. Anchors or bodies that cannot be matched
+ * are left out; no script or network is used.
  */
 (function (AuroraDocs) {
   'use strict';
@@ -16588,13 +17618,444 @@
     return null;
   }
 
+  function addClass(el, name) {
+    var list = String(el.getAttribute('class') || '').split(/\s+/).filter(Boolean);
+    if (list.indexOf(name) < 0) list.push(name);
+    el.setAttribute('class', list.join(' '));
+  }
+
+  function wordStyleValue(el, prop) {
+    var style = String(el.getAttribute('style') || '');
+    var re = new RegExp('(?:^|;)\\s*' + prop + '\\s*:\\s*([^;]+)', 'i');
+    var m = re.exec(style);
+    return m ? m[1].trim().replace(/^["']|["']$/g, '') : '';
+  }
+
+  function hasWordStyle(el, prop, value) {
+    var raw = String(el.getAttribute('style') || '');
+    return new RegExp('(?:^|;)\\s*' + prop + '\\s*:\\s*' + value + '\\s*(?:;|$)', 'i').test(raw);
+  }
+
+  /** Comment notes from Word's mso-element:comment blocks, in document order. */
+  function wordComments(root) {
+    var bodies = [];
+    Array.prototype.slice.call(root.querySelectorAll('[style]')).forEach(function (el) {
+      if (!hasWordStyle(el, 'mso-element', 'comment')) return;
+      if (bodies.some(function (b) { return b.el.contains(el); })) return;
+      var authorEl = el.querySelector('[style*="mso-comment-author"]');
+      var author = authorEl ? wordStyleValue(authorEl, 'mso-comment-author') : '';
+      if (!author && authorEl) author = String(authorEl.textContent || '').trim();
+      var parts = [];
+      Array.prototype.slice.call(el.querySelectorAll('p')).forEach(function (p) {
+        if (authorEl && (p === authorEl || authorEl.contains(p))) return;
+        var text = String(p.textContent || '').replace(/\s+/g, ' ').trim();
+        if (text) parts.push(text);
+      });
+      if (!parts.length) {
+        var clone = el.cloneNode(true);
+        Array.prototype.slice.call(clone.querySelectorAll('[style*="mso-comment-author"],[style*="mso-comment-date"]')).forEach(function (n) {
+          if (n.parentNode) n.parentNode.removeChild(n);
+        });
+        var fallback = String(clone.textContent || '').replace(/\s+/g, ' ').trim();
+        if (fallback) parts.push(fallback);
+      }
+      var text = parts.join(' ').replace(/\s+/g, ' ').trim();
+      if (author && text.indexOf(author + ':') === 0) text = text.slice(author.length + 1).trim();
+      var holder = /_com_\d+/.test(el.id || '') ? el : el.querySelector('[id^="_com_"]');
+      var num = holder ? (/(\d+)\s*$/.exec(holder.id) || [])[1] : '';
+      if (text) bodies.push({ el: el, author: author, text: text, num: num || '', used: false });
+    });
+    return bodies;
+  }
+
+  /** Nearest ancestor (or self) with the given tag name, up to `root`. */
+  function closestTag(node, tag, root) {
+    var n = node && node.nodeType === 3 ? node.parentNode : node;
+    while (n && n !== root) {
+      if (n.nodeType === 1 && n.nodeName === tag) return n;
+      n = n.parentNode;
+    }
+    return null;
+  }
+
+  /** Author metadata from an element or the nearest marked ancestor. */
+  function wordAuthor(el, root) {
+    var n = el;
+    while (n && n !== root) {
+      if (n.nodeType === 1) {
+        var who = n.getAttribute('w:author') || n.getAttribute('author') ||
+          n.getAttribute('data-author') || n.getAttribute('title') ||
+          wordStyleValue(n, 'mso-author') || '';
+        if (who) return who;
+      }
+      n = n.parentNode;
+    }
+    return '';
+  }
+
+  /** Unwraps conditional comments that carry Word field markers, drops the other ones. */
+  function prepareWordHTML(html) {
+    return String(html || '')
+      .replace(/<!--\[if[\s\S]*?<!\[endif\]-->/gi, function (block) {
+        if (/mso-element\s*:\s*field-(?:begin|separator|end)/i.test(block)) {
+          return block.replace(/^<!--\[if[^\]]*\]>/i, '').replace(/<!\[endif\]-->$/i, '');
+        }
+        return '';
+      })
+      .replace(/<\?xml[\s\S]*?\?>/gi, '');
+  }
+
+  var FIELD_MARK = /mso-element\s*:\s*field-(begin|separator|end)\b/i;
+
+  function fieldKind(el) {
+    var m = FIELD_MARK.exec(el.getAttribute('style') || '');
+    return m ? m[1].toLowerCase() : '';
+  }
+
+  /** Keeps only a field link target that is safe: web, mail, phone, fragment or relative path. */
+  function safeFieldHref(value) {
+    var s = String(value || '').replace(/\u00a0/g, ' ').trim();
+    if (!s || s.length > 2000 || /[\u0000-\u001F\u007F\s"'<>]/.test(s)) return '';
+    if (/^(https?:|mailto:|tel:)/i.test(s)) return s;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(s) || /^\/\//.test(s)) return '';
+    if (/^(?:\/|\.{1,2}\/|#)/.test(s)) return s;
+    if (/^[A-Za-z0-9._~\-/]+(?:\?[^#\s]*)?(?:#[^\s]*)?$/.test(s)) return s;
+    return '';
+  }
+
+  /** The safe href of a HYPERLINK field instruction, or ''. */
+  function hyperlinkField(instruction) {
+    var s = String(instruction || '').replace(/\u00a0/g, ' ').trim();
+    if (!/^HYPERLINK\b/i.test(s)) return '';
+    var rest = s.replace(/^HYPERLINK\b/i, '').trim();
+    var url = '';
+    // A switch such as \l starts with a backslash and is not the URL itself.
+    if (rest && !/^\\[A-Za-z]/.test(rest)) {
+      var m = /^(?:"([^"]*)"|'([^']*)'|(\S+))/.exec(rest);
+      if (m) url = m[1] != null ? m[1] : m[2] != null ? m[2] : (m[3] || '');
+    }
+    var anchor = /\\l\s+(?:"([^"]*)"|'([^']*)'|(\S+))/i.exec(s);
+    var bookmark = anchor ? (anchor[1] != null ? anchor[1] : anchor[2] != null ? anchor[2] : anchor[3]) : '';
+    if (bookmark) {
+      if (!url) url = '#' + bookmark;
+      else if (url.indexOf('#') < 0) url += '#' + bookmark;
+    }
+    return safeFieldHref(url);
+  }
+
+  /** Replaces Word field codes with their result text; a HYPERLINK result becomes a link. */
+  function mapWordFields(root) {
+    var marks = [];
+    Array.prototype.slice.call(root.querySelectorAll('[style]')).forEach(function (el) {
+      var kind = fieldKind(el);
+      if (kind) marks.push({ el: el, kind: kind });
+    });
+    if (!marks.length) return;
+    var open = [], fields = [];
+    marks.forEach(function (m) {
+      if (!m.el.parentNode) return;
+      if (m.kind === 'begin') open.push({ begin: m.el, sep: null, end: null });
+      else if (m.kind === 'separator') {
+        if (open.length) open[open.length - 1].sep = m.el;
+      } else if (m.kind === 'end') {
+        var f = open.pop();
+        if (f) { f.end = m.el; fields.push(f); }
+      }
+    });
+    // Inner fields close first, so mapping them before outer ones keeps every range valid.
+    fields.forEach(function (f) {
+      var begin = f.begin, sep = f.sep, end = f.end;
+      if (!begin.parentNode || !end.parentNode || !root.contains(begin) || !root.contains(end)) return;
+      var instruction = '';
+      if (sep && sep.parentNode) {
+        try {
+          var instr = document.createRange();
+          instr.setStartAfter(begin);
+          instr.setEndBefore(sep);
+          instruction = instr.toString();
+          instr.deleteContents();
+        } catch (err) { instruction = ''; }
+      }
+      var href = hyperlinkField(instruction);
+      if (href && sep && sep.parentNode) {
+        try {
+          var res = document.createRange();
+          res.setStartAfter(sep);
+          res.setEndBefore(end);
+          if (res.toString().trim()) {
+            var content = res.extractContents();
+            var onlyAnchor = content.childNodes.length === 1 && content.firstChild.nodeName === 'A' ? content.firstChild : null;
+            if (onlyAnchor) {
+              if (!onlyAnchor.getAttribute('href')) onlyAnchor.setAttribute('href', href);
+              res.insertNode(onlyAnchor);
+            } else {
+              var a = document.createElement('a');
+              a.setAttribute('href', href);
+              a.appendChild(content);
+              res.insertNode(a);
+            }
+          }
+        } catch (err2) { /* leave the result text as it is */ }
+      }
+      if (sep && sep.parentNode) sep.parentNode.removeChild(sep);
+      if (begin.parentNode) begin.parentNode.removeChild(begin);
+      if (end.parentNode) end.parentNode.removeChild(end);
+    });
+  }
+
+  /** Map Word review marks to safe ins/del and date-free docx-comment anchors before cleanup. */
+  function mapWordReview(root) {
+    function makeMark(el, tag, author) {
+      var mark = document.createElement(tag);
+      var cls = el.getAttribute('class') || '';
+      if (cls) mark.setAttribute('class', cls);
+      addClass(mark, tag === 'ins' ? 'docx-ins' : 'docx-del');
+      if (author) {
+        mark.setAttribute('title', author);
+        mark.setAttribute('data-author', author);
+      }
+      while (el.firstChild) mark.appendChild(el.firstChild);
+      if (el.parentNode) el.parentNode.replaceChild(mark, el);
+      return mark;
+    }
+
+    Array.prototype.slice.call(root.querySelectorAll('*')).forEach(function (el) {
+      if (!el.parentNode) return;
+      var name = String(el.nodeName || '').toLowerCase();
+      // w:insText / w:delText carry only the text of a tracked run. Inside a mark they are
+      // unwrapped into it; on their own they become the matching mark.
+      if (name === 'w:instext' || name === 'w:deltext') {
+        var want = name === 'w:instext' ? 'ins' : 'del';
+        if (closestTag(el, want.toUpperCase(), root)) unwrapEl(el);
+        else makeMark(el, want, wordAuthor(el, root));
+        return;
+      }
+      var author = wordAuthor(el, root);
+      if (name === 'w:ins' || hasWordStyle(el, 'mso-element', 'ins')) makeMark(el, 'ins', author);
+      else if (name === 'w:del' || hasWordStyle(el, 'mso-element', 'del')) makeMark(el, 'del', author);
+    });
+    Array.prototype.slice.call(root.querySelectorAll('ins,del')).forEach(function (el) {
+      var tag = el.nodeName.toLowerCase();
+      addClass(el, tag === 'ins' ? 'docx-ins' : 'docx-del');
+      var author = el.getAttribute('title') || el.getAttribute('data-author') || '';
+      if (author) {
+        if (!el.getAttribute('title')) el.setAttribute('title', author);
+        el.setAttribute('data-author', author);
+      }
+    });
+
+    var bodies = wordComments(root);
+    var anchors = Array.prototype.slice.call(root.querySelectorAll('[style]')).filter(function (el) {
+      return /mso-comment-(?:reference|continuation)\s*:/i.test(el.getAttribute('style') || '');
+    });
+    anchors.forEach(function (el) {
+      if (!String(el.textContent || '').trim() && !el.querySelector('img')) return;
+      var style = el.getAttribute('style') || '';
+      var prop = /mso-comment-reference\s*:/i.test(style) ? 'mso-comment-reference' : 'mso-comment-continuation';
+      var ref = wordStyleValue(el, prop);
+      var num = (/(\d+)\s*$/.exec(ref) || [])[1] || '';
+      var body = (num && bodies.filter(function (b) { return b.num === num; })[0]) ||
+        bodies.filter(function (b) { return !b.used; })[0];
+      if (!body || !body.text) return;
+      body.used = true;
+      addClass(el, 'docx-comment');
+      el.setAttribute('title', (body.author ? body.author + ': ' : '') + body.text);
+    });
+    Array.prototype.slice.call(root.querySelectorAll('[class]')).forEach(function (el) {
+      var cls = String(el.getAttribute('class') || '');
+      if (/\b(?:MsoCommentReference|msocomanchor)\b/i.test(cls) && el.parentNode) el.parentNode.removeChild(el);
+    });
+    Array.prototype.slice.call(root.querySelectorAll('[style]')).forEach(function (el) {
+      if (hasWordStyle(el, 'mso-element', 'comment') || hasWordStyle(el, 'mso-element', 'comment-list')) {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      }
+    });
+  }
+
+  function adoptComments(ed, before) {
+    var api = ed.getPlugin && ed.getPlugin('comments');
+    if (!api || typeof api.add !== 'function' || !ed.editable) return;
+    var list = Array.prototype.slice.call(ed.editable.querySelectorAll('span.docx-comment')).filter(function (span) {
+      return before.indexOf(span) < 0 && String(span.getAttribute('title') || '').trim();
+    });
+    if (!list.length) return;
+    var sel = window.getSelection();
+    var saved = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+    list.forEach(function (span) {
+      if (!span.parentNode) return;
+      var text = String(span.getAttribute('title') || '').trim();
+      var range = document.createRange();
+      range.selectNodeContents(span);
+      if (range.collapsed) range.selectNode(span);
+      if (sel) { sel.removeAllRanges(); sel.addRange(range); }
+      var added = null;
+      try { added = api.add(text); } catch (err) { added = null; }
+      if (!added) return;
+      var anchor = ed.editable.querySelector('#' + added);
+      if (anchor && anchor !== span && span.parentNode) {
+        while (span.firstChild) span.parentNode.insertBefore(span.firstChild, span);
+        span.parentNode.removeChild(span);
+      }
+    });
+    if (saved && sel) { try { sel.removeAllRanges(); sel.addRange(saved); } catch (err) { /* old range is gone */ } }
+  }
+
+  var NUMBER_FORMATS = {
+    decimal: { tag: 'ol', type: '' },
+    'lower-alpha': { tag: 'ol', type: 'a' },
+    'upper-alpha': { tag: 'ol', type: 'A' },
+    'lower-letter': { tag: 'ol', type: 'a' },
+    'upper-letter': { tag: 'ol', type: 'A' },
+    'lower-roman': { tag: 'ol', type: 'i' },
+    'upper-roman': { tag: 'ol', type: 'I' },
+    bullet: { tag: 'ul', type: '' },
+    image: { tag: 'ul', type: '' },
+    none: { tag: 'ul', type: '' }
+  };
+
+  /** Word's @list lN:levelK rules from <style>, keyed "lN:levelK". */
+  function readListDefs(root) {
+    var css = '';
+    Array.prototype.slice.call(root.querySelectorAll('style')).forEach(function (s) {
+      css += '\n' + (s.textContent || '');
+    });
+    var defs = Object.create(null);
+    var re = /@list\s+(l\d+)\s*:\s*level(\d+)\s*\{([^}]*)\}/gi, m;
+    while ((m = re.exec(css))) {
+      var body = m[3];
+      var fmt = /mso-level-number-format\s*:\s*([a-z-]+)/i.exec(body);
+      var startM = /mso-level-start-at\s*:\s*(\d+)/i.exec(body);
+      var name = (fmt ? fmt[1] : '').toLowerCase();
+      var chosen = NUMBER_FORMATS[name] || NUMBER_FORMATS.decimal;
+      defs[m[1].toLowerCase() + ':level' + m[2]] = {
+        tag: chosen.tag, type: chosen.type || '', format: name || 'decimal',
+        start: startM ? parseInt(startM[1], 10) : 1
+      };
+    }
+    return defs;
+  }
+
+  function listInfo(p) {
+    var style = String(p.getAttribute('style') || '');
+    var m = /mso-list\s*:\s*(l\d+)\s+level(\d+)(?:\s+lfo\d+)?/i.exec(style);
+    if (!m && !/MsoListParagraph/i.test(String(p.getAttribute('class') || ''))) return null;
+    return {
+      id: (m ? m[1] : 'l0').toLowerCase(),
+      level: Math.max(1, Math.min(9, m ? parseInt(m[2], 10) : 1))
+    };
+  }
+
+  /** Removes Word's visible list marker and decides the list tag and numbering type. */
+  function stripListMarker(p, def) {
+    var marker = '';
+    var ignores = Array.prototype.slice.call(p.querySelectorAll('[style]')).filter(function (el) {
+      return /mso-list\s*:\s*ignore/i.test(el.getAttribute('style') || '');
+    });
+    ignores.forEach(function (el) {
+      marker += String(el.textContent || '');
+      if (el.parentNode) el.parentNode.removeChild(el);
+    });
+    if (!marker) {
+      // Some Word versions put the marker at the start of the first text node instead of a span.
+      var first = p.firstChild;
+      while (first && first.nodeType === 1 && /^(SPAN|FONT)$/.test(first.nodeName)
+        && !String(first.textContent || '').trim()) first = first.nextSibling;
+      var textNode = null;
+      if (first && first.nodeType === 3) textNode = first;
+      else if (first && first.firstChild && first.firstChild.nodeType === 3) textNode = first.firstChild;
+      if (textNode) {
+        var mm = /^[\s\u00a0]*((?:\d{1,3}|[A-Za-z]|[ivxlcdmIVXLCDM]{1,6})[.)]|[\u2022\u00b7\u25aa\u25e6\u2013\u2014\-])[\s\u00a0]+/.exec(textNode.nodeValue || '');
+        if (mm) {
+          marker = mm[1];
+          textNode.nodeValue = textNode.nodeValue.slice(mm[0].length);
+        }
+      }
+    }
+    var hint = String(marker || '').replace(/\u00a0/g, ' ').trim();
+    var kind = def;
+    if (!kind) {
+      if (/^(?:\d{1,3}|[A-Za-z]|[ivxlcdmIVXLCDM]{1,6})[.)]$/.test(hint)) {
+        var type = '';
+        if (/^[a-z][.)]$/.test(hint)) type = 'a';
+        else if (/^[A-Z][.)]$/.test(hint)) type = 'A';
+        kind = { tag: 'ol', type: type, start: 1 };
+      } else {
+        kind = NUMBER_FORMATS.bullet;
+      }
+    }
+    return {
+      tag: kind.tag, type: kind.type || '',
+      start: kind.start && kind.start > 1 ? kind.start : 1
+    };
+  }
+
+  function applyListAttrs(list, kind) {
+    if (list.nodeName !== 'OL') return;
+    if (kind.type) list.setAttribute('type', kind.type);
+    if (kind.start && kind.start !== 1) list.setAttribute('start', String(kind.start));
+  }
+
+  /** Turns Word list paragraphs into real nested lists, one level per `levelN` in mso-list. */
+  function convertWordLists(root, defs) {
+    var paragraphs = Array.prototype.slice.call(root.querySelectorAll('p.MsoListParagraph, p[style*="mso-list"]'));
+    var open = [];   // level index -> { list, lastLi, key }
+    paragraphs.forEach(function (p) {
+      if (!p.parentNode) return;
+      var info = listInfo(p);
+      if (!info) return;
+      var kind = stripListMarker(p, defs[info.id + ':level' + info.level] || null);
+      var key = info.id + '|' + kind.tag + '|' + kind.type;
+      var level = info.level;
+      if (open.length > level) open.length = level;
+      if (level > 1 && open.length < level - 1) level = open.length + 1;
+      while (open.length < level) {
+        var parentLi = open.length ? open[open.length - 1].lastLi : null;
+        if (!parentLi) { level = open.length ? open.length : 1; break; }
+        var nested = document.createElement(kind.tag);
+        applyListAttrs(nested, kind);
+        parentLi.appendChild(nested);
+        open.push({ list: nested, lastLi: null, key: key });
+      }
+      if (level > open.length) level = open.length ? open.length : 1;
+      var slot = level - 1;
+      var state = open[slot];
+      if (!state || state.key !== key) {
+        var list = document.createElement(kind.tag);
+        applyListAttrs(list, kind);
+        if (level === 1) {
+          p.parentNode.insertBefore(list, p);
+        } else {
+          var holder = open[slot - 1] && open[slot - 1].lastLi;
+          if (holder) {
+            holder.appendChild(list);
+          } else {
+            p.parentNode.insertBefore(list, p);
+            level = 1; slot = 0;
+          }
+        }
+        state = { list: list, lastLi: null, key: key };
+        open[slot] = state;
+        open.length = slot + 1;
+      }
+      var li = document.createElement('li');
+      while (p.firstChild) li.appendChild(p.firstChild);
+      if (!li.firstChild) li.appendChild(document.createElement('br'));
+      state.list.appendChild(li);
+      state.lastLi = li;
+      if (p.parentNode) p.parentNode.removeChild(p);
+    });
+  }
+
   function convert(html, o) {
     var tpl = document.createElement('template');
-    AuroraDocs.setHTML(tpl, html.replace(/<!--\[if[\s\S]*?<!\[endif\]-->/gi, '').replace(/<\?xml[\s\S]*?\?>/gi, ''));
+    AuroraDocs.setHTML(tpl, prepareWordHTML(html));
     var root = tpl.content;
+    var listDefs = readListDefs(root);
 
     // Drop office-only nodes.
     root.querySelectorAll('style,meta,link,xml,o\\:p,script,title').forEach(function (n) { n.remove(); });
+    mapWordReview(root);
+    mapWordFields(root);
     root.querySelectorAll('*').forEach(function (el) {
       var nn = el.nodeName.toLowerCase();
       if (/^(o|v|w|m):/.test(nn)) { el.remove(); return; }
@@ -16614,20 +18075,12 @@
           return;
         }
       }
-      if (el.nodeName === 'SPAN' && !o.styles) { unwrapEl(el); return; }
+      if (el.nodeName === 'SPAN' && !o.styles && !/\bdocx-comment\b/.test(el.getAttribute('class') || '')) { unwrapEl(el); return; }
     });
 
-    // Lists: Word uses <p class=MsoListParagraph> with a bullet; convert those to lists.
+    // Lists: Word uses <p class=MsoListParagraph> with mso-list and @list style rules.
     if (o.lists) {
-      root.querySelectorAll('p.MsoListParagraph, p[style*="mso-list"]').forEach(function (p) {
-        var li = document.createElement('li');
-        while (p.firstChild) li.appendChild(p.firstChild);
-        var ul = p.previousElementSibling && p.previousElementSibling.nodeName === 'UL' ? p.previousElementSibling : null;
-        if (!ul) { ul = document.createElement('ul'); p.parentNode.insertBefore(ul, p); }
-        ul.appendChild(li);
-        p.remove();
-      });
-      root.querySelectorAll('ul > li').forEach(function (li) { /* keep */ });
+      convertWordLists(root, listDefs);
     } else {
       root.querySelectorAll('ul,ol,li').forEach(function (el) { unwrapEl(el); });
     }
@@ -16679,8 +18132,12 @@
         if (prop === 'font-family' && o.styles && !o.stripFonts) keep.push(['font-family', val.replace(/"/g, "'")]);
         if (prop === 'font-size' && o.styles) keep.push(['font-size', val]);
       });
+      var keepClass = String(el.getAttribute('class') || '').split(/\s+/).filter(function (c) {
+        return /^docx-(?:comment|ins|del)$/.test(c);
+      });
       el.removeAttribute('style');
       el.removeAttribute('class');
+      if (keepClass.length) el.setAttribute('class', keepClass.join(' '));
       if (keep.length) el.setAttribute('style', keep.map(function (k) { return k[0] + ': ' + k[1]; }).join('; '));
     });
 
@@ -16793,8 +18250,10 @@
         var insertBtn = AuroraDocs.dialog.button('primary', t('insert'));
         insertBtn.addEventListener('click', function () {
           var finish = function () {
+            var before = ed.editable ? Array.prototype.slice.call(ed.editable.querySelectorAll('span.docx-comment')) : [];
             ed._restoreRange();
             ed.insertHTML(preview.innerHTML);
+            adoptComments(ed, before);
             ed.notify(t('pasteConverted'), 'ok');
             dlgApi.close();
           };
@@ -17093,9 +18552,14 @@
  *   index:   URL of the template index (default 'plugins/templates/content/index.json')
  *   base:    folder the index's relative paths are resolved against (default: the index's folder)
  *   templates: an inline array in the same shape, used instead of fetching the index
+ *   requiredFields: extra required placeholder names, or template metadata `required`
+ *   storageKey: localStorage key suffix for custom templates saved from a selection
+ *   safePreview: render the live preview in a sandboxed iframe
  *
  * Placeholders are written {{name}}. Each unique name gets one field. Values are
- * HTML-escaped when filled, and the result is sanitised by insertHTML.
+ * HTML-escaped when filled, and the result is sanitised by insertHTML. A user can save the
+ * current selection as a custom template, mark some of its placeholders as required, and
+ * export or import custom templates as JSON; they stay in localStorage for that editor id.
  */
 (function (AuroraDocs) {
   'use strict';
@@ -17121,6 +18585,18 @@
       templatesEmailPhone: 'Phone', templatesEmailDesktop: 'Desktop',
       templatesEmailData: '{n} inline images (data:) that Gmail blocks',
       templatesGroupEmail: 'Email layouts', templatesGroupDocs: 'Documents',
+      templatesGroupCustom: 'My templates', templatesSaveSelection: 'Save selection as template',
+      templatesSaveName: 'Template name', templatesSaved: 'Selection saved as a template.',
+      templatesNoSelection: 'Select some content in the editor first.', templatesUntitled: 'My template',
+      templatesRemoveCustom: 'Remove custom template',
+      templatesFieldRequired: '{field} is required.',
+      templatesSaveError: 'The template could not be saved in this browser.',
+      templatesExportCustom: 'Export my templates', templatesImportCustom: 'Import templates',
+      templatesExportEmpty: 'There are no custom templates to export.',
+      templatesExported: '{n} templates exported.', templatesImported: '{n} templates imported.',
+      templatesSkipped: '{n} skipped', templatesImportNone: 'No new templates were imported.',
+      templatesImportError: 'The template file could not be read. Choose a JSON file exported from this plugin.',
+      templatesRequiredLabel: 'Required fields', templatesSaveConfirm: 'Save template',
       templatesEnglishNote: 'Template text is in English; the field labels follow your language.',
       templatesEmailSize: '{kb} KB', templatesEmailMerge: '{n} merge tags left for your email tool',
       templatesEmailImages: '{n} images without a source or description',
@@ -17203,6 +18679,18 @@
       templatesEmailPhone: 'Telefon', templatesEmailDesktop: 'Desktop',
       templatesEmailData: '{n} eingebettete Bilder (data:), die Gmail blockiert',
       templatesGroupEmail: 'E-Mail-Layouts', templatesGroupDocs: 'Dokumente',
+      templatesGroupCustom: 'Meine Vorlagen', templatesSaveSelection: 'Auswahl als Vorlage speichern',
+      templatesSaveName: 'Vorlagenname', templatesSaved: 'Auswahl als Vorlage gespeichert.',
+      templatesNoSelection: 'Markieren Sie zuerst Inhalt im Editor.', templatesUntitled: 'Meine Vorlage',
+      templatesRemoveCustom: 'Eigene Vorlage entfernen',
+      templatesFieldRequired: '{field} ist erforderlich.',
+      templatesSaveError: 'Die Vorlage konnte in diesem Browser nicht gespeichert werden.',
+      templatesExportCustom: 'Meine Vorlagen exportieren', templatesImportCustom: 'Vorlagen importieren',
+      templatesExportEmpty: 'Es gibt keine eigenen Vorlagen zum Exportieren.',
+      templatesExported: '{n} Vorlagen exportiert.', templatesImported: '{n} Vorlagen importiert.',
+      templatesSkipped: '{n} übersprungen', templatesImportNone: 'Es wurden keine neuen Vorlagen importiert.',
+      templatesImportError: 'Die Vorlagendatei konnte nicht gelesen werden. Wählen Sie eine JSON-Datei, die dieses Plugin exportiert hat.',
+      templatesRequiredLabel: 'Erforderliche Felder', templatesSaveConfirm: 'Vorlage speichern',
       templatesEnglishNote: 'Der Vorlagentext ist englisch; die Feldnamen folgen Ihrer Sprache.',
       templatesEmailSize: '{kb} KB', templatesEmailMerge: '{n} Platzhalter bleiben für Ihr E-Mail-Werkzeug',
       templatesEmailImages: '{n} Bilder ohne Quelle oder Beschreibung',
@@ -17927,13 +19415,137 @@
     init: function (ed, opts) {
       var t = function (k, v) { return ed.t(k, v); };
       var cfg = Object.assign({ index: 'plugins/templates/content/index.json', base: null, templates: null, mode: 'insert',
-        safePreview: false, brandColor: '', emailFrom: '', emailTo: '', emailUrl: '' }, opts || {});
+        safePreview: false, brandColor: '', emailFrom: '', emailTo: '', emailUrl: '',
+        requiredFields: null, storageKey: null }, opts || {});
       if (cfg.mode !== 'insert' && cfg.mode !== 'replace') {
         throw new Error('templates.mode must be "insert" or "replace"');
       }
       var indexUrl = cfg.index;
       var templates = null;   // loaded list
       var loading = null;     // the in-flight load, so the list is fetched once
+      var customKey = 'aurora-templates:' + String(cfg.storageKey || (ed.options && ed.options.id) || (ed.root && ed.root.id) || 'default');
+
+      function newCustomId() {
+        return 'custom-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+      }
+
+      /** Custom templates saved from a selection, kept locally in this browser. */
+      function readCustom() {
+        try {
+          var raw = window.localStorage && window.localStorage.getItem(customKey);
+          var list = raw ? JSON.parse(raw) : [];
+          return Array.isArray(list) ? list.filter(function (x) {
+            return x && typeof x.id === 'string' && typeof x.name === 'string' && typeof x.html === 'string'
+              && x.id.length <= 80 && x.name.length <= 80 && x.html.length <= 2 * 1024 * 1024;
+          }).map(function (x) {
+            return { id: x.id, name: x.name, kind: x.kind === 'email' ? 'email' : 'document',
+              html: x.html, required: nameList(x.required), custom: true };
+          }) : [];
+        } catch (e) { return []; }
+      }
+      function writeCustom(list) {
+        try { window.localStorage.setItem(customKey, JSON.stringify(list.slice(0, 40))); return true; }
+        catch (e) { return false; }
+      }
+      function customList() {
+        return readCustom().map(function (x) {
+          var tpl = normalise(x, '', x.thumb || '');
+          tpl.custom = true;
+          tpl.html = x.html;
+          tpl.required = nameList(x.required);
+          return tpl;
+        });
+      }
+      function customTemplates() {
+        return readCustom().map(function (x) { return { id: x.id, name: x.name, required: nameList(x.required) }; });
+      }
+      function selectionHtml() {
+        var range = ed._currentRange && ed._currentRange();
+        if (!range || range.collapsed) return '';
+        var holder = document.createElement('div');
+        holder.appendChild(range.cloneContents());
+        return holder.innerHTML;
+      }
+      function saveSelection(name, required, htmlOverride) {
+        var html = typeof htmlOverride === 'string' ? htmlOverride : selectionHtml();
+        if (!html) { ed.notify(t('templatesNoSelection'), 'error'); return null; }
+        var holder = document.createElement('div');
+        holder.innerHTML = html;
+        var label = String(name || '').trim().slice(0, 80)
+          || holder.textContent.replace(/\s+/g, ' ').trim().slice(0, 40) || t('templatesUntitled');
+        var names = placeholdersOf(html);
+        var req = nameList(required).filter(function (n) { return names.indexOf(n) >= 0; });
+        var item = { id: newCustomId(), name: label, kind: 'document', html: html, required: req, custom: true };
+        var list = readCustom();
+        list.unshift(item);
+        if (!writeCustom(list)) { ed.notify(t('templatesSaveError'), 'error'); return null; }
+        templates = null;
+        return { id: item.id, name: item.name, required: req };
+      }
+      function removeCustom(id) {
+        var before = readCustom(), list = before.filter(function (x) { return x.id !== id; });
+        if (list.length === before.length) return false;
+        if (!writeCustom(list)) return false;
+        templates = null;
+        return true;
+      }
+      /** The portable export object for every custom template in this browser. */
+      function exportCustom() {
+        var list = readCustom().map(function (x) {
+          return { id: x.id, name: x.name, html: x.html, required: nameList(x.required) };
+        });
+        return { version: 1, exportedAt: new Date().toISOString(), templates: list };
+      }
+      /**
+       * Imports custom templates from an exported object or JSON text. Every entry is checked;
+       * active markup is rejected, accepted HTML goes through the editor sanitiser, duplicate
+       * content is skipped, a colliding id gets a new one, and the store never holds over 40.
+       */
+      function importCustom(data) {
+        var payload = data;
+        if (typeof data === 'string') {
+          try { payload = JSON.parse(data); }
+          catch (e) { return { imported: 0, skipped: 0, error: 'templatesImportError' }; }
+        }
+        if (!payload || typeof payload !== 'object' || Array.isArray(payload) || !Array.isArray(payload.templates)) {
+          return { imported: 0, skipped: 0, error: 'templatesImportError' };
+        }
+        var existing = readCustom();
+        var pairs = Object.create(null), ids = Object.create(null);
+        existing.forEach(function (x) { pairs[x.name + '\u0000' + x.html] = true; ids[x.id] = true; });
+        var imported = 0, skipped = 0;
+        payload.templates.forEach(function (raw) {
+          if (existing.length >= 40) { skipped++; return; }
+          if (!raw || typeof raw !== 'object' || Array.isArray(raw)) { skipped++; return; }
+          var name = typeof raw.name === 'string' ? raw.name.trim() : '';
+          var html = typeof raw.html === 'string' ? raw.html : '';
+          var id = typeof raw.id === 'string' ? raw.id.trim() : '';
+          if (!id || id.length > 80 || !name || name.length > 80 || !html || html.length > 2 * 1024 * 1024) { skipped++; return; }
+          var reqRaw = raw.required === undefined ? [] : raw.required;
+          if (!Array.isArray(reqRaw) || reqRaw.some(function (n) {
+            return typeof n !== 'string' || !/^[A-Za-z0-9_.-]+$/.test(n.trim()) || n.trim().length > 80;
+          })) { skipped++; return; }
+          // Custom templates come from editor selections, so active content is never valid.
+          if (/<script\b|<iframe\b|<object\b|<embed\b|<style\b|\son[a-z]+\s*=|javascript:/i.test(html)) { skipped++; return; }
+          var clean = ed.sanitize ? ed.sanitize(html) : html;
+          if (!clean || !String(clean).trim()) { skipped++; return; }
+          var names = placeholdersOf(clean);
+          var required = nameList(reqRaw).filter(function (n) { return names.indexOf(n) >= 0; });
+          var pair = name + '\u0000' + clean;
+          if (pairs[pair]) { skipped++; return; }
+          pairs[pair] = true;
+          var newId = id;
+          if (ids[newId]) { do { newId = newCustomId(); } while (ids[newId] || newId === id); }
+          ids[newId] = true;
+          existing.push({ id: newId, name: name, kind: 'document', html: clean, required: required, custom: true });
+          imported++;
+        });
+        if (imported) {
+          if (!writeCustom(existing)) return { imported: 0, skipped: skipped + imported, error: 'templatesSaveError' };
+          templates = null;
+        }
+        return { imported: imported, skipped: skipped, error: imported ? '' : 'templatesImportNone' };
+      }
 
       /**
        * One index entry in the shape the picker uses: the group it belongs to and the subject and
@@ -17956,7 +19568,8 @@
         // body and thumbnail. A field it leaves out falls back to the English entry, not to a blank.
         var tpl = { id: x.id || x.name, name: x.name, kind: x.kind === 'email' ? 'email' : 'document',
           subject: x.subject || '', preheader: x.preheader || '', lang: {},
-          thumb: thumb || '', file: file };
+          thumb: thumb || '', file: file, required: nameList(x.required), custom: !!x.custom,
+          html: typeof x.html === 'string' ? x.html : '' };
         Object.keys(x.lang || {}).forEach(function (code) {
           var v = x.lang[code];
           if (v && typeof v === 'object') tpl.lang[String(code).toLowerCase()] = langValue(v, base, tpl);
@@ -17995,8 +19608,9 @@
           file: v ? v.file : tpl.file,
           subject: v ? v.subject : tpl.subject,
           preheader: v ? v.preheader : tpl.preheader,
+          required: tpl.required || [], custom: !!tpl.custom, html: tpl.html || '',
           code: hit ? hit.code : 'en',
-          localised: !!v || tag.split('-')[0] === 'en'
+          localised: !!tpl.custom || !!v || tag.split('-')[0] === 'en'
         };
       }
 
@@ -18032,7 +19646,7 @@
         if (templates && !force) return Promise.resolve(templates);
         if (loading && !force) return loading;
         if (Array.isArray(cfg.templates)) {
-          templates = cfg.templates.map(function (x) { return normalise(x, '', x.thumb); });
+          templates = cfg.templates.map(function (x) { return normalise(x, '', x.thumb); }).concat(customList());
           return Promise.resolve(templates);
         }
         // Revalidate rather than trust an HTTP cache entry: a template added to the list since
@@ -18045,18 +19659,27 @@
             templates = list.filter(function (x) { return x && x.file && x.name; }).map(function (x) {
               return normalise(x, base, x.thumb ? resolveUrl(base, x.thumb) : '');
             });
-            return withLanguage(templates);
+            return withLanguage(templates).then(function (ready) {
+              templates = ready.concat(customList());
+              return templates;
+            });
           })
           .catch(function (e) { loading = null; throw e; });
         return loading;
       }
 
-      /** Fetches one template's HTML, in the editor's language when the entry carries one. */
+      /** Fetches one template's HTML, or returns the saved HTML for a custom template. */
       function loadFile(tpl) {
+        if (tpl.custom) return Promise.resolve(tpl.html || '');
         return fetch(forLang(tpl).file, { credentials: 'same-origin', cache: 'no-cache' }).then(function (r) {
           if (!r.ok) throw new Error('HTTP ' + r.status);
           return r.text();
         });
+      }
+
+      /** Required placeholder names from the template and the plugin options. */
+      function requiredFor(tpl) {
+        return nameList((tpl.required || []).concat(Array.isArray(cfg.requiredFields) ? cfg.requiredFields : []));
       }
 
       /** The email block under the caret, or the first one in the document. */
@@ -18127,14 +19750,98 @@
         var emailBtn = kit.button('secondary', t('templatesEmail'));
         emailBtn.hidden = true;
         cancel.addEventListener('click', api.close);
-        back.addEventListener('click', showPicker);
+        back.addEventListener('click', function () { showPicker(); });
         primary.addEventListener('click', insertFilled);
         emailBtn.addEventListener('click', openEmailExport);
         foot.appendChild(back); foot.appendChild(cancel); foot.appendChild(emailBtn); foot.appendChild(primary);
+        var saveName = make('input', { type: 'text', class: 'aurora-tpl-save-name', maxlength: '80',
+          'aria-label': t('templatesSaveName'), placeholder: t('templatesSaveName') });
+        var saveBtn = kit.button('secondary', t('templatesSaveSelection'));
+        var saveRow = make('div', { class: 'aurora-tpl-save' }, [saveName, saveBtn]);
+        var exportBtn = kit.button('secondary', t('templatesExportCustom'));
+        var importBtn = kit.button('secondary', t('templatesImportCustom'));
+        var importFile = make('input', { type: 'file', accept: '.json,application/json', hidden: 'hidden',
+          'aria-label': t('templatesImportCustom') });
+        var portableRow = make('div', { class: 'aurora-tpl-save aurora-tpl-save-portable' }, [exportBtn, importBtn, importFile]);
+        var requiredRow = make('div', { class: 'aurora-tpl-save aurora-tpl-save-required', hidden: 'hidden' });
+        body.insertBefore(saveRow, grid);
+        body.insertBefore(portableRow, grid);
+        body.insertBefore(requiredRow, grid);
+        var reqCount = 0;
+        var pendingSave = null;
+        function finishSave(html, required) {
+          var saved = saveSelection(saveName.value, required, html);
+          if (!saved) return;
+          pendingSave = null; reqCount = 0;
+          requiredRow.hidden = true; requiredRow.textContent = '';
+          saveName.value = '';
+          showPicker(t('templatesSaved'));
+        }
+        saveBtn.addEventListener('click', function () {
+          var html = selectionHtml();
+          if (!html) { ed.notify(t('templatesNoSelection'), 'error'); return; }
+          var names = placeholdersOf(html);
+          if (!names.length) { finishSave(html, []); return; }
+          pendingSave = { html: html };
+          requiredRow.textContent = '';
+          requiredRow.appendChild(make('span', { class: 'aurora-tpl-required-label', text: t('templatesRequiredLabel') }));
+          var boxes = {};
+          names.forEach(function (name, i) {
+            var id = 'aurora-tpl-required-' + (++reqCount) + '-' + i;
+            var box = make('input', { type: 'checkbox', id: id });
+            boxes[name] = box;
+            var fieldKey = 'fieldLabel_' + name;
+            var labelText = ed.t(fieldKey) !== fieldKey ? ed.t(fieldKey) : humanize(name);
+            requiredRow.appendChild(make('label', { 'for': id, class: 'aurora-tpl-required-opt' },
+              [box, document.createTextNode(' ' + labelText)]));
+          });
+          var confirm = kit.button('secondary', t('templatesSaveConfirm'));
+          confirm.classList.add('aurora-tpl-save-confirm');
+          confirm.addEventListener('click', function () {
+            if (pendingSave) finishSave(pendingSave.html, names.filter(function (n) { return boxes[n].checked; }));
+          });
+          requiredRow.appendChild(confirm);
+          requiredRow.hidden = false;
+        });
+        exportBtn.addEventListener('click', function () {
+          var data = exportCustom();
+          if (!data.templates.length) { status.textContent = t('templatesExportEmpty'); return; }
+          try {
+            var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url; a.download = 'aurora-templates.json';
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+            status.textContent = t('templatesExported', { n: data.templates.length });
+          } catch (e) { status.textContent = t('templatesSaveError'); }
+        });
+        importBtn.addEventListener('click', function () { importFile.click(); });
+        importFile.addEventListener('change', function () {
+          var file = importFile.files && importFile.files[0];
+          if (!file) return;
+          var reader = new FileReader();
+          reader.onload = function () {
+            var result = importCustom(String(reader.result || ''));
+            importFile.value = '';
+            if (result.imported) {
+              var msg = t('templatesImported', { n: result.imported });
+              if (result.skipped) msg += ' ' + t('templatesSkipped', { n: result.skipped });
+              showPicker(msg);
+            } else {
+              showPicker(result.error === 'templatesImportNone' ? t('templatesImportNone')
+                : t(result.error === 'templatesSaveError' ? 'templatesSaveError' : 'templatesImportError'));
+            }
+          };
+          reader.onerror = function () { importFile.value = ''; status.textContent = t('templatesImportError'); };
+          reader.readAsText(file);
+        });
 
         var current = null;     // the chosen template
         var currentHTML = '';   // its source, held while the form is open
         var fields = {};        // placeholder name -> input
+        var requiredNames = [];  // placeholder names that must not be empty
+        var requiredLabels = {};
         // The filled layout is drawn under the fields, so a wrong image path or link is visible
         // before Insert rather than after it. With safePreview the layout is isolated in a
         // sandboxed iframe: untrusted template markup cannot run script in the editor's origin.
@@ -18173,6 +19880,8 @@
           Array.prototype.forEach.call(grid.querySelectorAll('.aurora-tpl-tile'), function (el) {
             var hit = !q || (el.getAttribute('aria-label') || '').toLowerCase().indexOf(q) !== -1;
             el.hidden = !hit;
+            var custom = el.closest('.aurora-tpl-custom');
+            if (custom) custom.hidden = !hit;
             if (hit) shown++;
           });
           if (q && !shown) status.textContent = t('templatesNoMatches');
@@ -18204,17 +19913,20 @@
           tiles[Math.max(0, Math.min(tiles.length - 1, next))].focus();
         });
 
-        function showPicker() {
-          current = null; form.hidden = true; form.textContent = ''; fields = {};
-          grid.hidden = false; back.hidden = true; primary.hidden = true; emailBtn.hidden = true;
-          status.textContent = ''; search.value = ''; search.hidden = true;
+        function showPicker(message) {
+          current = null; pendingSave = null; form.hidden = true; form.textContent = ''; fields = {}; requiredNames = [];
+          grid.hidden = false; saveRow.hidden = false; portableRow.hidden = false; requiredRow.hidden = true;
+          back.hidden = true; primary.hidden = true; emailBtn.hidden = true;
+          status.textContent = message || ''; search.value = ''; search.hidden = true;
           // Re-read the index on every open (force), so a template added since the last visit is
           // in the list instead of the copy the plugin loaded earlier in this page.
           loadTemplates(true).then(function (list) {
             grid.textContent = '';
             if (!list.length) { status.textContent = t('templatesEmpty'); return; }
-            var email = list.filter(function (tpl) { return tpl.kind === 'email'; });
-            var docs = list.filter(function (tpl) { return tpl.kind !== 'email'; });
+            var custom = list.filter(function (tpl) { return tpl.custom; });
+            var email = list.filter(function (tpl) { return !tpl.custom && tpl.kind === 'email'; });
+            var docs = list.filter(function (tpl) { return !tpl.custom && tpl.kind !== 'email'; });
+            if (custom.length) grid.appendChild(section(t('templatesGroupCustom'), custom));
             if (docs.length) grid.appendChild(section(t('templatesGroupDocs'), docs));
             if (email.length) grid.appendChild(section(t('templatesGroupEmail'), email));
             search.hidden = list.length < 4;
@@ -18241,11 +19953,27 @@
           return btn;
         }
 
+        /** A custom tile with its own Remove button, kept beside the tile instead of nested in it. */
+        function customTile(tpl) {
+          var wrap = make('div', { class: 'aurora-tpl-custom' });
+          wrap.appendChild(tile(tpl));
+          var rm = make('button', { type: 'button', class: 'aurora-tpl-remove', text: '×',
+            'aria-label': t('templatesRemoveCustom') + ': ' + tpl.name,
+            title: t('templatesRemoveCustom') });
+          rm.addEventListener('click', function (e) {
+            e.stopPropagation();
+            removeCustom(tpl.id);
+            showPicker();
+          });
+          wrap.appendChild(rm);
+          return wrap;
+        }
+
         /** One heading and its tiles; display:contents keeps the grid columns intact. */
         function section(label, items) {
           var box = make('div', { class: 'aurora-tpl-section' });
           box.appendChild(make('h3', { class: 'aurora-tpl-group', text: label }));
-          items.forEach(function (tpl) { box.appendChild(tile(tpl)); });
+          items.forEach(function (tpl) { box.appendChild(tpl.custom ? customTile(tpl) : tile(tpl)); });
           return box;
         }
 
@@ -18257,16 +19985,18 @@
             // A template with no body for this language (a custom index entry, or a document
             // layout nobody translated) says so here, where it is about to be inserted.
             langNote.hidden = current.localised;
-            showForm(placeholdersOf(html));
+            showForm(placeholdersOf(html), requiredFor(current));
           }).catch(function () { status.textContent = t('templatesFileError'); });
         }
 
-        function showForm(names) {
+        function showForm(names, required) {
           grid.hidden = true; grid.textContent = ''; form.hidden = false; form.textContent = '';
-          search.hidden = true;
+          search.hidden = true; saveRow.hidden = true; portableRow.hidden = true; requiredRow.hidden = true;
           back.hidden = false; primary.hidden = false;
           emailBtn.hidden = !isEmailLayout(currentHTML);
           fields = {};
+          requiredLabels = {};
+          requiredNames = (required || []).filter(function (n) { return names.indexOf(n) >= 0; });
           if (!names.length) {
             status.textContent = t('templatesNoPlaceholders');
             return;
@@ -18324,6 +20054,15 @@
               control.appendChild(clear);
               syncPreview();
             }
+            if (requiredNames.indexOf(name) >= 0) {
+              built.input.required = true;
+              built.input.setAttribute('aria-required', 'true');
+              built.label.classList.add('aurora-tpl-required');
+              requiredLabels[name] = labelText;
+              built.input.addEventListener('input', function () {
+                if (String(built.input.value).trim()) built.input.removeAttribute('aria-invalid');
+              });
+            }
             form.appendChild(built.label);
             fields[name] = built.input;
           });
@@ -18379,9 +20118,28 @@
             preheader: current.preheader, values: valuesOf(), source: currentHTML });
         }
 
+        /** Required fields must have a value before the template is inserted. */
+        function validateRequired() {
+          var values = valuesOf();
+          Object.keys(fields).forEach(function (n) { fields[n].removeAttribute('aria-invalid'); });
+          for (var i = 0; i < requiredNames.length; i++) {
+            var name = requiredNames[i];
+            if (!String(values[name] == null ? '' : values[name]).trim()) {
+              status.textContent = t('templatesFieldRequired', { field: requiredLabels[name] || humanize(name) });
+              if (fields[name]) {
+                fields[name].setAttribute('aria-invalid', 'true');
+                fields[name].focus();
+              }
+              return false;
+            }
+          }
+          return true;
+        }
+
         /** Fills the template from the form and inserts it at the caret. */
         function insertFilled() {
           if (!current) return;
+          if (!validateRequired()) return;
           // The layout carries its template's name, subject, preview text and language, so the
           // toolbar export after insertion is as localised as the picker that inserted it.
           var html = stampIdentity(filledHTML(), {
@@ -18457,6 +20215,16 @@
         /** Public: opens the picker, or inserts a template directly by its id. */
         open: function () { ed.openModal('templates', { title: 'templatesTitle' }); },
         list: function () { return loadTemplates(); },
+        /** Custom templates saved from a selection in this browser. */
+        customTemplates: customTemplates,
+        /** Saves the current editor selection as a custom template and returns { id, name, required }. */
+        saveSelection: saveSelection,
+        /** Removes a custom template by id; returns true when one was removed. */
+        removeCustom: removeCustom,
+        /** Every custom template as a portable { version, exportedAt, templates } object. */
+        exportCustom: exportCustom,
+        /** Imports custom templates from exported JSON or an object; returns { imported, skipped, error }. */
+        importCustom: importCustom,
         /** Fills a template string from values without opening the dialog. */
         fill: fill,
         placeholders: placeholdersOf,
@@ -18484,6 +20252,16 @@
       };
     }
   });
+
+  /** Valid placeholder names from a list, without duplicates or unsupported characters. */
+  function nameList(value) {
+    var out = [], seen = Object.create(null);
+    (Array.isArray(value) ? value : []).forEach(function (n) {
+      var name = String(n == null ? '' : n).trim();
+      if (/^[A-Za-z0-9_.-]+$/.test(name) && !seen[name]) { seen[name] = true; out.push(name); }
+    });
+    return out;
+  }
 
   /** "customer_name" -> "Customer name". */
   function humanize(name) {
@@ -19764,6 +21542,7 @@
  *   autoSnapshotMs: 0          take a snapshot automatically every N ms when the document changed (0 = off)
  *   storage: null              {load(docId) -> [], save(docId, list)} adapter (synchronous, page-only)
  *   docId: 'default'           key for the storage adapter
+ *   author: ''                 optional author name stored with local and server snapshots
  *   server: null               database-backed revisions. Set when the page loads:
  *                                { url, id, table, column, token?, headers? }
  *                              url: the PHP endpoint (revisions/index.php)
@@ -19779,9 +21558,10 @@
  * saved before this change has no data and restores the HTML only.
  *
  * Server requests are POSTs with these fields: id (row id), t (table), c (column),
- * da (for save: the revision HTML; for get and remove: the revision's id) and a, the action:
- * list, get, save or remove. A save also sends dd: the CMS data as a JSON object. Get returns
- * dd when the row has it; an old row without dd restores the HTML only.
+ * da (for save: the revision HTML; for get and remove: the revision's id), a (the action: list,
+ * get, save or remove), and on save optional label (plain text, max 200) and author (max 120).
+ * A save also sends dd: the CMS data as a JSON object. Get returns dd when the row has it and
+ * list/get return label and author; an old row without dd restores the HTML only.
  *
  * Also exposes api.snapshot(label), api.list(), api.restore(id), api.remove(id),
  * api.refresh() (server mode: reload the list) and api.ready (a Promise, resolved once the
@@ -19868,7 +21648,7 @@
     displayName: 'Revisions',
     strings: strings,
     init: function (ed, opts) {
-      var cfg = Object.assign({ max: 20, autoSnapshotMs: 0, storage: null, docId: 'default', server: null }, opts || {});
+      var cfg = Object.assign({ max: 20, autoSnapshotMs: 0, storage: null, docId: 'default', author: '', server: null }, opts || {});
       var srv;
       try {
         srv = serverConfig(cfg.server);
@@ -19883,9 +21663,36 @@
       var loading = false;
 
       function setList(items) {
-        list = items;
+        list = (Array.isArray(items) ? items : []).map(function (r) {
+          return Object.assign({}, r, { author: r && r.author != null ? String(r.author) : '' });
+        });
         seq = list.reduce(function (m, r) { return Math.max(m, r.id); }, seq);
       }
+
+      /** Cuts a string at a UTF-8 byte limit without splitting a character. */
+      function clipBytes(text, maxBytes) {
+        var out = '', bytes = 0;
+        for (var i = 0; i < text.length; i++) {
+          var code = text.charCodeAt(i);
+          if (code >= 0xD800 && code <= 0xDBFF && i + 1 < text.length) {
+            if (bytes + 4 > maxBytes) break;
+            out += text.slice(i, i + 2); bytes += 4; i++;
+          } else {
+            var size = code < 0x80 ? 1 : code < 0x800 ? 2 : 3;
+            if (bytes + size > maxBytes) break;
+            out += text.charAt(i); bytes += size;
+          }
+        }
+        return out;
+      }
+
+      /** One-line text that matches the server's control-character and byte limits. */
+      function cleanText(value, maxBytes) {
+        var text = String(value == null ? '' : value).replace(/[\x00-\x1F\x7F]+/g, ' ').trim();
+        return clipBytes(text, maxBytes).trim();
+      }
+
+      function authorName() { return cleanText(cfg.author, 120); }
 
       /** Deep copy of the editor data keys a snapshot should carry: the CMS keys only. */
       function cmsData() {
@@ -19919,15 +21726,20 @@
         } catch (e) { /* a host data setter must not break the restore */ }
       }
 
-      // Posts id, t, c, da, dd and the action a to the server. Resolves with the parsed JSON, or rejects.
+      // Posts id, t, c, da, dd, extra fields and the action a to the server. Resolves with the parsed JSON, or rejects.
       // da is the revision HTML for save, the revision id for get and remove, and empty for list.
-      function call(action, da, dd) {
+      function call(action, da, dd, extra) {
         var body = new FormData();
         body.append('id', srv.id);
         body.append('t', srv.table);
         body.append('c', srv.column);
         body.append('da', da === undefined || da === null ? '' : String(da));
         if (dd !== undefined) body.append('dd', dd);
+        if (extra && typeof extra === 'object') {
+          Object.keys(extra).forEach(function (key) {
+            if (extra[key] !== undefined && extra[key] !== null) body.append(key, String(extra[key]));
+          });
+        }
         body.append('a', action);
         var headers = Object.assign({}, srv.headers);
         if (srv.token) headers['X-Revisions-Token'] = srv.token;
@@ -19968,23 +21780,24 @@
       function snapshot(label) {
         var html = ed.getHTML();
         if (lastSaved === html && !label) return null;
-        var text = label || nowLabel();
+        var text = cleanText(label, 200) || nowLabel();
+        var writer = authorName();
         if (srv) {
-          // The server sets the label from the save time and applies the revision limit.
+          // The server uses the supplied label or the save time and applies the revision limit.
           // Reload the list after saving so the page shows what the database holds.
-          call('save', html, JSON.stringify(cmsData())).then(function (data) {
+          call('save', html, JSON.stringify(cmsData()), { label: text, author: writer }).then(function (data) {
             lastSaved = html;
             setList(data.revisions || list);
-            ed.emit('revision', { id: data.id, label: data.label });
+            ed.emit('revision', { id: data.id, label: data.label || text, author: data.author != null ? data.author : writer });
           }).catch(failed);
-          return { id: null, label: text, pending: true };
+          return { id: null, label: text, author: writer, pending: true };
         }
-        var rev = { id: ++seq, label: text, at: Date.now(), html: html, data: cmsData() };
+        var rev = { id: ++seq, label: text, author: writer, at: Date.now(), html: html, data: cmsData() };
         list.unshift(rev);
         if (list.length > cfg.max) list.length = cfg.max;
         lastSaved = html;
         persist();
-        ed.emit('revision', { id: rev.id, label: rev.label });
+        ed.emit('revision', { id: rev.id, label: rev.label, author: rev.author });
         return rev;
       }
 
@@ -20356,7 +22169,7 @@
         }
         list.forEach(function (r) {
           var row = AuroraDocs.make('div', { class: 'aurora-rev-row' });
-          var when = AuroraDocs.make('span', { class: 'aurora-rev-label', text: r.label });
+          var when = AuroraDocs.make('span', { class: 'aurora-rev-label', text: r.label + (r.author ? ' · ' + r.author : '') });
           var rs = AuroraDocs.make('button', { type: 'button', class: 'aurora-popover-item', text: ed.t('revRestore') });
           var rm = AuroraDocs.make('button', { type: 'button', class: 'aurora-popover-item', text: ed.t('revRemove') });
           rs.addEventListener('mousedown', function (e) { e.preventDefault(); });
@@ -20390,7 +22203,7 @@
 
       return {
         snapshot: snapshot,
-        list: function () { return list.map(function (r) { return { id: r.id, label: r.label, at: r.at }; }); },
+        list: function () { return list.map(function (r) { return { id: r.id, label: r.label, author: r.author || '', at: r.at }; }); },
         restore: restore,
         compare: compare,
         remove: remove,
@@ -20409,12 +22222,22 @@
  * each change. It is off by default: with it off, the editor behaves exactly as before.
  *
  * Options: {enabled: false, author: '', onChange: fn(on)}
- * Methods: enabled(), setEnabled(on), toggle(), changes(), accept(el), reject(el),
- *          acceptAll(), rejectAll(), next(), prev(), clearEmptyMarks()
+ * Methods: enabled(), setEnabled(on), toggle(), changes(options?), accept(el), reject(el),
+ *          acceptAll(options?), rejectAll(options?), next(options?), prev(options?), authors(),
+ *          clearEmptyMarks()
+ * changes({ author }) (or changes('Ada')) filters by author; authors() returns
+ * [{ author, count }] in first-seen order. Each mark keeps its author and ISO timestamp in the
+ * allowed title attribute (and data-author in the live editor), so metadata survives saving;
+ * data-author alone is stripped by the shared sanitiser.
  * Command: 'trackChanges' (toolbar button; also reachable through the plugin API).
  *
  * Saved HTML keeps <ins> and <del> while tracking is on, because they are the record of changes.
  * Accept all removes the deletions and keeps the insertions as plain text.
+ *
+ * Formatting changes are recorded too: an inline toggle (bold, italic, underline, strike, sub, sup,
+ * code), an alignment change and a block type change mark the changed element with class
+ * `ad-fmt-mark` and a JSON title `{t:"fmt", author, at, changes:[...]}`. Accept keeps the new format
+ * and clears the mark; reject restores the format the element had before the change.
  */
 (function (AuroraDocs) {
   'use strict';
@@ -20470,7 +22293,7 @@
               e.preventDefault();
               var after = endOfDeletionRun(del);
               var ins = document.createElement('ins');
-              if (author()) ins.setAttribute('data-author', author());
+              markMeta(ins);
               ins.appendChild(document.createTextNode(text));
               var pos = document.createRange(); pos.setStartAfter(after); pos.collapse(true);
               sel.removeAllRanges(); sel.addRange(pos);
@@ -20509,7 +22332,7 @@
           if (!del) return false;
           var after = endOfDeletionRun(del);
           var ins = document.createElement('ins');
-          if (author()) ins.setAttribute('data-author', author());
+          markMeta(ins);
           // Keep line breaks as they are in plain text, as the core paste does.
           var lines = ctx.text.replace(/\r\n?/g, '\n').split('\n');
           lines.forEach(function (line, idx) {
@@ -20554,7 +22377,7 @@
           ? r.startContainer
           : r.startContainer.childNodes[r.startOffset];
         var before = firstNode ? firstNode.previousSibling : null;
-        if (before && before.nodeName === 'INS' && (before.getAttribute('data-author') || '') === author() && !before.querySelector('ins')) {
+        if (before && before.nodeName === 'INS' && metaOf(before).author === author() && !before.querySelector('ins')) {
           before.appendChild(r.extractContents());
           // extractContents can leave an empty text node between the marks; drop it.
           if (firstNode && firstNode.nodeType === 3 && firstNode.data === '' && firstNode.parentNode) firstNode.parentNode.removeChild(firstNode);
@@ -20567,8 +22390,274 @@
         ed.afterEdit();
       });
 
+      // ---- formatting tracking ---------------------------------------------------------------
+      // The changed element carries the record (class ad-fmt-mark plus a JSON title with author,
+      // time and previous state). The hooks wrap the editor methods so toolbar clicks and shortcuts
+      // use the same path; while tracking is off they pass every call straight through.
+      var FMT_TAGS = { bold: 'strong', italic: 'em', underline: 'u', strike: 's', sub: 'sub', sup: 'sup', code: 'code' };
+      var FMT_CLASS = 'ad-fmt-mark';
+      var CHANGE_SELECTOR = 'ins, del, .' + FMT_CLASS;
+      var BLOCK_TAGS = /^(P|H[1-6]|BLOCKQUOTE|PRE|DIV|LI|TD|TH|FIGCAPTION|DT|DD)$/;
+      var origToggleInline = ed.toggleInline;
+      var origSetAlign = ed.setAlign;
+      var origSetBlockType = ed.setBlockType;
+      var methodsRestored = false;
+
+      function restoreMethods() {
+        if (methodsRestored) return;
+        methodsRestored = true;
+        if (origToggleInline) ed.toggleInline = origToggleInline;
+        if (origSetAlign) ed.setAlign = origSetAlign;
+        if (origSetBlockType) ed.setBlockType = origSetBlockType;
+      }
+      if (ed.on) ed.on('destroy', restoreMethods);
+
+      function hasClass(el, name) { return !!(el && el.classList && el.classList.contains(name)); }
+
+      function findAncestorTag(node, tagName) {
+        var n = node && node.nodeType === 3 ? node.parentNode : node;
+        while (n && n !== editable) {
+          if (n.nodeType === 1 && n.nodeName === tagName) return n;
+          n = n.parentNode;
+        }
+        return null;
+      }
+
+      function findAncestorFmtMark(node) {
+        var n = node && node.nodeType === 3 ? node.parentNode : node;
+        while (n && n !== editable) {
+          if (n.nodeType === 1 && hasClass(n, FMT_CLASS)) return n;
+          n = n.parentNode;
+        }
+        return null;
+      }
+
+      // Text nodes touched by a range, without splitting them.
+      function probeTextNodes(range) {
+        var root = range.commonAncestorContainer;
+        if (root.nodeType === 3) return range.toString() ? [root] : [];
+        var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+        var out = [], n;
+        while ((n = walker.nextNode())) if (range.intersectsNode(n) && n.length) out.push(n);
+        return out;
+      }
+
+      function readFmtMark(el) {
+        var title = el && el.getAttribute ? el.getAttribute('title') || '' : '';
+        if (title.charAt(0) !== '{') return null;
+        try {
+          var data = JSON.parse(title);
+          if (data && data.t === 'fmt' && Array.isArray(data.changes)) return data;
+        } catch (e) { /* an ordinary title, not a format mark */ }
+        return null;
+      }
+
+      /** Adds or merges a format change on an element; the first previous state is kept for reject. */
+      function addFormatMeta(el, change) {
+        if (!el || !el.getAttribute) return;
+        var existing = readFmtMark(el);
+        var data = existing
+          ? { t: 'fmt', author: existing.author, at: existing.at, prevTitle: existing.prevTitle,
+              changes: existing.changes.slice() }
+          : { t: 'fmt', changes: [] };
+        if (!existing) {
+          var oldTitle = el.getAttribute('title');
+          if (oldTitle) data.prevTitle = oldTitle;
+        }
+        var list = data.changes;
+        if (change.kind === 'inline') {
+          var at = -1;
+          for (var i = 0; i < list.length; i++) {
+            if (list[i].kind === 'inline' && list[i].format === change.format) { at = i; break; }
+          }
+          if (at >= 0) list[at] = change; else list.push(change);
+        } else if (change.kind === 'align') {
+          var atA = -1;
+          for (var j = 0; j < list.length; j++) if (list[j].kind === 'align') { atA = j; break; }
+          if (atA >= 0) list[atA] = { kind: 'align', from: list[atA].from, to: change.to };
+          else list.push(change);
+        } else if (change.kind === 'block') {
+          var atB = -1;
+          for (var k = 0; k < list.length; k++) if (list[k].kind === 'block') { atB = k; break; }
+          if (atB >= 0) {
+            list[atB] = { kind: 'block', fromTag: list[atB].fromTag, toTag: change.toTag,
+              fromQuote: list[atB].fromQuote, toQuote: change.toQuote };
+          } else list.push(change);
+        } else {
+          list.push(change);
+        }
+        data.author = author();
+        data.at = new Date().toISOString();
+        el.classList.add(FMT_CLASS);
+        el.setAttribute('title', JSON.stringify(data));
+      }
+
+      function clearFormatMark(el, data) {
+        if (!el) return;
+        el.classList.remove(FMT_CLASS);
+        if (!el.getAttribute('class')) el.removeAttribute('class');
+        var prev = data && data.prevTitle;
+        if (prev) el.setAttribute('title', prev); else el.removeAttribute('title');
+      }
+
+      function formatFinish() {
+        if (typeof ed._pushHistory === 'function') ed._pushHistory();
+        ed.afterEdit();
+      }
+
+      /** Wraps the text nodes of a range in marker spans after an inline format was removed. */
+      function markRemovedInline(range, format, tag) {
+        probeTextNodes(range).forEach(function (node) {
+          if (!node.parentNode || !node.nodeValue) return;
+          if (findAncestorFmtMark(node)) return;
+          var span = document.createElement('span');
+          addFormatMeta(span, { kind: 'inline', format: format, action: 'removed', tag: tag });
+          node.parentNode.insertBefore(span, node);
+          span.appendChild(node);
+        });
+      }
+
+      if (origToggleInline) {
+        ed.toggleInline = function (name) {
+          var format = String(name == null ? '' : name).toLowerCase();
+          var tag = FMT_TAGS[format];
+          if (!on || !tag) return origToggleInline.apply(this, arguments);
+          var range = ed._currentRange ? ed._currentRange() : null;
+          if (!range || range.collapsed || !editable.contains(range.commonAncestorContainer)) {
+            return origToggleInline.apply(this, arguments);
+          }
+          var nodes = probeTextNodes(range);
+          if (!nodes.length) return origToggleInline.apply(this, arguments);
+          var tagName = tag.toUpperCase();
+          var wasAll = nodes.every(function (n) { return !!findAncestorTag(n, tagName); });
+          var beforeTags = wasAll ? null : Array.prototype.slice.call(editable.getElementsByTagName(tag));
+          var result = origToggleInline.apply(this, arguments);
+          if (wasAll) {
+            var after = ed._currentRange ? ed._currentRange() : null;
+            if (after && !after.collapsed) markRemovedInline(after, format, tag);
+          } else {
+            var added = [];
+            var nowTags = editable.getElementsByTagName(tag);
+            for (var i = 0; i < nowTags.length; i++) {
+              if (beforeTags.indexOf(nowTags[i]) < 0) added.push(nowTags[i]);
+            }
+            if (!added.length) {
+              // The wrapper merged into an existing tag next to the selection: mark the tag at the caret.
+              var afterAdd = ed._currentRange ? ed._currentRange() : null;
+              if (afterAdd && !afterAdd.collapsed) {
+                probeTextNodes(afterAdd).forEach(function (n) {
+                  var a = findAncestorTag(n, tagName);
+                  if (a && !hasClass(a, FMT_CLASS) && added.indexOf(a) < 0) added.push(a);
+                });
+              }
+            }
+            added.forEach(function (el) {
+              if (!hasClass(el, FMT_CLASS)) addFormatMeta(el, { kind: 'inline', format: format, action: 'added' });
+            });
+          }
+          formatFinish();
+          return result;
+        };
+      }
+
+      if (origSetAlign) {
+        ed.setAlign = function (value) {
+          if (!on) return origSetAlign.apply(this, arguments);
+          var blocks = ed._selectedBlocks ? ed._selectedBlocks() : [];
+          var before = blocks.map(function (b) { return { el: b, align: (b.style && b.style.textAlign) || '' }; });
+          var result = origSetAlign.apply(this, arguments);
+          var changed = false;
+          before.forEach(function (item) {
+            var el = item.el;
+            if (!el || !editable.contains(el)) return;
+            var now = (el.style && el.style.textAlign) || '';
+            if (now === item.align) return;
+            addFormatMeta(el, { kind: 'align', from: item.align, to: now });
+            changed = true;
+          });
+          if (changed) formatFinish();
+          return result;
+        };
+      }
+
+      function inQuote(el) { return !!(el && el.parentNode && el.parentNode.nodeName === 'BLOCKQUOTE'); }
+
+      if (origSetBlockType) {
+        ed.setBlockType = function (tag) {
+          if (!on) return origSetBlockType.apply(this, arguments);
+          var requested = String(tag == null ? '' : tag).toLowerCase();
+          var blocks = ed._selectedBlocks ? ed._selectedBlocks() : [];
+          var entries = [];
+          blocks.forEach(function (b) {
+            if (!b || !b.parentNode || !editable.contains(b)) return;
+            if (/^(LI|TD|TH|FIGCAPTION|DT|DD)$/.test(b.nodeName)) return;
+            var entry = { el: b, fromTag: b.nodeName.toLowerCase(), fromQuote: inQuote(b), marker: null };
+            if (requested !== 'blockquote') {
+              entry.marker = document.createComment('ad-fmt');
+              b.parentNode.insertBefore(entry.marker, b);
+            }
+            entries.push(entry);
+          });
+          var result = origSetBlockType.apply(this, arguments);
+          if (!on) {
+            entries.forEach(function (item) {
+              if (item.marker && item.marker.parentNode) item.marker.parentNode.removeChild(item.marker);
+            });
+            return result;
+          }
+          var changed = false;
+          entries.forEach(function (item) {
+            var el;
+            if (item.marker) {
+              el = item.marker.nextSibling;
+              if (item.marker.parentNode) item.marker.parentNode.removeChild(item.marker);
+              if (!el) return;
+            } else {
+              el = item.el;
+              if (!el || !editable.contains(el)) return;
+            }
+            var toTag = el.nodeName.toLowerCase();
+            var toQuote = inQuote(el);
+            if (toTag === item.fromTag && toQuote === item.fromQuote) return;
+            addFormatMeta(el, { kind: 'block', fromTag: item.fromTag, toTag: toTag,
+              fromQuote: item.fromQuote, toQuote: toQuote });
+            changed = true;
+          });
+          if (changed) formatFinish();
+          return result;
+        };
+      }
+
       // ---- marking helpers -------------------------------------------------------------------
       function author() { return cfg.author || ''; }
+
+      /** Writes author and timestamp into allowed markup; data-author stays for the live DOM. */
+      function markMeta(el) {
+        var at = new Date().toISOString();
+        var who = author();
+        if (who) el.setAttribute('data-author', who);
+        el.setAttribute('title', (who ? who + ' · ' : '') + at);
+        return el;
+      }
+
+      /** Reads author and timestamp back from a new title, a JSON format mark, or an older data-author. */
+      function metaOf(el) {
+        var fallback = el.getAttribute('data-author') || '';
+        var title = el.getAttribute('title') || '';
+        if (!title) return { author: fallback, at: '', format: null };
+        if (title.charAt(0) === '{') {
+          try {
+            var data = JSON.parse(title);
+            if (data && data.t === 'fmt' && Array.isArray(data.changes)) {
+              return { author: data.author || fallback, at: data.at || '', format: data.changes };
+            }
+          } catch (e) { /* not JSON: fall through to the plain title formats */ }
+        }
+        var m = /^(.*?)\s+·\s+(\d{4}-\d{2}-\d{2}T\S+)$/.exec(title);
+        if (m) return { author: fallback || m[1], at: m[2], format: null };
+        if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(title)) return { author: fallback, at: title, format: null };
+        return { author: fallback || title, at: '', format: null };
+      }
 
       // The last <del> of a run of adjacent deletions that starts at `del` (only whitespace-free siblings
       // are joined, so a deletion followed by a normal word stops the run there).
@@ -20581,7 +22670,7 @@
       }
 
       function sameAuthor(a, b) {
-        return (a.getAttribute('data-author') || '') === (b.getAttribute('data-author') || '');
+        return metaOf(a).author === metaOf(b).author;
       }
 
       // Join a new deletion into the deletion just before or after it, so one deleted word is one mark.
@@ -20660,7 +22749,7 @@
 
       function wrapRange(range, tag) {
         var el = document.createElement(tag);
-        if (author()) el.setAttribute('data-author', author());
+        markMeta(el);
         try {
           range.surroundContents(el);
         } catch (err) {
@@ -20674,7 +22763,7 @@
             if (t === range.startContainer) sub.setStart(t, range.startOffset);
             if (t === range.endContainer) sub.setEnd(t, range.endOffset);
             var w = document.createElement(tag);
-            if (author()) w.setAttribute('data-author', author());
+            markMeta(w);
             sub.surroundContents(w);
           });
         }
@@ -20682,20 +22771,135 @@
       }
 
       // ---- review ----------------------------------------------------------------------------
-      function changes() {
-        return Array.prototype.slice.call(editable.querySelectorAll('ins, del'));
+      function filterAuthor(options) {
+        if (typeof options === 'string') return options;
+        if (options && typeof options === 'object' && options.author !== undefined && options.author !== null) {
+          return String(options.author);
+        }
+        return null;
+      }
+
+      function changes(options) {
+        var list = Array.prototype.slice.call(editable.querySelectorAll(CHANGE_SELECTOR));
+        var want = filterAuthor(options);
+        return want === null ? list : list.filter(function (el) { return metaOf(el).author === want; });
+      }
+
+      function authors() {
+        var out = [], index = {};
+        changes().forEach(function (el) {
+          var who = metaOf(el).author;
+          if (!Object.prototype.hasOwnProperty.call(index, who)) {
+            index[who] = { author: who, count: 0 };
+            out.push(index[who]);
+          }
+          index[who].count += 1;
+        });
+        return out;
+      }
+
+      function acceptFormat(el) {
+        var data = readFmtMark(el);
+        var allRemoved = data && data.changes.length && data.changes.every(function (c) {
+          return c.kind === 'inline' && c.action === 'removed';
+        });
+        // A removed-format marker span is dropped; an added-format mark or a block mark keeps the
+        // current format and only loses the record.
+        if (el.nodeName === 'SPAN' && allRemoved) { unwrap(el); return; }
+        clearFormatMark(el, data);
+      }
+
+      function replaceTag(el, tag) {
+        var replacement = document.createElement(tag);
+        Array.prototype.slice.call(el.attributes).forEach(function (attr) {
+          if (attr.name === 'class') {
+            var classes = attr.value.split(/\s+/).filter(function (c) { return c && c !== FMT_CLASS; });
+            if (classes.length) replacement.setAttribute('class', classes.join(' '));
+            return;
+          }
+          if (attr.name === 'title') {
+            var mark = readFmtMark(el);
+            if (mark) {
+              if (mark.prevTitle) replacement.setAttribute('title', mark.prevTitle);
+              return;
+            }
+          }
+          replacement.setAttribute(attr.name, attr.value);
+        });
+        while (el.firstChild) replacement.appendChild(el.firstChild);
+        if (el.parentNode) el.parentNode.replaceChild(replacement, el);
+        return replacement;
+      }
+
+      function setQuote(el, want) {
+        if (want) {
+          if (!inQuote(el)) {
+            var bq = document.createElement('blockquote');
+            el.parentNode.insertBefore(bq, el);
+            bq.appendChild(el);
+          }
+          return el;
+        }
+        if (inQuote(el)) {
+          var quote = el.parentNode;
+          var outer = quote.parentNode;
+          if (outer) {
+            while (quote.firstChild) outer.insertBefore(quote.firstChild, quote);
+            outer.removeChild(quote);
+          }
+        }
+        return el;
+      }
+
+      function rejectFormat(el) {
+        var data = readFmtMark(el);
+        var list = data ? data.changes.slice() : [];
+        var inlineOnly = list.length > 0 && list.every(function (c) { return c.kind === 'inline'; });
+        if (inlineOnly && list[0].action === 'removed') {
+          // Rejecting a removed format puts the original tag back around the text.
+          var parent = el.parentNode;
+          var change = list[list.length - 1];
+          var tag = String(change.tag || FMT_TAGS[change.format] || 'strong').toLowerCase();
+          var wrap = document.createElement(tag);
+          while (el.firstChild) wrap.appendChild(el.firstChild);
+          if (parent) {
+            parent.insertBefore(wrap, el);
+            parent.removeChild(el);
+            parent.normalize();
+          }
+          return;
+        }
+        if (inlineOnly) { unwrap(el); return; }
+        // Block-level mark on a block element: undo the latest change first so both kinds of
+        // change on one block restore in the right order.
+        var current = el;
+        for (var i = list.length - 1; i >= 0; i--) {
+          var c = list[i];
+          if (c.kind === 'block') {
+            if (c.fromTag && c.fromTag !== current.nodeName.toLowerCase()) current = replaceTag(current, c.fromTag);
+            if (!!c.fromQuote !== !!c.toQuote) current = setQuote(current, !!c.fromQuote);
+          } else if (c.kind === 'align') {
+            if (c.from) current.style.textAlign = c.from;
+            else current.style.removeProperty('text-align');
+            if (current.getAttribute('style') === '') current.removeAttribute('style');
+          }
+        }
+        clearFormatMark(current, data);
+        if (current.parentNode) current.parentNode.normalize();
       }
 
       function accept(el) {
         if (!el) return;
-        if (el.nodeName === 'DEL') el.parentNode.removeChild(el);
+        if (hasClass(el, FMT_CLASS)) acceptFormat(el);
+        else if (el.nodeName === 'DEL') el.parentNode.removeChild(el);
         else unwrap(el);
         ed.afterEdit();
       }
 
       function reject(el) {
         if (!el) return;
-        if (el.nodeName === 'INS') el.parentNode.removeChild(el);
+        if (hasClass(el, FMT_CLASS)) rejectFormat(el);
+        else if (el.nodeName === 'INS') el.parentNode.removeChild(el);
         else unwrap(el);
         ed.afterEdit();
       }
@@ -20707,22 +22911,28 @@
         parent.normalize();
       }
 
-      function acceptAll() {
-        changes().forEach(function (el) { if (el.parentNode) accept(el); });
+      function acceptAll(options) {
+        changes(options).forEach(function (el) { if (el.parentNode) accept(el); });
       }
 
-      function rejectAll() {
-        changes().forEach(function (el) { if (el.parentNode) reject(el); });
+      function rejectAll(options) {
+        changes(options).forEach(function (el) { if (el.parentNode) reject(el); });
       }
 
       function clearEmptyMarks() {
         editable.querySelectorAll('ins, del').forEach(function (el) {
           if (!el.textContent) el.parentNode.removeChild(el);
         });
+        editable.querySelectorAll('.' + FMT_CLASS).forEach(function (el) {
+          if (el.textContent) return;
+          // An empty block keeps its place: only its mark goes. Empty inline marks are removed.
+          if (BLOCK_TAGS.test(el.nodeName)) clearFormatMark(el, readFmtMark(el));
+          else if (el.parentNode) unwrap(el);
+        });
       }
 
-      function step(direction) {
-        var list = changes();
+      function step(direction, options) {
+        var list = changes(options);
         if (!list.length) return null;
         var sel = window.getSelection();
         var anchor = sel && sel.rangeCount ? sel.getRangeAt(0).startContainer : null;
@@ -20761,12 +22971,13 @@
         setEnabled: setEnabled,
         toggle: function () { return setEnabled(!on); },
         changes: changes,
+        authors: authors,
         accept: accept,
         reject: reject,
         acceptAll: acceptAll,
         rejectAll: rejectAll,
-        next: function () { return step(1); },
-        prev: function () { return step(-1); },
+        next: function (options) { return step(1, options); },
+        prev: function (options) { return step(-1, options); },
         clearEmptyMarks: clearEmptyMarks
       };
     }
@@ -20781,20 +22992,23 @@
  * by that id, and can be saved with a storage adapter.
  *
  * Options:
- *   storage: null          {load(docId) -> {id: {text, author, at}}, save(docId, map)}
+ *   storage: null          {load(docId) -> {id: {text, author, at, replies}}, save(docId, map)}
  *   docId: 'default'
- *   author: 'You'          name recorded on new comments
+ *   author: 'You'          name recorded on new comments and replies
+ *   users: []              optional [{id, name}] for @mention suggestions in comment dialogs
  *   onChange: fn(list)
- * Also exposes api.add(text), api.list(), api.remove(id), api.resolve(id), api.count(),
- * api.summary(), api.exportMarkdown(), api.exportJSON() and api.download(filename?).
- * summary() returns { docId, total, open, resolved, comments: [{ id, text, author, at, resolved, quote }] }
+ * Also exposes api.add(text), api.reply(id, text, author?), api.removeReply(id, replyId),
+ * api.list(), api.remove(id), api.resolve(id), api.count(), api.summary(), api.exportMarkdown(),
+ * api.exportJSON() and api.download(filename?).
+ * summary() returns { docId, total, open, resolved,
+ *   comments: [{ id, text, author, at, resolved, quote, replies: [{ id, text, author, at }] }] }
  * with comments in natural number order and quote taken from the live anchor span.
  * exportMarkdown() returns a Markdown review summary with ISO timestamps, or '' when there are no comments;
  * download(filename?) saves it as a .md file and returns the sanitised filename, or false.
  * exportJSON() returns pretty JSON of summary(). Records loaded from the storage adapter are
- * validated: invalid ids, entries without text and non-object records are dropped, text and author
- * values are coerced to trimmed strings, a non-numeric timestamp is replaced with the current time,
- * and resolved becomes a boolean.
+ * validated: invalid ids, entries without text and non-object records are dropped, replies keep
+ * only valid r-<n> ids and non-empty text, text and author values are coerced to trimmed strings,
+ * a non-numeric timestamp is replaced with the current time, and resolved becomes a boolean.
  */
 (function (AuroraDocs) {
   'use strict';
@@ -20808,7 +23022,11 @@
           commentExported: 'Comment summary exported: {name}', commentExportFail: 'Could not export the comment summary.',
           commentSummaryHeading: 'Comment summary',
           commentSummaryMeta: 'Document: {docId}. Open: {open}. Resolved: {resolved}.',
-          commentSummaryOpen: 'Open', commentSummaryResolved: 'Resolved' },
+          commentSummaryOpen: 'Open',
+          commentSummaryResolved: 'Resolved',
+          commentReply: 'Reply', commentReplyPrompt: 'Reply to this comment',
+          commentReplyAdded: 'Reply added.', commentReplyNone: 'That comment is no longer available.',
+          commentRemoveReply: 'Remove reply', commentMentions: 'Mention a person' },
     de: {
       comments: 'Kommentare',
       commentAdd: 'Kommentar hinzufügen',
@@ -20827,7 +23045,13 @@
       commentSummaryHeading: 'Kommentarzusammenfassung',
       commentSummaryMeta: 'Dokument: {docId}. Offen: {open}. Erledigt: {resolved}.',
       commentSummaryOpen: 'Offen',
-      commentSummaryResolved: 'Erledigt'
+      commentSummaryResolved: 'Erledigt',
+      commentReply: 'Antworten',
+      commentReplyPrompt: 'Auf diesen Kommentar antworten',
+      commentReplyAdded: 'Antwort hinzugefügt.',
+      commentReplyNone: 'Dieser Kommentar ist nicht mehr verfügbar.',
+      commentRemoveReply: 'Antwort entfernen',
+      commentMentions: 'Person erwähnen'
     }
   };
 
@@ -20839,13 +23063,31 @@
     displayName: 'Comments',
     strings: strings,
     init: function (ed, opts) {
-      var cfg = Object.assign({ storage: null, docId: 'default', author: 'You', onChange: null }, opts || {});
+      var cfg = Object.assign({ storage: null, docId: 'default', author: 'You', users: [], onChange: null }, opts || {});
 
       function storedTime(value, fallback) {
         return typeof value === 'number' && isFinite(value) && value > 0 ? value : fallback;
       }
 
-      /** Loads stored comments and drops invalid ids, non-objects and empty text. */
+      function cleanAuthor(value, fallback) {
+        return String(value == null ? fallback : value).trim() || fallback;
+      }
+
+      function loadReplies(raw, fallbackAt) {
+        var out = [], seen = {};
+        if (!Array.isArray(raw)) return out;
+        raw.forEach(function (item) {
+          if (!item || typeof item !== 'object' || Array.isArray(item)) return;
+          var text = String(item.text == null ? '' : item.text).trim();
+          var id = typeof item.id === 'string' && /^r-[1-9]\d*$/.test(item.id) ? item.id : null;
+          if (!text || !id || seen[id]) return;
+          seen[id] = true;
+          out.push({ id: id, text: text, author: cleanAuthor(item.author, cfg.author), at: storedTime(item.at, fallbackAt) });
+        });
+        return out;
+      }
+
+      /** Loads stored comments and drops invalid ids, non-objects, empty text and bad replies. */
       function loadStore(raw) {
         var out = {};
         if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
@@ -20855,8 +23097,14 @@
           if (!item || typeof item !== 'object' || Array.isArray(item)) return;
           var note = String(item.text == null ? '' : item.text).trim();
           if (!note) return;
-          var author = String(item.author == null ? cfg.author : item.author).trim() || cfg.author;
-          out[id] = { text: note, author: author, at: storedTime(item.at, Date.now()), resolved: !!item.resolved };
+          var at = storedTime(item.at, Date.now());
+          out[id] = {
+            text: note,
+            author: cleanAuthor(item.author, cfg.author),
+            at: at,
+            resolved: !!item.resolved,
+            replies: loadReplies(item.replies, at)
+          };
         });
         return out;
       }
@@ -20865,6 +23113,14 @@
       var seq = Object.keys(store).reduce(function (m, k) {
         var n = parseInt(k.slice(PREFIX.length), 10); return isNaN(n) ? m : Math.max(m, n);
       }, 0);
+      var replySeq = 0;
+      Object.keys(store).forEach(function (id) {
+        store[id].replies.forEach(function (r) {
+          var m = /^r-(\d+)$/.exec(r.id);
+          if (m) replySeq = Math.max(replySeq, parseInt(m[1], 10));
+        });
+      });
+      var users = cleanUsers(cfg.users);
 
       function persist() {
         if (cfg.storage && typeof cfg.storage.save === 'function') cfg.storage.save(cfg.docId, Object.assign({}, store));
@@ -20901,6 +23157,81 @@
         return String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
       }
 
+      function cleanUsers(raw) {
+        var out = [], seen = {};
+        if (!Array.isArray(raw)) return out;
+        raw.forEach(function (u) {
+          if (!u || typeof u !== 'object') return;
+          var name = oneLine(u.name).slice(0, 80);
+          var key = name.toLowerCase();
+          if (!name || seen[key]) return;
+          seen[key] = true;
+          out.push({ id: String(u.id == null ? name : u.id).slice(0, 64), name: name });
+        });
+        return out.slice(0, 50);
+      }
+
+      function formatWhen(at) {
+        var d = new Date(at);
+        return isNaN(d.getTime()) ? '' : d.toLocaleString();
+      }
+
+      /** Adds a small @mention picker below a comment or reply field; plain text, no markup. */
+      function bindMentions(field, container) {
+        if (!users.length) return;
+        var bar = AuroraDocs.make('div', { class: 'aurora-comment-mentions' });
+        bar.setAttribute('role', 'group');
+        bar.setAttribute('aria-label', ed.t('commentMentions'));
+        bar.setAttribute('style', 'display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;');
+        container.appendChild(bar);
+        function token() {
+          var pos = typeof field.selectionStart === 'number' ? field.selectionStart : field.value.length;
+          var before = field.value.slice(0, pos);
+          var m = /(?:^|\s)@([^\s@]*)$/.exec(before);
+          return { pos: pos, start: m ? pos - m[1].length - 1 : -1, query: m ? m[1].toLowerCase() : '' };
+        }
+        function paint() {
+          bar.textContent = '';
+          var t = token();
+          var shown = users.filter(function (u) {
+            return !t.query || u.name.toLowerCase().indexOf(t.query) === 0;
+          }).slice(0, 12);
+          shown.forEach(function (u) {
+            var b = AuroraDocs.make('button', { type: 'button', class: 'aurora-popover-item', text: '@' + u.name });
+            b.setAttribute('style', 'width:auto;');
+            b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+            b.addEventListener('click', function () {
+              var cur = token();
+              var at = cur.start >= 0 ? cur.start : cur.pos;
+              var before = field.value.slice(0, at);
+              var after = field.value.slice(cur.pos);
+              var insert = (cur.start >= 0 ? '' : (before && !/\s$/.test(before) ? ' ' : '')) + '@' + u.name + ' ';
+              field.value = before + insert + after;
+              var pos = before.length + insert.length;
+              field.focus();
+              field.setSelectionRange(pos, pos);
+              paint();
+            });
+            bar.appendChild(b);
+          });
+          bar.hidden = !shown.length;
+        }
+        field.addEventListener('input', paint);
+        field.addEventListener('keyup', paint);
+        field.addEventListener('click', paint);
+        paint();
+      }
+
+      function commentField(dlg, label) {
+        var field = document.createElement('textarea');
+        field.className = 'aurora-comment-field';
+        field.rows = 3;
+        field.setAttribute('aria-label', label);
+        dlg.body.appendChild(AuroraDocs.dialog.field(label, field));
+        bindMentions(field, dlg.body);
+        return field;
+      }
+
       /** Escapes the few Markdown characters that could break a list item or quote. */
       function escapeMd(value) {
         return oneLine(value).replace(/([\\`*_[\]<>])/g, '\\$1');
@@ -20908,13 +23239,17 @@
 
       function summary() {
         var items = sortedList().map(function (c) {
+          var replies = (Array.isArray(c.replies) ? c.replies : []).map(function (r) {
+            return { id: r.id, text: String(r.text || ''), author: String(r.author || ''), at: r.at || 0 };
+          });
           return {
             id: c.id,
             text: String(c.text || ''),
             author: String(c.author || ''),
             at: c.at || 0,
             resolved: !!c.resolved,
-            quote: quoteOf(c.id)
+            quote: quoteOf(c.id),
+            replies: replies
           };
         });
         var resolved = items.filter(function (c) { return c.resolved; }).length;
@@ -20949,6 +23284,14 @@
           }
           lines.push('- **' + escapeMd(c.author) + '** (' + state + (when ? ', ' + when : '') + '): ' + escapeMd(c.text));
           if (c.quote) lines.push('  > ' + escapeMd(c.quote));
+          (c.replies || []).forEach(function (r) {
+            var replyWhen = '';
+            if (r.at) {
+              var replyDate = new Date(r.at);
+              if (!isNaN(replyDate.getTime())) replyWhen = replyDate.toISOString();
+            }
+            lines.push('  - **' + escapeMd(r.author) + '**' + (replyWhen ? ' (' + replyWhen + ')' : '') + ': ' + escapeMd(r.text));
+          });
         });
         return lines.join('\n') + '\n';
       }
@@ -21037,7 +23380,7 @@
           span.appendChild(range.extractContents());
           range.insertNode(span);
         }
-        store[id] = { text: String(text || '').trim(), author: cfg.author, at: Date.now(), resolved: false };
+        store[id] = { text: String(text || '').trim(), author: cfg.author, at: Date.now(), resolved: false, replies: [] };
         ed.afterEdit();
         persist();
         ed.notify(ed.t('commentAdded'), 'info');
@@ -21064,21 +23407,58 @@
         return true;
       }
 
+      function reply(id, text, replyAuthor) {
+        if (!store[id]) return null;
+        var body = String(text || '').trim();
+        if (!body) return null;
+        var item = {
+          id: 'r-' + (++replySeq),
+          text: body,
+          author: cleanAuthor(replyAuthor, cfg.author),
+          at: Date.now()
+        };
+        store[id].replies.push(item);
+        persist();
+        return item;
+      }
+
+      function removeReply(id, replyId) {
+        if (!store[id] || !Array.isArray(store[id].replies)) return false;
+        var i = store[id].replies.findIndex(function (r) { return r.id === replyId; });
+        if (i < 0) return false;
+        store[id].replies.splice(i, 1);
+        persist();
+        return true;
+      }
+
       // The note is entered in a dialog, not window.prompt, so it matches the editor's
       // look, is keyboard accessible, and does not block the page.
       ed.registerModal('comment', function (dlg) {
-        var field = document.createElement('textarea');
-        field.className = 'aurora-comment-field';
-        field.rows = 3;
-        field.setAttribute('aria-label', ed.t('commentPrompt'));
-        // Wrap the label and field in the shared field layout, so the textarea lines up with
-        // its label and fills the dialog like the other dialog fields.
-        dlg.body.appendChild(AuroraDocs.dialog.field(ed.t('commentPrompt'), field));
+        var field = commentField(dlg, ed.t('commentPrompt'));
         AuroraDocs.dialog.foot(dlg, ed.t('commentAdd'), function () {
           var text = field.value.trim();
           if (!text) { field.focus(); return; }
           dlg.close();
           add(text);
+        });
+        setTimeout(function () { field.focus(); }, 0);
+      });
+
+      ed.registerModal('commentReply', function (dlg, payload) {
+        var id = payload && payload.commentId;
+        if (!id || !store[id]) {
+          dlg.close();
+          ed.notify(ed.t('commentReplyNone'), 'error');
+          return;
+        }
+        dlg.body.appendChild(AuroraDocs.make('div', { class: 'aurora-cm-title', text: store[id].text }));
+        var field = commentField(dlg, ed.t('commentReplyPrompt'));
+        AuroraDocs.dialog.foot(dlg, ed.t('commentReply'), function () {
+          var text = field.value.trim();
+          if (!text) { field.focus(); return; }
+          dlg.close();
+          if (!reply(id, text)) ed.notify(ed.t('commentReplyNone'), 'error');
+          else ed.notify(ed.t('commentReplyAdded'), 'info');
         });
         setTimeout(function () { field.focus(); }, 0);
       });
@@ -21100,21 +23480,42 @@
         name: 'commentList', group: 'view', type: 'popover', label: 'comments', panelRole: 'group',
         popover: function () {
           var wrap = AuroraDocs.make('div', { class: 'aurora-comments aurora-palette-title-wrap' });
-          var items = list();
+          var items = sortedList();
           if (!items.length) {
             wrap.appendChild(AuroraDocs.make('div', { class: 'aurora-cm-title', text: ed.t('commentEmpty') }));
           }
           items.forEach(function (c) {
             var row = AuroraDocs.make('div', { class: 'aurora-comment-row' + (c.resolved ? ' is-resolved' : '') });
             row.appendChild(AuroraDocs.make('div', { class: 'aurora-comment-text', text: c.text }));
-            row.appendChild(AuroraDocs.make('div', { class: 'aurora-cm-title', text: c.author + (c.resolved ? ' · ✓' : '') }));
+            var when = formatWhen(c.at);
+            row.appendChild(AuroraDocs.make('div', {
+              class: 'aurora-cm-title',
+              text: c.author + (when ? ' · ' + when : '') + (c.resolved ? ' · ✓' : '')
+            }));
+            (c.replies || []).forEach(function (r) {
+              var replyRow = AuroraDocs.make('div', { class: 'aurora-comment-reply' });
+              replyRow.appendChild(AuroraDocs.make('div', { class: 'aurora-comment-text', text: r.text }));
+              var rw = formatWhen(r.at);
+              replyRow.appendChild(AuroraDocs.make('div', { class: 'aurora-cm-title', text: '↳ ' + r.author + (rw ? ' · ' + rw : '') }));
+              var rr = AuroraDocs.make('button', { type: 'button', class: 'aurora-popover-item', text: ed.t('commentRemoveReply') });
+              rr.addEventListener('mousedown', function (e) { e.preventDefault(); });
+              rr.addEventListener('click', function () { ed._closePopover(); removeReply(c.id, r.id); });
+              replyRow.appendChild(rr);
+              row.appendChild(replyRow);
+            });
+            var replyBtn = AuroraDocs.make('button', { type: 'button', class: 'aurora-popover-item', text: ed.t('commentReply') });
             var res = AuroraDocs.make('button', { type: 'button', class: 'aurora-popover-item', text: ed.t('commentResolve') });
             var rm = AuroraDocs.make('button', { type: 'button', class: 'aurora-popover-item', text: ed.t('commentRemove') });
+            replyBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
             res.addEventListener('mousedown', function (e) { e.preventDefault(); });
             rm.addEventListener('mousedown', function (e) { e.preventDefault(); });
+            replyBtn.addEventListener('click', function () {
+              ed._closePopover();
+              ed.openModal('commentReply', { title: 'commentReply', commentId: c.id });
+            });
             res.addEventListener('click', function () { resolve(c.id); ed._closePopover(); });
             rm.addEventListener('click', function () { remove(c.id); ed._closePopover(); });
-            row.appendChild(res); row.appendChild(rm);
+            row.appendChild(replyBtn); row.appendChild(res); row.appendChild(rm);
             wrap.appendChild(row);
           });
           var actions = AuroraDocs.make('div', { class: 'aurora-comments-actions' });
@@ -21136,6 +23537,8 @@
 
       return {
         add: add,
+        reply: reply,
+        removeReply: removeReply,
         list: list,
         remove: remove,
         resolve: resolve,
@@ -21289,6 +23692,11 @@
  * Imported HTML goes through the editor's sanitizer before it is inserted, so a
  * Markdown file cannot inject script or unsafe links.
  *
+ * YAML front matter with slug, excerpt, canonical, image or tags fields is applied to the
+ * Content metadata plugin on import and written back on export when that plugin is loaded.
+ * A fenced math block (```math) becomes a real equation when the math plugin is loaded, and
+ * stays readable text without it. A typed footnote definition converts matching references.
+ *
  * Options: {onExport: fn(markdown)}
  * Also exposes api.toMarkdown(), api.fromMarkdown(md), api.importMarkdown(md).
  */
@@ -21303,7 +23711,7 @@
           mdRef: 'Markdown syntax', mdRefTitle: 'Markdown syntax reference',
           mdRefHint: 'Type the Markdown in the first column. The second column shows what it becomes. Bold, italic, strikethrough and code convert as you type the closing marker. Some elements convert on Enter; others when the block is complete.',
           mdRefType: 'You type', mdRefGet: 'You get', mdRefLive: 'Converts', mdRefLiveYes: 'On Enter', mdRefLiveInline: 'As you type', mdRefLiveBlock: 'When complete', mdRefLiveNo: 'Not converted',
-          mdRefLimits: 'Limits', mdRefLimitsList: 'Footnotes are converted on import and export, not while typing. Task boxes can be ticked in the editor. HTML tags are shown as text unless HTML is allowed.',
+          mdRefLimits: 'Limits', mdRefLimitsList: 'Footnotes convert on import, export and when a definition line ends. Task boxes can be ticked in the editor. HTML tags are shown as text unless HTML is allowed.',
           mdRefClose: 'Close' },
     de: {
       mdTitle: 'Markdown',
@@ -21318,15 +23726,96 @@
       mdRefTitle: 'Markdown-Syntax-Übersicht',
       mdRefHint: 'Geben Sie das Markdown in der ersten Spalte ein. Die zweite Spalte zeigt, was daraus wird. Fett, kursiv, durchgestrichen und Code werden umgewandelt, sobald Sie das schließende Zeichen tippen. Manche Elemente werden mit Enter umgewandelt, andere, sobald der Block vollständig ist.',
       mdRefType: 'Sie tippen', mdRefGet: 'Sie erhalten', mdRefLive: 'Umwandlung', mdRefLiveYes: 'Mit Enter', mdRefLiveInline: 'Beim Tippen', mdRefLiveBlock: 'Wenn vollständig', mdRefLiveNo: 'Nicht umgewandelt',
-      mdRefLimits: 'Einschränkungen', mdRefLimitsList: 'Fußnoten werden beim Import und Export umgewandelt, nicht beim Tippen. Aufgabenkästchen lassen sich im Editor anklicken. HTML-Tags werden als Text angezeigt, sofern HTML nicht erlaubt ist.',
+      mdRefLimits: 'Einschränkungen', mdRefLimitsList: 'Fußnoten werden beim Import, Export und beim Abschluss einer Definitionszeile umgewandelt. Aufgabenkästchen lassen sich im Editor anklicken. HTML-Tags werden als Text angezeigt, sofern HTML nicht erlaubt ist.',
       mdRefClose: 'Schließen'
     }
   };
 
   var core = window.AuroraMarkdown;
 
-  function fromMarkdown(md, opts) { return core.toHtml(md, opts); }
+  /** Renders fenced math with the math plugin when it is loaded; otherwise keeps safe text. */
+  function decorateMath(html) {
+    if (typeof document === 'undefined' || !window.AuroraDocs || !AuroraDocs.math
+        || typeof AuroraDocs.math.render !== 'function') return html;
+    var tpl = document.createElement('template');
+    tpl.innerHTML = html;
+    Array.prototype.forEach.call(tpl.content.querySelectorAll('span.math[title]'), function (el) {
+      var tex = el.getAttribute('title') || '';
+      try { AuroraDocs.setHTML(el, AuroraDocs.math.render(tex)); } catch (e) { /* keep the source text */ }
+    });
+    return tpl.innerHTML;
+  }
+
+  function fromMarkdown(md, opts) { return decorateMath(core.toHtml(md, opts)); }
   function toMarkdown(root) { return core.toMarkdown(root); }
+
+  /** Splits a leading YAML front matter block into simple key/value data and the body. */
+  function splitFrontMatter(md) {
+    var text = String(md || '').replace(/\r\n?/g, '\n');
+    var m = /^---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|$)/.exec(text);
+    if (!m) return { body: text, data: null };
+    var data = {}, current = null;
+    function scalar(v) {
+      v = String(v == null ? '' : v).trim();
+      if (/^"[\s\S]*"$/.test(v)) { try { return JSON.parse(v); } catch (e) { return v.slice(1, -1); } }
+      if (/^'[\s\S]*'$/.test(v)) return v.slice(1, -1).replace(/''/g, "'");
+      return v;
+    }
+    m[1].split('\n').forEach(function (line) {
+      if (!line.trim() || /^\s*#/.test(line)) return;
+      var item = /^\s*-\s+(.*)$/.exec(line);
+      if (item && current) {
+        if (!Array.isArray(data[current])) data[current] = [];
+        data[current].push(scalar(item[1]));
+        return;
+      }
+      var pair = /^([A-Za-z0-9_-]+)\s*:\s*(.*)$/.exec(line);
+      if (!pair) { current = null; return; }
+      current = pair[1];
+      var val = pair[2].trim();
+      if (!val) data[current] = [];
+      else if (/^\[(.*)\]$/.test(val)) {
+        data[current] = val.slice(1, -1).split(',').map(scalar).filter(function (x) { return x !== ''; });
+      } else data[current] = scalar(val);
+    });
+    return { body: text.slice(m[0].length), data: data };
+  }
+
+  function frontMeta(data) {
+    var out = {};
+    function pick() {
+      for (var i = 0; i < arguments.length; i++) {
+        if (Object.prototype.hasOwnProperty.call(data, arguments[i]) && data[arguments[i]] != null) return data[arguments[i]];
+      }
+      return undefined;
+    }
+    var slug = pick('slug');
+    if (slug != null && String(slug).trim()) out.slug = String(slug).trim().toLowerCase();
+    var excerpt = pick('excerpt', 'description', 'summary');
+    if (excerpt != null && String(excerpt).trim()) out.excerpt = String(excerpt).trim();
+    var canonical = pick('canonical', 'canonicalUrl', 'url');
+    if (canonical != null && String(canonical).trim()) out.canonical = String(canonical).trim();
+    var social = pick('socialImage', 'social_image', 'image', 'og_image');
+    if (social != null && String(social).trim()) out.socialImage = String(social).trim();
+    var tags = pick('tags', 'categories');
+    if (tags != null) {
+      if (Array.isArray(tags)) out.tags = tags.map(function (x) { return String(x); });
+      else if (String(tags).trim()) out.tags = String(tags).split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    }
+    return out;
+  }
+
+  function metaFrontMatter(api) {
+    if (!api || typeof api.get !== 'function') return '';
+    var meta = api.get() || {}, lines = [];
+    function add(key, value) { if (value) lines.push(key + ': ' + JSON.stringify(String(value))); }
+    add('slug', meta.slug); add('excerpt', meta.excerpt);
+    add('canonical', meta.canonical); add('socialImage', meta.socialImage);
+    if (Array.isArray(meta.tags) && meta.tags.length) {
+      lines.push('tags: [' + meta.tags.map(function (tag) { return JSON.stringify(String(tag)); }).join(', ') + ']');
+    }
+    return lines.length ? '---\n' + lines.join('\n') + '\n---\n\n' : '';
+  }
 
   // ---------- Live conversion on Enter ----------
   // Only a line that completes a construct is converted, so typing mid-line is never touched.
@@ -21444,6 +23933,58 @@
       after.setEnd(block, block.childNodes.length);
       if (after.toString().replace(/\u200B/g, '').length > 0) return;
       var typed = before.toString().replace(/\u200B/g, '');
+
+      // A completed footnote definition links the plain-text references that already use its
+      // label and builds the notes list, using the same converter as import and export.
+      var noteDef = /^\[\^([^\]\s]+)\]:\s+\S/.exec(typed);
+      if (noteDef && block.nodeName === 'P') {
+        var noteLabel = noteDef[1];
+        var refToken = new RegExp('\\[\\^' + noteLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\]');
+        var topBlocks = Array.prototype.slice.call(ed.editable.children);
+        var noteRefs = topBlocks.filter(function (node) {
+          if (node === block) return false;
+          if (!/^(P|DIV|H[1-6]|BLOCKQUOTE)$/.test(node.nodeName)) return false;
+          var txt = node.textContent.replace(/\u200B/g, '').trim();
+          return !/^\[\^[^\]\s]+\]:/.test(txt) && refToken.test(txt);
+        });
+        if (noteRefs.length) {
+          e.preventDefault();
+          ed._pushHistory();
+          var usedLabels = {};
+          noteRefs.forEach(function (node) {
+            var rx = /\[\^([^\]\s]+)\]/g, hit;
+            while ((hit = rx.exec(node.textContent.replace(/\u200B/g, '')))) usedLabels[hit[1]] = true;
+          });
+          var defLines = [typed], removeDefs = [block];
+          topBlocks.forEach(function (node) {
+            if (node === block) return;
+            var txt = node.textContent.replace(/\u200B/g, '').trim();
+            var dm = /^\[\^([^\]\s]+)\]:/.exec(txt);
+            if (dm && usedLabels[dm[1]]) { defLines.push(txt); removeDefs.push(node); }
+          });
+          var md = noteRefs.map(function (node) { return node.textContent.replace(/\u200B/g, ''); }).join('\n\n')
+            + '\n\n' + defLines.join('\n');
+          var noteHtml = fromMarkdown(md, opts);
+          var noteTpl = document.createElement('template');
+          AuroraDocs.setHTML(noteTpl, ed.sanitize(noteHtml));
+          var noteFrag = noteTpl.content;
+          var noteLast = noteFrag.lastChild;
+          var anchor = noteRefs[0];
+          anchor.parentNode.replaceChild(noteFrag, anchor);
+          noteRefs.slice(1).forEach(function (node) { if (node.parentNode) node.parentNode.removeChild(node); });
+          removeDefs.forEach(function (node) { if (node.parentNode) node.parentNode.removeChild(node); });
+          var afterNote = document.createElement('p');
+          afterNote.appendChild(document.createElement('br'));
+          if (noteLast && noteLast.parentNode) noteLast.parentNode.insertBefore(afterNote, noteLast.nextSibling);
+          else ed.editable.appendChild(afterNote);
+          var noteCaret = document.createRange();
+          noteCaret.setStart(afterNote, 0);
+          noteCaret.collapse(true);
+          ed._setSelectionRange(noteCaret);
+          ed.afterEdit();
+          return;
+        }
+      }
 
       // Enter on a list item with text starts the next item: a new line that begins with the
       // same bullet, with the caret after it. The list stays open until an empty bullet or a blank line.
@@ -21583,7 +24124,7 @@
     { md: '> quote', name: 'blockquote', live: 'enter' },
     { md: '- item one\n- item two', name: 'bullet list', live: 'enter' },
     { md: '- [ ] todo\n- [x] done', name: 'task list (converts when the list ends)', live: 'enter' },
-    { md: 'Text[^1]\n\n[^1]: A note.', name: 'footnote (converts as a whole text, not while typing)', live: null },
+    { md: 'Text[^1]\n\n[^1]: A note.', name: 'footnote (converts when the definition line ends)', live: 'enter' },
     { md: '1. first\n2. second', name: 'numbered list', live: 'enter' },
     { md: '- outer\n    - inner', name: 'nested list (four spaces)', live: 'enter' },
     { md: '| Name | Qty |\n|:--|--:|\n| Pen | 2 |', name: 'table with alignment', live: 'block' },
@@ -21650,8 +24191,31 @@
         AuroraDocs.setHTML(probe, ed.getHTML());
         return probe;
       }
+      function contentMetaApi() {
+        try { return ed.getPlugin && ed.getPlugin('content-meta'); } catch (e) { return null; }
+      }
+      /** Applies front matter metadata when content-meta is loaded; otherwise keeps the text. */
+      function applyFrontMatter(md) {
+        var split = splitFrontMatter(md);
+        if (!split.data) return md;
+        var api = contentMetaApi();
+        if (!api) return md;
+        var mapped = frontMeta(split.data);
+        if (!Object.keys(mapped).length) return md;
+        var current = typeof api.get === 'function' ? api.get() : null;
+        var merged = Object.assign({}, current || {}, mapped);
+        if (typeof api.set === 'function') {
+          if (!api.set(merged)) return md;
+        } else {
+          try { ed.setData('cms.meta', merged); } catch (e) { return md; }
+        }
+        return split.body;
+      }
+      function exportMarkdown() {
+        return metaFrontMatter(contentMetaApi()) + toMarkdown(profileRoot());
+      }
       function exportMd() {
-        var md = toMarkdown(profileRoot());
+        var md = exportMarkdown();
         if (typeof cfg.onExport === 'function') cfg.onExport.call(ed, md);
         ed.emit('markdown:export', { markdown: md, markup: ed.markup });
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -21662,7 +24226,8 @@
 
       function importMd(md) {
         ed._pushHistory();
-        var html = fromMarkdown(md, { allowHtml: cfg.allowHtml });
+        var body = applyFrontMatter(md);
+        var html = fromMarkdown(body, { allowHtml: cfg.allowHtml });
         ed.setHTML(html);
         ed.afterEdit();
         ed.notify(ed.t('mdDone'), 'info');
@@ -21709,7 +24274,7 @@
       });
 
       return {
-        toMarkdown: function () { return toMarkdown(profileRoot()); },
+        toMarkdown: exportMarkdown,
         fromMarkdown: fromMarkdown,
         importMarkdown: importMd
       };
@@ -21731,6 +24296,13 @@
  *   importFile(file)           reads and imports a File
  *   exportBuffer()             resolves with a Uint8Array .docx package
  *   exportFile(name)           downloads the current document as .docx
+ *
+ * Export page setup follows the `printLayout` editor data written by the print-layout plugin,
+ * or the core `print` option when no layout is stored. A4, Letter, Legal, A5, landscape and CSS
+ * dimension pairs become Word page size; margin strings/objects become Word margins. An optional
+ * `exportBuffer({ pageSetup })` object can add mirror margins or a gutter. Header and footer
+ * blocks from an imported .docx win for the default page; the layout's running header/footer and
+ * first/even overrides fill in when those blocks are absent.
  */
 (function (AuroraDocs) {
   'use strict';
@@ -22578,10 +25150,127 @@
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering xmlns:w="' + W + '">' + abstracts + nums + '</w:numbering>';
   }
 
+  var PAGE_SIZES = {
+    a4: [11906, 16838], letter: [12240, 15840], legal: [12240, 20160], a5: [8391, 11906],
+    a3: [16838, 23811], b4: [14173, 20013], b5: [9978, 14173]
+  };
+  var TWIPS = { mm: 1440 / 25.4, cm: 1440 / 2.54, in: 1440, pt: 20, pc: 240, px: 15 };
+  var DEFAULT_MARGIN = { top: 1134, right: 1134, bottom: 1134, left: 1134 };
+
+  /** One CSS length in twips, or fallback when the value is empty or not a length. */
+  function twipsOf(value, fallback) {
+    var text = String(value == null ? '' : value).trim().toLowerCase();
+    if (!text) return fallback;
+    var m = /^(-?\d+(?:\.\d+)?)\s*(mm|cm|in|pt|pc|px)?$/.exec(text);
+    if (!m) return fallback;
+    var n = parseFloat(m[1]);
+    if (!isFinite(n) || n < 0) return fallback;
+    if (!m[2]) return n === 0 ? 0 : fallback;
+    return Math.max(0, Math.min(31680, Math.round(n * TWIPS[m[2]])));
+  }
+
+  /** CSS margin shorthand or {top,right,bottom,left}; missing or bad sides keep the fallback. */
+  function marginOf(value) {
+    var out = { top: DEFAULT_MARGIN.top, right: DEFAULT_MARGIN.right, bottom: DEFAULT_MARGIN.bottom, left: DEFAULT_MARGIN.left };
+    if (typeof value === 'string') {
+      var tokens = value.trim().split(/\s+/).filter(Boolean);
+      if (!tokens.length) return out;
+      var sides = ['top', 'right', 'bottom', 'left'];
+      var map = tokens.length === 1 ? [0, 0, 0, 0]
+        : tokens.length === 2 ? [0, 1, 0, 1]
+        : tokens.length === 3 ? [0, 1, 2, 1]
+        : tokens.slice(0, 4).map(function (_, i) { return i; });
+      for (var i = 0; i < 4; i++) out[sides[i]] = twipsOf(tokens[map[i]], out[sides[i]]);
+      return out;
+    }
+    if (value && typeof value === 'object') {
+      ['top', 'right', 'bottom', 'left'].forEach(function (side) {
+        out[side] = twipsOf(value[side], out[side]);
+      });
+    }
+    return out;
+  }
+
+  /** Normalises the print settings stored by the print-layout plugin or the core print option. */
+  function pageSetupOf(source) {
+    var src = source && typeof source === 'object' ? source : {};
+    var out = {
+      width: PAGE_SIZES.a4[0], height: PAGE_SIZES.a4[1], landscape: false,
+      margin: marginOf(src.margin), gutter: twipsOf(src.gutter, 0),
+      mirror: src.mirrorMargins === true || src.mirror === true,
+      header: src.header == null ? '' : src.header, footer: src.footer == null ? '' : src.footer,
+      firstPage: src.firstPage && typeof src.firstPage === 'object' ? src.firstPage : null,
+      evenPage: src.evenPage && typeof src.evenPage === 'object' ? src.evenPage : null,
+      author: src.author == null ? '' : String(src.author).trim().slice(0, 200),
+      titleInHeader: false
+    };
+    var raw = String(src.pageSize == null ? '' : src.pageSize).trim().toLowerCase();
+    if (raw && raw !== 'auto') {
+      var wantsLandscape = /\blandscape\b/.test(raw);
+      var wantsPortrait = /\bportrait\b/.test(raw);
+      var key = raw.replace(/\b(?:portrait|landscape)\b/g, '').trim();
+      var pair = PAGE_SIZES[key] || null;
+      if (!pair) {
+        var parts = key.split(/\s+/).filter(Boolean);
+        if (parts.length === 1) {
+          var one = twipsOf(parts[0], 0);
+          if (one > 0) pair = [one, PAGE_SIZES.a4[1]];
+        } else if (parts.length === 2) {
+          var w = twipsOf(parts[0], 0), h = twipsOf(parts[1], 0);
+          if (w > 0 && h > 0) pair = [w, h];
+        }
+      }
+      if (pair) {
+        var pw = pair[0], ph = pair[1];
+        if ((wantsLandscape && pw < ph) || (wantsPortrait && pw > ph)) { var swap = pw; pw = ph; ph = swap; }
+        out.width = pw; out.height = ph; out.landscape = pw > ph;
+      }
+    }
+    return out;
+  }
+
+  /** The page setup to use for an export: printLayout data, core print options, then an override. */
+  function exportPageSetup(ed, eo) {
+    var layout = ed.getData ? ed.getData('printLayout') : null;
+    var hasLayout = !!(layout && typeof layout === 'object');
+    var print = ed.options && ed.options.print && typeof ed.options.print === 'object' ? ed.options.print : null;
+    var override = eo && (eo.pageSetup || eo.page);
+    var hasSource = hasLayout || !!print;
+    var base = hasLayout ? layout : print;
+    if (override && typeof override === 'object') base = Object.assign({}, base || {}, override);
+    var page = pageSetupOf(base);
+    // A stored layout or core print option uses its `title` setting (on by default); a bare
+    // pageSetup override must ask for the title header.
+    page.titleInHeader = hasSource ? base.title !== false
+      : !!(override && typeof override === 'object' && override.title === true);
+    return page;
+  }
+
+  function runningText(value, meta) {
+    if (!value) return '';
+    var text = typeof value === 'object'
+      ? [value.left, value.center, value.right].filter(Boolean).join('  ')
+      : String(value);
+    text = String(text).trim();
+    if (!text) return '';
+    return text.replace(/\{(title|date|url|author)\}/gi, function (all, key) {
+      var k = key.toLowerCase();
+      return meta && meta[k] != null ? String(meta[k]) : all;
+    });
+  }
+
+  function headerFooterXml(text) {
+    return String(text || '').split(/\r?\n/).map(function (line) {
+      return '<w:p><w:r><w:t xml:space="preserve">' + escapeXml(line) + '</w:t></w:r></w:p>';
+    }).join('');
+  }
+
   function buildDocx(html, options) {
     var o = options || {};
     var root = document.createElement('div');
     AuroraDocs.setHTML(root, html || '<p></p>');
+    var page = o.pageSetup || pageSetupOf(null);
+    var pageMeta = o.meta && typeof o.meta === 'object' ? o.meta : {};
     var ctx = {
       linkMap: {}, links: [], images: [], imageMap: {}, nextRid: 3,
       footnotes: [], comments: [], commentSeq: 0, changeSeq: 0,
@@ -22614,17 +25303,43 @@
       var footerBody = footers.map(function (n) { return bodyXml(n, ctx); }).join('');
       var body = bodyXml(root, ctx);
       var partFiles = [], partRels = '', partTypes = '', sectRefs = '';
-      if (headerBody) {
-        partFiles.push({ name: 'word/header1.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr xmlns:w="' + W + '">' + headerBody + '</w:hdr>' });
-        partRels += '<Relationship Id="rIdHeader1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>';
-        partTypes += '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>';
-        sectRefs += '<w:headerReference w:type="default" r:id="rIdHeader1"/>';
+      var headerSeq = 0, footerSeq = 0;
+      function addHeaderFooter(kind, type, bodyXmlPart) {
+        if (!bodyXmlPart) return;
+        var isHeader = kind === 'header';
+        var n = isHeader ? ++headerSeq : ++footerSeq;
+        var file = 'word/' + kind + n + '.xml';
+        var rid = 'rId' + (isHeader ? 'Header' : 'Footer') + n;
+        var rootTag = isHeader ? 'w:hdr' : 'w:ftr';
+        partFiles.push({
+          name: file,
+          data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><' + rootTag + ' xmlns:w="' + W + '">' + bodyXmlPart + '</' + rootTag + '>'
+        });
+        partRels += '<Relationship Id="' + rid + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/' + kind + '" Target="' + kind + n + '.xml"/>';
+        partTypes += '<Override PartName="/' + file + '" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.' + kind + '+xml"/>';
+        sectRefs += '<w:' + kind + 'Reference w:type="' + type + '" r:id="' + rid + '"/>';
       }
-      if (footerBody) {
-        partFiles.push({ name: 'word/footer1.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="' + W + '">' + footerBody + '</w:ftr>' });
-        partRels += '<Relationship Id="rIdFooter1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>';
-        partTypes += '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>';
-        sectRefs += '<w:footerReference w:type="default" r:id="rIdFooter1"/>';
+      var layoutHeader = runningText(page.header, pageMeta);
+      if (!layoutHeader && page.titleInHeader && pageMeta.title) layoutHeader = String(pageMeta.title);
+      var layoutFooter = runningText(page.footer, pageMeta);
+      addHeaderFooter('header', 'default', headerBody || (layoutHeader ? headerFooterXml(layoutHeader) : ''));
+      addHeaderFooter('footer', 'default', footerBody || (layoutFooter ? headerFooterXml(layoutFooter) : ''));
+      var firstHeader = page.firstPage ? runningText(page.firstPage.header, pageMeta) : '';
+      var firstFooter = page.firstPage ? runningText(page.firstPage.footer, pageMeta) : '';
+      var evenHeader = page.evenPage ? runningText(page.evenPage.header, pageMeta) : '';
+      var evenFooter = page.evenPage ? runningText(page.evenPage.footer, pageMeta) : '';
+      addHeaderFooter('header', 'first', firstHeader ? headerFooterXml(firstHeader) : '');
+      addHeaderFooter('footer', 'first', firstFooter ? headerFooterXml(firstFooter) : '');
+      addHeaderFooter('header', 'even', evenHeader ? headerFooterXml(evenHeader) : '');
+      addHeaderFooter('footer', 'even', evenFooter ? headerFooterXml(evenFooter) : '');
+      var useFirst = !!(firstHeader || firstFooter);
+      var useEven = !!(evenHeader || evenFooter);
+      if (useFirst || useEven || page.mirror) {
+        var settings = '<w:settings xmlns:w="' + W + '">' + (page.mirror ? '<w:mirrorMargins/>' : '') +
+          (useEven ? '<w:evenAndOddHeaders/>' : '') + '</w:settings>';
+        partFiles.push({ name: 'word/settings.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + settings });
+        partRels += '<Relationship Id="rIdSettings" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>';
+        partTypes += '<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>';
       }
       if (ctx.footnotes.length) {
         var fn = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes xmlns:w="' + W + '">' +
@@ -22646,7 +25361,11 @@
         partRels += '<Relationship Id="rIdComments" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="comments.xml"/>';
         partTypes += '<Override PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/>';
       }
-      var sect = '<w:sectPr>' + sectRefs + '<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>';
+      var sect = '<w:sectPr>' + sectRefs +
+        '<w:pgSz w:w="' + page.width + '" w:h="' + page.height + '"' + (page.landscape ? ' w:orient="landscape"' : '') + '/>' +
+        '<w:pgMar w:top="' + page.margin.top + '" w:right="' + page.margin.right + '" w:bottom="' + page.margin.bottom +
+        '" w:left="' + page.margin.left + '" w:header="708" w:footer="708" w:gutter="' + page.gutter + '"/>' +
+        (useFirst ? '<w:titlePg/>' : '') + '</w:sectPr>';
       var documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
         '<w:document xmlns:w="' + W + '" xmlns:r="' + R + '" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
         '<w:body>' + body + sect + '</w:body></w:document>';
@@ -22670,7 +25389,9 @@
         '</Relationships>';
       var rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
       var contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/><Default Extension="webp" ContentType="image/webp"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>' + partTypes + '</Types>';
-      var core = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>AuroraDocs document</dc:title><dc:creator>AuroraDocs</dc:creator></cp:coreProperties>';
+      var coreTitle = String(pageMeta.title || '').trim() || 'AuroraDocs document';
+      var coreAuthor = String(pageMeta.author || '').trim() || 'AuroraDocs';
+      var core = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>' + escapeXml(coreTitle) + '</dc:title><dc:creator>' + escapeXml(coreAuthor) + '</dc:creator></cp:coreProperties>';
       var files = [
         { name: '[Content_Types].xml', data: contentTypes },
         { name: '_rels/.rels', data: rootRels },
@@ -22728,7 +25449,14 @@
         if (gate === 'warn' && errors.length) {
           ed.notify(ed.t('docxA11yIssues') + ': ' + errors[0].message, 'error', 5000);
         }
-        return buildDocx(html, { lang: ed.options.lang });
+        var page = exportPageSetup(ed, eo);
+        var meta = {
+          title: String(ed.options.title || document.title || '').trim(),
+          author: page.author,
+          date: new Date().toISOString().slice(0, 10),
+          url: typeof location !== 'undefined' ? location.href : ''
+        };
+        return buildDocx(html, { lang: ed.options.lang, pageSetup: page, meta: meta });
       }
       function exportFile(name) {
         return exportBuffer().then(function (data) {
@@ -22783,7 +25511,7 @@
  * small: every message is JSON; broadcast it unchanged to every other socket in the same room.
  *
  *   { type: 'hello', room, client, user, markup }
- *   { type: 'presence', client, user, offset }
+ *   { type: 'presence', client, user, offset, from?, to? }
  *   { type: 'patch', client, baseRev, rev, start, remove, insert, markup }
  *   { type: 'request', client }
  *   { type: 'snapshot', client, rev, html, markup }
@@ -22797,7 +25525,11 @@
  * simultaneous edits converge after resync, and the plugin reports the resync instead of silently
  * losing a change. Store the authoritative document on the server as well as in the editor.
  *
- * API: editor.getPlugin('collab') => { connected(), peers(), close() }
+ * Presence sends the caret `offset` plus the full selection range `from`/`to` when one exists.
+ * Older peers can omit `from`/`to` and keep using `offset`. Set `observer: true` for a read-only
+ * viewer: it sends hello, presence and requests, but never patches, snapshots or markup.
+ *
+ * API: editor.getPlugin('collab') => { connected(), peers(), observer(), close() }
  */
 (function (AuroraDocs) {
   'use strict';
@@ -22894,6 +25626,16 @@
     return null;
   }
 
+  function rangeBetweenOffsets(root, from, to) {
+    var start = rangeAtOffset(root, from);
+    var end = rangeAtOffset(root, to);
+    if (!start || !end) return null;
+    var r = document.createRange();
+    r.setStart(start.startContainer, start.startOffset);
+    r.setEnd(end.startContainer, end.startOffset);
+    return r.collapsed ? null : r;
+  }
+
   function diff(a, b) {
     var start = 0, endA = a.length, endB = b.length;
     while (start < endA && start < endB && a.charAt(start) === b.charAt(start)) start++;
@@ -22977,7 +25719,7 @@
     strings: strings,
     init: function (ed, options) {
       var opts = Object.assign({
-        room: 'default', url: null, name: 'Guest', client: id(), color: null,
+        room: 'default', url: null, name: 'Guest', client: id(), color: null, observer: false,
         debounce: 180, endpoint: null, token: null, tokenInQuery: false, saveDebounce: 1000, onStatus: null,
         // A peer that switched profile while this client also switched can be resolved by the host.
         // Return 'remote' to follow that peer (through requestMarkup, so a lossy switch still asks)
@@ -22986,7 +25728,9 @@
         resolveMarkupConflict: null
       }, options || {});
       var tokenValue = typeof opts.token === 'function' ? opts.token({ room: opts.room }) : opts.token;
+      var observer = opts.observer === true;
       opts.user = { id: opts.client, name: opts.name, color: opts.color || '#4f46e5' };
+      if (observer && typeof ed.setReadOnly === 'function') ed.setReadOnly(true);
       var rev = 0, lastHtml = ed.getHTML(), suppress = false, timer = null, connected = false;
       var peers = Object.create(null);
       // Local patches that a snapshot has not confirmed yet. They are replayed on top of any
@@ -23065,10 +25809,32 @@
         return offsetOf(ed.editable, sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset);
       }
 
+      function selectionInfo() {
+        var sel = window.getSelection();
+        if (!sel || !sel.rangeCount) return { from: 0, to: 0 };
+        var range = sel.getRangeAt(0);
+        if (!ed.editable.contains(range.startContainer) || !ed.editable.contains(range.endContainer)) {
+          return { from: 0, to: 0 };
+        }
+        var from = offsetOf(ed.editable, range.startContainer, range.startOffset);
+        var to = range.collapsed ? from : offsetOf(ed.editable, range.endContainer, range.endOffset);
+        if (to < from) { var swap = from; from = to; to = swap; }
+        return { from: from, to: to };
+      }
+
+      function presencePayload() {
+        var info = selectionInfo();
+        return {
+          type: 'presence', client: opts.client, user: opts.user,
+          offset: info.from, from: info.from, to: info.to
+        };
+      }
+
       function renderPresence() {
         layer.textContent = '';
         status.textContent = '';
         var list = Object.keys(peers).map(function (k) { return peers[k]; });
+        var box = ed.editable.getBoundingClientRect();
         list.forEach(function (peer) {
           var user = peer.user && typeof peer.user === 'object' ? peer.user : {};
           var color = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(user.color || '')) ? String(user.color) : '#4f46e5';
@@ -23079,10 +25845,30 @@
           chip.style.color = ink(color);
           chip.textContent = name;
           status.appendChild(chip);
+          if (isNonNegInt(peer.from) && isNonNegInt(peer.to) && peer.to > peer.from) {
+            var selected = rangeBetweenOffsets(ed.editable, peer.from, peer.to);
+            if (selected && selected.getClientRects) {
+              Array.prototype.forEach.call(selected.getClientRects(), function (rect) {
+                if (!rect || (!rect.width && !rect.height)) return;
+                var highlight = document.createElement('span');
+                highlight.className = 'aurora-collab-selection';
+                highlight.style.position = 'absolute';
+                highlight.style.left = (rect.left - box.left + ed.editable.scrollLeft) + 'px';
+                highlight.style.top = (rect.top - box.top + ed.editable.scrollTop) + 'px';
+                highlight.style.width = rect.width + 'px';
+                highlight.style.height = rect.height + 'px';
+                highlight.style.background = color;
+                highlight.style.opacity = '0.22';
+                highlight.style.borderRadius = '2px';
+                highlight.style.pointerEvents = 'none';
+                layer.appendChild(highlight);
+              });
+            }
+          }
           if (typeof peer.offset !== 'number' || !isFinite(peer.offset)) return;
           var r = rangeAtOffset(ed.editable, peer.offset);
           if (!r) return;
-          var rect = r.getBoundingClientRect(), box = ed.editable.getBoundingClientRect();
+          var rect = r.getBoundingClientRect();
           if (!rect || (!rect.width && !rect.height)) return;
           var caret = document.createElement('span');
           caret.className = 'aurora-collab-caret';
@@ -23113,7 +25899,7 @@
             if (r) ed._setSelectionRange(r);
           }
           lastHtml = ed.getHTML();
-          if (ed._setDirty) ed._setDirty(true);
+          if (!observer && ed._setDirty) ed._setDirty(true);
           if (ed._scheduleStateUpdate) ed._scheduleStateUpdate();
         } finally {
           suppress = false;
@@ -23191,7 +25977,7 @@
         });
       }
       function persistSnapshot() {
-        if (!opts.endpoint || typeof fetch !== 'function') return;
+        if (!opts.endpoint || typeof fetch !== 'function' || observer) return;
         var url = endpointUrl();
         clearTimeout(persistTimer);
         persistTimer = setTimeout(function () {
@@ -23222,7 +26008,7 @@
         }, opts.saveDebounce);
       }
       function onSubmit() {
-        if (suppress) return;
+        if (suppress || observer) return;
         var html = ed.getHTML();
         if (html === lastHtml) return;
         var change = diff(lastHtml, html);
@@ -23242,18 +26028,30 @@
         if (!client || client === opts.client) return;
         if (typeof msg.type !== 'string' || !validMarkup(msg.markup)) return;
         if (msg.type === 'hello') {
-          transport.send({ type: 'presence', client: opts.client, user: opts.user, offset: caretOffset() });
+          transport.send(presencePayload());
           // A brand-new blank peer must not overwrite an established document. A peer with
           // changes offers its snapshot; a peer that joins later asks for one when it edits.
-          if (rev > 0) transport.send({ type: 'snapshot', client: opts.client, rev: rev, html: lastHtml, markup: ed.markup });
+          if (rev > 0 && !observer) transport.send({ type: 'snapshot', client: opts.client, rev: rev, html: lastHtml, markup: ed.markup });
         } else if (msg.type === 'markup') {
           if (!isMarkupMode(msg.markup)) return;
           // A profile switch is announced at once, before the next patch, so a peer can show the
           // mismatch (or the recovery) without waiting for an edit that would be ignored.
           sameMarkup(msg);
         } else if (msg.type === 'presence') {
-          if (!isNonNegInt(msg.offset)) return;
-          peers[client] = { user: cleanUser(msg.user), offset: msg.offset };
+          var hasRange = msg.from !== undefined || msg.to !== undefined;
+          var offset = msg.offset;
+          var from, to;
+          if (hasRange) {
+            if (!isNonNegInt(msg.from) || !isNonNegInt(msg.to) || msg.from > msg.to
+                || msg.to > MAX_HTML_LENGTH) return;
+            from = msg.from; to = msg.to;
+            if (offset === undefined) offset = from;
+            else if (!isNonNegInt(offset) || offset < from || offset > to) return;
+          } else {
+            if (!isNonNegInt(offset) || offset > MAX_HTML_LENGTH) return;
+            from = offset; to = offset;
+          }
+          peers[client] = { user: cleanUser(msg.user), offset: offset, from: from, to: to };
           renderPresence();
         } else if (msg.type === 'patch') {
           if (!isNonNegInt(msg.baseRev) || !isNonNegInt(msg.rev) || !isNonNegInt(msg.start)
@@ -23274,7 +26072,7 @@
           rev = msg.rev;
           persistSnapshot();
         } else if (msg.type === 'request') {
-          transport.send({ type: 'snapshot', client: opts.client, rev: rev, html: lastHtml, markup: ed.markup });
+          if (!observer) transport.send({ type: 'snapshot', client: opts.client, rev: rev, html: lastHtml, markup: ed.markup });
         } else if (msg.type === 'snapshot') {
           if (!isNonNegInt(msg.rev) || typeof msg.html !== 'string' || msg.html.length > MAX_HTML_LENGTH) return;
           if (msg.rev < rev) return;
@@ -23286,7 +26084,7 @@
               && !applyRemote(merged, null, { client: client, markup: msg.markup })) return;
           journal = [];
           rev = msg.rev;
-          if (kept) {
+          if (kept && !observer) {
             var change = diff(msg.html, merged);
             var next = rev + 1;
             transport.send({ type: 'patch', client: opts.client, baseRev: rev, rev: next, start: change.start, remove: change.remove, insert: change.insert, markup: ed.markup });
@@ -23305,7 +26103,7 @@
         if (!on && rev > 0) ed.notify(ed.t('collabOffline'), 'error', 2600);
         if (on) {
           transport.send({ type: 'hello', room: opts.room, client: opts.client, user: opts.user, markup: ed.markup });
-          transport.send({ type: 'presence', client: opts.client, user: opts.user, offset: caretOffset() });
+          transport.send(presencePayload());
           transport.send({ type: 'request', client: opts.client });
           loadSnapshot();
         }
@@ -23313,18 +26111,19 @@
       });
 
       var onChange = function () {
-        if (suppress) return;
+        if (suppress || observer) return;
         clearTimeout(timer);
         timer = setTimeout(onSubmit, opts.debounce);
       };
       var onSelection = function () {
         clearTimeout(ed._collabPresenceTimer);
         ed._collabPresenceTimer = setTimeout(function () {
-          transport.send({ type: 'presence', client: opts.client, user: opts.user, offset: caretOffset() });
+          transport.send(presencePayload());
         }, 80);
       };
       var onScroll = function () { renderPresence(); };
       var onMarkup = function () {
+        if (observer) return;
         // The local profile is part of the room's contract. Tell peers now; patches carry the
         // profile too, so an older peer still gets the mismatch. The blocked flags stay, so a
         // switch back to a peer's profile can report the recovery instead of staying silent.
@@ -23352,6 +26151,7 @@
 
       return {
         connected: function () { return connected; },
+        observer: function () { return observer; },
         peers: function () { return Object.keys(peers).map(function (k) { return peers[k]; }); },
         snapshot: function () { return { rev: rev, html: lastHtml, markup: ed.markup }; },
         rev: function () { return rev; },
@@ -24600,11 +27400,20 @@
  *   - images have alt text that describes the image (not missing, a file name or repeated keywords)
  *   - links have descriptive text (not empty or "click here")
  *   - content length (minWords) and paragraph length
+ *   - page metadata from the content-meta plugin (cms.meta), when present: title and
+ *     description length, slug shape, canonical and social image URLs and a social image
+ *
+ * The metadata findings have no element in the document, so they appear in the report and in a
+ * search-result preview panel below the editor. The panel is removed when the marks are cleared.
+ * When no cms.meta data is stored, these checks are skipped.
  *
  * Options:
  *   warnH1: false  flag an H1 in the editor (default off)
- *   checks: {}     turn individual checks off, for example {headingOrder: false}
+ *   checks: {}     turn individual checks off, for example {headingOrder: false, metaTitle: false}
  *   minWords: 300  content below this many words gets a notice (0 turns it off)
+ *   metaTitleMin: 15, metaTitleMax: 60
+ *   metaDescriptionMin: 50, metaDescriptionMax: 160
+ *   requireSocialImage: true  warn when metadata has no social image
  *   onReport: fn(report)  called with the report after each check
  *
  * Also exposes api.run() (checks now and returns the report), api.clear(),
@@ -24630,7 +27439,19 @@
       seoLinkEmpty: 'This link has no text. Add text that says where it goes.',
       seoLinkVague: 'This link says "{text}". Use text that describes where it goes.',
       seoShort: 'The content is {n} words. Consider adding more useful detail.',
-      seoLongPara: 'This paragraph has {n} words. Shorter paragraphs are easier to read.'
+      seoLongPara: 'This paragraph has {n} words. Shorter paragraphs are easier to read.',
+      seoMetaTitleMissing: 'The page title is empty. Add a short, descriptive title.',
+      seoMetaTitleLength: 'The page title has {n} characters. Aim for {min} to {max}.',
+      seoMetaDescriptionMissing: 'The meta description is empty. Summarise the page in one or two sentences.',
+      seoMetaDescriptionLength: 'The meta description has {n} characters. Aim for {min} to {max}.',
+      seoSlugMissing: 'The page has no slug yet.',
+      seoSlugInvalid: 'The slug should use lower-case letters and digits with single hyphens, for example about-the-team.',
+      seoCanonicalInvalid: 'The canonical URL must be a full http:// or https:// address.',
+      seoSocialImageInvalid: 'The social image URL must be a full http:// or https:// address.',
+      seoSocialImageMissing: 'No social image is set. Add an image URL for link previews.',
+      seoPreviewTitle: 'Search result preview',
+      seoPreviewNoDescription: 'No description set.',
+      seoPreviewNoUrl: 'No URL set.'
     },
     de: {
       seo: 'SEO-Prüfung',
@@ -24648,7 +27469,19 @@
       seoLinkEmpty: 'Dieser Link hat keinen Text. Fügen Sie einen Text hinzu, der das Ziel beschreibt.',
       seoLinkVague: 'Dieser Link sagt „{text}“. Verwenden Sie einen Text, der das Ziel beschreibt.',
       seoShort: 'Der Inhalt hat {n} Wörter. Ergänzen Sie nützliche Details.',
-      seoLongPara: 'Dieser Absatz hat {n} Wörter. Kürzere Absätze sind leichter zu lesen.'
+      seoLongPara: 'Dieser Absatz hat {n} Wörter. Kürzere Absätze sind leichter zu lesen.',
+      seoMetaTitleMissing: 'Der Seitentitel ist leer. Fügen Sie einen kurzen, aussagekräftigen Titel hinzu.',
+      seoMetaTitleLength: 'Der Seitentitel hat {n} Zeichen. Streben Sie {min} bis {max} an.',
+      seoMetaDescriptionMissing: 'Die Meta-Beschreibung ist leer. Fassen Sie die Seite in ein oder zwei Sätzen zusammen.',
+      seoMetaDescriptionLength: 'Die Meta-Beschreibung hat {n} Zeichen. Streben Sie {min} bis {max} an.',
+      seoSlugMissing: 'Die Seite hat noch keinen Slug.',
+      seoSlugInvalid: 'Der Slug sollte Kleinbuchstaben und Ziffern mit einzelnen Bindestrichen verwenden, zum Beispiel about-the-team.',
+      seoCanonicalInvalid: 'Die kanonische URL muss eine vollständige http://- oder https://-Adresse sein.',
+      seoSocialImageInvalid: 'Die Social-Media-Bild-URL muss eine vollständige http://- oder https://-Adresse sein.',
+      seoSocialImageMissing: 'Es ist kein Social-Media-Bild gesetzt. Fügen Sie eine Bild-URL für Linkvorschauen hinzu.',
+      seoPreviewTitle: 'Suchvorschau',
+      seoPreviewNoDescription: 'Keine Beschreibung gesetzt.',
+      seoPreviewNoUrl: 'Keine URL gesetzt.'
     }
   };
 
@@ -24667,18 +27500,96 @@
     return t ? t.split(/\s+/).length : 0;
   }
 
+  var SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+  function httpUrl(value) {
+    if (!value) return false;
+    try {
+      var url = new URL(value);
+      return (url.protocol === 'http:' || url.protocol === 'https:') && !!url.hostname;
+    } catch (e) { return false; }
+  }
+
   AuroraDocs.registerPlugin({
     name: 'seo',
     displayName: 'SEO check',
     strings: strings,
     init: function (ed, opts) {
-      var cfg = Object.assign({ warnH1: false, checks: {}, minWords: 300, onReport: null }, opts || {});
+      var cfg = Object.assign({
+        warnH1: false, checks: {}, minWords: 300, onReport: null,
+        metaTitleMin: 15, metaTitleMax: 60, metaDescriptionMin: 50, metaDescriptionMax: 160,
+        requireSocialImage: true
+      }, opts || {});
       var visible = true;     // whether the marks are shown
       var marked = [];        // elements currently carrying a mark
       var checking = false;
       var overlay = null;     // the busy overlay, while a check runs
+      var previewEl = null;
+      var lastPreview = null;
 
       function on(name) { return cfg.checks[name] !== false; }
+
+      /** Metadata stored by content-meta (cms.meta), or null when it is absent or empty. */
+      function metadata() {
+        var raw = null;
+        try {
+          var plugin = typeof ed.getPlugin === 'function' ? ed.getPlugin('content-meta') : null;
+          if (plugin && typeof plugin.get === 'function') raw = plugin.get();
+        } catch (e) { /* content-meta may not be loaded */ }
+        if (!raw || typeof raw !== 'object') raw = ed.getData ? ed.getData('cms.meta') : null;
+        if (!raw || typeof raw !== 'object') return null;
+        var out = { slug: '', excerpt: '', canonical: '', socialImage: '', title: '', tags: [] };
+        ['slug', 'excerpt', 'canonical', 'socialImage', 'title'].forEach(function (key) {
+          if (typeof raw[key] === 'string') out[key] = raw[key].trim();
+        });
+        if (Array.isArray(raw.tags)) out.tags = raw.tags.slice();
+        if (!out.slug && !out.excerpt && !out.canonical && !out.socialImage && !out.title && !out.tags.length) return null;
+        return out;
+      }
+
+      function previewMeta(meta) {
+        var title = (meta && meta.title) || (ed.options && ed.options.title) ||
+          (typeof document !== 'undefined' && document.title ? document.title.trim() : '');
+        var url = meta && meta.canonical ? meta.canonical : (meta && meta.slug ? '/' + meta.slug : '');
+        return { title: title || '', url: url, description: meta && meta.excerpt ? meta.excerpt : '' };
+      }
+
+      function clearPreview() {
+        if (previewEl && previewEl.parentNode) previewEl.parentNode.removeChild(previewEl);
+        previewEl = null;
+      }
+
+      function renderPreview(preview) {
+        clearPreview();
+        lastPreview = preview;
+        if (!preview || !visible) return;
+        var box = AuroraDocs.make('div', {
+          class: 'aurora-seo-preview', 'data-aurora-seo-preview': '', 'aria-label': ed.t('seoPreviewTitle'),
+          style: {
+            margin: '8px 0 0', padding: '10px 12px', border: '1px solid var(--aurora-border, #d1d5db)',
+            borderRadius: '8px', background: 'var(--aurora-surface, #fff)', color: 'var(--aurora-text, inherit)',
+            font: '13px/1.45 system-ui, sans-serif'
+          }
+        });
+        box.appendChild(AuroraDocs.make('div', {
+          text: ed.t('seoPreviewTitle'),
+          style: { fontSize: '11px', textTransform: 'uppercase', letterSpacing: '.04em', color: 'var(--aurora-muted, #6b7280)', marginBottom: '4px' }
+        }));
+        box.appendChild(AuroraDocs.make('div', {
+          class: 'aurora-seo-preview-title', text: preview.title || '—',
+          style: { fontSize: '16px', lineHeight: '1.3', color: 'var(--aurora-accent, #1a0dab)' }
+        }));
+        box.appendChild(AuroraDocs.make('div', {
+          class: 'aurora-seo-preview-url', text: preview.url || ed.t('seoPreviewNoUrl'),
+          style: { color: '#006621', fontSize: '12px', wordBreak: 'break-all' }
+        }));
+        box.appendChild(AuroraDocs.make('div', {
+          class: 'aurora-seo-preview-desc', text: preview.description || ed.t('seoPreviewNoDescription'),
+          style: { color: 'var(--aurora-muted, #4d5156)', marginTop: '3px' }
+        }));
+        ed.root.appendChild(box);
+        previewEl = box;
+      }
 
       // Collect the problems in the editor's current content. Returns findings with
       // {level, message, el}; the content itself is not changed here.
@@ -24738,6 +27649,36 @@
           }
         }
 
+        // Page metadata from content-meta, when the editor has any stored.
+        var meta = metadata();
+        var preview = meta ? previewMeta(meta) : null;
+        if (meta) {
+          var title = preview.title.trim();
+          if (on('metaTitle')) {
+            if (!title) add('warning', ed.t('seoMetaTitleMissing'), null);
+            else if (title.length < cfg.metaTitleMin || title.length > cfg.metaTitleMax) {
+              add('warning', ed.t('seoMetaTitleLength', { n: title.length, min: cfg.metaTitleMin, max: cfg.metaTitleMax }), null);
+            }
+          }
+          var desc = meta.excerpt.trim();
+          if (on('metaDescription')) {
+            if (!desc) add('warning', ed.t('seoMetaDescriptionMissing'), null);
+            else if (desc.length < cfg.metaDescriptionMin || desc.length > cfg.metaDescriptionMax) {
+              add('warning', ed.t('seoMetaDescriptionLength', { n: desc.length, min: cfg.metaDescriptionMin, max: cfg.metaDescriptionMax }), null);
+            }
+          }
+          if (on('metaSlug')) {
+            if (!meta.slug) add('warning', ed.t('seoSlugMissing'), null);
+            else if (!SLUG.test(meta.slug)) add('warning', ed.t('seoSlugInvalid'), null);
+          }
+          if (on('metaCanonical') && meta.canonical && !httpUrl(meta.canonical)) add('warning', ed.t('seoCanonicalInvalid'), null);
+          if (on('metaSocialImage')) {
+            if (!meta.socialImage) {
+              if (cfg.requireSocialImage) add('warning', ed.t('seoSocialImageMissing'), null);
+            } else if (!httpUrl(meta.socialImage)) add('warning', ed.t('seoSocialImageInvalid'), null);
+          }
+        }
+
         // Length. A very short page is a weak signal; very long paragraphs are hard to read.
         var total = words(root.textContent);
         if (on('length') && cfg.minWords > 0 && total > 0 && total < cfg.minWords) add('warning', ed.t('seoShort', { n: total }), null);
@@ -24753,7 +27694,9 @@
           errors: findings.filter(function (f) { return f.level === 'error'; }),
           warnings: findings.filter(function (f) { return f.level === 'warning'; }),
           words: total,
-          h1Count: h1s.length
+          h1Count: h1s.length,
+          metadata: meta || null,
+          preview: preview
         };
         return report;
       }
@@ -24762,6 +27705,7 @@
       // element (for example, a short-content notice) are not marked in place.
       function mark(report) {
         clear();
+        renderPreview(report.preview || null);
         report.errors.concat(report.warnings).forEach(function (f) {
           if (!f.el || !f.el.setAttribute) return;
           // A severity is kept at its highest level: an error wins over a warning on the same element.
@@ -24777,6 +27721,8 @@
       // Remove every mark. Called before a new check and when the marks are cleared.
       function clear() {
         hideTip();
+        clearPreview();
+        lastPreview = null;
         marked.forEach(function (el) {
           el.removeAttribute(ATTR_SEVERITY);
           el.removeAttribute(ATTR_MESSAGE);
@@ -24912,8 +27858,11 @@
         setVisible: function (on) {
           visible = !!on;
           ed.editable.classList.toggle('aurora-seo-on', visible);
+          if (visible && lastPreview && !previewEl) renderPreview(lastPreview);
+          else if (previewEl) previewEl.hidden = !visible;
           return this;
         },
+        preview: function () { return lastPreview ? Object.assign({}, lastPreview) : null; },
         setOption: function (name, value) { cfg[name] = value; return this; }
       };
     },
@@ -26104,15 +29053,17 @@
  *
  * With an index, each site link is compared with the pages in the CMS index. A link to a page
  * whose status is not in indexStatuses is reported as a draft link, and a site path with no page
- * in the index is reported as missing. A published match counts in report.ok. File links, external
- * addresses and in-page anchors are not compared with the index.
+ * in the index is reported as missing, unless the slug-history data (cms.slugHistory) says the old
+ * path redirects to a newer one. Redirects are reported in report.redirects. A published match
+ * counts in report.ok. File links, external addresses and in-page anchors are not compared with
+ * the index.
  *
  * Options:
  *   checkRemote: false   also request http(s) links (off by default)
  *   maxRemote: 25        most links requested in one run
  *   timeoutMs: 6000      how long each request may take
  *   checkPolicy: true    report links the current markup profile cannot carry
- *   onReport: fn(report) called with { broken, unsafe, unknown, policy, draft, missing, ok }
+ *   onReport: fn(report) called with { broken, unsafe, unknown, policy, draft, missing, redirects, ok }
  *   index: null          a page-index URL, or an array of { title, slug, url, path, status }
  *   indexStatuses: ['published']  statuses a linked page may have
  *
@@ -26138,7 +29089,8 @@
       linkCheckNone: 'No problems found',
       linkCheckPolicy: 'This {type} link is not available in {markup} markup',
       linkCheckDraft: 'This page links to a {status} page',
-      linkCheckMissingPage: 'No page in the index has this address'
+      linkCheckMissingPage: 'No page in the index has this address',
+      linkCheckRedirect: 'This old address redirects to {to}'
     },
     de: {
       linkCheckButton: 'Links prüfen',
@@ -26154,7 +29106,8 @@
       linkCheckNone: 'Keine Probleme gefunden',
       linkCheckPolicy: 'Dieser Linktyp ({type}) ist in {markup}-Markup nicht verfügbar',
       linkCheckDraft: 'Diese Seite verlinkt auf eine Seite mit Status {status}',
-      linkCheckMissingPage: 'Keine Seite im Index hat diese Adresse'
+      linkCheckMissingPage: 'Keine Seite im Index hat diese Adresse',
+      linkCheckRedirect: 'Diese alte Adresse leitet auf {to} weiter'
     }
   };
 
@@ -26251,6 +29204,37 @@
     return map;
   }
 
+  /** Old slug path -> newer path from slug-history, or an empty map. */
+  function redirectMap(ed) {
+    var rows = [];
+    try {
+      var plugin = typeof ed.getPlugin === 'function' ? ed.getPlugin('slug-history') : null;
+      if (plugin && typeof plugin.redirects === 'function') rows = plugin.redirects() || [];
+    } catch (e) { /* slug-history may not be loaded */ }
+    if (!rows.length) {
+      var saved = ed.getData ? ed.getData('cms.slugHistory') : null;
+      if (saved && Array.isArray(saved.entries)) rows = saved.entries;
+    }
+    var map = Object.create(null);
+    rows.forEach(function (row) {
+      if (!row) return;
+      var from = pagePath(row.from), to = pagePath(row.to);
+      if (from && to && from !== to) map[from] = to;
+    });
+    return map;
+  }
+
+  function redirectTarget(path, redirects) {
+    var target = path, seen = Object.create(null), steps = 0, changed = false;
+    while (redirects[target] && !seen[target] && steps < 10) {
+      seen[target] = true;
+      target = redirects[target];
+      changed = true;
+      steps += 1;
+    }
+    return changed && target !== path ? target : null;
+  }
+
   AuroraDocs.registerPlugin({
     name: 'link-check',
     displayName: 'Link checker',
@@ -26278,6 +29262,7 @@
       /** Compares every site link with the index and marks drafts and missing pages. */
       function checkIndex(pages, all, ids, report) {
         var map = pageMap(pages);
+        var redirects = redirectMap(ed);
         var allowed = (Array.isArray(cfg.indexStatuses) ? cfg.indexStatuses : ['published'])
           .map(function (value) { return String(value).toLowerCase(); });
         all.forEach(function (a) {
@@ -26287,6 +29272,12 @@
           if (!path) return;
           var page = map[path];
           if (!page) {
+            var redirect = redirectTarget(path, redirects);
+            if (redirect) {
+              mark(a, 'redirect', t('linkCheckRedirect', { to: redirect }));
+              report.redirects.push({ text: a.textContent.trim().slice(0, 80), href: href, to: redirect });
+              return;
+            }
             mark(a, 'missing', t('linkCheckMissingPage'));
             report.missing.push({ text: a.textContent.trim().slice(0, 80), href: href });
             return;
@@ -26352,7 +29343,7 @@
         running = true;
         clear();
         var remote = options && typeof options.remote === 'boolean' ? options.remote : cfg.checkRemote;
-        var report = { broken: [], unsafe: [], unknown: [], policy: [], draft: [], missing: [], ok: 0 };
+        var report = { broken: [], unsafe: [], unknown: [], policy: [], draft: [], missing: [], redirects: [], ok: 0 };
         var ids = idList();
         var all = links();
 
@@ -26451,7 +29442,11 @@
  *   - heading order: a level is skipped, such as H2 straight to H4 (1.3.1)
  *   - an empty heading (1.3.1, 2.4.6)
  *   - a link with no text, which a screen reader cannot announce (2.4.4, 4.1.2)
+ *   - a form control without a label, aria-label, aria-labelledby or wrapping label (1.3.1, 4.1.2)
+ *   - a radio or checkbox group without a fieldset and legend (or a named group role) (1.3.1)
+ *   - a duplicate id in the document (4.1.1)
  *   - a table without a header row or header cells (1.3.1)
+ *   - table header/scope mismatches, such as scope on a td or scope="col" in tbody (1.3.1)
  *   - a collapsible block whose summary is missing or empty (1.3.1, 4.1.2)
  *   - text that is too small to read comfortably: below minFontPx (1.4.4)
  *   - text with too little colour contrast (1.4.3): 4.5:1 normally, 3:1 for large text
@@ -26482,7 +29477,14 @@
       a11yHeadingSkip: 'Heading level skips from %1 to %2. Use the next level down.',
       a11yHeadingEmpty: 'This heading is empty.',
       a11yLinkEmpty: 'This link has no text a screen reader can read.',
+      a11yFormLabel: 'This form control has no label. Add a label, aria-label or aria-labelledby.',
+      a11yFormGroup: 'Related radio or checkbox fields need a fieldset with a legend.',
+      a11yDuplicateId: 'This id is used more than once: “%1”. IDs must be unique.',
       a11yTableHeaders: 'This table has no header cells. Mark the first row as headers.',
+      a11yTableHeaderCells: 'This table header row uses data cells. Use header cells (th) in the first row.',
+      a11yTableScopeOnCell: 'The scope attribute only applies to header cells (th), not data cells (td).',
+      a11yTableScopeInvalid: 'The scope value “%1” is not valid. Use row, col, rowgroup or colgroup.',
+      a11yTableScopePosition: 'A column scope header should be in the table head (thead).',
       a11yDetailsLabel: 'This collapsible block has no summary, so a screen reader cannot name it.',
       a11yDetailsEmpty: 'This summary is empty, so the block has no name.',
       a11yFontSmall: 'Text is %1px. Use at least %2px for body text.',
@@ -26496,7 +29498,14 @@
       a11yHeadingSkip: 'Überschriftenebene springt von %1 auf %2. Verwende die nächste Ebene.',
       a11yHeadingEmpty: 'Diese Überschrift ist leer.',
       a11yLinkEmpty: 'Dieser Link hat keinen Text, den ein Screenreader vorlesen kann.',
+      a11yFormLabel: 'Dieses Formularfeld hat keine Beschriftung. Fügen Sie ein Label, aria-label oder aria-labelledby hinzu.',
+      a11yFormGroup: 'Zusammengehörige Radio- oder Kontrollkästchen-Felder brauchen ein fieldset mit legend.',
+      a11yDuplicateId: 'Diese ID wird mehrfach verwendet: „%1“. IDs müssen eindeutig sein.',
       a11yTableHeaders: 'Diese Tabelle hat keine Kopfzellen. Markiere die erste Zeile als Kopfzeile.',
+      a11yTableHeaderCells: 'Diese Tabellenkopfzeile verwendet Datenzellen. Verwenden Sie Kopfzellen (th) in der ersten Zeile.',
+      a11yTableScopeOnCell: 'Das Attribut scope gilt nur für Kopfzellen (th), nicht für Datenzellen (td).',
+      a11yTableScopeInvalid: 'Der scope-Wert „%1“ ist ungültig. Verwenden Sie row, col, rowgroup oder colgroup.',
+      a11yTableScopePosition: 'Kopfzellen mit Spaltenbezug gehören in den Tabellenkopf (thead).',
       a11yDetailsLabel: 'Dieser aufklappbare Block hat keine Zusammenfassung, ein Screenreader kann ihn nicht benennen.',
       a11yDetailsEmpty: 'Diese Zusammenfassung ist leer, der Block hat keinen Namen.',
       a11yFontSmall: 'Text ist %1px. Verwende für Fließtext mindestens %2px.',
@@ -26594,6 +29603,31 @@
       var t = function (k) { return ed.t(k); };
       var on = function (name) { return cfg.checks[name] !== false; };
 
+      function labelNamed(label) {
+        return !!(label && (label.textContent.trim() || label.querySelector('img[alt]:not([alt=""])')));
+      }
+
+      function idText(id) {
+        var node = document.getElementById(id);
+        return node && node.textContent ? node.textContent.trim() : '';
+      }
+
+      /** An accessible name from aria-label or aria-labelledby. */
+      function hasAriaName(el) {
+        if ((el.getAttribute('aria-label') || '').trim()) return true;
+        var ids = (el.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean);
+        for (var i = 0; i < ids.length; i++) { if (idText(ids[i])) return true; }
+        return false;
+      }
+
+      /** A control is named by an aria name or a label (explicit or wrapping). */
+      function hasLabel(el) {
+        if (hasAriaName(el)) return true;
+        var labels = el.labels || [];
+        for (var i = 0; i < labels.length; i++) { if (labelNamed(labels[i])) return true; }
+        return false;
+      }
+
       function clear() {
         Array.prototype.forEach.call(ed.editable.querySelectorAll('[' + ATTR + ']'), function (n) {
           n.removeAttribute(ATTR);
@@ -26649,9 +29683,67 @@
           });
         }
 
+        if (on('formLabels')) {
+          Array.prototype.forEach.call(ed.editable.querySelectorAll('input,select,textarea'), function (field) {
+            if (field.tagName === 'INPUT' && /^(hidden|submit|reset|button|image)$/i.test(field.type || '')) return;
+            if (field.closest && field.closest('[hidden],.ad-watermark,[data-aurora-ui],script,style,noscript')) return;
+            if (hasLabel(field)) return;
+            add(field, 'error', t('a11yFormLabel'));
+          });
+        }
+
+        if (on('formGroups')) {
+          var groups = Object.create(null);
+          Array.prototype.forEach.call(ed.editable.querySelectorAll('input[type="radio"],input[type="checkbox"]'), function (box) {
+            var name = box.getAttribute('name');
+            if (!name) return;
+            var key = box.type + '\u0000' + name;
+            (groups[key] || (groups[key] = [])).push(box);
+          });
+          Object.keys(groups).forEach(function (key) {
+            var boxes = groups[key];
+            if (boxes.length < 2) return;
+            var first = boxes[0];
+            var fieldset = first.closest && first.closest('fieldset');
+            var legend = null;
+            if (fieldset) {
+              for (var child = fieldset.firstElementChild; child; child = child.nextElementSibling) {
+                if (child.tagName === 'LEGEND') { legend = child; break; }
+              }
+            }
+            if (legend && legend.textContent.trim()) return;
+            var roleGroup = first.closest && first.closest('[role="group"],[role="radiogroup"]');
+            if (roleGroup && hasAriaName(roleGroup)) return;
+            add(first, 'warning', t('a11yFormGroup'));
+          });
+        }
+
+        if (on('duplicateIds')) {
+          var seenIds = Object.create(null);
+          Array.prototype.forEach.call(ed.editable.querySelectorAll('[id]'), function (el) {
+            var id = el.getAttribute('id');
+            if (!id) return;
+            if (seenIds[id]) { add(el, 'warning', fill(t('a11yDuplicateId'), id, '')); return; }
+            seenIds[id] = true;
+          });
+        }
+
         if (on('tableHeaders')) {
           Array.prototype.forEach.call(ed.editable.querySelectorAll('table'), function (tbl) {
-            if (!tbl.querySelector('th')) add(tbl, 'warning', t('a11yTableHeaders'), tableText(tbl));
+            if (!tbl.querySelector('th')) { add(tbl, 'warning', t('a11yTableHeaders'), tableText(tbl)); return; }
+            var thead = tbl.querySelector('thead');
+            if (thead && !thead.querySelector('th')) add(tbl, 'warning', t('a11yTableHeaderCells'), tableText(tbl));
+          });
+        }
+
+        if (on('tableScope')) {
+          Array.prototype.forEach.call(ed.editable.querySelectorAll('th[scope],td[scope]'), function (cell) {
+            var scope = String(cell.getAttribute('scope') || '').trim().toLowerCase();
+            if (cell.tagName !== 'TH') { add(cell, 'warning', t('a11yTableScopeOnCell')); return; }
+            if (['row', 'col', 'rowgroup', 'colgroup'].indexOf(scope) < 0) { add(cell, 'warning', fill(t('a11yTableScopeInvalid'), scope, '')); return; }
+            if ((scope === 'col' || scope === 'colgroup') && !(cell.closest && cell.closest('thead'))) {
+              add(cell, 'warning', t('a11yTableScopePosition'));
+            }
           });
         }
 
@@ -27123,6 +30215,10 @@
  *   drafts: true             keep an unsaved new form on this device and offer it again
  *   templates: true          offer the shipped starting points in the builder
  *
+ * Forms can be split into field groups with a legend, and groups become steps when more than one
+ * is defined. Saved markup uses ordinary form, fieldset and legend elements; the standalone
+ * runtime shows one step at a time and validates each step before Next.
+ *
  * Public API (editor.getPlugin('forms')):
  *   openBuilder(form?)       Promise<boolean>: open the builder, optionally prefilled from a form;
  *                            false when the form is not in the document or the chunk failed
@@ -27183,6 +30279,14 @@
       formsRemove: 'Remove',
       formsMoveUp: 'Move up',
       formsMoveDown: 'Move down',
+      formsSteps: 'Steps and groups',
+      formsAddStep: 'Add step or group',
+      formsStepTitle: 'Step title',
+      formsStepDefault: 'Step {n}',
+      formsStepNone: 'No steps yet. The form is a single group.',
+      formsStepRemove: 'Remove step',
+      formsPlaceInStep: 'Place in',
+      formsStepPlaceholder: 'Step title',
       formsEditElement: 'Edit element',
       formsInsertElement: 'Add element',
       formsType: 'Type',
@@ -27319,6 +30423,14 @@
       formsRemove: 'Entfernen',
       formsMoveUp: 'Nach oben',
       formsMoveDown: 'Nach unten',
+      formsSteps: 'Schritte und Gruppen',
+      formsAddStep: 'Schritt oder Gruppe hinzufügen',
+      formsStepTitle: 'Schrittitel',
+      formsStepDefault: 'Schritt {n}',
+      formsStepNone: 'Noch keine Schritte. Das Formular ist eine einzelne Gruppe.',
+      formsStepRemove: 'Schritt entfernen',
+      formsPlaceInStep: 'Einsortieren in',
+      formsStepPlaceholder: 'Schrittitel',
       formsEditElement: 'Element bearbeiten',
       formsInsertElement: 'Element hinzufügen',
       formsType: 'Typ',
@@ -27571,6 +30683,7 @@
       privacy: 'standard',
       name: '',
       submitLabel: 'Send',
+      steps: [],
       elements: defaultElements()
     };
   }
@@ -27630,28 +30743,30 @@
     var rows = String(source.rows == null ? '' : source.rows).trim();
     if (type !== 'textarea') rows = '';
     else if (!/^\d{1,2}$/.test(rows) || Number(rows) < 1 || Number(rows) > 50) rows = '4';
-    return {
-      ok: true,
-      value: {
-        type: type,
-        label: label,
-        name: name,
-        placeholder: cleanText(source.placeholder).slice(0, 160),
-        help: cleanText(source.help).slice(0, 240),
-        value: value,
-        required: !!source.required,
-        options: options,
-        autocomplete: autocomplete,
-        min: min,
-        max: max,
-        step: step,
-        pattern: pattern,
-        rows: rows,
-        showIf: showIf || '',
-        showIfValue: showIf ? cleanText(source.showIfValue).slice(0, 160) : '',
-        showIfExpression: showIfExpression
-      }
+    var valueOut = {
+      type: type,
+      label: label,
+      name: name,
+      placeholder: cleanText(source.placeholder).slice(0, 160),
+      help: cleanText(source.help).slice(0, 240),
+      value: value,
+      required: !!source.required,
+      options: options,
+      autocomplete: autocomplete,
+      min: min,
+      max: max,
+      step: step,
+      pattern: pattern,
+      rows: rows,
+      showIf: showIf || '',
+      showIfValue: showIf ? cleanText(source.showIfValue).slice(0, 160) : '',
+      showIfExpression: showIfExpression
     };
+    if (cfg.steps && cfg.steps.length) {
+      var group = parseInt(source.stepIndex, 10);
+      valueOut.stepIndex = isFinite(group) ? Math.max(0, Math.min(cfg.steps.length - 1, group)) : 0;
+    }
+    return { ok: true, value: valueOut };
   }
 
   // A condition is only meaningful when it points at another field in this form and the graph has
@@ -27725,6 +30840,10 @@
     cfg.privacy = cfg.privacy === 'strict' ? 'strict' : 'standard';
     cfg.name = cleanText(cfg.name).slice(0, 80);
     cfg.submitLabel = cleanText(cfg.submitLabel) || 'Send';
+    cfg.steps = Array.isArray(cfg.steps) ? cfg.steps.slice(0, 12).map(function (step, i) {
+      var title = typeof step === 'string' ? cleanText(step) : cleanText(step && step.title);
+      return { title: title.slice(0, 80) || ('Step ' + (i + 1)) };
+    }) : [];
     if (cfg.privacy === 'strict' && actionInfo(cfg.action).kind === 'external' && !settings.allowExternal) {
       return { ok: false, error: 'formsExternalBlocked' };
     }
@@ -27818,9 +30937,26 @@
     if (config.target === '_blank') attrs.push('rel="noopener noreferrer"');
     if (formId) attrs.push('id="' + escapeHtml(formId) + '"', 'name="' + escapeHtml(config.name) + '"');
     var prefix = formId || 'ad_form';
-    var fields = config.elements.map(function (item, index) {
-      return renderElement(item, uniqueId(prefix + '_' + (index + 1), usedIds), config.submitLabel);
-    }).join('');
+    var submitHtml = '';
+    var fields = '';
+    if (Array.isArray(config.steps) && config.steps.length) {
+      var stepFields = config.steps.map(function () { return []; });
+      config.elements.forEach(function (item, index) {
+        var html = renderElement(item, uniqueId(prefix + '_' + (index + 1), usedIds), config.submitLabel);
+        if (item.type === 'submit') { submitHtml += html; return; }
+        var at = parseInt(item.stepIndex, 10);
+        if (!isFinite(at) || at < 0 || at >= stepFields.length) at = 0;
+        stepFields[at].push(html);
+      });
+      fields = config.steps.map(function (step, i) {
+        return '<fieldset class="ad-form-step"><legend>' + escapeHtml(step.title || ('Step ' + (i + 1))) +
+          '</legend>' + stepFields[i].join('') + '</fieldset>';
+      }).join('') + submitHtml;
+    } else {
+      fields = config.elements.map(function (item, index) {
+        return renderElement(item, uniqueId(prefix + '_' + (index + 1), usedIds), config.submitLabel);
+      }).join('');
+    }
     return '<div class="ad-form-block"><form ' + attrs.join(' ') + '>' + fields + '</form></div>';
   }
 
@@ -27898,10 +31034,24 @@
 
   function readForm(form) {
     if (!form) return null;
-    var elements = [];
-    Array.prototype.forEach.call(form.querySelectorAll(':scope > .ad-form-field, :scope > .ad-form-actions'), function (field) {
+    var elements = [], steps = [];
+    function addField(field, stepIndex) {
       var item = readElement(field);
-      if (item) elements.push(item);
+      if (!item) return;
+      if (stepIndex !== null) item.stepIndex = stepIndex;
+      elements.push(item);
+    }
+    Array.prototype.forEach.call(form.children, function (child) {
+      if (child.matches && child.matches('fieldset.ad-form-step')) {
+        var at = steps.length;
+        var legend = child.querySelector(':scope > legend');
+        steps.push({ title: cleanText(legend ? legend.textContent : '') || ('Step ' + (at + 1)) });
+        Array.prototype.forEach.call(child.querySelectorAll(':scope > .ad-form-field, :scope > .ad-form-actions'), function (field) {
+          addField(field, at);
+        });
+      } else if (child.matches && child.matches('.ad-form-field, .ad-form-actions')) {
+        addField(child, steps.length ? 0 : null);
+      }
     });
     var submit = form.querySelector('.ad-form-actions button[type="submit"], button[type="submit"]');
     var dir = form.getAttribute('dir');
@@ -27913,6 +31063,7 @@
       autocomplete: form.getAttribute('autocomplete') === 'off' ? 'off' : 'on',
       name: form.getAttribute('name') || form.getAttribute('id') || '',
       submitLabel: submit ? cleanText(submit.textContent) : 'Send',
+      steps: steps,
       elements: elements.length ? elements : defaultElements()
     };
   }
@@ -28888,7 +32039,7 @@
  *
  * Public API (editor.getPlugin('media-library')):
  *   items()      Promise of the normalised entries
- *   insert(id)   Promise<boolean>; inserts the entry at the caret
+ *   insert(id, options?)  Promise<boolean>; inserts the entry at the caret; options: { alt, caption }
  *   refresh()    forgets the loaded index and reads it again
  */
 (function (AuroraDocs) {
@@ -28905,6 +32056,9 @@
       mediaLibraryNoResults: 'No media matches your search.',
       mediaLibraryLoadError: 'Could not load the media library.',
       mediaLibraryImageError: 'This picture could not be loaded.',
+      mediaLibraryAlt: 'Alternative text',
+      mediaLibraryCaption: 'Caption (optional)',
+      mediaLibraryNeedAlt: 'Enter alternative text for the picture.',
       mediaLibraryInsert: 'Insert',
       mediaLibraryCancel: 'Cancel'
     },
@@ -28918,6 +32072,9 @@
       mediaLibraryNoResults: 'Keine Medien passen zur Suche.',
       mediaLibraryLoadError: 'Die Mediathek konnte nicht geladen werden.',
       mediaLibraryImageError: 'Dieses Bild konnte nicht geladen werden.',
+      mediaLibraryAlt: 'Alternativtext',
+      mediaLibraryCaption: 'Bildunterschrift (optional)',
+      mediaLibraryNeedAlt: 'Bitte Alternativtext für das Bild eingeben.',
       mediaLibraryInsert: 'Einfügen',
       mediaLibraryCancel: 'Abbrechen'
     }
@@ -29035,13 +32192,21 @@
         return items.filter(function (item) { return item.id.toLowerCase() === wanted; })[0] || null;
       }
 
-      function insert(id) {
+      function insert(id, options) {
         return load().then(function (items) {
           var item = items ? itemById(items, id) : null;
           if (!item) return false;
+          if (options && typeof options === 'object') {
+            item = Object.assign({}, item);
+            if (typeof options.alt === 'string') item.alt = options.alt.trim().slice(0, 500);
+            if (typeof options.caption === 'string') {
+              var caption = options.caption.trim().slice(0, 240);
+              if (caption) item.caption = caption; else delete item.caption;
+            }
+          }
           if (typeof ed._restoreRange === 'function') ed._restoreRange();
           ed.insertHTML(markup(item));
-          ed.emit('media-library:insert', { id: item.id, src: item.src });
+          ed.emit('media-library:insert', { id: item.id, src: item.src, alt: item.alt, caption: item.caption || '' });
           return true;
         });
       }
@@ -29077,12 +32242,18 @@
         grid.style.gap = '.5rem';
         grid.style.margin = '.75rem 0';
         var kit = AuroraDocs.dialog;
+        var altInput = kit.input('text', '', { 'aria-label': t('mediaLibraryAlt') });
+        var captionInput = kit.input('text', '', { 'aria-label': t('mediaLibraryCaption') });
+        altInput.disabled = true;
+        captionInput.disabled = true;
         var cancel = kit.button('secondary', t('mediaLibraryCancel'));
         var primary = kit.button('primary', t('mediaLibraryInsert'));
         primary.disabled = true;
         api.body.appendChild(search);
         api.body.appendChild(msg);
         api.body.appendChild(grid);
+        api.body.appendChild(kit.field(t('mediaLibraryAlt'), altInput));
+        api.body.appendChild(kit.field(t('mediaLibraryCaption'), captionInput));
         api.foot.appendChild(cancel);
         api.foot.appendChild(primary);
         cancel.addEventListener('click', api.close);
@@ -29092,10 +32263,15 @@
         }
 
         function select(item) {
+          if (selected === item) return;
           selected = item;
           Array.prototype.forEach.call(grid.children, function (button) {
             button.setAttribute('aria-pressed', button.getAttribute('data-id') === item.id ? 'true' : 'false');
           });
+          altInput.disabled = false;
+          captionInput.disabled = false;
+          altInput.value = item.alt || '';
+          captionInput.value = item.caption || '';
           primary.disabled = false;
         }
 
@@ -29173,7 +32349,13 @@
 
         primary.addEventListener('click', function () {
           if (!selected) return;
-          insert(selected.id).then(function (ok) { if (ok) api.close(); });
+          var alt = altInput.value.trim();
+          if (!alt) {
+            ed.notify(t('mediaLibraryNeedAlt'), 'error');
+            kit.focus(altInput);
+            return;
+          }
+          insert(selected.id, { alt: alt, caption: captionInput.value }).then(function (ok) { if (ok) api.close(); });
         });
 
         loadInto();
@@ -35280,6 +38462,15 @@
  *                           OEBPS/cover.xhtml, a manifest item with properties="cover-image"
  *                           and the first spine entry. A cover that cannot be read is left out
  *                           and the export says so; it never stops the file.
+ *   description: null       book description; Content metadata excerpt is the fallback
+ *   identifier: null        EPUB identifier; Content metadata canonical URL or a UUID is the fallback
+ *   subjects: null          list of subject tags; Content metadata tags are the fallback
+ *   chapterLevel: 1         heading level 1-6 that starts a new EPUB chapter
+ *   tocDepth: 1             heading depth 1-6 listed in the EPUB navigation document
+ *
+ * The Content metadata plugin (`cms.meta`) supplies the description, identifier, subjects and a
+ * cover fallback from the social image when no cover is set. The chapter and navigation options
+ * apply to EPUB; the Content metadata fields also go into the ODT meta document.
  *
  * Public API (editor.getPlugin('ebook-export')):
  *   buildEpub()             resolves with the EPUB bytes (Uint8Array)
@@ -35695,7 +38886,17 @@
     return heading ? textOf(heading) : '';
   }
 
-  function chaptersOf(root, fallbackTitle) {
+  function headingLevel(node) {
+    return node && node.nodeType === 1 && /^H[1-6]$/.test(node.nodeName) ? Number(node.nodeName.charAt(1)) : 0;
+  }
+
+  function clampLevel(value, fallback) {
+    var n = parseInt(value, 10);
+    return isFinite(n) ? Math.max(1, Math.min(6, n)) : fallback;
+  }
+
+  function chaptersOf(root, fallbackTitle, chapterLevel) {
+    var limit = clampLevel(chapterLevel, 1);
     var chapters = [], current = null, child;
     function start(title) {
       current = { title: title || fallbackTitle, nodes: [], hasBody: false };
@@ -35703,13 +38904,41 @@
     }
     start(fallbackTitle);
     for (child = root.firstChild; child; child = child.nextSibling) {
-      var isH1 = child.nodeType === 1 && child.nodeName === 'H1';
-      if (isH1 && current.hasBody) start(textOf(child));
-      if (isH1 && !current.nodes.length && !current.hasBody) current.title = textOf(child) || current.title;
-      if (!isH1 && child.nodeType === 1) current.hasBody = true;
+      var level = headingLevel(child);
+      var isChapter = level > 0 && level <= limit;
+      if (isChapter && current.hasBody) start(textOf(child));
+      if (isChapter && !current.nodes.length && !current.hasBody) current.title = textOf(child) || current.title;
+      if (!isChapter && child.nodeType === 1) current.hasBody = true;
       current.nodes.push(child);
     }
     return chapters.filter(function (chapter) { return chapter.nodes.length > 0; });
+  }
+
+  /** Heading entries below the chapter level, with stable ids added to the chapter headings. */
+  function tocEntriesOf(chapter, chapterLevel, tocDepth, usedIds, prefix) {
+    var entries = [];
+    if (tocDepth <= chapterLevel) return entries;
+    function walk(node) {
+      if (!node || node.nodeType !== 1) return;
+      var level = headingLevel(node);
+      if (level > chapterLevel && level <= tocDepth) {
+        var title = textOf(node);
+        if (title) {
+          var id = node.getAttribute('id');
+          if (!id) {
+            var n = entries.length + 1;
+            id = 'ad-toc-' + prefix + '-' + n;
+            while (usedIds[id]) { n++; id = 'ad-toc-' + prefix + '-' + n; }
+            node.setAttribute('id', id);
+            usedIds[id] = true;
+          }
+          entries.push({ level: level, title: title, id: id });
+        }
+      }
+      Array.prototype.forEach.call(node.childNodes, walk);
+    }
+    chapter.nodes.forEach(walk);
+    return entries;
   }
 
   var EPUB_STYLE = 'body{font-family:serif;line-height:1.5;margin:5%}h1,h2,h3,h4,h5,h6{font-family:sans-serif;line-height:1.25}' +
@@ -35725,6 +38954,10 @@
 
   function buildEpub(meta, root, t) {
     var images = [], state = { skipped: 0 };
+    var chapterLevel = clampLevel(meta.chapterLevel, 1);
+    var tocDepth = clampLevel(meta.tocDepth, 1);
+    var usedIds = {};
+    Array.prototype.forEach.call(root.querySelectorAll('[id]'), function (el) { usedIds[el.getAttribute('id')] = true; });
     // The cover is fetched alongside the document pictures, so a slow address delays neither.
     var coverJob = meta.cover ? readImage(meta.cover) : Promise.resolve(null);
     return prepareImages(root, 'images/', images, state).then(function () {
@@ -35735,7 +38968,7 @@
         cover = { name: 'cover.' + extFor(found.mime, meta.cover), mime: found.mime, bytes: found.bytes };
       }
       lastCoverSkipped = !!(meta.cover && !found);
-      var chapters = chaptersOf(root, meta.title);
+      var chapters = chaptersOf(root, meta.title, chapterLevel);
       if (!chapters.length) chapters = [{ title: meta.title, nodes: [root] }];
       var files = [], manifest = [], spine = [], nav = '', i;
       files.push({ name: 'mimetype', data: utf8('application/epub+zip') });
@@ -35765,8 +38998,9 @@
         var href = 'chapter-' + (i + 1) + '.xhtml';
         var body = '';
         var at;
-        var hasTitle = chapter.nodes[0] && chapter.nodes[0].nodeType === 1 &&
-          chapter.nodes[0].nodeName === 'H1';
+        var firstLevel = headingLevel(chapter.nodes[0]);
+        var hasTitle = firstLevel > 0 && firstLevel <= chapterLevel;
+        var subEntries = tocEntriesOf(chapter, chapterLevel, tocDepth, usedIds, i + 1);
         for (at = 0; at < chapter.nodes.length; at++) body += xhtmlNode(chapter.nodes[at]);
         files.push({
           name: 'OEBPS/' + href,
@@ -35778,7 +39012,13 @@
         });
         manifest.push('<item id="ch' + (i + 1) + '" href="' + href + '" media-type="application/xhtml+xml"/>');
         spine.push('<itemref idref="ch' + (i + 1) + '"/>');
-        nav += '<li><a href="' + href + '">' + esc(chapter.title) + '</a></li>';
+        nav += '<li><a href="' + href + '">' + esc(chapter.title) + '</a>';
+        if (subEntries.length) {
+          nav += '<ol>' + subEntries.map(function (entry) {
+            return '<li><a href="' + href + '#' + esc(entry.id) + '">' + esc(entry.title) + '</a></li>';
+          }).join('') + '</ol>';
+        }
+        nav += '</li>';
       }
       // The cover page opens the book, so it is first in the reading order and the contents.
       if (cover) {
@@ -35798,10 +39038,13 @@
           esc(meta.lang) + '"><head><title>' + esc(meta.title) + '</title></head><body>' +
           '<nav epub:type="toc" id="toc"><h1>' + esc(meta.title) + '</h1><ol>' + nav + '</ol></nav></body></html>')
       });
-      var metadata = '<dc:identifier id="pub-id">urn:uuid:' + uuid() + '</dc:identifier>' +
+      var identifier = meta.identifier ? meta.identifier : ('urn:uuid:' + uuid());
+      var metadata = '<dc:identifier id="pub-id">' + esc(identifier) + '</dc:identifier>' +
         '<dc:title>' + esc(meta.title) + '</dc:title>' +
         (meta.author ? '<dc:creator>' + esc(meta.author) + '</dc:creator>' : '') +
         '<dc:language>' + esc(meta.lang) + '</dc:language>' +
+        (meta.description ? '<dc:description>' + esc(meta.description) + '</dc:description>' : '') +
+        (meta.subjects || []).map(function (subject) { return '<dc:subject>' + esc(subject) + '</dc:subject>'; }).join('') +
         (meta.date ? '<dc:date>' + esc(meta.date) + '</dc:date>' : '') +
         (meta.version ? '<meta property="schema:version" content="' + esc(meta.version) + '"/>' : '') +
         (cover ? '<meta name="cover" content="cover-image"/>' : '') +
@@ -35876,6 +39119,11 @@
       'xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.2"><office:meta>' +
       '<dc:title>' + esc(meta.title) + '</dc:title>' +
       (meta.author ? '<meta:initial-creator>' + esc(meta.author) + '</meta:initial-creator>' : '') +
+      (meta.description ? '<dc:description>' + esc(meta.description) + '</dc:description>' : '') +
+      (meta.subjects || []).map(function (subject) { return '<dc:subject>' + esc(subject) + '</dc:subject>'; }).join('') +
+      (meta.subjects || []).map(function (subject) { return '<meta:keyword>' + esc(subject) + '</meta:keyword>'; }).join('') +
+      (meta.identifier ? '<meta:user-defined meta:name="Identifier">' + esc(meta.identifier) +
+        '</meta:user-defined>' : '') +
       '<dc:date>' + esc(meta.date || new Date().toISOString()) + '</dc:date>' +
       (meta.version ? '<meta:user-defined meta:name="Version">' + esc(meta.version) +
         '</meta:user-defined>' : '') +
@@ -35907,7 +39155,10 @@
     strings: strings,
 
     init: function (ed, options) {
-      var opts = Object.assign({ title: null, author: '', lang: 'en', styles: '', cover: null }, options || {});
+      var opts = Object.assign({
+        title: null, author: '', lang: 'en', styles: '', cover: null,
+        description: null, identifier: null, subjects: null, chapterLevel: 1, tocDepth: 1
+      }, options || {});
       var t = function (key, vars) { return ed.t(key, vars); };
 
       /** The stored properties table, or an empty object when that plugin is absent or empty. */
@@ -35917,12 +39168,49 @@
         return values && typeof values === 'object' ? values : {};
       }
 
+      function contentMeta() {
+        var raw = ed.getData ? ed.getData('cms.meta') : null;
+        if (!raw || typeof raw !== 'object') return {};
+        function text(value, max) { return String(value == null ? '' : value).trim().slice(0, max); }
+        function httpUrl(value) {
+          var url = text(value, 500);
+          if (!url) return '';
+          try {
+            var parsed = new URL(url);
+            return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? url : '';
+          } catch (err) { return ''; }
+        }
+        function imageUrl(value) {
+          var url = text(value, 500);
+          if (!url) return '';
+          if (/^data:image\/(?:png|jpe?g|gif|webp);base64,/i.test(url)) return url;
+          return httpUrl(url);
+        }
+        return {
+          slug: text(raw.slug, 200).toLowerCase(), excerpt: text(raw.excerpt, 500),
+          canonical: httpUrl(raw.canonical), socialImage: imageUrl(raw.socialImage), tags: subjectList(raw.tags)
+        };
+      }
+
+      function subjectList(value) {
+        var list = Array.isArray(value) ? value : String(value == null ? '' : value).split(',');
+        var out = [], seen = {};
+        list.forEach(function (item) {
+          var text = String(item == null ? '' : item).trim().slice(0, 64);
+          var key = text.toLowerCase();
+          if (text && !seen[key] && out.length < 50) { seen[key] = true; out.push(text); }
+        });
+        return out;
+      }
+
       function metadata() {
         var root = parseRoot(ed.getHTML());
         var props = properties();
+        var cms = contentMeta();
         var title = String(opts.title || '').trim() || String(props.title || '').trim() ||
-          firstHeading(root) || String(document.title || '').trim() || 'Document';
+          firstHeading(root) || String(document.title || '').trim() || cms.slug || 'Document';
         var lang = langTag(opts.lang || ed.options.lang || document.documentElement.getAttribute('lang'));
+        var subjects = opts.subjects != null ? subjectList(opts.subjects) : subjectList(cms.tags);
         return {
           title: title,
           author: String(opts.author || '').trim() || String(props.author || '').trim(),
@@ -35930,7 +39218,12 @@
           version: String(props.version || '').trim(),
           lang: lang,
           styles: String(opts.styles || ''),
-          cover: String(props.cover || '').trim() || String(opts.cover || '').trim()
+          cover: String(props.cover || '').trim() || String(opts.cover || '').trim() || cms.socialImage,
+          description: String(opts.description == null ? '' : opts.description).trim().slice(0, 1000) || cms.excerpt,
+          identifier: String(opts.identifier == null ? '' : opts.identifier).trim().slice(0, 500) || cms.canonical,
+          subjects: subjects,
+          chapterLevel: clampLevel(opts.chapterLevel, 1),
+          tocDepth: clampLevel(opts.tocDepth, 1)
         };
       }
 
@@ -36421,28 +39714,34 @@
 
 
 /* ===== plugins/chart/aurora-chart.js ===== */
-/* Plugin: chart. Draws a bar or line chart from a table, typed rows or pasted CSV and inserts
- * it as a PNG picture, because the sanitiser drops inline SVG.
+/* Plugin: chart. Draws a bar, stacked bar, line, pie, doughnut or scatter chart from a table,
+ * typed rows or pasted CSV and inserts it as a PNG picture, because the sanitiser drops inline SVG.
  *
  * Saved markup:
  *   <img class="ad-chart-img" src="data:image/png;base64,..." alt="..." width="640" height="360"
  *        title="{&quot;title&quot;:&quot;Sales&quot;,&quot;type&quot;:&quot;bar&quot;,&quot;rows&quot;:[...]}">
  *
- * The title attribute keeps the data and the type. The dialog can add the numbers as a
- * <table class="ad-chart-data"> beside the picture, so a reader that drops the image still
- * gets the values. The chart button edits the picture at the caret in place.
+ * The title attribute keeps the data and the type. New charts store labels, one or more series,
+ * optional axis titles and the data-label choice; old single-series rows stay readable. The dialog
+ * can add the numbers as a <table class="ad-chart-data"> beside the picture, so a reader that drops
+ * the image still gets the values. The chart button edits the picture at the caret in place.
  *
  * Options:
- *   type: 'bar' | 'line'     default chart type
+ *   type: 'bar' | 'stacked' | 'line' | 'pie' | 'doughnut' | 'scatter'  default chart type
+ *   format: 'png' | 'svg'    picture format; SVG data URLs stay sharp when zoomed
+ *   dataTable: true          add the data table beside each new chart; false omits it
  *   width: 640               width of the inserted picture
  *   height: 360              height of the inserted picture
  *   maxRows: 20              rows the dialog accepts
- *   colors: []               bar and line colours; the default set keeps 4.5:1 against white
+ *   colors: []               series colours; the default set keeps 4.5:1 against white
  *   alt: ''                  alt text for every new chart; empty names the values
  *
  * Public API (editor.getPlugin('chart')):
- *   fromTable(table)          rows [{ label, value }] from a table
- *   draw(rows, type, title)   { dataUrl, alt } for the rows
+ *   fromTable(table)          rows [{ label, value }] from the first two columns of a table
+ *   fromTableSeries(table)    { labels, series } from every numeric column of a table
+ *   draw(rows, type, title, colorsOrOptions?)
+ *                             { dataUrl, alt, rows, type, format } for rows or chart data;
+ *                             colorsOrOptions is a colours array or { colors, format }
  *   insert()                  opens the chart dialog
  *   edit(img)                 opens a chart picture for editing; the one at the caret by default
  */
@@ -36452,12 +39751,17 @@
   var strings = {
     en: {
       chart: 'Chart', chartType: 'Chart type', chartBar: 'Bar chart', chartLine: 'Line chart',
+      chartStacked: 'Stacked bar chart', chartPie: 'Pie chart', chartDoughnut: 'Doughnut chart',
+      chartScatter: 'Scatter chart',
       chartData: 'Data', chartDataHint: 'One label and one number per line, for example Q1, 120.',
-      chartTitle: 'Chart title', chartInsert: 'Insert chart', chartEmpty: 'There is no data to draw.',
+      chartHintMulti: 'Add more number columns for more series; a header row names them.',
+      chartTitle: 'Chart title', chartInsert: 'Insert chart', chartFormat: 'Image format', chartPng: 'PNG', chartSvg: 'SVG (scalable)',
       chartBadNumber: 'The value for {label} is not a number.',
       chartNoTable: 'Put the caret in a table, or type the data.', chartReadTable: 'Read the table',
       chartRows: 'Use at most {max} rows.', chartInserted: 'Chart inserted',
-      chartTable: 'Add the data as a table', chartDataLabel: 'Label', chartDataValue: 'Value',
+      chartTable: 'Add the data as a table', chartShowValues: 'Show values on the chart',
+      chartDataLabel: 'Label', chartDataValue: 'Value', chartSeries: 'Series {n}',
+      chartAxisX: 'X axis title or unit', chartAxisY: 'Y axis title or unit',
       chartFailed: 'The chart could not be drawn in this browser.',
       chartCsv: 'Read a CSV file', chartBadFile: 'The file is empty or could not be read.',
       chartAlt: 'Alt text', chartAltHint: 'Leave empty to name the values',
@@ -36468,15 +39772,19 @@
     },
     de: {
       chart: 'Diagramm', chartType: 'Diagrammtyp', chartBar: 'Balkendiagramm',
-      chartLine: 'Liniendiagramm', chartData: 'Daten',
+      chartLine: 'Liniendiagramm', chartStacked: 'Gestapeltes Balkendiagramm',
+      chartPie: 'Kreisdiagramm', chartDoughnut: 'Ringdiagramm', chartScatter: 'Streudiagramm',
+      chartData: 'Daten',
       chartDataHint: 'Eine Bezeichnung und eine Zahl pro Zeile, zum Beispiel Q1, 120.',
-      chartTitle: 'Diagrammtitel', chartInsert: 'Diagramm einfügen',
-      chartEmpty: 'Es gibt keine Daten zum Zeichnen.',
+      chartHintMulti: 'Weitere Zahlspalten ergeben weitere Reihen; eine Kopfzeile benennt sie.',
+      chartTitle: 'Diagrammtitel', chartInsert: 'Diagramm einfügen', chartFormat: 'Bildformat', chartPng: 'PNG', chartSvg: 'SVG (skalierbar)',
       chartBadNumber: 'Der Wert für {label} ist keine Zahl.',
       chartNoTable: 'Setzen Sie den Cursor in eine Tabelle oder geben Sie die Daten ein.',
       chartReadTable: 'Tabelle lesen', chartRows: 'Verwenden Sie höchstens {max} Zeilen.',
       chartInserted: 'Diagramm eingefügt', chartTable: 'Daten als Tabelle einfügen',
-      chartDataLabel: 'Bezeichnung', chartDataValue: 'Wert',
+      chartShowValues: 'Werte im Diagramm zeigen',
+      chartDataLabel: 'Bezeichnung', chartDataValue: 'Wert', chartSeries: 'Reihe {n}',
+      chartAxisX: 'X-Achsentitel oder Einheit', chartAxisY: 'Y-Achsentitel oder Einheit',
       chartFailed: 'Das Diagramm konnte in diesem Browser nicht gezeichnet werden.',
       chartCsv: 'CSV-Datei lesen', chartBadFile: 'Die Datei ist leer oder nicht lesbar.',
       chartAlt: 'Alternativtext', chartAltHint: 'Leer lassen: die Werte werden genannt',
@@ -36486,6 +39794,12 @@
       chartUpdated: 'Diagramm aktualisiert',
       chartNoChart: 'Setzen Sie den Cursor auf ein Diagrammbild.'
     }
+  };
+
+  var TYPES = ['bar', 'stacked', 'line', 'pie', 'doughnut', 'scatter'];
+  var TYPE_LABEL = {
+    bar: 'chartBar', stacked: 'chartStacked', line: 'chartLine',
+    pie: 'chartPie', doughnut: 'chartDoughnut', scatter: 'chartScatter'
   };
 
   function number(text) {
@@ -36499,6 +39813,28 @@
     return s.length > max ? s.slice(0, Math.max(1, max - 1)) + '…' : s;
   }
 
+  function normaliseType(value) {
+    var type = String(value == null ? '' : value).trim().toLowerCase();
+    return TYPES.indexOf(type) >= 0 ? type : 'bar';
+  }
+
+  function normaliseFormat(value) {
+    return String(value == null ? '' : value).trim().toLowerCase() === 'svg' ? 'svg' : 'png';
+  }
+
+  function base64Utf8(text) {
+    var bytes;
+    if (typeof TextEncoder !== 'undefined') bytes = new TextEncoder().encode(text);
+    else {
+      var raw = unescape(encodeURIComponent(text));
+      bytes = [];
+      for (var i = 0; i < raw.length; i++) bytes.push(raw.charCodeAt(i));
+    }
+    var bin = '';
+    for (var j = 0; j < bytes.length; j++) bin += String.fromCharCode(bytes[j]);
+    return btoa(bin);
+  }
+
   // Each colour is at least 4.5:1 against white, so a bar and its value stay readable
   // (blue 5.2:1, teal 5.0:1, violet 5.7:1, amber 5.0:1, green 5.5:1).
   var COLORS = ['#2563eb', '#0e7490', '#7c3aed', '#b45309', '#047857'];
@@ -36509,8 +39845,10 @@
     displayName: 'Chart',
     strings: strings,
     init: function (ed, options) {
-      var cfg = Object.assign({ type: 'bar', width: 640, height: 360, maxRows: 20, colors: [], alt: '' },
-        options || {});
+      var cfg = Object.assign({ type: 'bar', format: 'png', dataTable: true, width: 640, height: 360,
+        maxRows: 20, colors: [], alt: '' }, options || {});
+      cfg.format = normaliseFormat(cfg.format);
+      cfg.dataTable = cfg.dataTable !== false;
       var t = function (key, params) { return ed.t(key, params); };
       var seq = 0;
 
@@ -36542,44 +39880,102 @@
         return AuroraDocs.dialog.atCaret(ed, 'img.ad-chart-img');
       }
 
-      /** The saved type, title, rows and alt text of a chart picture, or null when it is not ours. */
+      function singleRows(labels, series) {
+        var values = series.length ? series[0].values : [];
+        return labels.map(function (label, i) { return { label: label, value: values[i] }; });
+      }
+
+      /** The saved type, title, labels, series and alt text of a chart picture, or null. */
       function dataOf(img) {
         var parsed = null;
         try { parsed = JSON.parse(img.getAttribute('title') || 'null'); } catch (e) { parsed = null; }
-        if (!parsed || typeof parsed !== 'object'
-          || Object.prototype.toString.call(parsed.rows) !== '[object Array]') return null;
-        var rows = [];
-        parsed.rows.forEach(function (row) {
-          if (!row) return;
-          var value = number(row.value);
-          var label = AuroraDocs.dialog.trim(row.label);
-          if (!label || isNaN(value)) return;
-          rows.push({ label: label, value: value });
-        });
-        if (!rows.length) return null;
+        if (!parsed || typeof parsed !== 'object') return null;
+        var labels = [], series = [], rows = [];
+        if (Array.isArray(parsed.labels) && Array.isArray(parsed.series)) {
+          labels = parsed.labels.slice(0, cfg.maxRows).map(function (label) {
+            return AuroraDocs.dialog.trim(label);
+          });
+          if (!labels.length || labels.some(function (label) { return !label; })) return null;
+          parsed.series.forEach(function (entry, index) {
+            if (!entry || typeof entry !== 'object' || !Array.isArray(entry.values)) return;
+            var values = [];
+            for (var i = 0; i < labels.length; i++) {
+              var value = number(entry.values[i]);
+              if (isNaN(value)) return;
+              values.push(value);
+            }
+            if (!values.length) return;
+            series.push({ name: AuroraDocs.dialog.trim(entry.name) || t('chartSeries', { n: index + 1 }), values: values });
+          });
+          if (!series.length) return null;
+          rows = singleRows(labels, series);
+        } else if (Array.isArray(parsed.rows)) {
+          parsed.rows.forEach(function (row) {
+            if (!row) return;
+            var value = number(row.value);
+            var label = AuroraDocs.dialog.trim(row.label);
+            if (!label || isNaN(value) || labels.length >= cfg.maxRows) return;
+            labels.push(label);
+            rows.push({ label: label, value: value });
+          });
+          if (!rows.length) return null;
+          series.push({ name: t('chartDataValue'), values: rows.map(function (row) { return row.value; }) });
+        } else {
+          return null;
+        }
         return {
-          type: parsed.type === 'line' ? 'line' : 'bar',
+          type: normaliseType(parsed.type),
           title: String(parsed.title == null ? '' : parsed.title),
+          labels: labels,
+          series: series,
           rows: rows,
+          xTitle: String(parsed.xTitle == null ? '' : parsed.xTitle),
+          yTitle: String(parsed.yTitle == null ? '' : parsed.yTitle),
+          dataLabels: parsed.dataLabels !== false,
+          format: normaliseFormat(parsed.format),
           alt: String(img.getAttribute('alt') || '')
         };
       }
 
       /** Labels and numbers from the first two cells of each row. A header row is skipped. */
       function fromTable(table) {
-        var rows = [];
-        if (!table) return rows;
+        var data = fromTableSeries(table);
+        return singleRows(data.labels, data.series);
+      }
+
+      /** Labels and every numeric column from a table; the first row names the series when it is a header. */
+      function fromTableSeries(table) {
+        var labels = [], raw = [], headers = [], width = 0;
+        if (!table) return { labels: labels, series: [] };
         var trs = table.querySelectorAll('tr');
         Array.prototype.forEach.call(trs, function (tr, index) {
           var cells = tr.children;
           if (cells.length < 2) return;
-          if (index === 0 && (cells[0].nodeName === 'TH' || cells[1].nodeName === 'TH')) return;
-          var label = String(cells[0].textContent || '').trim();
-          var value = number(cells[1].textContent);
-          if (!label || isNaN(value)) return;
-          rows.push({ label: label, value: value });
+          var name = String(cells[0].textContent || '').trim();
+          if (!name) return;
+          var values = [];
+          for (var c = 1; c < cells.length; c++) values.push(number(cells[c].textContent));
+          var isHeader = index === 0 && (cells[0].nodeName === 'TH' || cells[1].nodeName === 'TH'
+            || /[a-zA-Z]/.test(String(cells[1].textContent || '')) && isNaN(values[0]));
+          if (isHeader) {
+            for (var h = 1; h < cells.length; h++) headers[h - 1] = String(cells[h].textContent || '').trim();
+            return;
+          }
+          if (!values.length || values.some(function (v) { return isNaN(v); })) return;
+          if (raw.length >= cfg.maxRows) return;
+          labels.push(name);
+          raw.push(values);
+          if (values.length > width) width = values.length;
         });
-        return rows.slice(0, cfg.maxRows);
+        if (!labels.length || !width) return { labels: [], series: [] };
+        var series = [];
+        for (var s = 0; s < width; s++) {
+          series.push({
+            name: headers[s] || t('chartSeries', { n: s + 1 }),
+            values: raw.map(function (row) { return row[s] === undefined ? 0 : row[s]; })
+          });
+        }
+        return { labels: labels, series: series };
       }
 
       /** The cells of one line, with a quoted value kept as one cell. */
@@ -36616,9 +40012,9 @@
         return best;
       }
 
-      /** Rows from typed or pasted text: a label and a number per line; a header row is skipped. */
+      /** Parses a label plus one or more number columns per line; the first non-numeric row names the series. */
       function fromText(text) {
-        var rows = [], bad = false, badLabel = '', delim = null;
+        var raw = [], headers = null, bad = false, badLabel = '', delim = null;
         var lines = String(text || '').split(/\r?\n/);
         for (var n = 0; n < lines.length; n++) {
           var line = lines[n].trim();
@@ -36627,181 +40023,596 @@
           var cells = cellsOf(line, delim);
           var label = String(cells[0] || '').trim();
           if (cells.length < 2 || !label) { bad = true; continue; }
-          var value = number(cells[1]);
-          // The first line may be a header such as "Month,Value".
-          if (!rows.length && !bad && isNaN(value)) continue;
-          if (isNaN(value)) { if (!bad) { bad = true; badLabel = label; } continue; }
-          if (rows.length >= cfg.maxRows) break;
-          rows.push({ label: label, value: value });
+          var values = [];
+          for (var c = 1; c < cells.length; c++) values.push(number(cells[c]));
+          // The first line may be a header such as "Month,Value" or "Month,Sales,Costs".
+          if (!raw.length && !bad && values.some(function (v) { return isNaN(v); })) {
+            headers = cells.slice(1).map(function (cell) { return String(cell || '').trim(); });
+            continue;
+          }
+          if (values.some(function (v) { return isNaN(v); })) {
+            if (!bad) { bad = true; badLabel = label; }
+            continue;
+          }
+          if (raw.length >= cfg.maxRows) break;
+          raw.push({ label: label, values: values });
         }
-        return { rows: rows, bad: bad, badLabel: badLabel };
+        if (bad) return { labels: [], series: [], rows: [], bad: true, badLabel: badLabel };
+        if (!raw.length) return { labels: [], series: [], rows: [], bad: false, badLabel: '' };
+        var width = 0;
+        raw.forEach(function (row) { if (row.values.length > width) width = row.values.length; });
+        var labels = raw.map(function (row) { return row.label; });
+        var series = [];
+        for (var s = 0; s < width; s++) {
+          series.push({
+            name: headers && headers[s] ? headers[s] : t('chartSeries', { n: s + 1 }),
+            values: raw.map(function (row) { return row.values[s] === undefined ? 0 : row.values[s]; })
+          });
+        }
+        return { labels: labels, series: series, rows: singleRows(labels, series), bad: false, badLabel: '' };
       }
 
-      function altText(rows, type, title) {
-        var parts = rows.map(function (row) { return row.label + ' ' + row.value; });
-        var head = (title ? title + '. ' : '') + t(type === 'line' ? 'chartLine' : 'chartBar') + ': ';
+      /** A cell for the editable data box; quotes keep commas and quotes inside a label or name. */
+      function textCell(value) {
+        var s = String(value == null ? '' : value);
+        return /[",\t;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      }
+
+      /** Turns chart data back into editable lines; one series stays header-free like the old format. */
+      function serialiseData(data) {
+        var labels = data.labels || [], series = data.series || [];
+        if (series.length === 1) {
+          return labels.map(function (label, i) { return textCell(label) + ', ' + series[0].values[i]; }).join('\n');
+        }
+        var lines = [];
+        lines.push([t('chartDataLabel')].concat(series.map(function (entry) { return textCell(entry.name); })).join(', '));
+        labels.forEach(function (label, i) {
+          lines.push([textCell(label)].concat(series.map(function (entry) { return entry.values[i]; })).join(', '));
+        });
+        return lines.join('\n');
+      }
+
+      function altText(data) {
+        var labels = data.labels || [], series = data.series || [];
+        var head = (data.title ? data.title + '. ' : '') + t(TYPE_LABEL[normaliseType(data.type)]) + ': ';
+        var parts;
+        if (series.length <= 1) {
+          parts = labels.map(function (label, i) { return label + ' ' + (series[0] ? series[0].values[i] : ''); });
+        } else {
+          parts = series.map(function (entry) {
+            return entry.name + ' ' + labels.map(function (label, i) { return label + ' ' + entry.values[i]; }).join(', ');
+          });
+        }
         // A very long alt text helps nobody; the first eight values describe the picture.
-        if (parts.length > 8) parts = parts.slice(0, 8).concat(['+ ' + (rows.length - 8)]);
+        if (parts.length > 8) parts = parts.slice(0, 8).concat(['+ ' + (parts.length - 8)]);
         return head + parts.join(', ');
       }
 
-      /** Draws the rows on a canvas at twice the insert size, then returns a PNG data URL. */
-      function draw(rows, type, title, chosen) {
-        rows = (rows || []).filter(function (row) {
-          return row && String(row.label || '').trim() && !isNaN(row.value);
-        }).slice(0, cfg.maxRows);
-        if (!rows.length) return null;
-        var kind = type === 'line' ? 'line' : 'bar';
+      function cleanData(input, type, title, format) {
+        var fmt = normaliseFormat(input && !Array.isArray(input) && input.format !== undefined
+          ? input.format : (format !== undefined ? format : cfg.format));
+        if (Array.isArray(input)) {
+          var rows = input.filter(function (row) {
+            return row && String(row.label || '').trim() && !isNaN(row.value);
+          }).slice(0, cfg.maxRows);
+          if (!rows.length) return null;
+          var labels = rows.map(function (row) { return String(row.label).trim(); });
+          return {
+            type: normaliseType(type), title: String(title || ''), labels: labels,
+            series: [{ name: t('chartDataValue'), values: rows.map(function (row) { return Number(row.value); }) }],
+            rows: rows, xTitle: '', yTitle: '', dataLabels: true, format: fmt
+          };
+        }
+        if (!input || typeof input !== 'object' || !Array.isArray(input.labels) || !Array.isArray(input.series)) return null;
+        var cleanLabels = [], cleanSeries = [];
+        cleanLabels = input.labels.slice(0, cfg.maxRows).map(function (label) {
+          return String(label == null ? '' : label).trim();
+        });
+        if (!cleanLabels.length || cleanLabels.some(function (label) { return !label; })) return null;
+        input.series.forEach(function (entry, index) {
+          if (!entry || !Array.isArray(entry.values) || !cleanLabels.length) return;
+          var values = [];
+          for (var i = 0; i < cleanLabels.length; i++) {
+            var value = number(entry.values[i]);
+            if (isNaN(value)) return;
+            values.push(value);
+          }
+          cleanSeries.push({
+            name: String(entry.name == null ? '' : entry.name).trim() || t('chartSeries', { n: index + 1 }),
+            values: values
+          });
+        });
+        if (!cleanLabels.length || !cleanSeries.length) return null;
+        return {
+          type: normaliseType(input.type !== undefined ? input.type : type),
+          title: String(input.title !== undefined ? input.title : (title || '')),
+          labels: cleanLabels, series: cleanSeries, rows: singleRows(cleanLabels, cleanSeries),
+          xTitle: String(input.xTitle == null ? '' : input.xTitle).trim(),
+          yTitle: String(input.yTitle == null ? '' : input.yTitle).trim(),
+          dataLabels: input.dataLabels !== false,
+          format: fmt
+        };
+      }
+
+      /**
+       * A small canvas 2D lookalike that records the calls the chart drawing makes as SVG
+       * elements. The chart geometry is shared with the canvas path, so both formats match.
+       * `measureCtx` is the real canvas context, used only for text widths in the legend.
+       */
+      function svgContext(measureCtx) {
+        var parts = [];
+        var path = [];
+        function num(value) { return Math.round(value * 100) / 100; }
+        function fontAttrs() {
+          var m = /^(bold\s+)?(\d+(?:\.\d+)?)px\s+(.*)$/i.exec(String(ctx.font || ''));
+          return { weight: m && m[1] ? 'bold' : 'normal', size: m ? m[2] : '22', family: m ? m[3] : 'sans-serif' };
+        }
+        function textAttrs(x, y) {
+          var f = fontAttrs();
+          var anchor = ctx.textAlign === 'center' ? 'middle' : ctx.textAlign === 'right' ? 'end' : 'start';
+          return 'x="' + num(x) + '" y="' + num(y) + '" text-anchor="' + anchor + '"'
+            + ' fill="' + AuroraDocs.escapeText(ctx.fillStyle) + '" font-family="' + AuroraDocs.escapeText(f.family) + '"'
+            + ' font-size="' + f.size + '" font-weight="' + f.weight + '"'
+            + (ctx.textBaseline === 'middle' ? ' dominant-baseline="central"' : '');
+        }
+        var ctx = {
+          fillStyle: '#000000', strokeStyle: '#000000', lineWidth: 1,
+          font: '22px sans-serif', textAlign: 'start', textBaseline: 'alphabetic',
+          beginPath: function () { path = []; },
+          moveTo: function (x, y) { path.push('M ' + num(x) + ' ' + num(y)); },
+          lineTo: function (x, y) { path.push('L ' + num(x) + ' ' + num(y)); },
+          closePath: function () { path.push('Z'); },
+          arc: function (cx, cy, r, start, end) {
+            var span = end - start;
+            if (span < 0) span = 0;
+            var sx = cx + r * Math.cos(start), sy = cy + r * Math.sin(start);
+            if (!path.length) path.push('M ' + num(sx) + ' ' + num(sy));
+            else path.push('L ' + num(sx) + ' ' + num(sy));
+            if (span >= Math.PI * 2 - 1e-6) {
+              var mx = cx + r * Math.cos(start + Math.PI), my = cy + r * Math.sin(start + Math.PI);
+              path.push('A ' + num(r) + ' ' + num(r) + ' 0 0 1 ' + num(mx) + ' ' + num(my));
+              path.push('A ' + num(r) + ' ' + num(r) + ' 0 0 1 ' + num(sx) + ' ' + num(sy));
+            } else {
+              var ex = cx + r * Math.cos(end), ey = cy + r * Math.sin(end);
+              path.push('A ' + num(r) + ' ' + num(r) + ' 0 ' + (span > Math.PI ? 1 : 0) + ' 1 '
+                + num(ex) + ' ' + num(ey));
+            }
+          },
+          fillRect: function (x, y, w, h) {
+            if (w < 0) { x += w; w = -w; }
+            if (h < 0) { y += h; h = -h; }
+            parts.push('<rect x="' + num(x) + '" y="' + num(y) + '" width="' + num(w) + '" height="' + num(h)
+              + '" fill="' + AuroraDocs.escapeText(ctx.fillStyle) + '"/>');
+          },
+          fill: function () {
+            if (!path.length) return;
+            parts.push('<path d="' + path.join(' ') + '" fill="' + AuroraDocs.escapeText(ctx.fillStyle) + '" stroke="none"/>');
+          },
+          stroke: function () {
+            if (!path.length) return;
+            parts.push('<path d="' + path.join(' ') + '" fill="none" stroke="' + AuroraDocs.escapeText(ctx.strokeStyle)
+              + '" stroke-width="' + num(Number(ctx.lineWidth) || 1)
+              + '" stroke-linecap="round" stroke-linejoin="round"/>');
+          },
+          fillText: function (text, x, y) {
+            parts.push('<text ' + textAttrs(x, y) + '>' + AuroraDocs.escapeText(text) + '</text>');
+          },
+          measureText: function (text) {
+            if (measureCtx && measureCtx.measureText) return measureCtx.measureText(text);
+            return { width: String(text == null ? '' : text).length * 12 };
+          }
+        };
+        return { ctx: ctx, parts: parts };
+      }
+
+      /** Draws a chart at twice the insert size; returns a PNG or SVG data URL. */
+      function drawData(input, chosen, type, title, format) {
+        var data = cleanData(input, type, title, format);
+        if (!data) return null;
+        var kind = data.type;
+        var fmt = data.format;
+        var labels = data.labels, series = data.series;
         var paint = chosen && chosen.length ? chosen : colors;
         var canvas = document.createElement('canvas');
         canvas.width = cfg.width * 2;
         canvas.height = cfg.height * 2;
-        var ctx = canvas.getContext && canvas.getContext('2d');
-        if (!ctx) return null;
+        var realCtx = canvas.getContext && canvas.getContext('2d');
+        var svg = null;
+        var ctx = realCtx;
+        if (fmt === 'svg') {
+          svg = svgContext(realCtx);
+          ctx = svg.ctx;
+        } else if (!ctx) {
+          return null;
+        }
 
-        var W = canvas.width, H = canvas.height;
-        var left = 96, right = 56, top = 96, bottom = 128;
-        var plotW = W - left - right, plotH = H - top - bottom;
-        var values = rows.map(function (row) { return row.value; });
-        var max = Math.max.apply(Math, values);
-        var min = Math.min.apply(Math, values);
-        if (min > 0) min = 0;
-        if (max < 0) max = 0;
-        if (max === min) max = min + 1;
-        var range = max - min;
-
-        function y(value) { return top + plotH * (max - value) / range; }
-        var baseline = y(0);
-
+        var W = cfg.width * 2, H = cfg.height * 2;
         ctx.textBaseline = 'middle';
         ctx.font = '22px system-ui, -apple-system, Segoe UI, Arial, sans-serif';
 
-        // Grid and its value labels.
-        for (var g = 0; g <= 4; g++) {
-          var value = min + range * g / 4;
-          var gy = y(value);
-          ctx.strokeStyle = '#e5e7eb';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(left, gy);
-          ctx.lineTo(left + plotW, gy);
-          ctx.stroke();
-          ctx.fillStyle = '#6b7280';
-          ctx.textAlign = 'right';
-          ctx.fillText(String(Math.round(value * 100) / 100), left - 16, gy);
-        }
-
-        // Axes.
-        ctx.strokeStyle = '#9ca3af';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(left, top);
-        ctx.lineTo(left, top + plotH);
-        ctx.lineTo(left + plotW, top + plotH);
-        ctx.stroke();
-        if (baseline !== top + plotH) {
-          ctx.beginPath();
-          ctx.moveTo(left, baseline);
-          ctx.lineTo(left + plotW, baseline);
-          ctx.stroke();
-        }
-
-        if (title) {
+        var titleY = 46;
+        if (data.title) {
           ctx.fillStyle = '#111827';
           ctx.font = 'bold 32px system-ui, -apple-system, Segoe UI, Arial, sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText(fit(title, 56), left + plotW / 2, 48);
+          ctx.fillText(fit(data.title, 56), W / 2, titleY);
           ctx.font = '22px system-ui, -apple-system, Segoe UI, Arial, sans-serif';
         }
 
-        var slot = plotW / rows.length;
-
-        if (kind === 'bar') {
-          var barW = Math.min(slot * 0.62, 180);
-          rows.forEach(function (row, i) {
-            var cx = left + slot * i + slot / 2;
-            var topY = y(row.value);
-            ctx.fillStyle = paint[i % paint.length];
-            ctx.fillRect(cx - barW / 2, Math.min(topY, baseline), barW, Math.max(2, Math.abs(topY - baseline)));
-
-            ctx.fillStyle = '#111827';
-            ctx.textAlign = 'center';
-            var labelY = row.value >= 0 ? topY - 24 : topY + 24;
-            if (labelY < top + 14) labelY = top + 14;
-            if (labelY > top + plotH - 14) labelY = top + plotH - 14;
-            ctx.fillText(String(row.value), cx, labelY);
-
+        function drawLegend(top, list, offset) {
+          list = list || series;
+          offset = offset || 0;
+          if (list.length < 2) return;
+          var x = 96;
+          list.forEach(function (entry, i) {
+            ctx.fillStyle = paint[(offset + i) % paint.length];
+            ctx.fillRect(x, top - 10, 22, 20);
             ctx.fillStyle = '#374151';
-            ctx.fillText(fit(row.label, 18), cx, top + plotH + 36);
-          });
-        } else {
-          var points = rows.map(function (row, i) {
-            return { x: left + slot * i + slot / 2, y: y(row.value), row: row };
-          });
-          ctx.strokeStyle = paint[0];
-          ctx.lineWidth = 5;
-          ctx.beginPath();
-          points.forEach(function (p, i) {
-            if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
-          });
-          ctx.stroke();
-          points.forEach(function (p) {
-            ctx.fillStyle = paint[0];
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, 7, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#111827';
-            ctx.textAlign = 'center';
-            var ly = p.y - 26;
-            if (ly < top + 14) ly = p.y + 26;
-            ctx.fillText(String(p.row.value), p.x, ly);
-            ctx.fillStyle = '#374151';
-            ctx.fillText(fit(p.row.label, 18), p.x, top + plotH + 36);
+            ctx.textAlign = 'left';
+            ctx.fillText(fit(entry.name, 22), x + 30, top);
+            x += 30 + ctx.measureText(fit(entry.name, 22)).width + 28;
           });
         }
 
-        var dataUrl = canvas.toDataURL('image/png');
-        if (!dataUrl || dataUrl.indexOf('data:image/png') !== 0) return null;
-        return { dataUrl: dataUrl, alt: altText(rows, kind, title), rows: rows, type: kind };
+        if (kind === 'pie' || kind === 'doughnut') {
+          var totals = series.map(function (entry) {
+            return entry.values.reduce(function (sum, v) { return sum + Math.max(0, v); }, 0);
+          });
+          if (!totals.some(function (v) { return v > 0; })) return null;
+          var singleSeries = series.length === 1;
+          var labelRows = labels.length <= 7 ? labels.length : 0;
+          var pieTop = 118;
+          var pieBottom = H - (labelRows ? 28 + labelRows * 22 : 28);
+          var pieCell = (W - 80) / series.length;
+          var pieRadius = singleSeries ? Math.min(W, H) * 0.3
+            : Math.min(pieCell * 0.42, (pieBottom - pieTop) * 0.42);
+          var pieCy = singleSeries ? H / 2 + 22 : (pieTop + pieBottom) / 2;
+          ctx.textAlign = 'center';
+          series.forEach(function (entry, s) {
+            var values = entry.values.map(function (v) { return Math.max(0, v); });
+            var total = totals[s];
+            if (!total) return;
+            var cx = singleSeries ? W / 2 : 40 + pieCell * (s + 0.5);
+            var angle = -Math.PI / 2;
+            values.forEach(function (value, i) {
+              var slice = (value / total) * Math.PI * 2;
+              ctx.beginPath();
+              ctx.moveTo(cx, pieCy);
+              ctx.arc(cx, pieCy, pieRadius, angle, angle + slice);
+              ctx.closePath();
+              ctx.fillStyle = paint[i % paint.length];
+              ctx.fill();
+              ctx.strokeStyle = '#ffffff';
+              ctx.lineWidth = 3;
+              ctx.stroke();
+              var mid = angle + slice / 2;
+              var lx = cx + Math.cos(mid) * pieRadius * 0.66;
+              var ly = pieCy + Math.sin(mid) * pieRadius * 0.66;
+              if (data.dataLabels && slice > 0.2) {
+                ctx.fillStyle = '#ffffff';
+                ctx.fillText(String(Math.round(value * 100) / 100), lx, ly);
+              }
+              angle += slice;
+            });
+            if (kind === 'doughnut') {
+              ctx.beginPath();
+              ctx.arc(cx, pieCy, pieRadius * 0.55, 0, Math.PI * 2);
+              ctx.fillStyle = '#ffffff';
+              ctx.fill();
+            }
+            if (!singleSeries) {
+              ctx.fillStyle = '#374151';
+              ctx.textAlign = 'center';
+              ctx.fillText(fit(entry.name, 24), cx, pieCy + pieRadius + 34);
+            }
+          });
+          if (labelRows) {
+            ctx.fillStyle = '#374151';
+            ctx.font = '20px system-ui, -apple-system, Segoe UI, Arial, sans-serif';
+            labels.forEach(function (label, i) {
+              var y = H - 28 - (labels.length - 1 - i) * 22;
+              ctx.textAlign = 'left';
+              ctx.fillText(fit(String(i + 1) + '. ' + label, 36), 34, y);
+            });
+          }
+        } else if (kind === 'scatter') {
+          // One series plots y against its row index; two series keep the x/y meaning; more
+          // series share the first series as x and plot every later series as its own y series.
+          var ySeries = series.length > 2 ? series.slice(1) : series.length > 1 ? [series[1]] : [series[0]];
+          var legendList = series.length > 2 ? ySeries : series;
+          var legendOffset = series.length > 2 ? 1 : 0;
+          var yOffset = series.length > 1 ? 1 : 0;
+          var xs = series.length > 1 ? series[0].values : labels.map(function (label, i) { return i + 1; });
+          var allY = [];
+          ySeries.forEach(function (entry) { allY = allY.concat(entry.values); });
+          var left = 108, right = 64, top = series.length > 1 ? 142 : 108, bottom = 128;
+          var plotW = W - left - right, plotH = H - top - bottom;
+          var xMin = Math.min.apply(Math, xs), xMax = Math.max.apply(Math, xs);
+          var yMin = Math.min.apply(Math, allY), yMax = Math.max.apply(Math, allY);
+          if (xMin === xMax) { xMin -= 1; xMax += 1; }
+          if (yMin > 0) yMin = 0;
+          if (yMax < 0) yMax = 0;
+          if (yMin === yMax) yMax = yMin + 1;
+          var xScale = function (v) { return left + ((v - xMin) / (xMax - xMin)) * plotW; };
+          var yScale = function (v) { return top + ((yMax - v) / (yMax - yMin)) * plotH; };
+          drawLegend(86, legendList, legendOffset);
+          for (var g = 0; g <= 4; g++) {
+            var yv = yMin + (yMax - yMin) * g / 4;
+            var gy = yScale(yv);
+            ctx.strokeStyle = '#e5e7eb';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(left, gy);
+            ctx.lineTo(left + plotW, gy);
+            ctx.stroke();
+            ctx.fillStyle = '#6b7280';
+            ctx.textAlign = 'right';
+            ctx.fillText(String(Math.round(yv * 100) / 100), left - 16, gy);
+          }
+          ctx.strokeStyle = '#9ca3af';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(left, top);
+          ctx.lineTo(left, top + plotH);
+          ctx.lineTo(left + plotW, top + plotH);
+          ctx.stroke();
+          ySeries.forEach(function (entry, s) {
+            var colour = paint[(yOffset + s) % paint.length];
+            xs.forEach(function (x, i) {
+              var yValue = entry.values[i];
+              var px = xScale(x), py = yScale(yValue);
+              ctx.fillStyle = colour;
+              ctx.beginPath();
+              ctx.arc(px, py, 10, 0, Math.PI * 2);
+              ctx.fill();
+              if (data.dataLabels) {
+                ctx.fillStyle = '#111827';
+                ctx.textAlign = 'center';
+                var pointText = (ySeries.length > 1 ? entry.name + ': ' : '')
+                  + labels[i] + ' (' + x + ', ' + yValue + ')';
+                ctx.fillText(fit(pointText, 24), px, Math.max(top + 14, py - 26));
+              }
+            });
+          });
+          if (data.yTitle) {
+            ctx.fillStyle = '#374151';
+            ctx.textAlign = 'left';
+            ctx.fillText(fit(data.yTitle, 32), left, top - 34);
+          }
+          if (data.xTitle) {
+            ctx.fillStyle = '#374151';
+            ctx.textAlign = 'center';
+            ctx.fillText(fit(data.xTitle, 48), left + plotW / 2, top + plotH + 70);
+          }
+        } else {
+          var all = [];
+          series.forEach(function (entry) { all = all.concat(entry.values); });
+          if (kind === 'stacked') {
+            var sumsPos = [], sumsNeg = [];
+            labels.forEach(function (label, i) {
+              var p = 0, n = 0;
+              series.forEach(function (entry) {
+                if (entry.values[i] >= 0) p += entry.values[i]; else n += entry.values[i];
+              });
+              sumsPos.push(p); sumsNeg.push(n);
+            });
+            all = sumsPos.concat(sumsNeg);
+          }
+          var max = Math.max.apply(Math, all), min = Math.min.apply(Math, all);
+          if (min > 0) min = 0;
+          if (max < 0) max = 0;
+          if (max === min) max = min + 1;
+          var range = max - min;
+          var left2 = 106, right2 = 64, top2 = series.length > 1 ? 142 : 108, bottom2 = 132;
+          var plotW2 = W - left2 - right2, plotH2 = H - top2 - bottom2;
+          var yScale2 = function (value) { return top2 + plotH2 * (max - value) / range; };
+          var baseline = yScale2(0);
+          drawLegend(86);
+          for (var gg = 0; gg <= 4; gg++) {
+            var valueG = min + range * gg / 4;
+            var gy2 = yScale2(valueG);
+            ctx.strokeStyle = '#e5e7eb';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(left2, gy2);
+            ctx.lineTo(left2 + plotW2, gy2);
+            ctx.stroke();
+            ctx.fillStyle = '#6b7280';
+            ctx.textAlign = 'right';
+            ctx.fillText(String(Math.round(valueG * 100) / 100), left2 - 16, gy2);
+          }
+          ctx.strokeStyle = '#9ca3af';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(left2, top2);
+          ctx.lineTo(left2, top2 + plotH2);
+          ctx.lineTo(left2 + plotW2, top2 + plotH2);
+          ctx.stroke();
+          if (baseline !== top2 + plotH2) {
+            ctx.beginPath();
+            ctx.moveTo(left2, baseline);
+            ctx.lineTo(left2 + plotW2, baseline);
+            ctx.stroke();
+          }
+          var slot = plotW2 / labels.length;
+          if (kind === 'bar' || kind === 'stacked') {
+            labels.forEach(function (label, i) {
+              var cx = left2 + slot * i + slot / 2;
+              if (kind === 'stacked') {
+                var pos = 0, neg = 0;
+                series.forEach(function (entry, s) {
+                  var value = entry.values[i];
+                  if (value >= 0) {
+                    var topY = yScale2(pos + value), bottomY = yScale2(pos);
+                    ctx.fillStyle = paint[s % paint.length];
+                    ctx.fillRect(cx - slot * 0.31, Math.min(topY, bottomY), slot * 0.62, Math.max(2, Math.abs(topY - bottomY)));
+                    if (data.dataLabels && Math.abs(topY - bottomY) > 22) {
+                      ctx.fillStyle = '#ffffff';
+                      ctx.textAlign = 'center';
+                      ctx.fillText(String(value), cx, (topY + bottomY) / 2);
+                    }
+                    pos += value;
+                  } else {
+                    var topN = yScale2(neg), bottomN = yScale2(neg + value);
+                    ctx.fillStyle = paint[s % paint.length];
+                    ctx.fillRect(cx - slot * 0.31, Math.min(topN, bottomN), slot * 0.62, Math.max(2, Math.abs(topN - bottomN)));
+                    neg += value;
+                  }
+                });
+              } else {
+                var groupW = slot * 0.72;
+                var barW = Math.max(3, groupW / series.length);
+                series.forEach(function (entry, s) {
+                  var value = entry.values[i];
+                  var topY = yScale2(value);
+                  var bx = cx - groupW / 2 + s * barW;
+                  ctx.fillStyle = paint[s % paint.length];
+                  ctx.fillRect(bx, Math.min(topY, baseline), Math.max(2, barW - 2), Math.max(2, Math.abs(topY - baseline)));
+                  if (data.dataLabels) {
+                    ctx.fillStyle = '#111827';
+                    ctx.textAlign = 'center';
+                    var labelY = value >= 0 ? topY - 22 : topY + 22;
+                    if (labelY < top2 + 12) labelY = top2 + 12;
+                    if (labelY > top2 + plotH2 - 12) labelY = top2 + plotH2 - 12;
+                    ctx.fillText(String(value), bx + barW / 2, labelY);
+                  }
+                });
+              }
+              ctx.fillStyle = '#374151';
+              ctx.textAlign = 'center';
+              ctx.fillText(fit(label, 18), cx, top2 + plotH2 + 38);
+            });
+          } else {
+            series.forEach(function (entry, s) {
+              var points = labels.map(function (label, i) {
+                return { x: left2 + slot * i + slot / 2, y: yScale2(entry.values[i]), value: entry.values[i], label: label };
+              });
+              ctx.strokeStyle = paint[s % paint.length];
+              ctx.lineWidth = 5;
+              ctx.beginPath();
+              points.forEach(function (point, i) {
+                if (i === 0) ctx.moveTo(point.x, point.y); else ctx.lineTo(point.x, point.y);
+              });
+              ctx.stroke();
+              points.forEach(function (point) {
+                ctx.fillStyle = paint[s % paint.length];
+                ctx.beginPath();
+                ctx.arc(point.x, point.y, 8, 0, Math.PI * 2);
+                ctx.fill();
+                if (data.dataLabels) {
+                  ctx.fillStyle = '#111827';
+                  ctx.textAlign = 'center';
+                  var ly = point.y - 26;
+                  if (ly < top2 + 14) ly = point.y + 26;
+                  ctx.fillText(String(point.value), point.x, ly);
+                }
+              });
+            });
+            labels.forEach(function (label, i) {
+              ctx.fillStyle = '#374151';
+              ctx.textAlign = 'center';
+              ctx.fillText(fit(label, 18), left2 + slot * i + slot / 2, top2 + plotH2 + 38);
+            });
+          }
+          if (data.yTitle) {
+            ctx.fillStyle = '#374151';
+            ctx.textAlign = 'left';
+            ctx.fillText(fit(data.yTitle, 32), left2, top2 - 34);
+          }
+          if (data.xTitle) {
+            ctx.fillStyle = '#374151';
+            ctx.textAlign = 'center';
+            ctx.fillText(fit(data.xTitle, 48), left2 + plotW2 / 2, top2 + plotH2 + 72);
+          }
+        }
+
+        var dataUrl;
+        if (fmt === 'svg') {
+          var markup = '<svg xmlns="http://www.w3.org/2000/svg" width="' + cfg.width + '" height="' + cfg.height
+            + '" viewBox="0 0 ' + W + ' ' + H + '" role="img">' + svg.parts.join('') + '</svg>';
+          dataUrl = 'data:image/svg+xml;base64,' + base64Utf8(markup);
+          if (dataUrl.indexOf('data:image/svg+xml;base64,') !== 0) return null;
+        } else {
+          dataUrl = canvas.toDataURL('image/png');
+          if (!dataUrl || dataUrl.indexOf('data:image/png') !== 0) return null;
+        }
+        return {
+          dataUrl: dataUrl, format: fmt, alt: altText(data), rows: data.rows, labels: data.labels,
+          series: data.series, title: data.title, type: kind,
+          xTitle: data.xTitle, yTitle: data.yTitle, dataLabels: data.dataLabels
+        };
       }
 
-      /** The numbers under the picture: one header row and one row per value. */
-      function dataTable(rows) {
+      /** Public draw helper; accepts old rows or chart data. */
+      function draw(input, type, title, chosen, format) {
+        var paint = null, fmt = format;
+        if (chosen && typeof chosen === 'object' && !Array.isArray(chosen)) {
+          paint = chosen.colors;
+          if (chosen.format !== undefined) fmt = chosen.format;
+        } else if (chosen) {
+          paint = chosen;
+        }
+        if (Array.isArray(input)) return drawData(input, paint, type, title, fmt);
+        return drawData(input, paint, undefined, undefined, fmt);
+      }
+
+      /** The numbers under the picture: old two-column layout for one series, one column per series for many. */
+      function dataTable(drawn) {
         var table = document.createElement('table');
         table.className = 'ad-chart-data';
         var head = document.createElement('thead');
         var headRow = document.createElement('tr');
-        var names = [t('chartDataLabel'), t('chartDataValue')], i;
-        for (i = 0; i < names.length; i++) {
+        var single = drawn.series.length === 1;
+        var names = single ? [t('chartDataLabel'), t('chartDataValue')]
+          : [t('chartDataLabel')].concat(drawn.series.map(function (entry) { return entry.name; }));
+        names.forEach(function (name) {
           var th = document.createElement('th');
           th.setAttribute('scope', 'col');
-          th.textContent = names[i];
+          th.textContent = name;
           headRow.appendChild(th);
-        }
+        });
         head.appendChild(headRow);
         table.appendChild(head);
         var body = document.createElement('tbody');
-        for (i = 0; i < rows.length; i++) {
+        drawn.labels.forEach(function (label, i) {
           var row = document.createElement('tr');
-          var label = document.createElement('td');
-          var value = document.createElement('td');
-          label.textContent = rows[i].label;
-          value.textContent = String(rows[i].value);
-          row.appendChild(label);
-          row.appendChild(value);
+          var labelCell = document.createElement('td');
+          labelCell.textContent = label;
+          row.appendChild(labelCell);
+          if (single) {
+            var value = document.createElement('td');
+            value.textContent = String(drawn.series[0].values[i]);
+            row.appendChild(value);
+          } else {
+            drawn.series.forEach(function (entry) {
+              var cell = document.createElement('td');
+              cell.textContent = String(entry.values[i]);
+              row.appendChild(cell);
+            });
+          }
           body.appendChild(row);
-        }
+        });
         table.appendChild(body);
         return table;
       }
 
       /** Writes a drawn chart onto an image: the picture, its alt text and its data. */
-      function paint(img, drawn, title, alt) {
+      function paint(img, drawn, alt) {
         img.setAttribute('src', drawn.dataUrl);
         img.setAttribute('alt', String(alt || '').trim() || drawn.alt);
         img.setAttribute('width', String(cfg.width));
         img.setAttribute('height', String(cfg.height));
-        img.setAttribute('title', JSON.stringify({ title: String(title || ''), type: drawn.type, rows: drawn.rows }));
+        var payload = {
+          title: drawn.title, type: drawn.type, labels: drawn.labels, series: drawn.series,
+          xTitle: drawn.xTitle, yTitle: drawn.yTitle, dataLabels: drawn.dataLabels,
+          format: drawn.format || cfg.format
+        };
+        if (drawn.series.length === 1) {
+          payload.rows = drawn.labels.map(function (label, i) {
+            return { label: label, value: drawn.series[0].values[i] };
+          });
+        }
+        img.setAttribute('title', JSON.stringify(payload));
       }
 
       /**
@@ -36809,18 +40620,19 @@
        * `withTable` the picture goes into one block with the data table, so a single undo
        * removes the chart and its numbers together.
        */
-      function insertRows(rows, type, title, withTable, chosen, alt) {
-        var drawn = draw(rows, type, title, chosen);
+      function insertChart(data, withTable, chosen, alt) {
+        if (withTable === undefined) withTable = cfg.dataTable;
+        var drawn = drawData(data, chosen);
         if (!drawn) { ed.notify(t('chartFailed'), 'error'); return false; }
         var img = document.createElement('img');
         img.className = 'ad-chart-img';
-        paint(img, drawn, title, alt);
+        paint(img, drawn, alt);
         ed._restoreRange();
         if (withTable) {
           var block = document.createElement('div');
           block.className = 'ad-chart-block';
           block.appendChild(img);
-          block.appendChild(dataTable(drawn.rows));
+          block.appendChild(dataTable(drawn));
           ed.insertNode(block);
         } else {
           ed.insertNode(img);
@@ -36830,19 +40642,20 @@
       }
 
       /**
-       * Rewrites an existing chart picture from the rows, in the place it already has. A data
+       * Rewrites an existing chart picture from the data, in the place it already has. A data
        * table beside it is rebuilt, or removed when the box is cleared, so the numbers never
        * disagree with the picture. One snapshot before the change keeps one undo for the edit.
        */
-      function replaceRows(img, rows, type, title, withTable, chosen, alt) {
-        var drawn = draw(rows, type, title, chosen);
+      function replaceChart(img, data, withTable, chosen, alt) {
+        if (withTable === undefined) withTable = cfg.dataTable;
+        var drawn = drawData(data, chosen);
         if (!drawn) { ed.notify(t('chartFailed'), 'error'); return false; }
         if (ed._pushHistory) ed._pushHistory();
-        paint(img, drawn, title, alt);
+        paint(img, drawn, alt);
         var parent = img.parentNode;
         var block = parent && /(^|\s)ad-chart-block(\s|$)/.test(String(parent.className || '')) ? parent : null;
         if (withTable) {
-          var table = dataTable(drawn.rows);
+          var table = dataTable(drawn);
           if (block) {
             var old = block.querySelector('table.ad-chart-data');
             if (old) block.replaceChild(table, old);
@@ -36881,12 +40694,18 @@
         var id = 'ad-chart-' + (++seq);
         var wrap = document.createElement('div');
 
-        var type = kit.select([['bar', t('chartBar')], ['line', t('chartLine')]],
-          { id: id + '-type' }, initial ? initial.type : (cfg.type === 'line' ? 'line' : 'bar'));
+        var type = kit.select([
+          ['bar', t('chartBar')], ['stacked', t('chartStacked')], ['line', t('chartLine')],
+          ['pie', t('chartPie')], ['doughnut', t('chartDoughnut')], ['scatter', t('chartScatter')]
+        ], { id: id + '-type' }, initial ? initial.type : normaliseType(cfg.type));
+
+        var format = kit.select([
+          ['png', t('chartPng')], ['svg', t('chartSvg')]
+        ], { id: id + '-format' }, initial ? initial.format : cfg.format);
 
         var title = kit.input('text', initial ? initial.title : '', { id: id + '-title' });
 
-        var hint = kit.hint(t('chartDataHint') + ' ' + t('chartRows', { max: cfg.maxRows }));
+        var hint = kit.hint(t('chartDataHint') + ' ' + t('chartHintMulti') + ' ' + t('chartRows', { max: cfg.maxRows }));
         hint.id = id + '-hint';
 
         var data = document.createElement('textarea');
@@ -36902,33 +40721,37 @@
 
         /** Reads a table into the data box; `quiet` skips the notice when the dialog opens. */
         function fillFromTable(source, quiet) {
-          var rows = source ? fromTable(source) : [];
-          if (!rows.length) {
+          var parsed = source ? fromTableSeries(source) : { labels: [], series: [] };
+          if (!parsed.labels.length) {
             if (!quiet) ed.notify(t('chartNoTable'), 'error');
             return;
           }
-          data.value = rows.map(function (row) { return row.label + ', ' + row.value; }).join('\n');
+          data.value = serialiseData(parsed);
           clearError();
         }
 
         var read = kit.button('secondary', t('chartReadTable'));
         read.addEventListener('click', function () { fillFromTable(table || tableAtCaret(ed)); });
 
-        var tableBox = kit.checkbox(t('chartTable'), false);
+        var tableBox = kit.checkbox(t('chartTable'), cfg.dataTable);
 
         // An alt text the author wrote is kept; one the plugin made up is replaced with the new rows.
-        var autoAlt = initial ? altText(initial.rows, initial.type, initial.title) : '';
+        var autoAlt = initial ? altText(initial) : '';
         var altStart = initial
           ? (initial.alt && initial.alt !== autoAlt ? initial.alt : '')
           : (cfg.alt || '');
         var alt = kit.input('text', altStart, { id: id + '-alt', placeholder: t('chartAltHint') });
+        var xTitle = kit.input('text', initial ? initial.xTitle : '', { id: id + '-x-title' });
+        var yTitle = kit.input('text', initial ? initial.yTitle : '', { id: id + '-y-title' });
 
-        // The first entry keeps the whole palette; the others use one colour for every bar.
+        // The first entry keeps the whole palette; the others use one colour for every series.
         var choices = [['palette', t('chartPalette')]];
         colors.forEach(function (hex, i) {
           choices.push([hex, COLOR_NAMES[i] ? t(COLOR_NAMES[i]) : hex]);
         });
         var colour = kit.select(choices, { id: id + '-colour' }, 'palette');
+
+        var valuesBox = kit.checkbox(t('chartShowValues'), initial ? initial.dataLabels : true);
 
         var fileInput = document.createElement('input');
         fileInput.type = 'file';
@@ -36950,6 +40773,7 @@
         readFile.addEventListener('click', function () { fileInput.click(); });
 
         wrap.appendChild(kit.field(t('chartType'), type));
+        wrap.appendChild(kit.field(t('chartFormat'), format));
         wrap.appendChild(kit.field(t('chartTitle'), title));
         var dataField = kit.field(t('chartData'), data);
         dataField.appendChild(hint);
@@ -36959,13 +40783,16 @@
         wrap.appendChild(readFile);
         wrap.appendChild(fileInput);
         wrap.appendChild(kit.field(t('chartAlt'), alt));
+        wrap.appendChild(kit.field(t('chartAxisX'), xTitle));
+        wrap.appendChild(kit.field(t('chartAxisY'), yTitle));
         wrap.appendChild(kit.field(t('chartColor'), colour));
         wrap.appendChild(tableBox.el);
+        wrap.appendChild(valuesBox.el);
         dlg.body.appendChild(wrap);
 
         if (table) fillFromTable(table, true);
         if (initial) {
-          data.value = initial.rows.map(function (row) { return row.label + ', ' + row.value; }).join('\n');
+          data.value = serialiseData(initial);
           tableBox.input.checked = !!(image.parentNode
             && /(^|\s)ad-chart-block(\s|$)/.test(String(image.parentNode.className || ''))
             && image.parentNode.querySelector('table.ad-chart-data'));
@@ -36993,16 +40820,16 @@
             data.focus();
             return;
           }
-          if (!parsed.rows.length) { fail(t('chartEmpty')); data.focus(); return; }
+          if (!parsed.labels.length) { fail(t('chartDataHint')); data.focus(); return; }
           dlg.close();
-          var paint = colour.value === 'palette' ? colors : [colour.value];
-          if (image) {
-            replaceRows(image, parsed.rows, type.value, title.value.trim(), tableBox.input.checked,
-              paint, alt.value);
-          } else {
-            insertRows(parsed.rows, type.value, title.value.trim(), tableBox.input.checked,
-              paint, alt.value);
-          }
+          var paintColors = colour.value === 'palette' ? colors : [colour.value];
+          var chartData = {
+            type: type.value, title: title.value.trim(), labels: parsed.labels, series: parsed.series,
+            xTitle: xTitle.value.trim(), yTitle: yTitle.value.trim(), dataLabels: valuesBox.input.checked,
+            format: format.value
+          };
+          if (image) replaceChart(image, chartData, tableBox.input.checked, paintColors, alt.value);
+          else insertChart(chartData, tableBox.input.checked, paintColors, alt.value);
         });
       });
 
@@ -37020,6 +40847,7 @@
 
       return {
         fromTable: fromTable,
+        fromTableSeries: fromTableSeries,
         draw: draw,
         insert: function () { ed.openModal('chart', { title: 'chartInsert', table: tableAtCaret(ed) }); },
         edit: function (img) {
@@ -38164,17 +41992,22 @@
  *
  * Options:
  *   endpoint: null          a LanguageTool-compatible URL, or null for local checks only
- *   language: 'en'          the language sent to the server
+ *   language: 'en'          the language sent to the server and the local rule pack ('en', 'de')
  *   maxSentence: 25         the longest sentence in words before it is reported
  *   passive: true           report likely passive voice
  *   wordy: true             report wordy phrases
  *   weasel: true            report weakening words
  *   profile: 'default'      'ste' applies the STE limits above, whatever the options say
  *   also: ['a11y-check', 'link-check']  plugins the "Check all" button also runs
+ *   persistIgnores: true    keep ignored wordings in localStorage for this editor and page
+ *   ignoreStorageKey: null  override the localStorage key for ignored wordings
+ *   rules: null             custom additions: { maxSentence, wordy: [[phrase, better]], passive: [patterns], weasel: [words] }
+ *   languagePacks: null     extra language packs keyed by language code, with wordy/weasel/passive
  *
  * Every finding can be ignored. An ignored wording is keyed by its rule and its text, so the
- * same words at another place are skipped too, and the count drops with it. The list lives for
- * the session only; `clearIgnores()` brings the findings back.
+ * same words at another place are skipped too, and the count drops with it. Ignored wordings are
+ * saved for this editor and page unless persistIgnores is false; `clearIgnores()` removes them.
+ * Existing in-session ignores use the same key shape and stay valid.
  *
  * Public API (editor.getPlugin('style-check')):
  *   check()                 runs the checks, resolves with the findings
@@ -38207,12 +42040,13 @@
       styleCheckLinkUnsafe: 'This link has an unsafe address.',
       styleCheckLinkPolicy: 'This markup profile cannot carry this link type.',
       styleCheckLinkMissing: 'This link points at a page that is not in the site index.',
-      styleEnglishOnly: 'The rules check English text.',
       styleCheckServerFailed: 'The LanguageTool server did not answer: {message}',
       styleCheckIgnore: 'Ignore',
       styleCheckIgnoreAria: 'Ignore this wording everywhere: {message}',
       styleCheckRestoreIgnores: 'Restore ignored',
       styleCheckIgnoredNote: 'Ignored wordings are skipped until the page reloads.',
+      styleCheckIgnoredSaved: 'Ignored wordings are saved for this editor and page.',
+      styleCheckLanguageNote: 'Local rules use the {language} language pack.',
       styleCheckIgnoredRestored: 'Ignored wordings restored'
     },
     de: {
@@ -38234,12 +42068,13 @@
       styleCheckLinkUnsafe: 'Dieser Link hat eine unsichere Adresse.',
       styleCheckLinkPolicy: 'Dieses Markup-Profil kann diesen Linktyp nicht übernehmen.',
       styleCheckLinkMissing: 'Dieser Link zeigt auf eine Seite, die nicht im Seitenindex ist.',
-      styleEnglishOnly: 'Die Regeln prüfen englischen Text.',
       styleCheckServerFailed: 'Der LanguageTool-Server hat nicht geantwortet: {message}',
       styleCheckIgnore: 'Ignorieren',
       styleCheckIgnoreAria: 'Diese Formulierung überall ignorieren: {message}',
       styleCheckRestoreIgnores: 'Ignorierte Formulierungen wiederherstellen',
       styleCheckIgnoredNote: 'Ignorierte Formulierungen werden bis zum Neuladen der Seite übersprungen.',
+      styleCheckIgnoredSaved: 'Ignorierte Formulierungen werden für diesen Editor und diese Seite gespeichert.',
+      styleCheckLanguageNote: 'Die lokalen Regeln verwenden das Sprachpaket {language}.',
       styleCheckIgnoredRestored: 'Ignorierte Formulierungen wiederhergestellt'
     }
   };
@@ -38266,6 +42101,53 @@
 
   var PASSIVE = /\b(am|is|are|was|were|be|been|being)\b(?:\s+[a-z']+){0,3}\s+(made|done|given|taken|written|built|shown|held|sent|found|known|seen|used|called|based|set|put|kept|left|sold|told|asked)\b/gi;
 
+  var DEFAULT_LANGUAGE_PACKS = {
+    en: { label: 'English', wordy: WORDY, weasel: [WEASEL], passive: [PASSIVE] },
+    de: {
+      label: 'Deutsch',
+      wordy: [
+        ['aufgrund der tatsache, dass', 'weil'],
+        ['wegen der tatsache, dass', 'weil'],
+        ['in der lage sein', 'können'],
+        ['zum jetzigen zeitpunkt', 'jetzt'],
+        ['im hinblick auf', 'zu'],
+        ['eine entscheidung treffen', 'entscheiden'],
+        ['hilfe leisten', 'helfen'],
+        ['mit bezug auf', 'zu'],
+        ['vor kurzem', 'kürzlich']
+      ],
+      weasel: [/\b(sehr|wirklich|ziemlich|eigentlich|grundsätzlich|einfach nur)\b/gi],
+      passive: [/\b(wird|werden|wurde|wurden|worden)\b(?:\s+\S+){0,3}\s+(gemacht|geschrieben|gebaut|gezeigt|gesendet|gefunden|genutzt|verwendet|gegeben|genommen|gesehen|erkannt|bezeichnet)\b/gi]
+    }
+  };
+
+  function escapeRegExp(value) {
+    return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  function patternList(value, asWords) {
+    var items = Array.isArray(value) ? value : (value ? [value] : []);
+    var out = [];
+    items.forEach(function (item) {
+      if (item instanceof RegExp) {
+        var flags = item.flags.indexOf('g') >= 0 ? item.flags : item.flags + 'g';
+        out.push(new RegExp(item.source, flags));
+      } else if (typeof item === 'string' && item.trim()) {
+        try { out.push(new RegExp(asWords ? '\\b' + escapeRegExp(item.trim()) + '\\b' : item, 'gi')); }
+        catch (e) { /* an invalid custom pattern is ignored */ }
+      }
+    });
+    return out;
+  }
+
+  function wordyList(entries) {
+    var out = [];
+    (Array.isArray(entries) ? entries : []).forEach(function (entry) {
+      if (Array.isArray(entry) && entry.length >= 2) out.push([String(entry[0]).toLowerCase(), String(entry[1])]);
+    });
+    return out;
+  }
+
   var BLOCK_SELECTOR = 'p, h1, h2, h3, h4, h5, h6, blockquote, figcaption, td, th';
 
   AuroraDocs.registerPlugin({
@@ -38276,15 +42158,71 @@
     init: function (ed, options) {
       var opts = Object.assign({
         endpoint: null, language: 'en', maxSentence: 25, passive: true, wordy: true, weasel: true,
-        profile: 'default', also: ['a11y-check', 'link-check']
+        profile: 'default', also: ['a11y-check', 'link-check'],
+        persistIgnores: true, ignoreStorageKey: null, rules: null, languagePacks: null
       }, options || {});
       var t = function (key, vars) { return ed.t(key, vars); };
       var findings = [];
-      // Rule and wording of every finding the author asked to skip, for this session.
+      var persistIgnores = opts.persistIgnores !== false;
       var ignoredKeys = {};
       var renderReport = null;
       var serverNote = '';
       var running = false;
+
+      function ignoreStorageKey() {
+        if (typeof opts.ignoreStorageKey === 'string' && opts.ignoreStorageKey) return opts.ignoreStorageKey;
+        var id = (ed.options && ed.options.id) || (ed.root && ed.root.id) || 'editor';
+        var page = (window.location && window.location.pathname) || '';
+        return 'aurora-style-ignores:' + id + ':' + page;
+      }
+
+      function readIgnoreKeys(raw) {
+        var out = {};
+        if (!raw) return out;
+        try {
+          var keys = JSON.parse(raw);
+          if (!Array.isArray(keys)) return out;
+          for (var i = 0; i < keys.length && i < 500; i++) {
+            if (typeof keys[i] === 'string' && keys[i].length <= 300) out[keys[i]] = 1;
+          }
+        } catch (e) { /* bad stored data is ignored */ }
+        return out;
+      }
+
+      function loadIgnores() {
+        if (!persistIgnores) return {};
+        try { return readIgnoreKeys(window.localStorage.getItem(ignoreStorageKey())); }
+        catch (e) { return {}; }
+      }
+
+      function saveIgnores() {
+        if (!persistIgnores) return;
+        try {
+          var keys = Object.keys(ignoredKeys);
+          if (keys.length) window.localStorage.setItem(ignoreStorageKey(), JSON.stringify(keys));
+          else window.localStorage.removeItem(ignoreStorageKey());
+        } catch (e) { /* storage may be blocked or full */ }
+      }
+
+      function buildRules() {
+        var code = String(opts.language || 'en').toLowerCase().split('-')[0];
+        var packs = Object.assign({}, DEFAULT_LANGUAGE_PACKS, opts.languagePacks || {});
+        var pack = packs[code] || packs.en;
+        var custom = opts.rules && typeof opts.rules === 'object' ? opts.rules : {};
+        var wordy = (Array.isArray(pack.wordy) ? pack.wordy : []).map(function (pair) {
+          return [String(pair[0]).toLowerCase(), String(pair[1] || '')];
+        });
+        wordy = wordy.concat(wordyList(custom.wordy));
+        var weasel = patternList(pack.weasel, true);
+        if (custom.weasel !== undefined && custom.weasel !== null) weasel = weasel.concat(patternList(custom.weasel, true));
+        var passive = patternList(pack.passive, false);
+        if (custom.passive !== undefined && custom.passive !== null) passive = passive.concat(patternList(custom.passive, false));
+        var limit = Number(opts.maxSentence);
+        if (custom.maxSentence !== undefined && isFinite(Number(custom.maxSentence)) && Number(custom.maxSentence) > 0) limit = Number(custom.maxSentence);
+        return { code: code, label: pack.label || code, limit: limit, wordy: wordy, weasel: weasel, passive: passive };
+      }
+
+      ignoredKeys = loadIgnores();
 
       function blockRange(block, start, end) {
         var walker = document.createTreeWalker(block, 4, null, false);
@@ -38350,9 +42288,10 @@
 
       function localFindings() {
         var out = [], blocks = ed.editable.querySelectorAll(BLOCK_SELECTOR), i;
+        var rules = buildRules();
         // The STE profile fixes the limit and the rules, so a page cannot half-apply it.
         var ste = opts.profile === 'ste';
-        var limit = ste ? 20 : opts.maxSentence;
+        var limit = ste ? 20 : rules.limit;
         var wantPassive = ste || opts.passive;
         var wantWordy = ste || opts.wordy;
         var wantWeasel = ste || opts.weasel;
@@ -38382,22 +42321,26 @@
           }
 
           if (wantPassive) {
-            PASSIVE.lastIndex = 0;
-            while ((match = PASSIVE.exec(text)) !== null) {
-              out.push({
-                kind: 'passive', message: t('styleCheckPassive'),
-                text: match[0], block: block, start: match.index, end: match.index + match[0].length
-              });
-            }
+            rules.passive.forEach(function (pattern) {
+              pattern.lastIndex = 0;
+              var m;
+              while ((m = pattern.exec(text)) !== null) {
+                if (!m[0].length) { pattern.lastIndex += 1; continue; }
+                out.push({
+                  kind: 'passive', message: t('styleCheckPassive'),
+                  text: m[0], block: block, start: m.index, end: m.index + m[0].length
+                });
+              }
+            });
           }
 
           if (wantWordy) {
             var lower = text.toLowerCase(), w;
-            for (w = 0; w < WORDY.length; w++) {
-              var phrase = WORDY[w][0], at = lower.indexOf(phrase);
+            for (w = 0; w < rules.wordy.length; w++) {
+              var phrase = rules.wordy[w][0], at = phrase ? lower.indexOf(phrase) : -1;
               while (at !== -1) {
                 out.push({
-                  kind: 'wordy', message: t('styleCheckWordy', { phrase: text.substr(at, phrase.length), better: WORDY[w][1] }),
+                  kind: 'wordy', message: t('styleCheckWordy', { phrase: text.substr(at, phrase.length), better: rules.wordy[w][1] }),
                   text: text.substr(at, phrase.length), block: block, start: at, end: at + phrase.length
                 });
                 at = lower.indexOf(phrase, at + phrase.length);
@@ -38406,13 +42349,17 @@
           }
 
           if (wantWeasel) {
-            WEASEL.lastIndex = 0;
-            while ((match = WEASEL.exec(text)) !== null) {
-              out.push({
-                kind: 'weasel', message: t('styleCheckWeasel', { word: match[0] }),
-                text: match[0], block: block, start: match.index, end: match.index + match[0].length
-              });
-            }
+            rules.weasel.forEach(function (pattern) {
+              pattern.lastIndex = 0;
+              var m;
+              while ((m = pattern.exec(text)) !== null) {
+                if (!m[0].length) { pattern.lastIndex += 1; continue; }
+                out.push({
+                  kind: 'weasel', message: t('styleCheckWeasel', { word: m[0] }),
+                  text: m[0], block: block, start: m.index, end: m.index + m[0].length
+                });
+              }
+            });
           }
 
           var spaces = /  +/g;
@@ -38467,6 +42414,7 @@
         if (!finding || !String(finding.text || '').trim()) return false;
         var key = keyOf(finding);
         ignoredKeys[key] = 1;
+        saveIgnores();
         // The same wording at another place goes with it, so the report matches the next run.
         findings = findings.filter(function (item) { return keyOf(item) !== key; });
         if (renderReport) renderReport();
@@ -38478,6 +42426,7 @@
         var count = Object.keys(ignoredKeys).length;
         if (!count) return 0;
         ignoredKeys = {};
+        saveIgnores();
         run(false);
         return count;
       }
@@ -38615,11 +42564,11 @@
       }
 
       ed.registerModal('style-check', function (api) {
-        // The word lists are English, so a German report is empty rather than clean.
-        var english = document.createElement('p');
-        english.className = 'aurora-field-hint';
-        english.textContent = t('styleEnglishOnly');
-        api.body.appendChild(english);
+        var localRules = buildRules();
+        var languageNote = document.createElement('p');
+        languageNote.className = 'aurora-field-hint';
+        languageNote.textContent = t('styleCheckLanguageNote', { language: localRules.label });
+        api.body.appendChild(languageNote);
         if (opts.profile === 'ste') {
           var ste = document.createElement('p');
           ste.className = 'aurora-field-hint';
@@ -38664,7 +42613,7 @@
           note.textContent = serverNote;
           note.hidden = !serverNote;
           var ignoredCount = Object.keys(ignoredKeys).length;
-          ignoredNote.textContent = ignoredCount ? t('styleCheckIgnoredNote') : '';
+          ignoredNote.textContent = ignoredCount ? t(persistIgnores ? 'styleCheckIgnoredSaved' : 'styleCheckIgnoredNote') : '';
           ignoredNote.hidden = !ignoredCount;
           restore.hidden = !ignoredCount;
           list.textContent = '';
@@ -39687,11 +43636,13 @@
  * Options (pluginOptions.gallery):
  *   index: 'plugins/media-library/content/index.json'
  *   items: null    inline entries instead of fetching the index
+ *   layout: 'grid' grid, 'cols-2', 'cols-3', 'cols-4' or 'masonry'
  *
  * Public API (editor.getPlugin('gallery')):
- *   items()                Promise of the normalised entries
- *   insert(ids, caption?)  Promise<boolean>; inserts the chosen entries in the order given
- *   refresh()              forgets the cached index and reads it again
+ *   items()                     Promise of the normalised entries
+ *   insert(ids, caption?, opts?) Promise<boolean>; inserts the chosen entries in the order given.
+ *                               An entry may be an id or { id, alt, caption }; opts: { layout }
+ *   refresh()                   forgets the cached index and reads it again
  */
 (function (AuroraDocs) {
   'use strict';
@@ -39714,7 +43665,15 @@
       galleryInsert: 'Insert gallery',
       galleryCancel: 'Cancel',
       galleryInserted: 'Gallery inserted',
-      galleryItem: 'Choose {name}'
+      galleryItem: 'Choose {name}',
+      galleryLayout: 'Gallery layout',
+      galleryLayoutGrid: 'Responsive grid',
+      galleryLayoutCols2: 'Two columns',
+      galleryLayoutCols3: 'Three columns',
+      galleryLayoutCols4: 'Four columns',
+      galleryLayoutMasonry: 'Masonry columns',
+      galleryAlt: 'Alternative text',
+      galleryItemCaption: 'Caption (optional)'
     },
     de: {
       gallery: 'Galerie',
@@ -39731,7 +43690,15 @@
       galleryInsert: 'Galerie einfügen',
       galleryCancel: 'Abbrechen',
       galleryInserted: 'Galerie eingefügt',
-      galleryItem: '{name} auswählen'
+      galleryItem: '{name} auswählen',
+      galleryLayout: 'Galerie-Layout',
+      galleryLayoutGrid: 'Anpassbares Raster',
+      galleryLayoutCols2: 'Zwei Spalten',
+      galleryLayoutCols3: 'Drei Spalten',
+      galleryLayoutCols4: 'Vier Spalten',
+      galleryLayoutMasonry: 'Masonry-Spalten',
+      galleryAlt: 'Alternativtext',
+      galleryItemCaption: 'Bildunterschrift (optional)'
     }
   };
 
@@ -39779,7 +43746,7 @@
       if (!ci || typeof ci.load !== 'function') {
         throw new Error('AuroraDocs plugin "gallery" requires "content-index".');
       }
-      var cfg = Object.assign({ index: DEFAULT_INDEX, items: null }, opts || {});
+      var cfg = Object.assign({ index: DEFAULT_INDEX, items: null, layout: 'grid' }, opts || {});
       var t = function (key, vars) { return ed.t(key, vars); };
       var list = null;
       var loading = null;
@@ -39810,9 +43777,18 @@
         return items.filter(function (item) { return item.id.toLowerCase() === wanted; })[0] || null;
       }
 
-      function markup(items, caption) {
+      var LAYOUTS = { 'grid': '', 'cols-2': 'ad-gallery-cols-2', 'cols-3': 'ad-gallery-cols-3',
+        'cols-4': 'ad-gallery-cols-4', 'masonry': 'ad-gallery-masonry' };
+
+      function layoutOf(value) {
+        var key = String(value == null ? cfg.layout : value).toLowerCase();
+        return Object.prototype.hasOwnProperty.call(LAYOUTS, key) ? key : 'grid';
+      }
+
+      function markup(items, caption, layout) {
         var figure = document.createElement('figure');
-        figure.className = 'ad-gallery';
+        var layoutClass = LAYOUTS[layoutOf(layout)];
+        figure.className = 'ad-gallery' + (layoutClass ? ' ' + layoutClass : '');
         var grid = document.createElement('div');
         grid.className = 'ad-gallery-grid';
         items.forEach(function (item) {
@@ -39847,20 +43823,32 @@
         return figure.outerHTML;
       }
 
-      function insert(ids, caption) {
+      function insert(ids, caption, options) {
         return load().then(function (items) {
           if (!items) return false;
+          var opts = options && typeof options === 'object' ? options : {};
           var wanted = Array.isArray(ids) ? ids : [ids];
           var chosen = [];
-          wanted.forEach(function (id) {
+          wanted.forEach(function (entry) {
+            var id = entry && typeof entry === 'object' ? entry.id : entry;
             var item = itemById(items, id);
-            if (item && chosen.indexOf(item) < 0) chosen.push(item);
+            if (!item) return;
+            var copy = Object.assign({}, item);
+            if (entry && typeof entry === 'object') {
+              if (typeof entry.alt === 'string') copy.alt = entry.alt.trim().slice(0, 500);
+              if (typeof entry.caption === 'string') {
+                var cap = entry.caption.trim().slice(0, 240);
+                if (cap) copy.caption = cap; else delete copy.caption;
+              }
+            }
+            if (!chosen.some(function (item) { return item.id.toLowerCase() === copy.id.toLowerCase(); })) chosen.push(copy);
           });
           if (!chosen.length) return false;
+          var layout = layoutOf(opts.layout);
           if (ed._restoreRange) ed._restoreRange();
-          ed.insertHTML(markup(chosen, caption));
+          ed.insertHTML(markup(chosen, caption, layout));
           ed.notify(t('galleryInserted'), 'ok', 1500);
-          ed.emit('gallery:insert', { ids: chosen.map(function (item) { return item.id; }) });
+          ed.emit('gallery:insert', { ids: chosen.map(function (item) { return item.id; }), layout: layout });
           return true;
         });
       }
@@ -39877,12 +43865,21 @@
         retry.className += ' ad-gallery-retry';
         retry.hidden = true;
         var listBox = ci.make('div', { class: 'ad-gallery-pick-list' });
+        var selectedBox = ci.make('div', { class: 'ad-gallery-edit-list' });
+        selectedBox.hidden = true;
         var caption = kit.input('text', '', { 'aria-label': t('galleryCaption') });
+        var layout = kit.select([
+          ['grid', t('galleryLayoutGrid')], ['cols-2', t('galleryLayoutCols2')],
+          ['cols-3', t('galleryLayoutCols3')], ['cols-4', t('galleryLayoutCols4')],
+          ['masonry', t('galleryLayoutMasonry')]
+        ], { 'aria-label': t('galleryLayout') }, layoutOf(cfg.layout));
         api.body.appendChild(kit.field(t('gallerySearch'), search));
         api.body.appendChild(status);
         api.body.appendChild(retry);
         api.body.appendChild(listBox);
+        api.body.appendChild(selectedBox);
         api.body.appendChild(kit.field(t('galleryCaption'), caption));
+        api.body.appendChild(kit.field(t('galleryLayout'), layout));
 
         var cancel = kit.button('secondary', t('galleryCancel'));
         var primary = kit.button('primary', t('galleryInsert'));
@@ -39893,7 +43890,13 @@
 
         var rows = [];
         function sync() {
-          var any = rows.some(function (row) { return row.input.checked && !row.label.hidden; });
+          var any = false;
+          rows.forEach(function (row) {
+            var on = row.input.checked && !row.label.hidden;
+            row.edit.hidden = !on;
+            if (on) any = true;
+          });
+          selectedBox.hidden = !any;
           primary.disabled = !any;
         }
         function filter() {
@@ -39917,6 +43920,7 @@
 
         function render(items) {
           listBox.textContent = '';
+          selectedBox.textContent = '';
           rows = [];
           if (!items.length) { filter(); return; }
           items.forEach(function (item) {
@@ -39930,16 +43934,28 @@
             label.appendChild(img);
             label.appendChild(name);
             listBox.appendChild(label);
-            rows.push({ item: item, label: label, input: input });
+            var row = { item: item, label: label, input: input, alt: item.alt, caption: item.caption || '' };
+            var edit = ci.make('div', { class: 'ad-gallery-edit-row' });
+            edit.appendChild(ci.make('strong', { text: item.name }));
+            var altInput = kit.input('text', row.alt, { 'aria-label': t('galleryAlt') + ': ' + item.name });
+            var capInput = kit.input('text', row.caption, { 'aria-label': t('galleryItemCaption') + ': ' + item.name });
+            altInput.addEventListener('input', function () { row.alt = altInput.value; });
+            capInput.addEventListener('input', function () { row.caption = capInput.value; });
+            edit.appendChild(kit.field(t('galleryAlt'), altInput));
+            edit.appendChild(kit.field(t('galleryItemCaption'), capInput));
+            edit.hidden = true;
+            selectedBox.appendChild(edit);
+            row.edit = edit;
+            rows.push(row);
           });
           filter();
         }
 
         primary.addEventListener('click', function () {
-          var ids = rows.filter(function (row) { return row.input.checked; })
-            .map(function (row) { return row.item.id; });
-          if (!ids.length) return;
-          insert(ids, caption.value).then(function (ok) { if (ok) api.close(); });
+          var chosen = rows.filter(function (row) { return row.input.checked; })
+            .map(function (row) { return { id: row.item.id, alt: row.alt, caption: row.caption }; });
+          if (!chosen.length) return;
+          insert(chosen, caption.value, { layout: layout.value }).then(function (ok) { if (ok) api.close(); });
         });
 
         function loadIntoDialog(promise) {
@@ -41013,6 +45029,8 @@
  *   dataUrl(text, opts?)       the SVG as a data:image/svg+xml;base64 URL; opts: { level }
  *   insert(text, opts?)        inserts the code at the caret; opts: { caption, size, level }; returns figure
  *   edit(target?)              opens an existing code for editing; target or the code at the caret
+ *   encodePreset(type, fields) builds a Wi-Fi, vCard, email, SMS or phone payload, or null if invalid
+ *   parsePreset(text)          reads preset fields back from a saved payload
  *   maxBytes                   367 (ASCII bytes at level L)
  *   maxBytesFor(level)         ASCII byte capacity for level L, M, Q or H
  */
@@ -41127,7 +45145,37 @@
       qrTooLong: 'This text is too long for a QR code.',
       qrNoQr: 'Put the caret on a QR code.',
       qrAlt: 'QR code for {text}',
-      qrDefaultCaption: 'Scan the code'
+      qrDefaultCaption: 'Scan the code',
+      qrKind: 'Code content',
+      qrLinkText: 'Link or text',
+      qrWifi: 'Wi-Fi network',
+      qrVcard: 'Contact card (vCard)',
+      qrEmail: 'Email message',
+      qrSms: 'Text message (SMS)',
+      qrPhone: 'Phone number',
+      qrWifiSsid: 'Network name (SSID)',
+      qrWifiPassword: 'Password',
+      qrWifiSecurity: 'Security',
+      qrWifiNone: 'Open (no password)',
+      qrWifiWep: 'WEP',
+      qrWifiWpa: 'WPA/WPA2/WPA3',
+      qrWifiHidden: 'Hidden network',
+      qrVcardName: 'Full name',
+      qrVcardOrg: 'Organisation',
+      qrVcardTitle: 'Job title',
+      qrVcardPhone: 'Phone',
+      qrVcardEmail: 'Email',
+      qrVcardUrl: 'Website',
+      qrEmailTo: 'Recipient email',
+      qrEmailSubject: 'Subject',
+      qrEmailBody: 'Message',
+      qrSmsPhone: 'Phone number',
+      qrSmsMessage: 'Message',
+      qrPhoneNumber: 'Phone number',
+      qrMissing: 'Fill in the required fields for this code.',
+      qrBadEmail: 'Enter a valid email address.',
+      qrBadPhone: 'Enter a valid phone number.',
+      qrBadUrl: 'Enter a valid http(s) website address or leave it empty.'
     },
     de: {
       qrCode: 'QR-Code',
@@ -41153,7 +45201,37 @@
       qrTooLong: 'Dieser Text ist zu lang für einen QR-Code.',
       qrNoQr: 'Setzen Sie den Cursor auf einen QR-Code.',
       qrAlt: 'QR-Code für {text}',
-      qrDefaultCaption: 'Code scannen'
+      qrDefaultCaption: 'Code scannen',
+      qrKind: 'Codeinhalt',
+      qrLinkText: 'Link oder Text',
+      qrWifi: 'WLAN-Netzwerk',
+      qrVcard: 'Kontaktkarte (vCard)',
+      qrEmail: 'E-Mail-Nachricht',
+      qrSms: 'SMS-Nachricht',
+      qrPhone: 'Telefonnummer',
+      qrWifiSsid: 'Netzwerkname (SSID)',
+      qrWifiPassword: 'Passwort',
+      qrWifiSecurity: 'Sicherheit',
+      qrWifiNone: 'Offen (kein Passwort)',
+      qrWifiWep: 'WEP',
+      qrWifiWpa: 'WPA/WPA2/WPA3',
+      qrWifiHidden: 'Verstecktes Netzwerk',
+      qrVcardName: 'Vollständiger Name',
+      qrVcardOrg: 'Organisation',
+      qrVcardTitle: 'Position',
+      qrVcardPhone: 'Telefon',
+      qrVcardEmail: 'E-Mail',
+      qrVcardUrl: 'Webseite',
+      qrEmailTo: 'E-Mail-Empfänger',
+      qrEmailSubject: 'Betreff',
+      qrEmailBody: 'Nachricht',
+      qrSmsPhone: 'Telefonnummer',
+      qrSmsMessage: 'Nachricht',
+      qrPhoneNumber: 'Telefonnummer',
+      qrMissing: 'Bitte die erforderlichen Felder für diesen Code ausfüllen.',
+      qrBadEmail: 'Bitte eine gültige E-Mail-Adresse eingeben.',
+      qrBadPhone: 'Bitte eine gültige Telefonnummer eingeben.',
+      qrBadUrl: 'Bitte eine gültige http(s)-Webadresse eingeben oder leer lassen.'
     }
   };
 
@@ -41585,6 +45663,196 @@
     return 'data:image/svg+xml;base64,' + btoa(svg(text, options));
   }
 
+  /* ---------- QR payload presets ---------- */
+
+  function trimValue(value, max) {
+    return String(value == null ? '' : value).trim().slice(0, max || 300);
+  }
+
+  function validEmail(value) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+  }
+
+  function validPhone(value) {
+    return /^[+\d][\d\s().-]{1,40}$/.test(value);
+  }
+
+  function validHttpUrl(value) {
+    if (!value) return true;
+    return /^https?:\/\/[^\s]+$/i.test(value);
+  }
+
+  function wifiEscape(value) {
+    return String(value == null ? '' : value).replace(/([\\;,:"])/g, '\\$1');
+  }
+
+  function wifiUnescape(value) {
+    return String(value == null ? '' : value).replace(/\\([\\;,:"])/g, '$1');
+  }
+
+  function splitUnescaped(text, separator) {
+    var out = [], cur = '', escaped = false;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text.charAt(i);
+      if (escaped) { cur += '\\' + ch; escaped = false; continue; }
+      if (ch === '\\') { escaped = true; continue; }
+      if (ch === separator) { out.push(cur); cur = ''; continue; }
+      cur += ch;
+    }
+    if (escaped) cur += '\\';
+    out.push(cur);
+    return out;
+  }
+
+  function splitFirstUnescaped(text, separator) {
+    var parts = splitUnescaped(text, separator);
+    if (parts.length < 2) return null;
+    return [parts[0], parts.slice(1).join(separator)];
+  }
+
+  /** Detects the preset type of a saved payload; plain links and text stay 'text'. */
+  function detectPreset(text) {
+    var value = String(text == null ? '' : text);
+    if (/^WIFI:/i.test(value)) return 'wifi';
+    if (/^BEGIN:VCARD\r?\n/i.test(value)) return 'vcard';
+    if (/^mailto:/i.test(value)) return 'email';
+    if (/^SMSTO:/i.test(value)) return 'sms';
+    if (/^tel:/i.test(value)) return 'phone';
+    return 'text';
+  }
+
+  /** Returns the first problem with a preset's fields as { message, field }, or null when valid. */
+  function presetProblem(type, fields) {
+    var src = fields && typeof fields === 'object' ? fields : {};
+    if (type === 'text') return trimValue(src.text, 4000) ? null : { message: 'qrEmpty', field: 'data' };
+    if (type === 'wifi') {
+      if (!trimValue(src.ssid, 120)) return { message: 'qrMissing', field: 'ssid' };
+      var security = ['WPA', 'WEP', 'nopass'].indexOf(src.security) >= 0 ? src.security : 'WPA';
+      if (security !== 'nopass' && !trimValue(src.password, 120)) return { message: 'qrMissing', field: 'password' };
+      return null;
+    }
+    if (type === 'vcard') {
+      if (!trimValue(src.name, 120)) return { message: 'qrMissing', field: 'name' };
+      var email = trimValue(src.email, 160);
+      if (email && !validEmail(email)) return { message: 'qrBadEmail', field: 'email' };
+      var phone = trimValue(src.phone, 80);
+      if (phone && !validPhone(phone)) return { message: 'qrBadPhone', field: 'phone' };
+      if (!validHttpUrl(trimValue(src.url, 300))) return { message: 'qrBadUrl', field: 'url' };
+      return null;
+    }
+    if (type === 'email') {
+      var to = trimValue(src.to, 160);
+      if (!to) return { message: 'qrMissing', field: 'to' };
+      return validEmail(to) ? null : { message: 'qrBadEmail', field: 'to' };
+    }
+    if (type === 'sms' || type === 'phone') {
+      var number = trimValue(src.phone, 80);
+      if (!number) return { message: 'qrMissing', field: 'phone' };
+      return validPhone(number) ? null : { message: 'qrBadPhone', field: 'phone' };
+    }
+    return { message: 'qrMissing', field: null };
+  }
+
+  /** Builds a valid QR payload for a preset, or returns null when a required field is missing or invalid. */
+  function encodePreset(type, fields) {
+    var src = fields && typeof fields === 'object' ? fields : {};
+    var kind = String(type || 'text').toLowerCase();
+    if (presetProblem(kind, src)) return null;
+    if (kind === 'text') return trimValue(src.text, 4000);
+    if (kind === 'wifi') {
+      var security = ['WPA', 'WEP', 'nopass'].indexOf(src.security) >= 0 ? src.security : 'WPA';
+      return 'WIFI:T:' + security + ';S:' + wifiEscape(trimValue(src.ssid, 120)) + ';'
+        + (security === 'nopass' ? '' : 'P:' + wifiEscape(trimValue(src.password, 120)) + ';')
+        + (src.hidden ? 'H:true;' : '') + ';';
+    }
+    if (kind === 'vcard') {
+      var name = trimValue(src.name, 120);
+      var lines = ['BEGIN:VCARD', 'VERSION:3.0', 'N:' + name, 'FN:' + name];
+      var org = trimValue(src.org, 120), title = trimValue(src.title, 120);
+      var phone = trimValue(src.phone, 80), email = trimValue(src.email, 160), url = trimValue(src.url, 300);
+      if (org) lines.push('ORG:' + org);
+      if (title) lines.push('TITLE:' + title);
+      if (phone) lines.push('TEL:' + phone);
+      if (email) lines.push('EMAIL:' + email);
+      if (url) lines.push('URL:' + url);
+      lines.push('END:VCARD');
+      return lines.join('\n');
+    }
+    if (kind === 'email') {
+      var query = [];
+      var subject = trimValue(src.subject, 200), body = trimValue(src.body, 500);
+      if (subject) query.push('subject=' + encodeURIComponent(subject));
+      if (body) query.push('body=' + encodeURIComponent(body));
+      return 'mailto:' + trimValue(src.to, 160) + (query.length ? '?' + query.join('&') : '');
+    }
+    if (kind === 'sms') return 'SMSTO:' + trimValue(src.phone, 80) + ':' + trimValue(src.message, 300);
+    return 'tel:' + trimValue(src.phone, 80);
+  }
+
+  /** Reads preset fields back from a saved payload for editing. */
+  function parsePreset(text) {
+    var value = String(text == null ? '' : text);
+    var type = detectPreset(value);
+    var out = { type: type, text: value };
+    if (type === 'wifi') {
+      var fields = { security: 'WPA', hidden: false };
+      splitUnescaped(value.slice(5), ';').forEach(function (part) {
+        if (!part) return;
+        var pair = splitFirstUnescaped(part, ':');
+        if (!pair) return;
+        var key = pair[0].toUpperCase(), val = wifiUnescape(pair[1]);
+        if (key === 'T') fields.security = val.toLowerCase() === 'nopass' ? 'nopass' : val.toUpperCase() === 'WEP' ? 'WEP' : 'WPA';
+        else if (key === 'S') fields.ssid = val;
+        else if (key === 'P') fields.password = val;
+        else if (key === 'H') fields.hidden = /^(true|1)$/i.test(val);
+      });
+      return Object.assign(out, fields);
+    }
+    if (type === 'vcard') {
+      var v = {};
+      value.split(/\r?\n/).forEach(function (line) {
+        var at = line.indexOf(':');
+        if (at < 1) return;
+        var key = line.slice(0, at).toUpperCase(), val = line.slice(at + 1);
+        if (key === 'FN' || key === 'N') v.name = val;
+        else if (key === 'ORG') v.org = val;
+        else if (key === 'TITLE') v.title = val;
+        else if (key === 'TEL') v.phone = val;
+        else if (key === 'EMAIL') v.email = val;
+        else if (key === 'URL') v.url = val;
+      });
+      return Object.assign(out, v);
+    }
+    if (type === 'email') {
+      var rest = value.slice(7);
+      var q = rest.indexOf('?');
+      var address = q < 0 ? rest : rest.slice(0, q);
+      var decodedAddress = address;
+      try { decodedAddress = decodeURIComponent(address); } catch (e) { decodedAddress = address; }
+      var email = { to: decodedAddress };
+      if (q >= 0) {
+        rest.slice(q + 1).split('&').forEach(function (pair) {
+          var at = pair.indexOf('=');
+          if (at < 0) return;
+          var key = pair.slice(0, at), raw = pair.slice(at + 1);
+          var val = '';
+          try { val = decodeURIComponent(raw); } catch (e) { val = raw; }
+          if (key === 'subject') email.subject = val;
+          else if (key === 'body') email.body = val;
+        });
+      }
+      return Object.assign(out, email);
+    }
+    if (type === 'sms') {
+      var sms = value.slice(6);
+      var split = sms.indexOf(':');
+      return Object.assign(out, split < 0 ? { phone: sms, message: '' }
+        : { phone: sms.slice(0, split), message: sms.slice(split + 1) });
+    }
+    if (type === 'phone') return Object.assign(out, { phone: value.slice(4) });
+    return out;
+  }
+
   AuroraDocs.registerPlugin({
     name: 'qr-code',
     displayName: 'QR code',
@@ -41664,8 +45932,10 @@
         if (!level && img) level = img.getAttribute('data-ad-qr-level');
         var cap = fig.querySelector('figcaption');
         var width = img ? parseInt(img.getAttribute('width'), 10) : 220;
+        var raw = D.text(text);
         return {
-          text: D.text(text),
+          text: raw,
+          type: detectPreset(raw),
           level: normaliseLevel(level),
           caption: cap ? D.text(cap.textContent) : '',
           size: isFinite(width) && width > 0 ? width : 220
@@ -41701,6 +45971,11 @@
         var data = kit.input('text', initial ? initial.text : picked,
           { 'aria-label': t('qrData'), placeholder: 'https://…' });
         var caption = kit.input('text', initial ? initial.caption : '', { 'aria-label': t('qrCaption') });
+        var preset = initial ? parsePreset(initial.text) : { type: detectPreset(picked), text: picked };
+        var kind = kit.select([
+          ['text', t('qrLinkText')], ['wifi', t('qrWifi')], ['vcard', t('qrVcard')],
+          ['email', t('qrEmail')], ['sms', t('qrSms')], ['phone', t('qrPhone')]
+        ], { 'aria-label': t('qrKind') }, preset.type || 'text');
         var level = kit.select([
           ['L', t('qrLevelLow')], ['M', t('qrLevelMedium')],
           ['Q', t('qrLevelQuartile')], ['H', t('qrLevelHigh')]
@@ -41717,21 +45992,110 @@
           hint.textContent = t('qrDataHint', { bytes: maxBytesFor(level.value) });
         }
         level.addEventListener('change', updateHint);
-        api.body.appendChild(kit.field(t('qrData'), data));
-        api.body.appendChild(hint);
+
+        var groups = {};
+        function group(name) {
+          var el = document.createElement('div');
+          el.className = 'ad-qr-fields ad-qr-fields-' + name;
+          groups[name] = el;
+          return el;
+        }
+        var textGroup = group('text');
+        textGroup.appendChild(kit.field(t('qrData'), data));
+        textGroup.appendChild(hint);
+        api.body.appendChild(kit.field(t('qrKind'), kind));
+        api.body.appendChild(textGroup);
+
+        var wifiFields = {
+          ssid: kit.input('text', preset.ssid || '', { 'aria-label': t('qrWifiSsid') }),
+          password: kit.input('text', preset.password || '', { 'aria-label': t('qrWifiPassword') }),
+          security: kit.select([['WPA', t('qrWifiWpa')], ['WEP', t('qrWifiWep')], ['nopass', t('qrWifiNone')]],
+            { 'aria-label': t('qrWifiSecurity') }, preset.security || 'WPA')
+        };
+        var wifiHidden = kit.checkbox(t('qrWifiHidden'), !!preset.hidden);
+        var wifiGroup = group('wifi');
+        wifiGroup.appendChild(kit.field(t('qrWifiSsid'), wifiFields.ssid));
+        wifiGroup.appendChild(kit.field(t('qrWifiPassword'), wifiFields.password));
+        wifiGroup.appendChild(kit.field(t('qrWifiSecurity'), wifiFields.security));
+        wifiGroup.appendChild(wifiHidden.el);
+        api.body.appendChild(wifiGroup);
+
+        var vcardFields = {};
+        var vcardGroup = group('vcard');
+        [['name', 'qrVcardName'], ['org', 'qrVcardOrg'], ['title', 'qrVcardTitle'],
+          ['phone', 'qrVcardPhone'], ['email', 'qrVcardEmail'], ['url', 'qrVcardUrl']].forEach(function (def) {
+          vcardFields[def[0]] = kit.input('text', preset[def[0]] || '', { 'aria-label': t(def[1]) });
+          vcardGroup.appendChild(kit.field(t(def[1]), vcardFields[def[0]]));
+        });
+        api.body.appendChild(vcardGroup);
+
+        var emailFields = {
+          to: kit.input('text', preset.to || '', { 'aria-label': t('qrEmailTo') }),
+          subject: kit.input('text', preset.subject || '', { 'aria-label': t('qrEmailSubject') }),
+          body: kit.input('text', preset.body || '', { 'aria-label': t('qrEmailBody') })
+        };
+        var emailGroup = group('email');
+        emailGroup.appendChild(kit.field(t('qrEmailTo'), emailFields.to));
+        emailGroup.appendChild(kit.field(t('qrEmailSubject'), emailFields.subject));
+        emailGroup.appendChild(kit.field(t('qrEmailBody'), emailFields.body));
+        api.body.appendChild(emailGroup);
+
+        var smsFields = {
+          phone: kit.input('text', preset.phone || '', { 'aria-label': t('qrSmsPhone') }),
+          message: kit.input('text', preset.message || '', { 'aria-label': t('qrSmsMessage') })
+        };
+        var smsGroup = group('sms');
+        smsGroup.appendChild(kit.field(t('qrSmsPhone'), smsFields.phone));
+        smsGroup.appendChild(kit.field(t('qrSmsMessage'), smsFields.message));
+        api.body.appendChild(smsGroup);
+
+        var phoneFields = {
+          phone: kit.input('text', preset.phone || '', { 'aria-label': t('qrPhoneNumber') })
+        };
+        var phoneGroup = group('phone');
+        phoneGroup.appendChild(kit.field(t('qrPhoneNumber'), phoneFields.phone));
+        api.body.appendChild(phoneGroup);
+        var fieldMaps = { wifi: wifiFields, vcard: vcardFields, email: emailFields, sms: smsFields, phone: phoneFields };
+
+        function syncGroups() {
+          Object.keys(groups).forEach(function (name) { groups[name].hidden = name !== kind.value; });
+        }
+        kind.addEventListener('change', syncGroups);
+        syncGroups();
+
+        function focusField() {
+          if (kind.value === 'text') { kit.focus(data); return; }
+          var first = groups[kind.value].querySelector('input, select, textarea');
+          if (first) first.focus();
+        }
+
         api.body.appendChild(kit.field(t('qrLevel'), level));
         api.body.appendChild(kit.field(t('qrCaption'), caption));
         api.body.appendChild(kit.field(t('qrSize'), size));
         kit.foot(api, oldFigure ? t('qrUpdate') : t('qrInsert'), function () {
-          var value = data.value.trim();
-          if (!value) { ed.notify(t('qrEmpty'), 'error'); data.focus(); return; }
+          var chosenType = kind.value;
+          var values = {};
+          if (chosenType === 'text') {
+            values.text = data.value;
+          } else {
+            Object.keys(fieldMaps[chosenType]).forEach(function (key) { values[key] = fieldMaps[chosenType][key].value; });
+            if (chosenType === 'wifi') values.hidden = wifiHidden.input.checked;
+          }
+          var problem = presetProblem(chosenType, values);
+          if (problem) {
+            ed.notify(t(problem.message), 'error');
+            var target = problem.field === 'data' ? data : fieldMaps[chosenType] && fieldMaps[chosenType][problem.field];
+            if (target && target.focus) target.focus(); else focusField();
+            return;
+          }
+          var value = encodePreset(chosenType, values);
           var bytes = utf8(value);
           var nonAscii = false;
           for (var i = 0; i < bytes.length; i++) if (bytes[i] > 127) { nonAscii = true; break; }
           var chosen = normaliseLevel(level.value);
           if (bytes.length > maxLengthFor(chosen, nonAscii)) {
             ed.notify(t('qrTooLong'), 'error');
-            data.focus();
+            focusField();
             return;
           }
           api.close();
@@ -41741,7 +46105,7 @@
           var replaced = oldFigure ? replaceFigure(oldFigure, figure) : null;
           if (!replaced) insert(value, { caption: caption.value, size: Number(size.value), level: chosen });
         });
-        kit.focus(data);
+        focusField();
       });
 
       D.dblclick(ed, '.ad-qr', edit);
@@ -41760,6 +46124,8 @@
         dataUrl: dataUrl,
         insert: insert,
         edit: edit,
+        encodePreset: encodePreset,
+        parsePreset: parsePreset,
         maxBytes: MAX_BYTES,
         maxBytesFor: maxBytesFor
       };
@@ -41772,26 +46138,29 @@
 /* Plugin: timeline. Inserts a vertical timeline from a list of dated events.
  *
  * Saved markup:
- *   <ol class="ad-timeline" style="list-style:none;margin:16px 0;padding:8px;border:1px solid #d0d5dd;background-color:#fff;">
- *     <li class="ad-timeline-heading" style="list-style:none;margin:0;padding:0;">
- *       <h3 class="ad-timeline-title" style="…">Title</h3>
+ *   <ol class="ad-timeline">
+ *     <li class="ad-timeline-heading">
+ *       <h3 class="ad-timeline-title">Title</h3>
  *     </li>
- *     <li class="ad-timeline-item" style="list-style:none;display:block;margin:8px;padding:10px 12px;border:1px solid #e3e6ea;background-color:#ffffff;">
- *       <p class="ad-timeline-date" style="…">2024</p>
- *       <p class="ad-timeline-event-title" style="…">Event title</p>
- *       <p style="…">Description</p>
+ *     <li class="ad-timeline-item">
+ *       <p class="ad-timeline-date">2024</p>
+ *       <p class="ad-timeline-event-title">Event title</p>
+ *       <p class="ad-timeline-text">Description</p>
  *     </li>
  *   </ol>
  *
- * Styles are inline and use only declarations the sanitiser keeps, so the timeline stands alone
- * in saved HTML and in email output. The ordered list gives the events real list structure.
+ * Styles come from classes: css/auroradocs.css carries the editor copy scoped to .aurora-editable,
+ * and plugins/timeline/aurora-timeline.css is the copy a published page loads. The ordered list
+ * gives the events real list structure.
  *
- * Options: none.
+ * Options: none. A variant ('vertical', 'horizontal' or 'milestone') can be set per timeline in the
+ * dialog or in insert() options. Each event may carry a safe link (http, https, mailto, tel or a
+ * relative path) as a fourth line field or as { link } in the API.
  *
  * Public API (editor.getPlugin('timeline')):
- *   parse(text)          "Date | Title | Description" lines as event objects
- *   insert(events, opts?) inserts a timeline; events is an array of { date, title, body } or
- *                        strings in that line format; opts: { heading, sort }; returns the element
+ *   parse(text)          "Date | Title | Description | Link" lines as event objects
+ *   insert(events, opts?) inserts a timeline; events is an array of { date, title, body, link }
+ *                        or strings in that line format; opts: { heading, sort, variant }
  *   edit(target?)        opens an existing .ad-timeline in the dialog; the one at the caret by default
  */
 (function (AuroraDocs) {
@@ -41817,7 +46186,12 @@
       timelineEmpty: 'Enter at least one event.',
       timelineNotFound: 'There is no timeline here to edit.',
       timelineSample: '2024 | Milestone | The first release.',
-      timelineSampleTwo: '2025 | Next step | The second release.'
+      timelineSampleTwo: '2025 | Next step | The second release.',
+      timelineVariant: 'Timeline style',
+      timelineVertical: 'Vertical',
+      timelineHorizontal: 'Horizontal',
+      timelineMilestone: 'Milestone',
+      timelineLinkHint: 'Optional fourth field: an http(s), mailto, tel or relative address.'
     },
     de: {
       timeline: 'Zeitleiste',
@@ -41835,16 +46209,42 @@
       timelineEmpty: 'Bitte mindestens ein Ereignis eingeben.',
       timelineNotFound: 'Hier gibt es keine Zeitleiste zum Bearbeiten.',
       timelineSample: '2024 | Meilenstein | Die erste Version.',
-      timelineSampleTwo: '2025 | Nächster Schritt | Die zweite Version.'
+      timelineSampleTwo: '2025 | Nächster Schritt | Die zweite Version.',
+      timelineVariant: 'Zeitleistenstil',
+      timelineVertical: 'Vertikal',
+      timelineHorizontal: 'Horizontal',
+      timelineMilestone: 'Meilenstein',
+      timelineLinkHint: 'Optionales viertes Feld: eine http(s)-, mailto-, tel- oder relative Adresse.'
     }
   };
 
+  /** Keeps only safe event links: http(s), mailto, tel, a root/relative path or a local file. */
+  function safeLink(value) {
+    var s = D.trim(value);
+    if (!s || s.length > 500 || /[\u0000-\u001F\u007F\s"'<>]/.test(s)) return '';
+    if (/^(https?:|mailto:|tel:)/i.test(s)) return s;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(s) || /^\/\//.test(s)) return '';
+    if (/^(?:\/|\.{1,2}\/|#)/.test(s)) return s;
+    if (/^[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~-]+)*\.(?:html?|xhtml|php|pdf|png|jpe?g|gif|webp|svg|txt|md)$/i.test(s)) return s;
+    return '';
+  }
+
   function parseLine(line) {
     var parts = D.text(line).split('|').map(function (p) {
-      return D.clean(p, 300) || '';
+      return D.clean(p, 500) || '';
     });
     if (!D.trim(parts.join(''))) return null;
-    return { date: parts[0] || '', title: parts[1] || '', body: parts.slice(2).join(' | ') };
+    var link = '';
+    if (parts.length >= 4) {
+      var candidate = safeLink(parts[parts.length - 1]);
+      if (candidate) {
+        link = candidate;
+        parts = parts.slice(0, -1);
+      }
+    }
+    var event = { date: parts[0] || '', title: parts[1] || '', body: parts.slice(2).join(' | ') };
+    if (link) event.link = link;
+    return event;
   }
 
   function parse(text) {
@@ -41873,6 +46273,10 @@
       var row = typeof item === 'string' ? parseLine(item) : item && typeof item === 'object'
         ? { date: D.clean(item.date, 80), title: D.clean(item.title, 200), body: D.trim(item.body).slice(0, 2000) }
         : null;
+      if (row && typeof item === 'object' && item.link) {
+        var link = safeLink(item.link);
+        if (link) row.link = link;
+      }
       if (row && (row.date || row.title || row.body)) out.push(row);
     });
     return out;
@@ -41907,10 +46311,9 @@
     }).map(function (entry) { return entry.item; });
   }
 
-  function textParagraph(className, style, value) {
+  function textParagraph(className, value) {
     var p = document.createElement('p');
     if (className) p.className = className;
-    p.setAttribute('style', style);
     p.textContent = value;
     return p;
   }
@@ -41923,10 +46326,11 @@
         .map(function (line) { return D.trim(line); })
         .filter(function (line) { return !!line; });
       if (!bodyLines.length) {
-        lines.push(parts.join(' | ').replace(/\s+\|\s*$/, ''));
+        lines.push(event.link ? parts.join(' | ') + ' |  | ' + event.link
+          : parts.join(' | ').replace(/\s+\|\s*$/, ''));
         return;
       }
-      lines.push(parts.join(' | ') + ' | ' + bodyLines[0]);
+      lines.push(parts.join(' | ') + ' | ' + bodyLines[0] + (event.link ? ' | ' + event.link : ''));
       for (var i = 1; i < bodyLines.length; i++) lines.push('| ' + bodyLines[i]);
     });
     return lines.join('\n');
@@ -41941,19 +46345,22 @@
       var t = ed.t.bind(ed);
       var kit = D;
 
+      function variantOf(value) {
+        return value === 'horizontal' || value === 'milestone' ? value : 'vertical';
+      }
+
       function build(events, options) {
         var opts = options && typeof options === 'object' ? options : {};
+        var variant = variantOf(opts.variant);
         var box = document.createElement('ol');
         box.classList.add('ad-timeline');
-        box.setAttribute('style', 'list-style:none;margin:16px 0;padding:8px;border:1px solid #d0d5dd;background-color:#fff;');
+        if (variant !== 'vertical') box.classList.add('ad-timeline-' + variant);
         var heading = D.clean(opts.heading, 120);
         if (heading) {
           var headItem = document.createElement('li');
           headItem.className = 'ad-timeline-heading';
-          headItem.setAttribute('style', 'list-style:none;margin:0;padding:0;');
           var h = document.createElement('h3');
           h.className = 'ad-timeline-title';
-          h.setAttribute('style', 'margin:0 0 8px;padding:0 6px;font-size:18px;');
           h.textContent = heading;
           headItem.appendChild(h);
           box.appendChild(headItem);
@@ -41962,18 +46369,34 @@
           var event = events[i];
           var item = document.createElement('li');
           item.className = 'ad-timeline-item';
-          item.setAttribute('style', 'list-style:none;display:block;margin:8px;padding:10px 12px;border:1px solid #e3e6ea;background-color:#ffffff;');
+          if (variant === 'milestone') {
+            var marker = document.createElement('span');
+            marker.className = 'ad-timeline-marker';
+            marker.setAttribute('aria-hidden', 'true');
+            item.appendChild(marker);
+          }
           if (event.date) {
-            item.appendChild(textParagraph('ad-timeline-date',
-              'margin:0 0 3px;font-size:13px;font-weight:700;color:#4f46e5;', event.date));
+            item.appendChild(textParagraph('ad-timeline-date', event.date));
           }
           if (event.title) {
-            item.appendChild(textParagraph('ad-timeline-event-title',
-              'margin:0 0 3px;font-weight:700;', event.title));
+            var link = safeLink(event.link);
+            if (link) {
+              var anchor = document.createElement('a');
+              anchor.className = 'ad-timeline-event-title ad-timeline-link';
+              anchor.setAttribute('href', link);
+              if (/^https?:/i.test(link)) {
+                anchor.setAttribute('target', '_blank');
+                anchor.setAttribute('rel', 'noopener noreferrer');
+              }
+              anchor.textContent = event.title;
+              item.appendChild(anchor);
+            } else {
+              item.appendChild(textParagraph('ad-timeline-event-title', event.title));
+            }
           }
           D.lines(event.body).forEach(function (line) {
             var value = D.trim(line);
-            if (value) item.appendChild(textParagraph('', 'margin:0 0 3px;', value));
+            if (value) item.appendChild(textParagraph('ad-timeline-text', value));
           });
           box.appendChild(item);
         }
@@ -42012,14 +46435,22 @@
               if (value) lines.push(value);
             });
           }
-          list.push({
+          var linkEl = item.querySelector('a.ad-timeline-link');
+          var event = {
             date: dateEl ? D.trim(dateEl.textContent) : '',
             title: titleEl ? D.trim(titleEl.textContent) : '',
             body: lines.join('\n')
-          });
+          };
+          if (linkEl) {
+            var href = safeLink(linkEl.getAttribute('href'));
+            if (href) event.link = href;
+          }
+          list.push(event);
         });
         return {
           heading: headingEl ? D.trim(headingEl.textContent) : '',
+          variant: box.classList.contains('ad-timeline-horizontal') ? 'horizontal'
+            : box.classList.contains('ad-timeline-milestone') ? 'milestone' : 'vertical',
           events: list
         };
       }
@@ -42065,16 +46496,21 @@
         events.value = initial
           ? eventsText(initial.events)
           : t('timelineSample') + '\n' + t('timelineSampleTwo');
-        var hint = kit.hint(t('timelineEventsHint'));
+        var variant = kit.select([
+          ['vertical', t('timelineVertical')], ['horizontal', t('timelineHorizontal')],
+          ['milestone', t('timelineMilestone')]
+        ], { 'aria-label': t('timelineVariant') }, initial ? initial.variant : 'vertical');
+        var hint = kit.hint(t('timelineEventsHint') + ' ' + t('timelineLinkHint'));
         var sortBox = kit.checkbox(t('timelineSort'), false);
         api.body.appendChild(kit.field(t('timelineHeading'), heading));
+        api.body.appendChild(kit.field(t('timelineVariant'), variant));
         api.body.appendChild(kit.field(t('timelineEvents'), events));
         api.body.appendChild(hint);
         api.body.appendChild(sortBox.el);
         kit.foot(api, target ? t('timelineUpdate') : t('timelineInsert'), function () {
           var list = parse(events.value);
           if (!list.length) { ed.notify(t('timelineEmpty'), 'error'); events.focus(); return; }
-          var options = { heading: heading.value, sort: sortBox.input.checked };
+          var options = { heading: heading.value, sort: sortBox.input.checked, variant: variant.value };
           if (options.sort) list = sortByDate(list);
           api.close();
           if (target && timelineAt(target) === target) replace(target, list, options);
@@ -44290,6 +48726,8 @@
  *   insert(data, opts)      inserts at the caret in one undo step; returns the table or null
  *   importText(text, opts)  parse and insert; returns the table or null
  *   toCSV(target?)          CSV text for any existing table in the editor, or ''
+ *   filterRows(data, query) returns parsed data with rows that match the query
+ *   sortRows(data, column, direction) returns parsed data sorted by a column index
  *   flatten(target?)        explicitly replaces a table with a plain .ad-data-table built from
  *                           its text, caption and header; one undo step; returns it or null
  *   edit(target?)           opens an existing .ad-data-table for editing, or opens the safe
@@ -44313,6 +48751,14 @@
       dataTableFileLabel: 'Choose a CSV or JSON file',
       dataTableCaption: 'Caption (optional)',
       dataTableHeader: 'First row is a header',
+      dataTableFilter: 'Filter rows',
+      dataTableFilterPlaceholder: 'Show rows containing…',
+      dataTableSort: 'Sort rows by',
+      dataTableSortNone: 'Original order',
+      dataTableSortAsc: 'Ascending',
+      dataTableSortDesc: 'Descending',
+      dataTableColumn: 'Column {n}',
+      dataTableReplace: 'Replace the table at the caret',
       dataTableInsert: 'Insert table',
       dataTableUpdate: 'Save table',
       dataTableInserted: 'Data table inserted',
@@ -44338,6 +48784,14 @@
       dataTableFileLabel: 'CSV- oder JSON-Datei wählen',
       dataTableCaption: 'Beschriftung (optional)',
       dataTableHeader: 'Erste Zeile ist eine Kopfzeile',
+      dataTableFilter: 'Zeilen filtern',
+      dataTableFilterPlaceholder: 'Zeilen mit … anzeigen',
+      dataTableSort: 'Zeilen sortieren nach',
+      dataTableSortNone: 'Ursprüngliche Reihenfolge',
+      dataTableSortAsc: 'Aufsteigend',
+      dataTableSortDesc: 'Absteigend',
+      dataTableColumn: 'Spalte {n}',
+      dataTableReplace: 'Tabelle am Cursor ersetzen',
       dataTableInsert: 'Tabelle einfügen',
       dataTableUpdate: 'Tabelle speichern',
       dataTableInserted: 'Datentabelle eingefügt',
@@ -44544,6 +48998,47 @@
         if (result && result.code === 'empty') return t('dataTableEmpty');
         if (result && result.code === 'tooMany') return fill(t('dataTableTooMany'), defaults.maxRows, defaults.maxColumns);
         return t('dataTableInvalid');
+      }
+
+      function cloneData(data) {
+        if (!data || data.error) return data;
+        return {
+          columns: data.columns.slice(),
+          rows: data.rows.map(function (row) { return row.slice(); }),
+          header: data.header
+        };
+      }
+
+      /** Keeps rows that contain the query in any cell, ignoring case. */
+      function filterRows(data, query) {
+        var out = cloneData(data);
+        if (!out || out.error) return out;
+        var needle = String(query == null ? '' : query).trim().toLowerCase();
+        if (!needle) return out;
+        out.rows = out.rows.filter(function (row) {
+          return row.some(function (cell) { return String(cell).toLowerCase().indexOf(needle) >= 0; });
+        });
+        return out;
+      }
+
+      /** Sorts rows by one column index, numerically when both cells are numbers. */
+      function sortRows(data, column, direction) {
+        var out = cloneData(data);
+        if (!out || out.error) return out;
+        var col = Math.floor(Number(column));
+        if (!isFinite(col) || col < 0 || col >= out.columns.length) return out;
+        var sign = String(direction).toLowerCase() === 'desc' ? -1 : 1;
+        out.rows = out.rows.map(function (row, index) { return { row: row, index: index }; })
+          .sort(function (a, b) {
+            var av = a.row[col] == null ? '' : String(a.row[col]);
+            var bv = b.row[col] == null ? '' : String(b.row[col]);
+            var an = av.trim() === '' ? NaN : Number(av.replace(/\s/g, '').replace(',', '.'));
+            var bn = bv.trim() === '' ? NaN : Number(bv.replace(/\s/g, '').replace(',', '.'));
+            var order = !isNaN(an) && !isNaN(bn)
+              ? an - bn : av.localeCompare(bv, undefined, { numeric: true, sensitivity: 'base' });
+            return (order * sign) || (a.index - b.index);
+          }).map(function (entry) { return entry.row; });
+        return out;
       }
 
       function build(data, opts) {
@@ -44887,10 +49382,42 @@
         error.hidden = true;
         var caption = kit.input('text', initial ? initial.caption : '', { placeholder: t('dataTableCaption') });
         var header = kit.checkbox(t('dataTableHeader'), initial ? initial.header : defaults.header);
+        var filter = kit.input('search', '', { placeholder: t('dataTableFilterPlaceholder'), 'aria-label': t('dataTableFilter') });
+        var sortColumn = kit.select([['', t('dataTableSortNone')]], { 'aria-label': t('dataTableSort') }, '');
+        var sortDir = kit.select([['asc', t('dataTableSortAsc')], ['desc', t('dataTableSortDesc')]],
+          { 'aria-label': t('dataTableSort') }, 'asc');
+        var replaceTarget = !editing ? AuroraDocs.dialog.atCaret(ed, 'table') : null;
+        var replaceBox = replaceTarget ? kit.checkbox(t('dataTableReplace'), false) : null;
 
         function parseCurrent() {
           return parse(paste.value, { header: header.input.checked, delimiter: defaults.delimiter,
             maxRows: defaults.maxRows, maxColumns: defaults.maxColumns, maxCellLength: defaults.maxCellLength });
+        }
+
+        function applyControls(parsed) {
+          var out = filterRows(parsed, filter.value);
+          if (sortColumn.value !== '') out = sortRows(out, Number(sortColumn.value), sortDir.value);
+          return out;
+        }
+
+        function refreshSortOptions() {
+          var parsed = parseCurrent();
+          var previous = sortColumn.value;
+          while (sortColumn.firstChild) sortColumn.removeChild(sortColumn.firstChild);
+          var none = document.createElement('option');
+          none.value = '';
+          none.textContent = t('dataTableSortNone');
+          sortColumn.appendChild(none);
+          if (!parsed.error) {
+            for (var c = 0; c < parsed.columns.length; c++) {
+              var opt = document.createElement('option');
+              opt.value = String(c);
+              opt.textContent = parsed.columns[c] || t('dataTableColumn', { n: c + 1 });
+              sortColumn.appendChild(opt);
+            }
+          }
+          var count = Array.isArray(parsed.columns) ? parsed.columns.length : 0;
+          sortColumn.value = previous && Number(previous) < count ? previous : '';
         }
 
         function clearError() {
@@ -44913,6 +49440,10 @@
         dlg.body.appendChild(error);
         dlg.body.appendChild(kit.field(t('dataTableCaption'), caption));
         dlg.body.appendChild(header.el);
+        dlg.body.appendChild(kit.field(t('dataTableFilter'), filter));
+        dlg.body.appendChild(kit.field(t('dataTableSort'), sortColumn));
+        dlg.body.appendChild(kit.field(t('dataTableSort'), sortDir));
+        if (replaceBox) dlg.body.appendChild(replaceBox.el);
 
         file.addEventListener('change', function () {
           var chosen = file.files && file.files[0];
@@ -44920,12 +49451,14 @@
           kit.readTextFile(chosen).then(function (text) {
             paste.value = String(text || '');
             clearError();
+            refreshSortOptions();
             kit.focus(paste);
           }, function () {
             showError(t('dataTableFileFailed'));
           });
         });
-        paste.addEventListener('input', clearError);
+        paste.addEventListener('input', function () { clearError(); refreshSortOptions(); });
+        header.input.addEventListener('change', refreshSortOptions);
 
         kit.foot(dlg, editing ? t('dataTableUpdate') : t('dataTableInsert'), function () {
           if (!paste.value.trim()) {
@@ -44939,6 +49472,7 @@
             kit.focus(paste);
             return;
           }
+          parsed = applyControls(parsed);
           var options = { caption: caption.value, header: header.input.checked };
           var table = build(parsed, options);
           if (!table) {
@@ -44947,8 +49481,9 @@
             return;
           }
           dlg.close();
-          place(table, editing);
+          place(table, editing || (replaceBox && replaceBox.input.checked ? replaceTarget : null));
         });
+        refreshSortOptions();
         kit.focus(paste);
       });
 
@@ -44975,6 +49510,8 @@
         insert: insert,
         importText: importText,
         toCSV: toCSV,
+        filterRows: filterRows,
+        sortRows: sortRows,
         flatten: flatten,
         edit: edit,
         open: function () { ed.openModal('data-table', { title: 'dataTableTitle' }); }
@@ -45054,6 +49591,8 @@
       annotateNeedAlt: 'Enter alternative text for the image.',
       annotateNeedLabels: 'Add at least one label as x,y,text.',
       annotateBadImage: 'This image could not be loaded.',
+      annotateLegend: 'Callout legend',
+      annotateLegendLink: 'Callout %1: %2',
       annotateNotFound: 'There is no annotated image here to edit.'
     },
     de: {
@@ -45082,6 +49621,8 @@
       annotateNeedAlt: 'Bitte Alternativtext für das Bild eingeben.',
       annotateNeedLabels: 'Bitte mindestens eine Beschriftung als x,y,Text eingeben.',
       annotateBadImage: 'Dieses Bild konnte nicht geladen werden.',
+      annotateLegend: 'Legende der Beschriftungen',
+      annotateLegendLink: 'Beschriftung %1: %2',
       annotateNotFound: 'Hier gibt es kein beschriftetes Bild zum Bearbeiten.'
     }
   };
@@ -45183,12 +49724,21 @@
     ctx.fillText(String(number), cx, cy);
   }
 
-  function createFigure(src, alt, caption, labels, dataUrl, width, height) {
+  function uniqueFigureId() {
+    var n = 1;
+    while (document.getElementById('ad-annotate-' + n)) n++;
+    return 'ad-annotate-' + n;
+  }
+
+  function createFigure(src, alt, caption, labels, dataUrl, width, height, t) {
     var figure = document.createElement('figure');
     figure.className = 'ad-annotate';
+    var figureId = uniqueFigureId();
+    figure.id = figureId;
     figure.setAttribute('style', 'margin:12px 0;');
     var img = document.createElement('img');
     img.className = 'ad-annotate-img';
+    img.id = figureId + '-img';
     img.setAttribute('src', dataUrl);
     img.setAttribute('alt', alt);
     img.setAttribute('width', String(width));
@@ -45209,18 +49759,32 @@
     geometry.setAttribute('style', 'display:none;');
     geometry.textContent = labels.map(function (label) { return label.x + ',' + label.y; }).join('\n');
     figcap.appendChild(geometry);
+    var described = [];
     var cap = document.createElement('span');
     cap.className = 'ad-annotate-caption';
     cap.textContent = caption;
+    if (caption) {
+      cap.id = figureId + '-caption';
+      described.push(cap.id);
+    }
     figcap.appendChild(cap);
     var list = document.createElement('ol');
     list.className = 'ad-annotate-labels';
-    labels.forEach(function (label) {
+    list.id = figureId + '-legend';
+    list.setAttribute('aria-label', t('annotateLegend'));
+    described.push(list.id);
+    labels.forEach(function (label, i) {
       var li = document.createElement('li');
-      li.textContent = label.text;
+      var link = document.createElement('a');
+      link.href = '#' + img.id;
+      link.textContent = label.text;
+      link.setAttribute('aria-label', t('annotateLegendLink')
+        .replace('%1', String(i + 1)).replace('%2', label.text));
+      li.appendChild(link);
       list.appendChild(li);
     });
     figcap.appendChild(list);
+    img.setAttribute('aria-describedby', described.join(' '));
     figure.appendChild(figcap);
     return figure;
   }
@@ -45323,7 +49887,7 @@
             ed.notify(t('annotateBadImage'), 'error');
             return null;
           }
-          return createFigure(src, alt, caption, labels, dataUrl, width, height);
+          return createFigure(src, alt, caption, labels, dataUrl, width, height, t);
         });
       }
 
@@ -47151,7 +51715,7 @@
           var elements = chosen.elements ? localiseElements(clone(chosen.elements), t) : defaultElements(t);
           var checked = normaliseConfig(Object.assign({}, captureState(), {
             submitLabel: chosen.submitLabelKey ? t(chosen.submitLabelKey) : chosen.submitLabel,
-            elements: elements
+            steps: [], elements: elements
           }), settings.defaultAction, settings);
           if (!checked.ok) { error.textContent = t(checked.error, checked.vars); error.hidden = false; return; }
           state = checked.value;
@@ -47208,6 +51772,49 @@
       body.appendChild(make('h4', { class: 'ad-form-elements-title', text: t('formsElements') }));
       body.appendChild(list);
 
+      var stepsTitle = make('h4', { class: 'ad-form-elements-title', text: t('formsSteps') });
+      var stepsList = make('div', { class: 'ad-form-steps' });
+      var addStep = make('button', { type: 'button', class: 'aurora-btn', 'data-forms-action': 'add-step', text: t('formsAddStep') });
+      body.appendChild(stepsTitle);
+      body.appendChild(stepsList);
+      body.appendChild(addStep);
+
+      function drawSteps() {
+        stepsList.textContent = '';
+        state.steps.forEach(function (step, index) {
+          var row = make('div', { class: 'ad-form-step-row' });
+          var title = make('input', { type: 'text', class: 'ad-form-input', maxlength: '80',
+            value: step.title || t('formsStepDefault', { n: index + 1 }),
+            placeholder: t('formsStepPlaceholder'), 'aria-label': t('formsStepTitle') + ' ' + (index + 1) });
+          title.addEventListener('input', function () { step.title = title.value.slice(0, 80); });
+          var remove = make('button', { type: 'button', class: 'aurora-btn ad-form-icon', text: '×',
+            title: t('formsStepRemove'), 'aria-label': t('formsStepRemove') + ' ' + (index + 1) });
+          remove.addEventListener('click', function () {
+            state.steps.splice(index, 1);
+            state.elements.forEach(function (item) {
+              if (item.stepIndex === undefined) return;
+              var at = parseInt(item.stepIndex, 10) || 0;
+              if (at === index) item.stepIndex = 0;
+              else if (at > index) item.stepIndex = at - 1;
+              if (item.stepIndex >= state.steps.length) item.stepIndex = Math.max(0, state.steps.length - 1);
+              if (!state.steps.length) delete item.stepIndex;
+            });
+            draw();
+          });
+          row.appendChild(title);
+          row.appendChild(remove);
+          stepsList.appendChild(row);
+        });
+        if (!state.steps.length) {
+          stepsList.appendChild(make('p', { class: 'aurora-hint', text: t('formsStepNone') }));
+        }
+      }
+      addStep.addEventListener('click', function () {
+        if (state.steps.length >= 12) return;
+        state.steps.push({ title: t('formsStepDefault', { n: state.steps.length + 1 }) });
+        draw();
+      });
+
       var addType = make('select', { class: 'ad-form-input', 'data-forms-field': 'add-type', 'aria-label': t('formsAddType') });
       allowed.forEach(function (choice) {
         addType.appendChild(make('option', { value: choice.type, text: t(choice.label) }));
@@ -47244,6 +51851,7 @@
       }
 
       function draw() {
+        drawSteps();
         list.textContent = '';
         if (!state.elements.length) {
           list.appendChild(make('p', { class: 'aurora-hint', text: t('formsNoElements') }));
@@ -47285,6 +51893,7 @@
             var copy = clone(item);
             copy.name = '';
             copy.label = copy.label + ' (copy)';
+            if (state.steps.length && copy.type !== 'submit') copy.stepIndex = parseInt(item.stepIndex, 10) || 0;
             state.elements.splice(index + 1, 0, copy);
             selected = index + 1; draw();
           });
@@ -47294,6 +51903,19 @@
             draw();
           });
           row.appendChild(make('span', { class: 'ad-form-row-actions' }, [up, down, edit, dup, remove]));
+          if (state.steps.length && item.type !== 'submit') {
+            var stepPick = make('select', { class: 'ad-form-input ad-form-step-pick',
+              'data-forms-field': 'element-step', 'aria-label': t('formsPlaceInStep') });
+            state.steps.forEach(function (step, si) {
+              stepPick.appendChild(make('option', { value: String(si),
+                text: step.title || t('formsStepDefault', { n: si + 1 }),
+                selected: (parseInt(item.stepIndex, 10) || 0) === si }));
+            });
+            stepPick.addEventListener('change', function () {
+              item.stepIndex = parseInt(stepPick.value, 10) || 0;
+            });
+            row.appendChild(stepPick);
+          }
           list.appendChild(row);
         });
       }
@@ -47305,6 +51927,10 @@
         item.options = addType.value === 'select' || addType.value === 'radio' ? ['Option 1', 'Option 2'] : [];
         openElement(item, function (next) {
           if (!next) return;
+          if (state.steps.length && next.type !== 'submit') {
+            var base = state.elements[selected];
+            next.stepIndex = base ? Math.max(0, Math.min(state.steps.length - 1, parseInt(base.stepIndex, 10) || 0)) : 0;
+          }
           state.elements.push(next);
           selected = state.elements.length - 1;
           draw();

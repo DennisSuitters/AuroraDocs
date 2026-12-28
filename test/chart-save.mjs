@@ -51,14 +51,19 @@ try {
     const data = dlg.querySelector('textarea');
     const box = dlg.querySelector('.aurora-field-check input[type="checkbox"]');
     if (!data || !box) return { error: 'dialog is missing the data box or the table box' };
+    const initial = box.checked;
     data.value = 'Q1, 120\nQ2, 140';
     data.dispatchEvent(new Event('input', { bubbles: true }));
+    // The table box starts on; turn it off and on again so the click path still works.
+    box.click();
+    const off = box.checked;
     box.click();
     dlg.querySelector('.aurora-primary').click();
     await new Promise((r) => setTimeout(r, 400));
-    return { checked: box.checked };
+    return { initial, off, checked: box.checked };
   });
-  check('the table box is on when the chart is inserted', filled.checked === true, JSON.stringify(filled));
+  check('the table box is on by default and toggles off and on when the chart is inserted',
+    filled.initial === true && filled.off === false && filled.checked === true, JSON.stringify(filled));
 
   const saved = await p.evaluate(() => window.ed.getHTML());
   check('the saved HTML keeps the wrapper block', /<div class="ad-chart-block">/.test(saved), saved.slice(0, 300));

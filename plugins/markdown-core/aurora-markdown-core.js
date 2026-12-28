@@ -236,6 +236,13 @@
         i++;
         while (i < lines.length && lines[i].trim().indexOf(fence) !== 0) { code.push(lines[i]); i++; }
         i++; // closing fence
+        if (/^(?:math|latex|tex)$/i.test(lang)) {
+          var tex = code.join('\n').trim();
+          // The math plugin renders the same class and title in the editor. Without that plugin
+          // the source remains visible as safe text, so no formula is lost.
+          html.push('<span class="math" title="' + escapeHtml(tex) + '">' + escapeHtml(tex) + '</span>');
+          continue;
+        }
         html.push('<pre' + (lang ? ' data-lang="' + escapeHtml(lang) + '"' : '') + '>' + escapeHtml(code.join('\n')) + '</pre>');
         continue;
       }
@@ -417,6 +424,9 @@
     // The generated notes list is rebuilt from the references, so it is not written as body text.
     if ((tag === 'SECTION' || tag === 'DIV') && node.classList && node.classList.contains('footnotes')) return '';
     var kids = function () { return Array.prototype.map.call(node.childNodes, function (c) { return blockOrInline(c, depth); }).join(''); };
+    if (tag === 'SPAN' && node.classList && node.classList.contains('math') && node.getAttribute('title')) {
+      return '\n\n```math\n' + node.getAttribute('title') + '\n```\n\n';
+    }
     switch (tag) {
       case 'H1': case 'H2': case 'H3': case 'H4': case 'H5': case 'H6':
         return '\n\n' + new Array(+tag.charAt(1) + 1).join('#') + ' ' + kids().trim() + '\n\n';

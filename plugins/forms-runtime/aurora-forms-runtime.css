@@ -58,6 +58,21 @@
 .ad-form-errors-title { margin: 0 0 0.35rem; font-weight: 700; }
 .ad-form-errors ul { margin: 0; padding-inline-start: 1.1rem; }
 .ad-form-errors a { color: inherit; }
+.ad-form-step[hidden] { display: none !important; }
+.ad-form-step { margin: 0 0 1rem; padding: 0; border: 0; min-width: 0; }
+.ad-form-step > legend { margin-bottom: 0.65rem; padding: 0; font-weight: 700; }
+.ad-form-step-nav { display: flex; gap: 0.6rem; margin-top: 0.75rem; }
+.ad-form-step-nav button {
+  padding: 0.45rem 0.9rem;
+  border: 1px solid #9aa3af;
+  border-radius: 6px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.ad-form-step-nav .ad-form-step-next { border-color: #1d4ed8; color: #fff; background: #1d4ed8; font-weight: 600; }
+.ad-form-step-nav button[hidden] { display: none !important; }
 .ad-form-actions { margin-top: 1rem; }
 .ad-form-submit {
   padding: 0.5rem 1rem;

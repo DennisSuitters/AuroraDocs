@@ -14,7 +14,7 @@
  *
  * Public API (editor.getPlugin('media-library')):
  *   items()      Promise of the normalised entries
- *   insert(id)   Promise<boolean>; inserts the entry at the caret
+ *   insert(id, options?)  Promise<boolean>; inserts the entry at the caret; options: { alt, caption }
  *   refresh()    forgets the loaded index and reads it again
  */
 (function (AuroraDocs) {
@@ -31,6 +31,9 @@
       mediaLibraryNoResults: 'No media matches your search.',
       mediaLibraryLoadError: 'Could not load the media library.',
       mediaLibraryImageError: 'This picture could not be loaded.',
+      mediaLibraryAlt: 'Alternative text',
+      mediaLibraryCaption: 'Caption (optional)',
+      mediaLibraryNeedAlt: 'Enter alternative text for the picture.',
       mediaLibraryInsert: 'Insert',
       mediaLibraryCancel: 'Cancel'
     },
@@ -44,6 +47,9 @@
       mediaLibraryNoResults: 'Keine Medien passen zur Suche.',
       mediaLibraryLoadError: 'Die Mediathek konnte nicht geladen werden.',
       mediaLibraryImageError: 'Dieses Bild konnte nicht geladen werden.',
+      mediaLibraryAlt: 'Alternativtext',
+      mediaLibraryCaption: 'Bildunterschrift (optional)',
+      mediaLibraryNeedAlt: 'Bitte Alternativtext für das Bild eingeben.',
       mediaLibraryInsert: 'Einfügen',
       mediaLibraryCancel: 'Abbrechen'
     }
@@ -161,13 +167,21 @@
         return items.filter(function (item) { return item.id.toLowerCase() === wanted; })[0] || null;
       }
 
-      function insert(id) {
+      function insert(id, options) {
         return load().then(function (items) {
           var item = items ? itemById(items, id) : null;
           if (!item) return false;
+          if (options && typeof options === 'object') {
+            item = Object.assign({}, item);
+            if (typeof options.alt === 'string') item.alt = options.alt.trim().slice(0, 500);
+            if (typeof options.caption === 'string') {
+              var caption = options.caption.trim().slice(0, 240);
+              if (caption) item.caption = caption; else delete item.caption;
+            }
+          }
           if (typeof ed._restoreRange === 'function') ed._restoreRange();
           ed.insertHTML(markup(item));
-          ed.emit('media-library:insert', { id: item.id, src: item.src });
+          ed.emit('media-library:insert', { id: item.id, src: item.src, alt: item.alt, caption: item.caption || '' });
           return true;
         });
       }
@@ -203,12 +217,18 @@
         grid.style.gap = '.5rem';
         grid.style.margin = '.75rem 0';
         var kit = AuroraDocs.dialog;
+        var altInput = kit.input('text', '', { 'aria-label': t('mediaLibraryAlt') });
+        var captionInput = kit.input('text', '', { 'aria-label': t('mediaLibraryCaption') });
+        altInput.disabled = true;
+        captionInput.disabled = true;
         var cancel = kit.button('secondary', t('mediaLibraryCancel'));
         var primary = kit.button('primary', t('mediaLibraryInsert'));
         primary.disabled = true;
         api.body.appendChild(search);
         api.body.appendChild(msg);
         api.body.appendChild(grid);
+        api.body.appendChild(kit.field(t('mediaLibraryAlt'), altInput));
+        api.body.appendChild(kit.field(t('mediaLibraryCaption'), captionInput));
         api.foot.appendChild(cancel);
         api.foot.appendChild(primary);
         cancel.addEventListener('click', api.close);
@@ -218,10 +238,15 @@
         }
 
         function select(item) {
+          if (selected === item) return;
           selected = item;
           Array.prototype.forEach.call(grid.children, function (button) {
             button.setAttribute('aria-pressed', button.getAttribute('data-id') === item.id ? 'true' : 'false');
           });
+          altInput.disabled = false;
+          captionInput.disabled = false;
+          altInput.value = item.alt || '';
+          captionInput.value = item.caption || '';
           primary.disabled = false;
         }
 
@@ -299,7 +324,13 @@
 
         primary.addEventListener('click', function () {
           if (!selected) return;
-          insert(selected.id).then(function (ok) { if (ok) api.close(); });
+          var alt = altInput.value.trim();
+          if (!alt) {
+            ed.notify(t('mediaLibraryNeedAlt'), 'error');
+            kit.focus(altInput);
+            return;
+          }
+          insert(selected.id, { alt: alt, caption: captionInput.value }).then(function (ok) { if (ok) api.close(); });
         });
 
         loadInto();

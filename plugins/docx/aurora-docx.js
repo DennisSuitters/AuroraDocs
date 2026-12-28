@@ -9,6 +9,13 @@
  *   importFile(file)           reads and imports a File
  *   exportBuffer()             resolves with a Uint8Array .docx package
  *   exportFile(name)           downloads the current document as .docx
+ *
+ * Export page setup follows the `printLayout` editor data written by the print-layout plugin,
+ * or the core `print` option when no layout is stored. A4, Letter, Legal, A5, landscape and CSS
+ * dimension pairs become Word page size; margin strings/objects become Word margins. An optional
+ * `exportBuffer({ pageSetup })` object can add mirror margins or a gutter. Header and footer
+ * blocks from an imported .docx win for the default page; the layout's running header/footer and
+ * first/even overrides fill in when those blocks are absent.
  */
 (function (AuroraDocs) {
   'use strict';
@@ -856,10 +863,127 @@
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering xmlns:w="' + W + '">' + abstracts + nums + '</w:numbering>';
   }
 
+  var PAGE_SIZES = {
+    a4: [11906, 16838], letter: [12240, 15840], legal: [12240, 20160], a5: [8391, 11906],
+    a3: [16838, 23811], b4: [14173, 20013], b5: [9978, 14173]
+  };
+  var TWIPS = { mm: 1440 / 25.4, cm: 1440 / 2.54, in: 1440, pt: 20, pc: 240, px: 15 };
+  var DEFAULT_MARGIN = { top: 1134, right: 1134, bottom: 1134, left: 1134 };
+
+  /** One CSS length in twips, or fallback when the value is empty or not a length. */
+  function twipsOf(value, fallback) {
+    var text = String(value == null ? '' : value).trim().toLowerCase();
+    if (!text) return fallback;
+    var m = /^(-?\d+(?:\.\d+)?)\s*(mm|cm|in|pt|pc|px)?$/.exec(text);
+    if (!m) return fallback;
+    var n = parseFloat(m[1]);
+    if (!isFinite(n) || n < 0) return fallback;
+    if (!m[2]) return n === 0 ? 0 : fallback;
+    return Math.max(0, Math.min(31680, Math.round(n * TWIPS[m[2]])));
+  }
+
+  /** CSS margin shorthand or {top,right,bottom,left}; missing or bad sides keep the fallback. */
+  function marginOf(value) {
+    var out = { top: DEFAULT_MARGIN.top, right: DEFAULT_MARGIN.right, bottom: DEFAULT_MARGIN.bottom, left: DEFAULT_MARGIN.left };
+    if (typeof value === 'string') {
+      var tokens = value.trim().split(/\s+/).filter(Boolean);
+      if (!tokens.length) return out;
+      var sides = ['top', 'right', 'bottom', 'left'];
+      var map = tokens.length === 1 ? [0, 0, 0, 0]
+        : tokens.length === 2 ? [0, 1, 0, 1]
+        : tokens.length === 3 ? [0, 1, 2, 1]
+        : tokens.slice(0, 4).map(function (_, i) { return i; });
+      for (var i = 0; i < 4; i++) out[sides[i]] = twipsOf(tokens[map[i]], out[sides[i]]);
+      return out;
+    }
+    if (value && typeof value === 'object') {
+      ['top', 'right', 'bottom', 'left'].forEach(function (side) {
+        out[side] = twipsOf(value[side], out[side]);
+      });
+    }
+    return out;
+  }
+
+  /** Normalises the print settings stored by the print-layout plugin or the core print option. */
+  function pageSetupOf(source) {
+    var src = source && typeof source === 'object' ? source : {};
+    var out = {
+      width: PAGE_SIZES.a4[0], height: PAGE_SIZES.a4[1], landscape: false,
+      margin: marginOf(src.margin), gutter: twipsOf(src.gutter, 0),
+      mirror: src.mirrorMargins === true || src.mirror === true,
+      header: src.header == null ? '' : src.header, footer: src.footer == null ? '' : src.footer,
+      firstPage: src.firstPage && typeof src.firstPage === 'object' ? src.firstPage : null,
+      evenPage: src.evenPage && typeof src.evenPage === 'object' ? src.evenPage : null,
+      author: src.author == null ? '' : String(src.author).trim().slice(0, 200),
+      titleInHeader: false
+    };
+    var raw = String(src.pageSize == null ? '' : src.pageSize).trim().toLowerCase();
+    if (raw && raw !== 'auto') {
+      var wantsLandscape = /\blandscape\b/.test(raw);
+      var wantsPortrait = /\bportrait\b/.test(raw);
+      var key = raw.replace(/\b(?:portrait|landscape)\b/g, '').trim();
+      var pair = PAGE_SIZES[key] || null;
+      if (!pair) {
+        var parts = key.split(/\s+/).filter(Boolean);
+        if (parts.length === 1) {
+          var one = twipsOf(parts[0], 0);
+          if (one > 0) pair = [one, PAGE_SIZES.a4[1]];
+        } else if (parts.length === 2) {
+          var w = twipsOf(parts[0], 0), h = twipsOf(parts[1], 0);
+          if (w > 0 && h > 0) pair = [w, h];
+        }
+      }
+      if (pair) {
+        var pw = pair[0], ph = pair[1];
+        if ((wantsLandscape && pw < ph) || (wantsPortrait && pw > ph)) { var swap = pw; pw = ph; ph = swap; }
+        out.width = pw; out.height = ph; out.landscape = pw > ph;
+      }
+    }
+    return out;
+  }
+
+  /** The page setup to use for an export: printLayout data, core print options, then an override. */
+  function exportPageSetup(ed, eo) {
+    var layout = ed.getData ? ed.getData('printLayout') : null;
+    var hasLayout = !!(layout && typeof layout === 'object');
+    var print = ed.options && ed.options.print && typeof ed.options.print === 'object' ? ed.options.print : null;
+    var override = eo && (eo.pageSetup || eo.page);
+    var hasSource = hasLayout || !!print;
+    var base = hasLayout ? layout : print;
+    if (override && typeof override === 'object') base = Object.assign({}, base || {}, override);
+    var page = pageSetupOf(base);
+    // A stored layout or core print option uses its `title` setting (on by default); a bare
+    // pageSetup override must ask for the title header.
+    page.titleInHeader = hasSource ? base.title !== false
+      : !!(override && typeof override === 'object' && override.title === true);
+    return page;
+  }
+
+  function runningText(value, meta) {
+    if (!value) return '';
+    var text = typeof value === 'object'
+      ? [value.left, value.center, value.right].filter(Boolean).join('  ')
+      : String(value);
+    text = String(text).trim();
+    if (!text) return '';
+    return text.replace(/\{(title|date|url|author)\}/gi, function (all, key) {
+      var k = key.toLowerCase();
+      return meta && meta[k] != null ? String(meta[k]) : all;
+    });
+  }
+
+  function headerFooterXml(text) {
+    return String(text || '').split(/\r?\n/).map(function (line) {
+      return '<w:p><w:r><w:t xml:space="preserve">' + escapeXml(line) + '</w:t></w:r></w:p>';
+    }).join('');
+  }
+
   function buildDocx(html, options) {
     var o = options || {};
     var root = document.createElement('div');
     AuroraDocs.setHTML(root, html || '<p></p>');
+    var page = o.pageSetup || pageSetupOf(null);
+    var pageMeta = o.meta && typeof o.meta === 'object' ? o.meta : {};
     var ctx = {
       linkMap: {}, links: [], images: [], imageMap: {}, nextRid: 3,
       footnotes: [], comments: [], commentSeq: 0, changeSeq: 0,
@@ -892,17 +1016,43 @@
       var footerBody = footers.map(function (n) { return bodyXml(n, ctx); }).join('');
       var body = bodyXml(root, ctx);
       var partFiles = [], partRels = '', partTypes = '', sectRefs = '';
-      if (headerBody) {
-        partFiles.push({ name: 'word/header1.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr xmlns:w="' + W + '">' + headerBody + '</w:hdr>' });
-        partRels += '<Relationship Id="rIdHeader1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>';
-        partTypes += '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>';
-        sectRefs += '<w:headerReference w:type="default" r:id="rIdHeader1"/>';
+      var headerSeq = 0, footerSeq = 0;
+      function addHeaderFooter(kind, type, bodyXmlPart) {
+        if (!bodyXmlPart) return;
+        var isHeader = kind === 'header';
+        var n = isHeader ? ++headerSeq : ++footerSeq;
+        var file = 'word/' + kind + n + '.xml';
+        var rid = 'rId' + (isHeader ? 'Header' : 'Footer') + n;
+        var rootTag = isHeader ? 'w:hdr' : 'w:ftr';
+        partFiles.push({
+          name: file,
+          data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><' + rootTag + ' xmlns:w="' + W + '">' + bodyXmlPart + '</' + rootTag + '>'
+        });
+        partRels += '<Relationship Id="' + rid + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/' + kind + '" Target="' + kind + n + '.xml"/>';
+        partTypes += '<Override PartName="/' + file + '" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.' + kind + '+xml"/>';
+        sectRefs += '<w:' + kind + 'Reference w:type="' + type + '" r:id="' + rid + '"/>';
       }
-      if (footerBody) {
-        partFiles.push({ name: 'word/footer1.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="' + W + '">' + footerBody + '</w:ftr>' });
-        partRels += '<Relationship Id="rIdFooter1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>';
-        partTypes += '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>';
-        sectRefs += '<w:footerReference w:type="default" r:id="rIdFooter1"/>';
+      var layoutHeader = runningText(page.header, pageMeta);
+      if (!layoutHeader && page.titleInHeader && pageMeta.title) layoutHeader = String(pageMeta.title);
+      var layoutFooter = runningText(page.footer, pageMeta);
+      addHeaderFooter('header', 'default', headerBody || (layoutHeader ? headerFooterXml(layoutHeader) : ''));
+      addHeaderFooter('footer', 'default', footerBody || (layoutFooter ? headerFooterXml(layoutFooter) : ''));
+      var firstHeader = page.firstPage ? runningText(page.firstPage.header, pageMeta) : '';
+      var firstFooter = page.firstPage ? runningText(page.firstPage.footer, pageMeta) : '';
+      var evenHeader = page.evenPage ? runningText(page.evenPage.header, pageMeta) : '';
+      var evenFooter = page.evenPage ? runningText(page.evenPage.footer, pageMeta) : '';
+      addHeaderFooter('header', 'first', firstHeader ? headerFooterXml(firstHeader) : '');
+      addHeaderFooter('footer', 'first', firstFooter ? headerFooterXml(firstFooter) : '');
+      addHeaderFooter('header', 'even', evenHeader ? headerFooterXml(evenHeader) : '');
+      addHeaderFooter('footer', 'even', evenFooter ? headerFooterXml(evenFooter) : '');
+      var useFirst = !!(firstHeader || firstFooter);
+      var useEven = !!(evenHeader || evenFooter);
+      if (useFirst || useEven || page.mirror) {
+        var settings = '<w:settings xmlns:w="' + W + '">' + (page.mirror ? '<w:mirrorMargins/>' : '') +
+          (useEven ? '<w:evenAndOddHeaders/>' : '') + '</w:settings>';
+        partFiles.push({ name: 'word/settings.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + settings });
+        partRels += '<Relationship Id="rIdSettings" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>';
+        partTypes += '<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>';
       }
       if (ctx.footnotes.length) {
         var fn = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes xmlns:w="' + W + '">' +
@@ -924,7 +1074,11 @@
         partRels += '<Relationship Id="rIdComments" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="comments.xml"/>';
         partTypes += '<Override PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/>';
       }
-      var sect = '<w:sectPr>' + sectRefs + '<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>';
+      var sect = '<w:sectPr>' + sectRefs +
+        '<w:pgSz w:w="' + page.width + '" w:h="' + page.height + '"' + (page.landscape ? ' w:orient="landscape"' : '') + '/>' +
+        '<w:pgMar w:top="' + page.margin.top + '" w:right="' + page.margin.right + '" w:bottom="' + page.margin.bottom +
+        '" w:left="' + page.margin.left + '" w:header="708" w:footer="708" w:gutter="' + page.gutter + '"/>' +
+        (useFirst ? '<w:titlePg/>' : '') + '</w:sectPr>';
       var documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
         '<w:document xmlns:w="' + W + '" xmlns:r="' + R + '" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
         '<w:body>' + body + sect + '</w:body></w:document>';
@@ -948,7 +1102,9 @@
         '</Relationships>';
       var rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
       var contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/><Default Extension="webp" ContentType="image/webp"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>' + partTypes + '</Types>';
-      var core = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>AuroraDocs document</dc:title><dc:creator>AuroraDocs</dc:creator></cp:coreProperties>';
+      var coreTitle = String(pageMeta.title || '').trim() || 'AuroraDocs document';
+      var coreAuthor = String(pageMeta.author || '').trim() || 'AuroraDocs';
+      var core = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>' + escapeXml(coreTitle) + '</dc:title><dc:creator>' + escapeXml(coreAuthor) + '</dc:creator></cp:coreProperties>';
       var files = [
         { name: '[Content_Types].xml', data: contentTypes },
         { name: '_rels/.rels', data: rootRels },
@@ -1006,7 +1162,14 @@
         if (gate === 'warn' && errors.length) {
           ed.notify(ed.t('docxA11yIssues') + ': ' + errors[0].message, 'error', 5000);
         }
-        return buildDocx(html, { lang: ed.options.lang });
+        var page = exportPageSetup(ed, eo);
+        var meta = {
+          title: String(ed.options.title || document.title || '').trim(),
+          author: page.author,
+          date: new Date().toISOString().slice(0, 10),
+          url: typeof location !== 'undefined' ? location.href : ''
+        };
+        return buildDocx(html, { lang: ed.options.lang, pageSetup: page, meta: meta });
       }
       function exportFile(name) {
         return exportBuffer().then(function (data) {

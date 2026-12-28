@@ -20,9 +20,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // it, 35.4 KB after the citation metadata follow-up, 36.3 KB after the shared text reader and
 // citation/comment storage work, 37.8 KB after the citation styles and the table of contents
 // commands, and 38.1 KB after the undoable TOC and section updates, citation edge style rules and
-// shared chunk loader. The limit is the last measurement plus a little headroom, rounded up.
-// Lower it with a deliberate edit when the set settles.
-const LIMIT_KB = 39;
+// shared chunk loader, and 42.2 KB after the chart types, style-check persistence and language
+// packs, ebook metadata and 43.4 KB after the follow-up batch. The limit is the last measurement
+// plus a little headroom, rounded up. Lower it with a deliberate edit when the set settles.
+const LIMIT_KB = 45;
 
 // Per-plugin ceilings in KB brotli, each the committed baseline rounded up to the next 0.25 KB.
 // They show where the set grows, so a change to one plugin is a one-line decision instead of a
@@ -34,12 +35,12 @@ const PLUGIN_LIMIT_KB = {
   'merge-fields/aurora-merge-fields.js': 2.75,
   'callouts/aurora-callouts.js': 1.25,
   'collapsible/aurora-collapsible.js': 1,
-  'chart/aurora-chart.js': 4.5,
+  'chart/aurora-chart.js': 8.25,
   'glossary/aurora-glossary.js': 2.5,
   'code-highlight/aurora-code-highlight.js': 2.25,
   'document-properties/aurora-document-properties.js': 1.5,
-  'style-check/aurora-style-check.js': 4,
-  'ebook-export/aurora-ebook-export.js': 6.5,
+  'style-check/aurora-style-check.js': 5.25,
+  'ebook-export/aurora-ebook-export.js': 7.5,
   'lorem-ipsum/aurora-lorem-ipsum.js': 1.25
 };
 

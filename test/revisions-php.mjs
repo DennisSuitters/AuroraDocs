@@ -58,6 +58,7 @@ const seed = spawnSync('php', ['-r',
   '$p = new PDO("sqlite:" . getenv("DB_PATH"));' +
   '$p->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);' +
   '$p->exec("CREATE TABLE IF NOT EXISTS articles (id INTEGER PRIMARY KEY, body TEXT, summary TEXT)");' +
+  '$p->exec("CREATE TABLE IF NOT EXISTS aurora_revisions (id INTEGER PRIMARY KEY AUTOINCREMENT, rid INTEGER NOT NULL, t VARCHAR(100) NOT NULL, c VARCHAR(100) NOT NULL, label VARCHAR(200) NOT NULL, da TEXT NOT NULL, created_at INTEGER NOT NULL)");' +
   '$p->exec("DELETE FROM articles");' +
   '$p->exec("INSERT INTO articles (id, body, summary) VALUES (1, \'one\', \'sum\'), (2, \'two\', \'sum\')");'
 ], { env: { ...process.env, DB_PATH: sqlitePath }, encoding: 'utf8' });
@@ -135,7 +136,7 @@ try {
   const saveFields = {
     id: '1', t: 'articles', c: 'body', a: 'save',
     da: '<p>Hello <strong>world</strong><script>alert(1)</script></p>',
-    dd: '{"cms.title":"Test"}'
+    dd: '{"cms.title":"Test"}', label: 'Before review', author: 'Ada Lovelace'
   };
   const missingCsrf = await post(port, saveFields);
   check('revisions refuses a save without the configured CSRF token', missingCsrf.status === 403, String(missingCsrf.status));
@@ -146,21 +147,28 @@ try {
   const saveJson = await saveRes.json();
   check('revisions saves with the CSRF header and returns a sanitised revision list',
     saveRes.status === 200 && saveJson.ok === true && Number.isInteger(saveJson.id) && saveJson.id > 0
-      && Array.isArray(saveJson.revisions) && saveJson.revisions.length === 1,
+      && Array.isArray(saveJson.revisions) && saveJson.revisions.length === 1
+      && saveJson.label === 'Before review' && saveJson.author === 'Ada Lovelace',
     JSON.stringify(saveJson));
   const revId = saveJson.id;
 
   const getRes = await post(port, { id: '1', t: 'articles', c: 'body', a: 'get', da: String(revId) });
   const getJson = await getRes.json();
   check('revisions returns the saved HTML and revision data', getRes.status === 200 && getJson.ok === true
-    && /<strong>world<\/strong>/.test(getJson.da || '') && getJson.dd === '{"cms.title":"Test"}',
+    && /<strong>world<\/strong>/.test(getJson.da || '') && getJson.dd === '{"cms.title":"Test"}'
+    && getJson.label === 'Before review' && getJson.author === 'Ada Lovelace',
     JSON.stringify(getJson).slice(0, 240));
   check('revisions stores sanitised HTML', !/<script|onerror|javascript:/i.test(getJson.da || ''), String(getJson.da));
 
   const listAfter = await post(port, { id: '1', t: 'articles', c: 'body', a: 'list' });
   const listAfterJson = await listAfter.json();
-  check('revisions lists the saved revision', listAfter.status === 200 && listAfterJson.revisions.length === 1
-    && listAfterJson.revisions[0].id === revId, JSON.stringify(listAfterJson));
+  check('revisions lists the saved revision with its label and author after migrating an older table',
+    listAfter.status === 200 && listAfterJson.revisions.length === 1
+      && listAfterJson.revisions[0].id === revId
+      && listAfterJson.revisions[0].label === 'Before review'
+      && listAfterJson.revisions[0].author === 'Ada Lovelace', JSON.stringify(listAfterJson));
+  const badLabel = await post(port, { ...saveFields, label: 'bad\nlabel' }, { 'X-Aurora-CSRF': 'test-csrf' });
+  check('revisions refuses a control character in a label', badLabel.status === 400, String(badLabel.status));
 
   const removeNoCsrf = await post(port, { id: '1', t: 'articles', c: 'body', a: 'remove', da: String(revId) });
   check('revisions refuses a remove without the configured CSRF token', removeNoCsrf.status === 403,

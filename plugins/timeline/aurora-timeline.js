@@ -1,26 +1,29 @@
 /* Plugin: timeline. Inserts a vertical timeline from a list of dated events.
  *
  * Saved markup:
- *   <ol class="ad-timeline" style="list-style:none;margin:16px 0;padding:8px;border:1px solid #d0d5dd;background-color:#fff;">
- *     <li class="ad-timeline-heading" style="list-style:none;margin:0;padding:0;">
- *       <h3 class="ad-timeline-title" style="…">Title</h3>
+ *   <ol class="ad-timeline">
+ *     <li class="ad-timeline-heading">
+ *       <h3 class="ad-timeline-title">Title</h3>
  *     </li>
- *     <li class="ad-timeline-item" style="list-style:none;display:block;margin:8px;padding:10px 12px;border:1px solid #e3e6ea;background-color:#ffffff;">
- *       <p class="ad-timeline-date" style="…">2024</p>
- *       <p class="ad-timeline-event-title" style="…">Event title</p>
- *       <p style="…">Description</p>
+ *     <li class="ad-timeline-item">
+ *       <p class="ad-timeline-date">2024</p>
+ *       <p class="ad-timeline-event-title">Event title</p>
+ *       <p class="ad-timeline-text">Description</p>
  *     </li>
  *   </ol>
  *
- * Styles are inline and use only declarations the sanitiser keeps, so the timeline stands alone
- * in saved HTML and in email output. The ordered list gives the events real list structure.
+ * Styles come from classes: css/auroradocs.css carries the editor copy scoped to .aurora-editable,
+ * and plugins/timeline/aurora-timeline.css is the copy a published page loads. The ordered list
+ * gives the events real list structure.
  *
- * Options: none.
+ * Options: none. A variant ('vertical', 'horizontal' or 'milestone') can be set per timeline in the
+ * dialog or in insert() options. Each event may carry a safe link (http, https, mailto, tel or a
+ * relative path) as a fourth line field or as { link } in the API.
  *
  * Public API (editor.getPlugin('timeline')):
- *   parse(text)          "Date | Title | Description" lines as event objects
- *   insert(events, opts?) inserts a timeline; events is an array of { date, title, body } or
- *                        strings in that line format; opts: { heading, sort }; returns the element
+ *   parse(text)          "Date | Title | Description | Link" lines as event objects
+ *   insert(events, opts?) inserts a timeline; events is an array of { date, title, body, link }
+ *                        or strings in that line format; opts: { heading, sort, variant }
  *   edit(target?)        opens an existing .ad-timeline in the dialog; the one at the caret by default
  */
 (function (AuroraDocs) {
@@ -46,7 +49,12 @@
       timelineEmpty: 'Enter at least one event.',
       timelineNotFound: 'There is no timeline here to edit.',
       timelineSample: '2024 | Milestone | The first release.',
-      timelineSampleTwo: '2025 | Next step | The second release.'
+      timelineSampleTwo: '2025 | Next step | The second release.',
+      timelineVariant: 'Timeline style',
+      timelineVertical: 'Vertical',
+      timelineHorizontal: 'Horizontal',
+      timelineMilestone: 'Milestone',
+      timelineLinkHint: 'Optional fourth field: an http(s), mailto, tel or relative address.'
     },
     de: {
       timeline: 'Zeitleiste',
@@ -64,16 +72,42 @@
       timelineEmpty: 'Bitte mindestens ein Ereignis eingeben.',
       timelineNotFound: 'Hier gibt es keine Zeitleiste zum Bearbeiten.',
       timelineSample: '2024 | Meilenstein | Die erste Version.',
-      timelineSampleTwo: '2025 | Nächster Schritt | Die zweite Version.'
+      timelineSampleTwo: '2025 | Nächster Schritt | Die zweite Version.',
+      timelineVariant: 'Zeitleistenstil',
+      timelineVertical: 'Vertikal',
+      timelineHorizontal: 'Horizontal',
+      timelineMilestone: 'Meilenstein',
+      timelineLinkHint: 'Optionales viertes Feld: eine http(s)-, mailto-, tel- oder relative Adresse.'
     }
   };
 
+  /** Keeps only safe event links: http(s), mailto, tel, a root/relative path or a local file. */
+  function safeLink(value) {
+    var s = D.trim(value);
+    if (!s || s.length > 500 || /[\u0000-\u001F\u007F\s"'<>]/.test(s)) return '';
+    if (/^(https?:|mailto:|tel:)/i.test(s)) return s;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(s) || /^\/\//.test(s)) return '';
+    if (/^(?:\/|\.{1,2}\/|#)/.test(s)) return s;
+    if (/^[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~-]+)*\.(?:html?|xhtml|php|pdf|png|jpe?g|gif|webp|svg|txt|md)$/i.test(s)) return s;
+    return '';
+  }
+
   function parseLine(line) {
     var parts = D.text(line).split('|').map(function (p) {
-      return D.clean(p, 300) || '';
+      return D.clean(p, 500) || '';
     });
     if (!D.trim(parts.join(''))) return null;
-    return { date: parts[0] || '', title: parts[1] || '', body: parts.slice(2).join(' | ') };
+    var link = '';
+    if (parts.length >= 4) {
+      var candidate = safeLink(parts[parts.length - 1]);
+      if (candidate) {
+        link = candidate;
+        parts = parts.slice(0, -1);
+      }
+    }
+    var event = { date: parts[0] || '', title: parts[1] || '', body: parts.slice(2).join(' | ') };
+    if (link) event.link = link;
+    return event;
   }
 
   function parse(text) {
@@ -102,6 +136,10 @@
       var row = typeof item === 'string' ? parseLine(item) : item && typeof item === 'object'
         ? { date: D.clean(item.date, 80), title: D.clean(item.title, 200), body: D.trim(item.body).slice(0, 2000) }
         : null;
+      if (row && typeof item === 'object' && item.link) {
+        var link = safeLink(item.link);
+        if (link) row.link = link;
+      }
       if (row && (row.date || row.title || row.body)) out.push(row);
     });
     return out;
@@ -136,10 +174,9 @@
     }).map(function (entry) { return entry.item; });
   }
 
-  function textParagraph(className, style, value) {
+  function textParagraph(className, value) {
     var p = document.createElement('p');
     if (className) p.className = className;
-    p.setAttribute('style', style);
     p.textContent = value;
     return p;
   }
@@ -152,10 +189,11 @@
         .map(function (line) { return D.trim(line); })
         .filter(function (line) { return !!line; });
       if (!bodyLines.length) {
-        lines.push(parts.join(' | ').replace(/\s+\|\s*$/, ''));
+        lines.push(event.link ? parts.join(' | ') + ' |  | ' + event.link
+          : parts.join(' | ').replace(/\s+\|\s*$/, ''));
         return;
       }
-      lines.push(parts.join(' | ') + ' | ' + bodyLines[0]);
+      lines.push(parts.join(' | ') + ' | ' + bodyLines[0] + (event.link ? ' | ' + event.link : ''));
       for (var i = 1; i < bodyLines.length; i++) lines.push('| ' + bodyLines[i]);
     });
     return lines.join('\n');
@@ -170,19 +208,22 @@
       var t = ed.t.bind(ed);
       var kit = D;
 
+      function variantOf(value) {
+        return value === 'horizontal' || value === 'milestone' ? value : 'vertical';
+      }
+
       function build(events, options) {
         var opts = options && typeof options === 'object' ? options : {};
+        var variant = variantOf(opts.variant);
         var box = document.createElement('ol');
         box.classList.add('ad-timeline');
-        box.setAttribute('style', 'list-style:none;margin:16px 0;padding:8px;border:1px solid #d0d5dd;background-color:#fff;');
+        if (variant !== 'vertical') box.classList.add('ad-timeline-' + variant);
         var heading = D.clean(opts.heading, 120);
         if (heading) {
           var headItem = document.createElement('li');
           headItem.className = 'ad-timeline-heading';
-          headItem.setAttribute('style', 'list-style:none;margin:0;padding:0;');
           var h = document.createElement('h3');
           h.className = 'ad-timeline-title';
-          h.setAttribute('style', 'margin:0 0 8px;padding:0 6px;font-size:18px;');
           h.textContent = heading;
           headItem.appendChild(h);
           box.appendChild(headItem);
@@ -191,18 +232,34 @@
           var event = events[i];
           var item = document.createElement('li');
           item.className = 'ad-timeline-item';
-          item.setAttribute('style', 'list-style:none;display:block;margin:8px;padding:10px 12px;border:1px solid #e3e6ea;background-color:#ffffff;');
+          if (variant === 'milestone') {
+            var marker = document.createElement('span');
+            marker.className = 'ad-timeline-marker';
+            marker.setAttribute('aria-hidden', 'true');
+            item.appendChild(marker);
+          }
           if (event.date) {
-            item.appendChild(textParagraph('ad-timeline-date',
-              'margin:0 0 3px;font-size:13px;font-weight:700;color:#4f46e5;', event.date));
+            item.appendChild(textParagraph('ad-timeline-date', event.date));
           }
           if (event.title) {
-            item.appendChild(textParagraph('ad-timeline-event-title',
-              'margin:0 0 3px;font-weight:700;', event.title));
+            var link = safeLink(event.link);
+            if (link) {
+              var anchor = document.createElement('a');
+              anchor.className = 'ad-timeline-event-title ad-timeline-link';
+              anchor.setAttribute('href', link);
+              if (/^https?:/i.test(link)) {
+                anchor.setAttribute('target', '_blank');
+                anchor.setAttribute('rel', 'noopener noreferrer');
+              }
+              anchor.textContent = event.title;
+              item.appendChild(anchor);
+            } else {
+              item.appendChild(textParagraph('ad-timeline-event-title', event.title));
+            }
           }
           D.lines(event.body).forEach(function (line) {
             var value = D.trim(line);
-            if (value) item.appendChild(textParagraph('', 'margin:0 0 3px;', value));
+            if (value) item.appendChild(textParagraph('ad-timeline-text', value));
           });
           box.appendChild(item);
         }
@@ -241,14 +298,22 @@
               if (value) lines.push(value);
             });
           }
-          list.push({
+          var linkEl = item.querySelector('a.ad-timeline-link');
+          var event = {
             date: dateEl ? D.trim(dateEl.textContent) : '',
             title: titleEl ? D.trim(titleEl.textContent) : '',
             body: lines.join('\n')
-          });
+          };
+          if (linkEl) {
+            var href = safeLink(linkEl.getAttribute('href'));
+            if (href) event.link = href;
+          }
+          list.push(event);
         });
         return {
           heading: headingEl ? D.trim(headingEl.textContent) : '',
+          variant: box.classList.contains('ad-timeline-horizontal') ? 'horizontal'
+            : box.classList.contains('ad-timeline-milestone') ? 'milestone' : 'vertical',
           events: list
         };
       }
@@ -294,16 +359,21 @@
         events.value = initial
           ? eventsText(initial.events)
           : t('timelineSample') + '\n' + t('timelineSampleTwo');
-        var hint = kit.hint(t('timelineEventsHint'));
+        var variant = kit.select([
+          ['vertical', t('timelineVertical')], ['horizontal', t('timelineHorizontal')],
+          ['milestone', t('timelineMilestone')]
+        ], { 'aria-label': t('timelineVariant') }, initial ? initial.variant : 'vertical');
+        var hint = kit.hint(t('timelineEventsHint') + ' ' + t('timelineLinkHint'));
         var sortBox = kit.checkbox(t('timelineSort'), false);
         api.body.appendChild(kit.field(t('timelineHeading'), heading));
+        api.body.appendChild(kit.field(t('timelineVariant'), variant));
         api.body.appendChild(kit.field(t('timelineEvents'), events));
         api.body.appendChild(hint);
         api.body.appendChild(sortBox.el);
         kit.foot(api, target ? t('timelineUpdate') : t('timelineInsert'), function () {
           var list = parse(events.value);
           if (!list.length) { ed.notify(t('timelineEmpty'), 'error'); events.focus(); return; }
-          var options = { heading: heading.value, sort: sortBox.input.checked };
+          var options = { heading: heading.value, sort: sortBox.input.checked, variant: variant.value };
           if (options.sort) list = sortByDate(list);
           api.close();
           if (target && timelineAt(target) === target) replace(target, list, options);

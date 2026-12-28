@@ -30,7 +30,9 @@
       invalid: '{label} is not valid.',
       sending: 'Sending…',
       sent: 'Sent.',
-      failed: 'Could not send. Please try again.'
+      failed: 'Could not send. Please try again.',
+      next: 'Next',
+      back: 'Back'
     },
     de: {
       summary: 'Bitte prüfen Sie die Felder unten.',
@@ -42,7 +44,9 @@
       invalid: '{label} ist ungültig.',
       sending: 'Wird gesendet…',
       sent: 'Gesendet.',
-      failed: 'Konnte nicht gesendet werden. Bitte erneut versuchen.'
+      failed: 'Konnte nicht gesendet werden. Bitte erneut versuchen.',
+      next: 'Weiter',
+      back: 'Zurück'
     }
   };
 
@@ -144,6 +148,68 @@
     });
   }
 
+  function stepsOf(form) {
+    return Array.prototype.slice.call(form.querySelectorAll('fieldset.ad-form-step'));
+  }
+
+  /** Shows one step of a multi-step form and gives keyboard users the first field in it. */
+  function showStep(form, index) {
+    var state = form && form._adSteps;
+    if (!state) return;
+    index = Math.max(0, Math.min(state.steps.length - 1, index));
+    if (state.index === index) return;
+    var previous = state.index;
+    state.index = index;
+    state.steps.forEach(function (step, i) {
+      if (i === index) step.removeAttribute('hidden');
+      else step.setAttribute('hidden', '');
+    });
+    state.back.hidden = index === 0;
+    state.next.hidden = index === state.steps.length - 1;
+    Array.prototype.forEach.call(form.querySelectorAll(':scope > .ad-form-actions'), function (actions) {
+      if (index === state.steps.length - 1) actions.removeAttribute('hidden');
+      else actions.setAttribute('hidden', '');
+    });
+    if (previous >= 0) {
+      var focusable = state.steps[index].querySelector('input:not([disabled]),select:not([disabled]),textarea:not([disabled]),button:not([disabled])');
+      if (focusable) {
+        try { focusable.focus({ preventScroll: false }); } catch (e) { focusable.focus(); }
+      }
+    }
+  }
+
+  /** Adds Next/Back controls once to a form with two or more step fieldsets. */
+  function initSteps(form) {
+    if (form._adSteps) return form._adSteps;
+    var steps = stepsOf(form);
+    if (steps.length < 2) return null;
+    var doc = form.ownerDocument || global.document;
+    var nav = doc.createElement('div');
+    nav.className = 'ad-form-step-nav';
+    var back = doc.createElement('button');
+    back.type = 'button';
+    back.className = 'ad-form-step-back';
+    back.textContent = t('back');
+    var next = doc.createElement('button');
+    next.type = 'button';
+    next.className = 'ad-form-step-next';
+    next.textContent = t('next');
+    nav.appendChild(back);
+    nav.appendChild(next);
+    steps[steps.length - 1].parentNode.insertBefore(nav, steps[steps.length - 1].nextSibling);
+    form._adSteps = { steps: steps, back: back, next: next, index: -1 };
+    back.addEventListener('click', function () {
+      if (form._adSteps.index > 0) showStep(form, form._adSteps.index - 1);
+    });
+    next.addEventListener('click', function () {
+      var active = form._adSteps.index;
+      var checked = validate(form, { container: form._adSteps.steps[active], summary: false });
+      if (checked.valid) showStep(form, active + 1);
+    });
+    showStep(form, 0);
+    return form._adSteps;
+  }
+
   function apply(root) {
     root = root || global.document;
     if (!root || !root.querySelectorAll) return 0;
@@ -161,6 +227,7 @@
         changed++;
       }
     });
+    Array.prototype.forEach.call(root.querySelectorAll('form.ad-form'), initSteps);
     return changed;
   }
 
@@ -288,7 +355,8 @@
     if (!form || form.nodeName !== 'FORM') return { valid: true, errors: errors };
     clearValidation(form);
     apply(form);
-    Array.prototype.forEach.call(form.querySelectorAll('input,select,textarea'), function (control) {
+    var container = options.container || form;
+    Array.prototype.forEach.call(container.querySelectorAll('input,select,textarea'), function (control) {
       if (control.disabled || control.type === 'hidden' || !control.willValidate) return;
       if (hiddenByCondition(control)) return;
       if (control.checkValidity()) return;
@@ -318,6 +386,8 @@
     });
     var summary = options.summary === false ? null : summaryFor(form, errors);
     if (errors.length && options.focus !== false) {
+      var badStep = errors[0].control && errors[0].control.closest ? errors[0].control.closest('fieldset.ad-form-step') : null;
+      if (badStep && form._adSteps) showStep(form, form._adSteps.steps.indexOf(badStep));
       var first = options.focus === 'summary' && summary ? summary : errors[0].control;
       try { first.focus({ preventScroll: false }); } catch (e) { first.focus(); }
     }
@@ -437,7 +507,7 @@
   function onReset(event) {
     var form = runtimeForm(event.target);
     if (!form) return;
-    setTimeout(function () { apply(form); clearValidation(form); }, 0);
+    setTimeout(function () { apply(form); clearValidation(form); if (form._adSteps) showStep(form, 0); }, 0);
   }
 
   function onPageShow() {
@@ -449,6 +519,14 @@
     if (!form) return;
     if (isPending(form)) {
       event.preventDefault();
+      return;
+    }
+    apply(form);
+    if (form._adSteps && form._adSteps.index < form._adSteps.steps.length - 1) {
+      event.preventDefault();
+      var current = form._adSteps.index;
+      var checked = validate(form, { container: form._adSteps.steps[current], summary: false });
+      if (checked.valid) showStep(form, current + 1);
       return;
     }
     var result = submit(form);

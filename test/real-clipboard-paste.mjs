@@ -103,13 +103,13 @@ await tp.evaluate(() => {
 for (let i = 0; i < 4; i++) await tp.keyboard.press('Backspace');
 await tp.waitForTimeout(150);
 const delState = await tp.evaluate(() => document.querySelector('.aurora-editable').innerHTML);
-check('deletion is tracked before the paste', /<del>gone<\/del>/.test(delState), delState.slice(0, 120));
+check('deletion is tracked before the paste', /<del[^>]*>gone<\/del>/.test(delState), delState.slice(0, 120));
 check('clipboard accepted HTML for the in-deletion paste', (await writeClipboard(tp, '<span>PASTED</span>', 'PASTED')) === 'ok');
 await tp.evaluate(() => { const d = document.querySelector('.aurora-editable del'); const r = document.createRange(); r.setStart(d.firstChild, 2); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r); });
 await tp.keyboard.press('Control+V');
 await tp.waitForTimeout(300);
 const afterTrackPaste = await tp.evaluate(() => document.querySelector('.aurora-editable').innerHTML);
-check('real paste inside a deletion is a tracked insertion after it', /<del>gone<\/del><ins>PASTED<\/ins>/.test(afterTrackPaste), afterTrackPaste.slice(0, 180));
+check('real paste inside a deletion is a tracked insertion after it', /<del[^>]*>gone<\/del><ins[^>]*>PASTED<\/ins>/.test(afterTrackPaste), afterTrackPaste.slice(0, 180));
 check('no page errors on the track-changes page', tErrors.length === 0, tErrors.join(' | '));
 await tp.close();
 check('no page errors on the spreadsheet page', errors.length === 0, errors.join(' | '));

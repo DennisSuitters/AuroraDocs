@@ -150,6 +150,19 @@
     imageSlotsHint: 'Click a marked image to choose a different picture.',
     imageSlotsBadFile: 'That file cannot be used as an image.',
     editLink: 'Edit link', selectedWords: 'Selected', selected: 'Selected', words: 'Words', next: 'Next', prev: 'Previous', replace: 'Replace', replaceAll: 'All', searchClose: 'Close search', findPlaceholder: 'Find…', replacePlaceholder: 'Replace…', matchCase: 'Match case', matches: '{n} matches', noMatches: 'No matches', find: 'Find', preloadNone: 'None', preloadMetadata: 'Metadata only', preloadAuto: 'Automatic',
+    wholeWord: 'Whole word', regex: 'Regex', selectionOnly: 'Selection only',
+    invalidRegex: 'Invalid regular expression', regexTooLong: 'Regular expression is too long',
+    searchTooLarge: 'Document is too large for a regular expression',
+    matchesCapped: 'First {n} matches shown', regexTooSlow: 'Regular expression took too long and was stopped',
+    regexUnsafe: 'Regular expression is too complex and was stopped',
+    textCase: 'Text case', textCaseUpper: 'UPPERCASE', textCaseLower: 'lowercase', textCaseTitle: 'Title Case', textCaseSentence: 'Sentence case',
+    spacing: 'Spacing', lineHeight: 'Line height', letterSpacing: 'Letter spacing', wordSpacing: 'Word spacing',
+    spaceBefore: 'Space before', spaceAfter: 'Space after', firstLineIndent: 'First-line indent', spacingInvalid: 'Enter a valid spacing value.',
+    listStyle: 'List style', listStyleNone: 'Place the caret in a list first.', listStart: 'Start number', listNumbering: 'Numbering',
+    listDecimal: '1, 2, 3', listLowerAlpha: 'a, b, c', listUpperAlpha: 'A, B, C', listLowerRoman: 'i, ii, iii', listUpperRoman: 'I, II, III',
+    listBullet: 'Bullet style', listDisc: 'Disc', listCircle: 'Circle', listSquare: 'Square', listNone: 'None', continueNumbering: 'Continue numbering',
+    dateTime: 'Date and time', dateOnly: 'Date', timeOnly: 'Time', dateTimeBoth: 'Date and time', dateTimeInvalid: 'Enter a valid date or time.',
+    sortAscending: 'Sort ascending', sortDescending: 'Sort descending', tableSortMerged: 'Tables with merged cells cannot be sorted.',
     bold: 'Bold', italic: 'Italic', underline: 'Underline', strike: 'Strikethrough',
     clear: 'Remove formatting', font: 'Font', fontSize: 'Font size', blockType: 'Paragraph style',
     foreColor: 'Text colour', backColor: 'Background colour', alignLeft: 'Align left',
@@ -343,6 +356,7 @@
     fileManager: { url: null, options: {} },  // AuroraFM: endpoint and options passed through to it
     // Built-in text and image tools. Every editor gets them; each can be turned off here.
     search: { enabled: true },                          // find and replace: Mod+F and Mod+H
+    smartTypography: false,                             // opt-in curly quotes, dashes and ellipsis while typing
     wordcount: { enabled: true, chars: true, selection: true, onCount: null },
     imageResize: { enabled: true, minSize: 24, step: 15 },
     imageSlots: { enabled: true, onPick: null },
@@ -365,7 +379,9 @@
     table: true, image: true, link: true, video: true, audio: true,
     undo: true, redo: true, code: true, save: true, help: true, about: true,
     sub: true, sup: true, hr: true, codeBlock: true, quote: true, justify: true,
-    fullscreen: true, print: true, readOnly: true, emoji: true, search: true
+    fullscreen: true, print: true, readOnly: true, emoji: true, search: true,
+    textCase: true, spacing: true, listStyle: true, dateTime: true,
+    tableSortAsc: true, tableSortDesc: true
   };
 
   /* ---------- markup profiles ---------- */
@@ -563,7 +579,8 @@
   // Properties an email client keeps in a style attribute. Everything else is layout the editor
   // uses while editing (transform, position, display, float) and would be dropped by the client.
   var EMAIL_STYLES = ['color', 'background-color', 'font-family', 'font-size', 'font-weight',
-    'font-style', 'text-decoration', 'text-align', 'line-height', 'width', 'height', 'max-width',
+    'font-style', 'text-decoration', 'text-align', 'line-height', 'letter-spacing', 'word-spacing',
+    'text-indent', 'width', 'height', 'max-width',
     'margin', 'margin-left', 'margin-right', 'margin-top', 'margin-bottom', 'padding',
     'padding-left', 'padding-right', 'padding-top', 'padding-bottom', 'border', 'border-collapse',
     'border-spacing', 'border-radius', 'vertical-align', 'white-space'];
@@ -3284,7 +3301,7 @@
 
     ed.addEventListener('input', function (e) {
       clearTimeout(self._dirtyTimer);
-      self._dirtyTimer = setTimeout(function () { self._pushHistory(); }, 400);
+      self._dirtyTimer = setTimeout(function () { self._dirtyTimer = null; self._pushHistory(); }, 400);
       // Deleting a picture (Backspace, cut, undo) leaves its frame behind. Sweeping only when the
       // number of pictures changed keeps an ordinary keystroke from rewriting every figure.
       if (self.editable.querySelectorAll('img').length !== self._imgCount) self._sweepFigures();
@@ -3293,6 +3310,10 @@
       // as before. This keeps the plain hot path free of per-keystroke serialisation.
       if (self.markup === 'plain' && (!e || !e.inputType || /^format|^insertFrom(?:Paste|Drop|Composition)/i.test(e.inputType))) {
         self._enforcePlainMarkup();
+      }
+      if (self.options.smartTypography && e && e.inputType === 'insertText' && !e.isComposing
+        && typeof e.data === 'string' && e.data.length === 1) {
+        self._applySmartTypography(e.data);
       }
       self.afterEdit();
     });
@@ -3654,7 +3675,10 @@
     var found = detectLink(match[1]);
     var anchor = this._typedAnchor(found);
     if (!anchor) return false;
-    this._pushHistory();
+    // While a typing run is waiting for the idle debounce, the debounce records the whole run,
+    // so autolink adds no separate undo step. A programmatic call outside typing needs its own
+    // snapshot, so undo can return to the plain word.
+    if (!this._dirtyTimer) this._pushHistory();
     var r = document.createRange();
     r.setStart(node, before.length - match[1].length);
     r.setEnd(node, range.startOffset);
@@ -3666,6 +3690,65 @@
     sel.removeAllRanges();
     sel.addRange(after);
     this._savedRange = after.cloneRange();
+    return true;
+  };
+
+  var QUOTE_STYLES = {
+    en: { dOpen: '\u201C', dClose: '\u201D', sOpen: '\u2018', sClose: '\u2019' },
+    de: { dOpen: '\u201E', dClose: '\u201C', sOpen: '\u201A', sClose: '\u2018' },
+    // Narrow no-break spaces: Chromium turns a typed U+00A0 next to a letter into a plain space.
+    fr: { dOpen: '\u00AB\u202F', dClose: '\u202F\u00BB', sOpen: '\u2039\u202F', sClose: '\u202F\u203A' }
+  };
+  var SMART_WORD;
+  try { SMART_WORD = new RegExp('[\\p{L}\\p{N}\\p{M}_]', 'u'); }
+  catch (e) { SMART_WORD = /[A-Za-z0-9_\u00C0-\u024F]/; }
+
+  /** Applies opt-in smart typography to the character just typed outside code and preformatted text. */
+  AuroraDocs.prototype._applySmartTypography = function (char) {
+    if (this.mode !== 'wysiwyg' || this._readOnly || this._locked) return false;
+    var cfg = this.options.smartTypography;
+    if (!cfg) return false;
+    var flags = cfg === true ? { quotes: true, dashes: true, ellipsis: true }
+      : { quotes: cfg.quotes !== false, dashes: cfg.dashes !== false, ellipsis: cfg.ellipsis !== false };
+    var base = AuroraDocs.contentLocale(this).split('-')[0];
+    var qs = QUOTE_STYLES[base] || QUOTE_STYLES.en;
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return false;
+    var range = sel.getRangeAt(0);
+    if (!range.collapsed || range.startContainer.nodeType !== 3) return false;
+    var node = range.startContainer, offset = range.startOffset;
+    if (!this.editable.contains(node)) return false;
+    var parent = node.parentNode;
+    while (parent && parent !== this.editable) {
+      if (/^(PRE|CODE)$/.test(parent.nodeName)) return false;
+      parent = parent.parentNode;
+    }
+    var text = node.nodeValue || '';
+    if (offset < 1 || text.charAt(offset - 1) !== char) return false;
+    var start = offset - 1, replacement = '';
+    if (char === '"' && flags.quotes) {
+      var prev = offset >= 2 ? text.charAt(offset - 2) : '';
+      var opening = !prev || /[\s([{<\u2013\u2014\-/\u00AB\u00BB\u2039\u203A\u201E\u201A]/.test(prev);
+      replacement = opening ? qs.dOpen : qs.dClose;
+    } else if (char === "'" && flags.quotes) {
+      var before = offset >= 2 ? text.charAt(offset - 2) : '';
+      var next = text.charAt(offset);
+      if (before && next && SMART_WORD.test(before) && SMART_WORD.test(next)) replacement = '\u2019';
+      else if (!before || /[\s([{<\u2013\u2014\-/\u00AB\u00BB\u2039\u203A\u201E\u201A]/.test(before)) replacement = qs.sOpen;
+      else replacement = qs.sClose;
+    } else if (char === '-' && flags.dashes) {
+      if (offset >= 2 && text.charAt(offset - 2) === '\u2013') { start = offset - 2; replacement = '\u2014'; }
+      else if (offset >= 2 && text.charAt(offset - 2) === '-') { start = offset - 2; replacement = '\u2013'; }
+    } else if (char === '.' && flags.ellipsis) {
+      if (offset >= 3 && text.slice(offset - 3, offset) === '...') { start = offset - 3; replacement = '\u2026'; }
+    }
+    if (!replacement) return false;
+    // The idle input debounce records the typing run, so typography adds no separate undo step.
+    node.nodeValue = text.slice(0, start) + replacement + text.slice(offset);
+    var after = document.createRange();
+    after.setStart(node, start + replacement.length);
+    after.collapse(true);
+    this._setSelectionRange(after);
     return true;
   };
 
@@ -4060,6 +4143,13 @@
   var htmlPolicy;                     // undefined until the first write; null when unavailable
   AuroraDocs.trustedTypes = true;     // set false before creating an editor to skip the policy
 
+  /** The content language tag for locale-aware text tools: editor option, then page lang. */
+  AuroraDocs.contentLocale = function (ed) {
+    var raw = (ed && ed.options && ed.options.lang)
+      || (typeof document !== 'undefined' && document.documentElement && document.documentElement.lang) || 'en';
+    return String(raw).toLowerCase().replace(/_/g, '-');
+  };
+
   /** A TrustedHTML value under Trusted Types, or the same string when the API is absent. */
   AuroraDocs.html = function (value) {
     var s = value == null ? '' : String(value);
@@ -4354,6 +4444,10 @@
       "font-size",
       "font-weight",
       "font-style",
+      "line-height",
+      "letter-spacing",
+      "word-spacing",
+      "text-indent",
       "text-decoration",
       "text-align",
       "text-decoration-line",
@@ -5210,6 +5304,343 @@
     if (!list.firstElementChild) list.parentNode.removeChild(list);
   }
 
+  /* ---------- text case ---------- */
+
+  function wordRangeAtCaret(ed, range) {
+    var node = range.startContainer;
+    var offset = range.startOffset;
+    if (node.nodeType === 3) { /* text node */ }
+    else if (node.nodeType === 1) {
+      var child = node.childNodes[Math.min(offset, node.childNodes.length - 1)];
+      if (child && child.nodeType === 3) { node = child; offset = 0; }
+      else if (child && child.firstChild && child.firstChild.nodeType === 3) { node = child.firstChild; offset = 0; }
+      else if (offset > 0 && node.childNodes[offset - 1] && node.childNodes[offset - 1].nodeType === 3) {
+        node = node.childNodes[offset - 1]; offset = node.nodeValue.length;
+      } else return null;
+    } else return null;
+    if (!ed.editable.contains(node)) return null;
+    var text = node.nodeValue || '';
+    if (!text) return null;
+    var pos = Math.max(0, Math.min(offset, text.length));
+    var start = pos, end = pos;
+    if (pos === text.length || /\s/.test(text.charAt(pos))) {
+      while (start > 0 && /\s/.test(text.charAt(start - 1))) start--;
+      end = start;
+      while (start > 0 && !/\s/.test(text.charAt(start - 1))) start--;
+      if (end === start) {
+        while (end < text.length && /\s/.test(text.charAt(end))) end++;
+        while (end < text.length && !/\s/.test(text.charAt(end))) end++;
+      }
+    } else {
+      while (end < text.length && !/\s/.test(text.charAt(end))) end++;
+      while (start > 0 && !/\s/.test(text.charAt(start - 1))) start--;
+    }
+    if (end <= start) return null;
+    var r = document.createRange();
+    r.setStart(node, start); r.setEnd(node, end);
+    return r;
+  }
+
+  var CASE_LETTER, CASE_WORD;
+  try {
+    CASE_LETTER = new RegExp('\\p{L}', 'u');
+    CASE_WORD = new RegExp('[\\p{L}\\p{N}\\p{M}_]', 'u');
+  } catch (e) {
+    CASE_LETTER = /[A-Za-z\u00C0-\u024F]/;
+    CASE_WORD = /[A-Za-z0-9_\u00C0-\u024F]/;
+  }
+  function isCaseLetter(ch) { return !!ch && CASE_LETTER.test(ch); }
+  function isCaseWord(ch) { return !!ch && CASE_WORD.test(ch); }
+  function localeCase(ch, locale, upper) {
+    try { return upper ? ch.toLocaleUpperCase(locale) : ch.toLocaleLowerCase(locale); }
+    catch (e) { return upper ? ch.toUpperCase() : ch.toLowerCase(); }
+  }
+  function transformWordCase(text, locale, mode) {
+    try { return mode === 'upper' ? text.toLocaleUpperCase(locale) : text.toLocaleLowerCase(locale); }
+    catch (e) { return mode === 'upper' ? text.toUpperCase() : text.toLowerCase(); }
+  }
+  // Streams title case across text nodes, so a word split by a bold or link boundary is one word.
+  // German keeps the rest of each word as typed, so capitalised nouns stay capitalised.
+  function transformTitle(text, state, locale, keepRest) {
+    var out = '';
+    for (var i = 0; i < text.length; i++) {
+      var ch = text.charAt(i);
+      if (isCaseLetter(ch)) {
+        if (!state.word) {
+          out += localeCase(ch, locale, true);
+          state.word = true;
+        } else {
+          out += keepRest ? ch : localeCase(ch, locale, false);
+        }
+      } else {
+        out += ch;
+        state.word = isCaseWord(ch) || ch === "'" || ch === '\u2019';
+      }
+    }
+    return out;
+  }
+  // Streams sentence case across text nodes; state.cap carries the sentence position.
+  function transformSentence(text, state, locale) {
+    var out = '';
+    for (var i = 0; i < text.length; i++) {
+      var lower = localeCase(text.charAt(i), locale, false);
+      for (var j = 0; j < lower.length; j++) {
+        var ch = lower.charAt(j);
+        if (state.cap && isCaseLetter(ch)) {
+          out += localeCase(ch, locale, true);
+          state.cap = false;
+        } else {
+          out += ch;
+          if (ch === '.' || ch === '!' || ch === '?' || ch === '\u2026' || ch === '\u3002' || ch === '\uFF01' || ch === '\uFF1F') state.cap = true;
+          else if (!/\s/.test(ch)) state.cap = false;
+        }
+      }
+    }
+    return out;
+  }
+
+  /** Changes the case of the selected text (or the word at the caret). */
+  P.setTextCase = function (mode) {
+    var modes = { upper: 'upper', lowercase: 'lower', lower: 'lower', title: 'title', sentence: 'sentence' };
+    var kind = modes[String(mode || '').toLowerCase()];
+    if (!kind) return false;
+    if (this.mode === 'code') return false;
+    var range = this._currentRange();
+    if (!range) return false;
+    if (range.collapsed) range = wordRangeAtCaret(this, range);
+    if (!range || range.collapsed) return false;
+    var nodes = textNodesInRange(range);
+    if (!nodes.length) return false;
+    var locale = AuroraDocs.contentLocale ? AuroraDocs.contentLocale(this) : 'en';
+    var base = locale.split('-')[0];
+    var ed = this.editable;
+    var state = { cap: true, word: false };
+    var block = null;
+    this._pushHistory();
+    nodes.forEach(function (n) {
+      var b = nearestBlock(ed, n);
+      if (b !== block) { block = b; state.cap = true; state.word = false; }
+      if (kind === 'upper' || kind === 'lower') n.nodeValue = transformWordCase(n.nodeValue, locale, kind);
+      else if (kind === 'title') n.nodeValue = transformTitle(n.nodeValue, state, locale, base === 'de');
+      else n.nodeValue = transformSentence(n.nodeValue, state, locale);
+    });
+    var sel = document.createRange();
+    sel.setStart(nodes[0], 0);
+    sel.setEnd(nodes[nodes.length - 1], nodes[nodes.length - 1].length);
+    this._setSelectionRange(sel);
+    this.afterEdit();
+    return true;
+  };
+
+  /* ---------- list style ---------- */
+
+  var NUMBERING_TO_TYPE = {
+    decimal: '1', 'lower-alpha': 'a', 'upper-alpha': 'A', 'lower-roman': 'i', 'upper-roman': 'I',
+    '1': '1', a: 'a', A: 'A', i: 'i', I: 'I'
+  };
+  var TYPE_TO_NUMBERING = { '1': 'decimal', a: 'lower-alpha', A: 'upper-alpha', i: 'lower-roman', I: 'upper-roman' };
+  var BULLET_STYLES = ['disc', 'circle', 'square', 'none'];
+
+  function numberingType(value) {
+    if (value === undefined || value === null) return null;
+    var s = String(value);
+    if (s === '') return '1';
+    if (Object.prototype.hasOwnProperty.call(NUMBERING_TO_TYPE, s)) return NUMBERING_TO_TYPE[s];
+    var lower = s.toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(NUMBERING_TO_TYPE, lower)) return NUMBERING_TO_TYPE[lower];
+    return undefined;
+  }
+
+  function selectedLists(ed) {
+    var lists = [];
+    function addListFrom(node) {
+      var n = node;
+      while (n && n !== ed.editable) {
+        if (n.nodeName === 'UL' || n.nodeName === 'OL') {
+          if (lists.indexOf(n) < 0) lists.push(n);
+          return;
+        }
+        n = n.parentNode;
+      }
+    }
+    ed._selectedBlocks().forEach(function (b) {
+      if (b.nodeName === 'LI' && listParent(b)) addListFrom(listParent(b));
+      else addListFrom(b);
+    });
+    if (!lists.length) {
+      var r = ed._currentRange();
+      if (r) addListFrom(r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentNode);
+    }
+    return lists;
+  }
+
+  /** Current list style at the caret: {tag, start, numbering} or {tag, bullet}. */
+  P.getListStyle = function () {
+    var list = selectedLists(this)[0];
+    if (!list) return null;
+    if (list.nodeName === 'OL') {
+      var type = list.getAttribute('type') || '1';
+      var start = parseInt(list.getAttribute('start') || '1', 10);
+      return { tag: 'ol', start: isFinite(start) ? start : 1, numbering: TYPE_TO_NUMBERING[type] || 'decimal' };
+    }
+    var bullet = String(list.style.getPropertyValue('list-style') || 'disc').trim().split(/\s+/)[0].toLowerCase();
+    if (BULLET_STYLES.indexOf(bullet) < 0) bullet = 'disc';
+    return { tag: 'ul', bullet: bullet };
+  };
+
+  /** Sets list start, numbering type, bullet style or continues numbering from a previous list. */
+  P.setListStyle = function (options) {
+    var opts = options && typeof options === 'object' ? options : {};
+    var has = function (key) { return Object.prototype.hasOwnProperty.call(opts, key); };
+    var numbering = has('numbering') ? numberingType(opts.numbering) : null;
+    if (has('numbering') && opts.numbering !== '' && opts.numbering != null && numbering === undefined) return false;
+    var bullet = has('bullet') && opts.bullet != null ? String(opts.bullet).toLowerCase() : null;
+    if (has('bullet') && opts.bullet !== '' && opts.bullet != null && BULLET_STYLES.indexOf(bullet) < 0) return false;
+    var start = null;
+    if (has('start') && opts.start !== '' && opts.start != null) {
+      start = Number(opts.start);
+      if (!isFinite(start) || Math.floor(start) !== start || start < -9999 || start > 9999) return false;
+    }
+    var lists = selectedLists(this);
+    if (!lists.length) return false;
+    this._pushHistory();
+    lists.forEach(function (list) {
+      if (list.nodeName === 'OL') {
+        if (opts.continue && start === null) {
+          var prev = list.previousElementSibling;
+          if (prev && prev.nodeName === 'OL') {
+            var prevStart = parseInt(prev.getAttribute('start') || '1', 10);
+            if (!isFinite(prevStart)) prevStart = 1;
+            var count = 0;
+            for (var c = prev.firstElementChild; c; c = c.nextElementSibling) if (c.nodeName === 'LI') count++;
+            list.setAttribute('start', String(prevStart + count));
+            if (!has('numbering') && prev.getAttribute('type')) list.setAttribute('type', prev.getAttribute('type'));
+          }
+        }
+        if (start !== null) {
+          if (start === 1) list.removeAttribute('start'); else list.setAttribute('start', String(start));
+        }
+        if (numbering !== null) {
+          if (numbering === '1') list.removeAttribute('type'); else list.setAttribute('type', numbering);
+        }
+      } else if (bullet !== null) {
+        if (!bullet || bullet === 'disc') list.style.removeProperty('list-style');
+        else list.style.setProperty('list-style', bullet);
+        if (list.getAttribute('style') === '') list.removeAttribute('style');
+      }
+    });
+    this.afterEdit();
+    return true;
+  };
+
+  /* ---------- paragraph and text spacing ---------- */
+
+  var SPACING_PROPS = {
+    lineHeight: 'line-height', letterSpacing: 'letter-spacing', wordSpacing: 'word-spacing',
+    marginBefore: 'margin-top', marginAfter: 'margin-bottom', firstLineIndent: 'text-indent'
+  };
+  var SPACING_LENGTH = /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|%|pt|cm|mm|in|pc|ex|ch|vw|vh|vmin|vmax)?$/i;
+
+  function cleanSpacing(key, value) {
+    var s = String(value == null ? '' : value).trim();
+    if (!s) return '';
+    if (key === 'lineHeight') {
+      if (/^(?:0|(?:\d+(?:\.\d+)?|\.\d+))$/.test(s)) {
+        var n = Number(s);
+        return n >= 0 && n <= 10 ? s : null;
+      }
+      return SPACING_LENGTH.test(s) && !/^-/.test(s) ? s : null;
+    }
+    return SPACING_LENGTH.test(s) ? s : null;
+  }
+
+  /** The nearest inline letter/word spacing value at the range start, or ''. */
+  function inlineSpacingAt(editable, range, prop) {
+    if (!range) return '';
+    var node = range.startContainer;
+    var el = node && node.nodeType === 1 ? node : node && node.parentNode;
+    while (el && el !== editable) {
+      if (el.nodeType === 1 && el.style && el.style.getPropertyValue(prop)) return el.style.getPropertyValue(prop);
+      el = el.parentNode;
+    }
+    return '';
+  }
+
+  /** Inline spacing values on the selection, then on the first selected block. */
+  P.getSpacing = function () {
+    var block = this._selectedBlocks()[0];
+    var range = this._currentRange() || this._ensureRange();
+    var ed = this.editable;
+    var out = {};
+    Object.keys(SPACING_PROPS).forEach(function (key) {
+      var value = '';
+      if (key === 'letterSpacing' || key === 'wordSpacing') value = inlineSpacingAt(ed, range, SPACING_PROPS[key]);
+      if (!value) value = block ? block.style.getPropertyValue(SPACING_PROPS[key]) : '';
+      out[key] = value;
+    });
+    return out;
+  };
+
+  /** Sets line height, letter/word spacing, paragraph margins and first-line indent on the selection. */
+  P.setSpacing = function (values) {
+    if (!values || typeof values !== 'object') return false;
+    var pending = {};
+    var invalid = false;
+    Object.keys(SPACING_PROPS).forEach(function (key) {
+      if (!Object.prototype.hasOwnProperty.call(values, key)) return;
+      var clean = cleanSpacing(key, values[key]);
+      if (clean === null) { invalid = true; return; }
+      pending[key] = clean;
+    });
+    if (invalid || !Object.keys(pending).length) return false;
+    var range = this._rangeForFormat();
+    var selected = !!range && !range.collapsed;
+    var inlinePending = {}, blockPending = {};
+    Object.keys(pending).forEach(function (key) {
+      if (selected && (key === 'letterSpacing' || key === 'wordSpacing')) inlinePending[key] = pending[key];
+      else blockPending[key] = pending[key];
+    });
+    var hasBlock = Object.keys(blockPending).length > 0;
+    var blocks = hasBlock ? this._selectedBlocks() : [];
+    if (!hasBlock && !selected) return false;
+    this._pushHistory();
+    var inlineNodes = selected && Object.keys(inlinePending).length ? textNodesInRange(range) : [];
+    if (!blocks.length && !inlineNodes.length) return false;
+    blocks.forEach(function (block) {
+      Object.keys(blockPending).forEach(function (key) {
+        if (blockPending[key]) block.style.setProperty(SPACING_PROPS[key], blockPending[key]);
+        else block.style.removeProperty(SPACING_PROPS[key]);
+      });
+      if (block.getAttribute('style') === '') block.removeAttribute('style');
+    });
+    if (inlineNodes.length) {
+      var ed = this.editable;
+      Object.keys(inlinePending).forEach(function (key) {
+        var prop = SPACING_PROPS[key], value = inlinePending[key];
+        var pred = stylePred(prop);
+        inlineNodes.forEach(function (n) {
+          removeWrapper(n, pred, ed, function (el) {
+            el.style.removeProperty(prop);
+            return onlyStyleLeft(el);
+          });
+        });
+        if (value) {
+          wrapNodes(inlineNodes, function () {
+            var s = document.createElement('span');
+            s.style.setProperty(prop, value);
+            return s;
+          });
+        }
+      });
+      var sel = document.createRange();
+      sel.setStart(inlineNodes[0], 0);
+      sel.setEnd(inlineNodes[inlineNodes.length - 1], inlineNodes[inlineNodes.length - 1].length);
+      this._setSelectionRange(sel);
+    }
+    this.afterEdit();
+    return true;
+  };
+
   /** Class name of the block at the caret (first class), or null. */
   P.getBlockClassName = function () {
     var r = this._currentRange();
@@ -5759,6 +6190,10 @@
         } },
       { name: 'tableScope', group: 'tableData', label: 'tableScope', icon: 'table-scope', contextual: 'table', ribbonOrder: 130,
         popover: function (ed) { return ed._tableScopePopover(); } },
+      { name: 'tableSortAsc', group: 'tableData', label: 'sortAscending', icon: 'indent', contextual: 'table', ribbonOrder: 135,
+        run: run(this.tableSort, 'asc') },
+      { name: 'tableSortDesc', group: 'tableData', label: 'sortDescending', icon: 'outdent', contextual: 'table', ribbonOrder: 136,
+        run: run(this.tableSort, 'desc') },
       { name: 'tableDeleteTable', group: 'tableData', label: 'deleteTable', icon: 'table-delete', contextual: 'table', ribbonOrder: 140, run: run(this.tableDelete) }
     ];
     defs.forEach(function (def) {
@@ -5824,6 +6259,86 @@
     r.selectNodeContents(next); r.collapse(true);
     this._setSelectionRange(r);
     if (target) this.notify(this.t('cellPosition').replace('{row}', target.r + 1).replace('{col}', target.c + 1));
+    return true;
+  };
+
+  function sortNumber(text) {
+    var s = String(text || '').replace(/\u00A0/g, ' ').trim();
+    if (!s) return null;
+    var negative = /^\(.*\)$/.test(s);
+    if (negative) s = s.slice(1, -1).trim();
+    var percent = /%$/.test(s);
+    if (percent) s = s.slice(0, -1).trim();
+    s = s.replace(/[,\s]/g, '');
+    if (!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(s)) return null;
+    var n = Number(s);
+    if (!isFinite(n)) return null;
+    return negative ? -n : n;
+  }
+
+  /**
+   * Sorts body rows by the current column (or `columnIndex`). Keeps captions, thead and tfoot.
+   * Merged tables are refused instead of being rearranged incorrectly.
+   */
+  P.tableSort = function (direction, columnIndex) {
+    var dir = direction === 'desc' ? 'desc' : direction === 'asc' ? 'asc' : null;
+    if (!dir) return false;
+    var table = this._tableAt();
+    if (!table) return false;
+    if (Array.prototype.some.call(table.querySelectorAll('td,th'), function (c) { return c.colSpan > 1 || c.rowSpan > 1; })) {
+      this.notify(this.t('tableSortMerged'), 'warning');
+      return false;
+    }
+    var col = columnIndex;
+    var activeCell = null;
+    var range = this._currentRange();
+    if (range) activeCell = cellOf(range.startContainer, this.editable);
+    if (col === undefined || col === null) {
+      if (!activeCell) return false;
+      var pos = cellPos(table, activeCell);
+      if (!pos) return false;
+      col = pos.c;
+    }
+    if (!(col >= 0)) return false;
+    var plans = [];
+    Array.prototype.forEach.call(table.tBodies, function (tbody) {
+      var rows = Array.prototype.slice.call(tbody.rows || tbody.querySelectorAll(':scope > tr'));
+      if (!rows.length) return;
+      if (!table.tHead && rows.length > 1 && Array.prototype.every.call(rows[0].cells, function (c) { return c.nodeName === 'TH'; })) {
+        rows = rows.slice(1);
+      }
+      if (rows.length < 2) return;
+      var keyed = rows.map(function (row, index) {
+        var c = row.cells[col];
+        var text = c ? String(c.textContent || '').replace(/\s+/g, ' ').trim() : '';
+        return { row: row, index: index, text: text, num: sortNumber(text) };
+      });
+      var allNumeric = keyed.every(function (k) { return k.num !== null; });
+      keyed.sort(function (a, b) {
+        var aEmpty = a.text === '', bEmpty = b.text === '';
+        if (aEmpty || bEmpty) return aEmpty && bEmpty ? a.index - b.index : aEmpty ? 1 : -1;
+        var cmp = allNumeric ? a.num - b.num : a.text.localeCompare(b.text, undefined, { numeric: true, sensitivity: 'base' });
+        if (dir === 'desc') cmp = -cmp;
+        return cmp || a.index - b.index;
+      });
+      var ordered = keyed.map(function (k) { return k.row; });
+      var same = ordered.every(function (row, i) { return row === rows[i]; });
+      if (!same) plans.push({ tbody: tbody, rows: ordered });
+    });
+    if (!plans.length) return false;
+    this._pushHistory();
+    plans.forEach(function (plan) {
+      plan.rows.forEach(function (row) { plan.tbody.appendChild(row); });
+    });
+    // Moving a row can drop the browser selection; keep the caret on the same cell so a second
+    // sort (for example ascending then descending) still knows the column.
+    if (activeCell && this.editable.contains(activeCell)) {
+      var caret = document.createRange();
+      caret.selectNodeContents(activeCell);
+      caret.collapse(true);
+      this._setSelectionRange(caret);
+    }
+    this.afterEdit();
     return true;
   };
 
@@ -6140,29 +6655,161 @@
     return nodes;
   }
 
+  var REGEX_MAX_PATTERN = 500;
+  var REGEX_MAX_TEXT = 1000000;
+  var REGEX_MAX_STEPS = 200000;
+  var REGEX_MAX_MS = 1000;
+  var MAX_MATCHES = 10000;
+  var WORD_CHAR;
+  try { WORD_CHAR = new RegExp('[\\p{L}\\p{N}\\p{M}_]', 'u'); }
+  catch (err) { WORD_CHAR = /[A-Za-z0-9_\u00C0-\u024F]/; }
+  function isWordChar(ch) { return !!ch && WORD_CHAR.test(ch); }
+
+  // A group that repeats and itself contains a repeat or an alternation can backtrack without
+  // bound on a non-matching string, so such a pattern is refused before it can freeze the page.
+  function unsafeRegex(pattern) {
+    var stack = [];
+    for (var i = 0; i < pattern.length; i++) {
+      var ch = pattern.charAt(i);
+      if (ch === '\\') { i++; continue; }
+      if (ch === '[') {
+        i++;
+        while (i < pattern.length && pattern.charAt(i) !== ']') { if (pattern.charAt(i) === '\\') i++; i++; }
+        continue;
+      }
+      if (ch === '(') { stack.push({ inner: false }); continue; }
+      if (ch === ')') {
+        var group = stack.pop();
+        if (!group) continue;
+        var next = pattern.charAt(i + 1);
+        var repeats = next === '*' || next === '+' || next === '{';
+        if (repeats && group.inner) return true;
+        if (stack.length && (repeats || next === '?')) stack[stack.length - 1].inner = true;
+        continue;
+      }
+      if (stack.length && (ch === '*' || ch === '+' || ch === '{' || ch === '|')) {
+        stack[stack.length - 1].inner = true;
+      }
+    }
+    return false;
+  }
+
+  /** Expands $1, $&, $$, $<name>, $` and $' the way String.replace does for a regex match. */
+  function expandReplacement(template, match) {
+    var text = String(template == null ? '' : template);
+    var input = match.input || '';
+    var groups = match.length - 1;
+    var out = '';
+    for (var i = 0; i < text.length; i++) {
+      var ch = text.charAt(i);
+      if (ch !== '$' || i === text.length - 1) { out += ch; continue; }
+      var next = text.charAt(i + 1);
+      if (next === '$') { out += '$'; i++; continue; }
+      if (next === '&') { out += match[0]; i++; continue; }
+      if (next === '`') { out += input.slice(0, match.index); i++; continue; }
+      if (next === "'") { out += input.slice(match.index + match[0].length); i++; continue; }
+      if (next === '<') {
+        if (match.groups) {
+          var close = text.indexOf('>', i + 2);
+          if (close !== -1) {
+            var name = text.slice(i + 2, close);
+            if (Object.prototype.hasOwnProperty.call(match.groups, name)) {
+              out += match.groups[name] == null ? '' : match.groups[name];
+              i = close;
+              continue;
+            }
+          }
+        }
+        out += ch; continue;
+      }
+      if (next >= '0' && next <= '9') {
+        var two = text.slice(i + 1, i + 3);
+        var n = parseInt(two, 10);
+        var used = 0;
+        if (/^[0-9]{2}$/.test(two) && n >= 1 && n <= groups) used = 2;
+        else {
+          n = parseInt(next, 10);
+          if (n >= 1 && n <= groups) used = 1;
+        }
+        if (used) {
+          out += match[n] == null ? '' : match[n];
+          i += used;
+          continue;
+        }
+      }
+      out += ch;
+    }
+    return out;
+  }
+
   // Finds all matches as Range objects over the editable's text nodes.
   // Works across text nodes, so a phrase split by bold/italic is still found.
-  function findRanges(root, needle, caseSensitive) {
-    if (!needle) return [];
+  function findRanges(root, needle, caseSensitive, opts) {
+    opts = opts || {};
+    if (!needle) return { ranges: [], matches: [], truncated: false, error: '' };
+    var selection = opts.selectionOnly ? opts.selection : null;
+    if (opts.selectionOnly && (!selection || selection.collapsed
+      || !root.contains(selection.startContainer) || !root.contains(selection.endContainer))) {
+      return { ranges: [], matches: [], truncated: false, error: '' };
+    }
     var nodes = textWalk(root);
     var full = '', map = [];
     nodes.forEach(function (n) {
-      for (var i = 0; i < n.data.length; i++) map.push({ node: n, offset: i });
-      full += n.data;
+      if (selection && !selection.intersectsNode(n)) return;
+      var from = 0, to = n.data.length;
+      if (selection && n === selection.startContainer) from = selection.startOffset;
+      if (selection && n === selection.endContainer) to = selection.endOffset;
+      if (to <= from) return;
+      for (var i = from; i < to; i++) map.push({ node: n, offset: i });
+      full += n.data.slice(from, to);
     });
-    var hay = caseSensitive ? full : full.toLowerCase();
-    var nd = caseSensitive ? needle : needle.toLowerCase();
+    if (!full) return { ranges: [], matches: [], truncated: false, error: '' };
     var ranges = [];
-    var idx = hay.indexOf(nd);
-    while (idx !== -1) {
-      var s = map[idx], e = map[idx + nd.length - 1];
+    var matches = [];
+    var truncated = false;
+    var wholeWord = !!opts.wholeWord;
+    function add(start, end, match) {
+      if (end <= start) return false;
+      if (ranges.length >= MAX_MATCHES) { truncated = true; return false; }
+      var s = map[start], e = map[end - 1];
+      if (!s || !e) return true;
       var r = document.createRange();
       r.setStart(s.node, s.offset);
       r.setEnd(e.node, e.offset + 1);
       ranges.push(r);
+      if (match) matches.push(match);
+      return true;
+    }
+    function boundaryOk(start, end) {
+      return !wholeWord || (!isWordChar(full.charAt(start - 1)) && !isWordChar(full.charAt(end)));
+    }
+    if (opts.regex) {
+      if (needle.length > REGEX_MAX_PATTERN) return { ranges: [], matches: [], truncated: false, error: 'regexTooLong' };
+      if (full.length > REGEX_MAX_TEXT) return { ranges: [], matches: [], truncated: false, error: 'searchTooLarge' };
+      if (unsafeRegex(needle)) return { ranges: [], matches: [], truncated: false, error: 'regexUnsafe' };
+      var re;
+      try { re = new RegExp(needle, caseSensitive ? 'g' : 'gi'); }
+      catch (err) { return { ranges: [], matches: [], truncated: false, error: 'invalidRegex' }; }
+      var m, steps = 0, started = Date.now();
+      while ((m = re.exec(full))) {
+        if (++steps > REGEX_MAX_STEPS || ((steps & 255) === 0 && Date.now() - started > REGEX_MAX_MS)) {
+          return { ranges: [], matches: [], truncated: false, error: 'regexTooSlow' };
+        }
+        if (!m[0].length) { re.lastIndex++; continue; }
+        var end = m.index + m[0].length;
+        if (boundaryOk(m.index, end) && add(m.index, end, m) === false) break;
+      }
+      return { ranges: ranges, matches: matches, truncated: truncated, error: '' };
+    }
+    var hay = caseSensitive ? full : full.toLowerCase();
+    var nd = caseSensitive ? needle : needle.toLowerCase();
+    var idx = nd ? hay.indexOf(nd) : -1;
+    while (idx !== -1) {
+      if (boundaryOk(idx, idx + nd.length) && add(idx, idx + nd.length, null) === false) break;
       idx = hay.indexOf(nd, idx + Math.max(1, nd.length));
     }
-    return ranges;
+    if (idx !== -1 && ranges.length >= MAX_MATCHES) truncated = true;
+    return { ranges: ranges, matches: matches, truncated: truncated, error: '' };
   }
 
   P._initSearch = function () {
@@ -6171,7 +6818,8 @@
     var cfg = this.options.search || {};
     var enabled = cfg.enabled !== false;
     var hasHighlights = typeof CSS !== 'undefined' && CSS.highlights && typeof Highlight !== 'undefined';
-    var state = { ranges: [], current: -1, needle: '', caseSensitive: false };
+    var state = { ranges: [], matches: [], truncated: false, current: -1, needle: '', caseSensitive: false,
+      wholeWord: false, regex: false, selectionOnly: false, error: '', selection: null };
     var hlAll = null, hlCur = null;
 
     // Per-instance highlight names from the pool: the ::highlight() rules live in the stylesheet,
@@ -6205,9 +6853,19 @@
       b.addEventListener('click', fn);
       return b;
     }
-    var cs = document.createElement('label');
-    var csBox = document.createElement('input'); csBox.type = 'checkbox';
-    cs.appendChild(csBox); cs.appendChild(document.createTextNode(' ' + t('matchCase')));
+    function checkLabel(labelKey) {
+      var label = document.createElement('label');
+      var box = document.createElement('input');
+      box.type = 'checkbox';
+      label.appendChild(box);
+      label.appendChild(document.createTextNode(' ' + t(labelKey)));
+      return { label: label, box: box };
+    }
+    var cs = checkLabel('matchCase');
+    var ww = checkLabel('wholeWord');
+    var rx = checkLabel('regex');
+    var sel = checkLabel('selectionOnly');
+    var csBox = cs.box, wwBox = ww.box, rxBox = rx.box, selBox = sel.box;
 
     var bar = document.createElement('div');
     bar.className = 'aurora-search-bar';
@@ -6218,7 +6876,7 @@
     var repAll = btn(t('replaceAll'), function () { replaceAll(); }, t('replaceAll'));
     var close = btn('×', function () { closeBar(); }, t('searchClose'));
     close.setAttribute('aria-label', t('searchClose'));
-    [input, rep, prev, next, repOne, repAll, cs, close, count].forEach(function (el) { bar.appendChild(el); });
+    [input, rep, prev, next, repOne, repAll, cs.label, ww.label, rx.label, sel.label, close, count].forEach(function (el) { bar.appendChild(el); });
     ed.root.classList.add('aurora-has-search');
 
     function paintAll() {
@@ -6228,10 +6886,28 @@
       if (state.current >= 0 && state.ranges[state.current]) hlCur.add(state.ranges[state.current]);
     }
 
+    function currentSelection() {
+      if (!state.selectionOnly) return null;
+      var range = state.selection;
+      if (range && !range.collapsed && ed.editable.contains(range.commonAncestorContainer)) return range;
+      var now = ed._currentRange();
+      return now && !now.collapsed ? now : null;
+    }
+
     function run() {
       state.needle = input.value;
       state.caseSensitive = csBox.checked;
-      state.ranges = findRanges(ed.editable, state.needle, state.caseSensitive);
+      state.wholeWord = wwBox.checked;
+      state.regex = rxBox.checked;
+      state.selectionOnly = selBox.checked;
+      var selection = currentSelection();
+      var found = findRanges(ed.editable, state.needle, state.caseSensitive, {
+        wholeWord: state.wholeWord, regex: state.regex, selectionOnly: state.selectionOnly, selection: selection
+      });
+      state.ranges = found.ranges;
+      state.matches = found.matches || [];
+      state.truncated = !!found.truncated;
+      state.error = found.error || '';
       state.current = state.ranges.length ? 0 : -1;
       paintAll();
       updateCount();
@@ -6239,9 +6915,11 @@
     }
 
     function updateCount() {
+      if (state.error) { count.textContent = t(state.error); return; }
       if (!state.needle) { count.textContent = ''; return; }
       count.textContent = state.ranges.length
         ? t('matches', { n: state.ranges.length }) + ' · ' + (state.current + 1) + '/' + state.ranges.length
+          + (state.truncated ? ' · ' + t('matchesCapped', { n: state.ranges.length }) : '')
         : t('noMatches');
     }
 
@@ -6262,30 +6940,66 @@
     function replaceCurrent() {
       var r = state.ranges[state.current];
       if (!r || ed.isLocked()) return;
-      var replacement = rep.value;
+      var replacement = state.regex && state.matches[state.current]
+        ? expandReplacement(rep.value, state.matches[state.current]) : rep.value;
+      var at = state.current;
       ed._pushHistory();
       r.deleteContents();
       r.insertNode(document.createTextNode(replacement));
       ed.afterEdit();
       run();
+      if (state.ranges.length) {
+        state.current = at >= state.ranges.length ? 0 : at;
+        paintAll(); updateCount(); revealCurrent();
+      }
     }
 
     function replaceAll() {
-      if (!state.needle || ed.isLocked()) return;
+      if (!state.needle || state.error || ed.isLocked()) return;
+      var found = findRanges(ed.editable, state.needle, state.caseSensitive, {
+        wholeWord: state.wholeWord, regex: state.regex, selectionOnly: state.selectionOnly, selection: currentSelection()
+      });
+      if (found.error || !found.ranges.length) return;
       ed._pushHistory();
-      // Replace from last to first so earlier ranges stay valid.
-      var ranges = findRanges(ed.editable, state.needle, state.caseSensitive);
-      for (var i = ranges.length - 1; i >= 0; i--) {
-        ranges[i].deleteContents();
-        ranges[i].insertNode(document.createTextNode(rep.value));
+      var ranges = found.ranges;
+      // Matches inside single text nodes are applied as one string edit per node: deleting and
+      // inserting 10,000 separate ranges in one text node is quadratic and freezes the page.
+      var single = ranges.every(function (r) { return r.startContainer === r.endContainer; });
+      if (single) {
+        var nodes = [];
+        ranges.forEach(function (r, i) {
+          var node = r.startContainer;
+          var entry = null;
+          for (var k = 0; k < nodes.length; k++) if (nodes[k].node === node) { entry = nodes[k]; break; }
+          if (!entry) { entry = { node: node, ops: [] }; nodes.push(entry); }
+          entry.ops.push({ start: r.startOffset, end: r.endOffset,
+            text: state.regex && found.matches[i] ? expandReplacement(rep.value, found.matches[i]) : rep.value });
+        });
+        nodes.forEach(function (entry) {
+          var value = entry.node.nodeValue || '';
+          entry.ops.sort(function (a, b) { return b.start - a.start; });
+          entry.ops.forEach(function (op) {
+            value = value.slice(0, op.start) + op.text + value.slice(op.end);
+          });
+          entry.node.nodeValue = value;
+        });
+      } else {
+        // Replace from last to first so earlier ranges stay valid.
+        for (var i = ranges.length - 1; i >= 0; i--) {
+          var replacement = state.regex && found.matches[i]
+            ? expandReplacement(rep.value, found.matches[i]) : rep.value;
+          ranges[i].deleteContents();
+          ranges[i].insertNode(document.createTextNode(replacement));
+        }
       }
       ed.afterEdit();
-      ed.notify(t('matches', { n: ranges.length }), 'ok');
+      ed.notify(t('matches', { n: found.ranges.length }), 'ok');
       run();
     }
 
     function openBar() {
       var sel = ed._currentRange();
+      state.selection = sel && !sel.collapsed ? sel.cloneRange() : null;
       if (sel && !sel.collapsed) input.value = sel.toString().slice(0, 200);
       ed.lockStatus('search');
       ed.setStatus('wide', bar);
@@ -6296,7 +7010,7 @@
     }
 
     function closeBar() {
-      state.ranges = []; state.current = -1;
+      state.ranges = []; state.matches = []; state.truncated = false; state.current = -1; state.error = ''; state.selection = null;
       paintAll();
       ed.lockStatus(null);
       ed.setStatus('wide', null);
@@ -6310,7 +7024,7 @@
       if (e.key === 'Escape') { e.preventDefault(); closeBar(); }
     });
     rep.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeBar(); });
-    csBox.addEventListener('change', run);
+    [csBox, wwBox, rxBox, selBox].forEach(function (box) { box.addEventListener('change', run); });
 
     ed.addCommand({
       name: 'search',
@@ -6341,11 +7055,25 @@
       if (ownsSlot) releaseSlot(slot);
     });
 
+    function readOptions() {
+      return { caseSensitive: csBox.checked, wholeWord: wwBox.checked,
+        regex: rxBox.checked, selectionOnly: selBox.checked };
+    }
     this._search = {
       open: openBar,
       close: closeBar,
       count: function () { return state.ranges.length; },
       enabled: function () { return enabled; },
+      options: readOptions,
+      setOptions: function (opts) {
+        opts = opts || {};
+        if ('caseSensitive' in opts) csBox.checked = !!opts.caseSensitive;
+        if ('wholeWord' in opts) wwBox.checked = !!opts.wholeWord;
+        if ('regex' in opts) rxBox.checked = !!opts.regex;
+        if ('selectionOnly' in opts) selBox.checked = !!opts.selectionOnly;
+        if (bar.isConnected) run();
+        return readOptions();
+      },
       setEnabled: function (on) {
         enabled = !!on;
         ed.setFeature('search', enabled);
@@ -6356,18 +7084,30 @@
   };
 
   /** Opens the find bar, optionally searching for `needle` at once. */
-  P.openSearch = function (needle, caseSensitive) {
+  P.openSearch = function (needle, caseSensitive, options) {
     if (!this._search) return this;
-    this._search.open();
-    if (needle !== undefined) {
-      var bar = this.statusWide.querySelector('.aurora-search-bar');
-      if (bar) {
-        var box = bar.querySelector('input[type="search"]');
-        var cs = bar.querySelector('input[type="checkbox"]');
-        if (box) { box.value = String(needle); box.dispatchEvent(new Event('input', { bubbles: true })); }
-        if (cs) { cs.checked = !!caseSensitive; cs.dispatchEvent(new Event('change', { bubbles: true })); }
-      }
+    if (typeof caseSensitive === 'object' && caseSensitive !== null) {
+      options = caseSensitive;
+      caseSensitive = undefined;
     }
+    this._search.open();
+    var changed = false;
+    if (options && typeof options === 'object') {
+      this._search.setOptions(options);
+      changed = true;
+    }
+    var bar = this.statusWide.querySelector('.aurora-search-bar');
+    if (!bar) return this;
+    var box = bar.querySelector('input[type="search"]');
+    if (box && needle !== undefined) {
+      box.value = String(needle);
+      changed = true;
+    }
+    if (caseSensitive !== undefined) {
+      var cs = bar.querySelector('input[type="checkbox"]');
+      if (cs) { cs.checked = !!caseSensitive; changed = true; }
+    }
+    if (changed && box) box.dispatchEvent(new Event('input', { bubbles: true }));
     return this;
   };
 
@@ -6388,6 +7128,15 @@
 
   /** The number of matches in the open find bar; 0 when it is closed. */
   P.searchCount = function () { return this._search ? this._search.count() : 0; };
+
+  /** Current find/replace option flags. */
+  P.searchOptions = function () { return this._search ? this._search.options() : {}; };
+
+  /** Sets find/replace option flags: caseSensitive, wholeWord, regex, selectionOnly. */
+  P.setSearchOptions = function (options) {
+    if (this._search) this._search.setOptions(options);
+    return this;
+  };
 })(window.AuroraDocs);
 
 
@@ -7385,7 +8134,7 @@
     });
     var extra = [];
     this.commands.forEach(function (cmd) {
-      if (self.features[cmd.name] === false || cmd.hidden || cmd.contextual || inTab[cmd.name]) return;
+      if (self.features[cmd.name] === false || cmd.hidden || cmd.contextual || cmd.noRibbon || inTab[cmd.name]) return;
       // A custom layout is exact: only its members and commands that explicitly name one of its tabs appear.
       var target = cmd.ribbonTab && byId[cmd.ribbonTab] ? cmd.ribbonTab
         : custom ? null
@@ -9500,7 +10249,7 @@
   // Commands that collapse into a menu when toolbarMenus is on, beyond the menu's own member list.
   // They stay in their group on the ribbon, so this only changes the grouped toolbar.
   var EXTRA_MENU_MEMBERS = {
-    insertMenu: ['pageBreak', 'code-lang', 'cell-style'],
+    insertMenu: ['pageBreak', 'dateTime', 'code-lang', 'cell-style'],
     moreMenu: ['save']
   };
 
@@ -9887,6 +10636,9 @@
       { sep: true },
       { label: (st.hasThead && st.inThead ? '✓ ' : '') + this.t('toggleHead'), run: run(this.tableToggleSection, 'thead') },
       { label: (st.hasTfoot && st.inTfoot ? '✓ ' : '') + this.t('toggleFoot'), run: run(this.tableToggleSection, 'tfoot') },
+      { sep: true },
+      { label: this.t('sortAscending'), run: run(this.tableSort, 'asc') },
+      { label: this.t('sortDescending'), run: run(this.tableSort, 'desc') },
       { label: this.t('deleteTable'), run: run(this.tableDelete) },
       { sep: true }
     ];
@@ -11653,6 +12405,21 @@
 
   var FONT_SIZE_PX = null;
 
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function localDateValue(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function localTimeValue(d) { return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+  function formRow(ed, labelKey, control) {
+    var row = AuroraDocs.make('label', { class: 'aurora-command-row' });
+    row.appendChild(AuroraDocs.make('span', { text: ed.t(labelKey) }));
+    row.appendChild(control);
+    return row;
+  }
+  function popoverButton(ed, labelKey, onClick) {
+    var b = AuroraDocs.make('button', { type: 'button', text: ed.t(labelKey) });
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
   P._registerCoreCommands = function () {
     var self = this;
     var cmds = [
@@ -11709,6 +12476,124 @@
         active: function (ed) { return ed.isInlineActive('strike'); } },
       { name: 'clear', group: 'inline', shortcut: 'Mod+\\', run: function (ed) { ed.clearFormatting(); } },
 
+      { name: 'textCase', group: 'inline', type: 'popover', label: 'textCase', icon: 'font', defaultToolbar: false, noRibbon: true, plainSafe: true,
+        popover: function (ed) {
+          return ed._listPopover([
+            { label: ed.t('textCaseUpper'), value: 'upper' },
+            { label: ed.t('textCaseLower'), value: 'lower' },
+            { label: ed.t('textCaseTitle'), value: 'title' },
+            { label: ed.t('textCaseSentence'), value: 'sentence' }
+          ], function (value) { ed.setTextCase(value); });
+        } },
+      { name: 'textCaseUpper', group: 'inline', label: 'textCaseUpper', icon: 'font', defaultToolbar: false, noRibbon: true, plainSafe: true,
+        run: function (ed) { ed.setTextCase('upper'); } },
+      { name: 'textCaseLower', group: 'inline', label: 'textCaseLower', icon: 'font', defaultToolbar: false, noRibbon: true, plainSafe: true,
+        run: function (ed) { ed.setTextCase('lower'); } },
+      { name: 'textCaseTitle', group: 'inline', label: 'textCaseTitle', icon: 'font', defaultToolbar: false, noRibbon: true, plainSafe: true,
+        run: function (ed) { ed.setTextCase('title'); } },
+      { name: 'textCaseSentence', group: 'inline', label: 'textCaseSentence', icon: 'font', defaultToolbar: false, noRibbon: true, plainSafe: true,
+        run: function (ed) { ed.setTextCase('sentence'); } },
+
+      { name: 'spacing', group: 'text', type: 'popover', label: 'spacing', icon: 'align-left', defaultToolbar: false, noRibbon: true, handlesCode: false,
+        popover: function (ed) {
+          var cur = ed.getSpacing();
+          var fields = [
+            ['lineHeight', '1.5'], ['letterSpacing', '0.05em'], ['wordSpacing', '0.1em'],
+            ['marginBefore', '0'], ['marginAfter', '12px'], ['firstLineIndent', '0']
+          ];
+          var wrap = AuroraDocs.make('div', { class: 'aurora-command-form' });
+          var inputs = {};
+          fields.forEach(function (f) {
+            var input = AuroraDocs.make('input', { type: 'text', value: cur[f[0]] || '', placeholder: f[1], 'aria-label': ed.t(f[0]) });
+            inputs[f[0]] = input;
+            var key = f[0] === 'marginBefore' ? 'spaceBefore' : f[0] === 'marginAfter' ? 'spaceAfter' : f[0];
+            wrap.appendChild(formRow(ed, key, input));
+          });
+          var apply = popoverButton(ed, 'apply', function () {
+            var values = {};
+            fields.forEach(function (f) { values[f[0]] = inputs[f[0]].value; });
+            ed._closePopover(); ed._restoreRange();
+            if (!ed.setSpacing(values)) ed.notify(ed.t('spacingInvalid'), 'error');
+          });
+          var clear = popoverButton(ed, 'clear', function () {
+            var values = {};
+            fields.forEach(function (f) { values[f[0]] = ''; });
+            ed._closePopover(); ed._restoreRange();
+            ed.setSpacing(values);
+          });
+          wrap.appendChild(AuroraDocs.make('div', { class: 'aurora-command-actions' }, [clear, apply]));
+          return wrap;
+        } },
+
+      { name: 'listStyle', group: 'lists', type: 'popover', label: 'listStyle', icon: 'ol', defaultToolbar: false, noRibbon: true, handlesCode: false,
+        popover: function (ed) {
+          var cur = ed.getListStyle();
+          if (!cur) return AuroraDocs.make('div', { class: 'aurora-command-note', text: ed.t('listStyleNone') });
+          var wrap = AuroraDocs.make('div', { class: 'aurora-command-form' });
+          if (cur.tag === 'ol') {
+            var start = AuroraDocs.make('input', { type: 'number', min: '-9999', max: '9999', step: '1', value: String(cur.start),
+              'aria-label': ed.t('listStart') });
+            var num = AuroraDocs.make('select', { 'aria-label': ed.t('listNumbering') }, [
+              ['decimal', 'listDecimal'], ['lower-alpha', 'listLowerAlpha'], ['upper-alpha', 'listUpperAlpha'],
+              ['lower-roman', 'listLowerRoman'], ['upper-roman', 'listUpperRoman']
+            ].map(function (o) { return AuroraDocs.make('option', { value: o[0], text: ed.t(o[1]) }); }));
+            num.value = cur.numbering;
+            wrap.appendChild(formRow(ed, 'listStart', start));
+            wrap.appendChild(formRow(ed, 'listNumbering', num));
+            var cont = popoverButton(ed, 'continueNumbering', function () {
+              ed._closePopover(); ed._restoreRange();
+              ed.setListStyle({ continue: true, numbering: num.value });
+            });
+            var apply = popoverButton(ed, 'apply', function () {
+              ed._closePopover(); ed._restoreRange();
+              ed.setListStyle({ start: start.value, numbering: num.value });
+            });
+            wrap.appendChild(AuroraDocs.make('div', { class: 'aurora-command-actions' }, [cont, apply]));
+          } else {
+            var bullet = AuroraDocs.make('select', { 'aria-label': ed.t('listBullet') }, [
+              ['disc', 'listDisc'], ['circle', 'listCircle'], ['square', 'listSquare'], ['none', 'listNone']
+            ].map(function (o) { return AuroraDocs.make('option', { value: o[0], text: ed.t(o[1]) }); }));
+            bullet.value = cur.bullet;
+            wrap.appendChild(formRow(ed, 'listBullet', bullet));
+            wrap.appendChild(AuroraDocs.make('div', { class: 'aurora-command-actions' }, [
+              popoverButton(ed, 'apply', function () {
+                ed._closePopover(); ed._restoreRange();
+                ed.setListStyle({ bullet: bullet.value });
+              })
+            ]));
+          }
+          return wrap;
+        } },
+
+      { name: 'dateTime', group: 'insert', type: 'popover', label: 'dateTime', icon: 'word-count', defaultToolbar: false, noRibbon: true, plainSafe: true,
+        popover: function (ed) {
+          var now = new Date();
+          var mode = AuroraDocs.make('select', { 'aria-label': ed.t('dateTime') }, [
+            ['date', 'dateOnly'], ['time', 'timeOnly'], ['datetime', 'dateTimeBoth']
+          ].map(function (o) { return AuroraDocs.make('option', { value: o[0], text: ed.t(o[1]) }); }));
+          var date = AuroraDocs.make('input', { type: 'date', value: localDateValue(now), 'aria-label': ed.t('dateOnly') });
+          var time = AuroraDocs.make('input', { type: 'time', value: localTimeValue(now), 'aria-label': ed.t('timeOnly') });
+          var dateRow = formRow(ed, 'dateOnly', date);
+          var timeRow = formRow(ed, 'timeOnly', time);
+          timeRow.hidden = true;
+          mode.addEventListener('change', function () {
+            dateRow.hidden = mode.value === 'time';
+            timeRow.hidden = mode.value === 'date';
+          });
+          var wrap = AuroraDocs.make('div', { class: 'aurora-command-form' });
+          wrap.appendChild(formRow(ed, 'dateTime', mode));
+          wrap.appendChild(dateRow);
+          wrap.appendChild(timeRow);
+          wrap.appendChild(AuroraDocs.make('div', { class: 'aurora-command-actions' }, [
+            popoverButton(ed, 'insert', function () {
+              var opts = { mode: mode.value, date: date.value, time: time.value };
+              ed._closePopover(); ed._restoreRange();
+              if (!ed.insertDateTime(opts)) ed.notify(ed.t('dateTimeInvalid'), 'error');
+            })
+          ]));
+          return wrap;
+        } },
+
       { name: 'foreColor', group: 'colour', type: 'color', label: 'foreColor', panelRole: 'group', swatch: '#e11d48',
         popover: function (ed) { return ed._paletteContent(function (c) { ed.applyInlineStyle('color', c); }, 'foreColor'); } },
       { name: 'backColor', group: 'colour', type: 'color', label: 'backColor', panelRole: 'group', swatch: '#fef08a',
@@ -11754,6 +12639,53 @@
     this.commands.forEach(function (cmd) {
       if (cmd.name === 'clear' && !cmd.label) cmd.label = 'clear';
     });
+  };
+
+  /** Inserts a localized <time datetime> for a date, a time or both. */
+  P.insertDateTime = function (options) {
+    var opts = options instanceof Date ? { mode: 'datetime', value: options } : Object.assign({}, options || {});
+    var now = opts.value instanceof Date ? opts.value : new Date();
+    var mode = opts.mode || 'date';
+    if (mode !== 'date' && mode !== 'time' && mode !== 'datetime') return false;
+    var dateStr = opts.date ? String(opts.date) : localDateValue(now);
+    var timeStr = opts.time ? String(opts.time) : localTimeValue(now);
+    var dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+    var tm = /^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(timeStr);
+    if (mode !== 'time' && !dm) return false;
+    if (mode !== 'date' && !tm) return false;
+    var y = dm ? Number(dm[1]) : now.getFullYear();
+    var mo = dm ? Number(dm[2]) : now.getMonth() + 1;
+    var d = dm ? Number(dm[3]) : now.getDate();
+    var hh = tm ? Number(tm[1]) : now.getHours();
+    var mm = tm ? Number(tm[2]) : now.getMinutes();
+    var ss = tm && tm[3] ? Number(tm[3]) : 0;
+    var date = new Date(y, mo - 1, d, hh, mm, ss);
+    if (date.getFullYear() !== y || date.getMonth() !== mo - 1 || date.getDate() !== d
+      || hh > 23 || mm > 59 || ss > 59) return false;
+    var datetime;
+    if (mode === 'date') datetime = dateStr;
+    else if (mode === 'time') datetime = pad2(hh) + ':' + pad2(mm) + (tm && tm[3] ? ':' + pad2(ss) : '');
+    else {
+      var off = -date.getTimezoneOffset();
+      var sign = off >= 0 ? '+' : '-';
+      var abs = Math.abs(off);
+      datetime = dateStr + 'T' + pad2(hh) + ':' + pad2(mm) + ':' + pad2(ss)
+        + sign + pad2(Math.floor(abs / 60)) + ':' + pad2(abs % 60);
+    }
+    var locale = opts.locale || this.options.lang || (document.documentElement && document.documentElement.lang) || undefined;
+    var display;
+    try {
+      if (mode === 'date') display = new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(date);
+      else if (mode === 'time') display = new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(date);
+      else display = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+    } catch (e) {
+      if (mode === 'date') display = dateStr;
+      else if (mode === 'time') display = pad2(hh) + ':' + pad2(mm);
+      else display = dateStr + ' ' + pad2(hh) + ':' + pad2(mm);
+    }
+    var esc = AuroraDocs.escapeText;
+    this.insertHTML('<time datetime="' + esc(datetime) + '">' + esc(display) + '</time>');
+    return true;
   };
 
   /** True when the caret is inside a list of the given tag (UL or OL). */

@@ -141,6 +141,19 @@
     imageSlotsHint: 'Click a marked image to choose a different picture.',
     imageSlotsBadFile: 'That file cannot be used as an image.',
     editLink: 'Edit link', selectedWords: 'Selected', selected: 'Selected', words: 'Words', next: 'Next', prev: 'Previous', replace: 'Replace', replaceAll: 'All', searchClose: 'Close search', findPlaceholder: 'Find…', replacePlaceholder: 'Replace…', matchCase: 'Match case', matches: '{n} matches', noMatches: 'No matches', find: 'Find', preloadNone: 'None', preloadMetadata: 'Metadata only', preloadAuto: 'Automatic',
+    wholeWord: 'Whole word', regex: 'Regex', selectionOnly: 'Selection only',
+    invalidRegex: 'Invalid regular expression', regexTooLong: 'Regular expression is too long',
+    searchTooLarge: 'Document is too large for a regular expression',
+    matchesCapped: 'First {n} matches shown', regexTooSlow: 'Regular expression took too long and was stopped',
+    regexUnsafe: 'Regular expression is too complex and was stopped',
+    textCase: 'Text case', textCaseUpper: 'UPPERCASE', textCaseLower: 'lowercase', textCaseTitle: 'Title Case', textCaseSentence: 'Sentence case',
+    spacing: 'Spacing', lineHeight: 'Line height', letterSpacing: 'Letter spacing', wordSpacing: 'Word spacing',
+    spaceBefore: 'Space before', spaceAfter: 'Space after', firstLineIndent: 'First-line indent', spacingInvalid: 'Enter a valid spacing value.',
+    listStyle: 'List style', listStyleNone: 'Place the caret in a list first.', listStart: 'Start number', listNumbering: 'Numbering',
+    listDecimal: '1, 2, 3', listLowerAlpha: 'a, b, c', listUpperAlpha: 'A, B, C', listLowerRoman: 'i, ii, iii', listUpperRoman: 'I, II, III',
+    listBullet: 'Bullet style', listDisc: 'Disc', listCircle: 'Circle', listSquare: 'Square', listNone: 'None', continueNumbering: 'Continue numbering',
+    dateTime: 'Date and time', dateOnly: 'Date', timeOnly: 'Time', dateTimeBoth: 'Date and time', dateTimeInvalid: 'Enter a valid date or time.',
+    sortAscending: 'Sort ascending', sortDescending: 'Sort descending', tableSortMerged: 'Tables with merged cells cannot be sorted.',
     bold: 'Bold', italic: 'Italic', underline: 'Underline', strike: 'Strikethrough',
     clear: 'Remove formatting', font: 'Font', fontSize: 'Font size', blockType: 'Paragraph style',
     foreColor: 'Text colour', backColor: 'Background colour', alignLeft: 'Align left',
@@ -334,6 +347,7 @@
     fileManager: { url: null, options: {} },  // AuroraFM: endpoint and options passed through to it
     // Built-in text and image tools. Every editor gets them; each can be turned off here.
     search: { enabled: true },                          // find and replace: Mod+F and Mod+H
+    smartTypography: false,                             // opt-in curly quotes, dashes and ellipsis while typing
     wordcount: { enabled: true, chars: true, selection: true, onCount: null },
     imageResize: { enabled: true, minSize: 24, step: 15 },
     imageSlots: { enabled: true, onPick: null },
@@ -356,7 +370,9 @@
     table: true, image: true, link: true, video: true, audio: true,
     undo: true, redo: true, code: true, save: true, help: true, about: true,
     sub: true, sup: true, hr: true, codeBlock: true, quote: true, justify: true,
-    fullscreen: true, print: true, readOnly: true, emoji: true, search: true
+    fullscreen: true, print: true, readOnly: true, emoji: true, search: true,
+    textCase: true, spacing: true, listStyle: true, dateTime: true,
+    tableSortAsc: true, tableSortDesc: true
   };
 
   /* ---------- markup profiles ---------- */
@@ -554,7 +570,8 @@
   // Properties an email client keeps in a style attribute. Everything else is layout the editor
   // uses while editing (transform, position, display, float) and would be dropped by the client.
   var EMAIL_STYLES = ['color', 'background-color', 'font-family', 'font-size', 'font-weight',
-    'font-style', 'text-decoration', 'text-align', 'line-height', 'width', 'height', 'max-width',
+    'font-style', 'text-decoration', 'text-align', 'line-height', 'letter-spacing', 'word-spacing',
+    'text-indent', 'width', 'height', 'max-width',
     'margin', 'margin-left', 'margin-right', 'margin-top', 'margin-bottom', 'padding',
     'padding-left', 'padding-right', 'padding-top', 'padding-bottom', 'border', 'border-collapse',
     'border-spacing', 'border-radius', 'vertical-align', 'white-space'];
@@ -3275,7 +3292,7 @@
 
     ed.addEventListener('input', function (e) {
       clearTimeout(self._dirtyTimer);
-      self._dirtyTimer = setTimeout(function () { self._pushHistory(); }, 400);
+      self._dirtyTimer = setTimeout(function () { self._dirtyTimer = null; self._pushHistory(); }, 400);
       // Deleting a picture (Backspace, cut, undo) leaves its frame behind. Sweeping only when the
       // number of pictures changed keeps an ordinary keystroke from rewriting every figure.
       if (self.editable.querySelectorAll('img').length !== self._imgCount) self._sweepFigures();
@@ -3284,6 +3301,10 @@
       // as before. This keeps the plain hot path free of per-keystroke serialisation.
       if (self.markup === 'plain' && (!e || !e.inputType || /^format|^insertFrom(?:Paste|Drop|Composition)/i.test(e.inputType))) {
         self._enforcePlainMarkup();
+      }
+      if (self.options.smartTypography && e && e.inputType === 'insertText' && !e.isComposing
+        && typeof e.data === 'string' && e.data.length === 1) {
+        self._applySmartTypography(e.data);
       }
       self.afterEdit();
     });
@@ -3645,7 +3666,10 @@
     var found = detectLink(match[1]);
     var anchor = this._typedAnchor(found);
     if (!anchor) return false;
-    this._pushHistory();
+    // While a typing run is waiting for the idle debounce, the debounce records the whole run,
+    // so autolink adds no separate undo step. A programmatic call outside typing needs its own
+    // snapshot, so undo can return to the plain word.
+    if (!this._dirtyTimer) this._pushHistory();
     var r = document.createRange();
     r.setStart(node, before.length - match[1].length);
     r.setEnd(node, range.startOffset);
@@ -3657,6 +3681,65 @@
     sel.removeAllRanges();
     sel.addRange(after);
     this._savedRange = after.cloneRange();
+    return true;
+  };
+
+  var QUOTE_STYLES = {
+    en: { dOpen: '\u201C', dClose: '\u201D', sOpen: '\u2018', sClose: '\u2019' },
+    de: { dOpen: '\u201E', dClose: '\u201C', sOpen: '\u201A', sClose: '\u2018' },
+    // Narrow no-break spaces: Chromium turns a typed U+00A0 next to a letter into a plain space.
+    fr: { dOpen: '\u00AB\u202F', dClose: '\u202F\u00BB', sOpen: '\u2039\u202F', sClose: '\u202F\u203A' }
+  };
+  var SMART_WORD;
+  try { SMART_WORD = new RegExp('[\\p{L}\\p{N}\\p{M}_]', 'u'); }
+  catch (e) { SMART_WORD = /[A-Za-z0-9_\u00C0-\u024F]/; }
+
+  /** Applies opt-in smart typography to the character just typed outside code and preformatted text. */
+  AuroraDocs.prototype._applySmartTypography = function (char) {
+    if (this.mode !== 'wysiwyg' || this._readOnly || this._locked) return false;
+    var cfg = this.options.smartTypography;
+    if (!cfg) return false;
+    var flags = cfg === true ? { quotes: true, dashes: true, ellipsis: true }
+      : { quotes: cfg.quotes !== false, dashes: cfg.dashes !== false, ellipsis: cfg.ellipsis !== false };
+    var base = AuroraDocs.contentLocale(this).split('-')[0];
+    var qs = QUOTE_STYLES[base] || QUOTE_STYLES.en;
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return false;
+    var range = sel.getRangeAt(0);
+    if (!range.collapsed || range.startContainer.nodeType !== 3) return false;
+    var node = range.startContainer, offset = range.startOffset;
+    if (!this.editable.contains(node)) return false;
+    var parent = node.parentNode;
+    while (parent && parent !== this.editable) {
+      if (/^(PRE|CODE)$/.test(parent.nodeName)) return false;
+      parent = parent.parentNode;
+    }
+    var text = node.nodeValue || '';
+    if (offset < 1 || text.charAt(offset - 1) !== char) return false;
+    var start = offset - 1, replacement = '';
+    if (char === '"' && flags.quotes) {
+      var prev = offset >= 2 ? text.charAt(offset - 2) : '';
+      var opening = !prev || /[\s([{<\u2013\u2014\-/\u00AB\u00BB\u2039\u203A\u201E\u201A]/.test(prev);
+      replacement = opening ? qs.dOpen : qs.dClose;
+    } else if (char === "'" && flags.quotes) {
+      var before = offset >= 2 ? text.charAt(offset - 2) : '';
+      var next = text.charAt(offset);
+      if (before && next && SMART_WORD.test(before) && SMART_WORD.test(next)) replacement = '\u2019';
+      else if (!before || /[\s([{<\u2013\u2014\-/\u00AB\u00BB\u2039\u203A\u201E\u201A]/.test(before)) replacement = qs.sOpen;
+      else replacement = qs.sClose;
+    } else if (char === '-' && flags.dashes) {
+      if (offset >= 2 && text.charAt(offset - 2) === '\u2013') { start = offset - 2; replacement = '\u2014'; }
+      else if (offset >= 2 && text.charAt(offset - 2) === '-') { start = offset - 2; replacement = '\u2013'; }
+    } else if (char === '.' && flags.ellipsis) {
+      if (offset >= 3 && text.slice(offset - 3, offset) === '...') { start = offset - 3; replacement = '\u2026'; }
+    }
+    if (!replacement) return false;
+    // The idle input debounce records the typing run, so typography adds no separate undo step.
+    node.nodeValue = text.slice(0, start) + replacement + text.slice(offset);
+    var after = document.createRange();
+    after.setStart(node, start + replacement.length);
+    after.collapse(true);
+    this._setSelectionRange(after);
     return true;
   };
 
@@ -4050,6 +4133,13 @@
   // sanitize() still runs first wherever content is untrusted.
   var htmlPolicy;                     // undefined until the first write; null when unavailable
   AuroraDocs.trustedTypes = true;     // set false before creating an editor to skip the policy
+
+  /** The content language tag for locale-aware text tools: editor option, then page lang. */
+  AuroraDocs.contentLocale = function (ed) {
+    var raw = (ed && ed.options && ed.options.lang)
+      || (typeof document !== 'undefined' && document.documentElement && document.documentElement.lang) || 'en';
+    return String(raw).toLowerCase().replace(/_/g, '-');
+  };
 
   /** A TrustedHTML value under Trusted Types, or the same string when the API is absent. */
   AuroraDocs.html = function (value) {

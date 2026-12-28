@@ -13,6 +13,11 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  * Imported HTML goes through the editor's sanitizer before it is inserted, so a
  * Markdown file cannot inject script or unsafe links.
  *
+ * YAML front matter with slug, excerpt, canonical, image or tags fields is applied to the
+ * Content metadata plugin on import and written back on export when that plugin is loaded.
+ * A fenced math block (```math) becomes a real equation when the math plugin is loaded, and
+ * stays readable text without it. A typed footnote definition converts matching references.
+ *
  * Options: {onExport: fn(markdown)}
  * Also exposes api.toMarkdown(), api.fromMarkdown(md), api.importMarkdown(md).
  */
@@ -27,7 +32,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           mdRef: 'Markdown syntax', mdRefTitle: 'Markdown syntax reference',
           mdRefHint: 'Type the Markdown in the first column. The second column shows what it becomes. Bold, italic, strikethrough and code convert as you type the closing marker. Some elements convert on Enter; others when the block is complete.',
           mdRefType: 'You type', mdRefGet: 'You get', mdRefLive: 'Converts', mdRefLiveYes: 'On Enter', mdRefLiveInline: 'As you type', mdRefLiveBlock: 'When complete', mdRefLiveNo: 'Not converted',
-          mdRefLimits: 'Limits', mdRefLimitsList: 'Footnotes are converted on import and export, not while typing. Task boxes can be ticked in the editor. HTML tags are shown as text unless HTML is allowed.',
+          mdRefLimits: 'Limits', mdRefLimitsList: 'Footnotes convert on import, export and when a definition line ends. Task boxes can be ticked in the editor. HTML tags are shown as text unless HTML is allowed.',
           mdRefClose: 'Close' },
     de: {
       mdTitle: 'Markdown',
@@ -42,15 +47,96 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       mdRefTitle: 'Markdown-Syntax-Übersicht',
       mdRefHint: 'Geben Sie das Markdown in der ersten Spalte ein. Die zweite Spalte zeigt, was daraus wird. Fett, kursiv, durchgestrichen und Code werden umgewandelt, sobald Sie das schließende Zeichen tippen. Manche Elemente werden mit Enter umgewandelt, andere, sobald der Block vollständig ist.',
       mdRefType: 'Sie tippen', mdRefGet: 'Sie erhalten', mdRefLive: 'Umwandlung', mdRefLiveYes: 'Mit Enter', mdRefLiveInline: 'Beim Tippen', mdRefLiveBlock: 'Wenn vollständig', mdRefLiveNo: 'Nicht umgewandelt',
-      mdRefLimits: 'Einschränkungen', mdRefLimitsList: 'Fußnoten werden beim Import und Export umgewandelt, nicht beim Tippen. Aufgabenkästchen lassen sich im Editor anklicken. HTML-Tags werden als Text angezeigt, sofern HTML nicht erlaubt ist.',
+      mdRefLimits: 'Einschränkungen', mdRefLimitsList: 'Fußnoten werden beim Import, Export und beim Abschluss einer Definitionszeile umgewandelt. Aufgabenkästchen lassen sich im Editor anklicken. HTML-Tags werden als Text angezeigt, sofern HTML nicht erlaubt ist.',
       mdRefClose: 'Schließen'
     }
   };
 
   var core = window.AuroraMarkdown;
 
-  function fromMarkdown(md, opts) { return core.toHtml(md, opts); }
+  /** Renders fenced math with the math plugin when it is loaded; otherwise keeps safe text. */
+  function decorateMath(html) {
+    if (typeof document === 'undefined' || !window.AuroraDocs || !AuroraDocs.math
+        || typeof AuroraDocs.math.render !== 'function') return html;
+    var tpl = document.createElement('template');
+    tpl.innerHTML = html;
+    Array.prototype.forEach.call(tpl.content.querySelectorAll('span.math[title]'), function (el) {
+      var tex = el.getAttribute('title') || '';
+      try { AuroraDocs.setHTML(el, AuroraDocs.math.render(tex)); } catch (e) { /* keep the source text */ }
+    });
+    return tpl.innerHTML;
+  }
+
+  function fromMarkdown(md, opts) { return decorateMath(core.toHtml(md, opts)); }
   function toMarkdown(root) { return core.toMarkdown(root); }
+
+  /** Splits a leading YAML front matter block into simple key/value data and the body. */
+  function splitFrontMatter(md) {
+    var text = String(md || '').replace(/\r\n?/g, '\n');
+    var m = /^---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|$)/.exec(text);
+    if (!m) return { body: text, data: null };
+    var data = {}, current = null;
+    function scalar(v) {
+      v = String(v == null ? '' : v).trim();
+      if (/^"[\s\S]*"$/.test(v)) { try { return JSON.parse(v); } catch (e) { return v.slice(1, -1); } }
+      if (/^'[\s\S]*'$/.test(v)) return v.slice(1, -1).replace(/''/g, "'");
+      return v;
+    }
+    m[1].split('\n').forEach(function (line) {
+      if (!line.trim() || /^\s*#/.test(line)) return;
+      var item = /^\s*-\s+(.*)$/.exec(line);
+      if (item && current) {
+        if (!Array.isArray(data[current])) data[current] = [];
+        data[current].push(scalar(item[1]));
+        return;
+      }
+      var pair = /^([A-Za-z0-9_-]+)\s*:\s*(.*)$/.exec(line);
+      if (!pair) { current = null; return; }
+      current = pair[1];
+      var val = pair[2].trim();
+      if (!val) data[current] = [];
+      else if (/^\[(.*)\]$/.test(val)) {
+        data[current] = val.slice(1, -1).split(',').map(scalar).filter(function (x) { return x !== ''; });
+      } else data[current] = scalar(val);
+    });
+    return { body: text.slice(m[0].length), data: data };
+  }
+
+  function frontMeta(data) {
+    var out = {};
+    function pick() {
+      for (var i = 0; i < arguments.length; i++) {
+        if (Object.prototype.hasOwnProperty.call(data, arguments[i]) && data[arguments[i]] != null) return data[arguments[i]];
+      }
+      return undefined;
+    }
+    var slug = pick('slug');
+    if (slug != null && String(slug).trim()) out.slug = String(slug).trim().toLowerCase();
+    var excerpt = pick('excerpt', 'description', 'summary');
+    if (excerpt != null && String(excerpt).trim()) out.excerpt = String(excerpt).trim();
+    var canonical = pick('canonical', 'canonicalUrl', 'url');
+    if (canonical != null && String(canonical).trim()) out.canonical = String(canonical).trim();
+    var social = pick('socialImage', 'social_image', 'image', 'og_image');
+    if (social != null && String(social).trim()) out.socialImage = String(social).trim();
+    var tags = pick('tags', 'categories');
+    if (tags != null) {
+      if (Array.isArray(tags)) out.tags = tags.map(function (x) { return String(x); });
+      else if (String(tags).trim()) out.tags = String(tags).split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    }
+    return out;
+  }
+
+  function metaFrontMatter(api) {
+    if (!api || typeof api.get !== 'function') return '';
+    var meta = api.get() || {}, lines = [];
+    function add(key, value) { if (value) lines.push(key + ': ' + JSON.stringify(String(value))); }
+    add('slug', meta.slug); add('excerpt', meta.excerpt);
+    add('canonical', meta.canonical); add('socialImage', meta.socialImage);
+    if (Array.isArray(meta.tags) && meta.tags.length) {
+      lines.push('tags: [' + meta.tags.map(function (tag) { return JSON.stringify(String(tag)); }).join(', ') + ']');
+    }
+    return lines.length ? '---\n' + lines.join('\n') + '\n---\n\n' : '';
+  }
 
   // ---------- Live conversion on Enter ----------
   // Only a line that completes a construct is converted, so typing mid-line is never touched.
@@ -168,6 +254,58 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       after.setEnd(block, block.childNodes.length);
       if (after.toString().replace(/\u200B/g, '').length > 0) return;
       var typed = before.toString().replace(/\u200B/g, '');
+
+      // A completed footnote definition links the plain-text references that already use its
+      // label and builds the notes list, using the same converter as import and export.
+      var noteDef = /^\[\^([^\]\s]+)\]:\s+\S/.exec(typed);
+      if (noteDef && block.nodeName === 'P') {
+        var noteLabel = noteDef[1];
+        var refToken = new RegExp('\\[\\^' + noteLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\]');
+        var topBlocks = Array.prototype.slice.call(ed.editable.children);
+        var noteRefs = topBlocks.filter(function (node) {
+          if (node === block) return false;
+          if (!/^(P|DIV|H[1-6]|BLOCKQUOTE)$/.test(node.nodeName)) return false;
+          var txt = node.textContent.replace(/\u200B/g, '').trim();
+          return !/^\[\^[^\]\s]+\]:/.test(txt) && refToken.test(txt);
+        });
+        if (noteRefs.length) {
+          e.preventDefault();
+          ed._pushHistory();
+          var usedLabels = {};
+          noteRefs.forEach(function (node) {
+            var rx = /\[\^([^\]\s]+)\]/g, hit;
+            while ((hit = rx.exec(node.textContent.replace(/\u200B/g, '')))) usedLabels[hit[1]] = true;
+          });
+          var defLines = [typed], removeDefs = [block];
+          topBlocks.forEach(function (node) {
+            if (node === block) return;
+            var txt = node.textContent.replace(/\u200B/g, '').trim();
+            var dm = /^\[\^([^\]\s]+)\]:/.exec(txt);
+            if (dm && usedLabels[dm[1]]) { defLines.push(txt); removeDefs.push(node); }
+          });
+          var md = noteRefs.map(function (node) { return node.textContent.replace(/\u200B/g, ''); }).join('\n\n')
+            + '\n\n' + defLines.join('\n');
+          var noteHtml = fromMarkdown(md, opts);
+          var noteTpl = document.createElement('template');
+          AuroraDocs.setHTML(noteTpl, ed.sanitize(noteHtml));
+          var noteFrag = noteTpl.content;
+          var noteLast = noteFrag.lastChild;
+          var anchor = noteRefs[0];
+          anchor.parentNode.replaceChild(noteFrag, anchor);
+          noteRefs.slice(1).forEach(function (node) { if (node.parentNode) node.parentNode.removeChild(node); });
+          removeDefs.forEach(function (node) { if (node.parentNode) node.parentNode.removeChild(node); });
+          var afterNote = document.createElement('p');
+          afterNote.appendChild(document.createElement('br'));
+          if (noteLast && noteLast.parentNode) noteLast.parentNode.insertBefore(afterNote, noteLast.nextSibling);
+          else ed.editable.appendChild(afterNote);
+          var noteCaret = document.createRange();
+          noteCaret.setStart(afterNote, 0);
+          noteCaret.collapse(true);
+          ed._setSelectionRange(noteCaret);
+          ed.afterEdit();
+          return;
+        }
+      }
 
       // Enter on a list item with text starts the next item: a new line that begins with the
       // same bullet, with the caret after it. The list stays open until an empty bullet or a blank line.
@@ -307,7 +445,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     { md: '> quote', name: 'blockquote', live: 'enter' },
     { md: '- item one\n- item two', name: 'bullet list', live: 'enter' },
     { md: '- [ ] todo\n- [x] done', name: 'task list (converts when the list ends)', live: 'enter' },
-    { md: 'Text[^1]\n\n[^1]: A note.', name: 'footnote (converts as a whole text, not while typing)', live: null },
+    { md: 'Text[^1]\n\n[^1]: A note.', name: 'footnote (converts when the definition line ends)', live: 'enter' },
     { md: '1. first\n2. second', name: 'numbered list', live: 'enter' },
     { md: '- outer\n    - inner', name: 'nested list (four spaces)', live: 'enter' },
     { md: '| Name | Qty |\n|:--|--:|\n| Pen | 2 |', name: 'table with alignment', live: 'block' },
@@ -374,8 +512,31 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         AuroraDocs.setHTML(probe, ed.getHTML());
         return probe;
       }
+      function contentMetaApi() {
+        try { return ed.getPlugin && ed.getPlugin('content-meta'); } catch (e) { return null; }
+      }
+      /** Applies front matter metadata when content-meta is loaded; otherwise keeps the text. */
+      function applyFrontMatter(md) {
+        var split = splitFrontMatter(md);
+        if (!split.data) return md;
+        var api = contentMetaApi();
+        if (!api) return md;
+        var mapped = frontMeta(split.data);
+        if (!Object.keys(mapped).length) return md;
+        var current = typeof api.get === 'function' ? api.get() : null;
+        var merged = Object.assign({}, current || {}, mapped);
+        if (typeof api.set === 'function') {
+          if (!api.set(merged)) return md;
+        } else {
+          try { ed.setData('cms.meta', merged); } catch (e) { return md; }
+        }
+        return split.body;
+      }
+      function exportMarkdown() {
+        return metaFrontMatter(contentMetaApi()) + toMarkdown(profileRoot());
+      }
       function exportMd() {
-        var md = toMarkdown(profileRoot());
+        var md = exportMarkdown();
         if (typeof cfg.onExport === 'function') cfg.onExport.call(ed, md);
         ed.emit('markdown:export', { markdown: md, markup: ed.markup });
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -386,7 +547,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
       function importMd(md) {
         ed._pushHistory();
-        var html = fromMarkdown(md, { allowHtml: cfg.allowHtml });
+        var body = applyFrontMatter(md);
+        var html = fromMarkdown(body, { allowHtml: cfg.allowHtml });
         ed.setHTML(html);
         ed.afterEdit();
         ed.notify(ed.t('mdDone'), 'info');
@@ -433,7 +595,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       });
 
       return {
-        toMarkdown: function () { return toMarkdown(profileRoot()); },
+        toMarkdown: exportMarkdown,
         fromMarkdown: fromMarkdown,
         importMarkdown: importMd
       };

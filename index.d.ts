@@ -246,6 +246,13 @@ export interface AuroraRevisionsServer {
   headers?: Record<string, string>;
 }
 
+export interface AuroraCommentReply {
+  id: string;
+  text: string;
+  author?: string;
+  at?: number;
+}
+
 export interface AuroraComment {
   id: string;
   text: string;
@@ -253,6 +260,7 @@ export interface AuroraComment {
   /** Epoch milliseconds. Import also accepts ISO 8601 strings with a time zone; stored data is validated on load. */
   at?: number;
   resolved?: boolean;
+  replies?: AuroraCommentReply[];
 }
 
 export interface AuroraSearchPluginOptions {
@@ -489,6 +497,62 @@ export interface AuroraSearchOptions {
   enabled?: boolean;
 }
 
+export interface AuroraSearchFlags {
+  caseSensitive?: boolean;
+  wholeWord?: boolean;
+  regex?: boolean;
+  selectionOnly?: boolean;
+}
+
+export interface AuroraSmartTypographyOptions {
+  quotes?: boolean;
+  dashes?: boolean;
+  ellipsis?: boolean;
+}
+
+export type AuroraListNumbering = 'decimal' | 'lower-alpha' | 'upper-alpha' | 'lower-roman' | 'upper-roman';
+export type AuroraListBullet = 'disc' | 'circle' | 'square' | 'none';
+
+export interface AuroraListStyleOptions {
+  start?: number | string;
+  numbering?: AuroraListNumbering | '1' | 'a' | 'A' | 'i' | 'I';
+  bullet?: AuroraListBullet;
+  continue?: boolean;
+}
+
+export interface AuroraListStyleState {
+  tag: 'ul' | 'ol';
+  start?: number;
+  numbering?: AuroraListNumbering;
+  bullet?: AuroraListBullet;
+}
+
+export interface AuroraSpacingOptions {
+  lineHeight?: string | number;
+  letterSpacing?: string;
+  wordSpacing?: string;
+  marginBefore?: string;
+  marginAfter?: string;
+  firstLineIndent?: string;
+}
+
+export interface AuroraSpacingState {
+  lineHeight: string;
+  letterSpacing: string;
+  wordSpacing: string;
+  marginBefore: string;
+  marginAfter: string;
+  firstLineIndent: string;
+}
+
+export interface AuroraDateTimeOptions {
+  mode?: 'date' | 'time' | 'datetime';
+  date?: string;
+  time?: string;
+  value?: Date;
+  locale?: string;
+}
+
 export interface AuroraWordcountOptions {
   /** Show the counter in the status bar. Defaults to true. */
   enabled?: boolean;
@@ -650,6 +714,8 @@ export interface AuroraDocsOptions extends AuroraCallbacks {
   pluginOptions?: AuroraPluginOptions;
   /** Find and replace, with Mod+F and Mod+H. Built into the core; on unless disabled. */
   search?: AuroraSearchOptions;
+  /** Opt-in smart typography while typing: curly quotes, en/em dashes and ellipsis. Off by default. */
+  smartTypography?: boolean | AuroraSmartTypographyOptions;
   /** The word and character counter in the status bar. */
   wordcount?: AuroraWordcountOptions;
   /** Click an image to resize and rotate it. */
@@ -867,8 +933,14 @@ export interface AuroraCollabPluginOptions {
 /** Optional real-time collaboration adapter. */
 export interface AuroraCollabPluginApi {
   connected(): boolean;
+  observer(): boolean;
   peers(): Array<{ user: { name: string; color: string }; offset: number | null }>;
-  snapshot(): { rev: number; html: string };
+  snapshot(): { rev: number; html: string; markup?: AuroraMarkup };
+  rev(): number;
+  pending(): number;
+  conflict(): boolean;
+  resolve(): boolean;
+  status(): 'connected' | 'offline' | 'conflict';
   close(): void;
 }
 
@@ -881,12 +953,17 @@ export interface AuroraOutlinePluginApi {
 }
 
 export interface AuroraOfflinePluginApi {
-  status(): 'saved' | 'pending';
+  status(): 'saved' | 'pending' | 'locked' | 'conflict';
   pending(): boolean;
+  conflict(): boolean;
+  resolveSync(strategy: 'local' | 'server'): Promise<'local' | 'server'>;
   save(): Promise<boolean>;
   load(): Promise<{ html: string; at: number; pending: boolean } | null>;
   clear(): Promise<void>;
   sync(): Promise<boolean>;
+  registerWorker(cfg?: string | { url: string; scope?: string }): Promise<boolean>;
+  encrypted(): boolean;
+  locked(): boolean;
 }
 
 export interface AuroraDocxPluginOptions {
@@ -905,12 +982,24 @@ export interface AuroraDocxImportReport {
   dropped: string[];
 }
 
+export interface AuroraDocxExportIssue {
+  level: 'error' | 'warning';
+  where: string;
+  message: string;
+}
+
+export interface AuroraDocxExportReport {
+  lang: string;
+  issues: AuroraDocxExportIssue[];
+}
+
 export interface AuroraDocxPluginApi {
   importBuffer(buffer: ArrayBuffer | Uint8Array): Promise<string>;
   importFile(file: File): Promise<string>;
-  exportBuffer(): Promise<Uint8Array>;
-  exportFile(name?: string): Promise<Uint8Array>;
+  exportBuffer(exportOpts?: { gate?: 'off' | 'warn' | 'block' }): Promise<Uint8Array>;
+  exportFile(name?: string, exportOpts?: { gate?: 'off' | 'warn' | 'block' }): Promise<Uint8Array>;
   importReport(): AuroraDocxImportReport | null;
+  exportReport(html?: string): AuroraDocxExportReport;
 }
 
 export interface AuroraMarkdownPluginApi {
@@ -1007,10 +1096,12 @@ export interface AuroraCommentSummary {
 }
 
 export interface AuroraCommentsPluginApi {
-  add(text: string, opts?: { author?: string }): AuroraComment;
+  add(text: string, opts?: { author?: string }): string | null;
+  reply(id: string, text: string, replyAuthor?: string): AuroraCommentReply | null;
+  removeReply(id: string, replyId: string): boolean;
   list(): AuroraComment[];
-  remove(id: string): void;
-  resolve(id: string): void;
+  remove(id: string): boolean;
+  resolve(id: string): boolean;
   count(): number;
   summary(): AuroraCommentSummary;
   exportMarkdown(): string;
@@ -1056,11 +1147,34 @@ export interface AuroraMapPluginApi {
   mapUrl(lat: number, lon: number, zoom: number): string;
 }
 
+export interface AuroraSeoPreview {
+  title: string;
+  url: string;
+  description: string;
+}
+
+export interface AuroraSeoIssue {
+  level: string;
+  message: string;
+  el?: Element | null;
+}
+
+export interface AuroraSeoReport {
+  errors: AuroraSeoIssue[];
+  warnings: AuroraSeoIssue[];
+  words: number;
+  h1Count: number;
+  metadata?: any;
+  preview?: AuroraSeoPreview | null;
+  failed?: boolean;
+}
+
 export interface AuroraSeoPluginApi {
-  run(): Promise<any>;
+  run(): Promise<AuroraSeoReport>;
   clear(): void;
   visible(): boolean;
   setVisible(on: boolean): void;
+  preview(): AuroraSeoPreview | null;
   setOption(name: string, value: any): void;
 }
 
@@ -1095,7 +1209,9 @@ export interface AuroraFootnote {
 
 export interface AuroraFootnotesPluginApi {
   notes(): AuroraFootnote[];
-  insert(text: string): void;
+  insert(text: string): boolean;
+  edit(n: number): boolean;
+  remove(n: number): boolean;
   renumber(): void;
 }
 
@@ -1326,16 +1442,64 @@ export interface AuroraSitemapPluginApi {
 }
 
 export interface AuroraMentionPluginApi {
-  users(): AuroraUser[];
+  users: AuroraUser[];
   setUsers(users: AuroraUser[]): void;
   close(): void;
+}
+
+export interface AuroraTemplateCustom {
+  id: string;
+  name: string;
+  required: string[];
+}
+
+export interface AuroraTemplateCustomExport {
+  version: number;
+  exportedAt: string;
+  templates: Array<{ id: string; name: string; html: string; required: string[] }>;
+}
+
+export interface AuroraTemplateImportResult {
+  imported: number;
+  skipped: number;
+  error?: string;
+}
+
+export interface AuroraTemplateEmailOptions {
+  subject?: string;
+  preheader?: string;
+  dark?: boolean;
+  lang?: string;
+  palette?: Record<string, string>;
+  stack?: boolean;
+}
+
+export interface AuroraTemplateEmailReport {
+  merges: number;
+  images: number;
+  links: number;
+  data: number;
+  local: number;
+  bytes: number;
 }
 
 export interface AuroraTemplatesPluginApi {
   open(): void;
   list(): Promise<any[]>;
-  fill(values: Record<string, string>): void;
-  placeholders(): string[];
+  customTemplates(): AuroraTemplateCustom[];
+  saveSelection(name?: string, required?: string[], html?: string): AuroraTemplateCustom | null;
+  removeCustom(id: string): boolean;
+  exportCustom(): AuroraTemplateCustomExport;
+  importCustom(data: string | AuroraTemplateCustomExport): AuroraTemplateImportResult;
+  fill(html: string, values: Record<string, string>): string;
+  placeholders(html: string): string[];
+  emailHTML(html: string, name?: string, opts?: AuroraTemplateEmailOptions): string;
+  emailStyles(theme: boolean | 'light' | 'dark', overrides?: Record<string, string>): Record<string, Record<string, string>>;
+  emailText(html: string): string;
+  emailEML(html: string, subject?: string, text?: string): string;
+  emailTags(html: string, values?: Record<string, string>): string;
+  emailReport(html: string): AuroraTemplateEmailReport;
+  emailClasses: string[];
 }
 
 export interface AuroraThemeSelectPluginApi {
@@ -1354,17 +1518,22 @@ export interface AuroraOfficePastePluginApi {
   convert(html: string, opts?: Record<string, any>): string;
 }
 
+export interface AuroraTrackChangeOptions {
+  author?: string;
+}
+
 export interface AuroraTrackChangesPluginApi {
   enabled(): boolean;
-  setEnabled(on: boolean): void;
-  toggle(): void;
-  changes(): any[];
-  accept(id?: string): void;
-  reject(id?: string): void;
-  acceptAll(): void;
-  rejectAll(): void;
-  next(): void;
-  prev(): void;
+  setEnabled(on: boolean): boolean;
+  toggle(): boolean;
+  changes(options?: string | AuroraTrackChangeOptions): Element[];
+  authors(): Array<{ author: string; count: number }>;
+  accept(el: Element): void;
+  reject(el: Element): void;
+  acceptAll(options?: string | AuroraTrackChangeOptions): void;
+  rejectAll(options?: string | AuroraTrackChangeOptions): void;
+  next(options?: string | AuroraTrackChangeOptions): Element | null;
+  prev(options?: string | AuroraTrackChangeOptions): Element | null;
   clearEmptyMarks(): void;
 }
 
@@ -1492,6 +1661,8 @@ export interface AuroraQrCodePluginApi {
   dataUrl(text: string, options?: { level?: AuroraQrCodeLevel }): string;
   insert(text: string, options?: AuroraQrCodeOptions): HTMLElement | null;
   edit(target?: Element): boolean;
+  encodePreset(type: string, fields?: Record<string, any>): string | null;
+  parsePreset(text: string): { type: string; text: string; [key: string]: any };
   readonly maxBytes: number;
   maxBytesFor(level?: AuroraQrCodeLevel): number;
 }
@@ -1635,6 +1806,8 @@ export interface AuroraDataTablePluginApi {
   build(data: AuroraDataTableData, opts?: AuroraDataTableInsertOptions): HTMLTableElement | null;
   insert(data: string | AuroraDataTableData, opts?: AuroraDataTableInsertOptions): HTMLTableElement | null;
   importText(text: string, opts?: AuroraDataTableInsertOptions): HTMLTableElement | null;
+  filterRows(data: AuroraDataTableParseResult, query?: string): AuroraDataTableParseResult;
+  sortRows(data: AuroraDataTableParseResult, column: number, direction?: 'asc' | 'desc'): AuroraDataTableParseResult;
   toCSV(target?: Element): string;
   flatten(target?: Element): HTMLTableElement | null;
   edit(target?: Element): boolean;
@@ -1709,6 +1882,234 @@ export interface AuroraTableOfAuthoritiesPluginApi {
   markAll(term: string): number;
   build(): boolean;
   stale(): boolean;
+}
+
+export interface AuroraCalloutsPluginApi {
+  insert(type?: string, title?: string, body?: string): HTMLElement | null;
+  types(): string[];
+}
+
+export interface AuroraChecklistItemState {
+  checked: boolean;
+}
+
+export interface AuroraChecklistPluginApi {
+  insert(): void;
+  addItem(after?: Element | null): void;
+  items(): AuroraChecklistItemState[];
+}
+
+export interface AuroraClassMenuEntry {
+  label: string;
+  value: string;
+}
+
+export interface AuroraClassMenuPluginApi {
+  classes: AuroraClassMenuEntry[];
+}
+
+export interface AuroraCodeHighlightPluginApi {
+  highlight(): number;
+  clear(): number;
+  languages(): string[];
+}
+
+export interface AuroraCollapsiblePluginApi {
+  wrap(summary?: string): HTMLElement | null;
+  unwrap(el: Element): boolean;
+}
+
+export interface AuroraCrossReferenceTarget {
+  kind: 'figure' | 'table';
+  n: number;
+  id: string;
+  caption: string;
+  label: string;
+}
+
+export interface AuroraCrossReferencesPluginApi {
+  targets(): AuroraCrossReferenceTarget[];
+  insert(index: number): boolean;
+  renumber(): boolean;
+  broken(): AuroraBrokenReference[];
+  goTo(id: string): boolean;
+}
+
+export interface AuroraDocumentProperties {
+  title: string;
+  author: string;
+  date: string;
+  version: string;
+}
+
+export interface AuroraDocumentPropertiesPluginApi {
+  insert(values?: Partial<AuroraDocumentProperties>): HTMLTableElement | null;
+  refresh(): boolean;
+  values(): AuroraDocumentProperties | null;
+}
+
+export interface AuroraEbookExportIssue {
+  kind: string;
+  text: string;
+  message: string;
+}
+
+export interface AuroraEbookExportPluginApi {
+  buildEpub(): Promise<Uint8Array>;
+  buildOdt(): Promise<Uint8Array>;
+  download(kind: 'epub' | 'odt'): Promise<Uint8Array | null>;
+  qa(): AuroraEbookExportIssue[];
+}
+
+export interface AuroraExamplePluginApi {
+  greet(): void;
+  blockCount(): number;
+  readonly version: string;
+}
+
+export interface AuroraGlossaryTerm {
+  term: string;
+  definition: string;
+  count: number;
+}
+
+export interface AuroraGlossaryPluginApi {
+  mark(term?: string, definition?: string): boolean;
+  terms(): AuroraGlossaryTerm[];
+  build(): boolean;
+  linkAll(quiet?: boolean): number;
+  markAll(term: string, definition?: string): number;
+}
+
+export interface AuroraLoremIpsumPluginApi {
+  paragraphs(count?: number): string[];
+  html(count?: number): string;
+  insert(count?: number): number;
+}
+
+export interface AuroraMathPluginApi {
+  insert(tex: string): boolean;
+  render(tex: string): string;
+  edit(el?: Element): boolean;
+  toOmml(tex: string): string;
+  fromOmml(node: Element): string;
+}
+
+export interface AuroraMergeFieldsFillResult {
+  filled: number;
+  missing: number;
+}
+
+export interface AuroraMergeFieldsFillAllResult {
+  copies: number;
+  filled: number;
+  missing: number;
+}
+
+export interface AuroraMergeFieldsPluginApi {
+  fields(data?: string): string[];
+  rows(data?: string): Array<Record<string, string>>;
+  insert(key: string): boolean;
+  fill(data?: string | Record<string, string>): AuroraMergeFieldsFillResult;
+  fillAll(list: Array<Record<string, string>>): AuroraMergeFieldsFillAllResult;
+  preview(data?: Record<string, string>): string;
+}
+
+export interface AuroraStyleCheckFinding {
+  kind: string;
+  message: string;
+  text: string;
+  block?: Element | null;
+  start?: number;
+  end?: number;
+  source?: string;
+  foreign?: boolean;
+}
+
+export interface AuroraStyleCheckPluginApi {
+  check(): Promise<AuroraStyleCheckFinding[]>;
+  checkAll(): Promise<AuroraStyleCheckFinding[]>;
+  issues(): AuroraStyleCheckFinding[];
+  goTo(index: number): boolean;
+  ignore(index: number): boolean;
+  clearIgnores(): number;
+}
+
+export interface AuroraTextDiffSegment {
+  type: 'same' | 'add' | 'del';
+  text: string;
+}
+
+export interface AuroraTextDiff {
+  segments: AuroraTextDiffSegment[];
+  added: number;
+  removed: number;
+}
+
+export interface AuroraVersionCompareEntry {
+  id: string;
+  label: string;
+  at: number;
+  html: string;
+}
+
+export interface AuroraVersionComparePluginApi {
+  versions(): AuroraVersionCompareEntry[];
+  save(label?: string): AuroraVersionCompareEntry;
+  compare(): void;
+  diff(fromId: string, toId: string): AuroraTextDiff | null;
+  restore(id: string): boolean;
+  remove(id: string): boolean;
+}
+
+export interface AuroraChartRow {
+  label: string;
+  value: number;
+}
+
+export interface AuroraChartSeries {
+  name: string;
+  values: number[];
+}
+
+export interface AuroraChartData {
+  labels: string[];
+  series: AuroraChartSeries[];
+  type?: string;
+  title?: string;
+  xTitle?: string;
+  yTitle?: string;
+  dataLabels?: boolean;
+}
+
+export type AuroraChartType = 'bar' | 'stacked' | 'line' | 'pie' | 'doughnut' | 'scatter';
+export type AuroraChartFormat = 'png' | 'svg';
+
+export interface AuroraChartDrawOptions {
+  colors?: string[];
+  format?: AuroraChartFormat;
+}
+
+export interface AuroraChartDrawResult {
+  dataUrl: string;
+  format: AuroraChartFormat;
+  alt: string;
+  rows: AuroraChartRow[];
+  labels: string[];
+  series: AuroraChartSeries[];
+  title: string;
+  type: AuroraChartType;
+  xTitle: string;
+  yTitle: string;
+  dataLabels: boolean;
+}
+
+export interface AuroraChartPluginApi {
+  fromTable(table: Element): AuroraChartRow[];
+  fromTableSeries(table: Element): { labels: string[]; series: AuroraChartSeries[] };
+  draw(input: AuroraChartRow[] | AuroraChartData, type?: AuroraChartType, title?: string, colorsOrOptions?: string[] | AuroraChartDrawOptions, format?: AuroraChartFormat): AuroraChartDrawResult | null;
+  insert(): void;
+  edit(img?: Element | null): boolean;
 }
 
 export interface AuroraEditor {
@@ -1831,12 +2232,16 @@ export interface AuroraEditor {
   print(options?: { preview?: boolean }): void;
 
   /** Opens find and replace, optionally searching for `needle`. */
-  openSearch(needle?: string, caseSensitive?: boolean): this;
+  openSearch(needle?: string, caseSensitive?: boolean | AuroraSearchFlags, options?: AuroraSearchFlags): this;
   closeSearch(): this;
   searchEnabled(): boolean;
   setSearchEnabled(on: boolean): this;
   /** Matches in the open find bar, or 0. */
   searchCount(): number;
+  /** Current find/replace flags. */
+  searchOptions(): AuroraSearchFlags;
+  /** Sets find/replace flags: caseSensitive, wholeWord, regex and selectionOnly. */
+  setSearchOptions(options: AuroraSearchFlags): this;
 
   /** Current word, character and selected-word counts. */
   wordCount(): AuroraWordcountStats;
@@ -1884,6 +2289,18 @@ export interface AuroraEditor {
   getFontAtCaret(): { family?: string; size?: string; [key: string]: any };
   setBlockClass(className: string | null): void;
   getBlockClassName(): string | null;
+  /** Changes the case of the selected text or the word at the caret. */
+  setTextCase(mode: 'upper' | 'lower' | 'title' | 'sentence'): boolean;
+  /** Current paragraph and text spacing values on the first selected block. */
+  getSpacing(): AuroraSpacingState;
+  /** Sets line height, letter/word spacing, paragraph margins and first-line indent. */
+  setSpacing(values: AuroraSpacingOptions): boolean;
+  /** Current list style at the caret, or null when the caret is not in a list. */
+  getListStyle(): AuroraListStyleState | null;
+  /** Sets list start, numbering, bullet style, or continues numbering from a previous list. */
+  setListStyle(options: AuroraListStyleOptions): boolean;
+  /** Inserts a localized <time datetime> for a date, a time or both. */
+  insertDateTime(options?: AuroraDateTimeOptions | Date): boolean;
 
   insertTable(options?: { rows?: number; cols?: number; header?: boolean; footer?: boolean; caption?: string }): void;
   tableInsertRow(where: 'above' | 'below'): void;
@@ -1895,6 +2312,8 @@ export interface AuroraEditor {
   tableToggleSection(section: 'thead' | 'tfoot'): void;
   tableDelete(): void;
   tableSetColumnWidth(index: number, px: number): void;
+  /** Sorts body rows by the current column (or columnIndex), ascending or descending. */
+  tableSort(direction: 'asc' | 'desc', columnIndex?: number): boolean;
 
   openModal(type: string, opts?: any): void;
   closeModals(): void;
@@ -1986,6 +2405,22 @@ export interface AuroraEditor {
   getPlugin(name: 'data-table'): AuroraDataTablePluginApi;
   getPlugin(name: 'image-annotate'): AuroraImageAnnotatePluginApi;
   getPlugin(name: 'audio-note'): AuroraAudioNotePluginApi;
+  getPlugin(name: 'callouts'): AuroraCalloutsPluginApi;
+  getPlugin(name: 'chart'): AuroraChartPluginApi;
+  getPlugin(name: 'checklist'): AuroraChecklistPluginApi;
+  getPlugin(name: 'class-menu'): AuroraClassMenuPluginApi;
+  getPlugin(name: 'code-highlight'): AuroraCodeHighlightPluginApi;
+  getPlugin(name: 'collapsible'): AuroraCollapsiblePluginApi;
+  getPlugin(name: 'cross-references'): AuroraCrossReferencesPluginApi;
+  getPlugin(name: 'document-properties'): AuroraDocumentPropertiesPluginApi;
+  getPlugin(name: 'ebook-export'): AuroraEbookExportPluginApi;
+  getPlugin(name: 'example'): AuroraExamplePluginApi;
+  getPlugin(name: 'glossary'): AuroraGlossaryPluginApi;
+  getPlugin(name: 'lorem-ipsum'): AuroraLoremIpsumPluginApi;
+  getPlugin(name: 'math'): AuroraMathPluginApi;
+  getPlugin(name: 'merge-fields'): AuroraMergeFieldsPluginApi;
+  getPlugin(name: 'style-check'): AuroraStyleCheckPluginApi;
+  getPlugin(name: 'version-compare'): AuroraVersionComparePluginApi;
   /** Any other plugin: the object its init() returned. */
   getPlugin(name: string): any;
   /** Loads plugin scripts on demand and initialises them on this editor. */

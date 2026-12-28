@@ -28,12 +28,12 @@ const caretInDel = (p) => p.evaluate(() => { const t = document.querySelector('.
 {
   const { p, errors } = await fresh();
   check('a deleted word is one <del>', JSON.stringify(await marks(p)) === JSON.stringify(['DEL:gone']), await marks(p));
-  check('saved HTML keeps the deletion', (await html(p)).includes('<del>gone</del>'));
+  check('saved HTML keeps the deletion', /<del[^>]*>gone<\/del>/.test(await html(p)));
   // 2. Typing several characters inside the deletion gives one insertion after it.
   await caretInDel(p);
   await p.keyboard.type('XYZ');
   check('typed text inside a deletion is one <ins> after it', JSON.stringify(await marks(p)) === JSON.stringify(['DEL:gone', 'INS:XYZ']), await marks(p));
-  check('deleted text is not changed by the insertion', (await html(p)).includes('<del>gone</del><ins>XYZ</ins>'), await html(p));
+  check('deleted text is not changed by the insertion', /<del[^>]*>gone<\/del><ins[^>]*>XYZ<\/ins>/.test(await html(p)), await html(p));
   check('no page errors', errors.length === 0, errors);
   await p.close();
 }

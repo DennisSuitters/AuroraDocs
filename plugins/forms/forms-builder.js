@@ -330,7 +330,7 @@
           var elements = chosen.elements ? localiseElements(clone(chosen.elements), t) : defaultElements(t);
           var checked = normaliseConfig(Object.assign({}, captureState(), {
             submitLabel: chosen.submitLabelKey ? t(chosen.submitLabelKey) : chosen.submitLabel,
-            elements: elements
+            steps: [], elements: elements
           }), settings.defaultAction, settings);
           if (!checked.ok) { error.textContent = t(checked.error, checked.vars); error.hidden = false; return; }
           state = checked.value;
@@ -387,6 +387,49 @@
       body.appendChild(make('h4', { class: 'ad-form-elements-title', text: t('formsElements') }));
       body.appendChild(list);
 
+      var stepsTitle = make('h4', { class: 'ad-form-elements-title', text: t('formsSteps') });
+      var stepsList = make('div', { class: 'ad-form-steps' });
+      var addStep = make('button', { type: 'button', class: 'aurora-btn', 'data-forms-action': 'add-step', text: t('formsAddStep') });
+      body.appendChild(stepsTitle);
+      body.appendChild(stepsList);
+      body.appendChild(addStep);
+
+      function drawSteps() {
+        stepsList.textContent = '';
+        state.steps.forEach(function (step, index) {
+          var row = make('div', { class: 'ad-form-step-row' });
+          var title = make('input', { type: 'text', class: 'ad-form-input', maxlength: '80',
+            value: step.title || t('formsStepDefault', { n: index + 1 }),
+            placeholder: t('formsStepPlaceholder'), 'aria-label': t('formsStepTitle') + ' ' + (index + 1) });
+          title.addEventListener('input', function () { step.title = title.value.slice(0, 80); });
+          var remove = make('button', { type: 'button', class: 'aurora-btn ad-form-icon', text: '×',
+            title: t('formsStepRemove'), 'aria-label': t('formsStepRemove') + ' ' + (index + 1) });
+          remove.addEventListener('click', function () {
+            state.steps.splice(index, 1);
+            state.elements.forEach(function (item) {
+              if (item.stepIndex === undefined) return;
+              var at = parseInt(item.stepIndex, 10) || 0;
+              if (at === index) item.stepIndex = 0;
+              else if (at > index) item.stepIndex = at - 1;
+              if (item.stepIndex >= state.steps.length) item.stepIndex = Math.max(0, state.steps.length - 1);
+              if (!state.steps.length) delete item.stepIndex;
+            });
+            draw();
+          });
+          row.appendChild(title);
+          row.appendChild(remove);
+          stepsList.appendChild(row);
+        });
+        if (!state.steps.length) {
+          stepsList.appendChild(make('p', { class: 'aurora-hint', text: t('formsStepNone') }));
+        }
+      }
+      addStep.addEventListener('click', function () {
+        if (state.steps.length >= 12) return;
+        state.steps.push({ title: t('formsStepDefault', { n: state.steps.length + 1 }) });
+        draw();
+      });
+
       var addType = make('select', { class: 'ad-form-input', 'data-forms-field': 'add-type', 'aria-label': t('formsAddType') });
       allowed.forEach(function (choice) {
         addType.appendChild(make('option', { value: choice.type, text: t(choice.label) }));
@@ -423,6 +466,7 @@
       }
 
       function draw() {
+        drawSteps();
         list.textContent = '';
         if (!state.elements.length) {
           list.appendChild(make('p', { class: 'aurora-hint', text: t('formsNoElements') }));
@@ -464,6 +508,7 @@
             var copy = clone(item);
             copy.name = '';
             copy.label = copy.label + ' (copy)';
+            if (state.steps.length && copy.type !== 'submit') copy.stepIndex = parseInt(item.stepIndex, 10) || 0;
             state.elements.splice(index + 1, 0, copy);
             selected = index + 1; draw();
           });
@@ -473,6 +518,19 @@
             draw();
           });
           row.appendChild(make('span', { class: 'ad-form-row-actions' }, [up, down, edit, dup, remove]));
+          if (state.steps.length && item.type !== 'submit') {
+            var stepPick = make('select', { class: 'ad-form-input ad-form-step-pick',
+              'data-forms-field': 'element-step', 'aria-label': t('formsPlaceInStep') });
+            state.steps.forEach(function (step, si) {
+              stepPick.appendChild(make('option', { value: String(si),
+                text: step.title || t('formsStepDefault', { n: si + 1 }),
+                selected: (parseInt(item.stepIndex, 10) || 0) === si }));
+            });
+            stepPick.addEventListener('change', function () {
+              item.stepIndex = parseInt(stepPick.value, 10) || 0;
+            });
+            row.appendChild(stepPick);
+          }
           list.appendChild(row);
         });
       }
@@ -484,6 +542,10 @@
         item.options = addType.value === 'select' || addType.value === 'radio' ? ['Option 1', 'Option 2'] : [];
         openElement(item, function (next) {
           if (!next) return;
+          if (state.steps.length && next.type !== 'submit') {
+            var base = state.elements[selected];
+            next.stepIndex = base ? Math.max(0, Math.min(state.steps.length - 1, parseInt(base.stepIndex, 10) || 0)) : 0;
+          }
           state.elements.push(next);
           selected = state.elements.length - 1;
           draw();

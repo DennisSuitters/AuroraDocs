@@ -53,6 +53,7 @@ export const ALLOWED_ATTRS = {
 
 export const ALLOWED_STYLES = [
   'color', 'background-color', 'font-family', 'font-size', 'font-weight', 'font-style',
+  'line-height', 'letter-spacing', 'word-spacing', 'text-indent',
   'text-decoration', 'text-align', 'text-decoration-line', 'width', 'height', 'max-width',
   'margin', 'margin-left', 'margin-right', 'margin-top', 'margin-bottom', 'padding',
   'padding-left', 'border', 'vertical-align', 'display', 'float', 'transform', 'left', 'top',

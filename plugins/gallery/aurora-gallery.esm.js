@@ -19,11 +19,13 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  * Options (pluginOptions.gallery):
  *   index: 'plugins/media-library/content/index.json'
  *   items: null    inline entries instead of fetching the index
+ *   layout: 'grid' grid, 'cols-2', 'cols-3', 'cols-4' or 'masonry'
  *
  * Public API (editor.getPlugin('gallery')):
- *   items()                Promise of the normalised entries
- *   insert(ids, caption?)  Promise<boolean>; inserts the chosen entries in the order given
- *   refresh()              forgets the cached index and reads it again
+ *   items()                     Promise of the normalised entries
+ *   insert(ids, caption?, opts?) Promise<boolean>; inserts the chosen entries in the order given.
+ *                               An entry may be an id or { id, alt, caption }; opts: { layout }
+ *   refresh()                   forgets the cached index and reads it again
  */
 (function (AuroraDocs) {
   'use strict';
@@ -46,7 +48,15 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       galleryInsert: 'Insert gallery',
       galleryCancel: 'Cancel',
       galleryInserted: 'Gallery inserted',
-      galleryItem: 'Choose {name}'
+      galleryItem: 'Choose {name}',
+      galleryLayout: 'Gallery layout',
+      galleryLayoutGrid: 'Responsive grid',
+      galleryLayoutCols2: 'Two columns',
+      galleryLayoutCols3: 'Three columns',
+      galleryLayoutCols4: 'Four columns',
+      galleryLayoutMasonry: 'Masonry columns',
+      galleryAlt: 'Alternative text',
+      galleryItemCaption: 'Caption (optional)'
     },
     de: {
       gallery: 'Galerie',
@@ -63,7 +73,15 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       galleryInsert: 'Galerie einfügen',
       galleryCancel: 'Abbrechen',
       galleryInserted: 'Galerie eingefügt',
-      galleryItem: '{name} auswählen'
+      galleryItem: '{name} auswählen',
+      galleryLayout: 'Galerie-Layout',
+      galleryLayoutGrid: 'Anpassbares Raster',
+      galleryLayoutCols2: 'Zwei Spalten',
+      galleryLayoutCols3: 'Drei Spalten',
+      galleryLayoutCols4: 'Vier Spalten',
+      galleryLayoutMasonry: 'Masonry-Spalten',
+      galleryAlt: 'Alternativtext',
+      galleryItemCaption: 'Bildunterschrift (optional)'
     }
   };
 
@@ -111,7 +129,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       if (!ci || typeof ci.load !== 'function') {
         throw new Error('AuroraDocs plugin "gallery" requires "content-index".');
       }
-      var cfg = Object.assign({ index: DEFAULT_INDEX, items: null }, opts || {});
+      var cfg = Object.assign({ index: DEFAULT_INDEX, items: null, layout: 'grid' }, opts || {});
       var t = function (key, vars) { return ed.t(key, vars); };
       var list = null;
       var loading = null;
@@ -142,9 +160,18 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         return items.filter(function (item) { return item.id.toLowerCase() === wanted; })[0] || null;
       }
 
-      function markup(items, caption) {
+      var LAYOUTS = { 'grid': '', 'cols-2': 'ad-gallery-cols-2', 'cols-3': 'ad-gallery-cols-3',
+        'cols-4': 'ad-gallery-cols-4', 'masonry': 'ad-gallery-masonry' };
+
+      function layoutOf(value) {
+        var key = String(value == null ? cfg.layout : value).toLowerCase();
+        return Object.prototype.hasOwnProperty.call(LAYOUTS, key) ? key : 'grid';
+      }
+
+      function markup(items, caption, layout) {
         var figure = document.createElement('figure');
-        figure.className = 'ad-gallery';
+        var layoutClass = LAYOUTS[layoutOf(layout)];
+        figure.className = 'ad-gallery' + (layoutClass ? ' ' + layoutClass : '');
         var grid = document.createElement('div');
         grid.className = 'ad-gallery-grid';
         items.forEach(function (item) {
@@ -179,20 +206,32 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         return figure.outerHTML;
       }
 
-      function insert(ids, caption) {
+      function insert(ids, caption, options) {
         return load().then(function (items) {
           if (!items) return false;
+          var opts = options && typeof options === 'object' ? options : {};
           var wanted = Array.isArray(ids) ? ids : [ids];
           var chosen = [];
-          wanted.forEach(function (id) {
+          wanted.forEach(function (entry) {
+            var id = entry && typeof entry === 'object' ? entry.id : entry;
             var item = itemById(items, id);
-            if (item && chosen.indexOf(item) < 0) chosen.push(item);
+            if (!item) return;
+            var copy = Object.assign({}, item);
+            if (entry && typeof entry === 'object') {
+              if (typeof entry.alt === 'string') copy.alt = entry.alt.trim().slice(0, 500);
+              if (typeof entry.caption === 'string') {
+                var cap = entry.caption.trim().slice(0, 240);
+                if (cap) copy.caption = cap; else delete copy.caption;
+              }
+            }
+            if (!chosen.some(function (item) { return item.id.toLowerCase() === copy.id.toLowerCase(); })) chosen.push(copy);
           });
           if (!chosen.length) return false;
+          var layout = layoutOf(opts.layout);
           if (ed._restoreRange) ed._restoreRange();
-          ed.insertHTML(markup(chosen, caption));
+          ed.insertHTML(markup(chosen, caption, layout));
           ed.notify(t('galleryInserted'), 'ok', 1500);
-          ed.emit('gallery:insert', { ids: chosen.map(function (item) { return item.id; }) });
+          ed.emit('gallery:insert', { ids: chosen.map(function (item) { return item.id; }), layout: layout });
           return true;
         });
       }
@@ -209,12 +248,21 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         retry.className += ' ad-gallery-retry';
         retry.hidden = true;
         var listBox = ci.make('div', { class: 'ad-gallery-pick-list' });
+        var selectedBox = ci.make('div', { class: 'ad-gallery-edit-list' });
+        selectedBox.hidden = true;
         var caption = kit.input('text', '', { 'aria-label': t('galleryCaption') });
+        var layout = kit.select([
+          ['grid', t('galleryLayoutGrid')], ['cols-2', t('galleryLayoutCols2')],
+          ['cols-3', t('galleryLayoutCols3')], ['cols-4', t('galleryLayoutCols4')],
+          ['masonry', t('galleryLayoutMasonry')]
+        ], { 'aria-label': t('galleryLayout') }, layoutOf(cfg.layout));
         api.body.appendChild(kit.field(t('gallerySearch'), search));
         api.body.appendChild(status);
         api.body.appendChild(retry);
         api.body.appendChild(listBox);
+        api.body.appendChild(selectedBox);
         api.body.appendChild(kit.field(t('galleryCaption'), caption));
+        api.body.appendChild(kit.field(t('galleryLayout'), layout));
 
         var cancel = kit.button('secondary', t('galleryCancel'));
         var primary = kit.button('primary', t('galleryInsert'));
@@ -225,7 +273,13 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
         var rows = [];
         function sync() {
-          var any = rows.some(function (row) { return row.input.checked && !row.label.hidden; });
+          var any = false;
+          rows.forEach(function (row) {
+            var on = row.input.checked && !row.label.hidden;
+            row.edit.hidden = !on;
+            if (on) any = true;
+          });
+          selectedBox.hidden = !any;
           primary.disabled = !any;
         }
         function filter() {
@@ -249,6 +303,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
         function render(items) {
           listBox.textContent = '';
+          selectedBox.textContent = '';
           rows = [];
           if (!items.length) { filter(); return; }
           items.forEach(function (item) {
@@ -262,16 +317,28 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             label.appendChild(img);
             label.appendChild(name);
             listBox.appendChild(label);
-            rows.push({ item: item, label: label, input: input });
+            var row = { item: item, label: label, input: input, alt: item.alt, caption: item.caption || '' };
+            var edit = ci.make('div', { class: 'ad-gallery-edit-row' });
+            edit.appendChild(ci.make('strong', { text: item.name }));
+            var altInput = kit.input('text', row.alt, { 'aria-label': t('galleryAlt') + ': ' + item.name });
+            var capInput = kit.input('text', row.caption, { 'aria-label': t('galleryItemCaption') + ': ' + item.name });
+            altInput.addEventListener('input', function () { row.alt = altInput.value; });
+            capInput.addEventListener('input', function () { row.caption = capInput.value; });
+            edit.appendChild(kit.field(t('galleryAlt'), altInput));
+            edit.appendChild(kit.field(t('galleryItemCaption'), capInput));
+            edit.hidden = true;
+            selectedBox.appendChild(edit);
+            row.edit = edit;
+            rows.push(row);
           });
           filter();
         }
 
         primary.addEventListener('click', function () {
-          var ids = rows.filter(function (row) { return row.input.checked; })
-            .map(function (row) { return row.item.id; });
-          if (!ids.length) return;
-          insert(ids, caption.value).then(function (ok) { if (ok) api.close(); });
+          var chosen = rows.filter(function (row) { return row.input.checked; })
+            .map(function (row) { return { id: row.item.id, alt: row.alt, caption: row.caption }; });
+          if (!chosen.length) return;
+          insert(chosen, caption.value, { layout: layout.value }).then(function (ok) { if (ok) api.close(); });
         });
 
         function loadIntoDialog(promise) {

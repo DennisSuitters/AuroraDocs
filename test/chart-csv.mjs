@@ -64,7 +64,7 @@ try {
     if (!data || !box) return { error: 'dialog is missing the data box or the table box' };
     data.value = value;
     data.dispatchEvent(new Event('input', { bubbles: true }));
-    box.click();
+    if (!box.checked) box.click();
     if (alt) { alt.value = 'From the dialog'; alt.dispatchEvent(new Event('input', { bubbles: true })); }
     dlg.querySelector('.aurora-primary').click();
     await new Promise((r) => setTimeout(r, 400));
