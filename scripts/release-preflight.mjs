@@ -7,7 +7,7 @@
  * package-lock.json, the built VERSION string, the README and the CHANGELOG disagree — or that a
  * test folder or demo backend is about to be shipped. This script checks those, offline:
  *
- *   - one version in package.json, package-lock.json, dist/auroradocs.js and README.md;
+ *   - one version in package.json, package-lock.json, VERSION, dist/auroradocs.js and README.md;
  *   - a CHANGELOG heading for that version;
  *   - the package is publishable (not private, has a name and a license);
  *   - `npm pack --dry-run` ships what a user needs and none of what they do not;
@@ -47,6 +47,10 @@ const lockVersions = [lock.version, lock.packages && lock.packages[''] && lock.p
 if (lockVersions.every((v) => v === version)) pass('package-lock.json agrees', version);
 else fail('package-lock.json agrees', lockVersions.join(', ') + ' vs ' + version);
 
+const plainVersion = fs.existsSync(path.join(ROOT, 'VERSION')) ? read('VERSION').trim() : '';
+if (plainVersion === version) pass('VERSION agrees', plainVersion);
+else fail('VERSION agrees', 'VERSION has ' + (plainVersion || 'no version') + ', package.json has ' + version);
+
 const coreBanner = read('dist/auroradocs.js');
 // The core carries the standalone toast project first, which has its own VERSION.
 const coreVersion = (coreBanner.match(/\/\* ===== auroradocs\.js ===== \*\/[\s\S]*?var VERSION = '([^']+)';/) || [])[1];
@@ -75,6 +79,7 @@ const REQUIRED = [
   'README.md',
   'LICENSE',
   'CHANGELOG.md',
+  'VERSION',
   'index.d.ts',
   'dist/auroradocs.js',
   'dist/auroradocs.min.js',

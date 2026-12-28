@@ -221,7 +221,8 @@
     "README.md",
     "CHANGELOG.md",
     "SECURITY-NOTES.md",
-    "LICENSE"
+    "LICENSE",
+    "VERSION"
   ],
   "keywords": [
     "wysiwyg",
