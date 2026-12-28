@@ -34,12 +34,19 @@ jobs:
         with:
           persist-credentials: false
       - name: Check out AuroraToasts
+        id: toasts
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ vars.AURORA_TOASTS_REPOSITORY || format('{0}/AuroraToasts', github.repository_owner) }}
           token: ${{ secrets.AURORA_TOASTS_TOKEN || github.token }}
           path: AuroraToasts
           persist-credentials: false
+      - name: Explain a missing AuroraToasts checkout
+        if: steps.toasts.outcome == 'failure'
+        run: |
+          echo "::error::Could not check out AuroraToasts. If this is a Dependabot pull request, store a read-only AURORA_TOASTS_TOKEN as a Dependabot secret under Settings → Secrets and variables → Dependabot, or make AuroraToasts public."
+          exit 1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
@@ -66,3 +73,48 @@ jobs:
           AD_BROWSER=${{ matrix.engine }} node test/css-isolation.mjs
         env:
           AD_BASE: http://127.0.0.1:8765
+
+  # Dependabot ignores playwright-core because CI installs browsers at the same version. This
+  # weekly job asks npm for the latest release and opens one tracking issue when a review is due,
+  # so the browser tests cannot quietly fall behind the engines they run on.
+  browser-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Compare the pinned Playwright with the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          node scripts/browser-review.mjs > /tmp/browser-review.txt 2>&1
+          status=$?
+          set -e
+          cat /tmp/browser-review.txt
+          if [ "$status" -eq 0 ]; then
+            if [ "${{ github.event_name }}" = schedule ]; then
+              bash scripts/track-issue.sh pass "Playwright and browser versions need a review" || echo "::warning::could not close the tracking issue"
+            fi
+            exit 0
+          fi
+          if [ "${{ github.event_name }}" = schedule ]; then
+            {
+              echo "The weekly browser review found work on $(date -u +%F):"
+              echo
+              echo '```'
+              cat /tmp/browser-review.txt
+              echo '```'
+              echo
+              echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            } > /tmp/browser-review-body.md
+            bash scripts/track-issue.sh fail "Playwright and browser versions need a review" /tmp/browser-review-body.md || echo "::warning::could not record the tracking issue"
+          fi
+          exit "$status"

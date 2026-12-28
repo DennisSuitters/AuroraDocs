@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const FILES = ['docs/API.md', 'README.md', 'CHANGELOG.md', 'size-baseline.json', 'size-history.jsonl', 'size-budget.json', 'build-stamp.json'];
+const FILES = ['docs/API.md', 'docs/FILES.md', 'README.md', 'CHANGELOG.md', 'size-baseline.json', 'size-history.jsonl', 'size-budget.json', 'build-stamp.json'];
 let ok = 0, total = 0;
 const check = (name, pass, detail) => {
   total++; if (pass) ok++;

@@ -13,6 +13,7 @@ import {
   ENVIRONMENT, ENVIRONMENT_KEYS, artifactSizes, assetSizes, kb, pagePayload, pluginSizes, setPayload, ARTIFACTS, ROOT as SIZE_ROOT,
 } from '../scripts/compressed-size.mjs';
 import { budgetCeilings } from '../scripts/ratchet-rule.mjs';
+import { collectRaises, raiseRows } from '../scripts/size-raises.mjs';
 import { fileCaps } from '../scripts/file-caps.mjs';
 import { checkStamp } from '../scripts/build-stamp.mjs';
 
@@ -78,6 +79,21 @@ check('the ratchet slack is a usable number',
 check('one ratchet run lowers a reviewable number of ceilings',
   Number.isInteger(budget.ratchet?.maxPerRun) && budget.ratchet.maxPerRun >= 1 && budget.ratchet.maxPerRun <= 20,
   String(budget.ratchet?.maxPerRun));
+check('the suite duration budget records its minutes and reason',
+  Number.isInteger(budget.time?.suiteMinutes) && budget.time.suiteMinutes >= 20
+    && typeof budget.time?.$comment === 'string' && budget.time.$comment.trim().length >= 20,
+  JSON.stringify(budget.time || null));
+const raises = collectRaises(budget);
+const raiseKinds = new Set(raises.map((raise) => raise.kind));
+const raiseRowsByKey = new Map(raiseRows(budget)
+  .map((row) => [row[0].replace(/^`|`$/g, '') + '|' + row[1], row[2]]));
+const hiddenRaises = raises.filter((raise) => !(raiseRowsByKey.get(raise.file + '|' + raise.kind) || '')
+  .includes(raise.date + ' ' + raise.from + '→' + raise.to));
+check('the documented raise view includes every metric and every raise',
+  raises.length > 0 && hiddenRaises.length === 0
+    && ['raw', 'gzip', 'brotli', 'brotli9', 'wire', 'htmlKB', 'maxKB'].every((kind) => raiseKinds.has(kind)),
+  hiddenRaises.length ? hiddenRaises.slice(0, 3).map((raise) => raise.file + ' ' + raise.kind).join(', ')
+    : 'kinds: ' + [...raiseKinds].sort().join(', '));
 
 const stamp = checkStamp();
 check('the distribution was built from the current sources', stamp.ok,

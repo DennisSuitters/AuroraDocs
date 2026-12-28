@@ -64,7 +64,7 @@ browser for one page check and returns `page`, `errors`, `failed`, `base` and a 
 function, and `createChecker()` prints PASS/FAIL lines and returns an exit status.
 
 **Environment.** Node ≥ 22 (`.nvmrc` pins 22.23.5, the version `size-baseline.json` was measured
-with; playwright-core 1.65 needs ≥ 20, the jsdom checks need ≥ 22; `AURORA_NODE=/path/to/node22`
+with; playwright-core 1.66 needs ≥ 20, the jsdom checks need ≥ 22; `AURORA_NODE=/path/to/node22`
 runs them with that binary), Chromium, PHP 8 for the demo endpoints, and `python3` for the workflow
 syntax check. Chromium is taken from `CHROME`, or
 the first of `/usr/bin/chromium`, `chromium-browser`, `google-chrome` and `google-chrome-stable`
@@ -83,7 +83,37 @@ needs no mount; the mount is for pages that load the standalone toast script or 
 
 CI checks out `AuroraToasts` beside the checkout and sets `AURORA_TOASTS` to it. The repository is
 `vars.AURORA_TOASTS_REPOSITORY` when set, otherwise `<owner>/AuroraToasts`; a private repository
-can use the `AURORA_TOASTS_TOKEN` secret.
+can use the `AURORA_TOASTS_TOKEN` secret. Dependabot pull requests get Dependabot secrets, not
+normal Actions secrets. Store a read-only `AURORA_TOASTS_TOKEN` as a Dependabot secret under
+Settings → Secrets and variables → Dependabot, or make `AuroraToasts` public. A failed checkout now
+stops the job with a message that names this requirement instead of a later, unclear install error.
+
+### Upgrading dependencies
+
+Every development tool in `package.json` is pinned to an exact version, so the measured minified
+bytes and type results cannot change under a local install. Dependabot keeps the pins current,
+except `playwright-core`, which moves by hand with the browser build CI installs. A weekly
+`action-pins` workflow runs `node scripts/action-pins.mjs` to check each pinned action commit
+against its version tag. A weekly `browser-review` job in `cross-engine.yml` runs
+`node scripts/browser-review.mjs` and opens one tracking issue when npm has a newer Playwright.
+
+Use this checklist for a dependency upgrade:
+
+1. Start from a clean install with `npm ci`.
+2. Update the exact version in `package.json` (or run `npm install --save-dev --save-exact
+   <tool>@<version>`), run `npm ci` again, and keep `package-lock.json` in the change.
+3. Run `npm run build:twice`, `npm run build:check`, and `npm run check`. `npm run check` covers the
+   type tests, workflow structure, size budgets, generated docs and plugin contracts.
+4. Run the full Chromium suite with `npm test`. After a Playwright or browser update, run the
+   Firefox and WebKit checks with `npm run serve` active (`AD_BROWSER=firefox node
+   test/cross-browser.mjs` and `AD_BROWSER=webkit node test/cross-browser.mjs`), or dispatch
+   `cross-engine.yml` and let it pass.
+5. If TypeScript or a minifier changed, fix type tests or expected bytes it reports. Check every
+   pinned action with `node scripts/action-pins.mjs` after a workflow action update.
+6. If a size ceiling must move deliberately, use `npm run sizes:raise -- ... "<reason>"` and then
+   `npm run sizes:write`; finish with `npm run build:hashes` and `npm run check`.
+7. Dependabot pull requests need the read-only `AURORA_TOASTS_TOKEN` stored as a Dependabot secret,
+   or their checkout fails before these checks run.
 
 The editor itself has no runtime dependencies; the dev tools above are for building and testing.
 
@@ -118,7 +148,8 @@ lists the three checks closest to their own limit beside the eight slowest, name
 its timeout instead of pointing at the truncated log, and says when a `--jobs` run measured nothing
 to compare. `SUITE_DURATION_FAIL=never` reports an over-budget total without failing it; CI sets it
 beside `CHECK_DURATION_FAIL=never` and appends `check-durations --fail never --summary` to the step
-summary, because a note in a 250-check log is not read. `check-durations --raise <check> --reason
+summary, because a note in a 250-check log is not read. The total budget is `time.suiteMinutes` in
+`size-budget.json` (30 minutes; its `$comment` records why it moved from 25). `check-durations --raise <check> --reason
 '<why>'` moves a limit from a recorded run in 50 s steps at least 1.5x its measured time, writes the
 reason above the check in `test/run-all.sh`, and refuses an unmeasured check, one the suite does not
 run, a reason under ten characters, a limit that is still comfortable, or a fixed-port `run_alone`
@@ -286,7 +317,7 @@ supported whole-set PDF.
 ceilings for raw bytes, gzip, brotli (quality 11) and brotli quality 9, each with a floor, so a build
 passes only while it stays that far below the limit: passing always leaves room for the next change.
 A ceiling only moves through the tools below, which keep its history; raising one records a reason
-in that history and in the generated table. The single-number caps (`types`, `styles`, `icons`) carry
+in that history and shows the raise in the generated table. The single-number caps (`types`, `styles`, `icons`) carry
 the same history: `sizes:raise` takes `maxKB` for them, `sizes:reconcile` records the reason it was
 given, and a hand edit that does not match the last recorded cap fails the check. The same file caps plugins (minified and brotli), the
 `lang/` and each plugin's `content/` payloads (with per-file maximums), the vendor bundle, the
@@ -309,7 +340,9 @@ request, so splitting a plugin into many small files cannot buy bytes with laten
 gives the generated documentation pages a file count and a total size, and the example pages their
 own transfer cap. `vendor/` is recorded in `vendor-integrity.json` by SHA-256 and size, because
 third-party files change outside the build. The recorded environment names the platform and
-the esbuild version as well as Node and zlib, so a toolchain change is a deliberate re-baseline.
+the esbuild and Terser versions as well as Node and zlib, so a toolchain change is a deliberate
+re-baseline. Each history row records the esbuild and Terser versions too, so a minifier upgrade
+that changes bytes is not mistaken for unexplained code growth.
 
 | Command | What it does |
 | --- | --- |
@@ -319,8 +352,8 @@ the esbuild version as well as Node and zlib, so a toolchain change is a deliber
 | `npm run sizes:ratchet` | Lowers a ceiling to the measured size plus its floor, so freed space is not given back. Covers artifacts, pages and reference configurations; one run lowers at most `ratchet.maxPerRun` of them (`-- --max <n>`), so the pull request stays reviewable. |
 | `npm run sizes:explain` | Says which sources changed since the recorded build, the change since the baseline, and the last history row — the one command to run when a number moved. |
 | `npm run sizes:relax` | Restores the floor when a measurement lands inside it without passing the ceiling: a floor repair for compressor noise, recorded as such rather than as a raise. |
-| `npm run sizes:lower -- <file> <gzip\|brotli\|raw> <KB> "<reason>"` | Lowers one ceiling by hand, outside the ratchet's `measured + floor` window, refusing to go below the measured size. |
-| `npm run sizes:raise -- <file> <gzip\|brotli\|brotli9\|raw\|maxKB> <KB> "<reason>"` | Raises one ceiling (or one `maxKB` cap) deliberately, records the reason (and the measured size) in the budget history and this documentation, then asks for `sizes:write`. A raise may sit at most its floor (zero for a cap) plus 1 KB above the measured size; `--force` reserves room on purpose. Only the ceiling it moves is measured. |
+| `npm run sizes:lower -- <file> <gzip\|brotli\|brotli9\|raw\|htmlKB\|wire> <KB> "<reason>"` | Lowers one ceiling by hand, outside the ratchet's `measured + floor` window, refusing to go below the measured size. |
+| `npm run sizes:raise -- <file> <gzip\|brotli\|brotli9\|raw\|htmlKB\|maxKB\|wire> <KB> "<reason>"` | Raises one ceiling (or one `maxKB` cap) deliberately, records the reason (and the measured size) in the budget history and this documentation, then asks for `sizes:write`. A raise may sit at most its floor (zero for a cap) plus 1 KB above the measured size; `--force` reserves room on purpose. Only the ceiling it moves is measured. |
 | `npm run cost` | Ranks the core's files by compressed cost, leaving each one out of a real minified build (`--without a,b`; `--feature tables` for a product area, `--features` lists them). `--plugins` does the same inside the full bundle, on demand. |
 | `npm run sizes:summary` | Prints the Markdown report the pull-request comment shows: every surface, its change from a base baseline, wire bytes, the tightest headroom and any ceiling that is over. `--budget-base <file>` adds the ceilings that moved, with each raise's reason; `--modules` names the core files that moved; `--snapshot <file>` re-reports a recorded measurement. Growth is reported, not failed: the ceiling and its floor are the one limit. Exit codes and drift handling are in [Files and sizes](FILES.md#size-report-drift-and-the-ratchet). |
 | `npm run ratchet:check` | Reports which ceilings a ratchet would lower, and by how much; `-- --apply` runs it when any is due (`-- --slack <KB>`, `-- --max <n>`). Decided per ceiling, so one tight artifact cannot hold the rest back. |
@@ -345,7 +378,7 @@ build:hashes` rebuilds and re-records them. `test/site-freshness.mjs` proves tha
 a stale page before judging it, and never measures yesterday's HTML as current.
 
 Sizes are measured in the environment recorded in `size-baseline.json` (Node, zlib, platform and
-minifier), so a different zlib build asks for a re-measure instead of a phantom regression. The
+minifiers), so a different zlib build asks for a re-measure instead of a phantom regression. The
 baseline carries a `schemaVersion` and must name every surface in `size-budget.json`; an unreadable
 schema or a missing surface fails the check instead of comparing against nothing.
 `build-stamp.json` records which sources `dist/` was built from, so documented sizes cannot describe a
@@ -368,7 +401,7 @@ can tell those apart; plugin counts in the prose are rewritten from `plugins/man
 `sizes:write` instead of being maintained by hand. The weekly workflow (`.github/workflows/size-latest.yml`)
 asks three questions. `pinned` rebuilds on the Node version `.nvmrc` records and compares those
 bytes with `size-baseline.json`, which it never rewrites: a move in raw or minified bytes fails, and
-so does a compressed-only move, because the same Node, zlib and minifier cannot produce different
+so does a compressed-only move, because the same Node, zlib and minifiers cannot produce different
 bytes from identical sources. `probe` builds the same sources on the newest 22.x patch and on the
 newest release and reports what each would ship as information. A scheduled `pinned` failure opens
 one labelled tracking issue and updates it while the run fails; a passing run closes it, unless a

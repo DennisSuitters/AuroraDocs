@@ -94,7 +94,7 @@ try {
   const filesPage = path.join(copy, 'docs', 'FILES.md');
   const documented = fs.existsSync(filesPage) ? fs.readFileSync(filesPage, 'utf8') : '';
   check('the generated size history shows the cap raise',
-    /\| `icons\/sprite\.svg` \| maxKB \| 0\.5 KB \|/.test(documented),
+    /\| `icons\/sprite\.svg` \| maxKB \| \d{4}-\d{2}-\d{2} 0\.5→\d/.test(documented),
     documented ? documented.split('\n').filter((line) => /maxKB/.test(line)).slice(0, 3).join(' | ') : 'no docs/FILES.md');
 
   // The raise tool only moves a cap up, so a lower row in the recorded history is a hand edit and

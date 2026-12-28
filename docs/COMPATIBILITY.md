@@ -19,7 +19,7 @@ every plugin (source and minified twin) at ES2017 and at `esnext`, and fails whe
 differ, which is exactly when a file uses newer syntax. That is a language floor, not a browser
 version: the editor still depends on DOM APIs an older engine may not have, and the table above is
 the only support claim. `package.json` has no `browserslist` and no legacy build, and the checks run
-whatever Playwright 1.65.0 and the local Chromium provide. Treat "evergreen browsers" as the
+whatever Playwright 1.66.1 and the local Chromium provide. Treat "evergreen browsers" as the
 target: a browser too old for the DOM APIs the editor uses is untested, and Internet Explorer is not
 supported. A missing Firefox or WebKit on a developer machine skips that engine locally instead of
 failing; CI installs it.

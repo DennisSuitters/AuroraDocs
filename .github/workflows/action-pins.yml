@@ -1,0 +1,59 @@
+name: action-pins
+
+# A pinned action can drift from its version comment, and the structural check in
+# test/workflows.mjs can only see that a comment starts with a version. This weekly check asks
+# GitHub which commit each tag points to and fails when a pin and its comment disagree.
+on:
+  schedule:
+    - cron: '0 8 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: action-pins
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  pins:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Every pinned action matches its version comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          node scripts/action-pins.mjs > /tmp/action-pins.txt 2>&1
+          status=$?
+          set -e
+          cat /tmp/action-pins.txt
+          if [ "$status" -eq 0 ]; then
+            if [ "${{ github.event_name }}" = schedule ]; then
+              bash scripts/track-issue.sh pass "A pinned action does not match its version comment" || echo "::warning::could not close the tracking issue"
+            fi
+            exit 0
+          fi
+          if [ "${{ github.event_name }}" = schedule ]; then
+            {
+              echo "The weekly \`action-pins\` check found a pinned action whose commit and version comment disagree:"
+              echo
+              echo '```'
+              cat /tmp/action-pins.txt
+              echo '```'
+              echo
+              echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            } > /tmp/action-pins-body.md
+            bash scripts/track-issue.sh fail "A pinned action does not match its version comment" /tmp/action-pins-body.md || echo "::warning::could not record the tracking issue"
+          fi
+          exit "$status"

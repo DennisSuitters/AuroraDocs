@@ -523,7 +523,9 @@ run_alone build-freshness  node build-freshness.mjs
 run node-version        node node-version.mjs
 run tracking-issue     node tracking-issue.mjs
 run workflows            node workflows.mjs
+run action-pins          node action-pins.mjs
 run browsers             node browsers.mjs
+run browser-review       node browser-review.mjs
 run raise-rule           node raise-rule.mjs
 run plugin-growth        node plugin-growth.mjs
 run dist-hashes          node dist-hashes.mjs
